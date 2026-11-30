@@ -134,6 +134,48 @@ class SoundMixerTest {
   }
 
   @Test
+  void aDeviceErrorDoesNotSilenceLaterStones() throws Exception {
+    AudioFormat format = new AudioFormat(22050, 16, 1, true, false);
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    AtomicInteger opened = new AtomicInteger();
+    CountDownLatch stops = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> {
+              SourceDataLine real = fakeLine(written, stops);
+              if (opened.incrementAndGet() > 1) return real;
+              // The first device fails when started, like unplugged headphones.
+              return (SourceDataLine)
+                  Proxy.newProxyInstance(
+                      SoundMixerTest.class.getClassLoader(),
+                      new Class<?>[] {SourceDataLine.class},
+                      (proxy, method, args) -> {
+                        if (method.getName().equals("start")) {
+                          throw new IllegalStateException("device went away");
+                        }
+                        return method.invoke(real, args);
+                      });
+            },
+            w -> new SoundMixer.Pcm(format, new short[] {700, 700, 700}),
+            w -> {},
+            0);
+
+    mixer.play("stone", "/sound/Stone.wav");
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (opened.get() < 1 && System.nanoTime() < deadline) Thread.onSpinWait();
+    Thread.sleep(50); // let the failed sound finish failing
+    mixer.play("stone", "/sound/Stone.wav");
+    boolean heard = false;
+    while (!heard && System.nanoTime() < deadline) {
+      synchronized (written) {
+        for (short v : shorts(written.toByteArray())) heard |= v == 700;
+      }
+    }
+    assertTrue(heard, "the next stone plays on a newly opened line");
+    assertEquals(2, opened.get());
+  }
+
+  @Test
   void bundledSoundsDecodeToSixteenBitPcm() throws Exception {
     for (String name : List.of("Stone.wav", "deadStone.wav", "deadStoneMore.wav", "3.wav")) {
       SoundMixer.Pcm pcm = SoundPlayer.decode("/sound/" + name);

@@ -65,6 +65,10 @@ final class SoundMixer {
   private SourceDataLine line;
   private AudioFormat lineFormat;
   private long idleSince;
+
+  /** Whether the line was started (Java's isRunning() turns false during a momentary gap). */
+  private boolean started;
+
   private long lastSoundNanos;
   private short[] mixBuffer = new short[0];
   private byte[] byteBuffer = new byte[0];
@@ -115,7 +119,7 @@ final class SoundMixer {
   void play(String kind, String wav) {
     synchronized (lock) {
       pending.put(kind, new Request(wav, System.nanoTime()));
-      if (thread == null) {
+      if (thread == null || !thread.isAlive()) {
         thread = new Thread(this::run, "stone-sound");
         thread.setDaemon(true);
         thread.setPriority(Math.min(Thread.MAX_PRIORITY, Thread.NORM_PRIORITY + 3));
@@ -168,9 +172,17 @@ final class SoundMixer {
     try {
       while (true) {
         String wav = awaitWork();
-        if (wav != null && wav.startsWith(WARM_UP)) warmUp(wav.substring(WARM_UP.length()));
-        else if (wav != null) startVoice(wav);
-        if (line != null && (!voices.isEmpty() || keepingAwake(System.nanoTime()))) feedLine();
+        try {
+          if (wav != null && wav.startsWith(WARM_UP)) warmUp(wav.substring(WARM_UP.length()));
+          else if (wav != null) startVoice(wav);
+          if (line != null && (!voices.isEmpty() || keepingAwake(System.nanoTime()))) feedLine();
+        } catch (RuntimeException e) {
+          // A device that went away (headphones, Bluetooth, a changed default device) must not
+          // end the audio thread: drop this sound, close the line, open it again for the next.
+          SoundPlayer.reportFailure(e);
+          voices.clear();
+          closeLine();
+        }
       }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -197,7 +209,8 @@ final class SoundMixer {
         } else if (!pending.isEmpty()) {
           wait = nanosUntilSettled(now);
         } else if (line != null) {
-          wait = IDLE_CLOSE_NANOS - (now - idleSince);
+          long idleFrom = Math.max(idleSince, lastSoundNanos + keepAwakeNanos);
+          wait = IDLE_CLOSE_NANOS - (now - idleFrom);
           if (wait <= 0) {
             closeLine();
             continue;
@@ -250,15 +263,16 @@ final class SoundMixer {
   /** Starts the line at the steady-state fill, so the first sound is as late as the next ones. */
   private void startStreaming() {
     lastSoundNanos = System.nanoTime();
-    if (!line.isRunning()) {
+    if (!started) {
       line.start();
+      started = true;
       writeSilence(frames(TARGET_MS - CHUNK_MS));
     }
   }
 
   /** Whether the line plays silence to keep the audio device awake. */
   private boolean keepingAwake(long now) {
-    return line != null && line.isRunning() && now - lastSoundNanos < keepAwakeNanos;
+    return line != null && started && now - lastSoundNanos < keepAwakeNanos;
   }
 
   /**
@@ -301,9 +315,10 @@ final class SoundMixer {
         }
         line.write(byteBuffer, 0, byteBuffer.length);
       }
-      if (voices.isEmpty() && line.isRunning() && !keepingAwake(System.nanoTime())) {
+      if (voices.isEmpty() && started && !keepingAwake(System.nanoTime())) {
         line.drain();
         line.stop();
+        started = false;
         idleSince = System.nanoTime();
       }
     } catch (RuntimeException e) {
@@ -347,6 +362,8 @@ final class SoundMixer {
       }
       line = l;
       lineFormat = format;
+      started = false;
+      idleSince = System.nanoTime();
       return true;
     } catch (Exception e) {
       SoundPlayer.reportFailure(e);
@@ -364,6 +381,7 @@ final class SoundMixer {
       line = null;
       lineFormat = null;
     }
+    started = false;
   }
 
   private void writeSilence(int frames) {

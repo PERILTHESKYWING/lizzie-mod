@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 /** Optional audio must never open a dialog or change the user's sound preferences. */
 final class SoundPlayer {
   private static final AtomicBoolean FAILURE_REPORTED = new AtomicBoolean();
+  private static final java.util.concurrent.atomic.AtomicLong LAST_REPORT =
+      new java.util.concurrent.atomic.AtomicLong();
 
   @FunctionalInterface
   interface LineProvider {
@@ -69,7 +71,11 @@ final class SoundPlayer {
 
   static void reportFailure(Exception failure) {
     // No message/path from the audio provider is logged; only the failure category is needed.
-    if (FAILURE_REPORTED.compareAndSet(false, true)) {
+    // At most once a minute, so app.log shows repeated device trouble without flooding.
+    long now = System.nanoTime();
+    long last = LAST_REPORT.get();
+    if ((last == 0 || now - last > 60_000_000_000L) && LAST_REPORT.compareAndSet(last, now)) {
+      FAILURE_REPORTED.set(true);
       LoggerFactory.getLogger(LogCategories.APP)
           .warn(
               "Optional sound playback failed ({}); gameplay and sound preferences unchanged",

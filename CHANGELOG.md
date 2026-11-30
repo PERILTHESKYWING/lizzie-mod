@@ -4,6 +4,8 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Stone sounds no longer stop for the rest of the session after an audio device hiccup (headphones plugged in or out, a Bluetooth reconnect, Windows switching the default device): the audio thread used to end on such an error while the app thought it was still running. The sound line also no longer closes during a momentary gap, and repeated audio errors are now logged at most once a minute in logs/app.log.
+
 - Stone sounds no longer go missing after a pause: the audio line keeps playing silence for 15 minutes after the last sound (and opens at start-up), because many audio devices (Bluetooth, HDMI, USB headsets, power-saving sound cards) fall asleep within a second and swallow the first few hundred milliseconds of the next sound, longer than a stone's click.
 - Yike Live Center redesigned: games are cards with a live/upcoming/finished badge, the event, both players with their countries, a black/white winrate bar, moves and viewers; categories are a switch, the search box searches events, players and countries, more games load as you scroll, and loading problems show a plain message with a retry button.
 - Faster stepping through a game: the boards, graph and winrate box follow every step at once, and the rest of the window (comment, lists, tree) is redrawn at most every 100 ms while stepping and right after the last step.
