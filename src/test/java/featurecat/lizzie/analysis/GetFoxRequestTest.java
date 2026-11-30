@@ -239,6 +239,27 @@ class GetFoxRequestTest {
     assertEquals("account_uid", payload.getString("fox_action"));
   }
 
+  @Test
+  void gameIdsReportAFoxErrorInsteadOfAnEmptyAccount() {
+    ScriptedFoxRequest ok =
+        new ScriptedFoxRequest()
+            .respond(
+                "YHWQFetchChessList",
+                "{\"result\":0,\"chesslist\":[{\"chessid\":\"g2\"},{\"chessid\":\"g1\"}]}");
+    assertEquals(List.of("g2", "g1"), ok.gameIds("123", "0"));
+    assertTrue(
+        new ScriptedFoxRequest()
+            .respond("YHWQFetchChessList", "{\"result\":0,\"chesslist\":[]}")
+            .gameIds("123", "g1")
+            .isEmpty());
+
+    ScriptedFoxRequest refused =
+        new ScriptedFoxRequest()
+            .respond("YHWQFetchChessList", "{\"result\":1004,\"resultstr\":\"too many requests\"}");
+    RuntimeException e = assertThrows(RuntimeException.class, () -> refused.gameIds("123", "0"));
+    assertTrue(e.getMessage().contains("too many requests"), e.getMessage());
+  }
+
   private static void runCommand(GetFoxRequest request, String command) throws Exception {
     Method handleCommand = GetFoxRequest.class.getDeclaredMethod("handleCommand", String.class);
     handleCommand.setAccessible(true);
