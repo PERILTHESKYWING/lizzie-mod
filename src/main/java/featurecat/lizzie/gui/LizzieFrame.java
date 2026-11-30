@@ -378,9 +378,6 @@ public class LizzieFrame extends JFrame {
   private String cachedComment = "";
   private int commentFontSize;
   private int commentPaneFontSize;
-  // private Rectangle commentRect;
-  // private int commentPos = 0;
-  //  private boolean redrawCommentForce = false;
   public ReadBoard readBoard;
   private Object readBoardRestartLock = new Object();
   private ReadBoard readBoardRestartTarget;
@@ -400,9 +397,6 @@ public class LizzieFrame extends JFrame {
   private long visitsStringTime;
   private int visitsCount = 4;
   private VisitsTemp[] visitsTemp = new VisitsTemp[visitsCount];
-  // private long lastPlayouts0 = 0;
-  // private long lastPlayouts1 = 0;
-  // private long lastPlayouts2 = 0;
   private long lastPlayouts = 0;
   public boolean isDrawVisitsInTitle = true;
   private Stone draggedstone;
@@ -441,9 +435,6 @@ public class LizzieFrame extends JFrame {
   public int selectedorder = -1;
   public int clickOrder = -1;
   public int currentRow = -1;
-  // public JPanel statusPanel;
-  //  public int mainPanleX;
-  //  public int mainPanleY;
   public int toolbarHeight = 26;
   public int topPanelHeight = Config.menuHeight;
   boolean isSmallCap = false;
@@ -456,9 +447,6 @@ public class LizzieFrame extends JFrame {
   public boolean noInput = true;
   public AnalysisTable analysisTable;
   static JTextField text;
-  //  private long startSyncTime = System.currentTimeMillis();
-  //  private boolean isSyncing = false;
-  //    private boolean noRedrawComment = false;
 
   // private boolean isSavingImage = false;
   public boolean isKeepingForce = false;
@@ -513,6 +501,7 @@ public class LizzieFrame extends JFrame {
   String titleBeforeTrying;
   public volatile BrowserFrame browserFrame;
   public YikeLiveDialog yikeLiveDialog;
+  private FoxLiveDialog foxLiveDialog;
   public BrowserInitializing browserInitializing;
   private final AtomicBoolean browserStarting = new AtomicBoolean(false);
   //  JFrame frame;
@@ -10687,15 +10676,16 @@ public class LizzieFrame extends JFrame {
         winRate = winRateC > -100 && winRateC < 100 ? winRateC : winRate;
 
         sb.append(String.format(Locale.ENGLISH, "%.1f", winRate));
-        if (Lizzie.board.getHistory().getData().isKataData) {
-          double scoreC = Lizzie.board.getHistory().getCurrentHistoryNode().getData().scoreMean;
+        BoardHistoryList hist = Lizzie.board.getHistory();
+        if (hist.getData().isKataData) {
+          double scoreC = hist.getCurrentHistoryNode().getData().scoreMean;
           if (scoreC != 0) {
-            if (Lizzie.board.getHistory().isBlacksTurn()) {
+            if (hist.isBlacksTurn()) {
               if (Lizzie.config.showKataGoScoreLeadWithKomi)
-                scoreC = scoreC + Lizzie.board.getHistory().getGameInfo().getKomi();
+                scoreC = scoreC + hist.getGameInfo().getKomi();
             } else {
               if (Lizzie.config.showKataGoScoreLeadWithKomi)
-                scoreC = -scoreC + Lizzie.board.getHistory().getGameInfo().getKomi();
+                scoreC = -scoreC + hist.getGameInfo().getKomi();
               else scoreC = -scoreC;
             }
             score = scoreC;
@@ -12260,6 +12250,7 @@ public class LizzieFrame extends JFrame {
   public void syncOnline(String url) {
     YikeSyncDebugLog.log(
         "LizzieFrame.syncOnline url=" + url + " onlineDialog=" + (onlineDialog != null));
+    if (foxLiveDialog != null) foxLiveDialog.stopFollowing(); // one live sync at a time
     if (onlineDialog == null) onlineDialog = new OnlineDialog(this);
     else {
       try {
@@ -12274,6 +12265,14 @@ public class LizzieFrame extends JFrame {
     onlineDialog.applyChangeWeb(url);
     syncLiveBoardStat();
     YikeSyncDebugLog.log("LizzieFrame.syncOnline done");
+  }
+
+  /** Follow a Fox game live from its share link. */
+  public void openFoxLiveDialog() {
+    if (foxLiveDialog == null || !foxLiveDialog.isDisplayable()) {
+      foxLiveDialog = new FoxLiveDialog(this, () -> Lizzie.board.getHistory());
+    }
+    foxLiveDialog.showAndActivate();
   }
 
   public void openYikeLiveDialog() {

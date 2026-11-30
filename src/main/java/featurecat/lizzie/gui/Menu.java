@@ -386,11 +386,8 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            Lizzie.frame.saveImage(
-                Lizzie.frame.statx,
-                Lizzie.frame.staty,
-                (int) (Lizzie.frame.grw * 1.03),
-                Lizzie.frame.grh + Lizzie.frame.stath);
+            LizzieFrame f = Lizzie.frame;
+            f.saveImage(f.statx, f.staty, (int) (f.grw * 1.03), f.grh + f.stath);
           }
         });
     saveMore.add(saveWinrate);
@@ -3975,6 +3972,10 @@ public class Menu extends JMenuBar {
           }
         });
 
+    final JFontMenuItem foxLive = new JFontMenuItem(resourceBundle.getString("Menu.foxLive"));
+    live.add(foxLive);
+    foxLive.addActionListener(e -> Lizzie.frame.openFoxLiveDialog());
+
     final JFontMenuItem yikeRoom =
         new JFontMenuItem(resourceBundle.getString("Menu.yikeRoom")); // ("弈客大厅");
     live.add(yikeRoom);
@@ -5969,7 +5970,6 @@ public class Menu extends JMenuBar {
               return;
             }
             if (EngineGameParameterControls.ordinaryHidden()) return;
-            // Lizzie.board.clearbestmovesafter(Lizzie.board.getHistory().getStart());
             if (chkPDA.isSelected()) {
               txtGfPDA.setEnabled(true);
               double pda = 0;
@@ -7271,12 +7271,6 @@ public class Menu extends JMenuBar {
                 selectAvoid.setIcon(iconAvoid);
               }
             }
-            //  Lizzie.frame.boardRenderer.removeSelectedRect();
-            //   if (Lizzie.frame.independentMainBoard != null)
-            //    Lizzie.frame.independentMainBoard.boardRenderer.removeSelectedRect();
-            //  Lizzie.frame.refresh();
-            //  featurecat.lizzie.gui.RightClickMenu.avoidcoords = "";
-            //   featurecat.lizzie.gui.RightClickMenu.allowcoords = "";
             // }
             Lizzie.frame.isKeepingForce = true;
           }
