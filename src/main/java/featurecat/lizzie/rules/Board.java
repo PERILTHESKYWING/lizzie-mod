@@ -4081,7 +4081,7 @@ public class Board {
 
       clearAfterMove();
       if (Lizzie.frame != null) {
-        Lizzie.frame.refresh();
+        Lizzie.frame.refreshAfterNavigation();
       }
       if (mutation.restorePreparationFailure != null) {
         failHistoryNavigation(expectedHistory);
@@ -4290,7 +4290,7 @@ public class Board {
     finishDirectHistoryNavigation(mutation);
     if (needRefresh) {
       clearAfterMove();
-      Lizzie.frame.refresh();
+      Lizzie.frame.refreshAfterNavigation();
     }
     return true;
   }
@@ -5702,7 +5702,7 @@ public class Board {
     finishDirectHistoryNavigation(mutation);
     if (needRefresh) {
       clearAfterMove();
-      Lizzie.frame.refresh();
+      Lizzie.frame.refreshAfterNavigation();
     }
     return true;
   }

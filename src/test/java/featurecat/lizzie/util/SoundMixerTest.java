@@ -85,7 +85,8 @@ class SoundMixerTest {
             w -> new SoundMixer.Pcm(format, clack),
             w -> {
               throw new AssertionError("no fallback for a supported sound");
-            });
+            },
+            0);
 
     mixer.play("stone", "/sound/Stone.wav");
     awaitStops(twoSounds, 1);
@@ -100,6 +101,36 @@ class SoundMixerTest {
         start,
         "every sound starts after the same fixed fill");
     for (int i = 0; i < clack.length; i++) assertEquals(clack[i], audio[start + i]);
+  }
+
+  @Test
+  void theLineKeepsPlayingSilenceSoTheDeviceStaysAwake() throws Exception {
+    AudioFormat format = new AudioFormat(22050, 16, 1, true, false);
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    CountDownLatch stops = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> fakeLine(written, stops),
+            w -> new SoundMixer.Pcm(format, new short[] {500, 500, 500}),
+            w -> {},
+            TimeUnit.MINUTES.toNanos(1));
+
+    mixer.warmUp("warm-up", "/sound/Stone.wav");
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (written.size() < 22050 && System.nanoTime() < deadline) Thread.onSpinWait();
+
+    assertTrue(written.size() >= 22050, "silence streams before the first stone");
+    assertEquals(1, stops.getCount(), "the line is not stopped while keeping the device awake");
+    mixer.play("stone", "/sound/Stone.wav");
+    deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    boolean heard = false;
+    while (!heard && System.nanoTime() < deadline) {
+      synchronized (written) {
+        for (short v : shorts(written.toByteArray())) heard |= v == 500;
+      }
+    }
+    assertTrue(heard, "the stone plays on the running line");
+    assertEquals(1, stops.getCount());
   }
 
   @Test

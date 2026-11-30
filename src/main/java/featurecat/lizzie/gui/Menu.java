@@ -505,9 +505,6 @@ public class Menu extends JMenuBar {
         new MenuListener() {
 
           public void menuSelected(MenuEvent e) {
-            //            if (Lizzie.config.uiConfig.optInt("autosave-interval-seconds", -1) > 0)
-            //              autoSave.setState(true);
-            //            else autoSave.setState(false);
             if (Lizzie.config.readKomi) loadKomi.setState(true);
             else loadKomi.setState(false);
           }
@@ -5302,8 +5299,10 @@ public class Menu extends JMenuBar {
     playSound.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.playSound = !Lizzie.config.playSound;
-            Lizzie.config.uiConfig.put("play-sound", Lizzie.config.playSound);
+            boolean on = !Lizzie.config.playSound;
+            Lizzie.config.playSound = on;
+            Lizzie.config.uiConfig.put("play-sound", on);
+            if (on) Utils.warmUpSound();
           }
         });
 

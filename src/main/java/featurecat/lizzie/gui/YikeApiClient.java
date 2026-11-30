@@ -327,6 +327,35 @@ public class YikeApiClient {
       return rate;
     }
 
+    public String getBlackCounty() {
+      return blackCounty;
+    }
+
+    public String getWhiteCounty() {
+      return whiteCounty;
+    }
+
+    public String getGameResult() {
+      return gameResult;
+    }
+
+    public long getPersonTimes() {
+      return personTimes;
+    }
+
+    /** Black's winrate in percent, or a negative number when Yike has no analysis. */
+    public double getBlackWinRate() {
+      return realtimeAnalysisFlag ? blackWinRate : -1;
+    }
+
+    public String getGameDate() {
+      return gameDate;
+    }
+
+    public String getBroadcastTime() {
+      return broadcastTime;
+    }
+
     public boolean isTopFlag() {
       return topFlag;
     }

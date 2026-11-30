@@ -1444,6 +1444,11 @@ public class Lizzie {
           });
       runReadyPresentationStep(
           () -> featurecat.lizzie.gui.ModUpdateNotice.showPendingResult(frame));
+      runReadyPresentationStep(
+          () -> {
+            if (config.playSound) featurecat.lizzie.util.Utils.warmUpSound();
+          });
+      runReadyPresentationStep(featurecat.lizzie.update.LowPauseGc::ensureInBackground);
     }
 
     private void runDeferredPdaPresentation() {
