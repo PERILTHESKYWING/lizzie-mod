@@ -7,6 +7,7 @@ import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.lang.Math.round;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.AnalysisCandidateValidator;
 import featurecat.lizzie.analysis.Branch;
@@ -107,6 +108,7 @@ public class BoardRenderer {
   private boolean unImportantCleared = false;
   private boolean hasBlockimage = false;
   private BufferedImage kataEstimateImage = emptyImage;
+  private final OwnershipOverlayCache ownershipOverlay = new OwnershipOverlayCache();
 
   private BufferedImage scoreImage = emptyImage;
 
@@ -478,22 +480,41 @@ public class BoardRenderer {
 
   private void drawEstimate() {
     boolean hasDraw = false;
+    BoardHistoryNode displayNode = Lizzie.frame.getDisplayNode();
     if (!Lizzie.frame.isInScoreMode
-        && !Lizzie.frame.shouldShowHeatmapFor(Lizzie.frame.getDisplayNode())
+        && !Lizzie.frame.shouldShowHeatmapFor(displayNode)
         && Lizzie.config.showKataGoEstimate
         && Lizzie.config.showKataGoEstimateOnMainbord) {
-      if (estimateArray != null) {
-        if (Lizzie.config.showKataGoEstimateBySize) {
-          drawKataEstimateBySize(estimateArray, shouldShowPreviousBestMoves());
-        } else {
-          drawKataEstimateByTransparent(estimateArray, shouldShowPreviousBestMoves(), false);
-        }
-        hasDraw = true;
-      } else if (preEstimateArray != null) {
-        if (Lizzie.config.showKataGoEstimateBySize) {
-          drawKataEstimateBySize(preEstimateArray, true);
-        } else {
-          drawKataEstimateByTransparent(preEstimateArray, true, false);
+      List<Double> estimate = estimateArray != null ? estimateArray : preEstimateArray;
+      if (estimate != null) {
+        boolean reverse = estimateArray == null || shouldShowPreviousBestMoves();
+        Config config = Lizzie.config;
+        BoardData data = displayNode.getData();
+        long state =
+            OwnershipOverlayCache.state(
+                config.showKataGoEstimateBySize,
+                reverse,
+                data.blackToPlay,
+                shouldShowCountBlockBig(),
+                config.showKataGoEstimateNotOnlive,
+                config.showKataGoEstimateSmall);
+        int[] geometry = {
+          boardWidth,
+          boardHeight,
+          scaledMarginWidth,
+          scaledMarginHeight,
+          squareWidth,
+          squareHeight,
+          Board.boardWidth,
+          Board.boardHeight
+        };
+        // Redraw only when the estimate, the position or the layout changed (not every frame).
+        if (!ownershipOverlay.upToDate(kataEstimateImage, estimate, data.stones, state, geometry)) {
+          BufferedImage drawn =
+              config.showKataGoEstimateBySize
+                  ? drawKataEstimateBySize(estimate, reverse)
+                  : drawKataEstimateByTransparent(estimate, reverse, false);
+          ownershipOverlay.remember(drawn, estimate, data.stones, state, geometry);
         }
         hasDraw = true;
       }
@@ -1176,7 +1197,7 @@ public class BoardRenderer {
     return Lizzie.config.showKataGoEstimateBigBelow;
   }
 
-  public void drawKataEstimateByTransparent(
+  public BufferedImage drawKataEstimateByTransparent(
       List<Double> estimateList, boolean reverse, boolean fromRawNet) {
     BufferedImage newEstimateImage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
     Graphics2D g = newEstimateImage.createGraphics();
@@ -1253,6 +1274,7 @@ public class BoardRenderer {
     }
     kataEstimateImage = newEstimateImage;
     g.dispose();
+    return newEstimateImage;
   }
 
   private double convertLength(double length) {
@@ -1265,7 +1287,7 @@ public class BoardRenderer {
     }
   }
 
-  public void drawKataEstimateBySize(List<Double> estimateList, boolean reverse) {
+  public BufferedImage drawKataEstimateBySize(List<Double> estimateList, boolean reverse) {
     BufferedImage newEstimateImage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
     Graphics2D g = newEstimateImage.createGraphics();
     boolean blackToPlay = Lizzie.frame.getDisplayNode().getData().blackToPlay;
@@ -1294,6 +1316,7 @@ public class BoardRenderer {
     }
     kataEstimateImage = newEstimateImage;
     g.dispose();
+    return newEstimateImage;
   }
 
   public void removeblock() {
