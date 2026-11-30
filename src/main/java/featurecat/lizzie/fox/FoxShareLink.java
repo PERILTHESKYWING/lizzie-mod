@@ -33,20 +33,31 @@ public record FoxShareLink(FoxWatchProtocol.RoomKey room, String chessId, String
 
   static FoxShareLink parse(String url) {
     Map<String, String> q = query(url);
-    String chess = q.getOrDefault("chessid", "").replaceAll("[^0-9]", "");
+    String chess = leadingDigits(q.get("chessid"));
     String title = q.getOrDefault("title", "");
     FoxWatchProtocol.RoomKey room = null;
     try {
-      int roomId = Integer.parseInt(q.getOrDefault("roomid", ""));
-      int type = Integer.parseInt(q.getOrDefault("svrtype", ""));
-      int id = Integer.parseInt(q.getOrDefault("svrid", ""));
-      long created = Long.parseLong(q.getOrDefault("createtime", ""));
+      int roomId = Integer.parseInt(leadingDigits(q.get("roomid")));
+      int type = Integer.parseInt(leadingDigits(q.get("svrtype")));
+      int id = Integer.parseInt(leadingDigits(q.get("svrid")));
+      long created = Long.parseLong(leadingDigits(q.get("createtime")));
       if (roomId > 0) room = new FoxWatchProtocol.RoomKey(type, id, roomId, created);
     } catch (NumberFormatException e) {
       room = null;
     }
     if (room == null && chess.isEmpty()) return null;
     return new FoxShareLink(room, chess, title);
+  }
+
+  /**
+   * The number a value starts with: chat apps glue the words after a link onto it ({@code
+   * createtime=1764400000点击观看}).
+   */
+  private static String leadingDigits(String value) {
+    if (value == null) return "";
+    int end = 0;
+    while (end < value.length() && value.charAt(end) >= '0' && value.charAt(end) <= '9') end++;
+    return value.substring(0, end);
   }
 
   private static Map<String, String> query(String url) {
