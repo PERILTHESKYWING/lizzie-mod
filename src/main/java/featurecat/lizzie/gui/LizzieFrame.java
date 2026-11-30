@@ -3006,11 +3006,6 @@ public class LizzieFrame extends JFrame {
     programs.setVisible(true);
   }
 
-  //  public static void openAvoidmoves() {
-  //    Avoidmoves Avoidmoves = new Avoidmoves();
-  //    Avoidmoves.setVisible(true);
-  //  }
-
   public boolean openRightClickMenu(int x, int y) {
     if (clickOrder != -1) {
       clearSuggestionTablePreview();
@@ -3030,30 +3025,10 @@ public class LizzieFrame extends JFrame {
 
     if (Lizzie.board.getstonestat(coords) == Stone.BLACK
         || Lizzie.board.getstonestat(coords) == Stone.WHITE) {
-      //  RightClickMenu2.Store(x, y);
-      //      Timer timer = new Timer();
-      //      timer.schedule(
-      //          new TimerTask() {
-      //            public void run() {
-      //              Lizzie.frame.showmenu2(x, y, coords);
-      //              this.cancel();
-      //            }
-      //          },
-      //          50);
       showmenu2(x, y, coords);
       return true;
     } else {
       showmenu(x, y, coords);
-      //      RightClickMenu.Store(x, y);
-      //      Timer timer = new Timer();
-      //      timer.schedule(
-      //          new TimerTask() {
-      //            public void run() {
-      //              Lizzie.frame.showmenu(x, y, coords);
-      //              this.cancel();
-      //            }
-      //          },
-      //          50);
     }
     return true;
   }
@@ -4458,12 +4433,6 @@ public class LizzieFrame extends JFrame {
     if (deferKifuOpenUntilAutomaticQuickAnalysisRestored(() -> openFileWithAna(isFlashMode))) {
       return;
     }
-    //   boolean ponder = false;
-    //  double komi = Lizzie.board.getHistory().getGameInfo().getKomi();
-    //    if (Lizzie.leelaz.isPondering()) {
-    //      ponder = true;
-    //      Lizzie.leelaz.togglePonder();
-    //    }
     JSONObject filesystem = Lizzie.config.persisted.getJSONObject("filesystem");
     // JFrame frame = new JFrame();
     this.setAlwaysOnTop(false);
@@ -7988,6 +7957,34 @@ public class LizzieFrame extends JFrame {
       default:
     }
   }
+
+  /**
+   * After a step through the game: the boards, graph and winrate box follow every step at once; the
+   * rest of the window (comment, lists, tree) is redrawn at most every {@link
+   * #NAVIGATION_FULL_REFRESH_MS} while stepping, and always shortly after the last step.
+   */
+  public void refreshAfterNavigation() {
+    if (!SwingUtilities.isEventDispatchThread() || mainPanel == null) {
+      refresh();
+      return;
+    }
+    if (independentSubBoard != null && independentSubBoard.isVisible())
+      independentSubBoard.refresh();
+    if (independentMainBoard != null && independentMainBoard.isVisible())
+      independentMainBoard.refresh();
+    if (floatBoard != null && floatBoard.isVisible()) floatBoard.refresh();
+    redrawBoardSurfacesOnly = true;
+    redrawWinratePaneOnly = true;
+    repaintDynamicRegions(true);
+    if (navigationRefreshTimer == null) {
+      navigationRefreshTimer = new javax.swing.Timer(NAVIGATION_FULL_REFRESH_MS, e -> refresh());
+      navigationRefreshTimer.setRepeats(false);
+    }
+    if (!navigationRefreshTimer.isRunning()) navigationRefreshTimer.start();
+  }
+
+  private static final int NAVIGATION_FULL_REFRESH_MS = 100;
+  private javax.swing.Timer navigationRefreshTimer;
 
   /** Gives a locally committed move priority over comments and other secondary UI maintenance. */
   public void refreshAfterMove() {

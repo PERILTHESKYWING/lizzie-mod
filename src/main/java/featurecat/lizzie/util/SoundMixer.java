@@ -27,6 +27,14 @@ final class SoundMixer {
   static final int FADE_MS = 4;
   static final long IDLE_CLOSE_NANOS = 5L * 60 * 1_000_000_000L;
 
+  /**
+   * How long the line keeps playing silence after the last sound. Many audio devices (Bluetooth,
+   * HDMI, USB headsets, power-saving sound cards) fall asleep within a second of silence and
+   * swallow the first few hundred milliseconds when sound resumes, which is longer than a stone's
+   * click: stones after a pause were not heard. A running stream keeps the device awake.
+   */
+  static final long KEEP_AWAKE_NANOS = 15L * 60 * 1_000_000_000L;
+
   /** Decoded audio: signed 16-bit little-endian samples, interleaved by channel. */
   record Pcm(AudioFormat format, short[] samples) {}
 
@@ -57,14 +65,26 @@ final class SoundMixer {
   private SourceDataLine line;
   private AudioFormat lineFormat;
   private long idleSince;
+  private long lastSoundNanos;
   private short[] mixBuffer = new short[0];
   private byte[] byteBuffer = new byte[0];
 
   SoundMixer(SoundPlayer.LineProvider lines, Decoder decoder, Consumer<String> fallback) {
+    this(lines, decoder, fallback, KEEP_AWAKE_NANOS);
+  }
+
+  SoundMixer(
+      SoundPlayer.LineProvider lines,
+      Decoder decoder,
+      Consumer<String> fallback,
+      long keepAwakeNanos) {
     this.lines = lines;
     this.decoder = decoder;
     this.fallback = fallback;
+    this.keepAwakeNanos = keepAwakeNanos;
   }
+
+  private final long keepAwakeNanos;
 
   static SoundMixer shared() {
     SoundMixer m = shared;
@@ -124,6 +144,13 @@ final class SoundMixer {
     return wait;
   }
 
+  private static final String WARM_UP = "warm-up:";
+
+  /** Opens the audio line ahead of the first sound and keeps the device awake. */
+  void warmUp(String kind, String wav) {
+    play(kind, WARM_UP + wav);
+  }
+
   /** For tests: records a request made at {@code at} without starting the audio thread. */
   void requestAt(String kind, String wav, long at) {
     synchronized (lock) {
@@ -141,8 +168,9 @@ final class SoundMixer {
     try {
       while (true) {
         String wav = awaitWork();
-        if (wav != null) startVoice(wav);
-        if (!voices.isEmpty()) feedLine();
+        if (wav != null && wav.startsWith(WARM_UP)) warmUp(wav.substring(WARM_UP.length()));
+        else if (wav != null) startVoice(wav);
+        if (line != null && (!voices.isEmpty() || keepingAwake(System.nanoTime()))) feedLine();
       }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -162,7 +190,7 @@ final class SoundMixer {
         String wav = takeSettled(now);
         if (wav != null) return wav;
         long wait;
-        if (!voices.isEmpty()) {
+        if (!voices.isEmpty() || keepingAwake(now)) {
           wait = nanosUntilLineNeedsAudio();
           if (wait <= 0) return null;
           wait = Math.min(wait, nanosUntilSettled(now));
@@ -206,11 +234,7 @@ final class SoundMixer {
       }
       if (!openLine(pcm.format())) return;
     }
-    if (!line.isRunning()) {
-      line.start();
-      // Start at the steady-state fill, so the first sound comes as late as the following ones.
-      writeSilence(frames(TARGET_MS - CHUNK_MS));
-    }
+    startStreaming();
     int fade = frames(FADE_MS);
     int playing = 0;
     for (Voice v : voices) if (!v.fading()) playing++;
@@ -223,10 +247,48 @@ final class SoundMixer {
     voices.add(new Voice(pcm.samples(), lineFormat.getChannels()));
   }
 
+  /** Starts the line at the steady-state fill, so the first sound is as late as the next ones. */
+  private void startStreaming() {
+    lastSoundNanos = System.nanoTime();
+    if (!line.isRunning()) {
+      line.start();
+      writeSilence(frames(TARGET_MS - CHUNK_MS));
+    }
+  }
+
+  /** Whether the line plays silence to keep the audio device awake. */
+  private boolean keepingAwake(long now) {
+    return line != null && line.isRunning() && now - lastSoundNanos < keepAwakeNanos;
+  }
+
+  /**
+   * Opens the line for {@code wav}'s format and starts the silent stream, so even the first stone
+   * after start-up finds the audio device awake.
+   */
+  private void warmUp(String wav) {
+    try {
+      Pcm pcm = cache.get(wav);
+      if (pcm == null) {
+        pcm = decoder.decode(wav);
+        if (pcm == null) return;
+        cache.put(wav, pcm);
+      }
+      if (line == null && !openLine(pcm.format())) return;
+      startStreaming();
+    } catch (Exception e) {
+      SoundPlayer.reportFailure(e);
+    }
+  }
+
   /** Mixes and writes one chunk, or several until the line holds the target fill. */
   private void feedLine() {
     try {
-      while (!voices.isEmpty() && nanosUntilLineNeedsAudio() <= 0) {
+      // At most one target fill per pass, so new requests are picked up in between.
+      for (int chunk = 0;
+          chunk <= TARGET_MS / CHUNK_MS
+              && (!voices.isEmpty() || keepingAwake(System.nanoTime()))
+              && nanosUntilLineNeedsAudio() <= 0;
+          chunk++) {
         int samples = frames(CHUNK_MS) * lineFormat.getChannels();
         if (mixBuffer.length != samples) {
           mixBuffer = new short[samples];
@@ -239,7 +301,7 @@ final class SoundMixer {
         }
         line.write(byteBuffer, 0, byteBuffer.length);
       }
-      if (voices.isEmpty()) {
+      if (voices.isEmpty() && line.isRunning() && !keepingAwake(System.nanoTime())) {
         line.drain();
         line.stop();
         idleSince = System.nanoTime();

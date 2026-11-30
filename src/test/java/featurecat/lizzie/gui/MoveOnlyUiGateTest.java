@@ -911,6 +911,35 @@ class MoveOnlyUiGateTest {
   }
 
   @Test
+  void steppingThroughTheGameRepaintsBoardsAtOnceAndTheRestThrottled() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      TrackingLizzieFrame frame = configuredFrame();
+      Lizzie.frame = frame;
+
+      javax.swing.SwingUtilities.invokeAndWait(
+          () -> {
+            frame.refreshAfterNavigation();
+            frame.refreshAfterNavigation();
+          });
+
+      assertTrue((boolean) getField(LizzieFrame.class, frame, "redrawBoardSurfacesOnly"));
+      assertTrue((boolean) getField(LizzieFrame.class, frame, "redrawWinratePaneOnly"));
+      assertEquals(0, frame.fullRefreshes, "no full refresh inside the navigation step");
+      javax.swing.Timer timer =
+          (javax.swing.Timer) getField(LizzieFrame.class, frame, "navigationRefreshTimer");
+      assertTrue(timer.isRunning(), "the rest of the window follows shortly");
+      assertEquals(100, timer.getInitialDelay());
+      timer.stop();
+      javax.swing.SwingUtilities.invokeAndWait(
+          () -> timer.getActionListeners()[0].actionPerformed(null));
+      assertEquals(1, frame.fullRefreshes, "one full refresh for the burst of steps");
+    } finally {
+      env.close();
+    }
+  }
+
+  @Test
   void boardClickClearsSettledSuggestionBeforeMoveRendering() throws Exception {
     TestEnvironment env = TestEnvironment.open();
     try {

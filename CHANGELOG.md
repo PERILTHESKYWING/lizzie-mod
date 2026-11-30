@@ -4,6 +4,11 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Stone sounds no longer go missing after a pause: the audio line keeps playing silence for 15 minutes after the last sound (and opens at start-up), because many audio devices (Bluetooth, HDMI, USB headsets, power-saving sound cards) fall asleep within a second and swallow the first few hundred milliseconds of the next sound, longer than a stone's click.
+- Yike Live Center redesigned: games are cards with a live/upcoming/finished badge, the event, both players with their countries, a black/white winrate bar, moves and viewers; categories are a switch, the search box searches events, players and countries, more games load as you scroll, and loading problems show a plain message with a retry button.
+- Faster stepping through a game: the boards, graph and winrate box follow every step at once, and the rest of the window (comment, lists, tree) is redrawn at most every 100 ms while stepping and right after the last step.
+- The Windows app switches itself to Java's generational ZGC (pauses under a millisecond instead of up to tens of milliseconds) from the next start, after checking that the bundled runtime starts with it; options removed by hand from the launcher config stay removed.
+
 - Stone sounds play at a steady, low latency: they are decoded once and mixed on one audio line that stays open, instead of opening a new audio line in a new thread for every move (which made the click arrive at a different delay each time and could drop or mute sounds). Moves in quick succession overlap like real stones; jumping through many moves at once plays one click for the final position instead of a garbled burst.
 - Smoother main window: a repaint of a component on top of the board (the comment, which updates with every analysis line) no longer redraws the whole window underneath; analysis updates redraw only the boards, the graph and the winrate box; only changed regions are copied between frame buffers; the frame is kept in video memory so only changed regions are uploaded to the graphics card (this matters most on large and high-DPI screens); the board background is drawn as an opaque image. Nothing looks different.
 
