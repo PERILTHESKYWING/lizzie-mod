@@ -1,5 +1,7 @@
 package featurecat.lizzie.fox;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -74,5 +76,17 @@ class FoxWatchedGameTest {
     FoxWatchedGame game = new FoxWatchedGame();
     game.reset(List.of(start(19, 0), stone(3, 3, 1)));
     assertTrue(!game.toSgf().contains("AB["), game.toSgf());
+  }
+
+  @Test
+  void aGameStartedAgainAfterAResultIsNotFinished() {
+    FoxWatchProtocol.Operation result =
+        new FoxWatchProtocol.Operation(
+            FoxWatchProtocol.OP_RESULT, new FoxProto.Writer().varint(2, 2).toByteArray(), 3);
+    FoxWatchedGame game = new FoxWatchedGame();
+    game.reset(List.of(start(19, 0), stone(3, 3, 1), result, start(19, 0), stone(15, 15, 1)));
+    assertFalse(game.finished(), game.toSgf());
+    assertEquals(-1, game.winner());
+    assertTrue(game.toSgf().endsWith(";B[pp])"), game.toSgf());
   }
 }

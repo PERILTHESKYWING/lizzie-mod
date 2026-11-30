@@ -117,6 +117,8 @@ public final class FoxWatchedGame {
 
   private void start(FoxWatchProtocol.Start s) {
     started = true;
+    winner = -1; // a game started again in the same room (a continued match) is not over
+
     boardSize = s.boardSize();
     handicap = s.handicap();
     chessRule = s.chessRule();
