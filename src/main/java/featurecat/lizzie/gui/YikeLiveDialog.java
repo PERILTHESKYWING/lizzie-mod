@@ -60,7 +60,7 @@ public class YikeLiveDialog extends JFrame {
   private final List<Category> categories = new ArrayList<>();
   private Category category;
   private final JTextField filterField =
-      new PlaceholderField(text("YikeLiveDialog.search", "Search players or events"));
+      new LiveUi.HintField(text("YikeLiveDialog.search", "Search players or events"));
   private final JButton refreshButton = new JButton("\u21BB");
   private final JButton syncButton = new JButton(text("YikeLiveDialog.sync", "Sync"));
   private final JButton webButton = new JButton(text("YikeLiveDialog.openWeb", "Open web"));
@@ -240,7 +240,7 @@ public class YikeLiveDialog extends JFrame {
     ExplorerTheme.label(messageLabel, true, messageLabel.getFont().getSize2D() + 1f, Font.PLAIN);
     messageLabel.setAlignmentX(CENTER_ALIGNMENT);
     retryButton.setAlignmentX(CENTER_ALIGNMENT);
-    stylePrimary(retryButton);
+    LiveUi.primary(retryButton);
     retryButton.addActionListener(e -> loadGames(true));
     stack.add(messageLabel);
     stack.add(Box.createVerticalStrut(12));
@@ -261,7 +261,7 @@ public class YikeLiveDialog extends JFrame {
     buttons.setOpaque(false);
     ExplorerTheme.flat(webButton);
     webButton.addActionListener(e -> Lizzie.frame.openYikeLiveWeb());
-    stylePrimary(syncButton);
+    LiveUi.primary(syncButton);
     syncButton.setEnabled(false);
     syncButton.addActionListener(e -> syncSelectedGame());
     buttons.add(webButton);
@@ -281,17 +281,6 @@ public class YikeLiveDialog extends JFrame {
     ExplorerTheme.flat(b);
     b.setFont(b.getFont().deriveFont(Font.BOLD, b.getFont().getSize2D() + 4f));
     b.setToolTipText(tooltip);
-    b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-  }
-
-  private static void stylePrimary(JButton b) {
-    b.setFocusable(false);
-    b.setBackground(new Color(0x0F, 0x76, 0x6E));
-    b.setForeground(Color.WHITE);
-    b.setOpaque(true);
-    b.setBorderPainted(false);
-    b.setFont(b.getFont().deriveFont(Font.BOLD));
-    b.setBorder(BorderFactory.createEmptyBorder(6, 16, 6, 16));
     b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
   }
 
@@ -522,33 +511,6 @@ public class YikeLiveDialog extends JFrame {
       g.dispose();
       setForeground(isSelected() ? Color.WHITE : ExplorerTheme.TEXT);
       super.paintComponent(g0);
-    }
-  }
-
-  /** A search field that shows a hint while it is empty. */
-  private static final class PlaceholderField extends JTextField {
-    private final String hint;
-
-    PlaceholderField(String hint) {
-      this.hint = hint;
-      setBackground(ExplorerTheme.TRACK);
-      setForeground(ExplorerTheme.TEXT);
-      setCaretColor(ExplorerTheme.TEXT);
-      setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-    }
-
-    @Override
-    protected void paintComponent(Graphics g0) {
-      super.paintComponent(g0);
-      if (!getText().isEmpty()) return;
-      Graphics2D g = (Graphics2D) g0.create();
-      g.setRenderingHint(
-          RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-      g.setColor(ExplorerTheme.MUTED);
-      g.setFont(getFont());
-      java.awt.Insets in = getInsets();
-      g.drawString(hint, in.left, in.top + g.getFontMetrics().getAscent());
-      g.dispose();
     }
   }
 }
