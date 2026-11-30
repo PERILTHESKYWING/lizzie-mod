@@ -1,0 +1,54 @@
+# Mod notes (for coding agents)
+
+Facts about this fork that are not obvious from the code. Read with [AGENTS.md](../AGENTS.md).
+
+## Repositories and releases
+
+- `origin` = PERILTHESKYWING/lizzie-mod (this fork). `upstream` = wimi321/lizzieyzy-next: **never push there**.
+- `.github/workflows/sync-upstream.yml` merges upstream daily via `scripts/sync_upstream.py`. Only
+  translation bundles, `CHANGELOG.md`, `CLAUDE.md` and `scripts/architecture_budget.json` conflicts
+  are resolved automatically; anything else (or workflow changes) opens an issue instead.
+- Help → Update mod installs the jar that `publish-mod-jar.yml` builds from **`main`** on every push.
+  Code that is not on `main` never reaches the user.
+
+## Pull requests
+
+- Branch from `origin/main`, open a **draft** PR, wait until every check has finished, then mark it
+  ready (`POST /repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`).
+- **Never stack PRs** (base = another PR's branch): if the lower one merges first, merging the upper
+  one lands in a dead branch instead of `main` (this happened with the Fox PR).
+- Two PRs that both add a `CHANGELOG.md` entry conflict; merge `main` into the later one and keep both.
+- CI sometimes fails on Maven Central `429 Too Many Requests` before any test runs: re-run the job.
+
+## Budgets and rules in practice
+
+- `scripts/check_architecture_budget.py` counts lines and `Lizzie.config/frame/board` references in
+  **code only** (comments do not count). Offset new lines in hot spots by deleting commented-out dead
+  code; offset references by passing dependencies in or folding repeated lookups into a local.
+- Run `--tighten` after shrinking a file and commit the lower budget.
+- New user-visible strings go into all 8 bundles at the same position, translated.
+
+## Local testing in a cloud container
+
+- Use `LC_ALL=C.UTF-8`. `WorkDirectoryResolverTest` has two cases that fail only as root (pass in CI).
+- Java there may not reach some hosts directly (`UnknownHostException`); fetch API samples with curl
+  or Python instead. Xvfb emulates the GPU on the CPU, so video-memory gains do not show in timings.
+- Smoothness was measured with a UI event-dispatch timer (frame times), JFR, and a fake KataGo that
+  streams heavy `kata-analyze` output; set `auto-quick-analyze-on-load=false` in the test config or
+  analysis stops at random. Compare against `main` in the same harness, several runs.
+
+## Where the mod's features live
+
+- Realistic themes: `theme/BundledThemes`, `gui/ThemedStones`, `gui/AreaScaler` (exact downscaling).
+- Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
+  changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
+  frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
+- Sound: `util/SoundMixer` (one open line, fixed fill, keep-awake stream, survives device errors).
+- Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
+- Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
+  Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
+- Fox live uses Fox's own anonymous share-page protocol (`wss://wss.foxwq.com`). The live-game list
+  needs a login: do not try to get around that. Test fixtures in `src/test/resources/fox` were encoded
+  with protobufjs from the share page's schema; keep requests byte-identical to them.
+- Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
+  re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`).
