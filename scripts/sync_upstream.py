@@ -102,8 +102,11 @@ def merge(upstream, branch):
         for path in conflicted:
             with open(path, encoding="utf-8") as f:
                 text = f.read()
-            text = resolve_text(path, text)
-            if "<<<<<<<" in text:
+            try:
+                text = resolve_text(path, text)
+            except ValueError:  # e.g. a budget file that is not valid JSON on one side
+                text = None
+            if text is None or "<<<<<<<" in text:
                 git("merge", "--abort", check=False)
                 emit(status="conflict", files=path, behind=behind)
                 return 0

@@ -161,6 +161,18 @@ class MergeTest(unittest.TestCase):
         log = subprocess.run(["git", "log", "-1", "--format=%s"], cwd=mod, capture_output=True, text=True)
         self.assertEqual("mod", log.stdout.strip(), "main is left where it was")
 
+    def test_unresolvable_budget_conflicts_stop_the_sync_cleanly(self):
+        # Not valid JSON on either side, so the budgets cannot be merged automatically.
+        path = "scripts/architecture_budget.json"
+        up, mod = self.make_repos('"a": 1\n', '"a": 2\n', path=path)
+        result = self.merge(up, mod)
+        self.assertEqual("conflict", result.get("status"))
+        self.assertEqual(path, result["files"])
+        status = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=mod, capture_output=True, text=True
+        ).stdout
+        self.assertEqual("", status.strip(), "an aborted sync leaves the checkout clean")
+
     def test_code_conflicts_stop_the_sync(self):
         up, mod = self.make_repos("mod()\n", "upstream()\n", path="Main.java")
         result = self.merge(up, mod)
