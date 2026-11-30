@@ -29,6 +29,7 @@ class ResolveTest(unittest.TestCase):
 
     def test_only_known_files_are_resolved_automatically(self):
         self.assertTrue(sync_upstream.auto_resolvable("CHANGELOG.md"))
+        self.assertTrue(sync_upstream.auto_resolvable("CLAUDE.md"))
         self.assertTrue(
             sync_upstream.auto_resolvable("src/main/resources/l10n/DisplayStrings_zh_TW.properties")
         )

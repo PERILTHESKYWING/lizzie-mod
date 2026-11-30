@@ -4,8 +4,8 @@
 Used by .github/workflows/sync-upstream.yml. Only conflicts that are known to be harmless are
 resolved automatically:
 
-* translation bundles and CHANGELOG.md, where both sides added lines next to each other: both
-  sides are kept (ours first);
+* translation bundles, CHANGELOG.md and CLAUDE.md, where both sides added lines next to each
+  other: both sides are kept (ours first);
 * scripts/architecture_budget.json: each conflicting budget takes the larger value, and the
   budgets are tightened to the merged code afterwards.
 
@@ -44,6 +44,7 @@ def max_budgets(ours, theirs):
 def auto_resolvable(path):
     return (
         path == "CHANGELOG.md"
+        or path == "CLAUDE.md"
         or path == "scripts/architecture_budget.json"
         or re.fullmatch(r"src/main/resources/l10n/DisplayStrings[A-Za-z_]*\.properties", path)
         is not None
