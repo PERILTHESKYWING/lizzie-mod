@@ -214,7 +214,9 @@ final class TopBarCustomization {
       String label = labelOf(c);
       if (!label.isEmpty()) labels.add(label);
     }
-    labels.addAll(hidden); // items not built right now stay in the list
+    // items not built right now (markup tools while folded, Rules while off) stay in the list, so
+    // pressing OK does not drop the user's choice for them
+    labels.addAll(shown != null ? shown : hidden);
     return new ArrayList<>(labels);
   }
 
