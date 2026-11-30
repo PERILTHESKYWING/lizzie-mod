@@ -25,7 +25,6 @@ import sys
 
 UPSTREAM = "https://github.com/wimi321/lizzieyzy-next.git"
 CONFLICT = re.compile(r"<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", re.S)
-BUDGET_ENTRY = re.compile(r'^\s*"([^"]+)": (\d+),?\s*$', re.M)
 
 
 def union_lines(ours, theirs):
@@ -35,10 +34,19 @@ def union_lines(ours, theirs):
 
 
 def max_budgets(ours, theirs):
-    a = dict(BUDGET_ENTRY.findall(ours))
-    b = dict(BUDGET_ENTRY.findall(theirs))
-    keys = list(a) + [k for k in b if k not in a]
-    return "".join(f'    "{k}": {max(int(a.get(k, 0)), int(b.get(k, 0)))},\n' for k in keys)
+    """Both sides' budgets: every number takes the larger value, anything else keeps ours."""
+    if isinstance(ours, dict) and isinstance(theirs, dict):
+        merged = {k: max_budgets(v, theirs[k]) if k in theirs else v for k, v in ours.items()}
+        merged.update({k: v for k, v in theirs.items() if k not in ours})
+        return merged
+    if type(ours) is int and type(theirs) is int:
+        return max(ours, theirs)
+    return ours
+
+
+def conflict_side(text, side):
+    """The whole file as one side of every conflict block has it (1 = ours, 2 = theirs)."""
+    return CONFLICT.sub(lambda m: m.group(side), text)
 
 
 def auto_resolvable(path):
@@ -54,10 +62,11 @@ def auto_resolvable(path):
 def resolve_text(path, text):
     """Resolves all conflict blocks of an auto-resolvable file's text."""
     if path == "scripts/architecture_budget.json":
-        text = CONFLICT.sub(lambda m: max_budgets(m.group(1), m.group(2)), text)
-        out = re.sub(r",(\s*})", r"\1", text)  # a trailing comma left before a closing brace
-        json.loads(out)  # must still be valid JSON
-        return out
+        # Merged as JSON, not line by line: a conflict block can span a section boundary.
+        ours, theirs = (
+            json.loads(re.sub(r",(\s*})", r"\1", conflict_side(text, side))) for side in (1, 2)
+        )
+        return json.dumps(max_budgets(ours, theirs), indent=2) + "\n"
     return CONFLICT.sub(lambda m: union_lines(m.group(1), m.group(2)), text)
 
 

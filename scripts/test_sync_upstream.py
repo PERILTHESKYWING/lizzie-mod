@@ -27,6 +27,34 @@ class ResolveTest(unittest.TestCase):
         out = json.loads(sync_upstream.resolve_text("scripts/architecture_budget.json", text))
         self.assertEqual({"a.java": 12, "b.java": 5, "c.java": 7}, out["max_lines"])
 
+    def test_budget_conflicts_across_sections_keep_every_section(self):
+        # Both sides tightened budgets on either side of a section boundary (--tighten rewrites many
+        # entries at once), so the conflict block spans "}," and the next section's opening line.
+        text = (
+            '{\n  "max_lines": {\n    "a.java": 10,\n'
+            '<<<<<<< HEAD\n    "b.java": 6\n  },\n  "max_static_references": {\n'
+            '    "Lizzie.config": 90,\n'
+            '=======\n    "b.java": 8\n  },\n  "max_static_references": {\n'
+            '    "Lizzie.config": 100,\n'
+            '>>>>>>> upstream/main\n    "Lizzie.frame": 50\n  }\n}\n'
+        )
+        out = json.loads(sync_upstream.resolve_text("scripts/architecture_budget.json", text))
+        self.assertEqual({"a.java": 10, "b.java": 8}, out["max_lines"])
+        self.assertEqual({"Lizzie.config": 100, "Lizzie.frame": 50}, out["max_static_references"])
+
+    def test_budget_conflicts_keep_non_budget_lines(self):
+        text = (
+            "{\n<<<<<<< HEAD\n"
+            '  "_comment": "mod note",\n  "max_unlisted_file_lines": 2100,\n'
+            "=======\n"
+            '  "_comment": "upstream note",\n  "max_unlisted_file_lines": 2000,\n'
+            '>>>>>>> upstream/main\n  "max_lines": {\n    "a.java": 10\n  }\n}\n'
+        )
+        out = json.loads(sync_upstream.resolve_text("scripts/architecture_budget.json", text))
+        self.assertEqual("mod note", out["_comment"])
+        self.assertEqual(2100, out["max_unlisted_file_lines"])
+        self.assertEqual({"a.java": 10}, out["max_lines"])
+
     def test_only_known_files_are_resolved_automatically(self):
         self.assertTrue(sync_upstream.auto_resolvable("CHANGELOG.md"))
         self.assertTrue(sync_upstream.auto_resolvable("CLAUDE.md"))
