@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -63,6 +64,37 @@ class ResolveTest(unittest.TestCase):
         )
         self.assertFalse(sync_upstream.auto_resolvable("src/main/java/featurecat/lizzie/Lizzie.java"))
         self.assertFalse(sync_upstream.auto_resolvable(".github/workflows/ci.yml"))
+
+
+class WorkflowTest(unittest.TestCase):
+    WORKFLOW = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "sync-upstream.yml"
+    )
+
+    def run_scripts(self):
+        """The shell scripts of the workflow's run: steps."""
+        with open(self.WORKFLOW, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        scripts = []
+        for i, line in enumerate(lines):
+            m = re.match(r"^(\s*)(?:- )?run: ?(.*)$", line)
+            if not m:
+                continue
+            indent, body = len(m.group(1)), [m.group(2)]
+            for following in lines[i + 1 :]:
+                if following.strip() and len(following) - len(following.lstrip()) <= indent:
+                    break
+                body.append(following)
+            scripts.append("\n".join(body))
+        return scripts
+
+    def test_run_scripts_take_outputs_from_the_environment(self):
+        # Conflicting file names come from the original project; pasting them into a script with
+        # ${{ }} would run whatever shell a file name contains, with a token that can push to main.
+        scripts = self.run_scripts()
+        self.assertTrue(any("gh issue create" in s for s in scripts))
+        for script in scripts:
+            self.assertNotIn("${{", script)
 
 
 class MergeTest(unittest.TestCase):
