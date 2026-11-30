@@ -95,10 +95,12 @@ final class LiveMatchRenderer extends JComponent implements ListCellRenderer<Liv
     int barWidth = 128;
     int columnLeft = right - barWidth;
     g.setFont(small);
-    String counts =
-        java.text.MessageFormat.format(movesPattern, match.moves())
-            + "  ·  "
-            + java.text.MessageFormat.format(viewsPattern, LiveMatch.compact(match.views()));
+    String counts = java.text.MessageFormat.format(movesPattern, match.moves());
+    if (match.views() > 0) {
+      counts +=
+          "  \u00B7  "
+              + java.text.MessageFormat.format(viewsPattern, LiveMatch.compact(match.views()));
+    }
     FontMetrics sm = g.getFontMetrics();
     g.setColor(MUTED);
     g.drawString(counts, right - sm.stringWidth(counts), 25);
