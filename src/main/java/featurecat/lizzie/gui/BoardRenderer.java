@@ -27,16 +27,13 @@ import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
 import featurecat.lizzie.util.Utils;
 import java.awt.*;
-import java.awt.font.TextAttribute;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -75,7 +72,7 @@ public class BoardRenderer {
   private int scaledMarginHeight, availableHeight, squareHeight;
   public Optional<Branch> branchOpt = Optional.empty();
   private List<MoveData> bestMoves = new ArrayList<MoveData>();
-  private final Map<Font, Font[]> kerningFontCache = new HashMap<>();
+  private final FittedLabelCache labelCache = new FittedLabelCache();
   private long lastSuggestLogMs = 0;
   private long lastDrawCallLogMs = 0;
   private List<Double> estimateArray;
@@ -4101,14 +4098,9 @@ public class BoardRenderer {
       String string,
       float maximumFontHeight,
       double maximumFontWidth) {
-
-    Font font = makeFont(fontBase, style);
-    FontMetrics fm = g.getFontMetrics(font);
-    font = font.deriveFont((float) (font.getSize2D() * maximumFontWidth / fm.stringWidth(string)));
-    font = font.deriveFont(min(maximumFontHeight, font.getSize()));
-    g.setFont(font);
-    fm = g.getFontMetrics(font);
-    g.drawString(string, x - fm.stringWidth(string) / 2, y);
+    FittedLabelCache.Fitted label =
+        labelCache.fit(g, fontBase, style, string, maximumFontHeight, maximumFontWidth);
+    label.draw(g, x - label.width / 2, y);
   }
 
   private Font drawString(
@@ -4121,32 +4113,8 @@ public class BoardRenderer {
       float maximumFontHeight,
       double maximumFontWidth,
       int aboveOrBelow) {
-
-    Font font = makeFont(fontBase, style);
-
-    // set maximum size of font
-    FontMetrics fm = g.getFontMetrics(font);
-    font = font.deriveFont((float) (font.getSize2D() * maximumFontWidth / fm.stringWidth(string)));
-    font = font.deriveFont(min(maximumFontHeight, font.getSize()));
-    //    if(font.getSize()<15)
-    //    	font=new Font(font.getName(),Font.BOLD,font.getSize());
-    g.setFont(font);
-    fm = g.getFontMetrics(font);
-    int height = fm.getAscent() - fm.getDescent();
-    int verticalOffset;
-    if (aboveOrBelow == -1) {
-      verticalOffset = height / 2;
-    } else if (aboveOrBelow == 1) {
-      verticalOffset = -height / 2;
-    } else {
-      verticalOffset = 0;
-    }
-    // bounding box for debugging
-    // g.drawRect(x-(int)maximumFontWidth/2, y - height/2 + verticalOffset,
-    // (int)maximumFontWidth,
-    // height+verticalOffset );
-    g.drawString(string, x - fm.stringWidth(string) / 2, y + height / 2 + verticalOffset);
-    return font;
+    return labelCache.drawCentered(
+        g, x, y, fontBase, style, string, maximumFontHeight, maximumFontWidth, aboveOrBelow);
   }
 
   private Font drawStringForOrder(
@@ -4160,37 +4128,20 @@ public class BoardRenderer {
       double maximumFontWidth,
       int aboveOrBelow,
       boolean blackToPlay) {
-
-    Font font = makeFont(fontBase, style);
-
-    // set maximum size of font
-    FontMetrics fm = g.getFontMetrics(font);
-    font = font.deriveFont((float) (font.getSize2D() * maximumFontWidth / fm.stringWidth(string)));
-    font = font.deriveFont(min(maximumFontHeight, font.getSize()));
-    //    if(font.getSize()<15)
-    //    	font=new Font(font.getName(),Font.BOLD,font.getSize());
-    g.setFont(font);
-    fm = g.getFontMetrics(font);
-    int height = fm.getAscent() - fm.getDescent();
-    int verticalOffset;
-    if (aboveOrBelow == -1) {
-      verticalOffset = height / 2;
-    } else if (aboveOrBelow == 1) {
-      verticalOffset = -height / 2;
-    } else {
-      verticalOffset = 0;
-    }
-    int x1 = x - fm.stringWidth(string) / 2;
+    FittedLabelCache.Fitted label =
+        labelCache.fit(g, fontBase, style, string, maximumFontHeight, maximumFontWidth);
+    int height = label.ascent - label.descent;
+    int verticalOffset = aboveOrBelow == -1 ? height / 2 : aboveOrBelow == 1 ? -height / 2 : 0;
+    int x1 = x - label.width / 2;
     int y1 = y + height / 2 + verticalOffset;
-    int width = fm.stringWidth(string);
     g.setColor(
         Lizzie.config.whiteSuggestionOrderWhite && !blackToPlay
             ? new Color(155, 118, 36)
             : Color.ORANGE);
-    g.fillRect(x1, y1 - height, width, height + Math.max(1, height / 12));
+    g.fillRect(x1, y1 - height, label.width, height + Math.max(1, height / 12));
     g.setColor(Lizzie.config.whiteSuggestionOrderWhite && !blackToPlay ? Color.WHITE : Color.BLACK);
-    g.drawString(string, x1, y1);
-    return font;
+    label.draw(g, x1, y1);
+    return label.font;
   }
 
   private void drawString(
@@ -4231,23 +4182,6 @@ public class BoardRenderer {
       float maximumFontHeight,
       double maximumFontWidth) {
     drawString(g, x, y, fontBase, Font.BOLD, string, maximumFontHeight, maximumFontWidth, 0);
-  }
-
-  /**
-   * @return a font with kerning enabled
-   */
-  private Font makeFont(Font fontBase, int style) {
-    Font[] styles = kerningFontCache.computeIfAbsent(fontBase, ignored -> new Font[4]);
-    int styleIndex = style & 3;
-    Font cached = styles[styleIndex];
-    if (cached == null) {
-      Font font = fontBase.deriveFont(style, 100);
-      Map<TextAttribute, Object> attributes = new HashMap<>();
-      attributes.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
-      cached = font.deriveFont(attributes);
-      styles[styleIndex] = cached;
-    }
-    return cached;
   }
 
   private int[] calculatePixelMargins(boolean isBigMargin) {
