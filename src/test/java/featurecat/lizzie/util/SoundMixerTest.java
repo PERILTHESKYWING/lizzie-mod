@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.SourceDataLine;
@@ -160,7 +161,7 @@ class SoundMixerTest {
     assertEquals(1, opened.get(), "the first stone plays on the line that is already awake");
     assertEquals(1, decoded.get(), "with the sound decoded ahead");
 
-    mixer.stopKeepAwake();
+    mixer.soundOff();
     assertTrue(closes.await(10, TimeUnit.SECONDS), "turning sound off ends the hum");
   }
 
@@ -191,7 +192,7 @@ class SoundMixerTest {
     assertEquals(amplitude, peak(pause, end, end + 4410), "the pause is filled with the hum");
     assertEquals(1, opened.get(), "both stones play on the same running line");
     assertEquals(1, closes.getCount());
-    mixer.stopKeepAwake();
+    mixer.soundOff();
     assertTrue(closes.await(10, TimeUnit.SECONDS));
   }
 
@@ -229,6 +230,94 @@ class SoundMixerTest {
     awaitSound(written, clack, first + clack.length, amplitude);
     assertEquals(2, opened.get(), "the next stone opens the line again");
     assertTrue(closes.await(10, TimeUnit.SECONDS), "and that one is closed too");
+  }
+
+  @Test
+  void stoppingAnalysisEndsTheHum() throws Exception {
+    AtomicBoolean analysing = new AtomicBoolean(true);
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    CountDownLatch closes = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> realTimeLine(written, closes),
+            w -> new SoundMixer.Pcm(FORMAT, clack()),
+            w -> {},
+            TimeUnit.SECONDS.toNanos(10),
+            SoundMixer.KEEP_AWAKE_AMPLITUDE,
+            TimeUnit.SECONDS.toNanos(1));
+    mixer.followAnalysis(analysing::get);
+
+    mixer.warmUp("/sound/Stone.wav");
+    awaitSamples(written, 2205);
+    // A brief pause in analysis (loading a game, switching engines) does not end the hum.
+    analysing.set(false);
+    awaitSamples(written, 2205 + 441);
+    analysing.set(true);
+    awaitSamples(written, 2205 + 441 + 22050 * 3 / 2);
+    assertEquals(1, closes.getCount(), "the hum goes on while analysis runs");
+
+    analysing.set(false);
+    assertTrue(closes.await(10, TimeUnit.SECONDS), "stopping analysis ends the hum");
+  }
+
+  @Test
+  void aGamePlayedWithoutAnalysisKeepsTheHum() throws Exception {
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    CountDownLatch closes = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> realTimeLine(written, closes),
+            w -> new SoundMixer.Pcm(FORMAT, clack()),
+            w -> {},
+            TimeUnit.SECONDS.toNanos(10),
+            SoundMixer.KEEP_AWAKE_AMPLITUDE,
+            0);
+    mixer.followAnalysis(() -> false);
+
+    mixer.warmUp("/sound/Stone.wav");
+    awaitSamples(written, 4410);
+    assertEquals(1, closes.getCount(), "only stopping analysis that ran ends the hum");
+    mixer.soundOff();
+    assertTrue(closes.await(10, TimeUnit.SECONDS));
+  }
+
+  @Test
+  void movingTheMouseWakesTheHumOnlyWhileSoundIsOn() throws Exception {
+    AtomicInteger opened = new AtomicInteger();
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    CountDownLatch closes = new CountDownLatch(2);
+    CountDownLatch fallback = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> {
+              opened.incrementAndGet();
+              return realTimeLine(written, closes);
+            },
+            w -> w.endsWith(".mid") ? null : new SoundMixer.Pcm(FORMAT, clack()),
+            w -> fallback.countDown(),
+            TimeUnit.MILLISECONDS.toNanos(30),
+            SoundMixer.KEEP_AWAKE_AMPLITUDE);
+
+    mixer.wake("/sound/Stone.wav");
+    // Requests are handled in order: once this one has reached the fallback, the wake was handled.
+    mixer.play("other", "/sound/other.mid");
+    assertTrue(fallback.await(10, TimeUnit.SECONDS));
+    assertEquals(0, opened.get(), "with sound off, moving the mouse starts nothing");
+
+    mixer.warmUp("/sound/Stone.wav");
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (closes.getCount() > 1 && System.nanoTime() < deadline) Thread.onSpinWait();
+    assertEquals(1, closes.getCount(), "the hum has ended after its keep-awake time");
+
+    int before;
+    synchronized (written) {
+      before = written.size() / 2;
+    }
+    mixer.wake("/sound/Stone.wav");
+    short[] hum = awaitSamples(written, before + 2205);
+    assertEquals(2, opened.get(), "moving the mouse over the board starts the hum again");
+    assertTrue(peak(hum, before, hum.length) > 0);
+    assertTrue(closes.await(10, TimeUnit.SECONDS));
   }
 
   @Test

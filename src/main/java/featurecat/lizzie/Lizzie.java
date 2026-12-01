@@ -1446,6 +1446,11 @@ public class Lizzie {
           () -> featurecat.lizzie.gui.ModUpdateNotice.showPendingResult(frame));
       runReadyPresentationStep(
           () -> {
+            featurecat.lizzie.util.Utils.followAnalysisForSound(
+                () -> {
+                  Leelaz engine = leelaz;
+                  return engine != null && engine.isPondering();
+                });
             if (config.playSound) featurecat.lizzie.util.Utils.warmUpSound();
           });
       runReadyPresentationStep(featurecat.lizzie.update.LowPauseGc::ensureInBackground);

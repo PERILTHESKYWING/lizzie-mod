@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.StringTokenizer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.JComponent;
@@ -1125,7 +1126,17 @@ public class Utils {
   /** Starts the sound line when sound is turned on, and ends its hum when it is turned off. */
   public static void soundSwitched(boolean on) {
     if (on) warmUpSound();
-    else SoundMixer.shared().stopKeepAwake();
+    else SoundMixer.shared().soundOff();
+  }
+
+  /** The mouse moved over the board: wakes the speakers ahead of the next stone if sound is on. */
+  public static void wakeSound() {
+    SoundMixer.shared().wake(File.separator + "sound" + File.separator + "Stone.wav");
+  }
+
+  /** Lets the hum that keeps the speakers awake end when analysis is stopped. */
+  public static void followAnalysisForSound(BooleanSupplier analysing) {
+    SoundMixer.shared().followAnalysis(analysing);
   }
 
   public static void playByoyomi(int seconds) {
