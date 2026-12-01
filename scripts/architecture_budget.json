@@ -3,7 +3,7 @@
   "max_unlisted_file_lines": 2000,
   "max_lines": {
     "src/main/java/featurecat/lizzie/analysis/Leelaz.java": 25467,
-    "src/main/java/featurecat/lizzie/gui/LizzieFrame.java": 18412,
+    "src/main/java/featurecat/lizzie/gui/LizzieFrame.java": 18411,
     "src/main/java/featurecat/lizzie/analysis/EngineManager.java": 15750,
     "src/main/java/featurecat/lizzie/gui/Menu.java": 10901,
     "src/main/java/featurecat/lizzie/gui/MoveListFrame.java": 8313,
@@ -14,13 +14,13 @@
     "src/main/java/featurecat/lizzie/gui/ConfigDialog2.java": 6877,
     "src/main/java/featurecat/lizzie/gui/BottomToolbar.java": 5220,
     "src/main/java/featurecat/lizzie/rules/SGFParser.java": 5019,
-    "src/main/java/featurecat/lizzie/gui/BoardRenderer.java": 4703,
+    "src/main/java/featurecat/lizzie/gui/BoardRenderer.java": 4660,
     "src/main/java/featurecat/lizzie/gui/OnlineDialog.java": 4552,
     "src/main/java/featurecat/lizzie/util/KataGoAutoSetupHelper.java": 3996,
     "src/main/java/featurecat/lizzie/Config.java": 4031,
     "src/main/java/featurecat/lizzie/analysis/AnalysisEngine.java": 3259,
     "src/main/java/featurecat/lizzie/gui/WinrateGraph.java": 3189,
-    "src/main/java/featurecat/lizzie/gui/FloatBoardRenderer.java": 3061,
+    "src/main/java/featurecat/lizzie/gui/FloatBoardRenderer.java": 3006,
     "src/main/java/featurecat/lizzie/gui/RemoteComputeDialog.java": 3021,
     "src/main/java/featurecat/lizzie/logging/DiagnosticBundleExporter.java": 2668,
     "src/main/java/featurecat/lizzie/analysis/PlayerStrengthEstimator.java": 2171,
@@ -28,9 +28,9 @@
     "src/main/java/featurecat/lizzie/gui/NewHumanSlGameDialog.java": 1652
   },
   "max_static_references": {
-    "Lizzie.config": 6711,
+    "Lizzie.config": 6708,
     "Lizzie.frame": 3193,
-    "Lizzie.board": 1923,
+    "Lizzie.board": 1922,
     "Lizzie.leelaz": 1049,
     "Lizzie.leelaz2": 115,
     "Lizzie.engineManager": 148

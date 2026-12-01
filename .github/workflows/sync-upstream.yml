@@ -99,6 +99,7 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
+      BASE_SHA: ${{ needs.merge.outputs.base }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -107,7 +108,7 @@ jobs:
       - name: Move main forward (only if nobody pushed meanwhile)
         run: |
           git fetch origin main
-          if [ "$(git rev-parse origin/main)" != "${{ needs.merge.outputs.base }}" ]; then
+          if [ "$(git rev-parse origin/main)" != "$BASE_SHA" ]; then
             echo "main moved during the sync; the next run will try again."
             exit 0
           fi
@@ -122,19 +123,30 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      # Passed through the environment, never pasted into the script: the conflicting file names
+      # come from the original project's repository.
+      MERGE_STATUS: ${{ needs.merge.outputs.status }}
+      MERGE_RESULT: ${{ needs.merge.result }}
+      CONFLICT_FILES: ${{ needs.merge.outputs.files }}
+      BEHIND: ${{ needs.merge.outputs.behind }}
+      LINUX_RESULT: ${{ needs.linux.result }}
+      WINDOWS_RESULT: ${{ needs.windows.result }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Open or update the sync issue
         run: |
           title="Syncing the original project needs a look"
-          run="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          if [ "${{ needs.merge.outputs.status }}" = "conflict" ]; then
-            body="The original project has ${{ needs.merge.outputs.behind }} new commit(s), but merging them conflicts in: ${{ needs.merge.outputs.files }}. Main was not changed. Run: $run"
+          if [ "$MERGE_STATUS" = "conflict" ]; then
+            body="The original project has $BEHIND new commit(s), but merging them conflicts in: $CONFLICT_FILES. Main was not changed. Run: $RUN_URL"
+          elif [ "$MERGE_RESULT" = "failure" ]; then
+            body="Merging the original project failed before any checks ran. Main was not changed. Run: $RUN_URL"
           else
-            body="The original project's changes merged, but the checks failed (Linux: ${{ needs.linux.result }}, Windows: ${{ needs.windows.result }}). Main was not changed; the merged code is on the sync/upstream-candidate branch. Run: $run"
+            body="The original project's changes merged, but the checks failed (Linux: $LINUX_RESULT, Windows: $WINDOWS_RESULT). Main was not changed; the merged code is on the sync/upstream-candidate branch. Run: $RUN_URL"
           fi
-          number=$(gh issue list --repo "${{ github.repository }}" --state open --search "$title in:title" --json number --jq '.[0].number')
+          number=$(gh issue list --repo "$REPO" --state open --search "$title in:title" --json number --jq '.[0].number')
           if [ -n "$number" ]; then
-            gh issue comment "$number" --repo "${{ github.repository }}" --body "$body"
+            gh issue comment "$number" --repo "$REPO" --body "$body"
           else
-            gh issue create --repo "${{ github.repository }}" --title "$title" --body "$body"
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
           fi
