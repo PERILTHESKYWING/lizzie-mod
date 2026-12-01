@@ -134,6 +134,25 @@ class SoundMixerTest {
   }
 
   @Test
+  void theSilentStreamStopsWhenKeepAwakeEnds() throws Exception {
+    AudioFormat format = new AudioFormat(22050, 16, 1, true, false);
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    CountDownLatch stops = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> bufferedLine(written, stops),
+            w -> new SoundMixer.Pcm(format, new short[] {500, 500, 500}),
+            w -> {},
+            TimeUnit.MILLISECONDS.toNanos(30));
+
+    mixer.warmUp("warm-up", "/sound/Stone.wav");
+
+    // The line still holds audio when keep-awake ends, so the mixer wakes up after it has ended.
+    // Otherwise the line stayed started with nothing written for the 5-minute idle period.
+    assertTrue(stops.await(10, TimeUnit.SECONDS), "the line is drained and stopped");
+  }
+
+  @Test
   void aDeviceErrorDoesNotSilenceLaterStones() throws Exception {
     AudioFormat format = new AudioFormat(22050, 16, 1, true, false);
     ByteArrayOutputStream written = new ByteArrayOutputStream();
@@ -215,6 +234,22 @@ class SoundMixerTest {
                     yield null;
                   }
                   default -> null;
+                });
+  }
+
+  /** A line that, like a real device, still holds about 100 ms more than the target fill. */
+  private static SourceDataLine bufferedLine(ByteArrayOutputStream written, CountDownLatch stops) {
+    SourceDataLine line = fakeLine(written, stops);
+    int held = (SoundMixer.TARGET_MS + 100) * 22050 / 1000 * 2;
+    return (SourceDataLine)
+        Proxy.newProxyInstance(
+            SoundMixerTest.class.getClassLoader(),
+            new Class<?>[] {SourceDataLine.class},
+            (proxy, method, args) ->
+                switch (method.getName()) {
+                  case "getBufferSize" -> held;
+                  case "available" -> 0;
+                  default -> method.invoke(line, args);
                 });
   }
 
