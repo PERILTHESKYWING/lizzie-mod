@@ -49,6 +49,9 @@ final class TopBarCustomization {
   /** The items to show (version 2), or null when the older "hidden" list is used. */
   private Set<String> shown;
 
+  /** Other texts a button takes on (New game reads End game during a game) to its own label. */
+  private final Map<String, String> aliases = new java.util.HashMap<>();
+
   /** Components this class hid, so un-ticking can show exactly those again. */
   private final Map<Component, Boolean> hiddenByUs = new IdentityHashMap<>();
 
@@ -83,6 +86,17 @@ final class TopBarCustomization {
   boolean isHidden(String label) {
     if (label.isEmpty()) return false;
     return shown != null ? !shown.contains(label) : hidden.contains(label);
+  }
+
+  /** Treats an item showing {@code alternate} as the item named {@code base}. */
+  void alias(String alternate, String base) {
+    if (!alternate.isEmpty() && !alternate.equals(base)) aliases.put(alternate, base);
+  }
+
+  /** The label that the choice keeps for {@code c}: its own label, or the one it stands in for. */
+  String nameOf(Component c) {
+    String label = labelOf(c);
+    return aliases.getOrDefault(label, label);
   }
 
   /** The text that names a toolbar item, or "" when it has none (it then stays visible). */
@@ -144,7 +158,7 @@ final class TopBarCustomization {
     List<Component> items = items(content);
     for (Component c : items) {
       if (isSeparator(c)) continue;
-      String label = labelOf(c);
+      String label = nameOf(c);
       boolean hide = isHidden(label);
       if (hide && c.isVisible()) {
         c.setVisible(false);
@@ -192,7 +206,7 @@ final class TopBarCustomization {
     for (Component item : items(content)) {
       if (isSeparator(item)) continue;
       if (item == target || (item instanceof Container box && box.isAncestorOf(target))) {
-        String label = labelOf(item);
+        String label = nameOf(item);
         if (!label.isEmpty() && isHidden(label)) {
           if (shown != null) shown.add(label);
           else hidden.remove(label);
@@ -211,7 +225,7 @@ final class TopBarCustomization {
     Set<String> labels = new LinkedHashSet<>();
     for (Component c : items(content)) {
       if (isSeparator(c)) continue;
-      String label = labelOf(c);
+      String label = nameOf(c);
       if (!label.isEmpty()) labels.add(label);
     }
     // items not built right now (markup tools while folded, Rules while off) stay in the list, so

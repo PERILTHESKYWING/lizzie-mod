@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.ResourceBundle;
 import java.util.Set;
 import javax.swing.JButton;
 import javax.swing.JPanel;
@@ -36,5 +37,22 @@ class TopBarChoiceTest {
     TopBarCustomization reloaded = new TopBarCustomization(file, Set.of("Fox Kifu"));
     assertFalse(reloaded.isHidden("Eraser"), "unfolding the markup tools shows the Eraser again");
     assertTrue(reloaded.isHidden("Tencent"));
+  }
+
+  @Test
+  void theNewGameButtonStaysWhileItReadsEndGame() {
+    TopHeaderPanel bar = new TopHeaderPanel(tmp.resolve("b.json"), TopHeaderPanel.defaultShown());
+    ResourceBundle strings = ResourceBundle.getBundle("l10n.DisplayStrings");
+    JButton newGame = new JButton(strings.getString("Menu.newGameBtn"));
+    JButton stopGame = new JButton(strings.getString("Menu.endGameBtn"));
+    bar.add(newGame);
+    bar.add(stopGame);
+    bar.customization().apply(bar.content());
+    assertTrue(newGame.isVisible());
+    assertTrue(stopGame.isVisible(), "the engine game's Stop button stands in for New game");
+
+    newGame.setText(strings.getString("Menu.endGameBtn")); // a game against the engine started
+    bar.customization().apply(bar.content());
+    assertTrue(newGame.isVisible(), "the button that ends the game is not hidden");
   }
 }

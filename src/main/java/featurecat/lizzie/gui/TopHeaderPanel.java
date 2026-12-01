@@ -38,6 +38,10 @@ public class TopHeaderPanel extends JPanel {
 
   TopHeaderPanel(java.nio.file.Path customizationFile, java.util.Set<String> defaultShown) {
     customization = new TopBarCustomization(customizationFile, defaultShown);
+    // during a game New game reads End game (and the engine game's Stop button too), Pause reads
+    // Continue: they keep the place the user chose for the button
+    customization.alias(label("Menu.endGameBtn"), label("Menu.newGameBtn"));
+    customization.alias(label("Menu.continueGameBtn"), label("Menu.pauseGameBtn"));
     setLayout(new BorderLayout());
     setOpaque(false);
     setBorder(new EmptyBorder(2, 6, 2, 6));
@@ -84,11 +88,13 @@ public class TopHeaderPanel extends JPanel {
   /** The default buttons' labels in the current language. */
   static java.util.Set<String> defaultShown() {
     java.util.Set<String> labels = new java.util.LinkedHashSet<>();
-    for (String key : DEFAULT_SHOWN_KEYS) {
-      javax.swing.JLabel probe = new javax.swing.JLabel(text(key));
-      labels.add(TopBarCustomization.labelOf(probe));
-    }
+    for (String key : DEFAULT_SHOWN_KEYS) labels.add(label(key));
     return labels;
+  }
+
+  /** The toolbar label of the string {@code key} in the current language. */
+  static String label(String key) {
+    return TopBarCustomization.labelOf(new javax.swing.JLabel(text(key)));
   }
 
   private static java.nio.file.Path defaultCustomizationFile() {
