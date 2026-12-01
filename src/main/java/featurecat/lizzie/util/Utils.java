@@ -1114,9 +1114,9 @@ public class Utils {
     return captured >= 3 ? "deadStoneMore.wav" : captured > 0 ? "deadStone.wav" : "Stone.wav";
   }
 
-  /** Opens the audio line ahead of the first stone so that one is heard too. */
+  /** Decodes the stone sound ahead of the first move, so the first stone is not late. */
   public static void warmUpSound() {
-    SoundMixer.shared().warmUp("warm-up", File.separator + "sound" + File.separator + "Stone.wav");
+    SoundMixer.shared().preload("preload", File.separator + "sound" + File.separator + "Stone.wav");
   }
 
   public static void playByoyomi(int seconds) {

@@ -43,9 +43,11 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
-- Sound: `util/SoundMixer` (one open line, fixed fill, keep-awake stream, survives device errors).
-  The keep-awake stream must not be all zeros: some devices sleep on digital silence even while a
-  stream runs. It is a quiet 25 Hz square wave (`KEEP_AWAKE_LEVEL`).
+- Sound: `util/SoundMixer` (one line shared by sounds in quick succession, fixed fill, survives
+  device errors). The line closes `LINGER_NANOS` after the last sound and `preload` only decodes,
+  so a stone after a pause starts a new stream as upstream LizzieYzy always did. A stream kept
+  running through silence (zeros, or a -84 dBFS keep-awake signal in PR #41) cut off the start of
+  the next click after about a second on the maintainer's Windows PC.
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.

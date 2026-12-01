@@ -14,12 +14,16 @@ import javax.sound.sampled.SourceDataLine;
  * <p>Each sound used to start a thread that opened a new audio line, which takes from a few to a
  * few hundred milliseconds depending on the system, so the click came at a different delay every
  * time; a shared counter (not thread safe) dropped sounds, and a jump through many moves started a
- * burst of threads. Here the sounds are decoded once, one line stays open, and a single audio
- * thread mixes up to {@link #MAX_VOICES} overlapping sounds, keeping the line's buffer at a fixed
- * fill so every sound is heard the same time after its move. Requests that come within {@link
- * #SETTLE_NANOS} of each other (a jump through many moves) play once, for the last one. Between
- * sounds the line plays an inaudible signal that keeps the audio device awake ({@link
- * #KEEP_AWAKE_LEVEL}).
+ * burst of threads. Here the sounds are decoded once, and a single audio thread mixes up to {@link
+ * #MAX_VOICES} overlapping sounds on one line, keeping its buffer at a fixed fill so every sound is
+ * heard the same time after its move. Requests that come within {@link #SETTLE_NANOS} of each other
+ * (a jump through many moves) play once, for the last one.
+ *
+ * <p>The line stays open only while sounds follow each other closely ({@link #LINGER_NANOS}), and
+ * is closed after that, so a stone after a pause starts a new audio stream, as the system's own
+ * sounds do. A line kept running between sounds (silent, or with an inaudible signal) let the audio
+ * path settle into quiet after about a second, and it cut off the start of the next click: only a
+ * muffled tail was heard after a pause and on the first move.
  */
 final class SoundMixer {
   static final long SETTLE_NANOS = 8_000_000L;
@@ -27,26 +31,13 @@ final class SoundMixer {
   static final int CHUNK_MS = 10;
   static final int TARGET_MS = 40;
   static final int FADE_MS = 4;
-  static final long IDLE_CLOSE_NANOS = 5L * 60 * 1_000_000_000L;
 
   /**
-   * How long the line keeps playing after the last sound. Many audio devices (Bluetooth, HDMI, USB
-   * headsets, power-saving sound cards) fall asleep within a second of silence and swallow the
-   * first few hundred milliseconds when sound resumes, which is longer than a stone's click: stones
-   * after a pause were not heard. A running stream keeps the device awake.
+   * How long the line keeps running after the last sound before it is closed: long enough for moves
+   * in quick succession (stepping through a game) to share it, well below the second of quiet after
+   * which the start of the next click was lost.
    */
-  static final long KEEP_AWAKE_NANOS = 15L * 60 * 1_000_000_000L;
-
-  /**
-   * The keep-awake stream is a 25 Hz square wave of this many 16-bit steps (about -84 dBFS), not
-   * digital silence. Some devices (HDMI and DisplayPort monitors, USB and wireless headsets,
-   * amplifiers with a noise gate) stay asleep while a stream runs if its samples are all zero, so a
-   * stream of zeros still cut off the click of a stone placed after a second's pause, and of the
-   * first stone. This signal is far below what can be heard, but it is not silence.
-   */
-  static final int KEEP_AWAKE_LEVEL = 2;
-
-  static final int KEEP_AWAKE_HALF_PERIOD_MS = 20;
+  static final long LINGER_NANOS = 250_000_000L;
 
   /** Decoded audio: signed 16-bit little-endian samples, interleaved by channel. */
   record Pcm(AudioFormat format, short[] samples) {}
@@ -77,35 +68,32 @@ final class SoundMixer {
   private final List<Voice> voices = new ArrayList<>();
   private SourceDataLine line;
   private AudioFormat lineFormat;
-  private long idleSince;
 
   /** Whether the line was started (Java's isRunning() turns false during a momentary gap). */
   private boolean started;
 
+  /** When the last chunk with sound in it was written. */
   private long lastSoundNanos;
-
-  /** Where the keep-awake signal is, so chunks join without a step. */
-  private long keepAwakeFrame;
 
   private short[] mixBuffer = new short[0];
   private byte[] byteBuffer = new byte[0];
 
   SoundMixer(SoundPlayer.LineProvider lines, Decoder decoder, Consumer<String> fallback) {
-    this(lines, decoder, fallback, KEEP_AWAKE_NANOS);
+    this(lines, decoder, fallback, LINGER_NANOS);
   }
 
   SoundMixer(
       SoundPlayer.LineProvider lines,
       Decoder decoder,
       Consumer<String> fallback,
-      long keepAwakeNanos) {
+      long lingerNanos) {
     this.lines = lines;
     this.decoder = decoder;
     this.fallback = fallback;
-    this.keepAwakeNanos = keepAwakeNanos;
+    this.lingerNanos = lingerNanos;
   }
 
-  private final long keepAwakeNanos;
+  private final long lingerNanos;
 
   static SoundMixer shared() {
     SoundMixer m = shared;
@@ -165,11 +153,14 @@ final class SoundMixer {
     return wait;
   }
 
-  private static final String WARM_UP = "warm-up:";
+  private static final String PRELOAD = "preload:";
 
-  /** Opens the audio line ahead of the first sound and keeps the device awake. */
-  void warmUp(String kind, String wav) {
-    play(kind, WARM_UP + wav);
+  /**
+   * Decodes {@code wav} ahead of the first sound, without opening a line: the first stone then
+   * starts a new audio stream like every stone after a pause.
+   */
+  void preload(String kind, String wav) {
+    play(kind, PRELOAD + wav);
   }
 
   /** For tests: records a request made at {@code at} without starting the audio thread. */
@@ -190,10 +181,10 @@ final class SoundMixer {
       while (true) {
         String wav = awaitWork();
         try {
-          if (wav != null && wav.startsWith(WARM_UP)) warmUp(wav.substring(WARM_UP.length()));
+          if (wav != null && wav.startsWith(PRELOAD)) decode(wav.substring(PRELOAD.length()));
           else if (wav != null) startVoice(wav);
-          // A started line is fed while it plays or keeps awake, and stopped once that ends.
-          if (line != null && (!voices.isEmpty() || started)) feedLine();
+          // An open line is fed while it plays or lingers, and closed once that ends.
+          if (line != null) feedLine();
         } catch (RuntimeException e) {
           // A device that went away (headphones, Bluetooth, a changed default device) must not
           // end the audio thread: drop this sound, close the line, open it again for the next.
@@ -210,8 +201,8 @@ final class SoundMixer {
   }
 
   /**
-   * Waits until a request has settled or the line wants more audio; returns the request or null.
-   * While nothing plays, it sleeps without waking up, and closes the line after a long silence.
+   * Waits until a request has settled, the line wants more audio or its linger has ended; returns
+   * the request or null. While no line is open, it sleeps without waking up.
    */
   private String awaitWork() throws InterruptedException {
     synchronized (lock) {
@@ -220,27 +211,32 @@ final class SoundMixer {
         String wav = takeSettled(now);
         if (wav != null) return wav;
         long wait;
-        if (!voices.isEmpty() || keepingAwake(now)) {
+        if (!voices.isEmpty() || lingering(now)) {
           wait = nanosUntilLineNeedsAudio();
           if (wait <= 0) return null;
           wait = Math.min(wait, nanosUntilSettled(now));
-        } else if (started) {
-          return null; // keep-awake has ended: drain and stop the line before it idles
+        } else if (line != null) {
+          return null; // the linger has ended: drain and close the line
         } else if (!pending.isEmpty()) {
           wait = nanosUntilSettled(now);
-        } else if (line != null) {
-          long idleFrom = Math.max(idleSince, lastSoundNanos + keepAwakeNanos);
-          wait = IDLE_CLOSE_NANOS - (now - idleFrom);
-          if (wait <= 0) {
-            closeLine();
-            continue;
-          }
         } else {
           lock.wait();
           continue;
         }
         java.util.concurrent.TimeUnit.NANOSECONDS.timedWait(lock, Math.max(1_000_000L, wait));
       }
+    }
+  }
+
+  /** Decodes {@code wav} into the cache. */
+  private void decode(String wav) {
+    try {
+      if (!cache.containsKey(wav)) {
+        Pcm pcm = decoder.decode(wav);
+        if (pcm != null) cache.put(wav, pcm);
+      }
+    } catch (Exception e) {
+      SoundPlayer.reportFailure(e);
     }
   }
 
@@ -286,34 +282,13 @@ final class SoundMixer {
     if (!started) {
       line.start();
       started = true;
-      short[] leadIn = new short[frames(TARGET_MS - CHUNK_MS) * lineFormat.getChannels()];
-      addKeepAwakeSignal(leadIn);
-      write(leadIn);
+      write(new short[frames(TARGET_MS - CHUNK_MS) * lineFormat.getChannels()]);
     }
   }
 
-  /** Whether the line plays the keep-awake signal between sounds. */
-  private boolean keepingAwake(long now) {
-    return line != null && started && now - lastSoundNanos < keepAwakeNanos;
-  }
-
-  /**
-   * Opens the line for {@code wav}'s format and starts the keep-awake stream, so even the first
-   * stone after start-up finds the audio device awake.
-   */
-  private void warmUp(String wav) {
-    try {
-      Pcm pcm = cache.get(wav);
-      if (pcm == null) {
-        pcm = decoder.decode(wav);
-        if (pcm == null) return;
-        cache.put(wav, pcm);
-      }
-      if (line == null && !openLine(pcm.format())) return;
-      startStreaming();
-    } catch (Exception e) {
-      SoundPlayer.reportFailure(e);
-    }
+  /** Whether the line keeps running (silent) for another sound in quick succession. */
+  private boolean lingering(long now) {
+    return line != null && started && now - lastSoundNanos < lingerNanos;
   }
 
   /** Mixes and writes one chunk, or several until the line holds the target fill. */
@@ -322,20 +297,20 @@ final class SoundMixer {
       // At most one target fill per pass, so new requests are picked up in between.
       for (int chunk = 0;
           chunk <= TARGET_MS / CHUNK_MS
-              && (!voices.isEmpty() || keepingAwake(System.nanoTime()))
+              && (!voices.isEmpty() || lingering(System.nanoTime()))
               && nanosUntilLineNeedsAudio() <= 0;
           chunk++) {
         int samples = frames(CHUNK_MS) * lineFormat.getChannels();
         if (mixBuffer.length != samples) mixBuffer = new short[samples];
+        boolean sounding = !voices.isEmpty();
         mix(voices, mixBuffer);
-        addKeepAwakeSignal(mixBuffer);
         write(mixBuffer);
+        if (sounding) lastSoundNanos = System.nanoTime();
       }
-      if (voices.isEmpty() && started && !keepingAwake(System.nanoTime())) {
-        line.drain();
-        line.stop();
-        started = false;
-        idleSince = System.nanoTime();
+      if (voices.isEmpty() && !lingering(System.nanoTime())) {
+        // Closed, not just stopped, so the next sound starts a new stream.
+        if (started) line.drain();
+        closeLine();
       }
     } catch (RuntimeException e) {
       SoundPlayer.reportFailure(e);
@@ -353,30 +328,6 @@ final class SoundMixer {
     for (int i = 0; i < out.length; i++) {
       out[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, sum[i]));
     }
-  }
-
-  /** Adds the keep-awake signal to {@code samples} unless keep-awake is off. */
-  private void addKeepAwakeSignal(short[] samples) {
-    if (keepAwakeNanos <= 0) return;
-    keepAwakeFrame =
-        addKeepAwakeSignal(
-            samples, lineFormat.getChannels(), keepAwakeFrame, frames(KEEP_AWAKE_HALF_PERIOD_MS));
-  }
-
-  /**
-   * Adds {@link #KEEP_AWAKE_LEVEL} or its negative, switching every {@code halfPeriodFrames}
-   * frames, to the interleaved {@code samples}, starting {@code frame} frames into the wave.
-   * Returns where the next chunk continues.
-   */
-  static long addKeepAwakeSignal(short[] samples, int channels, long frame, int halfPeriodFrames) {
-    for (int i = 0; i + channels <= samples.length; i += channels, frame++) {
-      int level = (frame / halfPeriodFrames) % 2 == 0 ? KEEP_AWAKE_LEVEL : -KEEP_AWAKE_LEVEL;
-      for (int c = 0; c < channels; c++) {
-        int sum = samples[i + c] + level;
-        samples[i + c] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, sum));
-      }
-    }
-    return frame % (2L * halfPeriodFrames);
   }
 
   /** Writes 16-bit little-endian {@code samples} to the line. */
@@ -413,7 +364,6 @@ final class SoundMixer {
       line = l;
       lineFormat = format;
       started = false;
-      idleSince = System.nanoTime();
       return true;
     } catch (Exception e) {
       SoundPlayer.reportFailure(e);
