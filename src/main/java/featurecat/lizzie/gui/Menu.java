@@ -5303,7 +5303,7 @@ public class Menu extends JMenuBar {
             boolean on = !Lizzie.config.playSound;
             Lizzie.config.playSound = on;
             Lizzie.config.uiConfig.put("play-sound", on);
-            if (on) Utils.warmUpSound();
+            Utils.soundSwitched(on);
           }
         });
 
