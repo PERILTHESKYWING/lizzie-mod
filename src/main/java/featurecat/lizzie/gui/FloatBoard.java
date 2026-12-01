@@ -2,7 +2,6 @@ package featurecat.lizzie.gui;
 
 import static java.awt.RenderingHints.KEY_ANTIALIASING;
 import static java.awt.RenderingHints.VALUE_ANTIALIAS_OFF;
-import static java.awt.image.BufferedImage.TYPE_INT_ARGB;
 
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.MoveData;
@@ -544,7 +543,8 @@ public class FloatBoard extends JDialog {
 
   private void paintMianPanel(Graphics g) {
     if (posWidth <= 40 || posHeight <= 40) return;
-    cachedImage = new BufferedImage(posWidth, posHeight, TYPE_INT_ARGB);
+    // Reuse the window-sized buffer: this repaints about ten times a second during analysis.
+    cachedImage = ImageBuffers.blank(cachedImage, posWidth, posHeight);
     if (editMode)
       drawBackground(
           (Graphics2D) g,
