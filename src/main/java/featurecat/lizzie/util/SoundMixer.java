@@ -175,7 +175,8 @@ final class SoundMixer {
         try {
           if (wav != null && wav.startsWith(WARM_UP)) warmUp(wav.substring(WARM_UP.length()));
           else if (wav != null) startVoice(wav);
-          if (line != null && (!voices.isEmpty() || keepingAwake(System.nanoTime()))) feedLine();
+          // A started line is fed while it plays or keeps awake, and stopped once that ends.
+          if (line != null && (!voices.isEmpty() || started)) feedLine();
         } catch (RuntimeException e) {
           // A device that went away (headphones, Bluetooth, a changed default device) must not
           // end the audio thread: drop this sound, close the line, open it again for the next.
@@ -206,6 +207,8 @@ final class SoundMixer {
           wait = nanosUntilLineNeedsAudio();
           if (wait <= 0) return null;
           wait = Math.min(wait, nanosUntilSettled(now));
+        } else if (started) {
+          return null; // keep-awake has ended: drain and stop the line before it idles
         } else if (!pending.isEmpty()) {
           wait = nanosUntilSettled(now);
         } else if (line != null) {

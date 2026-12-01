@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.SourceDataLine;
@@ -108,13 +109,24 @@ class SoundMixerTest {
     AudioFormat format = new AudioFormat(22050, 16, 1, true, false);
     ByteArrayOutputStream written = new ByteArrayOutputStream();
     CountDownLatch stops = new CountDownLatch(1);
+    AtomicBoolean full = new AtomicBoolean();
     SoundMixer mixer =
         new SoundMixer(
-            f -> fakeLine(written, stops),
+            f -> fillable(fakeLine(written, stops), full),
             w -> new SoundMixer.Pcm(format, new short[] {500, 500, 500}),
             w -> {},
             TimeUnit.MINUTES.toNanos(1));
+    try {
+      theSilenceAndTheStonePlay(mixer, written, stops);
+    } finally {
+      // The mixer keeps the line awake for a minute after the test: without this it fills the
+      // "instant" line as fast as it can until the JVM runs out of memory.
+      full.set(true);
+    }
+  }
 
+  private static void theSilenceAndTheStonePlay(
+      SoundMixer mixer, ByteArrayOutputStream written, CountDownLatch stops) {
     mixer.warmUp("warm-up", "/sound/Stone.wav");
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     while (written.size() < 22050 && System.nanoTime() < deadline) Thread.onSpinWait();
@@ -131,6 +143,25 @@ class SoundMixerTest {
     }
     assertTrue(heard, "the stone plays on the running line");
     assertEquals(1, stops.getCount());
+  }
+
+  @Test
+  void theSilentStreamStopsWhenKeepAwakeEnds() throws Exception {
+    AudioFormat format = new AudioFormat(22050, 16, 1, true, false);
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    CountDownLatch stops = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> bufferedLine(written, stops),
+            w -> new SoundMixer.Pcm(format, new short[] {500, 500, 500}),
+            w -> {},
+            TimeUnit.MILLISECONDS.toNanos(30));
+
+    mixer.warmUp("warm-up", "/sound/Stone.wav");
+
+    // The line still holds audio when keep-awake ends, so the mixer wakes up after it has ended.
+    // Otherwise the line stayed started with nothing written for the 5-minute idle period.
+    assertTrue(stops.await(10, TimeUnit.SECONDS), "the line is drained and stopped");
   }
 
   @Test
@@ -215,6 +246,32 @@ class SoundMixerTest {
                     yield null;
                   }
                   default -> null;
+                });
+  }
+
+  /** {@code line}, reported as full (holding all it can) once {@code full} is set. */
+  private static SourceDataLine fillable(SourceDataLine line, AtomicBoolean full) {
+    return (SourceDataLine)
+        Proxy.newProxyInstance(
+            SoundMixerTest.class.getClassLoader(),
+            new Class<?>[] {SourceDataLine.class},
+            (proxy, method, args) ->
+                method.getName().equals("available") && full.get() ? 0 : method.invoke(line, args));
+  }
+
+  /** A line that, like a real device, still holds about 100 ms more than the target fill. */
+  private static SourceDataLine bufferedLine(ByteArrayOutputStream written, CountDownLatch stops) {
+    SourceDataLine line = fakeLine(written, stops);
+    int held = (SoundMixer.TARGET_MS + 100) * 22050 / 1000 * 2;
+    return (SourceDataLine)
+        Proxy.newProxyInstance(
+            SoundMixerTest.class.getClassLoader(),
+            new Class<?>[] {SourceDataLine.class},
+            (proxy, method, args) ->
+                switch (method.getName()) {
+                  case "getBufferSize" -> held;
+                  case "available" -> 0;
+                  default -> method.invoke(line, args);
                 });
   }
 
