@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.SourceDataLine;
@@ -108,13 +109,24 @@ class SoundMixerTest {
     AudioFormat format = new AudioFormat(22050, 16, 1, true, false);
     ByteArrayOutputStream written = new ByteArrayOutputStream();
     CountDownLatch stops = new CountDownLatch(1);
+    AtomicBoolean full = new AtomicBoolean();
     SoundMixer mixer =
         new SoundMixer(
-            f -> fakeLine(written, stops),
+            f -> fillable(fakeLine(written, stops), full),
             w -> new SoundMixer.Pcm(format, new short[] {500, 500, 500}),
             w -> {},
             TimeUnit.MINUTES.toNanos(1));
+    try {
+      theSilenceAndTheStonePlay(mixer, written, stops);
+    } finally {
+      // The mixer keeps the line awake for a minute after the test: without this it fills the
+      // "instant" line as fast as it can until the JVM runs out of memory.
+      full.set(true);
+    }
+  }
 
+  private static void theSilenceAndTheStonePlay(
+      SoundMixer mixer, ByteArrayOutputStream written, CountDownLatch stops) {
     mixer.warmUp("warm-up", "/sound/Stone.wav");
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     while (written.size() < 22050 && System.nanoTime() < deadline) Thread.onSpinWait();
@@ -235,6 +247,16 @@ class SoundMixerTest {
                   }
                   default -> null;
                 });
+  }
+
+  /** {@code line}, reported as full (holding all it can) once {@code full} is set. */
+  private static SourceDataLine fillable(SourceDataLine line, AtomicBoolean full) {
+    return (SourceDataLine)
+        Proxy.newProxyInstance(
+            SoundMixerTest.class.getClassLoader(),
+            new Class<?>[] {SourceDataLine.class},
+            (proxy, method, args) ->
+                method.getName().equals("available") && full.get() ? 0 : method.invoke(line, args));
   }
 
   /** A line that, like a real device, still holds about 100 ms more than the target fill. */
