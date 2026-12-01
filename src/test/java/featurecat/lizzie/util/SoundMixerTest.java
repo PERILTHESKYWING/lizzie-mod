@@ -105,7 +105,31 @@ class SoundMixerTest {
   }
 
   @Test
-  void theLineKeepsPlayingSilenceSoTheDeviceStaysAwake() throws Exception {
+  void theKeepAwakeSignalIsQuietContinuousAndNeverSilent() {
+    int half = 5;
+    short[] first = new short[2 * 7]; // stereo, 7 frames
+    short[] second = new short[2 * 7];
+    first[0] = Short.MAX_VALUE;
+
+    long next = SoundMixer.addKeepAwakeSignal(first, 2, 0, half);
+    SoundMixer.addKeepAwakeSignal(second, 2, next, half);
+
+    final short level = SoundMixer.KEEP_AWAKE_LEVEL;
+    assertEquals(Short.MAX_VALUE, first[0], "a loud sample is clipped, not wrapped");
+    short[] expected = {
+      level, level, level, level, level, -level, -level, // first chunk, left channel
+      -level, -level, -level, level, level, level, level // second chunk continues the wave
+    };
+    for (int f = 1; f < 14; f++) {
+      short[] chunk = f < 7 ? first : second;
+      int i = 2 * (f % 7);
+      assertEquals(expected[f], chunk[i], "frame " + f);
+      assertEquals(chunk[i], chunk[i + 1], "both channels, frame " + f);
+    }
+  }
+
+  @Test
+  void theLineKeepsPlayingSoTheDeviceStaysAwake() throws Exception {
     AudioFormat format = new AudioFormat(22050, 16, 1, true, false);
     ByteArrayOutputStream written = new ByteArrayOutputStream();
     CountDownLatch stops = new CountDownLatch(1);
@@ -117,7 +141,7 @@ class SoundMixerTest {
             w -> {},
             TimeUnit.MINUTES.toNanos(1));
     try {
-      theSilenceAndTheStonePlay(mixer, written, stops);
+      theKeepAwakeStreamAndTheStonePlay(mixer, written, stops);
     } finally {
       // The mixer keeps the line awake for a minute after the test: without this it fills the
       // "instant" line as fast as it can until the JVM runs out of memory.
@@ -125,20 +149,33 @@ class SoundMixerTest {
     }
   }
 
-  private static void theSilenceAndTheStonePlay(
+  private static void theKeepAwakeStreamAndTheStonePlay(
       SoundMixer mixer, ByteArrayOutputStream written, CountDownLatch stops) {
     mixer.warmUp("warm-up", "/sound/Stone.wav");
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     while (written.size() < 22050 && System.nanoTime() < deadline) Thread.onSpinWait();
 
-    assertTrue(written.size() >= 22050, "silence streams before the first stone");
+    assertTrue(written.size() >= 22050, "the line streams before the first stone");
     assertEquals(1, stops.getCount(), "the line is not stopped while keeping the device awake");
+    short[] beforeStone;
+    synchronized (written) {
+      beforeStone = shorts(written.toByteArray());
+    }
+    int zeros = 0;
+    for (short v : beforeStone) {
+      assertTrue(Math.abs(v) <= SoundMixer.KEEP_AWAKE_LEVEL, "the keep-awake stream is inaudible");
+      if (v == 0) zeros++;
+    }
+    // Some devices sleep on a stream of zeros as if nothing were playing.
+    assertEquals(0, zeros, "the keep-awake stream is not digital silence");
     mixer.play("stone", "/sound/Stone.wav");
     deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     boolean heard = false;
     while (!heard && System.nanoTime() < deadline) {
       synchronized (written) {
-        for (short v : shorts(written.toByteArray())) heard |= v == 500;
+        for (short v : shorts(written.toByteArray())) {
+          heard |= Math.abs(v - 500) <= SoundMixer.KEEP_AWAKE_LEVEL;
+        }
       }
     }
     assertTrue(heard, "the stone plays on the running line");
