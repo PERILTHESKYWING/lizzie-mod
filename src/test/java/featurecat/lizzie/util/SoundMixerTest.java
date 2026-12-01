@@ -84,7 +84,8 @@ class SoundMixerTest {
             w -> {
               throw new AssertionError("no fallback for a supported sound");
             },
-            TimeUnit.SECONDS.toNanos(10));
+            TimeUnit.SECONDS.toNanos(10),
+            0);
 
     mixer.play("stone", "/sound/Stone.wav");
     int first = awaitSound(written, clack, 0);
@@ -99,8 +100,105 @@ class SoundMixerTest {
   }
 
   @Test
-  void aStoneAfterAPauseStartsANewStream() throws Exception {
+  void theHumIsAQuietSineThatContinuesAcrossChunks() {
+    int amplitude = SoundMixer.KEEP_AWAKE_AMPLITUDE;
+    assertEquals(-48, 20 * Math.log10(amplitude / 32767.0), 0.1);
+    double step = 2 * Math.PI * SoundMixer.KEEP_AWAKE_HZ / 22050;
+    short[] whole = new short[2 * 4410];
+    SoundMixer.addHum(whole, 2, amplitude, 0, step, 0, 1102, false);
+    short[] first = new short[2 * 1000];
+    short[] second = new short[2 * 3410];
+    double phase = SoundMixer.addHum(first, 2, amplitude, 0, step, 0, 1102, false);
+    SoundMixer.addHum(second, 2, amplitude, phase, step, 1000, 1102, false);
+
+    short[] joined = new short[whole.length];
+    System.arraycopy(first, 0, joined, 0, first.length);
+    System.arraycopy(second, 0, joined, first.length, second.length);
+    assertArrayEquals(whole, joined, "chunks join without a step");
+    assertEquals(0, whole[0], "it fades in from silence");
+    for (int i = 0; i < whole.length; i += 2) assertEquals(whole[i], whole[i + 1]);
+    assertEquals(amplitude, peak(whole, 2 * 1102, whole.length));
+    assertTrue(peak(whole, 0, 2 * 200) < amplitude / 4, "it fades in");
+
+    short[] ending = new short[1102];
+    SoundMixer.addHum(ending, 1, amplitude, 0, step, 10_000, 1102, true);
+    assertEquals(0, ending[ending.length - 1], "it fades out to silence");
+  }
+
+  @Test
+  void warmingUpHumsBeforeTheFirstStone() throws Exception {
     short[] clack = clack();
+    int amplitude = SoundMixer.KEEP_AWAKE_AMPLITUDE;
+    AtomicInteger opened = new AtomicInteger();
+    AtomicInteger decoded = new AtomicInteger();
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    CountDownLatch closes = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> {
+              opened.incrementAndGet();
+              return realTimeLine(written, closes);
+            },
+            w -> {
+              decoded.incrementAndGet();
+              return new SoundMixer.Pcm(FORMAT, clack);
+            },
+            w -> {},
+            TimeUnit.SECONDS.toNanos(10),
+            amplitude);
+
+    mixer.warmUp("/sound/Stone.wav");
+    // Speakers that went quiet cut off the start of the first click: the line already plays a
+    // hum, too low to hear but loud enough to keep them awake, before the first stone.
+    short[] hum = awaitSamples(written, 5512);
+    assertEquals(0, hum[0], "the hum fades in");
+    assertEquals(amplitude, peak(hum, 3307, 5512), "after its fade-in it is at full level");
+    assertEquals(1, opened.get());
+
+    mixer.play("stone", "/sound/Stone.wav");
+    awaitSound(written, clack, 5512, amplitude);
+    assertEquals(1, opened.get(), "the first stone plays on the line that is already awake");
+    assertEquals(1, decoded.get(), "with the sound decoded ahead");
+
+    mixer.stopKeepAwake();
+    assertTrue(closes.await(10, TimeUnit.SECONDS), "turning sound off ends the hum");
+  }
+
+  @Test
+  void theLineKeepsHummingBetweenStones() throws Exception {
+    short[] clack = clack();
+    int amplitude = SoundMixer.KEEP_AWAKE_AMPLITUDE;
+    AtomicInteger opened = new AtomicInteger();
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    CountDownLatch closes = new CountDownLatch(1);
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> {
+              opened.incrementAndGet();
+              return realTimeLine(written, closes);
+            },
+            w -> new SoundMixer.Pcm(FORMAT, clack),
+            w -> {},
+            TimeUnit.SECONDS.toNanos(10),
+            amplitude);
+
+    mixer.play("stone", "/sound/Stone.wav");
+    int end = awaitSound(written, clack, 0, amplitude) + clack.length;
+    short[] pause = awaitSamples(written, end + 4410); // 200 ms after the stone
+    mixer.play("stone", "/sound/Stone.wav");
+    awaitSound(written, clack, end, amplitude);
+
+    assertEquals(amplitude, peak(pause, end, end + 4410), "the pause is filled with the hum");
+    assertEquals(1, opened.get(), "both stones play on the same running line");
+    assertEquals(1, closes.getCount());
+    mixer.stopKeepAwake();
+    assertTrue(closes.await(10, TimeUnit.SECONDS));
+  }
+
+  @Test
+  void theLineFadesOutAndClosesWhenKeepAwakeEnds() throws Exception {
+    short[] clack = clack();
+    int amplitude = SoundMixer.KEEP_AWAKE_AMPLITUDE;
     AtomicInteger opened = new AtomicInteger();
     ByteArrayOutputStream written = new ByteArrayOutputStream();
     CountDownLatch closes = new CountDownLatch(2);
@@ -112,54 +210,25 @@ class SoundMixerTest {
             },
             w -> new SoundMixer.Pcm(FORMAT, clack),
             w -> {},
-            TimeUnit.MILLISECONDS.toNanos(30));
+            TimeUnit.MILLISECONDS.toNanos(30),
+            amplitude);
 
     mixer.play("stone", "/sound/Stone.wav");
-    int first = awaitSound(written, clack, 0);
-    // A line kept running through the pause (silent, or with a quiet keep-awake signal) cut off
-    // the start of the next click on some systems: it is closed once the sound has played.
+    int first = awaitSound(written, clack, 0, amplitude);
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     while (closes.getCount() > 1 && System.nanoTime() < deadline) Thread.onSpinWait();
-    assertEquals(1, closes.getCount(), "the line is closed after the sound and a short linger");
+    assertEquals(1, closes.getCount(), "the line is closed once keep-awake has ended");
+    short[] audio;
+    synchronized (written) {
+      audio = shorts(written.toByteArray());
+    }
+    assertEquals(0, audio[audio.length - 1], "the hum fades out instead of stopping with a step");
+    assertTrue(peak(audio, first + clack.length, audio.length) <= amplitude);
 
     mixer.play("stone", "/sound/Stone.wav");
-    awaitSound(written, clack, first + clack.length);
-    assertEquals(2, opened.get(), "the next stone opens a new line");
+    awaitSound(written, clack, first + clack.length, amplitude);
+    assertEquals(2, opened.get(), "the next stone opens the line again");
     assertTrue(closes.await(10, TimeUnit.SECONDS), "and that one is closed too");
-  }
-
-  @Test
-  void preloadingDecodesWithoutOpeningALine() throws Exception {
-    short[] clack = clack();
-    AtomicInteger opened = new AtomicInteger();
-    AtomicInteger decoded = new AtomicInteger();
-    ByteArrayOutputStream written = new ByteArrayOutputStream();
-    CountDownLatch fallback = new CountDownLatch(1);
-    SoundMixer mixer =
-        new SoundMixer(
-            f -> {
-              opened.incrementAndGet();
-              return fakeLine(written, new CountDownLatch(1));
-            },
-            w -> {
-              if (w.equals("/sound/other.mid")) return null;
-              decoded.incrementAndGet();
-              return new SoundMixer.Pcm(FORMAT, clack);
-            },
-            w -> fallback.countDown(),
-            0);
-
-    mixer.preload("preload", "/sound/Stone.wav");
-    // Requests are handled in order: once this one has reached the fallback, preloading is done.
-    mixer.play("other", "/sound/other.mid");
-    assertTrue(fallback.await(10, TimeUnit.SECONDS));
-
-    assertEquals(1, decoded.get(), "the stone sound is decoded ahead of the first move");
-    assertEquals(0, opened.get(), "no line runs before the first stone");
-    mixer.play("stone", "/sound/Stone.wav");
-    awaitSound(written, clack, 0);
-    assertEquals(1, decoded.get(), "the first stone uses the decoded sound");
-    assertEquals(1, opened.get());
   }
 
   @Test
@@ -187,6 +256,7 @@ class SoundMixerTest {
             },
             w -> new SoundMixer.Pcm(format, new short[] {700, 700, 700}),
             w -> {},
+            0,
             0);
 
     mixer.play("stone", "/sound/Stone.wav");
@@ -284,21 +354,47 @@ class SoundMixerTest {
 
   /** Waits until {@code sound} has been written whole, at or after {@code from}; its index. */
   private static int awaitSound(ByteArrayOutputStream written, short[] sound, int from) {
+    return awaitSound(written, sound, from, 0);
+  }
+
+  /** Like {@link #awaitSound}, allowing the hum ({@code tolerance}) to be added to the sound. */
+  private static int awaitSound(
+      ByteArrayOutputStream written, short[] sound, int from, int tolerance) {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     while (System.nanoTime() < deadline) {
       short[] audio;
       synchronized (written) {
         audio = shorts(written.toByteArray());
       }
+      search:
       for (int i = from; i + sound.length <= audio.length; i++) {
-        if (audio[i] == sound[0]
-            && java.util.Arrays.equals(audio, i, i + sound.length, sound, 0, sound.length)) {
-          return i;
+        for (int j = 0; j < sound.length; j++) {
+          if (Math.abs(audio[i + j] - sound[j]) > tolerance) continue search;
         }
+        return i;
       }
       Thread.onSpinWait();
     }
     throw new AssertionError("the sound was not played");
+  }
+
+  /** Waits until at least {@code count} samples have been written; all written so far. */
+  private static short[] awaitSamples(ByteArrayOutputStream written, int count) {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (System.nanoTime() < deadline) {
+      synchronized (written) {
+        if (written.size() >= 2 * count) return shorts(written.toByteArray());
+      }
+      Thread.onSpinWait();
+    }
+    throw new AssertionError("the line was not fed");
+  }
+
+  /** The largest magnitude among {@code samples[from..to)}. */
+  private static int peak(short[] samples, int from, int to) {
+    int peak = 0;
+    for (int i = from; i < to; i++) peak = Math.max(peak, Math.abs(samples[i]));
+    return peak;
   }
 
   /** 100 ms of distinct, non-zero samples. */

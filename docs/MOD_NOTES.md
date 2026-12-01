@@ -43,11 +43,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
-- Sound: `util/SoundMixer` (one line shared by sounds in quick succession, fixed fill, survives
-  device errors). The line closes `LINGER_NANOS` after the last sound and `preload` only decodes,
-  so a stone after a pause starts a new stream as upstream LizzieYzy always did. A stream kept
-  running through silence (zeros, or a -84 dBFS keep-awake signal in PR #41) cut off the start of
-  the next click after about a second on the maintainer's Windows PC.
+- Sound: `util/SoundMixer` (one line shared by all sounds, fixed fill, survives device errors).
+  The maintainer's Windows PC/speakers go quiet after about a second without sound and cut off the
+  attack of the next click (Windows itself playing Stone.wav after silence sounds just as muffled).
+  So the line plays a 25 Hz hum (`KEEP_AWAKE_DBFS`, -48) from start-up (`warmUp`) and for 15 min
+  after the last sound. Measured on that PC with a browser test page: silence, -84 and -66 dBFS
+  failed; -54 and -42 dBFS worked. Do not lower the level below -54, and do not go back to closing
+  the line between sounds (PR #42) or to a stream of zeros (PR #40): neither helped.
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
