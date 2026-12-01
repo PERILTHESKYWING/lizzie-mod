@@ -9732,27 +9732,26 @@ public class LizzieFrame extends JFrame {
 
   public boolean processMouseMoveOnWinrateGraph(int x, int y) {
     BoardHistoryNode targetNode = resolveWinrateGraphTargetNode(x, y);
-    if (targetNode == null) {
-      return false;
-    }
-    BoardHistoryNode currentNode = Lizzie.board.getHistory().getCurrentHistoryNode();
-    BoardHistoryNode previousHoverNode = winrateGraph.mouseOverNode;
-    winrateGraph.setMouseOverNode(targetNode);
-    if (targetNode != currentNode || previousHoverNode != targetNode) {
-      redrawWinratePaneOnly = true;
-      refreshWinratePane = true;
-      if (mainPanel != null) mainPanel.repaint();
-    }
-    return true;
+    if (targetNode != null) hoverWinrateGraph(targetNode);
+    return targetNode != null;
+  }
+
+  /**
+   * Shows {@code node} as hovered in the winrate graph. Mouse events arrive many times a second;
+   * the graph and the frame are redrawn only when the hovered move changes.
+   */
+  void hoverWinrateGraph(BoardHistoryNode node) {
+    if (winrateGraph.mouseOverNode == node) return;
+    winrateGraph.setMouseOverNode(node);
+    redrawWinratePaneOnly = true;
+    refreshWinratePane = true;
+    if (mainPanel != null) mainPanel.repaint();
   }
 
   public boolean onMouseMoved(int x, int y) {
-    if (Lizzie.config.showMouseOverWinrateGraph
-        && Lizzie.config.showWinrateGraph
-        && processMouseMoveOnWinrateGraph(x, y)) return false;
-    if (Lizzie.config.showMouseOverWinrateGraph
-        && Lizzie.config.showWinrateGraph
-        && winrateGraph.mouseOverNode != null) {
+    boolean hoverGraph = Lizzie.config.showMouseOverWinrateGraph && Lizzie.config.showWinrateGraph;
+    if (hoverGraph && processMouseMoveOnWinrateGraph(x, y)) return false;
+    if (hoverGraph && winrateGraph.mouseOverNode != null) {
       winrateGraph.clearMouseOverNode();
       this.redrawWinratePaneOnly = true;
       if (mainPanel != null) mainPanel.repaint();

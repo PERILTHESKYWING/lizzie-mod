@@ -1,7 +1,5 @@
 package featurecat.lizzie.gui;
 
-import static java.awt.image.BufferedImage.TYPE_INT_ARGB;
-
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.util.Utils;
 import java.awt.Cursor;
@@ -342,7 +340,8 @@ public class IndependentSubBoard extends JFrame {
     // TODO Auto-generated method stub
     int width = Utils.zoomOut(mainPanel.getWidth());
     int height = Utils.zoomOut(mainPanel.getHeight());
-    BufferedImage cachedImage = new BufferedImage(width, height, TYPE_INT_ARGB);
+    // Reuse the window-sized buffer: this repaints about ten times a second during analysis.
+    BufferedImage cachedImage = ImageBuffers.blank(this.cachedImage, width, height);
     Graphics2D g0 = (Graphics2D) cachedImage.getGraphics();
     // g0.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     // g0.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
