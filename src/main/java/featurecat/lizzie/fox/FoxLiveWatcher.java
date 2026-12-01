@@ -71,6 +71,11 @@ public final class FoxLiveWatcher {
   private int heartbeatSeq;
   private boolean stopped;
   private int reconnects;
+  private boolean connecting;
+
+  /** Numbers the connections: callbacks of an older connection are ignored. */
+  private int attempt;
+
   private ScheduledFuture<?> heartbeat;
   private ScheduledFuture<?> retry;
 
@@ -94,9 +99,10 @@ public final class FoxLiveWatcher {
     return game;
   }
 
+  /** Starts watching. The connection is opened on the watcher's own thread, never the caller's. */
   public synchronized void start() {
     stopped = false;
-    connect();
+    timer.execute(this::connect);
   }
 
   /** Leaves the room and closes the connection for good. */
@@ -115,15 +121,35 @@ public final class FoxLiveWatcher {
     timer.shutdownNow();
   }
 
+  /**
+   * Opens a connection, on the watcher's thread. Connecting can take up to 20 seconds, so the lock
+   * is not held meanwhile: {@link #stop} (called on the event thread) never waits for the network.
+   */
   private void connect() {
-    listener.state(reconnects == 0 ? State.CONNECTING : State.RECONNECTING);
-    server = null;
-    touristId = -1;
+    int mine;
+    synchronized (this) {
+      if (stopped || socket != null || connecting) return;
+      connecting = true;
+      mine = ++attempt;
+      listener.state(reconnects == 0 ? State.CONNECTING : State.RECONNECTING);
+      server = null;
+      touristId = -1;
+    }
+    Socket opened = null;
     try {
-      socket = connector.connect(this::received, this::closed);
-      findServer();
+      opened = connector.connect(frame -> received(mine, frame), () -> closed(mine));
     } catch (Exception e) {
+      if (e instanceof InterruptedException) Thread.currentThread().interrupt();
       LOGGER.info("Fox watch connection failed: {}", e.getClass().getSimpleName());
+    }
+    synchronized (this) {
+      connecting = false;
+      if (opened != null && !stopped && mine == attempt) {
+        socket = opened;
+        findServer();
+        return;
+      }
+      if (opened != null) opened.close(); // stopped meanwhile, or closed again at once
       scheduleReconnect();
     }
   }
@@ -138,8 +164,8 @@ public final class FoxLiveWatcher {
     if (!stopped && socket != null && server == null) findServer();
   }
 
-  synchronized void received(byte[] frame) {
-    if (stopped) return;
+  private synchronized void received(int from, byte[] frame) {
+    if (stopped || from != attempt || socket == null) return;
     FoxWatchProtocol.Packet p = FoxWatchProtocol.unpack(frame);
     if (p == null) return;
     try {
@@ -226,10 +252,12 @@ public final class FoxLiveWatcher {
     socket.send(FoxWatchProtocol.heartBeat(server, touristId, ++heartbeatSeq));
   }
 
-  synchronized void closed() {
+  private synchronized void closed(int from) {
+    if (from != attempt) return; // an older connection
+    attempt++;
     socket = null;
     cancelTimers();
-    if (!stopped) scheduleReconnect();
+    if (!connecting) scheduleReconnect(); // else connect() sees it closed and reconnects
   }
 
   private void scheduleReconnect() {
@@ -237,14 +265,7 @@ public final class FoxLiveWatcher {
     long delay = reconnects == 0 ? FIRST_RECONNECT_SECONDS : RETRY_SECONDS;
     reconnects++;
     listener.state(State.RECONNECTING);
-    timer.schedule(
-        () -> {
-          synchronized (FoxLiveWatcher.this) {
-            if (!stopped && socket == null) connect();
-          }
-        },
-        delay,
-        TimeUnit.SECONDS);
+    timer.schedule(this::connect, delay, TimeUnit.SECONDS);
   }
 
   /** Ends the watch without announcing STOPPED (the listener got the reason already). */

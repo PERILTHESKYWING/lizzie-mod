@@ -2,25 +2,59 @@ package featurecat.lizzie.fox;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
 /** The watch conversation, step by step, against a fake connection. */
 class FoxLiveWatcherTest {
   private final List<byte[]> sent = new ArrayList<>();
-  private final List<FoxLiveWatcher.State> states = new ArrayList<>();
+  private final List<FoxLiveWatcher.State> states = Collections.synchronizedList(new ArrayList<>());
   private final List<String> sgfs = new ArrayList<>();
   private Consumer<byte[]> deliver;
   private Runnable drop;
   private int connections;
   private boolean closed;
 
+  /** A timer that runs work handed to execute() at once, on the calling thread. */
+  private static ScheduledThreadPoolExecutor inlineTimer() {
+    return new ScheduledThreadPoolExecutor(1) {
+      @Override
+      public void execute(Runnable command) {
+        command.run();
+      }
+    };
+  }
+
   private FoxLiveWatcher watcher() {
+    return watcher(inlineTimer());
+  }
+
+  private FoxLiveWatcher.Listener listener() {
+    return new FoxLiveWatcher.Listener() {
+      @Override
+      public void state(FoxLiveWatcher.State state) {
+        states.add(state);
+      }
+
+      @Override
+      public void game(FoxWatchedGame game) {
+        sgfs.add(game.toSgf());
+      }
+    };
+  }
+
+  private FoxLiveWatcher watcher(ScheduledThreadPoolExecutor timer) {
     FoxLiveWatcher.Connector connector =
         (onMessage, onClosed) -> {
           deliver = onMessage;
@@ -38,20 +72,7 @@ class FoxLiveWatcherTest {
             }
           };
         };
-    FoxLiveWatcher.Listener listener =
-        new FoxLiveWatcher.Listener() {
-          @Override
-          public void state(FoxLiveWatcher.State state) {
-            states.add(state);
-          }
-
-          @Override
-          public void game(FoxWatchedGame game) {
-            sgfs.add(game.toSgf());
-          }
-        };
-    return new FoxLiveWatcher(
-        FoxWatchProtocolTest.ROOM, connector, listener, new ScheduledThreadPoolExecutor(1));
+    return new FoxLiveWatcher(FoxWatchProtocolTest.ROOM, connector, listener(), timer);
   }
 
   private static byte[] reply(int messageId, int serverType, String fixture) throws Exception {
@@ -116,5 +137,90 @@ class FoxLiveWatcherTest {
     assertEquals(FoxLiveWatcher.State.STOPPED, states.get(states.size() - 1));
     assertTrue(closed);
     assertEquals(1, connections);
+  }
+
+  @Test
+  void startingLeavesConnectingToTheWatcherThread() throws Exception {
+    List<Runnable> queued = new ArrayList<>();
+    FoxLiveWatcher w =
+        watcher(
+            new ScheduledThreadPoolExecutor(1) {
+              @Override
+              public void execute(Runnable command) {
+                queued.add(command);
+              }
+            });
+    w.start();
+    assertEquals(0, connections, "the caller (the event thread) does not wait for the network");
+    assertEquals(1, queued.size());
+    queued.get(0).run();
+    assertEquals(1, connections);
+    assertArrayEquals(FoxWatchProtocolTest.fixture("sharePacket"), sent.get(0));
+  }
+
+  @Test
+  void stoppingWhileConnectingDoesNotWaitAndClosesTheLateConnection() throws Exception {
+    CountDownLatch connecting = new CountDownLatch(1);
+    CompletableFuture<Void> network = new CompletableFuture<>();
+    CountDownLatch lateClosed = new CountDownLatch(1);
+    List<byte[]> lateSent = Collections.synchronizedList(new ArrayList<>());
+    FoxLiveWatcher.Connector slow =
+        (onMessage, onClosed) -> {
+          connecting.countDown();
+          network.join(); // an uninterruptible wait, like a slow TLS handshake
+          return new FoxLiveWatcher.Socket() {
+            @Override
+            public void send(byte[] frame) {
+              lateSent.add(frame);
+            }
+
+            @Override
+            public void close() {
+              lateClosed.countDown();
+            }
+          };
+        };
+    FoxLiveWatcher w =
+        new FoxLiveWatcher(
+            FoxWatchProtocolTest.ROOM, slow, listener(), new ScheduledThreadPoolExecutor(1));
+    try {
+      assertTimeoutPreemptively(Duration.ofSeconds(5), w::start, "start waited for the network");
+      assertTrue(connecting.await(5, TimeUnit.SECONDS));
+      assertTimeoutPreemptively(Duration.ofSeconds(5), w::stop, "stop waited for the network");
+    } finally {
+      network.complete(null);
+    }
+    assertTrue(lateClosed.await(5, TimeUnit.SECONDS), "a connection opened after stop is closed");
+    assertTrue(lateSent.isEmpty(), "nothing is sent on it");
+  }
+
+  @Test
+  void aConnectionThatClosesWhileOpeningIsOpenedAgain() throws Exception {
+    boolean[] lateClosed = {false};
+    FoxLiveWatcher.Connector dropsAtOnce =
+        (onMessage, onClosed) -> {
+          connections++;
+          onClosed.run();
+          return new FoxLiveWatcher.Socket() {
+            @Override
+            public void send(byte[] frame) {
+              sent.add(frame);
+            }
+
+            @Override
+            public void close() {
+              lateClosed[0] = true;
+            }
+          };
+        };
+    ScheduledThreadPoolExecutor timer = inlineTimer();
+    FoxLiveWatcher w =
+        new FoxLiveWatcher(FoxWatchProtocolTest.ROOM, dropsAtOnce, listener(), timer);
+    w.start();
+    assertTrue(sent.isEmpty(), "nothing is sent on a closed connection");
+    assertTrue(lateClosed[0]);
+    assertEquals(FoxLiveWatcher.State.RECONNECTING, states.get(states.size() - 1));
+    assertEquals(1, timer.getQueue().size(), "one reconnect is scheduled");
+    w.stop();
   }
 }
