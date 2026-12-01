@@ -65,6 +65,24 @@ class LowPauseGcTest {
     assertEquals(CFG, Files.readString(cfg, StandardCharsets.ISO_8859_1));
   }
 
+  @Test
+  void aCollectorChosenByHandIsLeftAloneSoTheAppStillStarts(@TempDir Path root) throws Exception {
+    // ZGC next to another collector: "Multiple garbage collectors selected", the JVM won't start
+    Path java = Path.of(System.getProperty("java.home"), "bin", isWindows() ? "java.exe" : "java");
+    Path app = Files.createDirectories(root.resolve("app"));
+    Path jar = Files.writeString(app.resolve("lizzie-mod-abc1234.jar"), "jar");
+    for (String gc :
+        new String[] {"-XX:+UseParallelGC", "-XX:+UseSerialGC", "-XX:+UseShenandoahGC"}) {
+      String chosen = CFG + "java-options=" + gc + "\r\n";
+      Path cfg = Files.writeString(app.resolve("LizzieYzy Next.cfg"), chosen);
+      Files.deleteIfExists(app.resolve("LizzieYzy Next.cfg.low-pause-gc"));
+
+      assertTrue(LowPauseGc.hasOptions(chosen), gc);
+      assertFalse(LowPauseGc.ensure(jar, java), gc);
+      assertEquals(chosen, Files.readString(cfg, StandardCharsets.ISO_8859_1), gc);
+    }
+  }
+
   private static boolean isWindows() {
     return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
   }

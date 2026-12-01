@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +28,9 @@ public final class LowPauseGc {
   private static final Logger LOGGER = LoggerFactory.getLogger(LowPauseGc.class);
   static final List<String> OPTIONS = List.of("-XX:+UseZGC", "-XX:+ZGenerational");
   static final String MARKER_SUFFIX = ".low-pause-gc";
+
+  /** Any collector choice such as {@code -XX:+UseParallelGC} or {@code -XX:+UseShenandoahGC}. */
+  private static final Pattern COLLECTOR_CHOICE = Pattern.compile("Use\\w*GC\\b");
 
   private LowPauseGc() {}
 
@@ -78,8 +82,12 @@ public final class LowPauseGc {
     }
   }
 
+  /**
+   * Whether a collector is already chosen. ZGC next to another collector stops the JVM from
+   * starting ("Multiple garbage collectors selected"), so any choice made by hand is left alone.
+   */
   static boolean hasOptions(String cfgText) {
-    return cfgText.contains("UseZGC") || cfgText.contains("UseG1GC") || cfgText.contains("GC=");
+    return COLLECTOR_CHOICE.matcher(cfgText).find() || cfgText.contains("GC=");
   }
 
   /** The config with the options appended to its {@code [JavaOptions]} section (made if absent). */
