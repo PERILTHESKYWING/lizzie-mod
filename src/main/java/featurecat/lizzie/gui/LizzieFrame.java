@@ -6112,6 +6112,9 @@ public class LizzieFrame extends JFrame {
   /** Whether the shown frame image is up to date (false after a repaint of the panel itself). */
   private boolean frameCurrent;
 
+  /** refresh() asked for a full redraw that has not happened yet. */
+  private boolean fullRedrawRequested;
+
   private BufferedImage cachedVarImage;
   private BufferedImage cachedVarImage2;
   private final AtomicReference<BufferedImage> spareVarImage = new AtomicReference<>();
@@ -6207,32 +6210,33 @@ public class LizzieFrame extends JFrame {
     graphics.setClip(previousClip);
   }
 
-  /**
-   * Draws the game board and interface
-   *
-   * @param g0 not used
-   */
+  /** How the next paint draws the panel. A full refresh asked for is never downgraded. */
+  DirtyRepaint.Paint paintDecision(Graphics g0) {
+    boolean canPaintIncrementally =
+        !showControls
+            && cachedImage != null
+            && cachedImage.getWidth() == mainPanel.getWidth()
+            && cachedImage.getHeight() == mainPanel.getHeight();
+    return DirtyRepaint.decide(
+        canPaintIncrementally,
+        frameCurrent,
+        DirtyRepaint.partial(g0, cachedImage),
+        !fullRedrawRequested
+            && (redrawBoardSurfacesOnly
+                || redrawWinratePaneOnly
+                || (redrawVariationTreeOnly
+                    && publishedVariationTree != null
+                    && isCurrentVariationTreeView(publishedVariationTree.view())))
+            // now and then everything, for what else follows the engine
+            && System.nanoTime() - lastFullRedrawNanos < FULL_REDRAW_WHILE_ANALYSING_NANOS);
+  }
+
+  /** Draws the game board and interface */
   public void paintMianPanel(Graphics g0) {
     boolean fullRedraw = false;
     int panelWidth = mainPanel.getWidth();
     int panelHeight = mainPanel.getHeight();
-    boolean canPaintIncrementally =
-        !showControls
-            && cachedImage != null
-            && cachedImage.getWidth() == panelWidth
-            && cachedImage.getHeight() == panelHeight;
-    DirtyRepaint.Paint paint =
-        DirtyRepaint.decide(
-            canPaintIncrementally,
-            frameCurrent,
-            DirtyRepaint.partial(g0, cachedImage),
-            (redrawBoardSurfacesOnly
-                    || redrawWinratePaneOnly
-                    || (redrawVariationTreeOnly
-                        && publishedVariationTree != null
-                        && isCurrentVariationTreeView(publishedVariationTree.view())))
-                // now and then everything, for what else follows the engine
-                && System.nanoTime() - lastFullRedrawNanos < FULL_REDRAW_WHILE_ANALYSING_NANOS);
+    DirtyRepaint.Paint paint = paintDecision(g0);
     if (paint == DirtyRepaint.Paint.SHOW_FRAME) {
       // Only a component on top (the comment, a list) repainted: show the frame drawn already.
     } else if (paint == DirtyRepaint.Paint.INCREMENTAL) {
@@ -6255,6 +6259,7 @@ public class LizzieFrame extends JFrame {
     } else {
       fullRedraw = true;
       frameCurrent = true;
+      fullRedrawRequested = false;
       moveStatisticsArea = null; // set again where this layout draws it
       lastFullRedrawNanos = System.nanoTime();
       redrawBoardSurfacesOnly = false;
@@ -7303,18 +7308,6 @@ public class LizzieFrame extends JFrame {
               }
             }
 
-            // initialize
-
-            //    cachedImage = new BufferedImage(width, height, TYPE_INT_ARGB);
-            //     Graphics2D g = (Graphics2D) cachedImage.getGraphics();
-            //     g.setRenderingHint(RenderingHints.KEY_RENDERING,
-            // RenderingHints.VALUE_RENDER_QUALITY);
-
-            //
-            //          if (boardPos != boardX + maxSize / 2) {
-            //            boardPos = boardX + maxSize / 2;
-            //            //   toolbar.setButtonLocation((int) (boardPos - 22));
-            //          }
             if (Lizzie.config.showWinrateGraph) {
               if (Lizzie.config.showLargeSubBoard()
                   && noComment
@@ -7877,6 +7870,7 @@ public class LizzieFrame extends JFrame {
     redrawWinratePaneOnly = false;
     redrawBoardSurfacesOnly = false;
     redrawVariationTreeOnly = false;
+    fullRedrawRequested = true; // an incremental request before the paint must not undo this
     requestedVariationTreeView = null;
     if (independentSubBoard != null && independentSubBoard.isVisible())
       independentSubBoard.refresh();
