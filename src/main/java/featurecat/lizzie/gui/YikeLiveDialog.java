@@ -46,14 +46,14 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class YikeLiveDialog extends JFrame {
   private static final long serialVersionUID = 4797528713876680614L;
   private static final int DEFAULT_WIDTH = 760;
   private static final int DEFAULT_HEIGHT = 620;
-
-  /** Yike sends up to this many games per page; a full page means there may be more. */
-  static final int PAGE_SIZE = 20;
+  private static final Logger LOG = LoggerFactory.getLogger(YikeLiveDialog.class);
 
   private final ResourceBundle resourceBundle = Lizzie.resourceBundle;
   private final YikeApiClient apiClient = new YikeApiClient();
@@ -71,14 +71,11 @@ public class YikeLiveDialog extends JFrame {
   private final JButton retryButton = new JButton(text("YikeLiveDialog.refresh", "Refresh"));
   private final CardLayout centerCards = new CardLayout();
   private final JPanel center = new JPanel(centerCards);
-  private final List<YikeLiveGame> games = new ArrayList<YikeLiveGame>();
+  private final YikeLiveFeed feed = new YikeLiveFeed();
 
   /** The games shown, in list order (the ones matching the search). */
   private final List<YikeLiveGame> visible = new ArrayList<YikeLiveGame>();
 
-  private int page = 1;
-  private long since = 0;
-  private boolean hasMore;
   private SwingWorker<YikeLivePage, Void> worker;
   private String activeSyncUrl = "";
 
@@ -226,7 +223,7 @@ public class YikeLiveDialog extends JFrame {
               boolean nearEnd =
                   bar.getValue() + bar.getVisibleAmount()
                       >= bar.getMaximum() - LiveMatchRenderer.ROW_HEIGHT;
-              if (nearEnd && hasMore && !loading() && filterField.getText().isBlank()) {
+              if (nearEnd && feed.canLoadMore() && filterField.getText().isBlank()) {
                 loadGames(false);
               }
             });
@@ -296,7 +293,7 @@ public class YikeLiveDialog extends JFrame {
   }
 
   public void refreshIfEmpty() {
-    if (games.isEmpty()) loadGames(true);
+    if (feed.games().isEmpty()) loadGames(true);
   }
 
   public void updateSyncStatus(String url, String status) {
@@ -310,61 +307,59 @@ public class YikeLiveDialog extends JFrame {
     statusLabel.setText(status);
   }
 
-  private boolean loading() {
-    return worker != null && !worker.isDone();
-  }
-
   private void loadGames(boolean reset) {
-    if (loading()) {
-      worker.cancel(true);
-    }
-    Category requested = category;
-    int targetPage = reset ? 1 : page + 1;
-    long targetSince = reset ? 0 : since;
+    YikeLiveFeed.Request request = feed.start(category.code, reset);
+    if (worker != null) worker.cancel(true);
     setLoading(true, text("YikeLiveDialog.loading", "Loading Yike live games..."));
-    if (reset && games.isEmpty()) showMessage(text("YikeLiveDialog.loading", "Loading..."), false);
+    if (feed.games().isEmpty()) {
+      visible.clear();
+      listModel.clear();
+      showMessage(text("YikeLiveDialog.loading", "Loading..."), false);
+    }
 
     worker =
         new SwingWorker<YikeLivePage, Void>() {
           @Override
           protected YikeLivePage doInBackground() throws Exception {
-            return apiClient.fetchLiveList(requested.code, targetPage, targetSince);
+            return apiClient.fetchLiveList(request.category(), request.page(), request.since());
           }
 
           @Override
           protected void done() {
-            if (isCancelled() || requested != category) return;
+            if (isCancelled()) return;
+            YikeLivePage result;
             try {
-              applyPage(get(), reset, targetPage);
+              result = get();
             } catch (Exception e) {
+              if (!feed.fail(request)) return;
+              LOG.warn("Could not load Yike live games", e);
               setLoading(
                   false, text("YikeLiveDialog.loadFailed", "Failed to load Yike live games"));
-              if (games.isEmpty()) {
+              if (feed.games().isEmpty()) {
                 showMessage(
                     text(
                         "YikeLiveDialog.offline",
                         "Couldn't reach Yike. Check your connection and try again."),
                     true);
               }
+              return;
             }
+            if (feed.apply(request, result)) showPage(request.reset());
           }
         };
     worker.execute();
   }
 
-  /** Shows a page of games from Yike: the first page replaces the list, later ones extend it. */
-  void applyPage(YikeLivePage result, boolean reset, int resultPage) {
-    if (reset) games.clear();
-    games.addAll(result.getGames());
-    page = resultPage;
-    since = result.getSince();
-    hasMore = result.getGames().size() >= PAGE_SIZE;
+  /**
+   * Shows the games after a page from Yike: the first page replaces the list, later ones extend it.
+   */
+  private void showPage(boolean reset) {
     rebuildList(reset);
     setLoading(
         false,
         text("YikeLiveDialog.loaded", "Loaded")
             + " "
-            + games.size()
+            + feed.games().size()
             + " "
             + text("YikeLiveDialog.loadedSuffix", "games"));
   }
@@ -386,6 +381,7 @@ public class YikeLiveDialog extends JFrame {
     String query = filterField.getText();
     visible.clear();
     listModel.clear();
+    List<YikeLiveGame> games = feed.games();
     for (YikeLiveGame game : games) {
       LiveMatch match = LiveMatch.of(game);
       if (match.matches(query)) {
