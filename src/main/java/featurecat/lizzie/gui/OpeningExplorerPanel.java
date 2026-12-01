@@ -89,6 +89,13 @@ final class OpeningExplorerPanel extends JPanel {
   private CanonicalPosition position;
   private OpeningStats stats;
   private String lastQueryIdentity;
+
+  /** The query identity {@link #stats} answer (the newest query may still be running). */
+  private String statsIdentity;
+
+  /** The newest board seen for {@link #lastQueryIdentity}; its orientation may be newer. */
+  private CanonicalPosition latestPosition;
+
   private int dataVersion;
   private OpeningExplorerService.ImportHandle runningImport;
   private OpeningGamesWindow lastGamesWindow;
@@ -275,9 +282,12 @@ final class OpeningExplorerPanel extends JPanel {
             data.blackToPlay);
     OpeningFilter filter = settings.filter();
     String identity = p.key() + "|" + filter + "|" + settings.includeVariations + "|" + dataVersion;
+    latestPosition = p;
     if (identity.equals(lastQueryIdentity)) {
-      // Same canonical position (possibly another orientation): only the display mapping changes.
-      if (stats != null && position != p) {
+      // Same canonical position, refreshed or in another orientation: redraw only when the
+      // display mapping changed, and only with the stats of this position (not a pending query's
+      // predecessor).
+      if (stats != null && identity.equals(statsIdentity) && !sameDisplay(position, p)) {
         position = p;
         showStats();
       }
@@ -289,11 +299,22 @@ final class OpeningExplorerPanel extends JPanel {
         filter,
         settings.includeVariations,
         r -> {
-          position = r.position();
+          // The board moved on to another position: its own query is on the way.
+          if (!identity.equals(lastQueryIdentity)) return;
+          statsIdentity = identity;
+          position = latestPosition; // the orientation may have changed since the query was sent
           stats = r.stats();
           if (r.error() != null) status.setText(format("error", r.error()));
           showStats();
         });
+  }
+
+  /** True when both positions name canonical moves by the same board points. */
+  private static boolean sameDisplay(CanonicalPosition a, CanonicalPosition b) {
+    return a != null
+        && a.width() == b.width()
+        && a.height() == b.height()
+        && a.stabilizer().equals(b.stabilizer());
   }
 
   private void showStats() {
