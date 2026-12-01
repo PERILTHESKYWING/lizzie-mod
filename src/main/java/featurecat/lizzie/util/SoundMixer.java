@@ -17,7 +17,9 @@ import javax.sound.sampled.SourceDataLine;
  * burst of threads. Here the sounds are decoded once, one line stays open, and a single audio
  * thread mixes up to {@link #MAX_VOICES} overlapping sounds, keeping the line's buffer at a fixed
  * fill so every sound is heard the same time after its move. Requests that come within {@link
- * #SETTLE_NANOS} of each other (a jump through many moves) play once, for the last one.
+ * #SETTLE_NANOS} of each other (a jump through many moves) play once, for the last one. Between
+ * sounds the line plays an inaudible signal that keeps the audio device awake ({@link
+ * #KEEP_AWAKE_LEVEL}).
  */
 final class SoundMixer {
   static final long SETTLE_NANOS = 8_000_000L;
@@ -28,12 +30,23 @@ final class SoundMixer {
   static final long IDLE_CLOSE_NANOS = 5L * 60 * 1_000_000_000L;
 
   /**
-   * How long the line keeps playing silence after the last sound. Many audio devices (Bluetooth,
-   * HDMI, USB headsets, power-saving sound cards) fall asleep within a second of silence and
-   * swallow the first few hundred milliseconds when sound resumes, which is longer than a stone's
-   * click: stones after a pause were not heard. A running stream keeps the device awake.
+   * How long the line keeps playing after the last sound. Many audio devices (Bluetooth, HDMI, USB
+   * headsets, power-saving sound cards) fall asleep within a second of silence and swallow the
+   * first few hundred milliseconds when sound resumes, which is longer than a stone's click: stones
+   * after a pause were not heard. A running stream keeps the device awake.
    */
   static final long KEEP_AWAKE_NANOS = 15L * 60 * 1_000_000_000L;
+
+  /**
+   * The keep-awake stream is a 25 Hz square wave of this many 16-bit steps (about -84 dBFS), not
+   * digital silence. Some devices (HDMI and DisplayPort monitors, USB and wireless headsets,
+   * amplifiers with a noise gate) stay asleep while a stream runs if its samples are all zero, so a
+   * stream of zeros still cut off the click of a stone placed after a second's pause, and of the
+   * first stone. This signal is far below what can be heard, but it is not silence.
+   */
+  static final int KEEP_AWAKE_LEVEL = 2;
+
+  static final int KEEP_AWAKE_HALF_PERIOD_MS = 20;
 
   /** Decoded audio: signed 16-bit little-endian samples, interleaved by channel. */
   record Pcm(AudioFormat format, short[] samples) {}
@@ -70,6 +83,10 @@ final class SoundMixer {
   private boolean started;
 
   private long lastSoundNanos;
+
+  /** Where the keep-awake signal is, so chunks join without a step. */
+  private long keepAwakeFrame;
+
   private short[] mixBuffer = new short[0];
   private byte[] byteBuffer = new byte[0];
 
@@ -269,18 +286,20 @@ final class SoundMixer {
     if (!started) {
       line.start();
       started = true;
-      writeSilence(frames(TARGET_MS - CHUNK_MS));
+      short[] leadIn = new short[frames(TARGET_MS - CHUNK_MS) * lineFormat.getChannels()];
+      addKeepAwakeSignal(leadIn);
+      write(leadIn);
     }
   }
 
-  /** Whether the line plays silence to keep the audio device awake. */
+  /** Whether the line plays the keep-awake signal between sounds. */
   private boolean keepingAwake(long now) {
     return line != null && started && now - lastSoundNanos < keepAwakeNanos;
   }
 
   /**
-   * Opens the line for {@code wav}'s format and starts the silent stream, so even the first stone
-   * after start-up finds the audio device awake.
+   * Opens the line for {@code wav}'s format and starts the keep-awake stream, so even the first
+   * stone after start-up finds the audio device awake.
    */
   private void warmUp(String wav) {
     try {
@@ -307,16 +326,10 @@ final class SoundMixer {
               && nanosUntilLineNeedsAudio() <= 0;
           chunk++) {
         int samples = frames(CHUNK_MS) * lineFormat.getChannels();
-        if (mixBuffer.length != samples) {
-          mixBuffer = new short[samples];
-          byteBuffer = new byte[samples * 2];
-        }
+        if (mixBuffer.length != samples) mixBuffer = new short[samples];
         mix(voices, mixBuffer);
-        for (int i = 0; i < samples; i++) {
-          byteBuffer[2 * i] = (byte) mixBuffer[i];
-          byteBuffer[2 * i + 1] = (byte) (mixBuffer[i] >> 8);
-        }
-        line.write(byteBuffer, 0, byteBuffer.length);
+        addKeepAwakeSignal(mixBuffer);
+        write(mixBuffer);
       }
       if (voices.isEmpty() && started && !keepingAwake(System.nanoTime())) {
         line.drain();
@@ -340,6 +353,40 @@ final class SoundMixer {
     for (int i = 0; i < out.length; i++) {
       out[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, sum[i]));
     }
+  }
+
+  /** Adds the keep-awake signal to {@code samples} unless keep-awake is off. */
+  private void addKeepAwakeSignal(short[] samples) {
+    if (keepAwakeNanos <= 0) return;
+    keepAwakeFrame =
+        addKeepAwakeSignal(
+            samples, lineFormat.getChannels(), keepAwakeFrame, frames(KEEP_AWAKE_HALF_PERIOD_MS));
+  }
+
+  /**
+   * Adds {@link #KEEP_AWAKE_LEVEL} or its negative, switching every {@code halfPeriodFrames}
+   * frames, to the interleaved {@code samples}, starting {@code frame} frames into the wave.
+   * Returns where the next chunk continues.
+   */
+  static long addKeepAwakeSignal(short[] samples, int channels, long frame, int halfPeriodFrames) {
+    for (int i = 0; i + channels <= samples.length; i += channels, frame++) {
+      int level = (frame / halfPeriodFrames) % 2 == 0 ? KEEP_AWAKE_LEVEL : -KEEP_AWAKE_LEVEL;
+      for (int c = 0; c < channels; c++) {
+        int sum = samples[i + c] + level;
+        samples[i + c] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, sum));
+      }
+    }
+    return frame % (2L * halfPeriodFrames);
+  }
+
+  /** Writes 16-bit little-endian {@code samples} to the line. */
+  private void write(short[] samples) {
+    if (byteBuffer.length != samples.length * 2) byteBuffer = new byte[samples.length * 2];
+    for (int i = 0; i < samples.length; i++) {
+      byteBuffer[2 * i] = (byte) samples[i];
+      byteBuffer[2 * i + 1] = (byte) (samples[i] >> 8);
+    }
+    line.write(byteBuffer, 0, byteBuffer.length);
   }
 
   private long nanosUntilLineNeedsAudio() {
@@ -385,12 +432,6 @@ final class SoundMixer {
       lineFormat = null;
     }
     started = false;
-  }
-
-  private void writeSilence(int frames) {
-    if (frames <= 0) return;
-    byte[] silence = new byte[frames * lineFormat.getFrameSize()];
-    line.write(silence, 0, silence.length);
   }
 
   private int frames(int millis) {

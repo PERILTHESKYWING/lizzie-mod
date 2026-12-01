@@ -44,6 +44,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
 - Sound: `util/SoundMixer` (one open line, fixed fill, keep-awake stream, survives device errors).
+  The keep-awake stream must not be all zeros: some devices sleep on digital silence even while a
+  stream runs. It is a quiet 25 Hz square wave (`KEEP_AWAKE_LEVEL`).
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
