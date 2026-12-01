@@ -153,9 +153,22 @@ public class GetFoxRequest {
     return user == null ? "" : foxUid(user);
   }
 
-  /** Game ids of one page of an account's games, newest first, after {@code lastCode}. Blocking. */
+  /**
+   * Game ids of one page of an account's games, newest first, after {@code lastCode}. Blocking.
+   *
+   * @throws RuntimeException when Fox answers with an error, so a refused or failed page is
+   *     reported instead of being taken for the end of the account's games
+   */
   public java.util.List<String> gameIds(String uid, String lastCode) {
     JSONObject json = new JSONObject(fetchChessList(uid, lastCode));
+    int result = json.has("result") ? json.optInt("result", -1) : json.optInt("errcode", 0);
+    if (result != 0) {
+      throw new RuntimeException(
+          firstNonEmpty(
+              json.optString("resultstr", ""),
+              json.optString("errmsg", ""),
+              "Fox game list failed with result " + result));
+    }
     org.json.JSONArray list = json.optJSONArray("chesslist");
     java.util.List<String> ids = new java.util.ArrayList<>();
     if (list == null) return ids;

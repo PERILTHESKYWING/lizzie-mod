@@ -226,11 +226,14 @@ class RulesQuickSwitchTest {
               messages::add,
               () -> {});
       SwingUtilities.invokeAndWait(() -> actions.apply(preset));
+      // The engine writes the rules command from its own thread, after apply() returns.
+      await(() -> output.toString().contains(" kata-set-rules "));
     }
 
     /** Acknowledges the rules command and reads {@code rules} back as the engine's rules. */
     void confirm(String rules) throws Exception {
       dispatch("=" + commandIdFor(output.toString(), "kata-set-rules"));
+      await(() -> output.toString().contains(" kata-get-rules"));
       dispatch("=" + commandIdFor(output.toString(), "kata-get-rules") + " " + rules);
     }
 

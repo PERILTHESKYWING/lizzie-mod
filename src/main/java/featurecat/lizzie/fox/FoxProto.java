@@ -86,8 +86,7 @@ final class FoxProto {
 
     byte[] bytes() {
       if (wireType != 2) throw new IllegalArgumentException("field " + field + " is not bytes");
-      int length = (int) rawVarint();
-      if (length < 0 || pos + length > end) throw new IllegalArgumentException("truncated field");
+      int length = length();
       byte[] value = new byte[length];
       System.arraycopy(data, pos, value, 0, length);
       pos += length;
@@ -105,15 +104,23 @@ final class FoxProto {
     void skip() {
       switch (wireType) {
         case 0 -> rawVarint();
-        case 1 -> pos += 8;
-        case 2 -> {
-          int length = (int) rawVarint();
-          pos += length;
-        }
-        case 5 -> pos += 4;
+        case 1 -> advance(8);
+        case 2 -> advance(length());
+        case 5 -> advance(4);
         default -> throw new IllegalArgumentException("unsupported wire type " + wireType);
       }
-      if (pos > end) throw new IllegalArgumentException("truncated field");
+    }
+
+    /** A length prefix that fits in what is left: never negative, never past the end. */
+    private int length() {
+      long length = rawVarint();
+      if (length < 0 || length > end - pos) throw new IllegalArgumentException("truncated field");
+      return (int) length;
+    }
+
+    private void advance(int count) {
+      if (count > end - pos) throw new IllegalArgumentException("truncated field");
+      pos += count;
     }
 
     private long rawVarint() {

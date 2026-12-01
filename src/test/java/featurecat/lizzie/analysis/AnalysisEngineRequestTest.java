@@ -3508,6 +3508,57 @@ class AnalysisEngineRequestTest {
   }
 
   @Test
+  void reanalysedStaleMoveIsFreshAgainSoTheNextReanalyseSkipsIt() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      Lizzie.config.analysisAlwaysOverride = false;
+      Lizzie.config.enableLizzieCache = true;
+      int target = AnalysisEngine.targetAnalysisVisits();
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      BoardData analyzed =
+          moveNode(stones(placement(0, 0, Stone.BLACK)), new int[] {0, 0}, Stone.BLACK, false, 1);
+      analyzed.setPlayouts(target);
+      analyzed.isChanged = true; // the komi changed after this move was analysed
+      history.add(analyzed);
+      boardWithHistory(history);
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+
+      engine.startRequest(-1, -1, false);
+      assertEquals(1, engine.requestCount(), "the stale move is analysed again");
+      engine.parseResult(analysisResult(1, target, 62.0));
+      waitForMovelistRefreshThreads();
+
+      assertEquals(62.0, analyzed.winrate, 0.0001);
+      assertFalse(analyzed.isChanged, "the new result was made with the current komi");
+      engine.startRequest(-1, -1, false);
+      assertEquals(1, engine.requestCount(), "a second Re-analyse keeps the fresh result");
+    }
+  }
+
+  @Test
+  void resultMadeBeforeAKomiChangeStaysStale() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      Lizzie.config.analysisAlwaysOverride = false;
+      Lizzie.config.enableLizzieCache = true;
+      int target = AnalysisEngine.targetAnalysisVisits();
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      BoardData analyzed =
+          moveNode(stones(placement(0, 0, Stone.BLACK)), new int[] {0, 0}, Stone.BLACK, false, 1);
+      analyzed.setPlayouts(target);
+      analyzed.isChanged = true;
+      history.add(analyzed);
+      boardWithHistory(history);
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+
+      engine.startRequest(-1, -1, false);
+      history.getGameInfo().setKomi(history.getGameInfo().getKomi() + 1);
+      engine.parseResult(analysisResult(1, target, 62.0));
+      waitForMovelistRefreshThreads();
+
+      assertTrue(analyzed.isChanged, "the result used the old komi, so the move is still stale");
+    }
+  }
+
+  @Test
   void parseResultHonorsAlwaysOverrideEvenWhenNewVisitsAreLower() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       Lizzie.config.analysisAlwaysOverride = true;
