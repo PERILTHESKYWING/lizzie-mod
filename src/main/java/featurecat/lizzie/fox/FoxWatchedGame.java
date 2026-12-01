@@ -117,6 +117,8 @@ public final class FoxWatchedGame {
 
   private void start(FoxWatchProtocol.Start s) {
     started = true;
+    winner = -1; // a game started again in the same room (a continued match) is not over
+
     boardSize = s.boardSize();
     handicap = s.handicap();
     chessRule = s.chessRule();
@@ -140,6 +142,33 @@ public final class FoxWatchedGame {
         moves.add(new int[] {t.x(), t.y(), color});
       else setup.add(new int[] {t.x(), t.y(), color});
     }
+    if (setup.stream().noneMatch(p -> p[2] == 1)) {
+      for (int[] p : handicapPoints(boardSize, handicap)) setup.add(new int[] {p[0], p[1], 1});
+    }
+  }
+
+  /**
+   * The fixed handicap points Fox's share page places itself from the rule's handicap: the room's
+   * start usually lists no handicap stones.
+   */
+  static List<int[]> handicapPoints(int size, int handicap) {
+    List<int[]> points = new ArrayList<>();
+    if (handicap < 2 || handicap > 9 || size < 9) return points;
+    int lo = size >= 13 ? 3 : 2, hi = size - 1 - lo, mid = size / 2;
+    points.add(new int[] {lo, hi});
+    points.add(new int[] {hi, lo});
+    if (handicap >= 3) points.add(new int[] {lo, lo});
+    if (handicap >= 4) points.add(new int[] {hi, hi});
+    if (handicap >= 6) {
+      points.add(new int[] {lo, mid});
+      points.add(new int[] {hi, mid});
+    }
+    if (handicap >= 8) {
+      points.add(new int[] {mid, lo});
+      points.add(new int[] {mid, hi});
+    }
+    if (handicap % 2 == 1 && handicap >= 5) points.add(new int[] {mid, mid});
+    return points;
   }
 
   private int nextColor() {
