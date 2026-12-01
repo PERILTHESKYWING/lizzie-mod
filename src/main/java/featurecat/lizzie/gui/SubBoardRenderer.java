@@ -16,16 +16,13 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
 import java.awt.*;
-import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import javax.imageio.ImageIO;
 import org.json.JSONException;
@@ -36,6 +33,7 @@ public class SubBoardRenderer {
   private static final double MARGIN = 0.03;
   private static final double STARPOINT_DIAMETER = 0.015;
   private static final BufferedImage emptyImage = new BufferedImage(1, 1, TYPE_INT_ARGB);
+  private final FittedLabelCache labelCache = new FittedLabelCache();
 
   public int x, y;
   public int boardWidth, boardHeight;
@@ -1533,30 +1531,8 @@ public class SubBoardRenderer {
       float maximumFontHeight,
       double maximumFontWidth,
       int aboveOrBelow) {
-
-    Font font = makeFont(fontBase, style);
-
-    // set maximum size of font
-    FontMetrics fm = g.getFontMetrics(font);
-    font = font.deriveFont((float) (font.getSize2D() * maximumFontWidth / fm.stringWidth(string)));
-    font = font.deriveFont(min(maximumFontHeight, font.getSize()));
-    g.setFont(font);
-    fm = g.getFontMetrics(font);
-    int height = fm.getAscent() - fm.getDescent();
-    int verticalOffset;
-    if (aboveOrBelow == -1) {
-      verticalOffset = height / 2;
-    } else if (aboveOrBelow == 1) {
-      verticalOffset = -height / 2;
-    } else {
-      verticalOffset = 0;
-    }
-
-    // bounding box for debugging
-    // g.drawRect(x-(int)maximumFontWidth/2, y - height/2 + verticalOffset,
-    // (int)maximumFontWidth,
-    // height+verticalOffset );
-    g.drawString(string, x - fm.stringWidth(string) / 2, y + height / 2 + verticalOffset);
+    labelCache.drawCentered(
+        g, x, y, fontBase, style, string, maximumFontHeight, maximumFontWidth, aboveOrBelow);
   }
 
   private void drawString(
@@ -1568,16 +1544,6 @@ public class SubBoardRenderer {
       float maximumFontHeight,
       double maximumFontWidth) {
     drawString(g, x, y, fontBase, Font.PLAIN, string, maximumFontHeight, maximumFontWidth, 0);
-  }
-
-  /**
-   * @return a font with kerning enabled
-   */
-  private Font makeFont(Font fontBase, int style) {
-    Font font = fontBase.deriveFont(style, 100);
-    Map<TextAttribute, Object> atts = new HashMap<>();
-    atts.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
-    return font.deriveFont(atts);
   }
 
   private int[] calculatePixelMargins() {
