@@ -136,6 +136,7 @@ public class AnalysisEngine {
   private volatile Object requestRules;
   private volatile String requestRemoteGtpRules;
   private volatile String requestRulesSignature;
+  private volatile AnalysisSettingsStamp requestAnalysisSettings;
   private Map<BoardHistoryNode, WholeGameAnalysisPlan.PositionFingerprint>
       requestPositionFingerprints;
   private final Workload workload;
@@ -1182,6 +1183,8 @@ public class AnalysisEngine {
       if (!payloadApplied) {
         return false;
       }
+      AnalysisSettingsStamp.markFreshIfUnchanged(
+          requestAnalysisSettings, data, moves, Lizzie.board, currentAnalysisRulesSignature());
       data.comment = SGFParser.formatComment(node);
       Lizzie.board.updateMovelist(node);
       return explicitRequestTargetVisits <= 0
@@ -1628,21 +1631,9 @@ public class AnalysisEngine {
     protectForegroundCurrentNode = false;
     explicitRequestTargetVisits = Math.max(1, targetVisits);
     explicitRequestOwnershipRequested = includeOwnership && supportsWholeGameOwnershipRequests();
-    requestHistoryRoot =
-        Lizzie.board == null || Lizzie.board.getHistory() == null
-            ? null
-            : Lizzie.board.getHistory().getStart();
-    requestBoardWidth = Board.boardWidth;
-    requestBoardHeight = Board.boardHeight;
-    requestKomi =
-        Lizzie.board == null
-                || Lizzie.board.getHistory() == null
-                || Lizzie.board.getHistory().getGameInfo() == null
-            ? Double.NaN
-            : Lizzie.board.getHistory().getGameInfo().getKomi();
+    captureCurrentGameIdentity();
     requestRules = useRemoteCompute ? null : resolveLocalAnalysisRules();
     requestRemoteGtpRules = useRemoteCompute ? resolveRemoteGtpRules() : null;
-    requestRulesSignature = currentAnalysisRulesSignature();
 
     Set<BoardHistoryNode> uniqueNodes = new LinkedHashSet<BoardHistoryNode>();
     if (requestedNodes != null) {
@@ -1915,6 +1906,8 @@ public class AnalysisEngine {
     requestRules = null;
     requestRemoteGtpRules = null;
     requestRulesSignature = null;
+    requestAnalysisSettings =
+        AnalysisSettingsStamp.of(Lizzie.board, currentAnalysisRulesSignature());
     requestPositionFingerprints().clear();
     if (!showProgressDialog) waitFrame = null;
     pauseForegroundAnalysisForRequest(showProgressDialog);
@@ -3067,7 +3060,6 @@ public class AnalysisEngine {
   }
 
   public void shutdown() {
-    // isShuttingdown = true;
     requestShutdown();
     shutdownRemoteGtpSetupAckTimeoutExecutor();
     releaseSharedForegroundLease();
