@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -23,23 +24,36 @@ public final class BundledThemes {
   static final String INDEX = "/themes/bundled.json";
   static final String MARKER = ".bundled-version";
 
+  /** Marker content while files are being copied: the next start finishes an interrupted copy. */
+  static final String INCOMPLETE = "incomplete";
+
   private BundledThemes() {}
 
   /** Installs into {@code themeRoot}; returns the names written. Never throws. */
   public static List<String> install(Path themeRoot) {
-    List<String> written = new ArrayList<>();
     try (InputStream in = BundledThemes.class.getResourceAsStream(INDEX)) {
-      if (in == null) return written;
-      JSONObject index = new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
-      String version = String.valueOf(index.optInt("version", 1));
-      JSONObject themes = index.getJSONObject("themes");
-      for (String name : themes.keySet()) {
+      if (in == null) return new ArrayList<>();
+      return install(
+          themeRoot, new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+    } catch (IOException | RuntimeException e) {
+      LOGGER.warn("Could not install the bundled themes into {}", themeRoot, e);
+      return new ArrayList<>();
+    }
+  }
+
+  /** Installs the themes listed in {@code index} (the content of bundled.json). */
+  static List<String> install(Path themeRoot, JSONObject index) {
+    List<String> written = new ArrayList<>();
+    String version = String.valueOf(index.optInt("version", 1));
+    JSONObject themes = index.getJSONObject("themes");
+    for (String name : themes.keySet()) {
+      try {
         if (installTheme(themeRoot.resolve(name), name, themes.getJSONArray(name), version)) {
           written.add(name);
         }
+      } catch (IOException | RuntimeException e) {
+        LOGGER.warn("Could not install the bundled theme {} into {}", name, themeRoot, e);
       }
-    } catch (IOException | RuntimeException e) {
-      LOGGER.warn("Could not install the bundled themes into {}", themeRoot, e);
     }
     return written;
   }
@@ -48,10 +62,16 @@ public final class BundledThemes {
       throws IOException {
     Path marker = dir.resolve(MARKER);
     if (Files.isDirectory(dir)) {
-      if (!Files.isRegularFile(marker)) return false; // the user's own theme of that name
-      if (version.equals(Files.readString(marker, StandardCharsets.UTF_8).trim())) return false;
+      if (!Files.isRegularFile(marker)) {
+        if (!isEmptyDirectory(dir)) return false; // the user's own theme of that name
+      } else if (version.equals(Files.readString(marker, StandardCharsets.UTF_8).trim())) {
+        return false;
+      }
     }
     Files.createDirectories(dir);
+    // Claim the folder before copying, so a copy cut short (crash, full disk, locked file) is
+    // finished at the next start instead of leaving a broken theme that looks like the user's.
+    Files.writeString(marker, INCOMPLETE, StandardCharsets.UTF_8);
     for (int i = 0; i < files.length(); i++) {
       String file = files.getString(i);
       try (InputStream in =
@@ -62,5 +82,11 @@ public final class BundledThemes {
     }
     Files.writeString(marker, version, StandardCharsets.UTF_8);
     return true;
+  }
+
+  private static boolean isEmptyDirectory(Path dir) throws IOException {
+    try (Stream<Path> entries = Files.list(dir)) {
+      return entries.findAny().isEmpty();
+    }
   }
 }

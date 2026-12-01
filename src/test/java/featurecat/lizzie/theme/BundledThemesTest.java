@@ -46,6 +46,50 @@ class BundledThemesTest {
   }
 
   @Test
+  void finishesACopyThatWasCutShortAtTheNextStart(@TempDir Path root) throws Exception {
+    // the first start stops part-way through Hon-kaya (here: a file that cannot be copied)
+    JSONObject cutShort =
+        new JSONObject()
+            .put("version", 99)
+            .put(
+                "themes",
+                new JSONObject()
+                    .put(
+                        "Hon-kaya",
+                        new org.json.JSONArray().put("theme.txt").put("not-shipped.png")));
+    assertTrue(BundledThemes.install(root, cutShort).isEmpty());
+    assertTrue(Files.isRegularFile(root.resolve("Hon-kaya").resolve("theme.txt")));
+
+    assertTrue(BundledThemes.install(root).contains("Hon-kaya"), "the next start finishes it");
+    assertTrue(Files.isRegularFile(root.resolve("Hon-kaya").resolve("white_7.png")));
+    assertTrue(BundledThemes.install(root).isEmpty());
+  }
+
+  @Test
+  void anEmptyFolderOfThatNameIsFilled(@TempDir Path root) throws Exception {
+    Files.createDirectories(root.resolve("Bamboo"));
+
+    assertTrue(BundledThemes.install(root).contains("Bamboo"));
+    assertTrue(Files.isRegularFile(root.resolve("Bamboo").resolve("board.jpg")));
+  }
+
+  @Test
+  void oneThemeThatCannotBeWrittenDoesNotBlockTheOthers(@TempDir Path root) throws Exception {
+    JSONObject index;
+    try (java.io.InputStream in = BundledThemes.class.getResourceAsStream(BundledThemes.INDEX)) {
+      index = new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+    }
+    String first = index.getJSONObject("themes").keySet().iterator().next();
+    Files.writeString(root.resolve(first), "not a folder", StandardCharsets.UTF_8);
+
+    List<String> written = BundledThemes.install(root);
+
+    assertEquals(
+        NAMES.stream().filter(n -> !n.equals(first)).sorted().toList(),
+        written.stream().sorted().toList());
+  }
+
+  @Test
   void everyThemeLoadsItsBoardStonesVariantsAndFalloff(@TempDir Path root) throws Exception {
     BundledThemes.install(root);
     String previous = Theme.pathPrefix;
