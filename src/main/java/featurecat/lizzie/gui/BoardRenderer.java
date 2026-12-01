@@ -7,6 +7,7 @@ import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.lang.Math.round;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.AnalysisCandidateValidator;
 import featurecat.lizzie.analysis.Branch;
@@ -27,16 +28,13 @@ import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
 import featurecat.lizzie.util.Utils;
 import java.awt.*;
-import java.awt.font.TextAttribute;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -75,7 +73,7 @@ public class BoardRenderer {
   private int scaledMarginHeight, availableHeight, squareHeight;
   public Optional<Branch> branchOpt = Optional.empty();
   private List<MoveData> bestMoves = new ArrayList<MoveData>();
-  private final Map<Font, Font[]> kerningFontCache = new HashMap<>();
+  private final FittedLabelCache labelCache = new FittedLabelCache();
   private long lastSuggestLogMs = 0;
   private long lastDrawCallLogMs = 0;
   private List<Double> estimateArray;
@@ -110,6 +108,7 @@ public class BoardRenderer {
   private boolean unImportantCleared = false;
   private boolean hasBlockimage = false;
   private BufferedImage kataEstimateImage = emptyImage;
+  private final OwnershipOverlayCache ownershipOverlay = new OwnershipOverlayCache();
 
   private BufferedImage scoreImage = emptyImage;
 
@@ -481,22 +480,41 @@ public class BoardRenderer {
 
   private void drawEstimate() {
     boolean hasDraw = false;
+    BoardHistoryNode displayNode = Lizzie.frame.getDisplayNode();
     if (!Lizzie.frame.isInScoreMode
-        && !Lizzie.frame.shouldShowHeatmapFor(Lizzie.frame.getDisplayNode())
+        && !Lizzie.frame.shouldShowHeatmapFor(displayNode)
         && Lizzie.config.showKataGoEstimate
         && Lizzie.config.showKataGoEstimateOnMainbord) {
-      if (estimateArray != null) {
-        if (Lizzie.config.showKataGoEstimateBySize) {
-          drawKataEstimateBySize(estimateArray, shouldShowPreviousBestMoves());
-        } else {
-          drawKataEstimateByTransparent(estimateArray, shouldShowPreviousBestMoves(), false);
-        }
-        hasDraw = true;
-      } else if (preEstimateArray != null) {
-        if (Lizzie.config.showKataGoEstimateBySize) {
-          drawKataEstimateBySize(preEstimateArray, true);
-        } else {
-          drawKataEstimateByTransparent(preEstimateArray, true, false);
+      List<Double> estimate = estimateArray != null ? estimateArray : preEstimateArray;
+      if (estimate != null) {
+        boolean reverse = estimateArray == null || shouldShowPreviousBestMoves();
+        Config config = Lizzie.config;
+        BoardData data = displayNode.getData();
+        long state =
+            OwnershipOverlayCache.state(
+                config.showKataGoEstimateBySize,
+                reverse,
+                data.blackToPlay,
+                shouldShowCountBlockBig(),
+                config.showKataGoEstimateNotOnlive,
+                config.showKataGoEstimateSmall);
+        int[] geometry = {
+          boardWidth,
+          boardHeight,
+          scaledMarginWidth,
+          scaledMarginHeight,
+          squareWidth,
+          squareHeight,
+          Board.boardWidth,
+          Board.boardHeight
+        };
+        // Redraw only when the estimate, the position or the layout changed (not every frame).
+        if (!ownershipOverlay.upToDate(kataEstimateImage, estimate, data.stones, state, geometry)) {
+          BufferedImage drawn =
+              config.showKataGoEstimateBySize
+                  ? drawKataEstimateBySize(estimate, reverse)
+                  : drawKataEstimateByTransparent(estimate, reverse, false);
+          ownershipOverlay.remember(drawn, estimate, data.stones, state, geometry);
         }
         hasDraw = true;
       }
@@ -1179,7 +1197,7 @@ public class BoardRenderer {
     return Lizzie.config.showKataGoEstimateBigBelow;
   }
 
-  public void drawKataEstimateByTransparent(
+  public BufferedImage drawKataEstimateByTransparent(
       List<Double> estimateList, boolean reverse, boolean fromRawNet) {
     BufferedImage newEstimateImage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
     Graphics2D g = newEstimateImage.createGraphics();
@@ -1256,6 +1274,7 @@ public class BoardRenderer {
     }
     kataEstimateImage = newEstimateImage;
     g.dispose();
+    return newEstimateImage;
   }
 
   private double convertLength(double length) {
@@ -1268,7 +1287,7 @@ public class BoardRenderer {
     }
   }
 
-  public void drawKataEstimateBySize(List<Double> estimateList, boolean reverse) {
+  public BufferedImage drawKataEstimateBySize(List<Double> estimateList, boolean reverse) {
     BufferedImage newEstimateImage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
     Graphics2D g = newEstimateImage.createGraphics();
     boolean blackToPlay = Lizzie.frame.getDisplayNode().getData().blackToPlay;
@@ -1297,6 +1316,7 @@ public class BoardRenderer {
     }
     kataEstimateImage = newEstimateImage;
     g.dispose();
+    return newEstimateImage;
   }
 
   public void removeblock() {
@@ -4101,14 +4121,9 @@ public class BoardRenderer {
       String string,
       float maximumFontHeight,
       double maximumFontWidth) {
-
-    Font font = makeFont(fontBase, style);
-    FontMetrics fm = g.getFontMetrics(font);
-    font = font.deriveFont((float) (font.getSize2D() * maximumFontWidth / fm.stringWidth(string)));
-    font = font.deriveFont(min(maximumFontHeight, font.getSize()));
-    g.setFont(font);
-    fm = g.getFontMetrics(font);
-    g.drawString(string, x - fm.stringWidth(string) / 2, y);
+    FittedLabelCache.Fitted label =
+        labelCache.fit(g, fontBase, style, string, maximumFontHeight, maximumFontWidth);
+    label.draw(g, x - label.width / 2, y);
   }
 
   private Font drawString(
@@ -4121,32 +4136,8 @@ public class BoardRenderer {
       float maximumFontHeight,
       double maximumFontWidth,
       int aboveOrBelow) {
-
-    Font font = makeFont(fontBase, style);
-
-    // set maximum size of font
-    FontMetrics fm = g.getFontMetrics(font);
-    font = font.deriveFont((float) (font.getSize2D() * maximumFontWidth / fm.stringWidth(string)));
-    font = font.deriveFont(min(maximumFontHeight, font.getSize()));
-    //    if(font.getSize()<15)
-    //    	font=new Font(font.getName(),Font.BOLD,font.getSize());
-    g.setFont(font);
-    fm = g.getFontMetrics(font);
-    int height = fm.getAscent() - fm.getDescent();
-    int verticalOffset;
-    if (aboveOrBelow == -1) {
-      verticalOffset = height / 2;
-    } else if (aboveOrBelow == 1) {
-      verticalOffset = -height / 2;
-    } else {
-      verticalOffset = 0;
-    }
-    // bounding box for debugging
-    // g.drawRect(x-(int)maximumFontWidth/2, y - height/2 + verticalOffset,
-    // (int)maximumFontWidth,
-    // height+verticalOffset );
-    g.drawString(string, x - fm.stringWidth(string) / 2, y + height / 2 + verticalOffset);
-    return font;
+    return labelCache.drawCentered(
+        g, x, y, fontBase, style, string, maximumFontHeight, maximumFontWidth, aboveOrBelow);
   }
 
   private Font drawStringForOrder(
@@ -4160,37 +4151,20 @@ public class BoardRenderer {
       double maximumFontWidth,
       int aboveOrBelow,
       boolean blackToPlay) {
-
-    Font font = makeFont(fontBase, style);
-
-    // set maximum size of font
-    FontMetrics fm = g.getFontMetrics(font);
-    font = font.deriveFont((float) (font.getSize2D() * maximumFontWidth / fm.stringWidth(string)));
-    font = font.deriveFont(min(maximumFontHeight, font.getSize()));
-    //    if(font.getSize()<15)
-    //    	font=new Font(font.getName(),Font.BOLD,font.getSize());
-    g.setFont(font);
-    fm = g.getFontMetrics(font);
-    int height = fm.getAscent() - fm.getDescent();
-    int verticalOffset;
-    if (aboveOrBelow == -1) {
-      verticalOffset = height / 2;
-    } else if (aboveOrBelow == 1) {
-      verticalOffset = -height / 2;
-    } else {
-      verticalOffset = 0;
-    }
-    int x1 = x - fm.stringWidth(string) / 2;
+    FittedLabelCache.Fitted label =
+        labelCache.fit(g, fontBase, style, string, maximumFontHeight, maximumFontWidth);
+    int height = label.ascent - label.descent;
+    int verticalOffset = aboveOrBelow == -1 ? height / 2 : aboveOrBelow == 1 ? -height / 2 : 0;
+    int x1 = x - label.width / 2;
     int y1 = y + height / 2 + verticalOffset;
-    int width = fm.stringWidth(string);
     g.setColor(
         Lizzie.config.whiteSuggestionOrderWhite && !blackToPlay
             ? new Color(155, 118, 36)
             : Color.ORANGE);
-    g.fillRect(x1, y1 - height, width, height + Math.max(1, height / 12));
+    g.fillRect(x1, y1 - height, label.width, height + Math.max(1, height / 12));
     g.setColor(Lizzie.config.whiteSuggestionOrderWhite && !blackToPlay ? Color.WHITE : Color.BLACK);
-    g.drawString(string, x1, y1);
-    return font;
+    label.draw(g, x1, y1);
+    return label.font;
   }
 
   private void drawString(
@@ -4231,23 +4205,6 @@ public class BoardRenderer {
       float maximumFontHeight,
       double maximumFontWidth) {
     drawString(g, x, y, fontBase, Font.BOLD, string, maximumFontHeight, maximumFontWidth, 0);
-  }
-
-  /**
-   * @return a font with kerning enabled
-   */
-  private Font makeFont(Font fontBase, int style) {
-    Font[] styles = kerningFontCache.computeIfAbsent(fontBase, ignored -> new Font[4]);
-    int styleIndex = style & 3;
-    Font cached = styles[styleIndex];
-    if (cached == null) {
-      Font font = fontBase.deriveFont(style, 100);
-      Map<TextAttribute, Object> attributes = new HashMap<>();
-      attributes.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
-      cached = font.deriveFont(attributes);
-      styles[styleIndex] = cached;
-    }
-    return cached;
   }
 
   private int[] calculatePixelMargins(boolean isBigMargin) {
