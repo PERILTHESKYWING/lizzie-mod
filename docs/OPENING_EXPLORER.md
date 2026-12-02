@@ -31,7 +31,10 @@ from your own imported SGF collections. It never runs an engine: popularity is n
    suggested-move colours (Settings → Theme → Best move colour). Double-clicking a row lists
    the games behind it (players with ranks, date, event, result, source file), newest first,
    counted exactly as the row is counted.
-4. The collection button selects which collections take part (several may be ticked).
+4. The collection button selects which collections take part (several may be ticked). The menu
+   stays open: click a collection to tick it, or press and swipe over the list to tick (or untick)
+   every collection passed over. **Combine…** merges the ticked collections into one, under a new
+   name or one of theirs; their games are kept, and a game in several of them counts once.
    **⋯ → Filter games…** restricts by player, rank, event and year range. Games without a date are
    excluded only while a year range is set.
 
