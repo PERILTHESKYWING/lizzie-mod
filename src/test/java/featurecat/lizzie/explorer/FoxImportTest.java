@@ -210,6 +210,33 @@ class FoxImportTest {
   }
 
   @Test
+  void gamesAnEarlierImportStoredJoinTheNewCollectionWithoutADownload() throws IOException {
+    ScriptedFox fox = new ScriptedFox().account("ke", "a@2026-03-01", "b@2025-12-31");
+    OpeningDatabase db = OpeningDatabase.open(tmp.resolve("again"));
+    run(db, fox, options(200, null, null, 100, false, 2), "ke");
+    fox.account("ke", "new@2026-05-05", "a@2026-03-01", "b@2025-12-31");
+    fox.downloads.clear();
+
+    OpeningImporter.Report r =
+        OpeningImporter.importFox(
+            db,
+            List.of("ke"),
+            "Again",
+            options(200, null, null, 100, true, 2),
+            fox,
+            (x, y, z, w) -> {},
+            () -> false);
+    assertEquals(Set.of("new"), fox.downloads.keySet());
+    assertEquals(1, r.gamesAdded());
+    assertEquals(2, r.duplicates());
+    assertEquals(3, db.gameCount());
+    assertEquals(Map.of("Top", 2, "Again 2026", 2, "Again 2025", 1), gamesPerCollection(db));
+    assertEquals(
+        Map.of("Top", 2, "Again 2026", 2, "Again 2025", 1),
+        gamesPerCollection(OpeningDatabase.open(tmp.resolve("again"))));
+  }
+
+  @Test
   void recordsDownloadInParallelAndAreIndexedInListOrder() throws IOException {
     int threads = 4;
     CountDownLatch allStarted = new CountDownLatch(threads);

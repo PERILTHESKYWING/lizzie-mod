@@ -45,8 +45,10 @@ class FoxImportDialogTest {
     s.foxTo = "";
     s.foxFirstMovesOnly = false;
     s.foxCollectionPerYear = true;
+    s.foxNicknames = "柯洁 = 星宿老仙";
     s.save(tmp);
     OpeningExplorerSettings loaded = OpeningExplorerSettings.load(tmp);
+    assertEquals("柯洁 = 星宿老仙", loaded.foxNicknames);
     OpeningImporter.FoxOptions o = FoxImportDialog.options(loaded);
     assertEquals(500, o.gamesPerAccount());
     assertEquals(LocalDate.of(2025, 1, 1), o.from());

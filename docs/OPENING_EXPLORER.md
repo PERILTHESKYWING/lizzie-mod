@@ -13,11 +13,13 @@ from your own imported SGF collections. It never runs an engine: popularity is n
    newest games of each Fox (野狐) account you name (separate several with commas) into a
    collection; no login is needed. An account's list is what Fox shows on that player's game page:
    pros' official accounts (柯洁, 申真谞, …) hold their 大赛 tournament broadcasts, while their online
-   games are usually on another account, so name both. The form sets how many newest games to take
+   games are usually on another account, so name both, or list the nicknames once under **Online
+   nicknames…** ("柯洁 = 星宿老仙") and type only the real name from then on. The form sets how many newest games to take
    per account (200 by default), an optional date range (games outside it are not downloaded),
    whether to keep only the first 100 moves of each game, and whether to file the games into one
    collection per year ("name 2025", "name 2026", …). Six records download at once over kept-open
-   connections; a game in two of the named accounts' lists downloads once. Import runs in the background with progress and a Cancel
+   connections; a game in two of the named accounts' lists downloads once, and a game an earlier import stored
+   is not downloaded again (it joins the new collection). Import runs in the background with progress and a Cancel
    button; games finished before a cancel are kept. Duplicate records are skipped (or linked to the
    extra collection) and unreadable games are reported, not fatal.
 3. Navigate the game as usual. For every position the panel lists each recorded next move as a bar

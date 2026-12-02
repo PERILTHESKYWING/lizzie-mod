@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.explorer.FoxNicknames;
 import featurecat.lizzie.explorer.OpeningExplorerSettings;
 import featurecat.lizzie.explorer.OpeningImporter;
 import java.awt.Component;
@@ -10,12 +11,15 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 
@@ -53,6 +57,15 @@ final class FoxImportDialog {
       List<String> collectionNames,
       String suggestedCollection) {
     JTextField accounts = new JTextField(settings.lastFoxAccounts, 22);
+    String[] nicknames = {settings.foxNicknames};
+    JButton editNicknames = new JButton(text.apply("foxNicknames"));
+    editNicknames.addActionListener(
+        e -> {
+          String edited = editNicknames(editNicknames, nicknames[0]);
+          if (edited != null) nicknames[0] = edited;
+        });
+    JPanel nicknameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+    nicknameRow.add(editNicknames);
     JSpinner games =
         new JSpinner(
             new SpinnerNumberModel(
@@ -78,6 +91,7 @@ final class FoxImportDialog {
     Object[] form = {
       text.apply("foxAccounts"),
       accounts,
+      nicknameRow,
       text.apply("foxGames"),
       gamesRow,
       text.apply("foxDates"),
@@ -119,13 +133,36 @@ final class FoxImportDialog {
         last = swap;
       }
       settings.lastFoxAccounts = String.join(", ", names);
+      settings.foxNicknames = nicknames[0];
       settings.foxGamesPerAccount = (Integer) games.getValue();
       settings.foxFrom = first == null ? "" : first.toString();
       settings.foxTo = last == null ? "" : last.toString();
       settings.foxFirstMovesOnly = firstMoves.isSelected();
       settings.foxCollectionPerYear = perYear.isSelected();
-      return new Choice(names, collectionName, options(settings));
+      return new Choice(
+          FoxNicknames.expand(names, settings.foxNicknames), collectionName, options(settings));
     }
+  }
+
+  /** Edits the nickname list; null when cancelled. */
+  private String editNicknames(Component parent, String current) {
+    JTextArea area = new JTextArea(current, 10, 32);
+    area.setLineWrap(false);
+    JLabel help =
+        new JLabel(
+            "<html><body style='width:280px'>" + escape(format("foxNicknamesHelp", "柯洁 = 星宿老仙")));
+    int answer =
+        JOptionPane.showConfirmDialog(
+            parent,
+            new Object[] {help, new JScrollPane(area)},
+            text.apply("foxNicknames"),
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE);
+    return answer == JOptionPane.OK_OPTION ? area.getText().strip() : null;
+  }
+
+  private static String escape(String s) {
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
   }
 
   /** The import options the remembered answers stand for. */
