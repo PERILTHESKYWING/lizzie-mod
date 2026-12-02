@@ -2,12 +2,15 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.analysis.FoxRecordFetcher;
 import featurecat.lizzie.analysis.GetFoxRequest;
+import featurecat.lizzie.explorer.FoxPlayerLookup;
 import featurecat.lizzie.explorer.OpeningImporter;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The application's Fox clients behind the opening explorer's {@link OpeningImporter.FoxSource}:
@@ -16,6 +19,7 @@ import java.util.List;
 final class FoxImportSource implements OpeningImporter.FoxSource {
   private GetFoxRequest client;
   private FoxRecordFetcher records;
+  private final Map<String, FoxPlayerLookup.Account> accounts = new ConcurrentHashMap<>();
 
   private synchronized GetFoxRequest client() throws IOException {
     if (client == null) client = records().accountClient();
@@ -27,10 +31,36 @@ final class FoxImportSource implements OpeningImporter.FoxSource {
     return records;
   }
 
+  /** Prefers a professional's account, also for names in traditional characters. */
   @Override
   public String findUid(String accountName) throws IOException {
+    FoxPlayerLookup.Account account = account(accountName);
+    return account == null ? "" : account.uid();
+  }
+
+  @Override
+  public List<String> linkedAccounts(String accountName) throws IOException {
+    String linked = FoxPlayerLookup.linkedAccount(account(accountName), this::lookUp);
+    return linked.isEmpty() ? List.of() : List.of(linked);
+  }
+
+  private FoxPlayerLookup.Account account(String accountName) throws IOException {
+    String key = accountName == null ? "" : accountName.trim();
+    FoxPlayerLookup.Account known = accounts.get(key);
+    if (known != null) return known;
+    FoxPlayerLookup.Account account = FoxPlayerLookup.find(key, this::lookUp);
+    if (account != null) accounts.put(key, account);
+    return account;
+  }
+
+  /** One exact-name lookup on Fox. */
+  private FoxPlayerLookup.Account lookUp(String name) throws IOException {
     try {
-      return client().findUid(accountName);
+      GetFoxRequest.FoxUser user = client().findUser(name);
+      return user == null
+          ? null
+          : new FoxPlayerLookup.Account(
+              user.uid(), user.pro(), user.guarantor(), user.guarantorUid());
     } catch (RuntimeException e) {
       throw new IOException(e.getMessage(), e);
     }

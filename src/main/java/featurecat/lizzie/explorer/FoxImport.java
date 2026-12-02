@@ -3,8 +3,10 @@ package featurecat.lizzie.explorer;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,6 +18,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One import of Fox accounts' games (see {@link OpeningImporter#importFox}).
@@ -32,6 +36,7 @@ import java.util.function.BooleanSupplier;
  * an earlier import stored is not downloaded at all: it only joins this import's collection.
  */
 final class FoxImport {
+  private static final Logger LOG = LoggerFactory.getLogger(FoxImport.class);
   private static final long CANCEL_POLL_MILLIS = 100;
 
   private record Pending(String account, String label, int year, Future<String> record) {}
@@ -70,9 +75,9 @@ final class FoxImport {
   }
 
   OpeningImporter.Report run(List<String> accounts) throws IOException {
-    int named = 0;
-    for (String account : accounts) if (!account.isBlank()) named++;
-    total = Math.max(1, named * options.gamesPerAccount());
+    Set<String> named = new LinkedHashSet<>();
+    for (String account : accounts) if (!account.isBlank()) named.add(account.trim());
+    total = Math.max(1, named.size() * options.gamesPerAccount());
     if (!options.collectionPerYear()) collectionOf(0);
     stored = db.foxGames();
     AtomicInteger thread = new AtomicInteger();
@@ -85,19 +90,20 @@ final class FoxImport {
               return t;
             });
     int accountsDone = 0;
+    Set<String> imported = new HashSet<>();
     try {
-      for (String account : accounts) {
-        String name = account.trim();
-        if (name.isEmpty()) continue;
-        int taken = 0;
-        try {
-          taken = queueAccount(name);
-        } catch (IOException | RuntimeException e) {
-          importer.fail("fox:" + name, e);
-        }
-        // The account had fewer games in range than the limit: the bar should not wait for them.
-        total = Math.max(1, total - (options.gamesPerAccount() - taken));
+      for (String name : named) {
+        if (!imported.add(name)) continue; // already imported as a linked account
+        importAccount(name);
         accountsDone++;
+        if (stopped) break;
+        for (String linked : linkedAccounts(name)) {
+          if (stopped || !imported.add(linked)) continue;
+          // A linked account that was typed too is already counted in the total.
+          if (!named.contains(linked)) total += options.gamesPerAccount();
+          importAccount(linked);
+          accountsDone++;
+        }
         if (stopped) break;
       }
       if (!stopped) drainTo(0);
@@ -110,6 +116,32 @@ final class FoxImport {
     }
     progress.update(done, total, importer.added(), "");
     return importer.report(accountsDone, stopped);
+  }
+
+  private void importAccount(String name) {
+    int taken = 0;
+    try {
+      taken = queueAccount(name);
+    } catch (IOException | RuntimeException e) {
+      importer.fail("fox:" + name, e);
+    }
+    // The account had fewer games in range than the limit: the bar should not wait for them.
+    total = Math.max(1, total - (options.gamesPerAccount() - taken));
+  }
+
+  /** The player's other accounts to import after {@code name}; a failed lookup only logs. */
+  private List<String> linkedAccounts(String name) {
+    if (!options.linkedAccounts() || isCancelled()) return List.of();
+    try {
+      List<String> linked = new ArrayList<>();
+      for (String other : source.linkedAccounts(name)) {
+        if (other != null && !other.isBlank()) linked.add(other.trim());
+      }
+      return linked;
+    } catch (IOException | RuntimeException e) {
+      LOG.info("Fox import: no linked account for {}: {}", name, e.toString());
+      return List.of();
+    }
   }
 
   /**

@@ -128,6 +128,14 @@ public final class OpeningImporter {
 
     /** SGF text of a downloaded record; called on the importing thread. */
     String toSgf(String record) throws IOException;
+
+    /**
+     * Names of the same player's other accounts that Fox links to this one (see {@link
+     * FoxPlayerLookup#linkedAccount}); none by default.
+     */
+    default List<String> linkedAccounts(String accountName) throws IOException {
+      return List.of();
+    }
   }
 
   /**
@@ -139,6 +147,7 @@ public final class OpeningImporter {
    * @param maxMoves moves kept of each game, 0 for whole games
    * @param collectionPerYear store games in "name 2025", "name 2026", … instead of "name"
    * @param downloads records downloaded at the same time
+   * @param linkedAccounts also import each account's linked account (the player's other account)
    */
   public record FoxOptions(
       int gamesPerAccount,
@@ -146,11 +155,22 @@ public final class OpeningImporter {
       LocalDate to,
       int maxMoves,
       boolean collectionPerYear,
-      int downloads) {
+      int downloads,
+      boolean linkedAccounts) {
     public FoxOptions {
       gamesPerAccount = Math.max(1, gamesPerAccount);
       maxMoves = Math.max(0, maxMoves);
       downloads = Math.max(1, Math.min(16, downloads));
+    }
+
+    public FoxOptions(
+        int gamesPerAccount,
+        LocalDate from,
+        LocalDate to,
+        int maxMoves,
+        boolean collectionPerYear,
+        int downloads) {
+      this(gamesPerAccount, from, to, maxMoves, collectionPerYear, downloads, false);
     }
   }
 

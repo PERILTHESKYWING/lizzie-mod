@@ -185,6 +185,35 @@ class GetFoxRequestTest {
   }
 
   @Test
+  void findUserTellsProfessionalAccountsApart() {
+    // Shapes of Fox's answers for 신진서 (occupation 2) and an amateur account, 2026-12-02.
+    ScriptedFoxRequest pro =
+        new ScriptedFoxRequest()
+            .respond(
+                "QueryUserInfoPanel",
+                "{\"result\":0,\"uid\":137345,\"username\":\"\uC2E0\uC9C4\uC11C\",\"occupation\":2,"
+                    + "\"match_win\":393,\"dan\":108,\"surename\":\"nparadigm\",\"sureuid\":\"7371512\"}");
+    assertEquals(
+        new GetFoxRequest.FoxUser("137345", "\uC2E0\uC9C4\uC11C", true, "nparadigm", "7371512"),
+        pro.findUser("x"));
+    ScriptedFoxRequest amateur =
+        new ScriptedFoxRequest()
+            .respond(
+                "QueryUserInfoPanel",
+                "{\"result\":0,\"uid\":5535965,\"username\":\"a\",\"occupation\":0,\"dan\":0,"
+                    + "\"surename\":\"\",\"sureuid\":\"0\"}");
+    assertEquals(new GetFoxRequest.FoxUser("5535965", "a", false), amateur.findUser("a"));
+    assertEquals("5535965", amateur.findUid("a"));
+    ScriptedFoxRequest none =
+        new ScriptedFoxRequest()
+            .respond("QueryUserInfoPanel", "{\"result\":101201,\"uid\":\"0\",\"username\":\"\"}");
+    assertEquals(null, none.findUser("nobody"));
+    pro.shutdown();
+    amateur.shutdown();
+    none.shutdown();
+  }
+
+  @Test
   void unknownNicknameFailsAsUserNotFoundWithoutFetchingAnyGames() throws Exception {
     ScriptedFoxRequest request =
         new ScriptedFoxRequest()

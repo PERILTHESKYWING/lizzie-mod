@@ -37,12 +37,18 @@ final class FoxImportDialog {
   record Choice(List<String> accounts, String collection, OpeningImporter.FoxOptions options) {}
 
   private final Function<String, String> text;
+  private final TopPlayersDialog.Source topPlayers;
 
   /**
    * @param text looks up {@code OpeningExplorer.*} strings by their short key
    */
   FoxImportDialog(Function<String, String> text) {
+    this(text, new GoRatingsSource());
+  }
+
+  FoxImportDialog(Function<String, String> text, TopPlayersDialog.Source topPlayers) {
     this.text = text;
+    this.topPlayers = topPlayers;
   }
 
   /**
@@ -64,7 +70,14 @@ final class FoxImportDialog {
           String edited = editNicknames(editNicknames, nicknames[0]);
           if (edited != null) nicknames[0] = edited;
         });
-    JPanel nicknameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+    JButton pickTopPlayers = new JButton(text.apply("foxTopPlayers"));
+    pickTopPlayers.addActionListener(
+        e -> {
+          List<String> picked = new TopPlayersDialog(text, topPlayers).show(pickTopPlayers);
+          if (!picked.isEmpty()) accounts.setText(withAccounts(accounts.getText(), picked));
+        });
+    JPanel nicknameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+    nicknameRow.add(pickTopPlayers);
     nicknameRow.add(editNicknames);
     JSpinner games =
         new JSpinner(
@@ -84,6 +97,7 @@ final class FoxImportDialog {
     JCheckBox firstMoves =
         new JCheckBox(format("foxFirstMoves", FIRST_MOVES), settings.foxFirstMovesOnly);
     JCheckBox perYear = new JCheckBox(text.apply("foxPerYear"), settings.foxCollectionPerYear);
+    JCheckBox linked = new JCheckBox(text.apply("foxLinked"), settings.foxLinkedAccounts);
     JComboBox<String> collection = new JComboBox<>();
     collection.setEditable(true);
     for (String name : collectionNames) collection.addItem(name);
@@ -92,6 +106,7 @@ final class FoxImportDialog {
       text.apply("foxAccounts"),
       accounts,
       nicknameRow,
+      linked,
       text.apply("foxGames"),
       gamesRow,
       text.apply("foxDates"),
@@ -139,6 +154,7 @@ final class FoxImportDialog {
       settings.foxTo = last == null ? "" : last.toString();
       settings.foxFirstMovesOnly = firstMoves.isSelected();
       settings.foxCollectionPerYear = perYear.isSelected();
+      settings.foxLinkedAccounts = linked.isSelected();
       return new Choice(
           FoxNicknames.expand(names, settings.foxNicknames), collectionName, options(settings));
     }
@@ -150,7 +166,7 @@ final class FoxImportDialog {
     area.setLineWrap(false);
     JLabel help =
         new JLabel(
-            "<html><body style='width:280px'>" + escape(format("foxNicknamesHelp", "柯洁 = 星宿老仙")));
+            "<html><body style='width:280px'>" + escape(format("foxNicknamesHelp", "古力 = 星宿老仙")));
     int answer =
         JOptionPane.showConfirmDialog(
             parent,
@@ -173,7 +189,15 @@ final class FoxImportDialog {
         settings.foxTo.isBlank() ? null : LocalDate.parse(settings.foxTo),
         settings.foxFirstMovesOnly ? FIRST_MOVES : 0,
         settings.foxCollectionPerYear,
-        DOWNLOADS);
+        DOWNLOADS,
+        settings.foxLinkedAccounts);
+  }
+
+  /** The accounts typed followed by {@code added} ones not typed yet, as the field shows them. */
+  static String withAccounts(String typed, List<String> added) {
+    List<String> names = accountNames(typed == null ? "" : typed);
+    for (String name : added) if (!names.contains(name)) names.add(name);
+    return String.join(", ", names);
   }
 
   /** Account names separated by commas, semicolons, spaces or Chinese list marks. */

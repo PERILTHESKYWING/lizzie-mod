@@ -45,10 +45,10 @@ class FoxImportDialogTest {
     s.foxTo = "";
     s.foxFirstMovesOnly = false;
     s.foxCollectionPerYear = true;
-    s.foxNicknames = "柯洁 = 星宿老仙";
+    s.foxNicknames = "古力 = 星宿老仙";
     s.save(tmp);
     OpeningExplorerSettings loaded = OpeningExplorerSettings.load(tmp);
-    assertEquals("柯洁 = 星宿老仙", loaded.foxNicknames);
+    assertEquals("古力 = 星宿老仙", loaded.foxNicknames);
     OpeningImporter.FoxOptions o = FoxImportDialog.options(loaded);
     assertEquals(500, o.gamesPerAccount());
     assertEquals(LocalDate.of(2025, 1, 1), o.from());
@@ -56,10 +56,15 @@ class FoxImportDialogTest {
     assertEquals(0, o.maxMoves());
     assertTrue(o.collectionPerYear());
     assertEquals(FoxImportDialog.DOWNLOADS, o.downloads());
+    assertTrue(o.linkedAccounts(), "on by default");
 
     loaded.foxFirstMovesOnly = true;
     loaded.foxCollectionPerYear = false;
+    loaded.foxLinkedAccounts = false;
+    loaded.save(tmp);
+    loaded = OpeningExplorerSettings.load(tmp);
     o = FoxImportDialog.options(loaded);
+    assertFalse(o.linkedAccounts());
     assertEquals(FoxImportDialog.FIRST_MOVES, o.maxMoves());
     assertFalse(o.collectionPerYear());
   }
@@ -69,5 +74,11 @@ class FoxImportDialogTest {
     assertEquals(LocalDate.of(2026, 11, 2), FoxImportSource.date("2026-11-02 11:39:56"));
     assertNull(FoxImportSource.date(""));
     assertNull(FoxImportSource.date("yesterday at noon"));
+  }
+
+  @Test
+  void pickedTopPlayersAreAddedAfterTheTypedAccountsOnce() {
+    assertEquals("星宿老仙, 申眞諝, 许嘉阳", FoxImportDialog.withAccounts("星宿老仙，申眞諝", List.of("申眞諝", "许嘉阳")));
+    assertEquals("丁浩", FoxImportDialog.withAccounts("", List.of("丁浩")));
   }
 }
