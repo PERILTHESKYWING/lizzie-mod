@@ -5,10 +5,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import java.util.function.ToIntFunction;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.slf4j.Logger;
@@ -44,6 +46,7 @@ public final class OpeningImporter {
   private final int collectionId;
   private final boolean includeVariations;
   private final BooleanSupplier cancelled;
+  private final int maxMoves;
   private int added;
   private int duplicates;
   private int failed;
@@ -52,11 +55,16 @@ public final class OpeningImporter {
   private final java.util.Set<Integer> addedIds = new java.util.HashSet<>();
 
   private OpeningImporter(
-      OpeningDatabase db, int collectionId, boolean includeVariations, BooleanSupplier cancelled) {
+      OpeningDatabase db,
+      int collectionId,
+      boolean includeVariations,
+      BooleanSupplier cancelled,
+      int maxMoves) {
     this.db = db;
     this.collectionId = collectionId;
     this.includeVariations = includeVariations;
     this.cancelled = cancelled;
+    this.maxMoves = maxMoves;
   }
 
   public static Report importFiles(
@@ -67,7 +75,8 @@ public final class OpeningImporter {
       Progress progress,
       BooleanSupplier cancelled)
       throws IOException {
-    OpeningImporter importer = new OpeningImporter(db, collectionId, includeVariations, cancelled);
+    OpeningImporter importer =
+        new OpeningImporter(db, collectionId, includeVariations, cancelled, 0);
     int done = 0;
     boolean stopped = false;
     try {
@@ -100,89 +109,72 @@ public final class OpeningImporter {
     return importer.report(done, stopped);
   }
 
+  /** One game of a Fox account's list; {@code date} is null when Fox gave none. */
+  public record FoxGame(String id, LocalDate date) {}
+
   /** Where Fox games come from; the application implements it with its Fox client. */
   public interface FoxSource {
     /** Fox UID of an account name, or "" when no account has that name. */
     String findUid(String accountName) throws IOException;
 
-    /** Game ids of one page, newest first; {@code after} is "0" or the previous page's last id. */
-    List<String> gameIds(String uid, String after) throws IOException;
+    /** Games of one page, newest first; {@code after} is "0" or the previous page's last id. */
+    List<FoxGame> games(String uid, String after) throws IOException;
 
-    /** SGF text of one game. */
-    String gameSgf(String gameId) throws IOException;
+    /**
+     * The record of one game as Fox sends it. Called from several download threads at once, so it
+     * must not touch shared state.
+     */
+    String download(String gameId) throws IOException;
+
+    /** SGF text of a downloaded record; called on the importing thread. */
+    String toSgf(String record) throws IOException;
   }
 
   /**
-   * Imports up to {@code gamesPerAccount} of the newest games of each Fox account. Accounts that do
-   * not exist and games that fail to download are reported, never fatal.
+   * How a Fox import picks and stores games.
+   *
+   * @param gamesPerAccount newest games taken from each account, counting only games in the dates
+   * @param from first day included, or null
+   * @param to last day included, or null
+   * @param maxMoves moves kept of each game, 0 for whole games
+   * @param collectionPerYear store games in "name 2025", "name 2026", … instead of "name"
+   * @param downloads records downloaded at the same time
+   */
+  public record FoxOptions(
+      int gamesPerAccount,
+      LocalDate from,
+      LocalDate to,
+      int maxMoves,
+      boolean collectionPerYear,
+      int downloads) {
+    public FoxOptions {
+      gamesPerAccount = Math.max(1, gamesPerAccount);
+      maxMoves = Math.max(0, maxMoves);
+      downloads = Math.max(1, Math.min(16, downloads));
+    }
+  }
+
+  /**
+   * Imports up to {@code options.gamesPerAccount()} of the newest games of each Fox account into
+   * the collection {@code collectionName} (or one collection per year). Accounts that do not exist
+   * and games that fail to download are reported, never fatal.
    */
   public static Report importFox(
       OpeningDatabase db,
       List<String> accounts,
-      int collectionId,
-      boolean includeVariations,
-      int gamesPerAccount,
+      String collectionName,
+      FoxOptions options,
       FoxSource source,
       Progress progress,
       BooleanSupplier cancelled)
       throws IOException {
-    OpeningImporter importer = new OpeningImporter(db, collectionId, includeVariations, cancelled);
-    int total = Math.max(1, accounts.size() * gamesPerAccount);
-    int fetched = 0;
-    int accountsDone = 0;
-    boolean stopped = false;
-    try {
-      for (String account : accounts) {
-        String name = account.trim();
-        if (name.isEmpty()) continue;
-        int taken = 0;
-        try {
-          String uid = source.findUid(name);
-          if (uid == null || uid.isEmpty()) throw new IOException("no Fox account with this name");
-          String after = "0";
-          java.util.Set<String> seen = new java.util.HashSet<>();
-          pages:
-          while (taken < gamesPerAccount) {
-            List<String> ids = source.gameIds(uid, after);
-            if (ids.isEmpty()) break;
-            for (String id : ids) {
-              if (cancelled.getAsBoolean()) {
-                stopped = true;
-                break pages;
-              }
-              if (!seen.add(id)) continue;
-              if (taken >= gamesPerAccount) break pages;
-              taken++;
-              fetched++;
-              String label = "fox:" + name + ":" + id;
-              try {
-                importer.importText(source.gameSgf(id), label);
-              } catch (IOException | RuntimeException e) {
-                importer.fail(label, e);
-              }
-              progress.update(fetched, total, importer.added, name);
-            }
-            String last = ids.get(ids.size() - 1);
-            if (last.equals(after)) break;
-            after = last;
-          }
-        } catch (IOException | RuntimeException e) {
-          importer.fail("fox:" + name, e);
-        }
-        accountsDone++;
-        if (stopped) break;
-      }
-      importer.finish();
-    } catch (IOException | RuntimeException e) {
-      db.rollback();
-      throw e;
-    }
-    progress.update(fetched, total, importer.added, "");
-    return importer.report(accountsDone, stopped);
+    OpeningImporter importer = new OpeningImporter(db, -1, false, cancelled, options.maxMoves());
+    return new FoxImport(importer, db, collectionName, options, source, progress, cancelled)
+        .run(accounts);
   }
 
   /** Saves the batch, then removes games whose moves repeat an earlier game. */
-  private void finish() throws IOException {
+  void finish() throws IOException {
     db.commit();
     for (Integer id : db.removeDuplicateGames(OpeningDatabase.MIN_DUPLICATE_MOVES)) {
       duplicates++;
@@ -190,7 +182,16 @@ public final class OpeningImporter {
     }
   }
 
-  private Report report(int done, boolean stopped) {
+  int added() {
+    return added;
+  }
+
+  /** Counts a game that was not imported because the same game is already part of the import. */
+  void skippedDuplicate() {
+    duplicates++;
+  }
+
+  Report report(int done, boolean stopped) {
     return new Report(done, added, duplicates, failed, stopped, List.copyOf(failures));
   }
 
@@ -236,14 +237,20 @@ public final class OpeningImporter {
   }
 
   private void importText(String text, String label) throws IOException {
+    importText(text, label, metadata -> collectionId);
+  }
+
+  /** Indexes every game in {@code text} into the collection {@code collection} picks for it. */
+  void importText(String text, String label, ToIntFunction<GameMetadata> collection)
+      throws IOException {
     List<SgfReader.Node> roots = SgfReader.parse(text);
     if (roots.isEmpty()) throw new IllegalArgumentException("no SGF game found");
     for (int i = 0; i < roots.size(); i++) {
       String source = roots.size() == 1 ? label : label + "#" + (i + 1);
       try {
         SgfGameIndexer.IndexedGame game =
-            SgfGameIndexer.index(roots.get(i), source, includeVariations);
-        switch (db.addGame(game, collectionId)) {
+            SgfGameIndexer.index(roots.get(i), source, includeVariations, maxMoves);
+        switch (db.addGame(game, collection.applyAsInt(game.metadata))) {
           case ADDED:
             added++;
             addedIds.add(db.lastAddedId());
@@ -261,7 +268,7 @@ public final class OpeningImporter {
     }
   }
 
-  private void fail(String label, Exception e) {
+  void fail(String label, Exception e) {
     failed++;
     LOGGER.info("Opening import skipped {}: {}", label, e.getMessage());
     if (failures.size() < MAX_REPORTED_FAILURES) failures.add(label + ": " + e.getMessage());

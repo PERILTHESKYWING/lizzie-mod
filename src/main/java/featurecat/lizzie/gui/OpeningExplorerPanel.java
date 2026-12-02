@@ -47,7 +47,6 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
-import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -101,10 +100,11 @@ final class OpeningExplorerPanel extends JPanel {
   private OpeningGamesWindow lastGamesWindow;
   private final OpeningExplorerMoveRow rowRenderer = new OpeningExplorerMoveRow();
 
-  /** Fox access; replaced in tests. */
-  OpeningImporter.FoxSource foxSource = new FoxClientSource();
+  /** Fox access, new for every import so proxy setting changes apply; replaced in tests. */
+  Supplier<OpeningImporter.FoxSource> foxSource = FoxImportSource::new;
 
-  static final int FOX_GAMES_PER_ACCOUNT = 200;
+  /** When the running Fox import started (System.nanoTime), or 0 for other imports. */
+  private long foxImportStart;
 
   OpeningExplorerPanel(
       Path directory,
@@ -682,42 +682,25 @@ final class OpeningExplorerPanel extends JPanel {
 
   private void chooseFoxImport() {
     if (runningImport != null) return;
-    JTextField accounts = new JTextField(settings.lastFoxAccounts, 22);
-    JComboBox<String> name = collectionChooser(text("foxCollection"));
-    int answer =
-        JOptionPane.showConfirmDialog(
-            this,
-            new Object[] {
-              text("foxAccounts"),
-              accounts,
-              format("foxLimit", FOX_GAMES_PER_ACCOUNT),
-              text("collectionPrompt"),
-              name
-            },
-            text("importFox"),
-            JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE);
-    Object selected = name.getEditor().getItem();
     List<String> names = new ArrayList<>();
-    for (String part : accounts.getText().split("[,;，、\\s]+")) {
-      if (!part.isBlank()) names.add(part.trim());
-    }
-    if (answer != JOptionPane.OK_OPTION || names.isEmpty() || selected == null) return;
-    if (selected.toString().isBlank()) return;
-    settings.lastFoxAccounts = String.join(", ", names);
+    for (OpeningDatabase.Collection c : collections) names.add(c.name());
+    FoxImportDialog.Choice choice =
+        new FoxImportDialog(this::text).show(this, settings, names, text("foxCollection"));
+    if (choice == null) return;
     settings.save(service.directory());
-    startFoxImport(names, selected.toString().trim());
+    startFoxImport(choice.accounts(), choice.collection(), choice.options());
   }
 
-  void startFoxImport(List<String> accounts, String collectionName) {
-    beginImportProgress(accounts.size() * FOX_GAMES_PER_ACCOUNT);
+  void startFoxImport(
+      List<String> accounts, String collectionName, OpeningImporter.FoxOptions options) {
+    beginImportProgress(accounts.size() * options.gamesPerAccount());
+    foxImportStart = System.nanoTime();
     runningImport =
         service.importFox(
             accounts,
             collectionName,
-            settings.indexVariations,
-            FOX_GAMES_PER_ACCOUNT,
-            foxSource,
+            options,
+            foxSource.get(),
             (done, total, games, account) -> {
               progress.setMaximum(Math.max(1, total));
               progress.setValue(done);
@@ -741,7 +724,16 @@ final class OpeningExplorerPanel extends JPanel {
   private void onImportDone(OpeningImporter.Report report) {
     finishImport();
     String message =
-        format("importDone", report.gamesAdded(), report.duplicates(), report.failedGames());
+        foxImportStart == 0
+            ? format("importDone", report.gamesAdded(), report.duplicates(), report.failedGames())
+            : format(
+                "foxDone",
+                report.gamesAdded(),
+                String.format(
+                    java.util.Locale.ROOT, "%.1f", (System.nanoTime() - foxImportStart) / 1e9),
+                report.duplicates(),
+                report.failedGames());
+    foxImportStart = 0;
     if (report.cancelled()) message = text("importCancelled") + " " + message;
     status.setText(message);
     status.setToolTipText(
@@ -751,47 +743,9 @@ final class OpeningExplorerPanel extends JPanel {
 
   private void onImportFailed(String message) {
     finishImport();
+    foxImportStart = 0;
     status.setText(format("importFailed", message));
     refreshCollections();
-  }
-
-  /** The application's Fox client behind the importer's {@link OpeningImporter.FoxSource}. */
-  private static final class FoxClientSource implements OpeningImporter.FoxSource {
-    private featurecat.lizzie.analysis.GetFoxRequest client;
-
-    private synchronized featurecat.lizzie.analysis.GetFoxRequest client() {
-      if (client == null) client = new featurecat.lizzie.analysis.GetFoxRequest(null);
-      return client;
-    }
-
-    @Override
-    public String findUid(String accountName) throws java.io.IOException {
-      try {
-        return client().findUid(accountName);
-      } catch (RuntimeException e) {
-        throw new java.io.IOException(e.getMessage(), e);
-      }
-    }
-
-    @Override
-    public List<String> gameIds(String uid, String after) throws java.io.IOException {
-      try {
-        return client().gameIds(uid, after);
-      } catch (RuntimeException e) {
-        throw new java.io.IOException(e.getMessage(), e);
-      }
-    }
-
-    @Override
-    public String gameSgf(String gameId) throws java.io.IOException {
-      try {
-        String sgf = client().gameSgf(gameId);
-        if (sgf.isBlank()) throw new java.io.IOException("Fox returned no game record");
-        return sgf;
-      } catch (RuntimeException e) {
-        throw new java.io.IOException(e.getMessage(), e);
-      }
-    }
   }
 
   /** Applies the colour settings to the board markers and the bars. */

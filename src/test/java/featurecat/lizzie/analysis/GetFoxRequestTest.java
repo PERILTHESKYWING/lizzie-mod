@@ -260,6 +260,38 @@ class GetFoxRequestTest {
     assertTrue(e.getMessage().contains("too many requests"), e.getMessage());
   }
 
+  @Test
+  void gameListCarriesEachGamesStartTime() {
+    ScriptedFoxRequest request =
+        new ScriptedFoxRequest()
+            .respond(
+                "YHWQFetchChessList",
+                "{\"result\":0,\"chesslist\":[{\"chessid\":\"g2\",\"starttime\":"
+                    + "\"2026-11-02 11:39:56\"},{\"chessid\":\"g1\"}]}");
+    assertEquals(
+        List.of(
+            new GetFoxRequest.ListedGame("g2", "2026-11-02 11:39:56"),
+            new GetFoxRequest.ListedGame("g1", "")),
+        request.gameList("123", "0"));
+  }
+
+  @Test
+  void commentedBroadcastRecordsWithEscapedLineBreaksKeepTheirMainLine() {
+    // As Fox sends 大赛 games with live commentary: "\r\n" as two escaped characters between
+    // nodes. Dropping only the backslashes left "rn" before ";B[pd]", which no SGF reader accepts.
+    String record =
+        "(;GM[1]FF[4]\\r\\nSZ[19]\\r\\nPB[柯洁]\\r\\nPW[王世一]\\r\\nDT[2025-12-09]"
+            + "RE[B+R]RL[0]\\r\\n;B[pd]C[大家好]\\r\\n(;W[dd]\\r\\n(;B[pq]\\r\\n"
+            + "(;W[cp]C[第一行\\n第二行])\\r\\n(;W[qq]))))";
+    String sgf = GetFoxRequest.cleanSgf(record);
+    assertFalse(sgf.contains("rn"), sgf);
+    assertTrue(sgf.contains(";B[pd];W[dd];B[pq];W[cp]"), sgf);
+    assertFalse(sgf.contains("W[qq]"), sgf);
+    featurecat.lizzie.explorer.SgfReader.Node root =
+        featurecat.lizzie.explorer.SgfReader.parse(sgf).get(0);
+    assertEquals("柯洁", root.first("PB"));
+  }
+
   private static void runCommand(GetFoxRequest request, String command) throws Exception {
     Method handleCommand = GetFoxRequest.class.getDeclaredMethod("handleCommand", String.class);
     handleCommand.setAccessible(true);

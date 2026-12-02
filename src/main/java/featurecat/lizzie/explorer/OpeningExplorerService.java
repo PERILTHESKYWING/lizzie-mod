@@ -148,12 +148,14 @@ public final class OpeningExplorerService implements AutoCloseable {
     return handle;
   }
 
-  /** Creates (or finds) the collection {@code collectionName}, then imports Fox games into it. */
+  /**
+   * Imports Fox games into the collection {@code collectionName}, or into one collection per year
+   * (see {@link OpeningImporter#importFox}).
+   */
   public ImportHandle importFox(
       List<String> accounts,
       String collectionName,
-      boolean includeVariations,
-      int gamesPerAccount,
+      OpeningImporter.FoxOptions options,
       OpeningImporter.FoxSource source,
       OpeningImporter.Progress progress,
       Consumer<OpeningImporter.Report> done,
@@ -162,15 +164,12 @@ public final class OpeningExplorerService implements AutoCloseable {
     worker.execute(
         () -> {
           try {
-            OpeningDatabase d = db();
-            int collection = d.createCollection(collectionName);
             OpeningImporter.Report report =
                 OpeningImporter.importFox(
-                    d,
+                    db(),
                     accounts,
-                    collection,
-                    includeVariations,
-                    gamesPerAccount,
+                    collectionName,
+                    options,
                     source,
                     (a, b, c, n) -> callbacks.execute(() -> progress.update(a, b, c, n)),
                     handle::isCancelled);

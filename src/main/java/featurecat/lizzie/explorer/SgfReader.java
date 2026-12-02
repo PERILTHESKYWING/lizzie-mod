@@ -50,8 +50,16 @@ public final class SgfReader {
 
     /** This node and its main line (first children) as SGF text, without variations. */
     public String toMainLineSgf() {
+      return toMainLineSgf(0);
+    }
+
+    /** The main line up to and including its {@code maxMoves}-th move (0: the whole line). */
+    public String toMainLineSgf(int maxMoves) {
       StringBuilder sb = new StringBuilder("(");
+      int moves = 0;
       for (Node n = this; n != null; n = n.children.isEmpty() ? null : n.children.get(0)) {
+        if (maxMoves > 0 && moves == maxMoves && (n.has("B") || n.has("W"))) break;
+        if (n.has("B") || n.has("W")) moves++;
         sb.append(';');
         for (Map.Entry<String, List<String>> e : n.properties.entrySet()) {
           sb.append(e.getKey());

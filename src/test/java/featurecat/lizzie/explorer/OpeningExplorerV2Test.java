@@ -197,6 +197,7 @@ class OpeningExplorerV2Test {
     final Map<String, List<String>> games =
         Map.of("111", List.of("a5", "a4", "a3", "a2", "a1"), "222", List.of("b2", "b1"));
     int pageRequests;
+    int converted;
 
     @Override
     public String findUid(String accountName) {
@@ -204,32 +205,44 @@ class OpeningExplorerV2Test {
     }
 
     @Override
-    public List<String> gameIds(String uid, String after) {
+    public List<OpeningImporter.FoxGame> games(String uid, String after) {
       pageRequests++;
       List<String> all = games.get(uid);
       int start = after.equals("0") ? 0 : all.indexOf(after) + 1;
-      return all.subList(Math.min(start, all.size()), Math.min(start + 2, all.size()));
+      List<OpeningImporter.FoxGame> page = new ArrayList<>();
+      for (String id : all.subList(Math.min(start, all.size()), Math.min(start + 2, all.size()))) {
+        page.add(new OpeningImporter.FoxGame(id, null));
+      }
+      return page;
     }
 
     @Override
-    public String gameSgf(String gameId) {
+    public String download(String gameId) {
       long seed = gameId.hashCode();
       return game("fox " + gameId, "opp", "2025-05-05", moves(seed, 40));
     }
+
+    @Override
+    public String toSgf(String record) {
+      converted++;
+      return record;
+    }
+  }
+
+  private static OpeningImporter.FoxOptions foxOptions(int gamesPerAccount) {
+    return new OpeningImporter.FoxOptions(gamesPerAccount, null, null, 0, false, 3);
   }
 
   @Test
   void foxAccountsImportTheirNewestGamesUpToTheLimit() throws IOException {
     OpeningDatabase db = OpeningDatabase.open(tmp.resolve("fox"));
-    int c = db.createCollection("Fox");
     FakeFox fox = new FakeFox();
     OpeningImporter.Report r =
         OpeningImporter.importFox(
             db,
             List.of("alice", "bob", "nobody"),
-            c,
-            false,
-            3,
+            "Fox",
+            foxOptions(3),
             fox,
             (a, b, d, e) -> {},
             () -> false);
@@ -245,20 +258,18 @@ class OpeningExplorerV2Test {
   }
 
   @Test
-  void foxImportCanBeCancelled() throws IOException {
+  void foxImportCanBeCancelledAndKeepsTheGamesItFinished() throws IOException {
     OpeningDatabase db = OpeningDatabase.open(tmp.resolve("fox2"));
-    int c = db.createCollection("Fox");
-    int[] polls = {0};
+    FakeFox fox = new FakeFox();
     OpeningImporter.Report r =
         OpeningImporter.importFox(
             db,
             List.of("alice"),
-            c,
-            false,
-            200,
-            new FakeFox(),
+            "Fox",
+            foxOptions(200),
+            fox,
             (a, b, d, e) -> {},
-            () -> polls[0]++ >= 2);
+            () -> fox.converted >= 2);
     assertTrue(r.cancelled());
     assertEquals(2, r.gamesAdded());
     assertEquals(2, OpeningDatabase.open(tmp.resolve("fox2")).gameCount());

@@ -34,7 +34,7 @@ public class GetFoxRequest {
   private static final int HTTP_CONNECT_TIMEOUT_MS = 20000;
   private static final int HTTP_READ_TIMEOUT_MS = 25000;
   private static final int HTTP_MAX_RETRIES = 3;
-  private static final String MOBILE_USER_AGENT =
+  static final String MOBILE_USER_AGENT =
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
           + "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
   private static final String CGI_USER_AGENT = "okhttp/3.12.12";
@@ -153,6 +153,9 @@ public class GetFoxRequest {
     return user == null ? "" : foxUid(user);
   }
 
+  /** One game of an account's list: its id and Fox's start time ("2026-11-02 11:39:56" or ""). */
+  public record ListedGame(String chessId, String startTime) {}
+
   /**
    * Game ids of one page of an account's games, newest first, after {@code lastCode}. Blocking.
    *
@@ -160,6 +163,13 @@ public class GetFoxRequest {
    *     reported instead of being taken for the end of the account's games
    */
   public java.util.List<String> gameIds(String uid, String lastCode) {
+    java.util.List<String> ids = new java.util.ArrayList<>();
+    for (ListedGame game : gameList(uid, lastCode)) ids.add(game.chessId());
+    return ids;
+  }
+
+  /** Like {@link #gameIds}, with each game's start time. Blocking. */
+  public java.util.List<ListedGame> gameList(String uid, String lastCode) {
     JSONObject json = new JSONObject(fetchChessList(uid, lastCode));
     int result = json.has("result") ? json.optInt("result", -1) : json.optInt("errcode", 0);
     if (result != 0) {
@@ -170,14 +180,14 @@ public class GetFoxRequest {
               "Fox game list failed with result " + result));
     }
     org.json.JSONArray list = json.optJSONArray("chesslist");
-    java.util.List<String> ids = new java.util.ArrayList<>();
-    if (list == null) return ids;
+    java.util.List<ListedGame> games = new java.util.ArrayList<>();
+    if (list == null) return games;
     for (int i = 0; i < list.length(); i++) {
       JSONObject game = list.optJSONObject(i);
       String id = game == null ? "" : game.optString("chessid", "").trim();
-      if (!id.isEmpty()) ids.add(id);
+      if (!id.isEmpty()) games.add(new ListedGame(id, game.optString("starttime", "").trim()));
     }
-    return ids;
+    return games;
   }
 
   /** SGF text of one Fox game (main line only), or "" when Fox returns none. Blocking. */
@@ -445,7 +455,15 @@ public class GetFoxRequest {
     }
   }
 
-  private String sanitizeFoxSgf(String sgf) {
+  /**
+   * A Fox record's SGF cleaned up the way {@link #gameSgf} returns it: stray escapes removed and
+   * only the main line kept, with leading handicap moves turned into setup stones.
+   */
+  static String cleanSgf(String sgf) {
+    return retainMainLineOnly(sanitizeFoxSgf(sgf));
+  }
+
+  private static String sanitizeFoxSgf(String sgf) {
     if (sgf == null || sgf.trim().isEmpty()) {
       return sgf;
     }
@@ -464,6 +482,9 @@ public class GetFoxRequest {
         continue;
       }
       if (current == '\\') {
+        // Commented broadcast records carry line breaks as the two characters "\r\n" between
+        // nodes; dropping only the backslash left "rn" behind, which reads as a property name.
+        if (i + 1 < text.length() && "rnt".indexOf(text.charAt(i + 1)) >= 0) i++;
         continue;
       }
       out.append(current);
@@ -474,7 +495,7 @@ public class GetFoxRequest {
     return out.toString();
   }
 
-  private String retainMainLineOnly(String sgf) {
+  private static String retainMainLineOnly(String sgf) {
     if (sgf == null || sgf.trim().isEmpty()) {
       return sgf;
     }

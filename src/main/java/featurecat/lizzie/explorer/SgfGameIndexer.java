@@ -72,6 +72,7 @@ public final class SgfGameIndexer {
   private static final int MAX_VARIATION_DEPTH = 200;
 
   private final boolean includeVariations;
+  private final int maxMoves;
   private int count;
   private long[] hi = new long[256];
   private long[] lo = new long[256];
@@ -85,8 +86,9 @@ public final class SgfGameIndexer {
   private final MessageDigest prefix = sha256();
   private int prefixPositions;
 
-  private SgfGameIndexer(boolean includeVariations) {
+  private SgfGameIndexer(boolean includeVariations, int maxMoves) {
     this.includeVariations = includeVariations;
+    this.maxMoves = maxMoves;
   }
 
   /**
@@ -94,7 +96,19 @@ public final class SgfGameIndexer {
    * @throws IllegalArgumentException for games that cannot be indexed (bad size, bad coordinates)
    */
   public static IndexedGame index(SgfReader.Node root, String source, boolean includeVariations) {
-    return new SgfGameIndexer(includeVariations).run(root, source);
+    return index(root, source, includeVariations, 0);
+  }
+
+  /**
+   * Like {@link #index(SgfReader.Node, String, boolean)}, keeping only the first {@code maxMoves}
+   * moves of the main line (0: all). A shortened game records the position after its last kept move
+   * with the move actually played there, not as the end of a game, so its records match the whole
+   * game's: the first-100-moves digest is the same, and importing the whole game later replaces the
+   * short copy (see {@link OpeningDatabase#removeDuplicateGames}).
+   */
+  public static IndexedGame index(
+      SgfReader.Node root, String source, boolean includeVariations, int maxMoves) {
+    return new SgfGameIndexer(includeVariations, maxMoves).run(root, source);
   }
 
   private IndexedGame run(SgfReader.Node root, String source) {
@@ -114,6 +128,7 @@ public final class SgfGameIndexer {
     SgfReader.Node node = root;
     byte lastMover = GoPosition.EMPTY;
     int moves = 0;
+    boolean cut = false;
     while (node != null && moves < MAX_MOVES_PER_LINE) {
       applySetup(node, position, digest);
       byte color = moveColor(node);
@@ -123,6 +138,10 @@ public final class SgfGameIndexer {
             ((color == GoPosition.BLACK ? "B" : "W") + move + ";")
                 .getBytes(StandardCharsets.UTF_8));
         record(position, lastMover, color, move, false);
+        if (maxMoves > 0 && moves == maxMoves) {
+          cut = true;
+          break;
+        }
         position.play(move, color);
         lastMover = color;
         moves++;
@@ -135,7 +154,7 @@ public final class SgfGameIndexer {
       }
       node = children.isEmpty() ? null : children.get(0);
     }
-    record(position, lastMover, GoPosition.EMPTY, CanonicalPosition.END, false);
+    if (!cut) record(position, lastMover, GoPosition.EMPTY, CanonicalPosition.END, false);
 
     GameMetadata metadata =
         new GameMetadata(
@@ -163,7 +182,7 @@ public final class SgfGameIndexer {
         Arrays.copyOf(mv, count),
         Arrays.copyOf(fl, count),
         moves >= PREFIX_MOVES ? HexFormat.of().formatHex(prefix.digest()) : "",
-        root.toMainLineSgf());
+        root.toMainLineSgf(maxMoves));
   }
 
   /**
