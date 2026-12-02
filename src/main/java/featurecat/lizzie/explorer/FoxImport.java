@@ -28,7 +28,8 @@ import java.util.function.BooleanSupplier;
  *
  * <p>Games outside the dates are skipped before they are downloaded, using the dates in the game
  * list; an account's list is read only until a whole page is older than the first day. A game that
- * appears in several accounts' lists (two of the players were imported) downloads once.
+ * appears in several accounts' lists (two of the players were imported) downloads once, and a game
+ * an earlier import stored is not downloaded at all: it only joins this import's collection.
  */
 final class FoxImport {
   private static final long CANCEL_POLL_MILLIS = 100;
@@ -44,6 +45,7 @@ final class FoxImport {
   private final BooleanSupplier cancelled;
   private final Map<Integer, Integer> collectionOfYear = new HashMap<>();
   private final Set<String> queued = new HashSet<>();
+  private Map<String, OpeningDatabase.StoredFoxGame> stored = Map.of();
   private final ArrayDeque<Pending> inFlight = new ArrayDeque<>();
   private ExecutorService downloads;
   private boolean stopped;
@@ -72,6 +74,7 @@ final class FoxImport {
     for (String account : accounts) if (!account.isBlank()) named++;
     total = Math.max(1, named * options.gamesPerAccount());
     if (!options.collectionPerYear()) collectionOf(0);
+    stored = db.foxGames();
     AtomicInteger thread = new AtomicInteger();
     downloads =
         Executors.newFixedThreadPool(
@@ -134,7 +137,7 @@ final class FoxImport {
         if (taken >= options.gamesPerAccount()) break;
         taken++;
         String label = "fox:" + name + ":" + game.id();
-        if (!queued.add(game.id())) {
+        if (!queued.add(game.id()) || reuseStored(game.id(), date)) {
           importer.skippedDuplicate();
           done++;
           progress.update(done, total, importer.added(), name);
@@ -157,6 +160,21 @@ final class FoxImport {
       after = last;
     }
     return taken;
+  }
+
+  /**
+   * Adds a game that an earlier import already stored to this import's collection, so it is not
+   * downloaded again. A stored copy cut at the first 100 moves is downloaded again when this import
+   * keeps whole games (a game that really ended at move 100 is too, harmlessly).
+   *
+   * @return true when the stored copy was used
+   */
+  private boolean reuseStored(String id, LocalDate date) {
+    OpeningDatabase.StoredFoxGame have = stored.get(id);
+    if (have == null) return false;
+    if (options.maxMoves() == 0 && have.moves() == SgfGameIndexer.PREFIX_MOVES) return false;
+    db.linkGame(have.id(), collectionOf(date != null ? date.getYear() : have.year()));
+    return true;
   }
 
   private boolean inDates(LocalDate date) {

@@ -49,6 +49,9 @@ public final class OpeningExplorerSettings {
   public boolean foxFirstMovesOnly = true;
   public boolean foxCollectionPerYear;
 
+  /** Online nicknames, one player per line (see {@link FoxNicknames}). */
+  public String foxNicknames = "";
+
   public static final int DEFAULT_FOX_GAMES = 200;
 
   public static final String DEFAULT_MARK = "#3478DC";
@@ -98,6 +101,7 @@ public final class OpeningExplorerSettings {
       s.foxTo = o.optString("foxTo", "");
       s.foxFirstMovesOnly = o.optBoolean("foxFirstMovesOnly", true);
       s.foxCollectionPerYear = o.optBoolean("foxCollectionPerYear", false);
+      s.foxNicknames = o.optString("foxNicknames", "");
     } catch (IOException | RuntimeException e) {
       LOGGER.warn("Ignoring unreadable opening explorer settings {}", file, e);
       return new OpeningExplorerSettings();
@@ -128,6 +132,7 @@ public final class OpeningExplorerSettings {
     o.put("foxTo", foxTo);
     o.put("foxFirstMovesOnly", foxFirstMovesOnly);
     o.put("foxCollectionPerYear", foxCollectionPerYear);
+    o.put("foxNicknames", foxNicknames);
     try {
       Files.createDirectories(dir);
       Path tmp = dir.resolve(FILE + ".tmp");

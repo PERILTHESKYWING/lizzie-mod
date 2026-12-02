@@ -232,6 +232,41 @@ public final class OpeningDatabase {
     return games.size();
   }
 
+  /** A stored game that came from Fox: its id here, main-line moves and year (0: unknown). */
+  public record StoredFoxGame(int id, int moves, int year) {}
+
+  /**
+   * Stored games imported from Fox, by Fox game id (the last part of a "fox:account:id" source), so
+   * an import can skip games it already has instead of downloading them again.
+   */
+  public Map<String, StoredFoxGame> foxGames() {
+    Map<String, StoredFoxGame> result = new HashMap<>();
+    for (GameEntry g : games.values()) {
+      String source = g.metadata.source();
+      if (!source.startsWith("fox:")) continue;
+      String id = source.substring(source.lastIndexOf(':') + 1);
+      if (!id.isEmpty())
+        result.putIfAbsent(id, new StoredFoxGame(g.id, g.moves, g.metadata.year()));
+    }
+    return result;
+  }
+
+  /**
+   * Makes a stored game a member of {@code collectionId} too. Call {@link #commit}.
+   *
+   * @return false when it already was, or the game is not stored
+   */
+  public boolean linkGame(int gameId, int collectionId) {
+    if (!collectionNames.containsKey(collectionId)) {
+      throw new IllegalArgumentException("Unknown collection " + collectionId);
+    }
+    GameEntry e = games.get(gameId);
+    if (e == null || !e.collections.add(collectionId)) return false;
+    dirtyGames = true;
+    generation++;
+    return true;
+  }
+
   // ---------------------------------------------------------------- import
 
   /** Adds an indexed game to the pending batch (or links a duplicate). Call {@link #commit}. */
