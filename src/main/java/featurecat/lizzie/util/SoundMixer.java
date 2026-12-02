@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.SourceDataLine;
@@ -25,8 +24,8 @@ import javax.sound.sampled.SourceDataLine;
  * go quiet after about a second without sound and swallow the start of the next one while they come
  * back, so the click of a stone after a pause, and of the first stone, lost its attack and only a
  * muffled tail was heard. Silence, or a signal far below the hum, does not keep them awake. To save
- * power the hum also ends when analysis is stopped, and moving the mouse over the board brings it
- * back ({@link #wake}) before the next stone.
+ * power the hum stops a minute after the last sound, and moving the mouse anywhere in the app
+ * brings it back ({@link #wake}) before the next stone.
  */
 final class SoundMixer {
   static final long SETTLE_NANOS = 8_000_000L;
@@ -37,9 +36,6 @@ final class SoundMixer {
 
   /** How long the line keeps playing the hum after the last sound or wake before it is closed. */
   static final long KEEP_AWAKE_NANOS = 60_000_000_000L;
-
-  /** The hum ends once analysis has been off this long, so brief pauses in analysis do not. */
-  static final long ANALYSIS_STOP_NANOS = 3_000_000_000L;
 
   /** Mouse movements wake the hum at most this often. */
   static final long WAKE_INTERVAL_NANOS = 500_000_000L;
@@ -105,15 +101,6 @@ final class SoundMixer {
   /** Whether sound was turned off: the hum ends once the sounds still playing have finished. */
   private boolean humStopped;
 
-  /** Whether analysis ran since the hum (re)started, and since when it has been off. */
-  private boolean analysisSeen;
-
-  private boolean analysisOff;
-  private long analysisOffSince;
-
-  /** Whether analysis is running; read on the audio thread. */
-  private volatile BooleanSupplier analysing = () -> false;
-
   /** Whether sound is on, so mouse movements may wake the hum. */
   private volatile boolean soundOn;
 
@@ -126,38 +113,25 @@ final class SoundMixer {
     this(lines, decoder, fallback, KEEP_AWAKE_NANOS, KEEP_AWAKE_AMPLITUDE);
   }
 
-  SoundMixer(
-      SoundPlayer.LineProvider lines,
-      Decoder decoder,
-      Consumer<String> fallback,
-      long keepAwakeNanos,
-      int humAmplitude) {
-    this(lines, decoder, fallback, keepAwakeNanos, humAmplitude, ANALYSIS_STOP_NANOS);
-  }
-
   /**
    * {@code keepAwakeNanos}: how long the line keeps running after the last sound; {@code
-   * humAmplitude}: the keep-awake hum's peak in 16-bit steps (0 keeps the line silent); {@code
-   * analysisStopNanos}: how long analysis must stay off before the hum ends.
+   * humAmplitude}: the keep-awake hum's peak in 16-bit steps (0 keeps the line silent).
    */
   SoundMixer(
       SoundPlayer.LineProvider lines,
       Decoder decoder,
       Consumer<String> fallback,
       long keepAwakeNanos,
-      int humAmplitude,
-      long analysisStopNanos) {
+      int humAmplitude) {
     this.lines = lines;
     this.decoder = decoder;
     this.fallback = fallback;
     this.keepAwakeNanos = keepAwakeNanos;
     this.humAmplitude = humAmplitude;
-    this.analysisStopNanos = analysisStopNanos;
   }
 
   private final long keepAwakeNanos;
   private final int humAmplitude;
-  private final long analysisStopNanos;
 
   static SoundMixer shared() {
     SoundMixer m = shared;
@@ -237,8 +211,8 @@ final class SoundMixer {
   }
 
   /**
-   * The mouse moved over the board: while sound is on, (re)starts the hum so the speakers are awake
-   * when the next stone is placed. Cheap enough to call on every mouse movement.
+   * The mouse moved somewhere in the app: while sound is on, (re)starts the hum so the speakers are
+   * awake when the next stone is placed. Cheap enough to call on every mouse movement.
    */
   void wake(String wav) {
     if (!soundOn) return;
@@ -248,9 +222,12 @@ final class SoundMixer {
     play(KEEP_AWAKE, WARM_UP + wav);
   }
 
-  /** Tells whether analysis is running; the hum ends when analysis is stopped. */
-  void followAnalysis(BooleanSupplier analysing) {
-    this.analysing = analysing;
+  /** A listener for the app's mouse movements that wakes the hum with {@code wav}. */
+  java.awt.event.AWTEventListener mouseWake(String wav) {
+    return event -> {
+      if (event.getID() == java.awt.event.MouseEvent.MOUSE_MOVED
+          || event.getID() == java.awt.event.MouseEvent.MOUSE_DRAGGED) wake(wav);
+    };
   }
 
   /** For tests: records a request made at {@code at} without starting the audio thread. */
@@ -379,8 +356,6 @@ final class SoundMixer {
   private void startStreaming() {
     lastSoundNanos = System.nanoTime();
     humStopped = false;
-    analysisSeen = false;
-    analysisOff = false;
     if (!started) {
       line.start();
       started = true;
@@ -394,26 +369,7 @@ final class SoundMixer {
 
   /** Whether the line keeps playing the hum to keep the audio device awake. */
   private boolean keepingAwake(long now) {
-    return line != null
-        && started
-        && !humStopped
-        && now - lastSoundNanos < keepAwakeNanos
-        && !analysisStopped(now);
-  }
-
-  /** Whether analysis ran since the hum started and has been off for {@code analysisStopNanos}. */
-  private boolean analysisStopped(long now) {
-    if (analysing.getAsBoolean()) {
-      analysisSeen = true;
-      analysisOff = false;
-      return false;
-    }
-    if (!analysisSeen) return false; // a game played without analysis keeps the hum
-    if (!analysisOff) {
-      analysisOff = true;
-      analysisOffSince = now;
-    }
-    return now - analysisOffSince >= analysisStopNanos;
+    return line != null && started && !humStopped && now - lastSoundNanos < keepAwakeNanos;
   }
 
   /** Adds the next stretch of the hum to {@code samples}, fading it out when {@code ending}. */

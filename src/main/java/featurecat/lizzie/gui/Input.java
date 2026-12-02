@@ -203,7 +203,6 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
 
   @Override
   public void mouseMoved(MouseEvent e) {
-    Utils.wakeSound(); // the speakers are awake by the time a stone is placed
     if (tempDrag) Lizzie.frame.DraggedDragged(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
     else {
       if (selectMode || e.isAltDown()) {

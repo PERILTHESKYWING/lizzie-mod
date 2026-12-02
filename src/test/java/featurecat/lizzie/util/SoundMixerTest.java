@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.SourceDataLine;
@@ -233,55 +232,6 @@ class SoundMixerTest {
   }
 
   @Test
-  void stoppingAnalysisEndsTheHum() throws Exception {
-    AtomicBoolean analysing = new AtomicBoolean(true);
-    ByteArrayOutputStream written = new ByteArrayOutputStream();
-    CountDownLatch closes = new CountDownLatch(1);
-    SoundMixer mixer =
-        new SoundMixer(
-            f -> realTimeLine(written, closes),
-            w -> new SoundMixer.Pcm(FORMAT, clack()),
-            w -> {},
-            TimeUnit.SECONDS.toNanos(10),
-            SoundMixer.KEEP_AWAKE_AMPLITUDE,
-            TimeUnit.SECONDS.toNanos(1));
-    mixer.followAnalysis(analysing::get);
-
-    mixer.warmUp("/sound/Stone.wav");
-    awaitSamples(written, 2205);
-    // A brief pause in analysis (loading a game, switching engines) does not end the hum.
-    analysing.set(false);
-    awaitSamples(written, 2205 + 441);
-    analysing.set(true);
-    awaitSamples(written, 2205 + 441 + 22050 * 3 / 2);
-    assertEquals(1, closes.getCount(), "the hum goes on while analysis runs");
-
-    analysing.set(false);
-    assertTrue(closes.await(10, TimeUnit.SECONDS), "stopping analysis ends the hum");
-  }
-
-  @Test
-  void aGamePlayedWithoutAnalysisKeepsTheHum() throws Exception {
-    ByteArrayOutputStream written = new ByteArrayOutputStream();
-    CountDownLatch closes = new CountDownLatch(1);
-    SoundMixer mixer =
-        new SoundMixer(
-            f -> realTimeLine(written, closes),
-            w -> new SoundMixer.Pcm(FORMAT, clack()),
-            w -> {},
-            TimeUnit.SECONDS.toNanos(10),
-            SoundMixer.KEEP_AWAKE_AMPLITUDE,
-            0);
-    mixer.followAnalysis(() -> false);
-
-    mixer.warmUp("/sound/Stone.wav");
-    awaitSamples(written, 4410);
-    assertEquals(1, closes.getCount(), "only stopping analysis that ran ends the hum");
-    mixer.soundOff();
-    assertTrue(closes.await(10, TimeUnit.SECONDS));
-  }
-
-  @Test
   void movingTheMouseWakesTheHumOnlyWhileSoundIsOn() throws Exception {
     AtomicInteger opened = new AtomicInteger();
     ByteArrayOutputStream written = new ByteArrayOutputStream();
@@ -313,9 +263,14 @@ class SoundMixerTest {
     synchronized (written) {
       before = written.size() / 2;
     }
-    mixer.wake("/sound/Stone.wav");
+    // Any mouse movement in the app's windows (board, dialogs, AI coach) wakes it.
+    mixer
+        .mouseWake("/sound/Stone.wav")
+        .eventDispatched(
+            new java.awt.event.MouseEvent(
+                new java.awt.Panel(), java.awt.event.MouseEvent.MOUSE_MOVED, 0, 0, 5, 5, 0, false));
     short[] hum = awaitSamples(written, before + 2205);
-    assertEquals(2, opened.get(), "moving the mouse over the board starts the hum again");
+    assertEquals(2, opened.get(), "moving the mouse starts the hum again");
     assertTrue(peak(hum, before, hum.length) > 0);
     assertTrue(closes.await(10, TimeUnit.SECONDS));
   }
