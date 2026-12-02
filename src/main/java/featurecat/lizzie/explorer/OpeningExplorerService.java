@@ -183,6 +183,29 @@ public final class OpeningExplorerService implements AutoCloseable {
     return handle;
   }
 
+  /**
+   * Combines collections into the collection {@code name}; see {@link
+   * OpeningDatabase#mergeCollections}.
+   */
+  public void mergeCollections(
+      java.util.Set<Integer> ids,
+      String name,
+      java.util.function.IntConsumer done,
+      Consumer<String> failed) {
+    java.util.Set<Integer> sources = java.util.Set.copyOf(ids);
+    worker.execute(
+        () -> {
+          try {
+            int target = db().mergeCollections(sources, name);
+            callbacks.execute(() -> done.accept(target));
+          } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Combining opening collections failed", e);
+            String message = e.getMessage() == null ? e.toString() : e.getMessage();
+            callbacks.execute(() -> failed.accept(message));
+          }
+        });
+  }
+
   public void deleteCollection(int id, Runnable done, Consumer<String> failed) {
     worker.execute(
         () -> {

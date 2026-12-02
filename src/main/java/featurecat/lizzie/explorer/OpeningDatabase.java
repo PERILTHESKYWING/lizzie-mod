@@ -232,6 +232,30 @@ public final class OpeningDatabase {
     return games.size();
   }
 
+  /**
+   * Combines collections into one: every game of {@code sources} joins the collection {@code name}
+   * (created when no collection has that name, which may also be one of the sources), and the other
+   * sources are removed. Games stay in any other collections they belong to.
+   *
+   * @return the combined collection's id
+   */
+  public int mergeCollections(Set<Integer> sources, String name) throws IOException {
+    int target = createCollection(name);
+    Set<Integer> removed = new HashSet<>(sources);
+    removed.remove(target);
+    removed.retainAll(collectionNames.keySet());
+    for (GameEntry g : games.values()) {
+      boolean member = g.collections.contains(target);
+      for (Integer s : removed) member |= g.collections.remove(s);
+      if (member) g.collections.add(target);
+    }
+    for (Integer s : removed) collectionNames.remove(s);
+    generation++;
+    dirtyGames = true;
+    commit();
+    return target;
+  }
+
   /** A stored game that came from Fox: its id here, main-line moves and year (0: unknown). */
   public record StoredFoxGame(int id, int moves, int year) {}
 

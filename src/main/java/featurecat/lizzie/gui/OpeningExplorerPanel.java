@@ -455,27 +455,49 @@ final class OpeningExplorerPanel extends JPanel {
   }
 
   private void showCollectionsMenu() {
-    JPopupMenu menu = new JPopupMenu();
-    JCheckBoxMenuItem all = new JCheckBoxMenuItem(text("collectionsAll"));
-    all.setSelected(settings.collections.isEmpty());
-    all.addActionListener(e -> selectCollections(Set.of()));
-    menu.add(all);
-    if (!collections.isEmpty()) menu.addSeparator();
-    for (OpeningDatabase.Collection c : collections) {
-      JCheckBoxMenuItem item =
-          new JCheckBoxMenuItem(
-              c.name() + "  (" + String.format(Locale.ROOT, "%,d", c.games()) + ")");
-      item.setSelected(settings.collections.contains(c.id()));
-      item.addActionListener(
-          e -> {
-            Set<Integer> next = new LinkedHashSet<>(settings.collections);
-            if (item.isSelected()) next.add(c.id());
-            else next.remove(c.id());
-            selectCollections(next);
-          });
-      menu.add(item);
-    }
-    menu.show(collectionsButton, 0, collectionsButton.getHeight());
+    new CollectionPicker(
+            collections,
+            settings.collections,
+            this::text,
+            new CollectionPicker.Listener() {
+              @Override
+              public void selected(Set<Integer> ids) {
+                selectCollections(ids);
+              }
+
+              @Override
+              public void combine(List<OpeningDatabase.Collection> chosen) {
+                combineCollections(chosen);
+              }
+            })
+        .show(collectionsButton);
+  }
+
+  /** Asks for a name, then merges the collections into one and selects it. */
+  private void combineCollections(List<OpeningDatabase.Collection> chosen) {
+    JComboBox<String> name = new JComboBox<>();
+    name.setEditable(true);
+    for (OpeningDatabase.Collection c : chosen) name.addItem(c.name());
+    int answer =
+        JOptionPane.showConfirmDialog(
+            this,
+            new Object[] {format("combinePrompt", chosen.size()), name},
+            text("combineCollections"),
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE);
+    Object typed = name.getEditor().getItem();
+    if (answer != JOptionPane.OK_OPTION || typed == null || typed.toString().isBlank()) return;
+    Set<Integer> ids = new LinkedHashSet<>();
+    for (OpeningDatabase.Collection c : chosen) ids.add(c.id());
+    service.mergeCollections(
+        ids,
+        typed.toString().trim(),
+        target -> {
+          settings.collections = new LinkedHashSet<>(Set.of(target));
+          settings.save(service.directory());
+          refreshCollections();
+        },
+        msg -> status.setText(format("importFailed", msg)));
   }
 
   private void selectCollections(Set<Integer> ids) {
