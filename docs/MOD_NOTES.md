@@ -47,8 +47,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   maintainer's Windows PC/speakers go quiet after about a second without sound and cut off the
   attack of the next click (Windows itself playing Stone.wav after silence sounds just as muffled).
   So the line plays a 25 Hz hum (`KEEP_AWAKE_DBFS`, -48) from start-up (`warmUp`) and for 1 min
-  after the last sound; it ends 3 s after analysis stops, and `Input.mouseMoved` restarts it
-  (`wake`, throttled) so it runs ahead of the next stone. Measured on that PC with a browser test
+  after the last sound; any mouse movement in the app (AWT listener from `Utils.installSoundWake`)
+  restarts it (`wake`, throttled) so it runs ahead of the next stone. Measured on that PC with a browser test
   page: silence, -84 and -66 dBFS failed; -54 and -42 dBFS worked. Do not lower the level below -54,
   and do not go back to closing the line between sounds (PR #42) or to a stream of zeros (PR #40):
   neither helped.

@@ -48,7 +48,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.StringTokenizer;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.JComponent;
@@ -1129,14 +1128,15 @@ public class Utils {
     else SoundMixer.shared().soundOff();
   }
 
-  /** The mouse moved over the board: wakes the speakers ahead of the next stone if sound is on. */
-  public static void wakeSound() {
-    SoundMixer.shared().wake(File.separator + "sound" + File.separator + "Stone.wav");
-  }
-
-  /** Lets the hum that keeps the speakers awake end when analysis is stopped. */
-  public static void followAnalysisForSound(BooleanSupplier analysing) {
-    SoundMixer.shared().followAnalysis(analysing);
+  /**
+   * Wakes the speakers ahead of the next stone whenever the mouse moves in any of the app's windows
+   * (board, dialogs, AI coach), while sound is on.
+   */
+  public static void installSoundWake() {
+    String wav = File.separator + "sound" + File.separator + "Stone.wav";
+    java.awt.Toolkit.getDefaultToolkit()
+        .addAWTEventListener(
+            SoundMixer.shared().mouseWake(wav), java.awt.AWTEvent.MOUSE_MOTION_EVENT_MASK);
   }
 
   public static void playByoyomi(int seconds) {
