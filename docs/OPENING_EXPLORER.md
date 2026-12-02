@@ -14,7 +14,15 @@ from your own imported SGF collections. It never runs an engine: popularity is n
    collection; no login is needed. An account's list is what Fox shows on that player's game page:
    pros' official accounts (柯洁, 申真谞, …) hold their 大赛 tournament broadcasts, while their online
    games are usually on another account, so name both, or list the nicknames once under **Online
-   nicknames…** ("柯洁 = 星宿老仙") and type only the real name from then on. The form sets how many newest games to take
+   nicknames…** ("柯洁 = 星宿老仙") and type only the real name from then on. **Top players
+   (goratings.org)…** loads goratings.org's world ranking live (Chinese and English pages) and
+   adds the players you tick (click, or press and swipe; the top 30 start ticked) to the accounts.
+   A name finds the professional's account: Fox looks names up exactly, so a name is tried as
+   typed and in simplified characters (goratings.org writes Korean names in traditional ones:
+   申眞諝 is a small amateur account, the professional is 申真谞), look-alike compatibility
+   characters are made the usual ones, and an account Fox marks as a professional's
+   (`occupation`) wins. All of the top 100 resolved to professional accounts on 2026-12-02. The
+   nickname list also matches a name written in the other script. The form sets how many newest games to take
    per account (200 by default), an optional date range (games outside it are not downloaded),
    whether to keep only the first 100 moves of each game, and whether to file the games into one
    collection per year ("name 2025", "name 2026", …). Six records download at once over kept-open

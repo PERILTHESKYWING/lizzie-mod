@@ -23,4 +23,12 @@ class FoxNicknamesTest {
         FoxNicknames.expand(List.of("柯洁", "王星昊", "申真谞", "星宿老仙"), text));
     assertEquals(List.of("柯洁"), FoxNicknames.expand(List.of("柯洁"), ""));
   }
+
+  @Test
+  void aNameMatchesItsLineInTraditionalOrSimplifiedCharacters() {
+    assertEquals(
+        List.of("申眞諝", "online-nick"), FoxNicknames.expand(List.of("申眞諝"), "申真谞 = online-nick"));
+    assertEquals(
+        List.of("申真谞", "online-nick"), FoxNicknames.expand(List.of("申真谞"), "申眞諝 = online-nick"));
+  }
 }

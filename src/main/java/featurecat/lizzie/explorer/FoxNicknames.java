@@ -34,13 +34,22 @@ public final class FoxNicknames {
     return result;
   }
 
-  /** The accounts to import for the names typed: each name followed by its nicknames, once each. */
+  /**
+   * The accounts to import for the names typed: each name followed by its nicknames, once each. A
+   * name matches its line also when one is written in traditional and the other in simplified
+   * characters (申眞諝 and 申真谞).
+   */
   public static List<String> expand(List<String> names, String text) {
-    Map<String, List<String>> nicknames = parse(text);
+    Map<String, List<String>> nicknames = new LinkedHashMap<>();
+    for (Map.Entry<String, List<String>> e : parse(text).entrySet()) {
+      nicknames
+          .computeIfAbsent(TraditionalChinese.simplified(e.getKey()), k -> new ArrayList<>())
+          .addAll(e.getValue());
+    }
     Set<String> accounts = new LinkedHashSet<>();
     for (String name : names) {
       accounts.add(name);
-      accounts.addAll(nicknames.getOrDefault(name, List.of()));
+      accounts.addAll(nicknames.getOrDefault(TraditionalChinese.simplified(name), List.of()));
     }
     return new ArrayList<>(accounts);
   }

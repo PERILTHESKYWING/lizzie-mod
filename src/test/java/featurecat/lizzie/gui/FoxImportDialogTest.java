@@ -70,4 +70,10 @@ class FoxImportDialogTest {
     assertNull(FoxImportSource.date(""));
     assertNull(FoxImportSource.date("yesterday at noon"));
   }
+
+  @Test
+  void pickedTopPlayersAreAddedAfterTheTypedAccountsOnce() {
+    assertEquals("星宿老仙, 申眞諝, 许嘉阳", FoxImportDialog.withAccounts("星宿老仙，申眞諝", List.of("申眞諝", "许嘉阳")));
+    assertEquals("丁浩", FoxImportDialog.withAccounts("", List.of("丁浩")));
+  }
 }

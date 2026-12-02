@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.analysis.FoxRecordFetcher;
 import featurecat.lizzie.analysis.GetFoxRequest;
+import featurecat.lizzie.explorer.FoxPlayerLookup;
 import featurecat.lizzie.explorer.OpeningImporter;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -27,10 +28,16 @@ final class FoxImportSource implements OpeningImporter.FoxSource {
     return records;
   }
 
+  /** Prefers a professional's account, also for names in traditional characters. */
   @Override
   public String findUid(String accountName) throws IOException {
     try {
-      return client().findUid(accountName);
+      return FoxPlayerLookup.uid(
+          accountName,
+          name -> {
+            GetFoxRequest.FoxUser user = client().findUser(name);
+            return user == null ? null : new FoxPlayerLookup.Account(user.uid(), user.pro());
+          });
     } catch (RuntimeException e) {
       throw new IOException(e.getMessage(), e);
     }

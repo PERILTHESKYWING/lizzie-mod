@@ -37,12 +37,18 @@ final class FoxImportDialog {
   record Choice(List<String> accounts, String collection, OpeningImporter.FoxOptions options) {}
 
   private final Function<String, String> text;
+  private final TopPlayersDialog.Source topPlayers;
 
   /**
    * @param text looks up {@code OpeningExplorer.*} strings by their short key
    */
   FoxImportDialog(Function<String, String> text) {
+    this(text, new GoRatingsSource());
+  }
+
+  FoxImportDialog(Function<String, String> text, TopPlayersDialog.Source topPlayers) {
     this.text = text;
+    this.topPlayers = topPlayers;
   }
 
   /**
@@ -64,7 +70,14 @@ final class FoxImportDialog {
           String edited = editNicknames(editNicknames, nicknames[0]);
           if (edited != null) nicknames[0] = edited;
         });
-    JPanel nicknameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+    JButton pickTopPlayers = new JButton(text.apply("foxTopPlayers"));
+    pickTopPlayers.addActionListener(
+        e -> {
+          List<String> picked = new TopPlayersDialog(text, topPlayers).show(pickTopPlayers);
+          if (!picked.isEmpty()) accounts.setText(withAccounts(accounts.getText(), picked));
+        });
+    JPanel nicknameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+    nicknameRow.add(pickTopPlayers);
     nicknameRow.add(editNicknames);
     JSpinner games =
         new JSpinner(
@@ -174,6 +187,13 @@ final class FoxImportDialog {
         settings.foxFirstMovesOnly ? FIRST_MOVES : 0,
         settings.foxCollectionPerYear,
         DOWNLOADS);
+  }
+
+  /** The accounts typed followed by {@code added} ones not typed yet, as the field shows them. */
+  static String withAccounts(String typed, List<String> added) {
+    List<String> names = accountNames(typed == null ? "" : typed);
+    for (String name : added) if (!names.contains(name)) names.add(name);
+    return String.join(", ", names);
   }
 
   /** Account names separated by commas, semicolons, spaces or Chinese list marks. */
