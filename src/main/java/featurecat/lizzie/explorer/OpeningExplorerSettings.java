@@ -41,6 +41,16 @@ public final class OpeningExplorerSettings {
   public String barColor = DEFAULT_BAR;
   public String lastFoxAccounts = "";
 
+  /** Fox import choices, as last used: games per account, dates (yyyy-mm-dd or ""), options. */
+  public int foxGamesPerAccount = DEFAULT_FOX_GAMES;
+
+  public String foxFrom = "";
+  public String foxTo = "";
+  public boolean foxFirstMovesOnly = true;
+  public boolean foxCollectionPerYear;
+
+  public static final int DEFAULT_FOX_GAMES = 200;
+
   public static final String DEFAULT_MARK = "#3478DC";
   public static final String DEFAULT_SELECTED = "#EB781E";
   public static final String DEFAULT_BAR = "#2F6FD6";
@@ -83,6 +93,11 @@ public final class OpeningExplorerSettings {
       s.selectedColor = o.optString("selectedColor", DEFAULT_SELECTED);
       s.barColor = o.optString("barColor", DEFAULT_BAR);
       s.lastFoxAccounts = o.optString("lastFoxAccounts", "");
+      s.foxGamesPerAccount = o.optInt("foxGamesPerAccount", DEFAULT_FOX_GAMES);
+      s.foxFrom = o.optString("foxFrom", "");
+      s.foxTo = o.optString("foxTo", "");
+      s.foxFirstMovesOnly = o.optBoolean("foxFirstMovesOnly", true);
+      s.foxCollectionPerYear = o.optBoolean("foxCollectionPerYear", false);
     } catch (IOException | RuntimeException e) {
       LOGGER.warn("Ignoring unreadable opening explorer settings {}", file, e);
       return new OpeningExplorerSettings();
@@ -108,6 +123,11 @@ public final class OpeningExplorerSettings {
     o.put("selectedColor", selectedColor);
     o.put("barColor", barColor);
     o.put("lastFoxAccounts", lastFoxAccounts);
+    o.put("foxGamesPerAccount", foxGamesPerAccount);
+    o.put("foxFrom", foxFrom);
+    o.put("foxTo", foxTo);
+    o.put("foxFirstMovesOnly", foxFirstMovesOnly);
+    o.put("foxCollectionPerYear", foxCollectionPerYear);
     try {
       Files.createDirectories(dir);
       Path tmp = dir.resolve(FILE + ".tmp");

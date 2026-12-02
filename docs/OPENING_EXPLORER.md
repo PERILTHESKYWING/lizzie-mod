@@ -9,9 +9,15 @@ from your own imported SGF collections. It never runs an engine: popularity is n
    280 px; the board keeps the rest). K, the × button or the same menu item closes it. The panel
    remembers whether it was open.
 2. **Import… → SGF / ZIP files…** picks SGF files and/or ZIP archives of SGF files (several at
-   once) and asks for a collection name (new or existing). **Import… → Fox accounts…** downloads up
-   to the 200 newest games of each Fox (野狐) account you name (separate several with commas) into a
-   collection, using the same Fox service as the Fox Kifu window; no login is needed. Import runs in the background with progress and a Cancel
+   once) and asks for a collection name (new or existing). **Import… → Fox accounts…** downloads the
+   newest games of each Fox (野狐) account you name (separate several with commas) into a
+   collection; no login is needed. An account's list is what Fox shows on that player's game page:
+   pros' official accounts (柯洁, 申真谞, …) hold their 大赛 tournament broadcasts, while their online
+   games are usually on another account, so name both. The form sets how many newest games to take
+   per account (200 by default), an optional date range (games outside it are not downloaded),
+   whether to keep only the first 100 moves of each game, and whether to file the games into one
+   collection per year ("name 2025", "name 2026", …). Six records download at once over kept-open
+   connections; a game in two of the named accounts' lists downloads once. Import runs in the background with progress and a Cancel
    button; games finished before a cancel are kept. Duplicate records are skipped (or linked to the
    extra collection) and unreadable games are reported, not fatal.
 3. Navigate the game as usual. For every position the panel lists each recorded next move as a bar
