@@ -50,6 +50,7 @@ class FoxImportTest {
     final Map<String, Integer> lengths = new HashMap<>();
     final Map<String, Integer> downloads = new ConcurrentHashMap<>();
     final List<String> converted = Collections.synchronizedList(new ArrayList<>());
+    final Map<String, List<String>> linked = new HashMap<>();
     int pages;
 
     ScriptedFox account(String name, String... gamesWithDates) {
@@ -89,6 +90,11 @@ class FoxImportTest {
     }
 
     @Override
+    public List<String> linkedAccounts(String accountName) {
+      return linked.getOrDefault(accountName, List.of());
+    }
+
+    @Override
     public String toSgf(String record) {
       converted.add(record.substring(record.indexOf("PB[") + 3, record.indexOf("]PW")));
       return record;
@@ -104,6 +110,50 @@ class FoxImportTest {
         maxMoves,
         perYear,
         downloads);
+  }
+
+  private static OpeningImporter.FoxOptions withLinkedAccounts(OpeningImporter.FoxOptions o) {
+    return new OpeningImporter.FoxOptions(
+        o.gamesPerAccount(),
+        o.from(),
+        o.to(),
+        o.maxMoves(),
+        o.collectionPerYear(),
+        o.downloads(),
+        true);
+  }
+
+  @Test
+  void aPlayersLinkedAccountIsImportedRightAfterItOnce() throws IOException {
+    ScriptedFox fox =
+        new ScriptedFox()
+            .account("gu", "m1@2026-02-01")
+            .account("xingxiu", "o2@2026-03-01", "o1@2026-01-01")
+            .account("ke", "k1@2026-01-05");
+    fox.linked.put("gu", List.of("xingxiu"));
+    fox.linked.put("xingxiu", List.of("gu"));
+    OpeningDatabase db = OpeningDatabase.open(tmp.resolve("linked"));
+    OpeningImporter.Report r =
+        run(
+            db,
+            fox,
+            withLinkedAccounts(options(200, null, null, 0, false, 2)),
+            "gu",
+            "ke",
+            "xingxiu");
+    assertEquals(4, r.gamesAdded());
+    assertEquals(Set.of("fox:gu:m1", "fox:xingxiu:o2", "fox:xingxiu:o1", "fox:ke:k1"), sources(db));
+    assertEquals(List.of("m1", "o2", "o1", "k1"), fox.converted);
+    assertEquals(6, fox.pages, "each account is listed once (its games, then the empty page)");
+  }
+
+  @Test
+  void withoutTheOptionLinkedAccountsAreNotImported() throws IOException {
+    ScriptedFox fox = new ScriptedFox().account("gu", "m1").account("xingxiu", "o1");
+    fox.linked.put("gu", List.of("xingxiu"));
+    OpeningDatabase db = OpeningDatabase.open(tmp.resolve("unlinked"));
+    run(db, fox, options(200, null, null, 0, false, 2), "gu");
+    assertEquals(Set.of("fox:gu:m1"), sources(db));
   }
 
   private OpeningImporter.Report run(

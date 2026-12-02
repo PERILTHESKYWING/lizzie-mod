@@ -77,4 +77,41 @@ class FoxPlayerLookupTest {
     assertEquals("", FoxPlayerLookup.uid("nobody", fox(Map.of())));
     assertEquals("", FoxPlayerLookup.uid("  ", fox(Map.of())));
   }
+
+  private static FoxPlayerLookup.Account account(
+      String uid, String guarantor, String guarantorUid) {
+    return new FoxPlayerLookup.Account(uid, true, guarantor, guarantorUid);
+  }
+
+  @Test
+  void accountsThatVouchForEachOtherAreTheSamePlayers() throws IOException {
+    // 古力 and 星宿老仙 as Fox showed them on 2026-12-02.
+    FoxPlayerLookup.Finder fox =
+        fox(
+            Map.of(
+                "古力", account("226682", "星宿老仙", "394293"),
+                "星宿老仙", account("394293", "古力", "226682")));
+    assertEquals("星宿老仙", FoxPlayerLookup.linkedAccount(FoxPlayerLookup.find("古力", fox), fox));
+    assertEquals("古力", FoxPlayerLookup.linkedAccount(FoxPlayerLookup.find("星宿老仙", fox), fox));
+  }
+
+  @Test
+  void aOneWayVoucherIsNotALink() throws IOException {
+    // A teacher vouched for a student's account; the teacher's own voucher is someone else.
+    FoxPlayerLookup.Finder fox =
+        fox(
+            Map.of(
+                "student", account("2", "teacher", "1"),
+                "teacher", account("1", "someone", "3")));
+    assertEquals("", FoxPlayerLookup.linkedAccount(FoxPlayerLookup.find("student", fox), fox));
+  }
+
+  @Test
+  void noVoucherOrAnUnknownOneIsNoLink() throws IOException {
+    FoxPlayerLookup.Finder fox =
+        fox(Map.of("alone", account("5", "", ""), "gone", account("6", "deleted", "7")));
+    assertEquals("", FoxPlayerLookup.linkedAccount(FoxPlayerLookup.find("alone", fox), fox));
+    assertEquals("", FoxPlayerLookup.linkedAccount(FoxPlayerLookup.find("gone", fox), fox));
+    assertEquals("", FoxPlayerLookup.linkedAccount(null, fox));
+  }
 }

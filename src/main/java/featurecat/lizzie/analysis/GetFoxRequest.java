@@ -154,16 +154,27 @@ public class GetFoxRequest {
   }
 
   /**
-   * A Fox account: UID, name, and whether Fox marks it as a professional's ({@code occupation}).
+   * A Fox account: UID, name, whether Fox marks it as a professional's ({@code occupation}), and
+   * the account that vouches for it on its profile ({@code surename}/{@code sureuid}, "" if none).
    */
-  public record FoxUser(String uid, String username, boolean pro) {}
+  public record FoxUser(
+      String uid, String username, boolean pro, String guarantor, String guarantorUid) {
+    public FoxUser(String uid, String username, boolean pro) {
+      this(uid, username, pro, "", "");
+    }
+  }
 
   /** The Fox account with exactly this name, or null when there is none. Blocking. */
   public FoxUser findUser(String accountName) {
     JSONObject user = queryUserByName(accountName == null ? "" : accountName.trim());
     if (user == null) return null;
+    String guarantorUid = user.opt("sureuid") == null ? "" : user.opt("sureuid").toString().trim();
     return new FoxUser(
-        foxUid(user), user.optString("username", ""), user.optInt("occupation", 0) != 0);
+        foxUid(user),
+        user.optString("username", ""),
+        user.optInt("occupation", 0) != 0,
+        user.optString("surename", "").trim(),
+        "0".equals(guarantorUid) ? "" : guarantorUid);
   }
 
   /** One game of an account's list: its id and Fox's start time ("2026-11-02 11:39:56" or ""). */

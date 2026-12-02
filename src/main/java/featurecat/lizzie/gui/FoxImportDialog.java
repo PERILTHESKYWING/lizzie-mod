@@ -97,6 +97,7 @@ final class FoxImportDialog {
     JCheckBox firstMoves =
         new JCheckBox(format("foxFirstMoves", FIRST_MOVES), settings.foxFirstMovesOnly);
     JCheckBox perYear = new JCheckBox(text.apply("foxPerYear"), settings.foxCollectionPerYear);
+    JCheckBox linked = new JCheckBox(text.apply("foxLinked"), settings.foxLinkedAccounts);
     JComboBox<String> collection = new JComboBox<>();
     collection.setEditable(true);
     for (String name : collectionNames) collection.addItem(name);
@@ -105,6 +106,7 @@ final class FoxImportDialog {
       text.apply("foxAccounts"),
       accounts,
       nicknameRow,
+      linked,
       text.apply("foxGames"),
       gamesRow,
       text.apply("foxDates"),
@@ -152,6 +154,7 @@ final class FoxImportDialog {
       settings.foxTo = last == null ? "" : last.toString();
       settings.foxFirstMovesOnly = firstMoves.isSelected();
       settings.foxCollectionPerYear = perYear.isSelected();
+      settings.foxLinkedAccounts = linked.isSelected();
       return new Choice(
           FoxNicknames.expand(names, settings.foxNicknames), collectionName, options(settings));
     }
@@ -163,7 +166,7 @@ final class FoxImportDialog {
     area.setLineWrap(false);
     JLabel help =
         new JLabel(
-            "<html><body style='width:280px'>" + escape(format("foxNicknamesHelp", "柯洁 = 星宿老仙")));
+            "<html><body style='width:280px'>" + escape(format("foxNicknamesHelp", "古力 = 星宿老仙")));
     int answer =
         JOptionPane.showConfirmDialog(
             parent,
@@ -186,7 +189,8 @@ final class FoxImportDialog {
         settings.foxTo.isBlank() ? null : LocalDate.parse(settings.foxTo),
         settings.foxFirstMovesOnly ? FIRST_MOVES : 0,
         settings.foxCollectionPerYear,
-        DOWNLOADS);
+        DOWNLOADS,
+        settings.foxLinkedAccounts);
   }
 
   /** The accounts typed followed by {@code added} ones not typed yet, as the field shows them. */

@@ -13,8 +13,12 @@ from your own imported SGF collections. It never runs an engine: popularity is n
    newest games of each Fox (野狐) account you name (separate several with commas) into a
    collection; no login is needed. An account's list is what Fox shows on that player's game page:
    pros' official accounts (柯洁, 申真谞, …) hold their 大赛 tournament broadcasts, while their online
-   games are usually on another account, so name both, or list the nicknames once under **Online
-   nicknames…** ("柯洁 = 星宿老仙") and type only the real name from then on. **Top players
+   games are on another account. Fox links the two: each account's profile names the account that
+   vouches for it, and a player's real-name and online accounts vouch for each other (柯洁 and 潜伏,
+   古力 and 星宿老仙; all of goratings.org's top 30 and 27 of 39 other pros sampled on 2026-12-02).
+   With **Also download the account Fox links to each player** (on by default) typing either name
+   downloads both; only such a mutual link counts. Accounts Fox does not link can be listed once
+   under **Online nicknames…** ("古力 = 星宿老仙"), and typing the real name then downloads them too. **Top players
    (goratings.org)…** loads goratings.org's world ranking live (Chinese and English pages) and
    adds the players you tick (click, or press and swipe; the top 30 start ticked) to the accounts.
    A name finds the professional's account: Fox looks names up exactly, so a name is tried as

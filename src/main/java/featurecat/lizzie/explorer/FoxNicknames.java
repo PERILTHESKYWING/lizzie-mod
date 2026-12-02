@@ -8,9 +8,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Players' online Fox nicknames, kept by the user one player per line ("柯洁 = 星宿老仙, 另一个"). Fox files
- * a professional's tournament games under the real-name account and their online games under
- * nicknames, and does not link the two, so this list is what lets a real name fetch both.
+ * Players' other Fox accounts, kept by the user one player per line ("古力 = 星宿老仙, 另一个"). Fox files a
+ * professional's tournament games under the real-name account and their online games under another
+ * account. The account Fox links to a player is found without this list (see {@link
+ * FoxPlayerLookup#linkedAccount}); the list is for accounts Fox does not link.
  */
 public final class FoxNicknames {
   private FoxNicknames() {}
