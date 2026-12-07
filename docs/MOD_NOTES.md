@@ -43,6 +43,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
+- Analysis cache: `analysis/AnalysisDiskCache` (append-only file, one owner thread, key = SHA-256 of
+  stones + side to move + last 8 moves within a komi/rules/network namespace, value = the SGF `LZ`
+  text) and `gui/AnalysisCacheController` (fills a game on load before quick analysis looks for
+  missing nodes; saves on game switch, quick-analysis completion and exit).
 - Sound: `util/SoundMixer` (one line shared by all sounds, fixed fill, survives device errors). The
   maintainer's Windows PC/speakers go quiet after about a second without sound and cut off the
   attack of the next click (Windows itself playing Stone.wav after silence sounds just as muffled).

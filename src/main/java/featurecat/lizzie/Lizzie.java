@@ -1008,6 +1008,7 @@ public class Lizzie {
     featurecat.lizzie.update.WindowsUpdateController.captureStartupPolicy();
     setBoard(new Board());
     frame = new LizzieFrame();
+    frame.startAnalysisCache();
     LizzieFrame.toolbar.setPopupMenu();
     LizzieFrame.menu.doubleMenu(true);
     frame.reSetLoc();
@@ -1486,6 +1487,7 @@ public class Lizzie {
     } catch (Exception e) {
       APP.error("failed to auto-save on shutdown", e);
     }
+    frame.saveAnalysisCache();
     if (Lizzie.config.uiConfig.optBoolean("autoload-last", false)) {
       Lizzie.config.uiConfig.put("last-engine", EngineManager.currentEngineNo);
     }

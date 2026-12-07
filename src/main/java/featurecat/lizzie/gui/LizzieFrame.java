@@ -10,6 +10,7 @@ import featurecat.lizzie.Config;
 import featurecat.lizzie.EngineStartupStatus;
 import featurecat.lizzie.ExtraMode;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.AnalysisDiskCache;
 import featurecat.lizzie.analysis.AnalysisEngine;
 import featurecat.lizzie.analysis.AnalysisResourceCoordinator;
 import featurecat.lizzie.analysis.AutomaticQuickAnalysisTask;
@@ -207,7 +208,6 @@ public class LizzieFrame extends JFrame {
   public WindowMenuStrip windowMenuStrip;
   private final MenuPresentationMode menuPresentationMode;
   private int windowMenuHeight = Config.menuHeight;
-  // public static EditToolbar editToolbar;
 
   public static volatile boolean urlSgf = false;
   public boolean syncBoard = false;
@@ -230,8 +230,6 @@ public class LizzieFrame extends JFrame {
   public static final int SETUP_TOOL_WHITE = 1;
   public static final int SETUP_TOOL_ERASE = 2;
   public int setupTool = SETUP_TOOL_BLACK;
-
-  // private final BufferStrategy bs;
 
   public static final int[] outOfBoundCoordinate = new int[] {-1, -1};
 
@@ -277,8 +275,6 @@ public class LizzieFrame extends JFrame {
   private InFrameLeftoverDragHandles leftoverDragHandles;
   private long lastAutocomTime = System.currentTimeMillis();
   private int autoIntervalCom;
-  // private int autoInterval;
-  // private long lastAutosaveTime = System.currentTimeMillis();
   private int autosaveTime = 0;
   public volatile boolean isReplayVariation = false;
   private javax.swing.Timer replayTimer;
@@ -289,11 +285,8 @@ public class LizzieFrame extends JFrame {
       new java.util.concurrent.atomic.AtomicBoolean();
   public RightClickMenu RightClickMenu;
   public RightClickMenu2 RightClickMenu2;
-  //  private int boardPos = 0;
-  // public String komi = "7.5";
   double winRate;
   double score;
-  // private ChangeMoveDialog2 ChangeMoveDialog2 = new ChangeMoveDialog2();
 
   // Save the player title
   public String playerTitle = "";
@@ -301,13 +294,9 @@ public class LizzieFrame extends JFrame {
   public static String fileNameTitle = "";
   public volatile String webBoardSuffix = "";
 
-  // private JScrollPane variationScrollPane;
-  // private Rectangle variationCommentRect;
-
   // Display Comment
   private boolean isCommentArea = true;
   private boolean cachedIsCommentArea = true;
-  // private BufferedImage cachedCommentImage = new BufferedImage(1, 1, TYPE_INT_ARGB);
   public JScrollPane commentScrollPane;
   public JPanel commentBlunderControlPane;
   public SidebarPanel sidebarPanel;
@@ -333,6 +322,7 @@ public class LizzieFrame extends JFrame {
   private Runnable pendingKifuRulesConsent;
   private Runnable failedKifuPositionRetry;
   private AutomaticQuickAnalysisTask automaticQuickAnalysisTask;
+  private AnalysisCacheController analysisCache;
   private final HumanSlStrengthPreparation humanSlStrengthPreparation =
       new HumanSlStrengthPreparation();
   private javax.swing.Timer humanSlPreparationTimer;
@@ -371,8 +361,6 @@ public class LizzieFrame extends JFrame {
   private JPanel tablePanelMinWhite;
   public JScrollPane minScrollpaneBlack;
   public JScrollPane minScrollpaneWhite;
-  //  private boolean isMouseOverComment = false;
-  //  private boolean isMouseOverBlunderControl = false;
   private JPaintTextPane commentTextPane;
   private JPaintTextPane commentTextArea;
   private String cachedComment = "";
@@ -392,7 +380,6 @@ public class LizzieFrame extends JFrame {
   public boolean isMouseOnSub = false;
   // Show the playouts in the title
   private ScheduledExecutorService showPlayouts = Executors.newScheduledThreadPool(1);
-  // private ScheduledExecutorService updateTitleSchedual = Executors.newScheduledThreadPool(1);
   private String visitsString = "";
   private long visitsStringTime;
   private int visitsCount = 4;
@@ -404,7 +391,6 @@ public class LizzieFrame extends JFrame {
   private int[] draggedCoords;
   public JPanel mainPanel;
   public TopHeaderPanel topPanel;
-  // private JPanel listPanel;
   private boolean canShowBigBoardImage = true;
   private boolean oriShowListPane;
   private boolean OriShowVariationGraph;
@@ -427,7 +413,6 @@ public class LizzieFrame extends JFrame {
   private int blunderTableColum2Width;
   public int blunderTableColum3Width;
   javax.swing.Timer tableTimer;
-  // javax.swing.Timer blunderTableTimer;
   private TableModel listDataModel;
   private boolean scoreColumnIsHidden = false;
   private boolean scoreIsHiddenInBlunderTable = false;
@@ -448,7 +433,6 @@ public class LizzieFrame extends JFrame {
   public AnalysisTable analysisTable;
   static JTextField text;
 
-  // private boolean isSavingImage = false;
   public boolean isKeepingForce = false;
 
   public int grx;
@@ -482,8 +466,6 @@ public class LizzieFrame extends JFrame {
 
   private int selectX1;
   private int selectY1;
-  // private int selectX2;
-  // private int selectY2;
 
   public int selectCoordsX1;
   public int selectCoordsY1;
@@ -504,11 +486,7 @@ public class LizzieFrame extends JFrame {
   private FoxLiveDialog foxLiveDialog;
   public BrowserInitializing browserInitializing;
   private final AtomicBoolean browserStarting = new AtomicBoolean(false);
-  //  JFrame frame;
-  //  ArrayList<String> urlList;
-  //  int urlIndex;
   public static OnlineDialog onlineDialog;
-  // public int mode1;
 
   String weightText = "";
   String weightText2 = "";
@@ -530,9 +508,6 @@ public class LizzieFrame extends JFrame {
   private int varTreeY;
   private int varTreeW;
   private int varTreeH;
-  // private long startTreeRenderTime;
-  // private boolean drawWrong = false;
-  //   private boolean mouseOnVarTree = false;
 
   private BoardHistoryNode treeNode;
   public boolean redrawTree = false;
@@ -599,7 +574,6 @@ public class LizzieFrame extends JFrame {
   public volatile boolean mouseOverChanged = false;
   public volatile boolean isAutoReplying = false;
   public boolean isBatchAnalysisMode = false;
-  // int testFontSize = 12;
   private Color blunderBackground =
       Lizzie.config.useMorandiColors ? MorandiPalette.BG_SECONDARY : new Color(225, 225, 225);
   private Color blunderForeground =
@@ -2090,7 +2064,8 @@ public class LizzieFrame extends JFrame {
   }
 
   BoardHistoryList currentHistory() {
-    return Lizzie.board == null ? null : Lizzie.board.getHistory();
+    Board board = Lizzie.board;
+    return board == null ? null : board.getHistory();
   }
 
   private BoardHistoryNode currentGameRoot() {
@@ -9264,11 +9239,12 @@ public class LizzieFrame extends JFrame {
     if (Lizzie.board.hasRealMoveOrPassHistory() && !confirmStartingPositionConversion()) {
       return false;
     }
-    boolean resumeAnalysis = Lizzie.leelaz != null && Lizzie.leelaz.isPondering();
+    Leelaz primary = Lizzie.leelaz;
+    boolean resumeAnalysis = primary != null && primary.isPondering();
     boolean converted = Lizzie.board.convertCurrentPositionToStartingPosition();
     if (converted) {
       clearSetupOverlayState();
-      if (Lizzie.leelaz != null && !EngineManager.isEmpty) {
+      if (primary != null && !EngineManager.isEmpty) {
         scheduleEngineSyncAndResumeAfterKifuLoad(
             0, resumeAnalysis ? this::resumeForegroundAnalysisForConfirmedPosition : null, false);
       }
@@ -17547,6 +17523,8 @@ public class LizzieFrame extends JFrame {
       SwingUtilities.invokeLater(() -> ensureAnalysisResumedAfterLoad(positionAlreadyConfirmed));
       return false;
     }
+    if (analysisCache != null && analysisCache.gameOpened(currentHistory()) > 0)
+      refreshCompletedSilentAnalysisProgress();
     if (EngineGamePresentation.current().startingOrPlaying()
         || isPlayingAgainstLeelaz
         || isAnaPlayingAgainstLeelaz) {
@@ -17654,6 +17632,7 @@ public class LizzieFrame extends JFrame {
               @Override
               public void completed(AutomaticQuickAnalysisTask.Settlement settlement) {
                 if (automaticQuickAnalysisRoot != root || currentHistoryRoot() != root) return;
+                if (analysisCache != null) analysisCache.saveCurrent();
                 refreshCompletedSilentAnalysisProgress();
                 if (settlement.restore().permitsForegroundAnalysis()) {
                   resumeForegroundAnalysisForCurrentPosition(settlement.positionAlreadyConfirmed());
@@ -17711,9 +17690,23 @@ public class LizzieFrame extends JFrame {
   }
 
   BoardHistoryNode currentHistoryRoot() {
-    return Lizzie.board == null || Lizzie.board.getHistory() == null
-        ? null
-        : Lizzie.board.getHistory().getStart();
+    BoardHistoryList history = currentHistory();
+    return history == null ? null : history.getStart();
+  }
+
+  /** Starts the analysis cache (see {@link AnalysisCacheController}) once the window exists. */
+  public void startAnalysisCache() {
+    if (analysisCache != null) return;
+    java.nio.file.Path file =
+        Config.resolvedWorkDirPath().resolve("analysis-cache").resolve("positions.bin");
+    analysisCache =
+        new AnalysisCacheController(
+            new AnalysisDiskCache(file, AnalysisDiskCache.DEFAULT_MAX_BYTES),
+            history -> AnalysisDiskCache.namespaceFor(history, Lizzie.leelaz));
+  }
+
+  public void saveAnalysisCache() {
+    if (analysisCache != null) analysisCache.saveAndFlush(3000);
   }
 
   AutomaticQuickAnalysisTask.Readiness automaticQuickAnalysisReadiness() {
