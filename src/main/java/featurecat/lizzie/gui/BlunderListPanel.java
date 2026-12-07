@@ -22,6 +22,7 @@ public class BlunderListPanel extends JPanel {
   private final ReviewList list = new ReviewList();
   private final ProblemSideToggle sideToggle;
   private final ProblemSortButton sortButton;
+  private final GrillMeLink grillLink;
   private final JPanel toolbar = new JPanel(null);
   private final JScrollPane scrollPane = new JScrollPane(list);
   private final JTextArea emptyText = wrappingText();
@@ -42,28 +43,28 @@ public class BlunderListPanel extends JPanel {
 
   public BlunderListPanel() {
     this(
-        entry -> {
-          if (Lizzie.frame != null) Lizzie.frame.jumpToProblemMove(entry);
+        entry -> withFrame(frame -> frame.jumpToProblemMove(entry)),
+        () -> {
+          LizzieFrame frame = frame();
+          return frame == null ? ProblemListSideFilter.BLACK : frame.getProblemListSideFilter();
         },
-        () ->
-            Lizzie.frame == null
-                ? ProblemListSideFilter.BLACK
-                : Lizzie.frame.getProblemListSideFilter(),
-        side -> {
-          if (Lizzie.frame != null) Lizzie.frame.setProblemListSideFilter(side);
-        });
+        side -> withFrame(frame -> frame.setProblemListSideFilter(side)),
+        () -> withFrame(TopBarActions::openGrillMe));
   }
 
   BlunderListPanel(
       Consumer<ProblemMoveEntry> navigate, Supplier<ProblemListSideFilter> sideFilter) {
-    this(navigate, sideFilter, side -> {});
+    this(navigate, sideFilter, side -> {}, () -> {});
   }
 
   BlunderListPanel(
       Consumer<ProblemMoveEntry> navigate,
       Supplier<ProblemListSideFilter> sideFilter,
-      Consumer<ProblemListSideFilter> chooseSide) {
+      Consumer<ProblemListSideFilter> chooseSide,
+      Runnable grillMe) {
     this.navigate = navigate;
+    grillLink = new GrillMeLink(grillMe);
+    grillLink.setVisible(false);
     this.sideFilter = sideFilter;
     setOpaque(false);
     setLayout(new BorderLayout(0, 8));
@@ -116,6 +117,7 @@ public class BlunderListPanel extends JPanel {
     body.add(scrollPane, "rows");
     body.add(emptyScroll, "empty");
     add(body, BorderLayout.CENTER);
+    add(grillLink, BorderLayout.SOUTH);
     installNavigation();
     scrollPane
         .getViewport()
@@ -221,6 +223,8 @@ public class BlunderListPanel extends JPanel {
         side,
         snapshot == null ? 0 : snapshot.blackEntries.size(),
         snapshot == null ? 0 : snapshot.whiteEntries.size());
+    grillLink.setVisible(
+        snapshot != null && !(snapshot.blackEntries.isEmpty() && snapshot.whiteEntries.isEmpty()));
     entries.sort(sortOrder().comparator());
     largestLoss = 0;
     int digits = 3;
@@ -316,6 +320,7 @@ public class BlunderListPanel extends JPanel {
     sideToggle.setFont(font);
     sortButton.setFont(font);
     sortButton.refreshText();
+    grillLink.refreshText();
     emptyText.setFont(font);
     emptyText.setForeground(SidebarPanel.secondaryTextColor());
   }
@@ -339,6 +344,20 @@ public class BlunderListPanel extends JPanel {
           width - sort.width, (rowHeight - sort.height) / 2, sort.width, sort.height);
     }
     body.doLayout();
+  }
+
+  private static LizzieFrame frame() {
+    return Lizzie.frame;
+  }
+
+  private static void withFrame(Consumer<LizzieFrame> action) {
+    LizzieFrame frame = frame();
+    if (frame != null) action.accept(frame);
+  }
+
+  /** The Grill Me button under the list, shown while the list has blunders. */
+  GrillMeLink grillLink() {
+    return grillLink;
   }
 
   static ResourceBundle bundle() {
