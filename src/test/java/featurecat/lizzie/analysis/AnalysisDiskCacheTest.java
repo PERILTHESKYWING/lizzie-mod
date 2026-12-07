@@ -3,10 +3,10 @@ package featurecat.lizzie.analysis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
@@ -101,24 +101,41 @@ class AnalysisDiskCacheTest {
   }
 
   @Test
-  void thereIsNoNamespaceUntilTheEngineHasStartedAndReportedItsRules() throws Exception {
+  void aGamesScopeNeedsALoadedEngineAndNamesItsRulesAndEngine() throws Exception {
     Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
     unsafeField.setAccessible(true);
-    Leelaz engine =
-        (Leelaz) ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(Leelaz.class);
+    sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
+    Leelaz engine = (Leelaz) unsafe.allocateInstance(Leelaz.class);
     engine.engineCommand = "katago gtp -model kata1-b18c384nbt.bin.gz";
-    engine.recentRulesLine = "";
+    engine.bestMovesEnginename = "KataGo";
+    Config config = (Config) unsafe.allocateInstance(Config.class);
+    config.kataRules = "chinese";
     BoardHistoryList history = new BoardHistoryList(BoardData.empty(19, 19));
-    assertNull(AnalysisDiskCache.namespaceFor(history, null), "no engine");
-    assertNull(AnalysisDiskCache.namespaceFor(history, engine), "still starting");
+    history.getGameInfo().setKomi(7.5);
+    assertNull(AnalysisDiskCache.scopeFor(history, null, config), "no engine");
+    assertNull(AnalysisDiskCache.scopeFor(history, engine, config), "still starting");
     engine.isLoaded = true;
-    engine.isKatago = true;
-    assertNull(AnalysisDiskCache.namespaceFor(history, engine), "KataGo rules not reported yet");
+    AnalysisDiskCache.Scope scope = AnalysisDiskCache.scopeFor(history, engine, config);
+    assertEquals("KataGo", scope.engineName());
     engine.recentRulesLine = "= {\"ko\":\"SIMPLE\"}";
-    assertNotNull(AnalysisDiskCache.namespaceFor(history, engine));
-    engine.isKatago = false;
-    engine.recentRulesLine = "";
-    assertNotNull(AnalysisDiskCache.namespaceFor(history, engine), "other engines report none");
+    assertEquals(
+        scope,
+        AnalysisDiskCache.scopeFor(history, engine, config),
+        "the same whether or not KataGo has reported its rules yet");
+
+    config.kataRules = "japanese";
+    assertNotEquals(scope, AnalysisDiskCache.scopeFor(history, engine, config), "rule settings");
+    config.kataRules = "chinese";
+    history.publishExternalRules("Japanese");
+    assertNotEquals(scope, AnalysisDiskCache.scopeFor(history, engine, config), "game's rules");
+    BoardHistoryList otherKomi = new BoardHistoryList(BoardData.empty(19, 19));
+    otherKomi.getGameInfo().setKomi(6.5);
+    assertNotEquals(scope, AnalysisDiskCache.scopeFor(otherKomi, engine, config), "komi");
+    BoardHistoryList same = new BoardHistoryList(BoardData.empty(19, 19));
+    same.getGameInfo().setKomi(7.5);
+    assertEquals(scope, AnalysisDiskCache.scopeFor(same, engine, config));
+    engine.bestMovesEnginename = "KataGo-strong";
+    assertNotEquals(scope, AnalysisDiskCache.scopeFor(same, engine, config), "engine entry");
   }
 
   @Test

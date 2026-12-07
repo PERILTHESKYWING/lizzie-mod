@@ -2119,7 +2119,8 @@ public class LizzieFrame extends JFrame {
 
   boolean shouldShowBestMovesFor(BoardHistoryNode node) {
     if (Lizzie.board != null && Lizzie.board.isSetupMode()) return false;
-    boolean configured = Lizzie.config != null && Lizzie.config.showBestMovesNow();
+    Config config = Lizzie.config;
+    boolean configured = config != null && config.showBestMovesNow();
     WholeGameAnalysisResultView resultView = wholeGameAnalysisResultView;
     return resultView == null
         ? configured
@@ -9288,8 +9289,6 @@ public class LizzieFrame extends JFrame {
     if (isPlayingAgainstLeelaz || isAnaPlayingAgainstLeelaz) return;
     BoardHistoryNode targetNode = resolveWinrateGraphTargetNode(x, y);
     if (targetNode != null) {
-      // isPlayingAgainstLeelaz = false;
-      // noautocounting();
       if (canGoAfterload) goToWinrateGraphTarget(targetNode, false);
     }
   }
@@ -17697,7 +17696,7 @@ public class LizzieFrame extends JFrame {
     analysisCache =
         new AnalysisCacheController(
             new AnalysisDiskCache(file, AnalysisDiskCache.DEFAULT_MAX_BYTES),
-            history -> AnalysisDiskCache.namespaceFor(history, Lizzie.leelaz),
+            history -> AnalysisDiskCache.scopeFor(history, Lizzie.leelaz, Lizzie.config),
             AnalysisCacheController::retryOnEventThread,
             this::refreshCompletedSilentAnalysisProgress);
   }

@@ -1,5 +1,6 @@
 package featurecat.lizzie.analysis;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
@@ -72,28 +73,45 @@ public final class AnalysisDiskCache {
 
   /** The namespace for results of {@code network} at this komi and these rules. */
   public static String namespace(double komi, String rulesSignature, String network) {
-    return "v1|" + komi + "|" + rulesSignature + "|" + network;
+    return "v2|" + komi + "|" + rulesSignature + "|" + network;
   }
 
   /**
-   * The namespace of {@code history}'s results from {@code engine} with the analysis rules in use,
-   * or null when no engine is loaded to name them by.
+   * Where a game's results from one engine are kept: the namespace of its positions, and the name
+   * the engine writes on its results so that only results of that engine are stored there.
    */
-  public static String namespaceFor(BoardHistoryList history, Leelaz engine) {
-    if (!rulesKnown(engine)) return null;
+  public record Scope(String namespace, String engineName) {}
+
+  /**
+   * The scope of {@code history}'s results from {@code engine}, or null while no engine is loaded.
+   * The rules are the game's own (from its file or chosen for it) and the rule settings; the rules
+   * KataGo reports are left out because that report can come late or not at all when a game is
+   * opened at start-up, which would make the same game look different on another day.
+   */
+  public static Scope scopeFor(BoardHistoryList history, Leelaz engine, Config config) {
+    if (engine == null || !engine.isLoaded()) return null;
     String network = network(engine);
     if (history == null || history.getGameInfo() == null || network == null) return null;
-    return namespace(
-        history.getGameInfo().getKomi(), AnalysisEngine.currentAnalysisRulesSignature(), network);
+    String engineName = engine.bestMovesEnginename == null ? "" : engine.bestMovesEnginename;
+    String rules = gameRules(history) + "|" + ruleSettings(config);
+    return new Scope(
+        namespace(history.getGameInfo().getKomi(), rules, network + "|" + engineName), engineName);
   }
 
-  /**
-   * Whether the engine has started and, for KataGo, reported its rules: until then the namespace
-   * would differ from the one its results are stored under.
-   */
-  static boolean rulesKnown(Leelaz engine) {
-    if (engine == null || !engine.isLoaded()) return false;
-    return !engine.isKatago || !engine.recentRulesLine.isEmpty();
+  static String gameRules(BoardHistoryList history) {
+    BoardHistoryList.SessionRulesTarget rules = history.captureSessionRules();
+    return rules.kind() + rules.parsedRules().map(r -> ":" + r.toGtpArgument()).orElse("");
+  }
+
+  static String ruleSettings(Config config) {
+    if (config == null) return "";
+    return config.analysisUseCurrentRules
+        + ","
+        + config.analysisSpecificRules
+        + ","
+        + config.autoLoadKataRules
+        + ","
+        + config.kataRules;
   }
 
   /** The network file named by the engine's command, or the command when it names none. */

@@ -41,7 +41,7 @@ final class AnalysisCacheController {
   }
 
   private final AnalysisDiskCache cache;
-  private final Function<BoardHistoryList, String> namespaceOf;
+  private final Function<BoardHistoryList, AnalysisDiskCache.Scope> scopeOf;
   private final Retry retry;
   private final Runnable onLateFill;
   private final ExecutorService worker;
@@ -50,17 +50,16 @@ final class AnalysisCacheController {
   private boolean retryScheduled;
 
   /**
-   * {@code namespaceOf} returns null while the engine is not ready (still starting, rules not
-   * reported yet); a game opened then is filled by {@code retry} as soon as it is, and {@code
-   * onLateFill} runs after such a late fill.
+   * {@code scopeOf} returns null while no engine is loaded; a game opened then is filled by {@code
+   * retry} as soon as one is, and {@code onLateFill} runs after such a late fill.
    */
   AnalysisCacheController(
       AnalysisDiskCache cache,
-      Function<BoardHistoryList, String> namespaceOf,
+      Function<BoardHistoryList, AnalysisDiskCache.Scope> scopeOf,
       Retry retry,
       Runnable onLateFill) {
     this.cache = cache;
-    this.namespaceOf = namespaceOf;
+    this.scopeOf = scopeOf;
     this.retry = retry;
     this.onLateFill = onLateFill;
     this.worker =
@@ -91,10 +90,10 @@ final class AnalysisCacheController {
   private int fillWhenReady() {
     if (retriesLeft <= 0 || worker.isShutdown()) return 0;
     BoardHistoryList history = tracked;
-    String namespace = namespaceOf.apply(history);
-    if (namespace != null) {
+    AnalysisDiskCache.Scope scope = scopeOf.apply(history);
+    if (scope != null) {
       retriesLeft = 0;
-      return fill(history, namespace);
+      return fill(history, scope.namespace());
     }
     if (!retryScheduled) {
       retryScheduled = true;
@@ -128,15 +127,16 @@ final class AnalysisCacheController {
 
   private void save(BoardHistoryList history) {
     if (history == null || worker.isShutdown()) return;
-    String namespace = namespaceOf.apply(history);
-    if (namespace == null) return;
+    AnalysisDiskCache.Scope scope = scopeOf.apply(history);
+    if (scope == null) return;
     Map<AnalysisDiskCache.Key, String> analyses = new LinkedHashMap<>();
     for (BoardHistoryNode node : nodes(history.getStart())) {
       BoardData data = node.getData();
-      if (data == null || data.isChanged) continue;
+      // Only this engine's results: not a previous engine's, nor ones stale after a komi change.
+      if (data == null || data.isChanged || !scope.engineName().equals(data.engineName)) continue;
       String payload = AnalysisPayloads.primary(data);
       if (payload == null) continue;
-      AnalysisDiskCache.Key key = AnalysisDiskCache.key(node, namespace);
+      AnalysisDiskCache.Key key = AnalysisDiskCache.key(node, scope.namespace());
       if (key != null) analyses.put(key, payload);
     }
     if (analyses.isEmpty()) return;

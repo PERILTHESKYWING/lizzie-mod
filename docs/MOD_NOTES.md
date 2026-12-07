@@ -46,7 +46,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Analysis cache: `analysis/AnalysisDiskCache` (append-only file, one owner thread, key = SHA-256 of
   stones + side to move + last 8 moves within a komi/rules/network namespace, value = the SGF `LZ`
   text) and `gui/AnalysisCacheController` (fills a game on load before quick analysis looks for
-  missing nodes; saves on game switch, quick-analysis completion and exit).
+  missing nodes; saves on game switch, quick-analysis completion and exit). The namespace uses the
+  game's own rules and the rule settings, not the rules KataGo reports: with a game opened at
+  start-up that report sometimes never comes (the startup rules query gets superseded).
 - Sound: `util/SoundMixer` (one line shared by all sounds, fixed fill, survives device errors). The
   maintainer's Windows PC/speakers go quiet after about a second without sound and cut off the
   attack of the next click (Windows itself playing Stone.wav after silence sounds just as muffled).

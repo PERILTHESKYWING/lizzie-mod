@@ -46,25 +46,29 @@ class AnalysisCacheControllerTest {
   private final Deque<Runnable> retries = new ArrayDeque<>();
   private int lateFills;
 
-  private AnalysisCacheController controller(String komiNamespaceOverride) {
-    return controllerWith(
-        history ->
-            komiNamespaceOverride != null
-                ? komiNamespaceOverride
-                : AnalysisDiskCache.namespace(
-                    history.getGameInfo().getKomi(), "rules", "b18-network"));
+  private static final String ENGINE = "KataGo";
+
+  private static AnalysisDiskCache.Scope scope(BoardHistoryList history) {
+    return new AnalysisDiskCache.Scope(
+        AnalysisDiskCache.namespace(history.getGameInfo().getKomi(), "rules", "b18-network"),
+        ENGINE);
   }
 
-  private AnalysisCacheController controllerWith(Function<BoardHistoryList, String> namespaceOf) {
+  private AnalysisCacheController controller() {
+    return controllerWith(AnalysisCacheControllerTest::scope);
+  }
+
+  private AnalysisCacheController controllerWith(
+      Function<BoardHistoryList, AnalysisDiskCache.Scope> scopeOf) {
     return new AnalysisCacheController(
         new AnalysisDiskCache(dir.resolve("positions.bin"), 1 << 20),
-        namespaceOf,
+        scopeOf,
         (millis, task) -> retries.add(task),
         () -> lateFills++);
   }
 
   private void storeAnalysedGame() {
-    AnalysisCacheController first = controller(null);
+    AnalysisCacheController first = controller();
     BoardHistoryList game = game();
     for (BoardHistoryNode node : AnalysisCacheController.nodes(game.getStart())) {
       AnalysisPayloads.applyPrimary(node.getData(), analysis(1));
@@ -87,7 +91,7 @@ class AnalysisCacheControllerTest {
 
   @Test
   void aGameOpenedAgainGetsItsAnalysisBackWithoutTheEngine() {
-    AnalysisCacheController first = controller(null);
+    AnalysisCacheController first = controller();
     BoardHistoryList game = game();
     List<BoardHistoryNode> nodes = AnalysisCacheController.nodes(game.getStart());
     for (int i = 0; i < nodes.size(); i++) {
@@ -97,7 +101,7 @@ class AnalysisCacheControllerTest {
     assertEquals(0, first.gameOpened(game));
     first.saveAndFlush(5000);
 
-    AnalysisCacheController afterRestart = controller(null);
+    AnalysisCacheController afterRestart = controller();
     BoardHistoryList again = game();
     assertEquals(nodes.size() - 1, afterRestart.gameOpened(again));
     List<BoardHistoryNode> restored = AnalysisCacheController.nodes(again.getStart());
@@ -116,7 +120,7 @@ class AnalysisCacheControllerTest {
   void anotherKomiOrNoEngineFindsNothing() {
     storeAnalysedGame();
 
-    AnalysisCacheController otherKomi = controller(null);
+    AnalysisCacheController otherKomi = controller();
     BoardHistoryList again = game();
     again.getGameInfo().setKomi(6.5);
     assertEquals(0, otherKomi.gameOpened(again));
@@ -137,12 +141,7 @@ class AnalysisCacheControllerTest {
     storeAnalysedGame();
     boolean[] ready = {false};
     AnalysisCacheController controller =
-        controllerWith(
-            history ->
-                ready[0]
-                    ? AnalysisDiskCache.namespace(
-                        history.getGameInfo().getKomi(), "rules", "b18-network")
-                    : null);
+        controllerWith(history -> ready[0] ? scope(history) : null);
     BoardHistoryList game = game();
     assertEquals(0, controller.gameOpened(game));
     assertEquals(0, controller.gameOpened(game), "opened again while starting");
@@ -160,16 +159,24 @@ class AnalysisCacheControllerTest {
   }
 
   @Test
+  void anotherEnginesResultsAreNotStoredAsThisEngines() {
+    AnalysisCacheController first = controller();
+    BoardHistoryList game = game();
+    for (BoardHistoryNode node : AnalysisCacheController.nodes(game.getStart())) {
+      AnalysisPayloads.applyPrimary(
+          node.getData(), analysis(1).replaceFirst("^KataGo", "LeelaZero"));
+    }
+    first.gameOpened(game);
+    first.saveAndFlush(5000);
+    assertEquals(0, controller().gameOpened(game()));
+  }
+
+  @Test
   void aRetryForAGameNoLongerShownDoesNothing() {
     storeAnalysedGame();
     boolean[] ready = {false};
     AnalysisCacheController controller =
-        controllerWith(
-            history ->
-                ready[0]
-                    ? AnalysisDiskCache.namespace(
-                        history.getGameInfo().getKomi(), "rules", "b18-network")
-                    : null);
+        controllerWith(history -> ready[0] ? scope(history) : null);
     BoardHistoryList first = game();
     controller.gameOpened(first);
     Runnable staleRetry = retries.poll();
@@ -184,7 +191,7 @@ class AnalysisCacheControllerTest {
 
   @Test
   void openingTheSameGameAgainDoesNothing() {
-    AnalysisCacheController controller = controller(null);
+    AnalysisCacheController controller = controller();
     BoardHistoryList game = game();
     controller.gameOpened(game);
     assertEquals(0, controller.gameOpened(game));
