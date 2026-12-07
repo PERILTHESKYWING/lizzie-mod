@@ -6,22 +6,32 @@ import java.awt.Rectangle;
 import javax.swing.JPanel;
 import javax.swing.Scrollable;
 
-/** Keeps decisions and actions separate, scrolling only when the coach cannot fit vertically. */
+/**
+ * Keeps decisions and actions separate, scrolling only when the coach cannot fit vertically. Clawd
+ * peeks over the buttons when there is room to spare above them.
+ */
 final class CoachPanelContent extends JPanel implements Scrollable {
   private static final int GAP = 12;
   private final CoachSummaryView summary;
   private final CoachMoveCard moveCard;
   private final CoachHistoryView history;
   private final JPanel actions;
+  private final CoachClawd clawd;
 
   CoachPanelContent(
-      CoachSummaryView summary, CoachMoveCard moveCard, CoachHistoryView history, JPanel actions) {
+      CoachSummaryView summary,
+      CoachMoveCard moveCard,
+      CoachHistoryView history,
+      JPanel actions,
+      CoachClawd clawd) {
     super(null);
     this.summary = summary;
     this.moveCard = moveCard;
     this.history = history;
     this.actions = actions;
+    this.clawd = clawd;
     setOpaque(false);
+    add(clawd);
     add(summary);
     add(moveCard);
     add(history);
@@ -55,7 +65,23 @@ final class CoachPanelContent extends JPanel implements Scrollable {
     int actionsTop = Math.max(y + 2 * GAP, getHeight() - insets.bottom - actionsHeight);
     actions.setBounds(x, actionsTop, width, actionsHeight);
     int historyTop = y + GAP;
-    history.setBounds(x, historyTop, width, Math.max(0, actionsTop - GAP - historyTop));
+    int historyBottom = actionsTop - GAP;
+    // Clawd only takes room the history can spare (never its last row); with no buttons it stands
+    // on the panel's bottom padding.
+    int room = historyBottom - historyTop;
+    int minimum = history.minimumHeight(room);
+    boolean clawdFits = clawd.wanted() && room - (CoachClawd.HEIGHT - GAP) >= minimum;
+    clawd.setVisible(clawdFits);
+    if (clawdFits) {
+      int floor = actionsHeight > 0 ? actionsTop : getHeight() - insets.bottom;
+      clawd.setBounds(
+          x + width - CoachClawd.ART_RIGHT - CoachClawd.ART_INSET,
+          floor - CoachClawd.HEIGHT,
+          CoachClawd.WIDTH,
+          CoachClawd.HEIGHT);
+      historyBottom = Math.min(historyBottom, clawd.getY());
+    }
+    history.setBounds(x, historyTop, width, Math.max(0, historyBottom - historyTop));
   }
 
   @Override

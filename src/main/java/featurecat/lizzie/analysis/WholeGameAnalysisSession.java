@@ -223,6 +223,11 @@ public final class WholeGameAnalysisSession {
       }
       if (!positionSync
           && (!exclusiveWork || availability == Leelaz.ExclusiveGtpLeaseAvailability.AVAILABLE)) {
+        // The game can change while the engine is queried; never start an engine for an old one.
+        if (!currentGameMatches()) {
+          fail("WholeGameAnalysis.error.gameChanged");
+          return false;
+        }
         break;
       }
       Thread.sleep(50L);

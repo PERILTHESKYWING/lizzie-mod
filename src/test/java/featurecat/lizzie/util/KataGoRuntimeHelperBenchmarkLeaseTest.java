@@ -185,6 +185,9 @@ class KataGoRuntimeHelperBenchmarkLeaseTest {
       EngineManager.currentEngineNo = previousEngineNo;
       Board.boardWidth = previousBoardWidth;
       Board.boardHeight = previousBoardHeight;
+      // Zobrist may be first loaded here, sizing its static tables for this 3x3 board; later
+      // tests in the same JVM would then fail on bigger boards.
+      Zobrist.init();
     }
   }
 

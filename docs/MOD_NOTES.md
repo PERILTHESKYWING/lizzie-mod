@@ -60,6 +60,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   and do not go back to closing the line between sounds (PR #42) or to a stream of zeros (PR #40):
   neither helped.
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
+- AI Coach buddy Clawd: `gui/ClawdSprite` (pixel art, poses), `gui/ClawdMotion` (moods and reactions
+  as pure timelines), `gui/CoachClawd` (component: one single-shot timer that wakes only when the pose
+  changes), `gui/ClawdSetting` (`ai-coach-clawd` in the ui config; switch in the coach setup).
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
 - Fox live uses Fox's own anonymous share-page protocol (`wss://wss.foxwq.com`). The live-game list
