@@ -10297,6 +10297,8 @@ class EngineManagerLifecycleReservationTest {
       EngineManager.currentEngineNo2 = previousEngineNo2;
       Board.boardWidth = previousBoardWidth;
       Board.boardHeight = previousBoardHeight;
+      // updateEngines() re-sizes the static Zobrist tables for a different-size engine.
+      Zobrist.init();
       restored = true;
       if (!cleanupLifecycleSettled || !cleanupProcessesStopped || !cleanupExecutorsStopped) {
         throw new AssertionError(

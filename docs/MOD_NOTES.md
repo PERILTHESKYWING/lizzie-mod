@@ -56,6 +56,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `update/StartupClassCache` (run after it, same thread) dumps the runtime's base CDS archives
   (jlink runtime ships none, so `-XX:+AutoCreateSharedArchive` needs them; ZGC maps
   `classes_nocoops.jsa`) and adds AutoCreateSharedArchive with `$APPDIR\lizzie-classes.jsa`.
+- AI Coach buddy Clawd: `gui/ClawdSprite` (pixel art, poses), `gui/ClawdMotion` (moods and reactions
+  as pure timelines), `gui/CoachClawd` (component: one single-shot timer that wakes only when the pose
+  changes), `gui/ClawdSetting` (`ai-coach-clawd` in the ui config; switch in the coach setup).
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
 - Fox live uses Fox's own anonymous share-page protocol (`wss://wss.foxwq.com`). The live-game list
