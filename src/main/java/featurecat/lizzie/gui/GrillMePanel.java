@@ -63,6 +63,7 @@ public final class GrillMePanel extends JPanel {
   private final GrillButton quietButton = GrillButton.ghost();
   private final GrillButton backButton = GrillButton.accent();
   private final GrillButton endButton = GrillButton.ghost();
+  private final CoachClawd clawd;
   private final Timer tickTimer;
   private final Timer animationTimer;
   private final List<Particle> particles = new ArrayList<>();
@@ -86,6 +87,7 @@ public final class GrillMePanel extends JPanel {
   private long confettiAt = -1;
   private long starsAt = -1;
   private GrillSession.Award seenAward;
+  private GrillClawdCues.Moment clawdMoment;
   private int seenIndex = -1;
 
   /** Section bounds from the last layout, shared by painting. */
@@ -98,13 +100,14 @@ public final class GrillMePanel extends JPanel {
   private int summaryChipsTop;
 
   GrillMePanel(GrillMeController controller) {
-    this(controller, System::currentTimeMillis);
+    this(controller, System::currentTimeMillis, new ClawdSetting(() -> null));
   }
 
-  GrillMePanel(GrillMeController controller, LongSupplier clock) {
+  GrillMePanel(GrillMeController controller, LongSupplier clock, ClawdSetting clawdSetting) {
     super(null);
     this.controller = controller;
     this.clock = clock;
+    clawd = new CoachClawd(clawdSetting, this::clawdTurnedOff, clock);
     setOpaque(true);
     setBackground(GrillMeStyle.BACKGROUND);
     setVisible(false);
@@ -137,6 +140,7 @@ public final class GrillMePanel extends JPanel {
         }) {
       add(button);
     }
+    add(clawd);
   }
 
   /** The panel of the main window. */
@@ -146,7 +150,9 @@ public final class GrillMePanel extends JPanel {
       java.util.function.Supplier<featurecat.lizzie.analysis.Leelaz> engine,
       java.util.function.Supplier<featurecat.lizzie.Config> config) {
     return new GrillMePanel(
-        new GrillMeController(new LiveGrillMeHost(frame, board, engine, config)));
+        new GrillMeController(new LiveGrillMeHost(frame, board, engine, config)),
+        System::currentTimeMillis,
+        new ClawdSetting(config));
   }
 
   GrillMeController controller() {
@@ -261,6 +267,38 @@ public final class GrillMePanel extends JPanel {
     if (animating(now) && !animationTimer.isRunning()) {
       animationTimer.start();
     }
+    syncClawd(open);
+  }
+
+  /** Clawd stands in the header and reacts to the answers. */
+  private void syncClawd(boolean open) {
+    if (!open) {
+      if (clawdMoment != null) {
+        clawd.stop();
+        clawdMoment = null;
+      }
+      clawd.setVisible(false);
+      return;
+    }
+    if (clawdMoment == null) {
+      clawd.start();
+    }
+    GrillClawdCues.Moment moment = GrillClawdCues.of(controller);
+    clawd.show(
+        GrillClawdCues.mood(moment),
+        GrillClawdCues.reaction(clawdMoment, moment),
+        GrillClawdCues.mark(moment));
+    clawdMoment = moment;
+    clawd.setVisible(clawd.wanted());
+  }
+
+  private void clawdTurnedOff() {
+    clawd.setVisible(clawd.wanted());
+    repaint();
+  }
+
+  CoachClawd clawd() {
+    return clawd;
   }
 
   private String signature() {
@@ -464,6 +502,13 @@ public final class GrillMePanel extends JPanel {
     int width = getWidth();
     int inner = width - PAD * 2;
     closeButton.setBounds(width - PAD - 30, PAD - 2, 30, 30);
+    // Clawd stands on the header line, just left of the close button; its signs use the room
+    // between it and the title.
+    clawd.setBounds(
+        width - PAD - 30 - 12 - CoachClawd.ART_RIGHT,
+        PAD + 30 - CoachClawd.HEIGHT,
+        CoachClawd.WIDTH,
+        CoachClawd.HEIGHT);
     GrillMeController.Phase phase = controller.phase();
     Graphics2D g = (Graphics2D) getGraphicsForMeasure();
     try {
@@ -731,13 +776,18 @@ public final class GrillMePanel extends JPanel {
     g.fillRoundRect(x, y, width, TILE, ARC, ARC);
     g.setColor(GrillMeStyle.LINE);
     g.drawRoundRect(x, y, width - 1, TILE - 1, ARC, ARC);
-    g.setFont(GrillMeStyle.font(label, Font.PLAIN, 14));
+    int labelSize = 14;
+    Font labelFont = GrillMeStyle.font(label, Font.PLAIN, labelSize);
+    while (labelSize > 12 && g.getFontMetrics(labelFont).stringWidth(label) > width - 20) {
+      labelFont = GrillMeStyle.font(label, Font.PLAIN, --labelSize);
+    }
+    g.setFont(labelFont);
     g.setColor(GrillMeStyle.MUTED);
-    g.drawString(GrillChoiceCard.fit(label, g.getFontMetrics(), width - 24), x + 12, y + 22);
-    int valueX = x + 12;
+    g.drawString(GrillChoiceCard.fit(label, g.getFontMetrics(), width - 20), x + 10, y + 22);
+    int valueX = x + 10;
     if (flame != null) {
-      GrillMeStyle.paintFlame(g, x + 22, y + 58, 22);
-      valueX = x + 38;
+      GrillMeStyle.paintFlame(g, x + 20, y + 58, 22);
+      valueX = x + 36;
     }
     g.setFont(GrillMeStyle.font(value, Font.BOLD, 26));
     g.setColor(flame != null ? flame : GrillMeStyle.TEXT);
@@ -856,7 +906,7 @@ public final class GrillMePanel extends JPanel {
     int textX = cx + 22 + 12;
     boolean scored = award != null && award.firstTry();
     int pillWidth = 0;
-    if (scored) {
+    if (scored && award.total() > 0) {
       String total = "+" + award.total();
       g.setFont(GrillMeStyle.font(total, Font.BOLD, 22));
       pillWidth = g.getFontMetrics().stringWidth(total) + 24;

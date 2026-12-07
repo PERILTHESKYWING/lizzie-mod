@@ -44,6 +44,28 @@ class CoachClawdTest {
   }
 
   @Test
+  void anotherPanelCanSetTheMoodAndPlayAReaction() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          ClawdSetting setting = new ClawdSetting(() -> null);
+          CoachClawd clawd = clawd(setting, () -> {});
+          clawd.show(ClawdMotion.Mood.THINKING, Act.STAR, null);
+          assertNull(clawd.act(), "nothing plays before it starts");
+
+          clawd.start();
+          clawd.show(ClawdMotion.Mood.THINKING, Act.STAR, null);
+
+          assertEquals(ClawdMotion.Mood.THINKING, clawd.mood());
+          assertEquals(Act.STAR, clawd.act());
+          now[0] += ClawdMotion.duration(Act.STAR);
+          setting.setOn(false);
+          clawd.show(ClawdMotion.Mood.IDLE, Act.NOD, null);
+          assertEquals(ClawdMotion.Mood.IDLE, clawd.mood());
+          assertNull(clawd.act(), "turned off, it plays nothing");
+        });
+  }
+
+  @Test
   void theCloseButtonTurnsClawdOffAfterItWavesBye() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {
