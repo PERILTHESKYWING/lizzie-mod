@@ -1,6 +1,5 @@
 package featurecat.lizzie.analysis;
 
-import featurecat.lizzie.Config;
 import featurecat.lizzie.analysis.remote.RemoteComputeConfig;
 import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.util.EngineThreadPolicy;
@@ -113,15 +112,28 @@ public final class EngineLaunchPrewarm {
     void schedule(long delayMillis, Runnable action);
   }
 
-  private static final class Holder {
-    static final EngineLaunchPrewarm SHARED =
-        new EngineLaunchPrewarm(
-            Config.resolvedWorkDirPath().resolve(FILE_NAME),
-            System.getenv(),
-            ProcessBuilder::start,
-            (delay, action) ->
-                CompletableFuture.delayedExecutor(delay, TimeUnit.MILLISECONDS).execute(action),
-            true);
+  /**
+   * Launches only, nothing remembered: what tests and tools that never call {@link #install} get.
+   */
+  private static volatile EngineLaunchPrewarm shared =
+      new EngineLaunchPrewarm(null, System.getenv(), ProcessBuilder::start, (d, a) -> {}, false);
+
+  /**
+   * Turns remembering and pre-starting on for this app session, with the launches kept in {@code
+   * workDirectory}. Called once by start-up; until then engines just start.
+   */
+  public static synchronized EngineLaunchPrewarm install(Path workDirectory) {
+    if (shared.store == null && workDirectory != null) {
+      shared =
+          new EngineLaunchPrewarm(
+              workDirectory.resolve(FILE_NAME),
+              System.getenv(),
+              ProcessBuilder::start,
+              (delay, action) ->
+                  CompletableFuture.delayedExecutor(delay, TimeUnit.MILLISECONDS).execute(action),
+              true);
+    }
+    return shared;
   }
 
   private final Path store;
@@ -149,7 +161,7 @@ public final class EngineLaunchPrewarm {
   }
 
   public static EngineLaunchPrewarm shared() {
-    return Holder.SHARED;
+    return shared;
   }
 
   /** Whether launches of this settings command may be remembered and pre-started. */
@@ -165,7 +177,7 @@ public final class EngineLaunchPrewarm {
    * the background. Does nothing when it was never launched here or its program is gone.
    */
   public void prewarm(String source) {
-    if (!eligible(source)) return;
+    if (store == null || !eligible(source)) return;
     Thread thread = new Thread(() -> prewarmNow(source), "engine-prewarm");
     thread.setDaemon(true);
     thread.start();
@@ -247,6 +259,7 @@ public final class EngineLaunchPrewarm {
   }
 
   synchronized void remember(String source, LaunchSpec spec) {
+    if (store == null) return;
     Map<String, LaunchSpec> entries = load();
     if (spec.equals(entries.get(source))) return;
     entries.remove(source);
@@ -270,7 +283,7 @@ public final class EngineLaunchPrewarm {
   /** The remembered launches, oldest first. */
   synchronized Map<String, LaunchSpec> load() {
     Map<String, LaunchSpec> entries = new LinkedHashMap<>();
-    if (!Files.isRegularFile(store)) return entries;
+    if (store == null || !Files.isRegularFile(store)) return entries;
     try {
       JSONObject root = new JSONObject(Files.readString(store, StandardCharsets.UTF_8));
       JSONArray array = root.optJSONArray("entries");

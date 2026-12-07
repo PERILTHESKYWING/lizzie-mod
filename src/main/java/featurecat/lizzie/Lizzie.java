@@ -374,7 +374,7 @@ public class Lizzie {
     NetworkProxy.installSystemProxyPropertyFromSavedConfig();
     Utils.applyMaintainedDefaultSettings();
     moveLegacySshPasswordsToCredentialStore();
-    EngineLaunchPrewarm.shared().prewarm(autoloadEngineCommand());
+    EngineLaunchPrewarm.install(Config.resolvedWorkDirPath()).prewarm(autoloadEngineCommand());
     // -Dsun.java2d.uiScale.enabled=false
     // -Dsun.java2d.win.uiScaleX=1.25 -Dsun.java2d.win.uiScaleY=1.25
     // -Dsun.java2d.win.uiScaleX=125% -Dsun.java2d.win.uiScaleY=125%

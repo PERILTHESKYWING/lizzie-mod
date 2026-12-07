@@ -145,6 +145,14 @@ class EngineLaunchPrewarmTest {
   }
 
   @Test
+  void withoutInstallEnginesJustStartAndNothingIsWritten() throws Exception {
+    EngineLaunchPrewarm shared = EngineLaunchPrewarm.shared();
+    shared.remember(SOURCE, EngineLaunchPrewarm.LaunchSpec.of(launch("8"), BASE_ENV));
+    assertTrue(shared.load().isEmpty());
+    assertFalse(shared.prewarmNow(SOURCE));
+  }
+
+  @Test
   void onlyTheNewestLaunchesAreKept() throws Exception {
     EngineLaunchPrewarm prewarm = prewarm();
     for (int i = 0; i < EngineLaunchPrewarm.MAX_ENTRIES + 3; i++) {
