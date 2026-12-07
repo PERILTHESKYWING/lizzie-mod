@@ -166,17 +166,16 @@ public class WinrateGraph {
   private boolean renderedFrameInPlayMode;
   private final Map<Integer, boolean[][]> quickOverviewDotMaskCache = new HashMap<>();
   private WinrateGraphMotion motion;
-  private Runnable frameRequest;
   private long frameNanos;
+  private Graphics2D labelBackdrop;
 
   /** Called for each animation frame: redraws the graph pane. */
   void setFrameRequest(Runnable frameRequest) {
-    this.frameRequest = frameRequest;
-    motion = null;
+    motion = new WinrateGraphMotion(frameRequest);
   }
 
   WinrateGraphMotion motion() {
-    if (motion == null) motion = new WinrateGraphMotion(frameRequest);
+    if (motion == null) motion = new WinrateGraphMotion(null);
     return motion;
   }
 
@@ -574,6 +573,7 @@ public class WinrateGraph {
       int height) {
     Config config = Lizzie.config;
     Board board = Lizzie.board;
+    labelBackdrop = gBackground;
     largeEnough = width > 475 && height > 335;
     clearRenderedPointSources();
     BoardHistoryNode curMove = board.getHistory().getCurrentHistoryNode();
@@ -1741,7 +1741,7 @@ public class WinrateGraph {
         new Rectangle(preferredX, preferredY - fm.getAscent(), textWidth, textHeight);
     Rectangle placed = placeGraphLabelBox(preferred, bounds, occupied);
     occupied.add(placed);
-    WinrateGraphStyle.label(g, text, placed.x, placed.y + fm.getAscent());
+    WinrateGraphStyle.label(g, labelBackdrop, text, placed.x, placed.y + fm.getAscent());
   }
 
   private void drawLineLegend(Graphics2D g, int graphX, int graphY, int graphWidth) {

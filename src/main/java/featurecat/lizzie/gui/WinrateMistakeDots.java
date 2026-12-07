@@ -25,7 +25,7 @@ final class WinrateMistakeDots {
 
   private WinrateMistakeDots() {}
 
-  /** Whether a dot at {@code point} would touch a value label (with a 3 px margin). */
+  /** Whether a dot at {@code point} would touch a value label (with a small margin). */
   static boolean underLabel(WinrateGraph.GraphPoint point, List<Rectangle> labels) {
     if (labels == null) return false;
     for (Rectangle label : labels) {

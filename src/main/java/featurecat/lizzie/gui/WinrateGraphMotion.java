@@ -14,8 +14,8 @@ import javax.swing.Timer;
 
 /**
  * Motion for the winrate graph. The current-move marker glides to a new move instead of jumping,
- * with a soft playhead line through it, and a newly loaded game draws its curve in from left to
- * right.
+ * with a soft playhead line through it that fades as it arrives, and a newly loaded game draws its
+ * curve in from left to right.
  *
  * <p>Only these frames redraw the graph pane (about a millisecond each); nothing runs while the
  * graph is still. A value that changes while the same move stays selected (analysis going on) is
@@ -26,6 +26,9 @@ final class WinrateGraphMotion {
   static final long REVEAL_NANOS = 650_000_000L;
   static final int FRAME_MS = 15;
   private static final Color PLAYHEAD = new Color(255, 255, 255);
+
+  /** Opacity of the playhead at the start of a glide. */
+  static final int PLAYHEAD_ALPHA = 56;
 
   private final Runnable frameRequest;
   private boolean enabled = true;
@@ -141,8 +144,9 @@ final class WinrateGraphMotion {
 
   /**
    * Places the current-move markers ({@code movePoint} and {@code scorePoint}, either may be null)
-   * for this frame and draws the playhead through them. Returns both points moved by the same
-   * glide, so the two markers travel together.
+   * for this frame and, while they glide, draws the playhead through them (a still graph keeps no
+   * guide line at the current move). Returns both points moved by the same glide, so the two
+   * markers travel together.
    */
   int[][] glide(
       Object node, int[] movePoint, int[] scorePoint, int[] plot, long now, Graphics2D g) {
@@ -154,8 +158,15 @@ final class WinrateGraphMotion {
     Point shown = markerAt(node, anchor[0], anchor[1], now);
     int dx = shown.x - anchor[0];
     int dy = shown.y - anchor[1];
-    if (plot[3] > 0) paintPlayhead(g, shown.x, plot[1], plot[1] + plot[3]);
+    double left = glideLeft(now);
+    if (plot[3] > 0 && left > 0) paintPlayhead(g, shown.x, plot[1], plot[1] + plot[3], left);
     return new int[][] {shifted(movePoint, dx, dy), shifted(scorePoint, dx, dy)};
+  }
+
+  /** How much of the current glide is still ahead, 1 at its start and 0 once it has arrived. */
+  double glideLeft(long now) {
+    if (glideStart == Long.MIN_VALUE) return 0;
+    return 1 - easeOut((now - glideStart) / (double) GLIDE_NANOS);
   }
 
   private static int[] shifted(int[] point, int dx, int dy) {
@@ -217,13 +228,14 @@ final class WinrateGraphMotion {
    * A thin vertical line through the current move, fading out towards the top and bottom of the
    * plot so it marks the column without competing with the curve.
    */
-  static void paintPlayhead(Graphics2D g, int x, int top, int bottom) {
+  static void paintPlayhead(Graphics2D g, int x, int top, int bottom, double strength) {
     if (bottom - top < 8) return;
     Paint previousPaint = g.getPaint();
     Stroke previousStroke = g.getStroke();
     int middle = (top + bottom) / 2;
     Color clear = new Color(PLAYHEAD.getRed(), PLAYHEAD.getGreen(), PLAYHEAD.getBlue(), 0);
-    Color soft = new Color(PLAYHEAD.getRed(), PLAYHEAD.getGreen(), PLAYHEAD.getBlue(), 46);
+    int alpha = (int) Math.round(PLAYHEAD_ALPHA * Math.max(0, Math.min(1, strength)));
+    Color soft = new Color(PLAYHEAD.getRed(), PLAYHEAD.getGreen(), PLAYHEAD.getBlue(), alpha);
     g.setStroke(new BasicStroke(1f));
     g.setPaint(new GradientPaint(x, top, clear, x, middle, soft));
     g.drawLine(x, top, x, middle);

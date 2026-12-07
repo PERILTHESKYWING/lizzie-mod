@@ -1,7 +1,9 @@
 package featurecat.lizzie.gui;
 
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
@@ -40,26 +42,36 @@ final class WinrateGraphStyle {
   }
 
   /**
-   * Draws {@code text} with its baseline at ({@code x}, {@code baselineY}) on a rounded backdrop
-   * the size of the text box plus a small margin, in the text colour set on {@code g}.
+   * Draws {@code text} with its baseline at ({@code x}, {@code baselineY}), in the text colour set
+   * on {@code g}, over a rounded backdrop the size of the text box. The backdrop goes on the layer
+   * under the curves ({@code backdrop}) and the curves already drawn under the label are cleared,
+   * so the number reads on a calm patch while the curve layer keeps only lines, markers and text.
    */
-  static void label(Graphics2D g, String text, int x, int baselineY) {
-    FontMetrics metrics = g.getFontMetrics();
-    int padX = 3;
-    int padY = 1;
-    int width = metrics.stringWidth(text) + padX * 2;
-    int height = metrics.getAscent() + metrics.getDescent() + padY * 2;
-    Color textColor = g.getColor();
-    Object antialiasing = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
-    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    int top = baselineY - metrics.getAscent() - padY;
-    g.setColor(LABEL_BACKDROP);
-    g.fillRoundRect(x - padX, top, width, height, height / 2, height / 2);
-    g.setColor(LABEL_EDGE);
-    g.drawRoundRect(x - padX, top, width - 1, height - 1, height / 2, height / 2);
-    g.setColor(textColor);
+  static void label(Graphics2D g, Graphics2D backdrop, String text, int x, int baselineY) {
+    if (backdrop != null) {
+      FontMetrics metrics = g.getFontMetrics();
+      int padX = 3;
+      int padY = 1;
+      int width = metrics.stringWidth(text) + padX * 2;
+      int height = metrics.getAscent() + metrics.getDescent() + padY * 2;
+      int top = baselineY - metrics.getAscent() - padY;
+      Paint previousPaint = backdrop.getPaint();
+      Object antialiasing = backdrop.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+      backdrop.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+      backdrop.setColor(LABEL_BACKDROP);
+      backdrop.fillRoundRect(x - padX, top, width, height, height / 2, height / 2);
+      backdrop.setColor(LABEL_EDGE);
+      backdrop.drawRoundRect(x - padX, top, width - 1, height - 1, height / 2, height / 2);
+      backdrop.setPaint(previousPaint);
+      if (antialiasing != null) {
+        backdrop.setRenderingHint(RenderingHints.KEY_ANTIALIASING, antialiasing);
+      }
+      Composite previousComposite = g.getComposite();
+      g.setComposite(AlphaComposite.Clear);
+      g.fillRoundRect(x - padX, top, width, height, height / 2, height / 2);
+      g.setComposite(previousComposite);
+    }
     g.drawString(text, x, baselineY);
-    if (antialiasing != null) g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, antialiasing);
   }
 
   /** A soft light around a marker, in the marker's colour, kept small so labels stay clear. */
