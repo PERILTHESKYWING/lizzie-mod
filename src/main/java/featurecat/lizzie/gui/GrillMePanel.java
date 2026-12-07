@@ -704,7 +704,7 @@ public final class GrillMePanel extends JPanel {
         g.setColor(GrillMeStyle.FLAME);
         g.fillOval(cx - dot / 2 - 2, cy - dot / 2 - 2, dot + 4, dot + 4);
       } else if (entry.outcome() == GrillSession.Outcome.PENDING) {
-        g.setColor(GrillMeStyle.PENDING);
+        g.setColor(GrillMeStyle.FAINT);
         g.setStroke(new BasicStroke(1.5f));
         g.drawOval(cx - dot / 2, cy - dot / 2, dot - 1, dot - 1);
       } else {

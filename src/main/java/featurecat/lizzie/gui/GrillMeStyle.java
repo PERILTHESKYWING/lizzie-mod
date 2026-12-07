@@ -70,7 +70,7 @@ final class GrillMeStyle {
       case MISSED:
         return MISS;
       case SKIPPED:
-        return FAINT;
+        return MUTED;
       case PENDING:
       default:
         return PENDING;
@@ -90,16 +90,30 @@ final class GrillMeStyle {
         RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
   }
 
-  /** A font that shows {@code text}, cached by script so painting stays cheap. */
+  /**
+   * A font that shows {@code text}, cached by script so painting stays cheap. A text with a sign
+   * the script's font lacks (a minus beside Chinese, say) gets a font of its own.
+   */
   static Font font(String text, int style, int size) {
-    String script = script(text);
-    String key = script + ':' + style + ':' + size;
+    String key = script(text) + ':' + style + ':' + size;
     Font font = FONTS.get(key);
     if (font == null) {
       font = HumanSlTrainingStyle.fontForText(text, style, size);
       FONTS.put(key, font);
     }
-    return font;
+    if (text == null || font.canDisplayUpTo(text) < 0) {
+      return font;
+    }
+    String exactKey = key + ':' + text;
+    Font exact = FONTS.get(exactKey);
+    if (exact == null) {
+      if (FONTS.size() > 256) {
+        FONTS.clear();
+      }
+      exact = HumanSlTrainingStyle.fontForText(text, style, size);
+      FONTS.put(exactKey, exact);
+    }
+    return exact;
   }
 
   private static String script(String text) {
@@ -109,7 +123,8 @@ final class GrillMeStyle {
         if (c >= 0x0e00 && c <= 0x0e7f) return "th";
         if (c >= 0xac00 && c <= 0xd7af) return "ko";
         if (c >= 0x3040 && c <= 0x30ff) return "ja";
-        if (c >= 0x4e00 && c <= 0x9fff) return "han";
+        if (c >= 0x4e00 && c <= 0x9fff || c >= 0x3000 && c <= 0x303f || c >= 0xff00 && c <= 0xffef)
+          return "han";
       }
     }
     return "latin";
@@ -133,11 +148,24 @@ final class GrillMeStyle {
       for (String token : tokens(run.text())) {
         int tokenWidth = metrics.stringWidth(token);
         boolean space = token.isBlank();
-        if (x + tokenWidth > width && x > 0 && !space) {
+        if (x + tokenWidth > width && x > 0 && !space && !closing(token)) {
+          Run carried = null;
+          if (lineRuns.size() > 1 && opening(lineRuns.get(lineRuns.size() - 1).text())) {
+            carried = lineRuns.remove(lineRuns.size() - 1);
+            x = offsets.remove(offsets.size() - 1);
+          }
           lines.add(new Line(lineRuns, offsets, x));
           lineRuns = new ArrayList<>();
           offsets = new ArrayList<>();
           x = 0;
+          if (carried != null) {
+            lineRuns.add(carried);
+            offsets.add(0);
+            x =
+                g.getFontMetrics(
+                        font(carried.text(), carried.bold() ? Font.BOLD : Font.PLAIN, size))
+                    .stringWidth(carried.text());
+          }
         }
         if (space && x == 0) {
           continue;
@@ -151,6 +179,16 @@ final class GrillMeStyle {
       lines.add(new Line(lineRuns, offsets, x));
     }
     return lines;
+  }
+
+  /** Punctuation that must not start a line, as in Chinese and Japanese typesetting. */
+  private static boolean closing(String token) {
+    return token.length() == 1 && "。，、．：；？！）」』】》〉…%),.:;!?".indexOf(token.charAt(0)) >= 0;
+  }
+
+  /** Punctuation that must not end a line. */
+  private static boolean opening(String token) {
+    return token.length() == 1 && "（「『【《〈(".indexOf(token.charAt(0)) >= 0;
   }
 
   private static List<String> tokens(String text) {
