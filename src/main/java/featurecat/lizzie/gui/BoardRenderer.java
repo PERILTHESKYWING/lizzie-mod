@@ -326,6 +326,7 @@ public class BoardRenderer {
 
       drawStones(displayNode.getData(), displayNode.getData().stones);
       drawEstimate();
+      paintCandidateGlow(g, displayNode, showHeatmap || showPolicy);
       renderImages(g);
 
       int effectiveMoveRankLimit = Lizzie.frame.effectiveMoveRankMarkLimit(displayNode);
@@ -1831,6 +1832,39 @@ public class BoardRenderer {
   }
 
   /** Render the shadows and stones in correct background-foreground order */
+  private CandidateGlow candidateGlow;
+
+  /** The policy glow under the candidates, painted before the stones so that they cover it. */
+  private void paintCandidateGlow(Graphics2D g, BoardHistoryNode node, boolean numbersOnBoard) {
+    if (candidateGlow == null) candidateGlow = new CandidateGlow();
+    LizzieFrame frame = Lizzie.frame;
+    Config config = Lizzie.config;
+    if (numbersOnBoard
+        || !config.showPolicyGlow
+        || branchOpt.isPresent()
+        || isShowingRawBoard()
+        || frame.isInScoreMode
+        || !frame.shouldShowBestMovesFor(node)
+        || !frame.shouldShowCandidatesFor(node)) {
+      candidateGlow.reset();
+      return;
+    }
+    boolean animate = boardIndex == 0 && !isIndependBoard;
+    long now = System.nanoTime();
+    candidateGlow.showPosition(node, now);
+    candidateGlow.paint(
+        g,
+        bestMoves,
+        config.limitMaxSuggestion,
+        x + scaledMarginWidth,
+        y + scaledMarginHeight,
+        squareWidth,
+        squareHeight,
+        animate,
+        now);
+    if (animate) candidateGlow.requestFrame(frame::repaintSuggestionHoverPreview);
+  }
+
   private void renderImages(Graphics2D g) {
     g.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_OFF);
     boolean showHeatmap = Lizzie.frame.shouldShowHeatmapFor(Lizzie.frame.getDisplayNode());
@@ -2745,6 +2779,7 @@ public class BoardRenderer {
       fields.sort(
           (left, right) -> Integer.compare(suggestionInfoRow(left), suggestionInfoRow(right)));
     }
+    fields = CandidateLabels.fitToSquare(fields, squareWidth);
 
     if (fields.size() == 3) {
       for (int row = 0; row < fields.size(); row++) {

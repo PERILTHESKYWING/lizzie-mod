@@ -110,6 +110,7 @@ public class Config {
   public boolean showStoneHighlight = true;
   public boolean showBoardLightGradient = true;
   public boolean showHoverGlow = true;
+  public boolean showPolicyGlow = true;
   // public double matchAiTemperature = 1;
   public boolean showMoveListGraph = true;
   public boolean whiteSuggestionWhite = false;
@@ -1763,6 +1764,7 @@ public class Config {
     showStoneHighlight = uiConfig.optBoolean("show-stone-highlight", true);
     showBoardLightGradient = uiConfig.optBoolean("show-board-light-gradient", true);
     showHoverGlow = uiConfig.optBoolean("show-hover-glow", true);
+    showPolicyGlow = uiConfig.optBoolean("show-policy-glow", true);
     boardStyle = normalizeBoardStyle(uiConfig.optString("board-style", BOARD_STYLE_JAPANESE));
     uiConfig.put("board-style", boardStyle);
 
