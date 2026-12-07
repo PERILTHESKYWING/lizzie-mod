@@ -61,6 +61,16 @@ final class CoachHistoryView extends JComponent {
     return index >= 0 && index < rows ? history.recent().get(index) : null;
   }
 
+  /** The height that still shows the tallies and one row, or nothing when there is no record. */
+  int minimumHeight() {
+    CoachPanelState.History history = state.get().history();
+    if (history == null) {
+      return 0;
+    }
+    int rows = history.recent().isEmpty() ? 0 : ROW_HEIGHT;
+    return TALLY_HEIGHT + GAP + HEADING_HEIGHT + rows;
+  }
+
   /** How many of the latest moves fit in {@code height}. */
   static int rowsThatFit(int height, int available) {
     int rows = (height - TALLY_HEIGHT - GAP - HEADING_HEIGHT) / ROW_HEIGHT;
