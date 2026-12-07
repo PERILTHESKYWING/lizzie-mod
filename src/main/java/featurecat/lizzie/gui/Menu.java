@@ -188,7 +188,6 @@ public class Menu extends JMenuBar {
   JToolBar toolPanel;
   private SuggestionLimitField suggestionLimit;
 
-  // private int doubleMenuOriWidth;
   private JFontButton doubleMenuNewGame;
   private JFontButton doubleMenuPauseGame;
   private JFontButton doubleMenuResign;
@@ -251,7 +250,6 @@ public class Menu extends JMenuBar {
     Font baseMenuFont = new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize);
     final JFontMenu fileMenu = new JFontMenu(resourceBundle.getString("Menu.fileMenu")); // ("文件");
     fileMenu.setFont(baseMenuFont);
-    // fileMenu.setFont(headFont);
     this.add(fileMenu);
 
     final JFontMenuItem newBoard = new JFontMenuItem(resourceBundle.getString("Menu.newBoard"));
@@ -334,7 +332,6 @@ public class Menu extends JMenuBar {
 
     final JFontMenuItem saveCommentRaw =
         new JFontMenuItem(resourceBundle.getString("Menu.saveCommentRaw")); // ();
-    // saveCommentRaw.setText("保存纯净棋谱(带评论)");
     saveCommentRaw.addActionListener(
         new ActionListener() {
           @Override
@@ -346,7 +343,6 @@ public class Menu extends JMenuBar {
 
     final JFontMenuItem saveBranchRaw =
         new JFontMenuItem(resourceBundle.getString("Menu.saveBranchRaw")); // ();
-    // saveBranchRaw.setText("保存纯净分支(Crtl+Alt+S)");
     saveBranchRaw.addActionListener(
         new ActionListener() {
           @Override

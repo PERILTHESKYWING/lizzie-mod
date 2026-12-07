@@ -276,9 +276,10 @@ public class BoardRenderer {
       drawSetupStones(g);
       return;
     }
-    featurecat.lizzie.rules.BoardHistoryNode displayNode = Lizzie.frame.getDisplayNode();
-    boolean showHeatmap = Lizzie.frame.shouldShowHeatmapFor(displayNode);
-    boolean showPolicy = Lizzie.frame.shouldShowPolicyFor(displayNode);
+    LizzieFrame frame = Lizzie.frame;
+    featurecat.lizzie.rules.BoardHistoryNode displayNode = frame.getDisplayNode();
+    boolean showHeatmap = frame.shouldShowHeatmapFor(displayNode);
+    boolean showPolicy = frame.shouldShowPolicyFor(displayNode);
     nextCoords = new ArrayList<int[]>();
     if (Board.boardWidth <= 3) {
       int oriStoneRadius = stoneRadius;
@@ -326,7 +327,7 @@ public class BoardRenderer {
 
       drawStones(displayNode.getData(), displayNode.getData().stones);
       drawEstimate();
-      paintCandidateGlow(g, displayNode, showHeatmap || showPolicy);
+      paintCandidateGlow(g, frame, displayNode, showHeatmap || showPolicy);
       renderImages(g);
 
       int effectiveMoveRankLimit = Lizzie.frame.effectiveMoveRankMarkLimit(displayNode);
@@ -789,9 +790,7 @@ public class BoardRenderer {
     }
     emptyName = false;
 
-    // int lengthWr = g0.getFontMetrics().stringWidth(wr);
     g0.setColor(Color.BLACK);
-    //  String regex = "[\u4e00-\u9fa5]";
     drawStringBold(
         g0,
         x + boardWidth / 2,
@@ -943,7 +942,6 @@ public class BoardRenderer {
           new BasicStroke(Math.max(boardWidth > 560 ? 2f : 1f, availableWidth / 481f));
       BasicStroke normalStroke = new BasicStroke(Math.max(1f, availableWidth / 750f));
       for (int i = 0; i < Board.boardHeight; i++) {
-        // g.setStroke(new BasicStroke(stoneRadius / 15f));
         if (i == 0 || i == Board.boardHeight - 1) {
           g.setStroke(borderStroke);
           g.drawLine(
@@ -961,7 +959,6 @@ public class BoardRenderer {
         }
       }
       for (int i = 0; i < Board.boardWidth; i++) {
-        // g.setStroke(new BasicStroke(stoneRadius / 15f));
         if (i == 0 || i == Board.boardWidth - 1) {
           g.setStroke(borderStroke);
           g.drawLine(
@@ -1218,7 +1215,6 @@ public class BoardRenderer {
           }
         int stoneX = scaledMarginWidth + squareWidth * x;
         int stoneY = scaledMarginHeight + squareHeight * y;
-        // g.setColor(Color.BLACK);
 
         int alpha =
             showBigSize ? (int) (estimateList.get(i) * 105) : (int) (estimateList.get(i) * 255);
@@ -1352,7 +1348,6 @@ public class BoardRenderer {
     int stoneY = this.y + scaledMarginHeight + squareHeight * y;
     g.setColor(Color.magenta);
     drawCircle(g, stoneX, stoneY, stoneRadius * 7 / 6, 11.5f);
-    //   g.dispose();
   }
 
   /** Draw the stones. We cache the image for a performance boost. */
@@ -1392,9 +1387,7 @@ public class BoardRenderer {
       cachedDisplayedBranchLength = displayedBranchLength;
       g.dispose();
       gShadow.dispose();
-      // lastInScoreMode = false;
     }
-    //   if (Lizzie.board.inScoreMode()) lastInScoreMode = true;
   }
 
   private void drawSetupStones(Graphics2D g) {
@@ -1835,9 +1828,9 @@ public class BoardRenderer {
   private CandidateGlow candidateGlow;
 
   /** The policy glow under the candidates, painted before the stones so that they cover it. */
-  private void paintCandidateGlow(Graphics2D g, BoardHistoryNode node, boolean numbersOnBoard) {
+  private void paintCandidateGlow(
+      Graphics2D g, LizzieFrame frame, BoardHistoryNode node, boolean numbersOnBoard) {
     if (candidateGlow == null) candidateGlow = new CandidateGlow();
-    LizzieFrame frame = Lizzie.frame;
     Config config = Lizzie.config;
     if (numbersOnBoard
         || !config.showPolicyGlow
@@ -1932,8 +1925,6 @@ public class BoardRenderer {
         int stoneX = x + scaledMarginWidth + squareWidth * lastMove[0];
         int stoneY = y + scaledMarginHeight + squareHeight * lastMove[1];
 
-        // Set color to the opposite color of whatever is on the board
-        // boolean isWhite = board.getStones()[Board.getIndex(lastMove[0], lastMove[1])].isWhite();
         if (shouldShowPreviousBestMoves()) {
           g.setColor(Color.red);
           drawPolygonSmall(g, stoneX, stoneY, stoneRadius);
@@ -1941,8 +1932,6 @@ public class BoardRenderer {
           switch (Lizzie.config.stoneIndicatorType) {
             case 0:
               g.setColor(Color.red);
-              // g.setColor(Lizzie.frame.getDisplayNode().getData().blackToPlay ? Color.BLUE :
-              // Color.RED);
               drawPolygon(g, stoneX, stoneY, stoneRadius);
               break;
             case 1:
@@ -2231,16 +2220,13 @@ public class BoardRenderer {
                 + showPolicy);
       }
     }
-    //  g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_SPEED);
     int minAlpha = 32;
-    // float winrateHueFactor = 0.9f;
     float alphaFactor = 5.0f;
     float redHue = Color.RGBtoHSB(2, 0, 0, null)[0];
     float greenHue = Color.RGBtoHSB(0, 255, 0, null)[0];
     float cyanHue = Lizzie.config.bestMoveColor;
     if (showHeatmap) {
       int maxPolicy = 0;
-      //    int minPolicy = 0;
       Leelaz leelaz =
           this.boardIndex == 1 && Lizzie.leelaz2 != null ? Lizzie.leelaz2 : Lizzie.leelaz;
       ArrayList<Integer> heatcount = leelaz.heatcount;
@@ -2257,10 +2243,6 @@ public class BoardRenderer {
           int suggestionX = x + scaledMarginWidth + squareWidth * x1;
           int suggestionY = y + scaledMarginHeight + squareHeight * y1;
           double percent = ((double) heatcount.get(i)) / maxPolicy;
-
-          // g.setColor(Color.BLACK);
-          // g.fillRect(stoneX - stoneRadius / 2, stoneY - stoneRadius / 2, stoneRadius,
-          // stoneRadius);
 
           float hue;
           if (heatcount.get(i) == maxPolicy) {
@@ -2534,15 +2516,12 @@ public class BoardRenderer {
               && !selectedTrackingPoints.contains(move.coordinate)) continue;
 
           float hue;
-          // boolean hue2;
           if (isBestMove) {
             hue = cyanHue;
-            //    hue2 = true;
           } else {
             fraction = percentPlayouts;
             fraction =
                 Math.pow(fraction, (double) 1 / Lizzie.config.suggestionColorRatio); // 提升好选点温度
-            //   hue2 = fraction > 0.375 ? true : false;
             hue = redHue + (greenHue - redHue) * (float) fraction;
           }
 
@@ -2664,11 +2643,9 @@ public class BoardRenderer {
                   Lizzie.frame.getDisplayNode().getData().blackToPlay);
             }
             if (isMouseOver && isShowingBranch) {
-              // Color oriColor = g.getColor();
               g.setColor(Color.RED);
               drawCircle(g, suggestionX, suggestionY, stoneRadius + 1, 11f);
               if (isShowingBranch && shouldHideMouseOverInfo) continue;
-              // g.setColor(oriColor);
             }
             if (Lizzie.config.whiteSuggestionWhite) {
               {
@@ -3665,12 +3642,6 @@ public class BoardRenderer {
    */
   private int[] calculatePixelMargins(
       int boardWidth, int boardHeight, boolean showCoordinates, boolean isBigMargin) {
-    // boardLength -= boardLength*MARGIN/3; // account for the shadows we will draw
-    // around the edge
-    // of the board
-    // if (boardLength < Board.BOARD_SIZE - 1)
-    // throw new IllegalArgumentException("boardLength may not be less than " +
-    // (Board.BOARD_SIZE - 1) + ", but was " + boardLength);
 
     int scaledMarginWidth;
     int availableWidth;
@@ -3733,10 +3704,6 @@ public class BoardRenderer {
       availableHeight
     };
   }
-
-  //  private void drawShadow(Graphics2D g, int centerX, int centerY, boolean isGhost) {
-  //    drawShadow(g, centerX, centerY, isGhost, 1);
-  //  }
 
   private BufferedImage cachedGhostShadow2 = null;
   private int cachedR2;
@@ -4072,7 +4039,6 @@ public class BoardRenderer {
 
   /** Draws the outline of a circle centered at (centerX, centerY) with radius $radius$ */
   private void drawCircle(Graphics2D g, int centerX, int centerY, int radius) {
-    // g.setStroke(new BasicStroke(radius / 11.5f));
     g.drawOval(centerX - radius, centerY - radius, 2 * radius, 2 * radius);
   }
 
@@ -4304,14 +4270,8 @@ public class BoardRenderer {
    */
   public Optional<int[]> convertScreenToCoordinates(int x, int y) {
     int marginWidth; // the pixel width of the margins
-    //   int boardWidthWithoutMargins; // the pixel width of the game board without margins
     int marginHeight; // the pixel height of the margins
-    //  int boardHeightWithoutMargins; // the pixel height of the game board without margins
 
-    // calculate a good set of boardLength, scaledMargin, and
-    // boardLengthWithoutMargins to use
-    // int[] calculatedPixelMargins = calculatePixelMargins();
-    // setBoardLength(calculatedPixelMargins[0], calculatedPixelMargins[3]);
     marginWidth = this.scaledMarginWidth;
     marginHeight = this.scaledMarginHeight;
     int oriX = x;
@@ -4334,19 +4294,12 @@ public class BoardRenderer {
         return LizzieFrame.boardRenderer2.convertScreenToCoordinates(oriX, oriY);
       else return Optional.empty();
     }
-    // return Board.isValid(x, y) ? Optional.of(new int[] {x, y}) : Optional.empty();
   }
 
   public Optional<int[]> convertScreenToCoordinatesForSelect(int x, int y) {
     int marginWidth; // the pixel width of the margins
-    //  int boardWidthWithoutMargins; // the pixel width of the game board without margins
     int marginHeight; // the pixel height of the margins
-    //   int boardHeightWithoutMargins; // the pixel height of the game board without margins
 
-    // calculate a good set of boardLength, scaledMargin, and
-    // boardLengthWithoutMargins to use
-    // int[] calculatedPixelMargins = calculatePixelMargins();
-    // setBoardLength(calculatedPixelMargins[0], calculatedPixelMargins[3]);
     marginWidth = this.scaledMarginWidth;
     marginHeight = this.scaledMarginHeight;
     if (x > this.x + boardWidth - marginHeight) x = this.x + boardWidth - marginHeight;
@@ -4580,7 +4533,6 @@ public class BoardRenderer {
 
   public void startNormalBoard() {
     setDisplayedBranchLength(SHOW_NORMAL_BOARD);
-    // branchOpt = Optional.empty();
   }
 
   public void clearBranch() {
