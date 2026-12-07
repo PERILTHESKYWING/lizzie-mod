@@ -53,6 +53,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   and do not go back to closing the line between sounds (PR #42) or to a stream of zeros (PR #40):
   neither helped.
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
+  `update/StartupClassCache` (run after it, same thread) dumps the runtime's base CDS archives
+  (jlink runtime ships none, so `-XX:+AutoCreateSharedArchive` needs them; ZGC maps
+  `classes_nocoops.jsa`) and adds AutoCreateSharedArchive with `$APPDIR\lizzie-classes.jsa`.
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
 - Fox live uses Fox's own anonymous share-page protocol (`wss://wss.foxwq.com`). The live-game list
