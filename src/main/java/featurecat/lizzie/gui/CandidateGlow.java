@@ -35,14 +35,19 @@ final class CandidateGlow {
   static final long BLOOM_NANOS = 280_000_000L;
   static final long FAST_STEP_NANOS = 160_000_000L;
 
-  /** One colour for the light, apart from the red-to-green visit colours of the discs. */
-  static final Color LIGHT = new Color(40, 220, 255);
+  /** The light's colour at its core and at its rim: one hue, apart from the discs' colours. */
+  static final Color LIGHT = new Color(150, 240, 255);
+
+  static final Color LIGHT_RIM = new Color(0, 196, 236);
 
   /** Opacity of the brightest light. */
   static final float MAX_ALPHA = 0.9f;
 
+  /** The faintest glow a candidate with a real policy prior gets. */
+  static final float MIN_STRENGTH = 0.09f;
+
   /** Light radius in board squares, from the candidate's centre. */
-  static final double RADIUS_SQUARES = 1.15;
+  static final double RADIUS_SQUARES = 1.32;
 
   /** Frame interval while a light blooms. */
   static final int FRAME_MS = 15;
@@ -57,12 +62,13 @@ final class CandidateGlow {
 
   /**
    * How strongly a move glows, 0 to 1, from its policy prior in percent. Policy has a long tail, so
-   * the scale is logarithmic: 50% or more is full strength, 5% a bit over half, 0.2% or less none.
+   * the scale is logarithmic: 50% or more is full strength, 5% about two thirds, 1% about a third.
+   * Any move above 0.1% keeps a faint {@link #MIN_STRENGTH}, so a weak glow never looks missing.
    */
   static float strength(double policyPercent) {
-    if (!(policyPercent > 0)) return 0f;
-    double s = (Math.log10(policyPercent) + 0.7) / 2.4;
-    return (float) Math.max(0, Math.min(1, s));
+    if (!(policyPercent > 0.1)) return 0f;
+    double s = (Math.log10(policyPercent) + 1) / 2.7;
+    return (float) Math.max(MIN_STRENGTH, Math.min(1, s));
   }
 
   /** Ease-out cubic: quick at first, settling softly. */
@@ -160,22 +166,28 @@ final class CandidateGlow {
 
   /** The light picture for {@code radius}, made again only when the board is resized. */
   BufferedImage sprite(int radius) {
-    if (sprite == null || sprite.getWidth() != radius * 2 + 1) sprite = renderSprite(LIGHT, radius);
+    if (sprite == null || sprite.getWidth() != radius * 2 + 1) {
+      sprite = renderSprite(LIGHT, LIGHT_RIM, radius);
+    }
     return sprite;
   }
 
-  /** A round light: solid where the disc covers it, then a soft falloff to nothing at the edge. */
-  static BufferedImage renderSprite(Color light, int radius) {
+  /**
+   * A round light: solid where the disc covers it, then a soft falloff to nothing at the edge,
+   * shading from a pale core to a saturated rim so it still reads as light on pale wood.
+   */
+  static BufferedImage renderSprite(Color light, Color rim, int radius) {
     int size = radius * 2 + 1;
     BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB_PRE);
     Graphics2D g = image.createGraphics();
     try {
       g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-      float[] stops = {0f, 0.40f, 0.55f, 0.75f, 1f};
-      int[] alphas = {255, 240, 150, 50, 0};
+      float[] stops = {0f, 0.36f, 0.5f, 0.7f, 0.86f, 1f};
+      int[] alphas = {255, 245, 185, 80, 22, 0};
+      float[] rimShare = {0f, 0.2f, 0.6f, 1f, 1f, 1f};
       Color[] colors = new Color[stops.length];
       for (int i = 0; i < stops.length; i++) {
-        colors[i] = new Color(light.getRed(), light.getGreen(), light.getBlue(), alphas[i]);
+        colors[i] = mix(light, rim, rimShare[i], alphas[i]);
       }
       g.setPaint(
           new RadialGradientPaint(
@@ -190,5 +202,13 @@ final class CandidateGlow {
       g.dispose();
     }
     return image;
+  }
+
+  private static Color mix(Color a, Color b, float share, int alpha) {
+    return new Color(
+        Math.round(a.getRed() + (b.getRed() - a.getRed()) * share),
+        Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * share),
+        Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * share),
+        alpha);
   }
 }

@@ -14,7 +14,10 @@ import java.awt.Stroke;
 /** The look of the winrate graph's curves, area fill, value labels and current-move markers. */
 final class WinrateGraphStyle {
   /** Backdrop behind a value label, so the number reads clearly over curves and grid lines. */
-  static final Color LABEL_BACKDROP = new Color(18, 20, 24, 168);
+  static final Color LABEL_BACKDROP = new Color(14, 15, 18, 205);
+
+  /** Hairline around a value label's backdrop, so its edge shows over dark curves too. */
+  static final Color LABEL_EDGE = new Color(255, 255, 255, 42);
 
   private WinrateGraphStyle() {}
 
@@ -49,19 +52,21 @@ final class WinrateGraphStyle {
     Color textColor = g.getColor();
     Object antialiasing = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    int top = baselineY - metrics.getAscent() - padY;
     g.setColor(LABEL_BACKDROP);
-    g.fillRoundRect(
-        x - padX, baselineY - metrics.getAscent() - padY, width, height, height / 2, height / 2);
+    g.fillRoundRect(x - padX, top, width, height, height / 2, height / 2);
+    g.setColor(LABEL_EDGE);
+    g.drawRoundRect(x - padX, top, width - 1, height - 1, height / 2, height / 2);
     g.setColor(textColor);
     g.drawString(text, x, baselineY);
     if (antialiasing != null) g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, antialiasing);
   }
 
-  /** A soft light around a marker, in the marker's colour. */
+  /** A soft light around a marker, in the marker's colour, kept small so labels stay clear. */
   static void markerGlow(Graphics2D g, int centerX, int centerY, int radius, Color color) {
-    int glow = radius * 3;
+    int glow = (int) Math.round(radius * 2.3);
     Paint previous = g.getPaint();
-    Color inner = new Color(color.getRed(), color.getGreen(), color.getBlue(), 110);
+    Color inner = new Color(color.getRed(), color.getGreen(), color.getBlue(), 92);
     Color clear = new Color(color.getRed(), color.getGreen(), color.getBlue(), 0);
     g.setPaint(
         new RadialGradientPaint(

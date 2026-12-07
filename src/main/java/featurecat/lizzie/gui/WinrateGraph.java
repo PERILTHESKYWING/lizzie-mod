@@ -1684,7 +1684,7 @@ public class WinrateGraph {
     List<GraphPoint> renderedAnchors = buildGraphAnchorPoints(graphBaseNode);
     drawGraphAnchors(g, renderedAnchors);
     if (Lizzie.config.showMistakeDots && Lizzie.config.showWinrateLine && !engineOrPkBoard)
-      WinrateMistakeDots.paint(g, renderedAnchors, Lizzie.config);
+      WinrateMistakeDots.paint(g, renderedAnchors, Lizzie.config, graphBaseNode, graphTextBoxes);
     drawMainCurrentMarkers(
         g, renderedAnchors, graphBaseNode, currentScoreMarkerMoveIndex, currentScoreMarkerMean);
     QuickOverviewLayout quickOverviewLayout =
