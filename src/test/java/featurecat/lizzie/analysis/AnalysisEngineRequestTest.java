@@ -3370,6 +3370,41 @@ class AnalysisEngineRequestTest {
   }
 
   @Test
+  void startRequestMissingMainlineSendsTheMoveShownAndTheRestOfTheGameFirst() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      history.add(
+          moveNode(stones(placement(0, 0, Stone.BLACK)), new int[] {0, 0}, Stone.BLACK, false, 1));
+      history.add(
+          moveNode(
+              stones(placement(0, 0, Stone.BLACK), placement(1, 0, Stone.WHITE)),
+              new int[] {1, 0},
+              Stone.WHITE,
+              true,
+              2));
+      history.add(
+          moveNode(
+              stones(
+                  placement(0, 0, Stone.BLACK),
+                  placement(1, 0, Stone.WHITE),
+                  placement(2, 0, Stone.BLACK)),
+              new int[] {2, 0},
+              Stone.BLACK,
+              false,
+              3));
+      history.previous();
+      boardWithHistory(history);
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+
+      assertEquals(3, engine.startRequestMissingMainline(false));
+
+      assertEquals(List.of(2), engine.requestAt(0).getJSONArray("analyzeTurns").toList());
+      assertEquals(List.of(3), engine.requestAt(1).getJSONArray("analyzeTurns").toList());
+      assertEquals(List.of(1), engine.requestAt(2).getJSONArray("analyzeTurns").toList());
+    }
+  }
+
+  @Test
   void missingMainlineCompletionOnPreloadedWorkerPreservesRoot() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       BoardHistoryNode move = singleUnanalyzedMoveNode();
