@@ -3,12 +3,16 @@ package featurecat.lizzie.analysis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -94,6 +98,27 @@ class AnalysisDiskCacheTest {
     assertTrue(reopened.getAll(List.of(key(399))).containsKey(key(399)), "newest kept");
     assertFalse(reopened.getAll(List.of(key(0))).containsKey(key(0)), "oldest dropped");
     assertEquals(reopened.size(), cache.size());
+  }
+
+  @Test
+  void thereIsNoNamespaceUntilTheEngineHasStartedAndReportedItsRules() throws Exception {
+    Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+    unsafeField.setAccessible(true);
+    Leelaz engine =
+        (Leelaz) ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(Leelaz.class);
+    engine.engineCommand = "katago gtp -model kata1-b18c384nbt.bin.gz";
+    engine.recentRulesLine = "";
+    BoardHistoryList history = new BoardHistoryList(BoardData.empty(19, 19));
+    assertNull(AnalysisDiskCache.namespaceFor(history, null), "no engine");
+    assertNull(AnalysisDiskCache.namespaceFor(history, engine), "still starting");
+    engine.isLoaded = true;
+    engine.isKatago = true;
+    assertNull(AnalysisDiskCache.namespaceFor(history, engine), "KataGo rules not reported yet");
+    engine.recentRulesLine = "= {\"ko\":\"SIMPLE\"}";
+    assertNotNull(AnalysisDiskCache.namespaceFor(history, engine));
+    engine.isKatago = false;
+    engine.recentRulesLine = "";
+    assertNotNull(AnalysisDiskCache.namespaceFor(history, engine), "other engines report none");
   }
 
   @Test

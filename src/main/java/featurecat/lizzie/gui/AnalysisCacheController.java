@@ -32,15 +32,37 @@ import org.slf4j.LoggerFactory;
 final class AnalysisCacheController {
   private static final Logger LOG = LoggerFactory.getLogger(LogCategories.ENGINE);
   static final long FILL_WAIT_MILLIS = 500;
+  static final int RETRY_MILLIS = 250;
+  static final int MAX_RETRIES = 240;
+
+  /** Runs a task on the event thread after a delay. */
+  interface Retry {
+    void after(int millis, Runnable task);
+  }
 
   private final AnalysisDiskCache cache;
   private final Function<BoardHistoryList, String> namespaceOf;
+  private final Retry retry;
+  private final Runnable onLateFill;
   private final ExecutorService worker;
   private BoardHistoryList tracked;
+  private int retriesLeft;
+  private boolean retryScheduled;
 
-  AnalysisCacheController(AnalysisDiskCache cache, Function<BoardHistoryList, String> namespaceOf) {
+  /**
+   * {@code namespaceOf} returns null while the engine is not ready (still starting, rules not
+   * reported yet); a game opened then is filled by {@code retry} as soon as it is, and {@code
+   * onLateFill} runs after such a late fill.
+   */
+  AnalysisCacheController(
+      AnalysisDiskCache cache,
+      Function<BoardHistoryList, String> namespaceOf,
+      Retry retry,
+      Runnable onLateFill) {
     this.cache = cache;
     this.namespaceOf = namespaceOf;
+    this.retry = retry;
+    this.onLateFill = onLateFill;
     this.worker =
         Executors.newSingleThreadExecutor(
             r -> {
@@ -57,10 +79,35 @@ final class AnalysisCacheController {
    * this one's positions that have none. Returns how many positions were filled.
    */
   int gameOpened(BoardHistoryList history) {
-    if (history == null || history == tracked) return 0;
-    save(tracked);
-    tracked = history;
-    return fill(history);
+    if (history == null) return 0;
+    if (history != tracked) {
+      save(tracked);
+      tracked = history;
+      retriesLeft = MAX_RETRIES;
+    }
+    return fillWhenReady();
+  }
+
+  private int fillWhenReady() {
+    if (retriesLeft <= 0 || worker.isShutdown()) return 0;
+    BoardHistoryList history = tracked;
+    String namespace = namespaceOf.apply(history);
+    if (namespace != null) {
+      retriesLeft = 0;
+      return fill(history, namespace);
+    }
+    if (!retryScheduled) {
+      retryScheduled = true;
+      retry.after(
+          RETRY_MILLIS,
+          () -> {
+            retryScheduled = false;
+            if (tracked != history) return;
+            retriesLeft--;
+            if (fillWhenReady() > 0) onLateFill.run();
+          });
+    }
+    return 0;
   }
 
   /** Stores the analysis of the game shown now. */
@@ -100,10 +147,8 @@ final class AnalysisCacheController {
         });
   }
 
-  private int fill(BoardHistoryList history) {
-    if (worker.isShutdown()) return 0;
-    String namespace = namespaceOf.apply(history);
-    if (namespace == null) return 0;
+  private int fill(BoardHistoryList history, String namespace) {
+    long started = System.nanoTime();
     Map<AnalysisDiskCache.Key, List<BoardHistoryNode>> missing = new LinkedHashMap<>();
     for (BoardHistoryNode node : nodes(history.getStart())) {
       BoardData data = node.getData();
@@ -131,8 +176,19 @@ final class AnalysisCacheController {
         if (data.hasDisplayablePrimaryAnalysis()) filled++;
       }
     }
-    if (filled > 0) LOG.info("analysis cache filled {} positions", filled);
+    if (filled > 0)
+      LOG.info(
+          "analysis cache filled {} positions in {} ms",
+          filled,
+          (System.nanoTime() - started) / 1_000_000);
     return filled;
+  }
+
+  /** The production {@link Retry}: a one-shot Swing timer. */
+  static void retryOnEventThread(int millis, Runnable task) {
+    javax.swing.Timer timer = new javax.swing.Timer(millis, e -> task.run());
+    timer.setRepeats(false);
+    timer.start();
   }
 
   /** Every node of the game, main line and variations. */

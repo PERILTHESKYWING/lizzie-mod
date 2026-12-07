@@ -80,10 +80,20 @@ public final class AnalysisDiskCache {
    * or null when no engine is loaded to name them by.
    */
   public static String namespaceFor(BoardHistoryList history, Leelaz engine) {
+    if (!rulesKnown(engine)) return null;
     String network = network(engine);
     if (history == null || history.getGameInfo() == null || network == null) return null;
     return namespace(
         history.getGameInfo().getKomi(), AnalysisEngine.currentAnalysisRulesSignature(), network);
+  }
+
+  /**
+   * Whether the engine has started and, for KataGo, reported its rules: until then the namespace
+   * would differ from the one its results are stored under.
+   */
+  static boolean rulesKnown(Leelaz engine) {
+    if (engine == null || !engine.isLoaded()) return false;
+    return !engine.isKatago || !engine.recentRulesLine.isEmpty();
   }
 
   /** The network file named by the engine's command, or the command when it names none. */

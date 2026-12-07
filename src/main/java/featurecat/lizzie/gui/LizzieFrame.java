@@ -8436,11 +8436,6 @@ public class LizzieFrame extends JFrame {
     int commandsY =
         top + min((mainPanel.getHeight() - top) / 2 - boxHeight / 2, mainPanel.getHeight() - top);
 
-    //    BufferedImage result = new BufferedImage(boxWidth, boxHeight, TYPE_INT_ARGB);
-    //    filter10.filter(
-    //        cachedBackground.getSubimage(commandsX, commandsY, boxWidth, boxHeight), result);
-    //    g.drawImage(result, commandsX, commandsY, null);
-
     g.setColor(
         Lizzie.config.useMorandiColors ? MorandiPalette.CONTROLS_OVERLAY : new Color(0, 0, 0, 130));
     g.fillRect(commandsX, commandsY, boxWidth, boxHeight);
@@ -17702,7 +17697,9 @@ public class LizzieFrame extends JFrame {
     analysisCache =
         new AnalysisCacheController(
             new AnalysisDiskCache(file, AnalysisDiskCache.DEFAULT_MAX_BYTES),
-            history -> AnalysisDiskCache.namespaceFor(history, Lizzie.leelaz));
+            history -> AnalysisDiskCache.namespaceFor(history, Lizzie.leelaz),
+            AnalysisCacheController::retryOnEventThread,
+            this::refreshCompletedSilentAnalysisProgress);
   }
 
   public void saveAnalysisCache() {
