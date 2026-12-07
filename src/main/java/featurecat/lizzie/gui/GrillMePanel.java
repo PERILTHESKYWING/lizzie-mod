@@ -1214,7 +1214,12 @@ public final class GrillMePanel extends JPanel {
   }
 
   private static String count(int count) {
-    return format("GrillMe.count", "{0,choice,0#No blunders|1#1 blunder|1<{0} blunders}", count);
+    if (count == 0) {
+      return text("GrillMe.count.none", "No blunders");
+    }
+    return count == 1
+        ? text("GrillMe.count.one", "1 blunder")
+        : format("GrillMe.count", "{0} blunders", count);
   }
 
   private String verdictTitle(GrillGrade grade) {
