@@ -19,7 +19,7 @@ class VisualEffectsMenuItemsTest {
   void eachSwitchTogglesSavesAndRefreshes() throws Exception {
     Config config = allocate(Config.class);
     config.uiConfig = new JSONObject();
-    config.showPolicyGlow = true;
+    config.showCandidateGlow = true;
     config.showMistakeDots = true;
     config.smoothAnimations = true;
     JMenu suggestions = new JMenu();
@@ -34,17 +34,17 @@ class VisualEffectsMenuItemsTest {
     JCheckBoxMenuItem glow = (JCheckBoxMenuItem) suggestions.getItem(0);
     JCheckBoxMenuItem dots = (JCheckBoxMenuItem) graph.getItem(0);
     JCheckBoxMenuItem motion = (JCheckBoxMenuItem) graph.getItem(1);
-    assertEquals(bundle.getString("Menu.showPolicyGlow"), glow.getText());
+    assertEquals(bundle.getString("Menu.showCandidateGlow"), glow.getText());
     assertTrue(glow.getState() && dots.getState() && motion.getState());
 
     glow.doClick();
     dots.doClick();
     motion.doClick();
 
-    assertFalse(config.showPolicyGlow);
+    assertFalse(config.showCandidateGlow);
     assertFalse(config.showMistakeDots);
     assertFalse(config.smoothAnimations);
-    assertFalse(config.uiConfig.getBoolean("show-policy-glow"));
+    assertFalse(config.uiConfig.getBoolean("show-candidate-glow"));
     assertFalse(config.uiConfig.getBoolean("show-mistake-dots"));
     assertFalse(config.uiConfig.getBoolean("smooth-animations"));
     assertFalse(glow.getState());

@@ -327,7 +327,7 @@ public class BoardRenderer {
 
       drawStones(displayNode.getData(), displayNode.getData().stones);
       drawEstimate();
-      paintCandidateGlow(g, frame, displayNode, showHeatmap || showPolicy);
+      prepareCandidateGlow(frame, displayNode, showHeatmap || showPolicy);
       renderImages(g);
 
       int effectiveMoveRankLimit = Lizzie.frame.effectiveMoveRankMarkLimit(displayNode);
@@ -1598,11 +1598,6 @@ public class BoardRenderer {
     }
     float percentPlayouts = (float) suggestedMove.get().allocationRatio(maxPlayouts);
 
-    //        (Lizzie.config.leelaversion >= 17 && Lizzie.config.showlcbcolor &&
-    // !Lizzie.leelaz.noLcb)
-    //            ? (float) max(suggestedMove.get().playouts, suggestedMove.get().equalplayouts)
-    //                / maxPlayouts
-    //            :
     boolean needShow = false;
     if (Lizzie.frame.priorityMoveCoords.size() > 0) {
       for (String coords : Lizzie.frame.priorityMoveCoords) {
@@ -1824,40 +1819,28 @@ public class BoardRenderer {
     g.drawImage(branchStonesImage, x, y, null);
   }
 
-  /** Render the shadows and stones in correct background-foreground order */
   private CandidateGlow candidateGlow;
 
-  /** The policy glow under the candidates, painted before the stones so that they cover it. */
-  private void paintCandidateGlow(
-      Graphics2D g, LizzieFrame frame, BoardHistoryNode node, boolean numbersOnBoard) {
+  /** Starts a frame of the glow on the candidates' discs, or hides it ({@link CandidateGlow}). */
+  private void prepareCandidateGlow(
+      LizzieFrame frame, BoardHistoryNode node, boolean numbersOnBoard) {
     if (candidateGlow == null) candidateGlow = new CandidateGlow();
     Config config = Lizzie.config;
     if (numbersOnBoard
-        || !config.showPolicyGlow
+        || !config.showCandidateGlow
         || branchOpt.isPresent()
         || isShowingRawBoard()
-        || frame.isInScoreMode
-        || !frame.shouldShowBestMovesFor(node)
-        || !frame.shouldShowCandidatesFor(node)) {
+        || frame.isInScoreMode) {
       candidateGlow.reset();
       return;
     }
     boolean animate = config.smoothAnimations && boardIndex == 0 && !isIndependBoard;
-    long now = System.nanoTime();
-    candidateGlow.showPosition(node, now);
-    candidateGlow.paint(
-        g,
-        bestMoves,
-        config.limitMaxSuggestion,
-        x + scaledMarginWidth,
-        y + scaledMarginHeight,
-        squareWidth,
-        squareHeight,
-        animate,
-        now);
-    if (animate) candidateGlow.requestFrame(frame::repaintSuggestionHoverPreview);
+    candidateGlow.layout(node.getData().stones, squareWidth, squareHeight, stoneRadius);
+    if (candidateGlow.begin(node, animate, System.nanoTime()))
+      candidateGlow.requestFrame(frame::repaintSuggestionHoverPreview);
   }
 
+  /** Render the shadows and stones in correct background-foreground order */
   private void renderImages(Graphics2D g) {
     g.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_OFF);
     boolean showHeatmap = Lizzie.frame.shouldShowHeatmapFor(Lizzie.frame.getDisplayNode());
@@ -2593,9 +2576,18 @@ public class BoardRenderer {
                   }
                 }
                 boolean isOnNext = isOnNext(coords);
+                g.setColor(color);
+                fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
+                if (candidateGlow != null)
+                  candidateGlow.paintDisc(
+                      g,
+                      move.coordinate,
+                      suggestionX,
+                      suggestionY,
+                      stoneRadius + 1,
+                      hue,
+                      CandidateGlow.strength(isBestMove, percentPlayouts));
                 if (isBestMove) {
-                  g.setColor(color);
-                  fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
                   if (Lizzie.config.showBlueRing) {
                     g.setColor(new Color(0, 0, 255, isOnNext ? 170 : 255));
                     drawCircle(g, suggestionX, suggestionY, stoneRadius + 2, 15f);
@@ -2605,8 +2597,6 @@ public class BoardRenderer {
                     drawCircle(g, suggestionX, suggestionY, stoneRadius + 1, 26.5f);
                   }
                 } else {
-                  g.setColor(color);
-                  fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
                   if (!isOnNext) {
                     float alphaCircle = 48 + 48 * alphaRatio;
                     g.setColor(new Color(0, 0, 0, (int) alphaCircle));

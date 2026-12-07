@@ -6,18 +6,20 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import featurecat.lizzie.analysis.MoveData;
 import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.Stone;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.util.List;
+import java.util.Arrays;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class CandidateGlowTest {
-  private static final int SQUARE = 20;
-  private static final int ORIGIN = 30;
+  private static final int SQUARE = 40;
+  private static final int RADIUS = SQUARE / 2;
+  private static final float CYAN = 0.5f;
 
   private int savedWidth;
   private int savedHeight;
@@ -37,19 +39,18 @@ class CandidateGlowTest {
   }
 
   @Test
-  void strengthFollowsPolicyOnALogScaleWithAFaintFloor() {
-    assertEquals(0f, CandidateGlow.strength(0));
-    assertEquals(0f, CandidateGlow.strength(0.1));
-    assertEquals(0f, CandidateGlow.strength(Double.NaN));
-    assertEquals(CandidateGlow.MIN_STRENGTH, CandidateGlow.strength(0.12), 1e-6);
-    assertEquals(0.37, CandidateGlow.strength(1), 0.01);
-    assertEquals(0.63, CandidateGlow.strength(5), 0.01);
-    assertEquals(1f, CandidateGlow.strength(50), 0.01);
-    assertEquals(1f, CandidateGlow.strength(100));
+  void theBestMoveGlowsBrightestAndOthersByTheirShareOfTheSearch() {
+    assertEquals(1f, CandidateGlow.strength(true, 0));
+    assertEquals(CandidateGlow.RUNNER_UP_STRENGTH, CandidateGlow.strength(false, 1), 1e-6);
+    assertEquals(CandidateGlow.MIN_STRENGTH, CandidateGlow.strength(false, 0), 1e-6);
+    assertEquals(CandidateGlow.MIN_STRENGTH, CandidateGlow.strength(false, Double.NaN), 1e-6);
+    float half = CandidateGlow.strength(false, 0.5);
+    assertTrue(half < (CandidateGlow.MIN_STRENGTH + CandidateGlow.RUNNER_UP_STRENGTH) / 2);
     float previous = 0;
-    for (double policy = 0.12; policy <= 100; policy *= 1.5) {
-      float strength = CandidateGlow.strength(policy);
-      assertTrue(strength >= previous, "never dimmer for a higher policy: " + policy);
+    for (double share = 0; share <= 1; share += 0.05) {
+      float strength = CandidateGlow.strength(false, share);
+      assertTrue(strength >= previous, "never dimmer for more visits: " + share);
+      assertTrue(strength < 1f, "only the best move glows fully");
       previous = strength;
     }
   }
@@ -66,123 +67,152 @@ class CandidateGlowTest {
   }
 
   @Test
-  void onlyCandidatesWithADiscGlow() {
-    assertFalse(CandidateGlow.hasDisc(move("D4", 0, 40, 0), 0), "not searched");
-    assertTrue(CandidateGlow.hasDisc(move("D4", 10, 40, 0), 0), "no limit");
-    assertTrue(CandidateGlow.hasDisc(move("D4", 10, 40, 2), 3), "inside the limit");
-    assertFalse(CandidateGlow.hasDisc(move("D4", 10, 40, 3), 3), "past the limit");
-    MoveData unlimited = move("D4", 10, 40, 3);
-    unlimited.lastTimeUnlimited = true;
-    assertTrue(CandidateGlow.hasDisc(unlimited, 3));
+  void theGlowStaysOnTheCandidatesOwnPointInItsColour() {
+    CandidateGlow glow = new CandidateGlow();
+    glow.begin("position", false, 0);
+    BufferedImage image = canvas();
+    paint(glow, image, "K10", CYAN, 1f);
+
+    int centre = centre("K10");
+    assertEquals(0, alpha(image, centre, centre), "the middle, under the numbers, stays clear");
+    int rim = rimAlpha(image, centre);
+    assertTrue(rim > 200, "a bright rim at the disc's edge: " + rim);
+    Color rimColour = new Color(image.getRGB(centre + RADIUS, centre), true);
+    float[] hsb =
+        Color.RGBtoHSB(rimColour.getRed(), rimColour.getGreen(), rimColour.getBlue(), null);
+    assertEquals(CYAN, hsb[0], 0.03, "in the disc's own hue");
+    int halo = RADIUS + CandidateGlow.halo(RADIUS);
+    assertEquals(0, alpha(image, centre + halo + 1, centre), "nothing past the thin halo");
+    assertTrue(halo < SQUARE * 0.7, "the halo ends well before the next point's middle");
   }
 
   @Test
-  void paintsLightOnlyUnderSearchedCandidates() {
+  void theHaloNeverLandsOnANeighbouringStone() {
     CandidateGlow glow = new CandidateGlow();
+    Stone[] stones = new Stone[19 * 19];
+    Arrays.fill(stones, Stone.EMPTY);
+    int[] right = Board.asCoordinates("L10").get();
+    stones[Board.getIndex(right[0], right[1])] = Stone.WHITE;
+    glow.layout(stones, SQUARE, SQUARE, RADIUS - 1);
+    glow.begin("position", false, 0);
     BufferedImage image = canvas();
-    glow.showPosition("position", 0);
-    paint(glow, image, List.of(move("D4", 50, 60, 0), move("Q16", 0, 30, 1)), true, 0);
+    paint(glow, image, "K10", CYAN, 1f);
 
-    assertTrue(alphaAt(image, "D4") > 200, "a strong policy glows brightly at once");
-    assertEquals(0, alphaAt(image, "Q16"), "an unsearched move has no disc and no light");
-    assertFalse(glow.isBlooming(), "the first position shows without an animation");
+    int centre = centre("K10");
+    int justOutside = RADIUS + 2;
+    assertEquals(0, alpha(image, centre + justOutside, centre), "no light on the white stone");
+    assertTrue(alpha(image, centre - justOutside, centre) > 0, "the halo shows over empty wood");
   }
 
   @Test
   void aNewPositionBloomsUnlessTheUserStepsQuickly() {
     CandidateGlow glow = new CandidateGlow();
-    List<MoveData> moves = List.of(move("D4", 50, 60, 0));
-    glow.showPosition("first", 0);
-    paint(glow, canvas(), moves, true, 0);
+    assertFalse(glow.begin("first", true, 0), "the first position shows at once");
+    paint(glow, canvas(), "K10", CYAN, 1f);
 
     long later = 1_000_000_000L;
-    glow.showPosition("second", later);
+    assertTrue(glow.begin("second", true, later), "a new position asks for frames");
     BufferedImage start = canvas();
-    paint(glow, start, moves, true, later);
-    assertEquals(0, alphaAt(start, "D4"), "the light starts dark");
+    paint(glow, start, "K10", CYAN, 1f);
+    assertEquals(0, rimAlpha(start, centre("K10")), "the glow starts dark");
     assertTrue(glow.isBlooming());
 
-    BufferedImage middle = canvas();
-    paint(glow, middle, moves, true, later + CandidateGlow.BLOOM_NANOS / 2);
-    int halfway = alphaAt(middle, "D4");
+    long middle = later + CandidateGlow.BLOOM_NANOS / 2;
+    assertTrue(glow.begin("second", true, middle), "still blooming, so another frame is due");
+    BufferedImage half = canvas();
+    paint(glow, half, "K10", CYAN, 1f);
+    int halfway = rimAlpha(half, centre("K10"));
     assertTrue(halfway > 0 && halfway < 230, "half grown: " + halfway);
 
-    BufferedImage done = canvas();
-    paint(glow, done, moves, true, later + CandidateGlow.BLOOM_NANOS);
-    assertTrue(alphaAt(done, "D4") > 200);
-    assertFalse(glow.isBlooming(), "no frames once grown");
+    long done = later + CandidateGlow.BLOOM_NANOS;
+    glow.begin("second", true, done);
+    BufferedImage grown = canvas();
+    paint(glow, grown, "K10", CYAN, 1f);
+    assertTrue(rimAlpha(grown, centre("K10")) > 200);
+    assertFalse(glow.isBlooming());
+    assertFalse(glow.begin("second", true, done + 1), "no frames once grown");
 
-    long quick = later + CandidateGlow.FAST_STEP_NANOS / 2;
-    glow.showPosition("third", quick);
+    long quick = done + CandidateGlow.FAST_STEP_NANOS / 2;
+    glow.begin("third", true, quick);
+    glow.begin("fourth", true, quick + CandidateGlow.FAST_STEP_NANOS / 2);
     BufferedImage stepped = canvas();
-    paint(glow, stepped, moves, true, quick);
-    assertTrue(alphaAt(stepped, "D4") > 200, "quick steps show the light at once");
-    assertFalse(glow.isBlooming());
+    paint(glow, stepped, "K10", CYAN, 1f);
+    assertTrue(rimAlpha(stepped, centre("K10")) > 200, "quick steps show the glow at once");
   }
 
   @Test
-  void withoutAnimationTheLightIsAlwaysFull() {
+  void hiddenGlowsPaintNothingAndComeBackAtFullStrength() {
     CandidateGlow glow = new CandidateGlow();
-    List<MoveData> moves = List.of(move("D4", 50, 60, 0));
-    glow.showPosition("first", 0);
-    glow.showPosition("second", 1_000_000_000L);
-    BufferedImage image = canvas();
-    paint(glow, image, moves, false, 1_000_000_000L);
-    assertTrue(alphaAt(image, "D4") > 200);
-    assertFalse(glow.isBlooming());
-  }
-
-  @Test
-  void resetShowsTheNextPositionAtFullStrength() {
-    CandidateGlow glow = new CandidateGlow();
-    List<MoveData> moves = List.of(move("D4", 50, 60, 0));
-    glow.showPosition("first", 0);
+    glow.begin("first", true, 0);
     glow.reset();
-    glow.showPosition("second", 1_000_000_000L);
-    BufferedImage image = canvas();
-    paint(glow, image, moves, true, 1_000_000_000L);
-    assertTrue(alphaAt(image, "D4") > 200, "lights that were hidden come back without a bloom");
+    BufferedImage hidden = canvas();
+    paint(glow, hidden, "K10", CYAN, 1f);
+    assertEquals(0, rimAlpha(hidden, centre("K10")));
+
+    glow.begin("second", true, 1_000_000_000L);
+    BufferedImage shown = canvas();
+    paint(glow, shown, "K10", CYAN, 1f);
+    assertTrue(rimAlpha(shown, centre("K10")) > 200, "no bloom after being hidden");
   }
 
   @Test
-  void theLightPictureIsMadeOncePerSize() {
+  void aWeakerMoveGlowsLess() {
     CandidateGlow glow = new CandidateGlow();
-    BufferedImage first = glow.sprite(10);
-    assertSame(first, glow.sprite(10));
-    BufferedImage resized = glow.sprite(12);
-    assertNotSame(first, resized);
-    assertEquals(25, resized.getWidth());
-    assertTrue(resized.getRGB(12, 12) >>> 24 >= 250, "solid at the centre");
-    assertEquals(0, resized.getRGB(0, 0) >>> 24, "nothing in the corner");
-    assertTrue(resized.getRGB(12, 1) >>> 24 < 40, "soft towards the edge");
+    glow.begin("position", false, 0);
+    BufferedImage best = canvas();
+    paint(glow, best, "K10", CYAN, 1f);
+    BufferedImage weak = canvas();
+    paint(glow, weak, "K10", CYAN, CandidateGlow.strength(false, 0.1));
+    assertTrue(rimAlpha(weak, centre("K10")) < rimAlpha(best, centre("K10")) / 3);
   }
 
-  private static MoveData move(String coordinate, int playouts, double policy, int order) {
-    MoveData move = new MoveData();
-    move.coordinate = coordinate;
-    move.playouts = playouts;
-    move.policy = policy;
-    move.order = order;
-    return move;
+  @Test
+  void glowPicturesAreMadeOncePerHueStepAndSize() {
+    CandidateGlow glow = new CandidateGlow();
+    BufferedImage first = glow.sprite(CYAN, 20);
+    assertSame(first, glow.sprite(CYAN + 0.001f, 20), "the same hue step");
+    assertNotSame(first, glow.sprite(0.1f, 20), "another colour");
+    BufferedImage resized = glow.sprite(CYAN, 24);
+    assertNotSame(first, resized);
+    assertEquals((24 + CandidateGlow.halo(24)) * 2 + 1, resized.getWidth());
   }
 
   private static BufferedImage canvas() {
-    int size = ORIGIN * 2 + SQUARE * 18;
-    return new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+    return new BufferedImage(SQUARE * 20, SQUARE * 20, BufferedImage.TYPE_INT_ARGB);
+  }
+
+  private static int centre(String coordinate) {
+    return SQUARE + SQUARE * Board.asCoordinates(coordinate).get()[0];
   }
 
   private static void paint(
-      CandidateGlow glow, BufferedImage image, List<MoveData> moves, boolean animate, long now) {
+      CandidateGlow glow, BufferedImage image, String coordinate, float hue, float strength) {
+    int[] point = Board.asCoordinates(coordinate).get();
     Graphics2D g = image.createGraphics();
     try {
-      glow.paint(g, moves, 0, ORIGIN, ORIGIN, SQUARE, SQUARE, animate, now);
+      glow.paintDisc(
+          g,
+          coordinate,
+          SQUARE + SQUARE * point[0],
+          SQUARE + SQUARE * point[1],
+          RADIUS,
+          hue,
+          strength);
     } finally {
       g.dispose();
     }
   }
 
-  private static int alphaAt(BufferedImage image, String coordinate) {
-    int[] point = Board.asCoordinates(coordinate).get();
-    return image.getRGB(ORIGIN + SQUARE * point[0], ORIGIN + SQUARE * point[1]) >>> 24;
+  /** The brightest point of the rim, just around the disc's edge to the right of its centre. */
+  private static int rimAlpha(BufferedImage image, int centre) {
+    int brightest = 0;
+    for (int x = centre + RADIUS - 2; x <= centre + RADIUS + 1; x++) {
+      brightest = Math.max(brightest, alpha(image, x, centre));
+    }
+    return brightest;
+  }
+
+  private static int alpha(BufferedImage image, int x, int y) {
+    return image.getRGB(x, y) >>> 24;
   }
 }

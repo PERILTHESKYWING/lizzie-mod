@@ -43,8 +43,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
-- Graph and candidate visuals: `gui/CandidateGlow` (policy light under candidates, drawn before the
-  stones), `gui/CandidateLabels` (fewer number rows on small boards), `gui/WinrateGraphMotion`
+- Graph and candidate visuals: `gui/CandidateGlow` (glow on each candidate's disc in its own hue,
+  strength by visit share, best move full; halo clipped off neighbouring stones. XIAO rejected a wide
+  single-colour policy aura under candidates: keep it on the point), `gui/CandidateLabels` (fewer number rows on small boards), `gui/WinrateGraphMotion`
   (marker glide, draw-in, playhead only while gliding), `gui/WinrateGraphStyle` (curve strokes, fill,
   label backdrops on the background layer with the curves cleared under them), `gui/WinrateMistakeDots`;
   switches in `gui/VisualEffectsMenuItems`. Frames run on one-shot Swing timers only while something

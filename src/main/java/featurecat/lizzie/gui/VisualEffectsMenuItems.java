@@ -24,10 +24,10 @@ final class VisualEffectsMenuItems {
       Runnable refresh) {
     add(
         suggestions,
-        bundle.getString("Menu.showPolicyGlow"),
-        "show-policy-glow",
-        () -> config.showPolicyGlow,
-        value -> config.showPolicyGlow = value,
+        bundle.getString("Menu.showCandidateGlow"),
+        "show-candidate-glow",
+        () -> config.showCandidateGlow,
+        value -> config.showCandidateGlow = value,
         config,
         refresh);
     add(
