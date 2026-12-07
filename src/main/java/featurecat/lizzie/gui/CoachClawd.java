@@ -27,7 +27,7 @@ import javax.swing.Timer;
  */
 final class CoachClawd extends JComponent {
   /** Cells left of the art for its signs, and right of it for a raised arm. */
-  private static final int LEFT_CELLS = 8;
+  private static final int LEFT_CELLS = 9;
 
   private static final int RIGHT_CELLS = 3;
   static final int WIDTH = (LEFT_CELLS + ClawdSprite.COLUMNS + RIGHT_CELLS) * ClawdSprite.UNIT;
@@ -39,7 +39,7 @@ final class CoachClawd extends JComponent {
   static final int ART_INSET = 16;
 
   /** The art at rest plus room above for hops and signs. */
-  static final int HEIGHT = 50;
+  static final int HEIGHT = 52;
 
   private static final int CLOSE_RADIUS = 7;
   private static final Color CLOSE_FILL = new Color(0x2a, 0x30, 0x33);
@@ -161,7 +161,7 @@ final class CoachClawd extends JComponent {
   /** The art's bounds at rest, where clicks and hovers count. */
   Rectangle body() {
     int cell = ClawdSprite.UNIT;
-    int visible = (ClawdSprite.ROWS - ClawdSprite.HIDDEN_ROWS) * cell;
+    int visible = ClawdSprite.ROWS * cell;
     return new Rectangle(
         LEFT_CELLS * cell, getHeight() - visible, ClawdSprite.COLUMNS * cell, visible);
   }

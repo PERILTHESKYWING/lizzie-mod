@@ -21,8 +21,7 @@ final class ClawdMotion {
   static final long SLEEP_AFTER = 90_000;
 
   /** How far below its resting place Clawd hides before it pops up. */
-  static final int HIDDEN_LIFT =
-      -(ClawdSprite.ROWS - ClawdSprite.HIDDEN_ROWS + 1) * ClawdSprite.UNIT;
+  static final int HIDDEN_LIFT = -(ClawdSprite.ROWS + 1) * ClawdSprite.UNIT;
 
   /** The loop for the moment of the game. */
   enum Mood {
@@ -88,15 +87,22 @@ final class ClawdMotion {
           step(1400, ASLEEP.squashed()));
 
   private static final Pose WATCHING = R.eyes(Eyes.LEFT);
+
+  /** Scratching its head while the AI takes its time. */
+  private static final Pose PONDERING = R.eyes(Eyes.UP_LEFT).arms(Arm.SIDE, Arm.HIGH);
+
   private static final Timeline THINKING =
       Timeline.introThenLoop(
           new Step[] {step(2600, WATCHING), step(120, BLINK)},
-          step(600, WATCHING.mark(Mark.DOTS_1)),
-          step(600, WATCHING.mark(Mark.DOTS_2)),
-          step(600, WATCHING.mark(Mark.DOTS_3)),
-          step(600, WATCHING));
+          step(600, PONDERING.mark(Mark.DOTS_1)),
+          step(600, PONDERING.mark(Mark.DOTS_2)),
+          step(600, PONDERING.mark(Mark.DOTS_3)),
+          step(600, PONDERING));
 
-  private static final Pose SWEATING = R.eyes(Eyes.DOWN).arms(Arm.DOWN, Arm.DOWN).mark(Mark.DROP);
+  /** Slumped, eyes down, arms hanging, a sweat drop. */
+  private static final Pose SWEATING =
+      R.squashed().eyes(Eyes.DOWN).arms(Arm.DOWN, Arm.DOWN).mark(Mark.DROP);
+
   private static final Timeline WORRIED =
       Timeline.loop(
           step(2600, SWEATING),
@@ -105,8 +111,13 @@ final class ClawdMotion {
           step(1400, SWEATING.eyes(Eyes.LEFT)));
 
   private static final Pose POINTING = R.eyes(Eyes.LEFT).arms(Arm.POINT, Arm.SIDE).mark(Mark.BULB);
+
   private static final Timeline HINT =
       Timeline.loop(step(3400, POINTING), step(130, POINTING.eyes(Eyes.CLOSED)));
+
+  private static final Timeline LOST =
+      Timeline.loop(
+          step(2800, R.eyes(Eyes.DOWN)), step(130, BLINK), step(4200, R), step(130, BLINK));
 
   private static final Timeline WON =
       Timeline.loop(
@@ -147,23 +158,28 @@ final class ClawdMotion {
   private static final Timeline HMM =
       Timeline.once(step(700, R.eyes(Eyes.UP).mark(Mark.HUH)), step(800, R.mark(Mark.HUH)));
 
+  private static final Pose STARTLED = R.eyes(Eyes.WIDE).arms(Arm.OUT, Arm.OUT).mark(Mark.BANG);
   private static final Timeline OOPS =
       Timeline.once(
           step(70, R.squashed().eyes(Eyes.WIDE)),
-          step(240, R.eyes(Eyes.WIDE).arms(Arm.UP, Arm.UP).tucked().mark(Mark.BANG)).hop(8),
-          step(60, R.squashed().eyes(Eyes.WIDE).mark(Mark.BANG)),
-          step(900, R.eyes(Eyes.WIDE).mark(Mark.BANG)));
+          step(200, STARTLED.tucked()).hop(6),
+          step(60, STARTLED.shift(-2)),
+          step(60, STARTLED.shift(2)),
+          step(60, STARTLED.shift(-2)),
+          step(60, STARTLED.shift(2)),
+          step(700, STARTLED),
+          step(300, R.eyes(Eyes.WIDE).mark(Mark.BANG)));
 
   private static final Pose CONFETTI = CHEER.mark(Mark.CONFETTI);
   private static final Timeline WIN =
       Timeline.once(
           step(90, CONFETTI.squashed()).rise(0, 2),
-          step(380, CONFETTI.tucked().rise(2)).hop(14).rise(2, 10),
-          step(80, CONFETTI.squashed().rise(10)).rise(10, 12),
-          step(380, CONFETTI.tucked().rise(12)).hop(14).rise(12, 20),
-          step(80, CONFETTI.squashed().rise(20)).rise(20, 22),
-          step(340, CONFETTI.tucked().rise(22)).hop(9).rise(22, 29),
-          step(700, CONFETTI.rise(29)).rise(29, 44));
+          step(380, CONFETTI.tucked().rise(2)).hop(14).rise(2, 12),
+          step(80, CONFETTI.squashed().rise(12)).rise(12, 15),
+          step(340, CONFETTI.tucked().rise(15)).hop(10).rise(15, 26),
+          step(80, CONFETTI.squashed().rise(26)).rise(26, 29),
+          step(500, CONFETTI.rise(29)).rise(29, 54),
+          step(300, HAPPY.arms(Arm.UP, Arm.UP)));
 
   private static final Pose WAVE_HEART_OUT = WAVE_OUT.mark(Mark.HEART);
   private static final Pose WAVE_HEART_IN = WAVE_IN.mark(Mark.HEART);
@@ -313,6 +329,7 @@ final class ClawdMotion {
       case WON:
         return WON;
       case LOST:
+        return LOST;
       case IDLE:
       default:
         return IDLE;

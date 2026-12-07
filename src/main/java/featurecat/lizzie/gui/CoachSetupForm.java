@@ -165,7 +165,8 @@ final class CoachSetupForm extends JPanel {
         new CoachSetupWidgets.Switch(
             t("HumanSlTraining.fromCurrent", "Start from the current position"), () -> {});
     clawdSetting = context.clawd();
-    clawd = new CoachSetupWidgets.Switch(t("HumanSlTraining.clawd", "Clawd"), this::clawdChanged);
+    clawd =
+        new CoachSetupWidgets.Switch(t("HumanSlTraining.clawd", "Show Clawd"), this::clawdChanged);
     clawd.setOn(clawdSetting.isOn(), false);
     add(rankTable);
     add(weaker);
@@ -503,7 +504,7 @@ final class CoachSetupForm extends JPanel {
         moreRow(
             g,
             rowTop + 3 * ROW,
-            t("HumanSlTraining.clawd", "Clawd"),
+            t("HumanSlTraining.clawd", "Show Clawd"),
             t(
                 "HumanSlTraining.clawd.note",
                 "A little buddy in the coach panel that reacts to your moves"),
