@@ -436,6 +436,38 @@ class WholeGameAnalysisSessionTest {
     }
   }
 
+  @Test
+  void gameChangedAsPositionSynchronizationFinishesCreatesNoEngine() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      AtomicInteger creations = new AtomicInteger();
+      SessionAnalysisEngine engine = SessionFixture.newEngine();
+      SessionFixture fixture =
+          SessionFixture.createWithFactory(
+              () -> {
+                creations.incrementAndGet();
+                return engine;
+              });
+      PendingPositionLeelaz foreground = new PendingPositionLeelaz();
+      foreground.setEngineCommand(RemoteComputeConfig.COMMAND_ZHIZI);
+      // The user opens another game between the starter's game check and its synchronization
+      // check, which then reports that the old position finished synchronizing.
+      foreground.pending = false;
+      foreground.onSynchronizationFinished =
+          () ->
+              Lizzie.board.setHistory(
+                  new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      Lizzie.leelaz = foreground;
+      try {
+        fixture.session.start();
+        waitForState(fixture.session, WholeGameAnalysisSession.State.FAILED);
+        assertEquals(0, creations.get());
+      } finally {
+        fixture.session.cancel();
+        drainEdt();
+      }
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void engineSwapCannotSplitExclusivePreviewOrRetargetPendingUserRequest(boolean explicitReuse)
@@ -1154,6 +1186,7 @@ class WholeGameAnalysisSessionTest {
     private final CountDownLatch synchronizationChecked = new CountDownLatch(1);
     private volatile boolean pending = true;
     private volatile boolean ready = true;
+    private volatile Runnable onSynchronizationFinished;
 
     private PendingPositionLeelaz() throws IOException {
       super("");
@@ -1162,7 +1195,13 @@ class WholeGameAnalysisSessionTest {
     @Override
     public boolean hasPendingPositionSynchronization() {
       synchronizationChecked.countDown();
-      return pending;
+      boolean stillPending = pending;
+      Runnable finished = onSynchronizationFinished;
+      if (!stillPending && finished != null) {
+        onSynchronizationFinished = null;
+        finished.run();
+      }
+      return stillPending;
     }
 
     @Override
