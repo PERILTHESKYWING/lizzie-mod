@@ -2,6 +2,7 @@ package featurecat.lizzie;
 
 import featurecat.lizzie.analysis.EngineCommandSink;
 import featurecat.lizzie.analysis.EngineFollowController;
+import featurecat.lizzie.analysis.EngineLaunchPrewarm;
 import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.LeelazEngineCommandSink;
@@ -373,6 +374,7 @@ public class Lizzie {
     NetworkProxy.installSystemProxyPropertyFromSavedConfig();
     Utils.applyMaintainedDefaultSettings();
     moveLegacySshPasswordsToCredentialStore();
+    EngineLaunchPrewarm.shared().prewarm(autoloadEngineCommand());
     // -Dsun.java2d.uiScale.enabled=false
     // -Dsun.java2d.win.uiScaleX=1.25 -Dsun.java2d.win.uiScaleY=1.25
     // -Dsun.java2d.win.uiScaleX=125% -Dsun.java2d.win.uiScaleY=125%
@@ -1164,6 +1166,19 @@ public class Lizzie {
         UIManager.put(key, f);
       }
     }
+  }
+
+  /** The command of the engine start-up loads by itself, or null when the user picks one. */
+  static String autoloadEngineCommand() {
+    if (firstLaunchSession) return null;
+    List<EngineData> engines = Utils.getEngineData();
+    int index = -1;
+    if (config.uiConfig.optBoolean("autoload-default", false)) {
+      for (int i = engines.size() - 1; i >= 0; i--) if (engines.get(i).isDefault) index = i;
+    } else if (config.uiConfig.optBoolean("autoload-last", false)) {
+      index = config.uiConfig.optInt("last-engine", -1);
+    }
+    return index >= 0 && index < engines.size() ? engines.get(index).commands : null;
   }
 
   private static void startConfiguredEngine(int index, boolean loadDefault) {
