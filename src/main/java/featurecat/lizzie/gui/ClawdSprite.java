@@ -93,7 +93,7 @@ final class ClawdSprite {
     HEART(ClawdSprite.HEART, new String[] {"#.#", "###", ".#."}),
     SPARKLE(ClawdSprite.SPARKLE, new String[] {".#.", "#.#", ".#."}),
     SPARKLE_SMALL(ClawdSprite.SPARKLE, new String[] {"#"}),
-    DROP(ClawdSprite.DROP, new String[] {".#.", "###", "###"}),
+    DROP(ClawdSprite.DROP, new String[] {".#", "##", "##"}),
     /** A light bulb; {@code +} marks its grey base. */
     BULB(CoachPanel.WARNING, new String[] {".##.", "####", "####", ".++."}),
     CONFETTI(null, null);
@@ -231,7 +231,7 @@ final class ClawdSprite {
 
   /**
    * The sign sits beside the head on the side of the board, clear of a raised arm, and floats up
-   * when it rises; thought dots sit above the head.
+   * when it rises; thought dots sit above the head, a sweat drop on its far top corner.
    */
   private static void drawMark(
       Graphics2D g,
@@ -258,6 +258,9 @@ final class ClawdSprite {
     if (mark.dots()) {
       markLeft = left + 6 * cell;
       markTop = top - 2 * cell;
+    } else if (mark == Mark.DROP) {
+      markLeft = left + (COLUMNS - 1) * cell;
+      markTop = top - cell - rise;
     }
     for (int row = 0; row < height; row++) {
       String line = mark.rows[row];
@@ -272,13 +275,13 @@ final class ClawdSprite {
   }
 
   /**
-   * A short shower of coloured bits that starts at most seven cells above Clawd's resting head and
+   * A short shower of coloured bits that starts at most five cells above Clawd's resting head and
    * falls behind the floor; {@code fall} is how far it has fallen.
    */
   private static void confetti(Graphics2D g, int left, int restTop, int cell, int fall) {
     int[][] bits = {
-      {-3, -3}, {0, -6}, {4, -2}, {8, -5}, {12, -3}, {16, -6}, {-1, -7}, {6, -7}, {14, -7}, {2, -4},
-      {10, -4}, {18, -2}
+      {-3, -2}, {0, -4}, {4, -1}, {8, -4}, {12, -2}, {16, -4}, {-1, -5}, {6, -5}, {14, -5}, {2, -3},
+      {10, -3}, {18, -1}
     };
     int bit = Math.max(1, (int) Math.round(cell * 2 / 3.0));
     for (int i = 0; i < bits.length; i++) {

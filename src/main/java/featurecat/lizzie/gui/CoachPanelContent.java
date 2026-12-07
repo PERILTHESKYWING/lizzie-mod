@@ -66,20 +66,20 @@ final class CoachPanelContent extends JPanel implements Scrollable {
     actions.setBounds(x, actionsTop, width, actionsHeight);
     int historyTop = y + GAP;
     int historyBottom = actionsTop - GAP;
-    // Clawd only takes room the history can spare (never its last row); with no buttons it peeks
-    // over the panel's bottom edge.
+    // Clawd only takes room the history can spare (never its last row); with no buttons it stands
+    // on the panel's bottom padding.
     int room = historyBottom - historyTop;
-    boolean clawdFits =
-        clawd.wanted() && room - (CoachClawd.HEIGHT - GAP) >= history.minimumHeight(room);
+    int minimum = history.minimumHeight(room);
+    boolean clawdFits = clawd.wanted() && room - (CoachClawd.HEIGHT - GAP) >= minimum;
     clawd.setVisible(clawdFits);
     if (clawdFits) {
-      int floor = actionsHeight > 0 ? actionsTop : getHeight();
+      int floor = actionsHeight > 0 ? actionsTop : getHeight() - insets.bottom;
       clawd.setBounds(
           x + width - CoachClawd.ART_RIGHT - CoachClawd.ART_INSET,
           floor - CoachClawd.HEIGHT,
           CoachClawd.WIDTH,
           CoachClawd.HEIGHT);
-      historyBottom = Math.min(historyBottom, floor - CoachClawd.HEIGHT);
+      historyBottom = Math.min(historyBottom, clawd.getY());
     }
     history.setBounds(x, historyTop, width, Math.max(0, historyBottom - historyTop));
   }

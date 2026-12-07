@@ -23,6 +23,9 @@ final class ClawdMotion {
   /** How far below its resting place Clawd hides before it pops up. */
   static final int HIDDEN_LIFT = -(ClawdSprite.ROWS + 1) * ClawdSprite.UNIT;
 
+  /** Logical pixels above the resting head that hops, raised arms and signs may use. */
+  static final int HEADROOM = 16;
+
   /** The loop for the moment of the game. */
   enum Mood {
     /** The player's turn: blinks, glances at the board, dozes off after a long think. */
@@ -91,24 +94,36 @@ final class ClawdMotion {
   /** Scratching its head while the AI takes its time. */
   private static final Pose PONDERING = R.eyes(Eyes.UP_LEFT).arms(Arm.SIDE, Arm.HIGH);
 
+  /**
+   * Watches the board; on a long think it scratches its head while the dots cycle twice, then holds
+   * still with the dots shown, so a long think does not keep moving.
+   */
   private static final Timeline THINKING =
       Timeline.introThenLoop(
-          new Step[] {step(2600, WATCHING), step(120, BLINK)},
-          step(600, PONDERING.mark(Mark.DOTS_1)),
-          step(600, PONDERING.mark(Mark.DOTS_2)),
-          step(600, PONDERING.mark(Mark.DOTS_3)),
-          step(600, PONDERING));
+          new Step[] {
+            step(2600, WATCHING),
+            step(120, BLINK),
+            step(600, PONDERING.mark(Mark.DOTS_1)),
+            step(600, PONDERING.mark(Mark.DOTS_2)),
+            step(600, PONDERING.mark(Mark.DOTS_3)),
+            step(600, PONDERING.mark(Mark.DOTS_1)),
+            step(600, PONDERING.mark(Mark.DOTS_2))
+          },
+          step(5000, PONDERING.mark(Mark.DOTS_3)),
+          step(130, PONDERING.eyes(Eyes.CLOSED).mark(Mark.DOTS_3)));
 
   /** Slumped, eyes down, arms hanging, a sweat drop. */
   private static final Pose SWEATING =
       R.squashed().eyes(Eyes.DOWN).arms(Arm.DOWN, Arm.DOWN).mark(Mark.DROP);
 
+  /** The sweat drop slides down once, then Clawd holds still but for a blink and a glance. */
   private static final Timeline WORRIED =
-      Timeline.loop(
-          step(2600, SWEATING),
-          step(130, SWEATING.eyes(Eyes.CLOSED)),
-          step(3000, SWEATING),
-          step(1400, SWEATING.eyes(Eyes.LEFT)));
+      Timeline.introThenLoop(
+          new Step[] {step(1500, SWEATING).rise(0, -3)},
+          step(4200, SWEATING.rise(-3)),
+          step(130, SWEATING.eyes(Eyes.CLOSED).rise(-3)),
+          step(4200, SWEATING.rise(-3)),
+          step(1400, SWEATING.eyes(Eyes.LEFT).rise(-3)));
 
   private static final Pose POINTING = R.eyes(Eyes.LEFT).arms(Arm.POINT, Arm.SIDE).mark(Mark.BULB);
 
@@ -149,7 +164,7 @@ final class ClawdMotion {
   private static final Timeline STAR =
       Timeline.once(
           step(90, HAPPY.squashed()),
-          step(400, CHEER.tucked().mark(Mark.SPARKLE)).hop(14),
+          step(400, CHEER.tucked().mark(Mark.SPARKLE)).hop(12),
           step(80, CHEER.squashed().mark(Mark.SPARKLE_SMALL)),
           step(340, CHEER.tucked().mark(Mark.SPARKLE)).hop(9),
           step(90, HAPPY.squashed().mark(Mark.SPARKLE_SMALL)),
@@ -174,7 +189,7 @@ final class ClawdMotion {
   private static final Timeline WIN =
       Timeline.once(
           step(90, CONFETTI.squashed()).rise(0, 2),
-          step(380, CONFETTI.tucked().rise(2)).hop(14).rise(2, 12),
+          step(380, CONFETTI.tucked().rise(2)).hop(12).rise(2, 12),
           step(80, CONFETTI.squashed().rise(12)).rise(12, 15),
           step(340, CONFETTI.tucked().rise(15)).hop(10).rise(15, 26),
           step(80, CONFETTI.squashed().rise(26)).rise(26, 29),

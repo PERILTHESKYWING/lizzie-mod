@@ -35,11 +35,11 @@ final class CoachClawd extends JComponent {
   /** Where the art ends, from the component's left edge. */
   static final int ART_RIGHT = (LEFT_CELLS + ClawdSprite.COLUMNS) * ClawdSprite.UNIT;
 
-  /** How far the art stays from the panel's right edge. */
-  static final int ART_INSET = 16;
+  /** How far the art (the tip of its right arm) stays from the right edge of the buttons. */
+  static final int ART_INSET = 0;
 
-  /** The art at rest plus room above for hops and signs. */
-  static final int HEIGHT = 52;
+  /** The art at rest plus room above for hops and signs, which reach at most 15 px higher. */
+  static final int HEIGHT = ClawdSprite.ROWS * ClawdSprite.UNIT + ClawdMotion.HEADROOM;
 
   private static final int CLOSE_RADIUS = 7;
   private static final Color CLOSE_FILL = new Color(0x2a, 0x30, 0x33);
@@ -283,7 +283,8 @@ final class CoachClawd extends JComponent {
     }
   }
 
-  private void tick() {
+  /** One timer wake-up: ends a finished reaction, repaints when the pose changed, sleeps again. */
+  void tick() {
     long now = clock.getAsLong();
     if (act != null && now - actStart >= ClawdMotion.duration(act)) {
       Act ended = act;
