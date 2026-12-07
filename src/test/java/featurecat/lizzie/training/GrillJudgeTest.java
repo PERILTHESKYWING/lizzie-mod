@@ -41,6 +41,25 @@ class GrillJudgeTest {
   }
 
   @Test
+  void aDecidedGameIsRatedAndShownInPoints() {
+    GrillJudge.Position won =
+        new GrillJudge.Position(
+            1000,
+            95,
+            12.0,
+            true,
+            List.of(
+                new GrillJudge.Candidate("Q16", 600, 95, 12.0),
+                new GrillJudge.Candidate("R14", 300, 94.6, 7.0)));
+    GrillGrade grade = GrillJudge.fromSearchBefore(won, PUZZLE, "R14").orElseThrow();
+    assertTrue(grade.byPoints());
+    assertEquals(5.0, grade.scoreLoss(), 1e-9);
+    assertFalse(
+        GrillJudge.fromSearchBefore(before(), PUZZLE, "R14").orElseThrow().byPoints(),
+        "a close game is shown in win rate");
+  }
+
+  @Test
   void aThinlySearchedMoveNeedsTheSearchAfterIt() {
     assertFalse(GrillJudge.judgedBySearchBefore(before(), PUZZLE, "C3"), "40 visits is noise");
     assertFalse(GrillJudge.judgedBySearchBefore(before(), PUZZLE, "K10"), "not searched");

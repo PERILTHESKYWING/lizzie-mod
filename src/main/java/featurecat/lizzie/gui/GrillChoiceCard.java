@@ -61,10 +61,7 @@ final class GrillChoiceCard extends JButton {
       boolean pressed = enabled && getModel().isArmed() && getModel().isPressed();
       int w = getWidth();
       int h = getHeight();
-      g.setColor(
-          pressed
-              ? GrillMeStyle.SURFACE
-              : hover ? new java.awt.Color(0x2d, 0x33, 0x35) : GrillMeStyle.RAISED);
+      g.setColor(pressed ? GrillMeStyle.SURFACE : hover ? GrillMeStyle.LINE : GrillMeStyle.RAISED);
       g.fillRoundRect(0, 0, w - 1, h - 1, 12, 12);
       g.setColor(hover ? GrillMeStyle.alpha(GrillMeStyle.FLAME, 170) : GrillMeStyle.LINE);
       g.setStroke(new BasicStroke(hover ? 1.5f : 1f));
@@ -74,7 +71,7 @@ final class GrillChoiceCard extends JButton {
             java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.45f));
       }
       int cy = h / 2;
-      int r = 12;
+      int r = 13;
       int iconX = 18 + r;
       if (stones == Stones.BOTH) {
         GrillMeStyle.paintStone(g, iconX - 5, cy, r, true);
@@ -84,12 +81,12 @@ final class GrillChoiceCard extends JButton {
       }
       int textX = 18 + r * 2 + 22;
       int chevronSpace = 30;
-      Font titleFont = GrillMeStyle.font(title, Font.BOLD, 16);
+      Font titleFont = GrillMeStyle.font(title, Font.BOLD, 17);
       g.setFont(titleFont);
       FontMetrics tm = g.getFontMetrics();
       g.setColor(GrillMeStyle.TEXT);
       g.drawString(fit(title, tm, w - textX - chevronSpace), textX, cy - 3);
-      Font detailFont = GrillMeStyle.font(detail, Font.PLAIN, 14);
+      Font detailFont = GrillMeStyle.font(detail, Font.PLAIN, 15);
       g.setFont(detailFont);
       FontMetrics dm = g.getFontMetrics();
       g.setColor(enabled ? GrillMeStyle.FLAME_HOT : GrillMeStyle.MUTED);

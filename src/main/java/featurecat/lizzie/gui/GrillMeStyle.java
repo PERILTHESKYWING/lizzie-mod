@@ -17,15 +17,16 @@ import java.util.Map;
 
 /** Colours, fonts and small drawings of the Grill Me panel, which sits beside the board. */
 final class GrillMeStyle {
-  static final Color BACKGROUND = new Color(0x17, 0x19, 0x1a);
-  static final Color SURFACE = new Color(0x20, 0x24, 0x26);
-  static final Color RAISED = new Color(0x27, 0x2c, 0x2e);
-  static final Color LINE = new Color(0x2e, 0x34, 0x36);
-  static final Color TEXT = new Color(0xec, 0xef, 0xee);
-  static final Color BODY = new Color(0xd0, 0xd7, 0xd4);
-  static final Color MUTED = new Color(0x9b, 0xa5, 0xa1);
-  static final Color FAINT = new Color(0x6c, 0x76, 0x72);
-  static final Color SECONDARY_NUMBER = new Color(0xc3, 0xcc, 0xc8);
+  // Warm walnut tones, like a goban's wood in the shade, rather than a plain black panel.
+  static final Color BACKGROUND = new Color(0x26, 0x20, 0x1b);
+  static final Color SURFACE = new Color(0x31, 0x29, 0x23);
+  static final Color RAISED = new Color(0x3d, 0x34, 0x2c);
+  static final Color LINE = new Color(0x4d, 0x42, 0x38);
+  static final Color TEXT = new Color(0xf7, 0xf1, 0xe9);
+  static final Color BODY = new Color(0xe6, 0xdc, 0xd0);
+  static final Color MUTED = new Color(0xbc, 0xae, 0x9e);
+  static final Color FAINT = new Color(0x92, 0x84, 0x75);
+  static final Color SECONDARY_NUMBER = new Color(0xd9, 0xcd, 0xbf);
   static final Color FLAME = new Color(0xff, 0x8a, 0x3d);
   static final Color FLAME_HOT = new Color(0xff, 0xc8, 0x57);
   static final Color CHECKING = new Color(0xb8, 0xc2, 0xbe);
@@ -34,7 +35,7 @@ final class GrillMeStyle {
   static final Color GOOD = new Color(0xb4, 0xdc, 0x6c);
   static final Color BETTER = new Color(0xf2, 0xc1, 0x4e);
   static final Color MISS = new Color(0xff, 0x8a, 0x7f);
-  static final Color PENDING = new Color(0x3a, 0x41, 0x44);
+  static final Color PENDING = new Color(0x55, 0x4a, 0x40);
 
   private static final Map<String, Font> FONTS = new HashMap<>();
 

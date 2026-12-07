@@ -18,7 +18,7 @@ class GrillSessionTest {
   }
 
   private static GrillGrade grade(GrillVerdict verdict) {
-    return new GrillGrade("Q16", verdict, 0, Double.NaN, "Q16", false, false, 400);
+    return new GrillGrade("Q16", verdict, 0, Double.NaN, "Q16", false, false, 400, false);
   }
 
   @Test

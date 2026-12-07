@@ -11,6 +11,7 @@ import featurecat.lizzie.training.GrillJudge;
 import featurecat.lizzie.training.GrillPicker;
 import featurecat.lizzie.training.GrillPuzzle;
 import featurecat.lizzie.training.GrillSession;
+import featurecat.lizzie.training.GrillVerdict;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -372,6 +373,13 @@ final class GrillMeController {
       int area = CoachBoardMarks.areaOf(best[0], best[1], host.boardWidth(), host.boardHeight());
       marks.showArea(CoachBoardMarks.areaBounds(area, host.boardWidth(), host.boardHeight()));
     }
+  }
+
+  /** Whether the puzzle position is decided, so losses there read in points. */
+  boolean decided() {
+    return puzzleNode != null
+        && puzzleNode.getData().getPlayouts() > 0
+        && GrillVerdict.decided(position(puzzleNode.getData()).bestWinrate());
   }
 
   /** Whether the engine's move in the puzzle position is known, for a hint or to show it. */

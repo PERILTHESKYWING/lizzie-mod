@@ -36,7 +36,7 @@ public final class GrillJudge {
     }
 
     /** The win rate with the best move, in percent. */
-    double bestWinrate() {
+    public double bestWinrate() {
       return best().map(Candidate::winrate).orElse(winrate);
     }
 
@@ -89,7 +89,8 @@ public final class GrillJudge {
               best.get().move(),
               true,
               false,
-              best.get().visits()));
+              best.get().visits(),
+              byPoints(before, before.hasScore() ? 0 : Double.NaN)));
     }
     Optional<Candidate> candidate = before.candidate(move);
     int needed =
@@ -134,7 +135,8 @@ public final class GrillJudge {
         before.best().map(Candidate::move).orElse(null),
         false,
         true,
-        before.visits());
+        before.visits(),
+        byPoints(before, puzzle.gameScoreLoss()));
   }
 
   private static GrillGrade grade(
@@ -153,7 +155,12 @@ public final class GrillJudge {
         before.best().map(Candidate::move).orElse(null),
         false,
         false,
-        visits);
+        visits,
+        byPoints(before, scoreLoss));
+  }
+
+  private static boolean byPoints(Position before, double scoreLoss) {
+    return Double.isFinite(scoreLoss) && GrillVerdict.decided(before.bestWinrate());
   }
 
   static String normalize(String move) {

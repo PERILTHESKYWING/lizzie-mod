@@ -61,6 +61,11 @@ public enum GrillVerdict {
    * @param bestWinrate the win rate with the engine's best move, in percent
    * @param playedBest whether the answer is the engine's first choice
    */
+  /** Whether a position with this best win rate is decided, so points tell moves apart. */
+  public static boolean decided(double bestWinrate) {
+    return bestWinrate < DECIDED || bestWinrate > 100 - DECIDED;
+  }
+
   static GrillVerdict of(
       double winrateLoss,
       double scoreLoss,
@@ -77,8 +82,7 @@ public enum GrillVerdict {
             ? PERFECT
             : loss <= GREAT_LOSS ? GREAT : loss <= GOOD_LOSS ? GOOD : BETTER;
     GrillVerdict rating = byWinrate;
-    boolean decided = bestWinrate < DECIDED || bestWinrate > 100 - DECIDED;
-    if (decided && Double.isFinite(scoreLoss)) {
+    if (decided(bestWinrate) && Double.isFinite(scoreLoss)) {
       double points = Math.round(Math.max(0, scoreLoss) * 10.0) / 10.0;
       GrillVerdict byPoints =
           points <= PERFECT_POINTS

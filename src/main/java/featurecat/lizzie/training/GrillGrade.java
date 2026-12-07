@@ -11,6 +11,7 @@ package featurecat.lizzie.training;
  * @param playedBest whether the answer is the engine's choice
  * @param gameMove whether the answer is the blunder played in the game
  * @param visits the visits the judgement rests on
+ * @param byPoints whether the game was decided, so points lost (not win rate) rated the answer
  */
 public record GrillGrade(
     String move,
@@ -20,7 +21,8 @@ public record GrillGrade(
     String bestMove,
     boolean playedBest,
     boolean gameMove,
-    int visits) {
+    int visits,
+    boolean byPoints) {
 
   public boolean hasScore() {
     return Double.isFinite(scoreLoss);
