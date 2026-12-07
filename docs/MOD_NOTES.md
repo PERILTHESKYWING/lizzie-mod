@@ -43,6 +43,12 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
+- Graph and candidate visuals: `gui/CandidateGlow` (policy light under candidates, drawn before the
+  stones), `gui/CandidateLabels` (fewer number rows on small boards), `gui/WinrateGraphMotion`
+  (marker glide, draw-in, playhead only while gliding), `gui/WinrateGraphStyle` (curve strokes, fill,
+  label backdrops on the background layer with the curves cleared under them), `gui/WinrateMistakeDots`;
+  switches in `gui/VisualEffectsMenuItems`. Frames run on one-shot Swing timers only while something
+  moves. Graph hit tests need blank pixels on the curve layer and no guide line at a still current move.
 - Sound: `util/SoundMixer` (one line shared by all sounds, fixed fill, survives device errors). The
   maintainer's Windows PC/speakers go quiet after about a second without sound and cut off the
   attack of the next click (Windows itself playing Stone.wav after silence sounds just as muffled).
