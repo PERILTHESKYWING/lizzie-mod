@@ -1,19 +1,31 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.util.Utils;
 import java.util.ResourceBundle;
 
 /**
  * Everyday buttons of the top toolbar that open features otherwise found in the menus: Re-analyse,
- * Update mod, Update AI model and Theme.
+ * Grill Me, Update mod, Update AI model and Theme.
  */
 final class TopBarActions {
   private TopBarActions() {}
 
   static void addTo(TopHeaderPanel bar, ResourceBundle bundle, LizzieFrame frame) {
     bar.add(ReanalyzeGameButton.create(bundle, () -> frame.flashAnalyzeGame(true, false)));
+    bar.add(button(bundle, "GrillMe.button", () -> openGrillMe(frame)));
     bar.add(button(bundle, "TopBar.updateMod", () -> new ModUpdater(frame).start()));
     bar.add(button(bundle, "TopBar.updateModel", frame::updateKataGoModel));
     bar.add(button(bundle, "TopBar.theme", () -> frame.openConfigDialog2(1)));
+  }
+
+  /** Opens Grill Me, or says why not while an AI Coach game runs. */
+  static void openGrillMe(LizzieFrame frame) {
+    if (frame.grillMePanel == null) return;
+    if (frame.hasActiveHumanSlGame()) {
+      Utils.showMsg(GrillMePanel.text("GrillMe.coachActive", "Finish the AI Coach game first."));
+      return;
+    }
+    frame.grillMePanel.open();
   }
 
   static JFontButton button(ResourceBundle bundle, String key, Runnable action) {

@@ -33,7 +33,17 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
     }
     boolean boardButton =
         e.getButton() == MouseEvent.BUTTON1 || e.getButton() == MouseEvent.BUTTON3;
-    if (boardButton && Lizzie.frame.hasActiveHumanSlGame()) {
+    LizzieFrame frame = Lizzie.frame;
+    if (boardButton && frame.grillMePanel != null && frame.grillMePanel.ownsBoard()) {
+      // A Grill Me round takes left clicks on the board as answers; the rest would leave the
+      // puzzle (a right click steps back), so they are ignored until the round ends.
+      Input.tempDrag = false;
+      if (e.getButton() == MouseEvent.BUTTON1) {
+        frame.grillMePanel.boardClicked(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
+      }
+      return;
+    }
+    if (boardButton && frame.hasActiveHumanSlGame()) {
       // AI Coach owns the board until its teardown transaction completes. Route before setup,
       // drag, markup, engine-game, and context-menu handling so no stale mode can mutate the
       // frozen position that will later be replayed.
@@ -41,9 +51,9 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
       int boardX = Utils.zoomOut(e.getX());
       int boardY = Utils.zoomOut(e.getY());
       if (e.getButton() == MouseEvent.BUTTON1) {
-        Lizzie.frame.onClicked(boardX, boardY);
+        frame.onClicked(boardX, boardY);
       } else {
-        Lizzie.frame.onClickedRight(boardX, boardY);
+        frame.onClickedRight(boardX, boardY);
       }
       return;
     }

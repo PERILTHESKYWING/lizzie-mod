@@ -10,7 +10,7 @@ import java.awt.RenderingHints;
  * move of a second hint or the AI's choice after a 恶手. The coach changes them on the event thread,
  * and the board draws them over the stones.
  */
-final class CoachBoardMarks {
+final class CoachBoardMarks implements BoardMarks {
   private static final Color AREA_FILL = new Color(61, 190, 170, 46);
   private static final Color AREA_EDGE = new Color(61, 190, 170, 210);
   private static final Color POINT = new Color(0x3d, 0xbe, 0xaa);
@@ -82,11 +82,8 @@ final class CoachBoardMarks {
     return (int) Math.round(size * index / 3.0);
   }
 
-  /**
-   * @param left the screen x of the board's first line
-   * @param top the screen y of the board's first line
-   */
-  void paint(Graphics2D graphics, int left, int top, int squareWidth, int squareHeight) {
+  @Override
+  public void paint(Graphics2D graphics, int left, int top, int squareWidth, int squareHeight) {
     if (isEmpty() || squareWidth <= 0 || squareHeight <= 0) {
       return;
     }
