@@ -375,6 +375,11 @@ final class GrillMeController {
     }
   }
 
+  /** The board image of the current theme, or null. */
+  java.awt.image.BufferedImage boardTexture() {
+    return host.boardTexture();
+  }
+
   /** Whether the puzzle position is decided, so losses there read in points. */
   boolean decided() {
     return puzzleNode != null

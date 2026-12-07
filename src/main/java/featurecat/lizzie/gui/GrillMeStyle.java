@@ -91,6 +91,36 @@ final class GrillMeStyle {
         RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
   }
 
+  /** How much of the panel colour lies over the board wood: enough to keep text easy to read. */
+  static final float WOOD_TINT = 0.82f;
+
+  /**
+   * The panel's surface: the theme's board image scaled to cover {@code width} by {@code height}
+   * under the panel colour, so the panel is the board's wood, darkened, and follows the theme.
+   */
+  static java.awt.image.BufferedImage surface(
+      java.awt.image.BufferedImage texture, int width, int height) {
+    java.awt.image.BufferedImage image =
+        new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = image.createGraphics();
+    try {
+      g.setRenderingHint(
+          RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+      double scale =
+          Math.max(width / (double) texture.getWidth(), height / (double) texture.getHeight());
+      int w = (int) Math.ceil(texture.getWidth() * scale);
+      int h = (int) Math.ceil(texture.getHeight() * scale);
+      g.drawImage(texture, (width - w) / 2, (height - h) / 2, w, h, null);
+      g.setComposite(
+          java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, WOOD_TINT));
+      g.setColor(BACKGROUND);
+      g.fillRect(0, 0, width, height);
+    } finally {
+      g.dispose();
+    }
+    return image;
+  }
+
   /**
    * A font that shows {@code text}, cached by script so painting stays cheap. A text with a sign
    * the script's font lacks (a minus beside Chinese, say) gets a font of its own.

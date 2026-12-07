@@ -17,6 +17,32 @@ class GrillMeStyleTest {
   }
 
   @Test
+  void thePanelSurfaceIsTheThemeBoardDarkenedSoItChangesWithTheTheme() {
+    BufferedImage light = new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB);
+    BufferedImage dark = new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB);
+    for (int y = 0; y < 40; y++) {
+      for (int x = 0; x < 40; x++) {
+        light.setRGB(x, y, (x / 10) % 2 == 0 ? 0xe8c48a : 0xb8894f);
+        dark.setRGB(x, y, 0x3a4a5a);
+      }
+    }
+
+    BufferedImage wood = GrillMeStyle.surface(light, 360, 600);
+    BufferedImage slate = GrillMeStyle.surface(dark, 360, 600);
+
+    assertEquals(360, wood.getWidth());
+    assertEquals(600, wood.getHeight());
+    assertTrue(wood.getRGB(10, 300) != wood.getRGB(100, 300), "the grain shows through");
+    assertTrue(wood.getRGB(10, 300) != slate.getRGB(10, 300), "another theme, another surface");
+    Color sample = new Color(wood.getRGB(10, 300));
+    int distance =
+        Math.abs(sample.getRed() - GrillMeStyle.BACKGROUND.getRed())
+            + Math.abs(sample.getGreen() - GrillMeStyle.BACKGROUND.getGreen())
+            + Math.abs(sample.getBlue() - GrillMeStyle.BACKGROUND.getBlue());
+    assertTrue(distance < 120, "stays dark enough for the text: " + sample);
+  }
+
+  @Test
   void closingPunctuationNeverStartsALine() {
     Graphics2D g = graphics();
     String text = "实战中白方下在 A4，损失了 11%(3.5目)。";

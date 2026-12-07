@@ -64,7 +64,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Grill Me (training on the game's own blunders): scoring, picking and round state in `training/Grill*`
   (pure, tested); the round on the board in `gui/GrillMeController` behind `GrillMeHost`
   (`LiveGrillMeHost` for the app); `gui/GrillMePanel` docks right like the AI Coach
-  (`DockedSidePanels`). Toolbars saved before it existed do not show its button; the link under the
+  (`DockedSidePanels`), drawn on the theme's board image under a dark tint (`GrillMeStyle.surface`);
+  Clawd's moods and reactions there come from `gui/GrillClawdCues` through `CoachClawd.show`.
+  Toolbars saved before it existed do not show its button; the link under the
   blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
   plus critic agents, against the taste rules (no gradients, glows or pulses).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,

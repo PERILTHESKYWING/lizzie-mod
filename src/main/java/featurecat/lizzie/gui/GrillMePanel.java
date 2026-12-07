@@ -88,6 +88,8 @@ public final class GrillMePanel extends JPanel {
   private long starsAt = -1;
   private GrillSession.Award seenAward;
   private GrillClawdCues.Moment clawdMoment;
+  private java.awt.image.BufferedImage surfaceTexture;
+  private java.awt.image.BufferedImage surface;
   private int seenIndex = -1;
 
   /** Section bounds from the last layout, shared by painting. */
@@ -636,6 +638,10 @@ public final class GrillMePanel extends JPanel {
       g.setColor(GrillMeStyle.BACKGROUND);
       g.fillRect(0, 0, getWidth(), getHeight());
       g.setComposite(AlphaComposite.SrcOver);
+      java.awt.image.BufferedImage wood = surface();
+      if (wood != null) {
+        g.drawImage(wood, 0, 0, null);
+      }
       g.setColor(GrillMeStyle.LINE);
       g.fillRect(0, 0, 1, getHeight());
       GrillMeStyle.smooth(g);
@@ -657,6 +663,22 @@ public final class GrillMePanel extends JPanel {
     } finally {
       g.dispose();
     }
+  }
+
+  /** The theme's board wood under a dark tint, rebuilt when the theme or the size changes. */
+  private java.awt.image.BufferedImage surface() {
+    java.awt.image.BufferedImage texture = controller.boardTexture();
+    if (texture == null || getWidth() <= 0 || getHeight() <= 0) {
+      return null;
+    }
+    if (texture != surfaceTexture
+        || surface == null
+        || surface.getWidth() != getWidth()
+        || surface.getHeight() != getHeight()) {
+      surfaceTexture = texture;
+      surface = GrillMeStyle.surface(texture, getWidth(), getHeight());
+    }
+    return surface;
   }
 
   private void paintHeader(Graphics2D g) {

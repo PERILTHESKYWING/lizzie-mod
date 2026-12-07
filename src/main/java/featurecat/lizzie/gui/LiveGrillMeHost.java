@@ -212,4 +212,10 @@ final class LiveGrillMeHost implements GrillMeHost {
   public void analyseGame() {
     frame.flashAnalyzeGame(true, false);
   }
+
+  @Override
+  public java.awt.image.BufferedImage boardTexture() {
+    Config current = config.get();
+    return current == null || current.theme == null ? null : current.theme.board();
+  }
 }

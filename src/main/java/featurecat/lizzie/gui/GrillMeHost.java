@@ -59,4 +59,9 @@ interface GrillMeHost {
 
   /** Starts analysing the whole game, for a game that was not analysed yet. */
   void analyseGame();
+
+  /** The board image of the current theme, so the panel matches the board; null for none. */
+  default java.awt.image.BufferedImage boardTexture() {
+    return null;
+  }
 }
