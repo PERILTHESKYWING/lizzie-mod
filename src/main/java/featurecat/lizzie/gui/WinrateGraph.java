@@ -111,7 +111,7 @@ public class WinrateGraph {
     }
   }
 
-  private static class GraphPoint {
+  static class GraphPoint {
     final BoardHistoryNode node;
     final int x;
     final int y;
@@ -166,6 +166,20 @@ public class WinrateGraph {
   private boolean renderedShowWinrateLine;
   private boolean renderedFrameInPlayMode;
   private final Map<Integer, boolean[][]> quickOverviewDotMaskCache = new HashMap<>();
+  private WinrateGraphMotion motion;
+  private Runnable frameRequest;
+  private long frameNanos;
+
+  /** Called for each animation frame: redraws the graph pane. */
+  void setFrameRequest(Runnable frameRequest) {
+    this.frameRequest = frameRequest;
+    motion = null;
+  }
+
+  WinrateGraphMotion motion() {
+    if (motion == null) motion = new WinrateGraphMotion(frameRequest);
+    return motion;
+  }
 
   private int clampDotY(int dotY, int dotRadius) {
     return Math.max(origParams[1], Math.min(origParams[1] + origParams[3] - dotRadius * 2, dotY));
@@ -221,6 +235,7 @@ public class WinrateGraph {
     int haloRadius = markerRadius + 2;
     Paint previousPaint = g.getPaint();
     Stroke previousStroke = g.getStroke();
+    WinrateGraphStyle.markerGlow(g, centerX, centerY, markerRadius, fillColor);
     g.setColor(haloColor);
     g.fillOval(centerX - haloRadius, centerY - haloRadius, haloRadius * 2, haloRadius * 2);
     drawMetricMarkerCore(g, centerX, centerY, markerRadius, fillColor, borderColor);
@@ -618,6 +633,14 @@ public class WinrateGraph {
         && renderableMetrics.winrateRenderable)
       WinrateGraphFrame.drawScale(gBackground, frameFont, posx, posy, height, baselineText != null);
     if (suppressGraphContent) return;
+    frameNanos = System.nanoTime();
+    motion().setEnabled(Lizzie.config.smoothAnimations);
+    motion.showGame(
+        Lizzie.board.getHistory().getStart(),
+        () -> WinrateGraphMotion.hasCurve(requestedCurrentMove),
+        frameNanos);
+    WinrateGraphMotion.clipToReveal(
+        motion.revealFraction(frameNanos), posx, width, origParams, g, gBlunder, gBackground);
     boolean engineOrPkBoard = engineGamePlaying() || Lizzie.board.isPkBoard;
     boolean fillEnabled =
         !engineOrPkBoard
@@ -645,7 +668,7 @@ public class WinrateGraph {
     //    	else width=width*85/100;}
     g.setColor(winrateLineColor());
     // g.setColor(Color.BLACK);
-    g.setStroke(new BasicStroke(Lizzie.config.winrateStrokeWidth));
+    g.setStroke(WinrateGraphStyle.curve(Lizzie.config.winrateStrokeWidth));
 
     Optional<BoardHistoryNode> topOfVariation = Optional.empty();
     int numMoves = 0;
@@ -1025,7 +1048,7 @@ public class WinrateGraph {
           }
           if (forkNode != null && forkNode == node) {
             canDrawBlunderBar = true;
-            g.setStroke(new BasicStroke(Lizzie.config.winrateStrokeWidth));
+            g.setStroke(WinrateGraphStyle.curve(Lizzie.config.winrateStrokeWidth));
           }
           lastWr = wr;
           lastScore = score;
@@ -1051,7 +1074,7 @@ public class WinrateGraph {
             if (!data.blackToPlay && hasAnalysis) {
               lastScore = -lastScore;
             }
-            // g.setStroke(new BasicStroke(Lizzie.config.winrateStrokeWidth));
+            // g.setStroke(WinrateGraphStyle.curve(Lizzie.config.winrateStrokeWidth));
             topOfVariation = Optional.empty();
             if (continuationWinrate == null) {
               lastNodeOk = false;
@@ -1196,7 +1219,7 @@ public class WinrateGraph {
                   // Color lineColor = g.getColor();
                   Stroke previousStroke = g.getStroke();
                   g.setColor(Lizzie.config.scoreMeanLineColor);
-                  g.setStroke(new BasicStroke(Lizzie.config.scoreLeadStrokeWidth));
+                  g.setStroke(WinrateGraphStyle.curve(Lizzie.config.scoreLeadStrokeWidth));
                   drawFilledGraphLine(
                       g,
                       gBackground,
@@ -1240,7 +1263,7 @@ public class WinrateGraph {
             // Color lineColor = g.getColor();
             Stroke previousStroke = g.getStroke();
             g.setColor(Lizzie.config.scoreMeanLineColor);
-            g.setStroke(new BasicStroke(Lizzie.config.scoreLeadStrokeWidth));
+            g.setStroke(WinrateGraphStyle.curve(Lizzie.config.scoreLeadStrokeWidth));
             drawFilledGraphLine(
                 g,
                 gBackground,
@@ -1319,7 +1342,7 @@ public class WinrateGraph {
                   // Color lineColor = g.getColor();
                   Stroke previousStroke = g.getStroke();
                   g.setColor(Lizzie.config.scoreMeanLineColor);
-                  g.setStroke(new BasicStroke(Lizzie.config.scoreLeadStrokeWidth));
+                  g.setStroke(WinrateGraphStyle.curve(Lizzie.config.scoreLeadStrokeWidth));
                   drawFilledGraphLine(
                       g,
                       gBackground,
@@ -1363,7 +1386,7 @@ public class WinrateGraph {
             // Color lineColor = g.getColor();
             Stroke previousStroke = g.getStroke();
             g.setColor(Lizzie.config.scoreMeanLineColor);
-            g.setStroke(new BasicStroke(Lizzie.config.scoreLeadStrokeWidth));
+            g.setStroke(WinrateGraphStyle.curve(Lizzie.config.scoreLeadStrokeWidth));
             drawFilledGraphLine(
                 g,
                 gBackground,
@@ -1441,7 +1464,7 @@ public class WinrateGraph {
                 //                if (!node.isMainTrunk()) {
                 //                  g.setStroke(dashed);
                 //                } else
-                g.setStroke(new BasicStroke(Lizzie.config.scoreLeadStrokeWidth));
+                g.setStroke(WinrateGraphStyle.curve(Lizzie.config.scoreLeadStrokeWidth));
                 drawFilledGraphLine(
                     g,
                     gBackground,
@@ -1660,11 +1683,14 @@ public class WinrateGraph {
     BoardHistoryNode graphBaseNode = requestedCurrentMove;
     List<GraphPoint> renderedAnchors = buildGraphAnchorPoints(graphBaseNode);
     drawGraphAnchors(g, renderedAnchors);
+    if (Lizzie.config.showMistakeDots && Lizzie.config.showWinrateLine && !engineOrPkBoard)
+      WinrateMistakeDots.paint(g, renderedAnchors, Lizzie.config);
     drawMainCurrentMarkers(
         g, renderedAnchors, graphBaseNode, currentScoreMarkerMoveIndex, currentScoreMarkerMean);
     QuickOverviewLayout quickOverviewLayout =
         drawQuickOverview(g, gBlunder, gBackground, graphBaseNode, posx, width, numMoves);
     rememberRenderedPointSources(quickOverviewLayout, renderedAnchors);
+    motion.requestFrameIfAnimating();
   }
 
   static boolean shouldSuppressForActiveHumanSlGame(HumanSlGameController controller) {
@@ -1756,7 +1782,7 @@ public class WinrateGraph {
         new Rectangle(preferredX, preferredY - fm.getAscent(), textWidth, textHeight);
     Rectangle placed = placeGraphLabelBox(preferred, bounds, occupied);
     occupied.add(placed);
-    g.drawString(text, placed.x, placed.y + fm.getAscent());
+    WinrateGraphStyle.label(g, text, placed.x, placed.y + fm.getAscent());
   }
 
   private void drawLineLegend(Graphics2D g, int graphX, int graphY, int graphWidth) {
@@ -3051,7 +3077,11 @@ public class WinrateGraph {
             fillPath.lineTo(vx4, vy4);
           }
           fillPath.closePath();
-          gFill.setColor(aboveBaseline ? aboveFill : belowFill);
+          gFill.setPaint(
+              WinrateGraphStyle.areaFill(
+                  aboveBaseline ? aboveFill : belowFill,
+                  baselineY,
+                  aboveBaseline ? origParams[1] : origParams[1] + origParams[3]));
           gFill.fill(fillPath);
         });
     gFill.setPaint(previous);
@@ -3077,6 +3107,17 @@ public class WinrateGraph {
       double displayedScoreMean) {
     GraphPoint movePoint = currentMoveMarkerPoint(points, currentNode);
     int[] scorePoint = currentScoreMarkerPoint(scoreMoveIndex, displayedScoreMean);
+    int[][] glided =
+        motion()
+            .glide(
+                currentNode,
+                movePoint == null ? null : new int[] {movePoint.x, movePoint.y},
+                scorePoint,
+                params,
+                frameNanos,
+                g);
+    if (movePoint != null) movePoint = new GraphPoint(currentNode, glided[0][0], glided[0][1]);
+    scorePoint = glided[1];
     if (scorePoint == null) {
       if (movePoint != null) {
         drawCurrentMoveMarker(g, movePoint.x, movePoint.y, CURRENT_MOVE_MARKER_RADIUS);

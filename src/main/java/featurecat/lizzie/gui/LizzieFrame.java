@@ -649,6 +649,7 @@ public class LizzieFrame extends JFrame {
     subBoardRenderer = new SubBoardRenderer(false);
     variationTree = new VariationTree();
     winrateGraph = new WinrateGraph();
+    winrateGraph.setFrameRequest(this::repaintWinrateGraphFrame);
     toolbar = new BottomToolbar();
     topPanel = new TopHeaderPanel();
     menu = new Menu();
@@ -9973,6 +9974,15 @@ public class LizzieFrame extends JFrame {
       boardRenderer2.startNormalBoard();
       boardRenderer2.clearBranch();
     }
+  }
+
+  /** One animation frame of the winrate graph: redraws and repaints only the graph pane. */
+  void repaintWinrateGraphFrame() {
+    if (mainPanel == null || !Lizzie.config.showWinrateGraph) return;
+    redrawWinratePaneOnly = true;
+    refreshWinratePane = true;
+    DirtyRepaint.repaint(
+        mainPanel, new Rectangle(grx, gry, grw, grh), Config.isScaled, Lizzie.isMultiScreen);
   }
 
   void repaintSuggestionHoverPreview() {

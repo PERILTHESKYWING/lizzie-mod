@@ -1585,6 +1585,8 @@ public class Menu extends JMenuBar {
           }
         });
     winrate.add(showBlunderBar);
+    VisualEffectsMenuItems.addTo(
+        Suggestions, winrate, Lizzie.config, resourceBundle, () -> Lizzie.frame.refresh());
 
     final JFontCheckBoxMenuItem showMouseOverWinrateGraph =
         new JFontCheckBoxMenuItem(resourceBundle.getString("Menu.showMouseOverWinrateGraph"));

@@ -1849,7 +1849,7 @@ public class BoardRenderer {
       candidateGlow.reset();
       return;
     }
-    boolean animate = boardIndex == 0 && !isIndependBoard;
+    boolean animate = config.smoothAnimations && boardIndex == 0 && !isIndependBoard;
     long now = System.nanoTime();
     candidateGlow.showPosition(node, now);
     candidateGlow.paint(

@@ -111,6 +111,8 @@ public class Config {
   public boolean showBoardLightGradient = true;
   public boolean showHoverGlow = true;
   public boolean showPolicyGlow = true;
+  public boolean smoothAnimations = true;
+  public boolean showMistakeDots = true;
   // public double matchAiTemperature = 1;
   public boolean showMoveListGraph = true;
   public boolean whiteSuggestionWhite = false;
@@ -1765,6 +1767,8 @@ public class Config {
     showBoardLightGradient = uiConfig.optBoolean("show-board-light-gradient", true);
     showHoverGlow = uiConfig.optBoolean("show-hover-glow", true);
     showPolicyGlow = uiConfig.optBoolean("show-policy-glow", true);
+    smoothAnimations = uiConfig.optBoolean("smooth-animations", true);
+    showMistakeDots = uiConfig.optBoolean("show-mistake-dots", true);
     boardStyle = normalizeBoardStyle(uiConfig.optString("board-style", BOARD_STYLE_JAPANESE));
     uiConfig.put("board-style", boardStyle);
 
