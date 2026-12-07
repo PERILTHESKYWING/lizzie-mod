@@ -3,6 +3,7 @@ package featurecat.lizzie.update;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -87,9 +88,9 @@ class StartupClassCacheTest {
     Path jar = Files.writeString(app.resolve("lizzie-mod-abc1234.jar"), "jar");
     Path cfg = Files.writeString(app.resolve("LizzieYzy Next.cfg"), CFG);
     Path server = Files.createDirectories(root.resolve("runtime/lib/server"));
-    assertTrue(server.toFile().setWritable(false));
+    // Windows cannot make a folder read-only, and root may write anywhere: nothing to check there
+    assumeTrue(server.toFile().setWritable(false) && !Files.isWritable(server));
     try {
-      if (Files.isWritable(server)) return; // running as root: permissions are not enforced
       assertFalse(StartupClassCache.ensure(jar, thisJava(), server));
       assertEquals(CFG, Files.readString(cfg, StandardCharsets.ISO_8859_1));
       assertFalse(Files.exists(app.resolve("LizzieYzy Next.cfg.class-cache")), "tried again");
@@ -107,6 +108,15 @@ class StartupClassCacheTest {
 
     assertFalse(StartupClassCache.ensure(jar, thisJava(), baseArchivesPresent(root)));
     assertEquals(chosen, Files.readString(cfg, StandardCharsets.ISO_8859_1));
+  }
+
+  @Test
+  void aReadOnlyArchiveCanBeDeleted(@TempDir Path root) throws Exception {
+    Path archive = Files.writeString(root.resolve("probe.jsa"), "archive");
+    assertTrue(archive.toFile().setReadOnly());
+    StartupClassCache.deleteArchive(archive);
+    assertFalse(Files.exists(archive));
+    StartupClassCache.deleteArchive(archive); // already gone
   }
 
   private static Path baseArchivesPresent(Path root) throws Exception {

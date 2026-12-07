@@ -68,7 +68,7 @@ public final class StartupClassCache {
         Files.deleteIfExists(probe);
         accepted = runtimeAccepts(java, jvmOptions(text), probe);
       } finally {
-        Files.deleteIfExists(probe);
+        deleteArchive(probe);
       }
       if (!accepted) return false;
       String updated = withOptions(text);
@@ -162,6 +162,13 @@ public final class StartupClassCache {
     if (runtime == null) return null;
     Path server = runtime.resolve("lib").resolve("server");
     return Files.isDirectory(server) ? server : null;
+  }
+
+  /** Java writes archives read-only, and Windows refuses to delete a read-only file. */
+  static void deleteArchive(Path archive) throws IOException {
+    if (!Files.exists(archive)) return;
+    archive.toFile().setWritable(true);
+    Files.deleteIfExists(archive);
   }
 
   private static boolean run(List<String> command) {
