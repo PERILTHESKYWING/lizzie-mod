@@ -129,12 +129,17 @@ final class GrillBoardMarks implements BoardMarks {
       if (answer != null && answerColor != null) {
         int cx = left + answer[0] * squareWidth;
         int cy = top + answer[1] * squareHeight;
-        int radius = Math.max(3, squareWidth * 22 / 100);
-        g.setColor(answerColor);
-        g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
-        g.setColor(new Color(0x10, 0x1a, 0x18, 170));
-        g.setStroke(new BasicStroke(Math.max(1f, squareWidth / 30f)));
-        g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
+        if (same(gameMove, answer)) {
+          // The game's blunder again: its cross on the stone says it all.
+          paintCross(g, cx, cy, squareWidth * 13 / 10);
+        } else {
+          int radius = Math.max(4, squareWidth * 27 / 100);
+          g.setColor(answerColor);
+          g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+          g.setColor(new Color(0x10, 0x1a, 0x18, 190));
+          g.setStroke(new BasicStroke(Math.max(1.2f, squareWidth / 24f)));
+          g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
+        }
       }
     } finally {
       g.dispose();

@@ -293,6 +293,7 @@ final class GrillMeController {
     grade = value;
     award = session.answer(value);
     phase = Phase.JUDGED;
+    marks.showArea(null);
     marks.showAnswer(answerPoint, GrillMeStyle.verdictColor(value.verdict(), value.gameMove()));
     if (value.verdict().solved() && !value.playedBest()) {
       showBestOnBoard();
@@ -332,6 +333,8 @@ final class GrillMeController {
     marks.clearAnswer();
     if (revealed) {
       showBestOnBoard();
+    } else if (session.current() != null && session.current().hinted()) {
+      showHintArea();
     }
     phase = Phase.ANSWERING;
     host.refreshBoard();
@@ -359,9 +362,16 @@ final class GrillMeController {
       return;
     }
     session.hint();
-    int area = CoachBoardMarks.areaOf(best[0], best[1], host.boardWidth(), host.boardHeight());
-    marks.showArea(CoachBoardMarks.areaBounds(area, host.boardWidth(), host.boardHeight()));
+    showHintArea();
     host.refreshBoard();
+  }
+
+  private void showHintArea() {
+    int[] best = bestPoint();
+    if (best != null) {
+      int area = CoachBoardMarks.areaOf(best[0], best[1], host.boardWidth(), host.boardHeight());
+      marks.showArea(CoachBoardMarks.areaBounds(area, host.boardWidth(), host.boardHeight()));
+    }
   }
 
   /** Whether the engine's move in the puzzle position is known, for a hint or to show it. */
@@ -379,6 +389,7 @@ final class GrillMeController {
     if (phase == Phase.ANSWERING || phase == Phase.NO_ENGINE) {
       phase = Phase.JUDGED;
     }
+    marks.showArea(null);
     showBestOnBoard();
     host.refreshBoard();
   }

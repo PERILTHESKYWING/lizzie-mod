@@ -25,7 +25,9 @@ final class CoachButton extends JButton {
     /** A secondary button on the warm 恶手 card. */
     WARM,
     /** A text-only button on the warm 恶手 card. */
-    WARM_QUIET
+    WARM_QUIET,
+    /** A thin outline without fill, for minor actions such as Skip. */
+    GHOST
   }
 
   private Kind kind;
@@ -56,6 +58,10 @@ final class CoachButton extends JButton {
 
   static CoachButton accent() {
     return new CoachButton(Kind.ACCENT);
+  }
+
+  static CoachButton ghost() {
+    return new CoachButton(Kind.GHOST);
   }
 
   /** A key drawn faintly after the label, such as "H". */
@@ -108,6 +114,11 @@ final class CoachButton extends JButton {
           fill = hover ? CoachPanel.SURFACE : null;
           border = null;
           text = CoachPanel.MUTED;
+          break;
+        case GHOST:
+          fill = hover ? CoachPanel.SURFACE : null;
+          border = new Color(0x34, 0x3b, 0x3e);
+          text = new Color(0xc3, 0xcc, 0xc8);
           break;
         case ACCENT:
           fill = new Color(61, 190, 170, hover ? 48 : 31);

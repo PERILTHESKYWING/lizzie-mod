@@ -5,7 +5,6 @@ import featurecat.lizzie.training.GrillVerdict;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
@@ -26,6 +25,7 @@ final class GrillMeStyle {
   static final Color BODY = new Color(0xd0, 0xd7, 0xd4);
   static final Color MUTED = new Color(0x9b, 0xa5, 0xa1);
   static final Color FAINT = new Color(0x6c, 0x76, 0x72);
+  static final Color SECONDARY_NUMBER = new Color(0xc3, 0xcc, 0xc8);
   static final Color FLAME = new Color(0xff, 0x8a, 0x3d);
   static final Color FLAME_HOT = new Color(0xff, 0xc8, 0x57);
   static final Color CHECKING = new Color(0xb8, 0xc2, 0xbe);
@@ -143,10 +143,10 @@ final class GrillMeStyle {
     List<Integer> offsets = new ArrayList<>();
     int x = 0;
     for (Run run : runs) {
-      Font font = font(run.text(), run.bold() ? Font.BOLD : Font.PLAIN, size);
-      FontMetrics metrics = g.getFontMetrics(font);
+      int style = run.bold() ? Font.BOLD : Font.PLAIN;
       for (String token : tokens(run.text())) {
-        int tokenWidth = metrics.stringWidth(token);
+        // Measured with the font paintLines draws the token in, so mixed scripts never overlap.
+        int tokenWidth = g.getFontMetrics(font(token, style, size)).stringWidth(token);
         boolean space = token.isBlank();
         if (x + tokenWidth > width && x > 0 && !space && !closing(token)) {
           Run carried = null;

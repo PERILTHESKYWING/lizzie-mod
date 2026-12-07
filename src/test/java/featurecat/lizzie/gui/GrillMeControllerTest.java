@@ -329,6 +329,9 @@ class GrillMeControllerTest {
     int[] q4 = Board.convertNameToCoordinates("Q4", 19);
     controller.boardClicked(q4[0], q4[1]);
     assertEquals(50, controller.session().score());
+    assertNull(controller.marks().area(), "the hint area goes once the answer is graded");
+    controller.retry();
+    assertEquals(13, controller.marks().area()[0], "a retry of a hinted puzzle shows it again");
   }
 
   @Test
