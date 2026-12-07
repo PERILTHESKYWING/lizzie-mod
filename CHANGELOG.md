@@ -178,6 +178,11 @@ All notable maintenance updates to this fork are documented here.
   - In 边下边提醒 the panel lists the game's biggest mistakes. Clicking one opens the review at the position before it.
   - The game's own buttons step aside once it is over.
 
+- Clawd, a small orange pixel buddy, stands on the AI Coach buttons and reacts to the game.
+  - It waves hello when a game starts, watches the board while the AI thinks (scratching its head on a long think), squints happily at a good move, hops with a sparkle at a brilliant one, gets a puzzled ? at a slow or dubious move, startles at a blunder and sweats while you decide, points at the board when a hint is open, celebrates a win in confetti and gives a kind wave after a loss. It dozes off after 90 seconds on your turn. Click it to say hi.
+  - It only uses spare room above the buttons, never covers text, and leaves the coach panel when the window is too short. It rests most of the time and wakes its timer only when its pose changes, so it costs next to nothing.
+  - Hover over it and click × to hide it (it waves bye); 显示 Clawd under 更多设置 in the coach setup turns it back on.
+
 - AI 陪练 now starts with a KataGo of your own that was set up for play only.
   - When its GTP config has no analysis.cfg beside it, one is made from the bundled template, as the flash analysis command already does.
   - When something is really missing, the error now says what, the analysis config or the weights, with a pointer to KataGo Auto Setup. Before, every missing piece showed 未选择引擎。.

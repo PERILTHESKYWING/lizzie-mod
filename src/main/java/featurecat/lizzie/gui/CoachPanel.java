@@ -46,6 +46,7 @@ public final class CoachPanel extends JPanel {
       new CoachHistoryView(
           this::state, moveNumber -> withController(active -> active.reviewFrom(moveNumber)));
   private final JPanel actions;
+  private final CoachClawd clawd;
   private final CoachPanelContent content;
   private final JScrollPane scroll;
   private final JPanel grid = new JPanel(new GridLayout(0, 2, 8, 8));
@@ -76,7 +77,8 @@ public final class CoachPanel extends JPanel {
             BorderFactory.createEmptyBorder(18, 18, 18, 18)));
     setVisible(false);
     actions = buildActions();
-    content = new CoachPanelContent(summary, moveCard, history, actions);
+    clawd = new CoachClawd(new ClawdSetting(config), this::clawdTurnedOff);
+    content = new CoachPanelContent(summary, moveCard, history, actions, clawd);
     content.setBorder(getBorder());
     setBorder(null);
     scroll = new JScrollPane(content);
@@ -99,6 +101,7 @@ public final class CoachPanel extends JPanel {
       LizzieFrame.boardRenderer.setCoachMarks(value.assist().marks());
     }
     setVisible(true);
+    clawd.start();
     refreshTimer.start();
     refreshFromController();
   }
@@ -109,6 +112,7 @@ public final class CoachPanel extends JPanel {
     }
     controller = null;
     refreshTimer.stop();
+    clawd.stop();
     if (LizzieFrame.boardRenderer != null) {
       LizzieFrame.boardRenderer.setCoachMarks(null);
     }
@@ -185,6 +189,7 @@ public final class CoachPanel extends JPanel {
       return;
     }
     state = CoachPanelState.of(active, CoachPanel::text);
+    clawd.update(state);
     boolean stopping = active.isStopRequested();
     hintButton.setEnabled(!stopping && active.canHint());
     takeBackButton.setEnabled(!stopping && active.canTakeBack());
@@ -240,6 +245,11 @@ public final class CoachPanel extends JPanel {
     grid.removeAll();
     shown.forEach(grid::add);
     grid.revalidate();
+  }
+
+  private void clawdTurnedOff() {
+    content.revalidate();
+    repaint();
   }
 
   private void onPromptAction(CoachPanelState.Action action) {
