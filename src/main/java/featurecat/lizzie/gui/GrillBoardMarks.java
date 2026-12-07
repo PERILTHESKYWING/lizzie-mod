@@ -16,7 +16,6 @@ import java.awt.RenderingHints;
 final class GrillBoardMarks implements BoardMarks {
   static final Color GAME_MOVE = new Color(0xff, 0x6b, 0x5e);
   static final Color AI_MOVE = new Color(0x3d, 0xbe, 0xaa);
-  private static final Color AREA_FILL = new Color(61, 190, 170, 40);
   private static final Color AREA_EDGE = new Color(61, 190, 170, 190);
 
   private int[] gameMove;
@@ -109,12 +108,10 @@ final class GrillBoardMarks implements BoardMarks {
         int width = (area[2] - area[0] + 1) * squareWidth;
         int height = (area[3] - area[1] + 1) * squareHeight;
         int arc = squareWidth;
-        g.setColor(AREA_FILL);
-        g.fillRoundRect(x0, y0, width, height, arc, arc);
         g.setColor(AREA_EDGE);
         g.setStroke(
             new BasicStroke(
-                Math.max(1.5f, squareWidth / 16f),
+                Math.max(2f, squareWidth / 12f),
                 BasicStroke.CAP_ROUND,
                 BasicStroke.JOIN_ROUND,
                 1f,
@@ -126,24 +123,17 @@ final class GrillBoardMarks implements BoardMarks {
         paintCross(
             g, left + gameMove[0] * squareWidth, top + gameMove[1] * squareHeight, squareWidth);
       }
-      if (best != null) {
-        paintAiRing(
-            g,
-            left + best[0] * squareWidth,
-            top + best[1] * squareHeight,
-            squareWidth,
-            !same(best, answer));
+      if (best != null && !same(best, answer)) {
+        paintAiMove(g, left + best[0] * squareWidth, top + best[1] * squareHeight, squareWidth);
       }
       if (answer != null && answerColor != null) {
         int cx = left + answer[0] * squareWidth;
         int cy = top + answer[1] * squareHeight;
-        int radius = squareWidth * 56 / 100;
-        g.setColor(
-            new Color(answerColor.getRed(), answerColor.getGreen(), answerColor.getBlue(), 70));
-        g.setStroke(new BasicStroke(Math.max(4f, squareWidth / 5f)));
-        g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
+        int radius = Math.max(3, squareWidth * 22 / 100);
         g.setColor(answerColor);
-        g.setStroke(new BasicStroke(Math.max(2.2f, squareWidth / 11f)));
+        g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+        g.setColor(new Color(0x10, 0x1a, 0x18, 170));
+        g.setStroke(new BasicStroke(Math.max(1f, squareWidth / 30f)));
         g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
       }
     } finally {
@@ -153,9 +143,6 @@ final class GrillBoardMarks implements BoardMarks {
 
   /** A cross where the game's blunder was played, readable on wood, stones and dark themes. */
   private static void paintCross(Graphics2D g, int cx, int cy, int squareWidth) {
-    int radius = squareWidth * 42 / 100;
-    g.setColor(new Color(GAME_MOVE.getRed(), GAME_MOVE.getGreen(), GAME_MOVE.getBlue(), 46));
-    g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
     int arm = squareWidth * 22 / 100;
     float width = Math.max(2.4f, squareWidth / 8f);
     g.setStroke(new BasicStroke(width + 2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -168,26 +155,22 @@ final class GrillBoardMarks implements BoardMarks {
     g.drawLine(cx - arm, cy + arm, cx + arm, cy - arm);
   }
 
-  /** A teal ring around the engine's move; on an empty point it also reads "AI". */
-  private static void paintAiRing(Graphics2D g, int cx, int cy, int squareWidth, boolean label) {
-    int radius = squareWidth * 46 / 100;
-    g.setColor(new Color(AI_MOVE.getRed(), AI_MOVE.getGreen(), AI_MOVE.getBlue(), 60));
-    g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+  /** A teal disc reading "AI" on the engine's move, like a candidate of the analysis. */
+  private static void paintAiMove(Graphics2D g, int cx, int cy, int squareWidth) {
+    int radius = squareWidth * 44 / 100;
     g.setColor(AI_MOVE);
-    g.setStroke(new BasicStroke(Math.max(2.4f, squareWidth / 10f)));
+    g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+    g.setColor(new Color(0x0b, 0x26, 0x22, 160));
+    g.setStroke(new BasicStroke(Math.max(1f, squareWidth / 30f)));
     g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
-    if (!label) {
-      return;
-    }
     Font font = new Font(Font.SANS_SERIF, Font.BOLD, Math.max(8, squareWidth * 36 / 100));
     g.setFont(font);
     FontMetrics metrics = g.getFontMetrics();
     String text = "AI";
-    int x = cx - metrics.stringWidth(text) / 2;
-    int y = cy + (metrics.getAscent() - metrics.getDescent()) / 2;
-    g.setColor(new Color(0x0b, 0x26, 0x22, 150));
-    g.drawString(text, x + 1, y + 1);
-    g.setColor(new Color(0xe8, 0xff, 0xfa));
-    g.drawString(text, x, y);
+    g.setColor(new Color(0x0b, 0x26, 0x22));
+    g.drawString(
+        text,
+        cx - metrics.stringWidth(text) / 2,
+        cy + (metrics.getAscent() - metrics.getDescent()) / 2);
   }
 }

@@ -208,8 +208,8 @@ final class GrillMeStyle {
     g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
   }
 
-  /** The flame of Grill Me and of the streak counter; {@code heat} 0 to 1 makes it glow. */
-  static void paintFlame(Graphics2D g, float cx, float bottom, float height, float heat) {
+  /** The flame of Grill Me and of the streak counter. */
+  static void paintFlame(Graphics2D g, float cx, float bottom, float height) {
     float w = height * 0.72f;
     Path2D outer = new Path2D.Float();
     outer.moveTo(cx, bottom - height);
@@ -237,21 +237,6 @@ final class GrillMeStyle {
         cx,
         bottom - height);
     outer.closePath();
-    if (heat > 0) {
-      int glow = (int) (90 * heat);
-      g.setPaint(
-          new RadialGradientPaint(
-              cx,
-              bottom - height * 0.4f,
-              height,
-              new float[] {0f, 1f},
-              new Color[] {alpha(FLAME_HOT, glow), alpha(FLAME, 0)}));
-      g.fillOval(
-          Math.round(cx - height),
-          Math.round(bottom - height * 1.4f),
-          Math.round(height * 2),
-          Math.round(height * 2));
-    }
     g.setPaint(new GradientPaint(cx, bottom - height, FLAME_HOT, cx, bottom, FLAME));
     g.fill(outer);
     Path2D inner = new Path2D.Float();
