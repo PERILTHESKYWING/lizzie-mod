@@ -6,6 +6,9 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Insets;
 import java.awt.Point;
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
@@ -32,6 +35,9 @@ final class SuggestionTableScrollPane extends JScrollPane {
   private int bodyHeight;
   private int dataHeight;
   private int laidOutRowHeight;
+  private Supplier<?> highlight = () -> null;
+  private Object[] shownCells;
+  private Object shownHighlight;
 
   SuggestionTableScrollPane(JTable table) {
     super(table, VERTICAL_SCROLLBAR_ALWAYS, HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -63,7 +69,15 @@ final class SuggestionTableScrollPane extends JScrollPane {
     repaint();
   }
 
-  /** Called by the existing EDT refresh timer; the live model does not publish events. */
+  /** State outside the model that changes how rows are drawn, such as the clicked candidate. */
+  void setHighlight(Supplier<?> highlight) {
+    this.highlight = highlight;
+  }
+
+  /**
+   * Called by the existing EDT refresh timer; the live model does not publish events, so the rows
+   * are repainted only when a cell or the highlight differs from what was last drawn.
+   */
   void refreshData() {
     int height = (int) Math.min(Integer.MAX_VALUE, (long) table.getRowCount() * laidOutRowHeight);
     if (height != dataHeight) {
@@ -78,7 +92,27 @@ final class SuggestionTableScrollPane extends JScrollPane {
         changingGeometry = false;
       }
     }
-    table.repaint();
+    Object[] cells = cells();
+    Object shown = highlight.get();
+    if (!Arrays.equals(cells, shownCells) || !Objects.equals(shown, shownHighlight)) {
+      shownCells = cells;
+      shownHighlight = shown;
+      table.repaint();
+    }
+  }
+
+  private Object[] cells() {
+    int rows = table.getRowCount();
+    int columns = table.getModel().getColumnCount();
+    Object[] cells = new Object[rows * columns + 1];
+    cells[0] = rows;
+    for (int row = 0; row < rows; row++) {
+      for (int column = 0; column < columns; column++) {
+        int modelRow = table.convertRowIndexToModel(row);
+        cells[1 + row * columns + column] = table.getModel().getValueAt(modelRow, column);
+      }
+    }
+    return cells;
   }
 
   private void measureStyle() {
