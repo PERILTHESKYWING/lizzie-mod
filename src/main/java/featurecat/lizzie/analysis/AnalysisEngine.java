@@ -1564,13 +1564,11 @@ public class AnalysisEngine {
           targetAnalysisVisitsForCurrentRequest(showProgressDialog),
           (node, moveNum) -> shouldAnalyzeMissingNode(node));
     } else {
-      BoardHistoryNode node = firstHistoryActionNode(Lizzie.board.getHistory().getStart());
-      while (node != null) {
-        if (shouldAnalyzeMissingNode(node)) {
-          captureRequestPosition(node);
-          if (!sendRequest(node)) break;
-        }
-        node = nextHistoryActionNode(node);
+      for (BoardHistoryNode node :
+          QuickAnalysisOrder.currentFirst(
+              missingMainlineNodes(), Lizzie.board.getHistory().getCurrentHistoryNode())) {
+        captureRequestPosition(node);
+        if (!sendRequest(node)) break;
       }
     }
     int requestCount = analyzeMap.size();
@@ -1584,15 +1582,16 @@ public class AnalysisEngine {
   }
 
   private int countMissingMainlineRequests() {
-    int requestCount = 0;
+    return missingMainlineNodes().size();
+  }
+
+  private List<BoardHistoryNode> missingMainlineNodes() {
+    List<BoardHistoryNode> missing = new ArrayList<>();
     BoardHistoryNode node = firstHistoryActionNode(Lizzie.board.getHistory().getStart());
-    while (node != null) {
-      if (shouldAnalyzeMissingNode(node)) {
-        requestCount++;
-      }
-      node = nextHistoryActionNode(node);
+    for (; node != null; node = nextHistoryActionNode(node)) {
+      if (shouldAnalyzeMissingNode(node)) missing.add(node);
     }
-    return requestCount;
+    return missing;
   }
 
   /** Starts a resumable, non-blocking whole-game stage with an explicit visit target. */
