@@ -171,7 +171,7 @@ public class BoardRenderer {
   public int boardIndex = 0;
 
   /** The AI Coach's hint and recommendation marks; null outside a coaching game. */
-  private CoachBoardMarks coachMarks;
+  private BoardMarks coachMarks;
 
   private OpeningExplorerMarks openingMarks;
 
@@ -600,14 +600,10 @@ public class BoardRenderer {
                     markX,
                     markY,
                     stoneRadius,
-                    isSub
-                        ? Lizzie.board.lastWinrateDiff2(node)
-                        : Lizzie.board.lastWinrateDiff(node),
+                    isSub ? board.lastWinrateDiff2(node) : board.lastWinrateDiff(node),
                     node.getData().isKataData
                         ? Optional.of(
-                            isSub
-                                ? Lizzie.board.lastScoreMeanDiff2(node)
-                                : Lizzie.board.lastScoreMeanDiff(node))
+                            isSub ? board.lastScoreMeanDiff2(node) : board.lastScoreMeanDiff(node))
                         : Optional.empty(),
                     true);
               drawList[index] = 1;
@@ -4217,7 +4213,7 @@ public class BoardRenderer {
     return new Point(x, y);
   }
 
-  void setCoachMarks(CoachBoardMarks marks) {
+  void setCoachMarks(BoardMarks marks) {
     coachMarks = marks;
   }
 

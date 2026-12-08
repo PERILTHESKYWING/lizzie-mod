@@ -261,6 +261,7 @@ public class LizzieFrame extends JFrame {
   public HumanSlGameController humanSlGame = null;
   private HumanSlTrainingSession humanSlTrainingSession = new HumanSlTrainingSession();
   private CoachPanel coachPanel;
+  GrillMePanel grillMePanel;
   private OpeningExplorerPanel openingExplorer;
   private NewHumanSlGameDialog humanSlSetupDialog;
   private boolean startHumanSlAtCurrentRequested;
@@ -638,6 +639,8 @@ public class LizzieFrame extends JFrame {
     topPanel = new TopHeaderPanel();
     menu = new Menu();
     coachPanel = new CoachPanel(this);
+    grillMePanel =
+        GrillMePanel.live(this, () -> Lizzie.board, () -> Lizzie.leelaz, () -> Lizzie.config);
     openingExplorer =
         new OpeningExplorerPanel(
             Config.resolvedWorkDirPath().resolve("opening-explorer"),
@@ -1644,6 +1647,7 @@ public class LizzieFrame extends JFrame {
         });
     basePanel.add(engineStartupStatusButton, Integer.valueOf(12));
     basePanel.add(coachPanel, Integer.valueOf(13));
+    basePanel.add(grillMePanel, Integer.valueOf(13));
     basePanel.add(openingExplorer, Integer.valueOf(13));
     leftoverDragHandles = new InFrameLeftoverDragHandles(this);
     leftoverDragHandles.install(basePanel);
@@ -3657,8 +3661,8 @@ public class LizzieFrame extends JFrame {
                   Lizzie.config.getMyByoyomiTimes());
             if (!Lizzie.config.genmoveGameNoTime) sendAiTime(true, Lizzie.leelaz, true);
             clearWRNforGame(true);
+            Leelaz engine = Lizzie.leelaz;
             if (Lizzie.config.kataVisitsPlayoutsSettings) {
-              Leelaz engine = Lizzie.leelaz;
               if (Lizzie.config.kataVisits > 0)
                 engine.sendCommand("kata-set-param maxVisits " + Lizzie.config.kataVisits);
               else engine.sendCommand("kata-set-param maxVisits 1125899906842624");
@@ -3668,16 +3672,16 @@ public class LizzieFrame extends JFrame {
             }
             if (isHandicapGame) {
               Lizzie.board.getHistory().getData().blackToPlay = false;
-              if (Lizzie.leelaz.isKatago && Lizzie.config.useFreeHandicap)
-                Lizzie.leelaz.sendCommand("place_free_handicap " + gameInfo.getHandicap());
-              else Lizzie.leelaz.sendCommand("fixed_handicap " + gameInfo.getHandicap());
-              if (playerIsBlack) Lizzie.leelaz.genmove("w");
+              if (engine.isKatago && Lizzie.config.useFreeHandicap)
+                engine.sendCommand("place_free_handicap " + gameInfo.getHandicap());
+              else engine.sendCommand("fixed_handicap " + gameInfo.getHandicap());
+              if (playerIsBlack) engine.genmove("w");
             } else {
               Lizzie.frame.allowPlaceStone = true;
               if (!playerIsBlack && Lizzie.board.getHistory().isBlacksTurn()) {
-                Lizzie.leelaz.genmove("b");
+                engine.genmove("b");
               } else if (playerIsBlack && !Lizzie.board.getHistory().isBlacksTurn())
-                Lizzie.leelaz.genmove("w");
+                engine.genmove("w");
             }
             GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
             gameInfo.setPlayerBlack(
@@ -14097,10 +14101,8 @@ public class LizzieFrame extends JFrame {
       topPanelHeight = 0;
       topPanel.setVisible(false);
     }
-    boolean explorerDocked =
-        !coachPanel.isVisible() && openingExplorer != null && openingExplorer.isVisible();
-    int coachPanelWidth =
-        coachPanel.isVisible() ? CoachPanel.WIDTH : explorerDocked ? OpeningExplorerPanel.WIDTH : 0;
+    JComponent docked = DockedSidePanels.shown(coachPanel, grillMePanel, openingExplorer);
+    int coachPanelWidth = DockedSidePanels.width(docked);
     int contentHeight =
         resolvedContentLength(
             preferLaidOutLength(basePanel.getHeight(), getContentPane().getHeight()),
@@ -14122,9 +14124,7 @@ public class LizzieFrame extends JFrame {
         layout.mainPanel.y,
         Utils.zoomOut(layout.mainPanel.width),
         Utils.zoomOut(layout.mainPanel.height));
-    coachPanel.setBounds(coachPanel.isVisible() ? layout.coachPanel : new Rectangle());
-    if (openingExplorer != null)
-      openingExplorer.setBounds(explorerDocked ? layout.coachPanel : new Rectangle());
+    DockedSidePanels.place(layout.coachPanel, docked, coachPanel, grillMePanel, openingExplorer);
     toolbar.setBounds(layout.toolbar);
     layoutEngineStartupStatus(width);
     if (toolbar.showDetail) toolbar.setDetailIcon();
