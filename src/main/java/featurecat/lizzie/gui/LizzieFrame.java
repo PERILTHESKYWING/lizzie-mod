@@ -846,7 +846,10 @@ public class LizzieFrame extends JFrame {
       if (i == 2 || i == 4) column.setHeaderRenderer(cellRenderer);
       else column.setHeaderRenderer(cellRenderer2);
     }
-    listScrollpane = new SuggestionTableScrollPane(listTable);
+    SuggestionTableScrollPane suggestionPane = new SuggestionTableScrollPane(listTable);
+    suggestionPane.setHighlight(
+        () -> List.of(suggestionclick[0], suggestionclick[1], selectedorder));
+    listScrollpane = suggestionPane;
     refreshSuggestionTableStyle();
     varTreePane.addMouseMotionListener(
         new MouseAdapter() {
@@ -14308,17 +14311,10 @@ public class LizzieFrame extends JFrame {
       ArrayList<MoveData> data2 = new ArrayList<MoveData>();
 
       public int getColumnCount() {
-
-        // if ((Lizzie.leelaz!=null&&(Lizzie.leelaz.isKatago || Lizzie.leelaz.isSai))
-        //   || Lizzie.board.getData().isKataData) {
         return 6;
-        // } else {
-        //   return 5;
-        //  }
       }
 
       public int getRowCount() {
-        //   int rownum = 0;
         if (isInPlayMode()) return 0;
         data2 = new ArrayList<MoveData>();
         if (featurecat.lizzie.fox.FoxLiveSession.isActive()) bestMoves = getBestMoves();
@@ -14563,9 +14559,7 @@ public class LizzieFrame extends JFrame {
           && coords[1] == Lizzie.frame.suggestionclick[1]) {
         if (selectedorder >= 0 && selectedorder != row) {
           currentRow = row;
-          // selectedorder = -1;
           isChanged = true;
-          // setForeground(Color.RED);
         } else {
           isChanged = false;
         }

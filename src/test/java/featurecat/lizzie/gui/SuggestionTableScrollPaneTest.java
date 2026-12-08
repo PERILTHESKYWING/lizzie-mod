@@ -280,6 +280,50 @@ class SuggestionTableScrollPaneTest {
   }
 
   @Test
+  void refreshRepaintsRowsOnlyWhenCellsOrHighlightChange() throws Exception {
+    edt(
+        () -> {
+          int[] repaints = {0};
+          String[] winrate = {"55.0"};
+          int[] clicked = {-1};
+          JTable table =
+              new JTable(
+                  new javax.swing.table.AbstractTableModel() {
+                    public int getRowCount() {
+                      return 3;
+                    }
+
+                    public int getColumnCount() {
+                      return 2;
+                    }
+
+                    public Object getValueAt(int row, int column) {
+                      return column == 0 ? row + 1 : row == 0 ? winrate[0] : "40.0";
+                    }
+                  }) {
+                @Override
+                public void repaint() {
+                  repaints[0]++;
+                }
+              };
+          SuggestionTableScrollPane pane = new SuggestionTableScrollPane(table);
+          pane.setHighlight(() -> clicked[0]);
+          pane.setSize(300, 177);
+          pane.doLayout();
+          int[] expected = {1, 0, 1, 0, 1, 0};
+          Runnable[] changes = {
+            () -> {}, () -> {}, () -> winrate[0] = "56.0", () -> {}, () -> clicked[0] = 1, () -> {}
+          };
+          for (int i = 0; i < changes.length; i++) {
+            changes[i].run();
+            repaints[0] = 0;
+            pane.refreshData();
+            assertEquals(expected[i], repaints[0], "refresh " + i);
+          }
+        });
+  }
+
+  @Test
   void silentCandidateRefreshClampsRangeWithoutChangingDensityOrFollowingGrowth() throws Exception {
     edt(
         () -> {
