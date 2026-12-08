@@ -129,16 +129,28 @@ final class CoachClawd extends JComponent {
     if (!active) {
       return;
     }
+    Act reaction = ClawdMotion.reaction(last, state);
+    last = state;
+    show(ClawdMotion.mood(state), reaction, markColor(state));
+  }
+
+  /**
+   * Takes {@code next} as the mood and plays {@code reaction} when given; for panels other than the
+   * coach, which work out Clawd's mood themselves. Called on the event thread.
+   *
+   * @param mark the colour of a question or exclamation mark in the reaction, or null
+   */
+  void show(Mood next, Act reaction, Color mark) {
+    if (!active) {
+      return;
+    }
     long now = clock.getAsLong();
-    Mood next = ClawdMotion.mood(state);
     if (next != mood) {
       mood = next;
       moodStart = now;
     }
-    Act reaction = ClawdMotion.reaction(last, state);
-    last = state;
     if (reaction != null && setting.isOn()) {
-      play(reaction, markColor(state), now);
+      play(reaction, mark, now);
     }
     schedule(now);
   }

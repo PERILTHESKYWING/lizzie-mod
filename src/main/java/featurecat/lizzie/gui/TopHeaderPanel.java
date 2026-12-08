@@ -77,6 +77,7 @@ public class TopHeaderPanel extends JPanel {
           "Menu.komi",
           "Menu.rulesBtn",
           "Menu.reanalyzeBtn",
+          "GrillMe.button",
           "Menu.newGameBtn",
           "Menu.gobanBtn",
           "Menu.btnHawkeye.toolTipText",

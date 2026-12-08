@@ -65,7 +65,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   page: silence, -84 and -66 dBFS failed; -54 and -42 dBFS worked. Do not lower the level below -54,
   and do not go back to closing the line between sounds (PR #42) or to a stream of zeros (PR #40):
   neither helped.
+- Start-up: `analysis/EngineLaunchPrewarm` replays the autoload engine's previous launch (stored
+  in `<workdir>/engine-launch.json`) from `Lizzie.main`; `Leelaz` adopts it at `startOrAdopt` only
+  when argv, folder and env delta are identical.
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
+  `update/StartupClassCache` (run after it, same thread) dumps the runtime's base CDS archives
+  (jlink runtime ships none, so `-XX:+AutoCreateSharedArchive` needs them; ZGC maps
+  `classes_nocoops.jsa`) and adds AutoCreateSharedArchive with `$APPDIR\lizzie-classes.jsa`.
 - AI Coach buddy Clawd: `gui/ClawdSprite` (pixel art, poses), `gui/ClawdMotion` (moods and reactions
   as pure timelines), `gui/CoachClawd` (component: one single-shot timer that wakes only when the pose
   changes), `gui/ClawdSetting` (`ai-coach-clawd` in the ui config; switch in the coach setup).
@@ -74,5 +80,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Fox live uses Fox's own anonymous share-page protocol (`wss://wss.foxwq.com`). The live-game list
   needs a login: do not try to get around that. Test fixtures in `src/test/resources/fox` were encoded
   with protobufjs from the share page's schema; keep requests byte-identical to them.
+- Grill Me (training on the game's own blunders): scoring, picking and round state in `training/Grill*`
+  (pure, tested); the round on the board in `gui/GrillMeController` behind `GrillMeHost`
+  (`LiveGrillMeHost` for the app); `gui/GrillMePanel` docks right like the AI Coach
+  (`DockedSidePanels`), drawn on the theme's board image under a dark tint (`GrillMeStyle.surface`);
+  Clawd's moods and reactions there come from `gui/GrillClawdCues` through `CoachClawd.show`.
+  Toolbars saved before it existed do not show its button; the link under the
+  blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
+  plus critic agents, against the taste rules (no gradients, glows or pulses).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`).

@@ -9278,7 +9278,7 @@ public class Menu extends JMenuBar {
               AccessibilitySupport.localizedControlWidth(
                   chkShowBlack,
                   (int) chkShowBlack.getPreferredSize().getWidth()
-                      + (Lizzie.config.shouldWidenCheckBox ? 4 : 0)),
+                      + (config.shouldWidenCheckBox ? 4 : 0)),
               Config.menuHeight - 3));
     if (chkShowWhite == null) {
       chkShowWhite = new JFontCheckBox(resourceBundle.getString("Menu.White"));
@@ -9298,7 +9298,7 @@ public class Menu extends JMenuBar {
               AccessibilitySupport.localizedControlWidth(
                   chkShowWhite,
                   (int) chkShowWhite.getPreferredSize().getWidth()
-                      + (Lizzie.config.shouldWidenCheckBox ? Lizzie.config.isChinese ? 4 : 5 : 0)),
+                      + (config.shouldWidenCheckBox ? config.isChinese ? 4 : 5 : 0)),
               Config.menuHeight - 3));
     if (chkAnalyzeBlack == null) {
       chkAnalyzeBlack = new JFontCheckBox(resourceBundle.getString("Menu.Black"));

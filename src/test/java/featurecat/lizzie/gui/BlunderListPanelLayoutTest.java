@@ -936,6 +936,23 @@ class BlunderListPanelLayoutTest {
     return new ProblemMoveEntry(false, move, "Q16", loss, 0, false, 1200, false, 3);
   }
 
+  @Test
+  void grillMeLinkShowsWithBlundersAndOpensTheTraining() throws Exception {
+    edt(
+        () -> {
+          List<Integer> opened = new ArrayList<>();
+          BlunderListPanel panel =
+              new BlunderListPanel(
+                  e -> {}, () -> ProblemListSideFilter.BLACK, side -> {}, () -> opened.add(1));
+          panel.updateSnapshot(snapshot(), null);
+          assertFalse(panel.grillLink().isVisible(), "no blunders, nothing to grill");
+          panel.updateSnapshot(snapshot(row(3, 20)), null);
+          assertTrue(panel.grillLink().isVisible());
+          panel.grillLink().doClick();
+          assertEquals(List.of(1), opened);
+        });
+  }
+
   private static ProblemListSnapshot snapshot(ProblemMoveEntry... entries) {
     return new ProblemListSnapshot(
         ProblemListMetric.WINRATE_LOSS, List.of(entries), List.of(), 100, 100, false);
