@@ -59,7 +59,7 @@ public class SubBoardRenderer {
   private int cachedBoardWidth = 0, cachedBoardHeight = 0;
   private BufferedImage cachedStonesImage = emptyImage;
   // private BufferedImage cachedStonesImagedraged = emptyImage;
-  private BufferedImage blockimage = emptyImage;
+  private MoveBlock moveBlock;
   private BufferedImage kataEstimateImage = emptyImage;
   private BufferedImage heatimage = emptyImage;
 
@@ -745,7 +745,7 @@ public class SubBoardRenderer {
   }
 
   public void removeblock() {
-    blockimage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
+    moveBlock = null;
   }
 
   public void removeHeat() {
@@ -753,16 +753,18 @@ public class SubBoardRenderer {
   }
 
   public void drawmoveblock(int x, int y, boolean isblack) {
-    blockimage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
+    moveBlock = null;
     Stone[] stones = Lizzie.board.getStones();
     if (stones[Board.getIndex(x, y)].isBlack() || stones[Board.getIndex(x, y)].isWhite()) {
       return;
     }
-    Graphics2D g = blockimage.createGraphics();
-    int stoneX = scaledMarginWidth + squareWidth * x;
-    int stoneY = scaledMarginHeight + squareHeight * y;
-    g.setColor(isblack ? Color.BLACK : Color.WHITE);
-    g.fillRect(stoneX - stoneRadius / 2, stoneY - stoneRadius / 2, stoneRadius, stoneRadius);
+    moveBlock =
+        MoveBlock.centredOn(
+            scaledMarginWidth + squareWidth * x,
+            scaledMarginHeight + squareHeight * y,
+            stoneRadius / 2,
+            stoneRadius,
+            isblack);
   }
 
   //  public void drawbadstone(int x, int y, Stone stone) {
@@ -1114,7 +1116,7 @@ public class SubBoardRenderer {
     //    }
 
     // g.drawImage(cachedStonesImagedraged, x, y, null);
-    g.drawImage(blockimage, x, y, null);
+    MoveBlock.paint(moveBlock, g, x, y);
     //    if ((Lizzie.config.showKataGoEstimate
     //            && Lizzie.config.showKataGoEstimateOnSubbord
     //            && Lizzie.config.showKataGoEstimateOnSubbord)

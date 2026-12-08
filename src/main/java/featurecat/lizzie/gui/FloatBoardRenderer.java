@@ -65,7 +65,7 @@ public class FloatBoardRenderer {
   private int cachedBoardWidth2 = 0, cachedBoardHeight2 = 0;
   private BufferedImage cachedStonesImage = emptyImage;
   private BufferedImage cachedStonesImagedraged = emptyImage;
-  private BufferedImage blockimage = emptyImage;
+  private MoveBlock moveBlock;
   private BufferedImage selectImage = emptyImage;
   private BufferedImage unImportantSugg = emptyImage;
   private boolean unImportantCleared = false;
@@ -74,7 +74,6 @@ public class FloatBoardRenderer {
   private BufferedImage cachedBackgroundImage = emptyImage;
   // private BufferedImage importantSugg = emptyImage;
   private ArrayList<BufferedImage> cachedSelectImage = new ArrayList<BufferedImage>();
-  private boolean hasBlockimage = false;
   private BufferedImage kataEstimateImage = emptyImage;
 
   private BufferedImage cachedBoardImage = emptyImage;
@@ -620,30 +619,23 @@ public class FloatBoardRenderer {
   }
 
   public void removeblock() {
-    if (hasBlockimage) {
-      blockimage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
-      hasBlockimage = false;
-    }
+    moveBlock = null;
   }
 
   public void drawmoveblock(int x, int y, boolean isblack) {
     if (boardWidth == 0 || boardHeight == 0) return;
-    blockimage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
+    moveBlock = null;
     Stone[] stones = Lizzie.board.getStones();
     if (stones[Board.getIndex(x, y)].isBlack() || stones[Board.getIndex(x, y)].isWhite()) {
       return;
     }
-    Graphics2D g = blockimage.createGraphics();
-    int stoneX = scaledMarginWidth + squareWidth * x;
-    int stoneY = scaledMarginHeight + squareHeight * y;
-    g.setColor(isblack ? Color.BLACK : Color.WHITE);
-    g.fillRect(
-        stoneX - squareWidth * 23 / 100,
-        stoneY - squareWidth * 23 / 100,
-        squareWidth * 46 / 100,
-        squareWidth * 46 / 100);
-    hasBlockimage = true;
-    g.dispose();
+    moveBlock =
+        MoveBlock.centredOn(
+            scaledMarginWidth + squareWidth * x,
+            scaledMarginHeight + squareHeight * y,
+            squareWidth * 23 / 100,
+            squareWidth * 46 / 100,
+            isblack);
   }
 
   private boolean isShowingEstimate = false;
@@ -930,7 +922,7 @@ public class FloatBoardRenderer {
       g.drawImage(cachedStonesShadowImage, x, y, null);
       g.drawImage(cachedStonesImage, x, y, null);
     }
-    g.drawImage(blockimage, x, y, null);
+    MoveBlock.paint(moveBlock, g, x, y);
     if ((Lizzie.config.showKataGoEstimate && Lizzie.config.showKataGoEstimateOnMainbord)
         || Lizzie.frame.isShowingHeatmap)
       if (!shouldShowCountBlockBelow()) g.drawImage(kataEstimateImage, x, y, null);
