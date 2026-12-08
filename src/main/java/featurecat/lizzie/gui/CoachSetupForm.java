@@ -59,6 +59,8 @@ final class CoachSetupForm extends JPanel {
   private final CoachSetupWidgets.SheetButton fewerStones;
   private final CoachSetupWidgets.SheetButton moreStones;
   private final CoachSetupWidgets.Switch fromCurrent;
+  private final CoachSetupWidgets.Switch clawd;
+  private final ClawdSetting clawdSetting;
   private final boolean fromCurrentAvailable;
   private final double evenKomi;
   private TrainingMode mode = TrainingMode.LIVE_FEEDBACK;
@@ -162,6 +164,10 @@ final class CoachSetupForm extends JPanel {
     fromCurrent =
         new CoachSetupWidgets.Switch(
             t("HumanSlTraining.fromCurrent", "Start from the current position"), () -> {});
+    clawdSetting = context.clawd();
+    clawd =
+        new CoachSetupWidgets.Switch(t("HumanSlTraining.clawd", "Show Clawd"), this::clawdChanged);
+    clawd.setOn(clawdSetting.isOn(), false);
     add(rankTable);
     add(weaker);
     add(slider);
@@ -173,6 +179,7 @@ final class CoachSetupForm extends JPanel {
     add(fewerStones);
     add(moreStones);
     add(fromCurrent);
+    add(clawd);
     selectMode(mode);
     slider.setValue(CoachLevel.DEFAULT.ordinal(), false);
     updateMoreControls();
@@ -230,6 +237,10 @@ final class CoachSetupForm extends JPanel {
     repaint();
   }
 
+  private void clawdChanged() {
+    clawdSetting.setOn(clawd.isOn());
+  }
+
   private void rankChanged() {
     weaker.setEnabled(isEnabled() && slider.value() > 0);
     stronger.setEnabled(isEnabled() && slider.value() < CoachLevel.values().length - 1);
@@ -262,9 +273,11 @@ final class CoachSetupForm extends JPanel {
     fewerStones.setVisible(more);
     moreStones.setVisible(more);
     fromCurrent.setVisible(more);
+    clawd.setVisible(more);
     fewerStones.setEnabled(enabled && handicap > 0);
     moreStones.setEnabled(enabled && handicap < 9);
     fromCurrent.setEnabled(enabled && fromCurrentAvailable);
+    clawd.setEnabled(enabled);
     // With a handicap the player always takes Black and receives the stones.
     color.setEnabled(enabled && handicap == 0);
     if (handicap > 0) {
@@ -396,8 +409,9 @@ final class CoachSetupForm extends JPanel {
         moreStones.setBounds(stepperRight - 32, y + (ROW - 32) / 2, 32, 32);
         fewerStones.setBounds(stepperRight - 32 - 4 - 80 - 4 - 32, y + (ROW - 32) / 2, 32, 32);
         fromCurrent.setBounds(width - 44, y + 2 * ROW + (ROW - 28) / 2, 44, 28);
+        clawd.setBounds(width - 44, y + 3 * ROW + (ROW - 28) / 2, 44, 28);
       }
-      y += 3 * ROW;
+      y += 4 * ROW;
     }
     return y;
   }
@@ -486,6 +500,14 @@ final class CoachSetupForm extends JPanel {
                     "HumanSlTraining.fromCurrent.note",
                     "Play on from the position on the main board")
                 : t("HumanSlTraining.fromCurrent.empty", "The main board has no moves yet"),
+            true);
+        moreRow(
+            g,
+            rowTop + 3 * ROW,
+            t("HumanSlTraining.clawd", "Show Clawd"),
+            t(
+                "HumanSlTraining.clawd.note",
+                "A little buddy in the coach panel that reacts to your moves"),
             false);
       }
     } finally {

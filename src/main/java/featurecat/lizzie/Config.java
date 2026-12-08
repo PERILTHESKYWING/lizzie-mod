@@ -39,7 +39,6 @@ public class Config {
   public static final String BOARD_STYLE_CHINESE_CLASSIC = "chinese-classic";
 
   public String language = "en";
-  // public boolean showBorder = false;
   public boolean showMoveNumber = false;
   public int onlyLastMoveNumber = 10;
   // 0: Do not show; -1: Show all move number; other: Show last move number
@@ -56,7 +55,6 @@ public class Config {
   public boolean showRawBoard = false;
   public boolean showBestMovesTemporarily = false;
   public boolean showCaptured = true;
-  //  public boolean showDynamicKomi = false;
   public double replayBranchIntervalSeconds = 0.5;
   public boolean showCoordinates = true;
   public String boardStyle = BOARD_STYLE_JAPANESE;
@@ -66,7 +64,6 @@ public class Config {
   public boolean showlcbcolor = false;
   public boolean fastChange = true;
   public boolean showKataGoScoreLeadWithKomi = false;
-  //  public boolean kataGoScoreMeanAlwaysBlack = false;
   public boolean showKataGoEstimate = false;
   public boolean showKataGoEstimateOnSubbord = true;
   public boolean showKataGoEstimateOnMainbord = true;
@@ -75,7 +72,6 @@ public class Config {
   public boolean showStatus = true;
   public boolean isClassicMode = false;
   public boolean isAppleStyle = false;
-  // public boolean changedStatus = false;
   public boolean showBranch = true;
   public boolean showBestMoves = true;
   public boolean showNextMoves = true;
@@ -100,7 +96,6 @@ public class Config {
   public boolean playSound = true;
   public boolean notPlaySoundInSync = true;
   public boolean noRefreshOnMouseMove = true;
-  // public boolean syncBoth = false;
   public boolean showBlueRing = true;
   public boolean isShowingWinrateGraph = true;
   public boolean isShowingMoveList = true;
@@ -110,7 +105,9 @@ public class Config {
   public boolean showStoneHighlight = true;
   public boolean showBoardLightGradient = true;
   public boolean showHoverGlow = true;
-  // public double matchAiTemperature = 1;
+  public boolean showCandidateGlow = true;
+  public boolean smoothAnimations = true;
+  public boolean showMistakeDots = true;
   public boolean showMoveListGraph = true;
   public boolean whiteSuggestionWhite = false;
   public boolean whiteSuggestionOrderWhite = false;
@@ -190,7 +187,6 @@ public class Config {
   public Color commentNodeColor = null;
   public Optional<List<Double>> blunderWinrateThresholds;
   public Optional<Map<Double, Color>> blunderNodeColors;
-  // public int nodeColorMode = 0;
   public boolean appendWinrateToComment = true;
   public int boardPositionProportion = 4;
   public int limitBranchLength = 15;
@@ -1763,6 +1759,9 @@ public class Config {
     showStoneHighlight = uiConfig.optBoolean("show-stone-highlight", true);
     showBoardLightGradient = uiConfig.optBoolean("show-board-light-gradient", true);
     showHoverGlow = uiConfig.optBoolean("show-hover-glow", true);
+    showCandidateGlow = uiConfig.optBoolean("show-candidate-glow", true);
+    smoothAnimations = uiConfig.optBoolean("smooth-animations", true);
+    showMistakeDots = uiConfig.optBoolean("show-mistake-dots", true);
     boardStyle = normalizeBoardStyle(uiConfig.optString("board-style", BOARD_STYLE_JAPANESE));
     uiConfig.put("board-style", boardStyle);
 
