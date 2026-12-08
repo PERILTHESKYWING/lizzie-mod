@@ -10,6 +10,7 @@ import featurecat.lizzie.Config;
 import featurecat.lizzie.EngineStartupStatus;
 import featurecat.lizzie.ExtraMode;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.AnalysisDiskCache;
 import featurecat.lizzie.analysis.AnalysisEngine;
 import featurecat.lizzie.analysis.AnalysisResourceCoordinator;
 import featurecat.lizzie.analysis.AutomaticQuickAnalysisTask;
@@ -322,6 +323,7 @@ public class LizzieFrame extends JFrame {
   private Runnable pendingKifuRulesConsent;
   private Runnable failedKifuPositionRetry;
   private AutomaticQuickAnalysisTask automaticQuickAnalysisTask;
+  private AnalysisCacheController analysisCache;
   private final HumanSlStrengthPreparation humanSlStrengthPreparation =
       new HumanSlStrengthPreparation();
   private javax.swing.Timer humanSlPreparationTimer;
@@ -412,7 +414,6 @@ public class LizzieFrame extends JFrame {
   private int blunderTableColum2Width;
   public int blunderTableColum3Width;
   javax.swing.Timer tableTimer;
-  // javax.swing.Timer blunderTableTimer;
   private TableModel listDataModel;
   private boolean scoreColumnIsHidden = false;
   private boolean scoreIsHiddenInBlunderTable = false;
@@ -433,7 +434,6 @@ public class LizzieFrame extends JFrame {
   public AnalysisTable analysisTable;
   static JTextField text;
 
-  // private boolean isSavingImage = false;
   public boolean isKeepingForce = false;
 
   public int grx;
@@ -467,8 +467,6 @@ public class LizzieFrame extends JFrame {
 
   private int selectX1;
   private int selectY1;
-  // private int selectX2;
-  // private int selectY2;
 
   public int selectCoordsX1;
   public int selectCoordsY1;
@@ -489,11 +487,7 @@ public class LizzieFrame extends JFrame {
   private FoxLiveDialog foxLiveDialog;
   public BrowserInitializing browserInitializing;
   private final AtomicBoolean browserStarting = new AtomicBoolean(false);
-  //  JFrame frame;
-  //  ArrayList<String> urlList;
-  //  int urlIndex;
   public static OnlineDialog onlineDialog;
-  // public int mode1;
 
   String weightText = "";
   String weightText2 = "";
@@ -515,9 +509,6 @@ public class LizzieFrame extends JFrame {
   private int varTreeY;
   private int varTreeW;
   private int varTreeH;
-  // private long startTreeRenderTime;
-  // private boolean drawWrong = false;
-  //   private boolean mouseOnVarTree = false;
 
   private BoardHistoryNode treeNode;
   public boolean redrawTree = false;
@@ -584,7 +575,6 @@ public class LizzieFrame extends JFrame {
   public volatile boolean mouseOverChanged = false;
   public volatile boolean isAutoReplying = false;
   public boolean isBatchAnalysisMode = false;
-  // int testFontSize = 12;
   private Color blunderBackground =
       Lizzie.config.useMorandiColors ? MorandiPalette.BG_SECONDARY : new Color(225, 225, 225);
   private Color blunderForeground =
@@ -2079,7 +2069,8 @@ public class LizzieFrame extends JFrame {
   }
 
   BoardHistoryList currentHistory() {
-    return Lizzie.board == null ? null : Lizzie.board.getHistory();
+    Board board = Lizzie.board;
+    return board == null ? null : board.getHistory();
   }
 
   private BoardHistoryNode currentGameRoot() {
@@ -2133,7 +2124,8 @@ public class LizzieFrame extends JFrame {
 
   boolean shouldShowBestMovesFor(BoardHistoryNode node) {
     if (Lizzie.board != null && Lizzie.board.isSetupMode()) return false;
-    boolean configured = Lizzie.config != null && Lizzie.config.showBestMovesNow();
+    Config config = Lizzie.config;
+    boolean configured = config != null && config.showBestMovesNow();
     WholeGameAnalysisResultView resultView = wholeGameAnalysisResultView;
     return resultView == null
         ? configured
@@ -8450,11 +8442,6 @@ public class LizzieFrame extends JFrame {
     int commandsY =
         top + min((mainPanel.getHeight() - top) / 2 - boxHeight / 2, mainPanel.getHeight() - top);
 
-    //    BufferedImage result = new BufferedImage(boxWidth, boxHeight, TYPE_INT_ARGB);
-    //    filter10.filter(
-    //        cachedBackground.getSubimage(commandsX, commandsY, boxWidth, boxHeight), result);
-    //    g.drawImage(result, commandsX, commandsY, null);
-
     g.setColor(
         Lizzie.config.useMorandiColors ? MorandiPalette.CONTROLS_OVERLAY : new Color(0, 0, 0, 130));
     g.fillRect(commandsX, commandsY, boxWidth, boxHeight);
@@ -9253,11 +9240,12 @@ public class LizzieFrame extends JFrame {
     if (Lizzie.board.hasRealMoveOrPassHistory() && !confirmStartingPositionConversion()) {
       return false;
     }
-    boolean resumeAnalysis = Lizzie.leelaz != null && Lizzie.leelaz.isPondering();
+    Leelaz primary = Lizzie.leelaz;
+    boolean resumeAnalysis = primary != null && primary.isPondering();
     boolean converted = Lizzie.board.convertCurrentPositionToStartingPosition();
     if (converted) {
       clearSetupOverlayState();
-      if (Lizzie.leelaz != null && !EngineManager.isEmpty) {
+      if (primary != null && !EngineManager.isEmpty) {
         scheduleEngineSyncAndResumeAfterKifuLoad(
             0, resumeAnalysis ? this::resumeForegroundAnalysisForConfirmedPosition : null, false);
       }
@@ -9306,8 +9294,6 @@ public class LizzieFrame extends JFrame {
     if (isPlayingAgainstLeelaz || isAnaPlayingAgainstLeelaz) return;
     BoardHistoryNode targetNode = resolveWinrateGraphTargetNode(x, y);
     if (targetNode != null) {
-      // isPlayingAgainstLeelaz = false;
-      // noautocounting();
       if (canGoAfterload) goToWinrateGraphTarget(targetNode, false);
     }
   }
@@ -10040,14 +10026,6 @@ public class LizzieFrame extends JFrame {
       clearMoved();
     }
   }
-
-  //  public void clearMoved2() {
-  //    isReplayVariation = false;
-  //    Lizzie.frame.isMouseOver = false;
-  //    boardRenderer2.startNormalBoard();
-  //    boardRenderer2.clearBranch();
-  //    boardRenderer2.notShowingBranch();
-  //  }
 
   public boolean isMouseOver(int x, int y) {
     BoardHistoryNode displayNode = getDisplayNode();
@@ -17541,6 +17519,8 @@ public class LizzieFrame extends JFrame {
       SwingUtilities.invokeLater(() -> ensureAnalysisResumedAfterLoad(positionAlreadyConfirmed));
       return false;
     }
+    if (analysisCache != null && analysisCache.gameOpened(currentHistory()) > 0)
+      refreshCompletedSilentAnalysisProgress();
     if (EngineGamePresentation.current().startingOrPlaying()
         || isPlayingAgainstLeelaz
         || isAnaPlayingAgainstLeelaz) {
@@ -17648,6 +17628,7 @@ public class LizzieFrame extends JFrame {
               @Override
               public void completed(AutomaticQuickAnalysisTask.Settlement settlement) {
                 if (automaticQuickAnalysisRoot != root || currentHistoryRoot() != root) return;
+                if (analysisCache != null) analysisCache.saveCurrent();
                 refreshCompletedSilentAnalysisProgress();
                 if (settlement.restore().permitsForegroundAnalysis()) {
                   resumeForegroundAnalysisForCurrentPosition(settlement.positionAlreadyConfirmed());
@@ -17705,9 +17686,25 @@ public class LizzieFrame extends JFrame {
   }
 
   BoardHistoryNode currentHistoryRoot() {
-    return Lizzie.board == null || Lizzie.board.getHistory() == null
-        ? null
-        : Lizzie.board.getHistory().getStart();
+    BoardHistoryList history = currentHistory();
+    return history == null ? null : history.getStart();
+  }
+
+  /** Starts the analysis cache (see {@link AnalysisCacheController}) once the window exists. */
+  public void startAnalysisCache() {
+    if (analysisCache != null) return;
+    java.nio.file.Path file =
+        Config.resolvedWorkDirPath().resolve("analysis-cache").resolve("positions.bin");
+    analysisCache =
+        new AnalysisCacheController(
+            new AnalysisDiskCache(file, AnalysisDiskCache.DEFAULT_MAX_BYTES),
+            history -> AnalysisDiskCache.scopeFor(history, Lizzie.leelaz, Lizzie.config),
+            AnalysisCacheController::retryOnEventThread,
+            this::refreshCompletedSilentAnalysisProgress);
+  }
+
+  public void saveAnalysisCache() {
+    if (analysisCache != null) analysisCache.saveAndFlush(3000);
   }
 
   AutomaticQuickAnalysisTask.Readiness automaticQuickAnalysisReadiness() {

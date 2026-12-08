@@ -4600,8 +4600,7 @@ public class SGFParser {
     applyAnalysisTagOnDetachedHistory(history.getData(), tag, tagContent);
   }
 
-  private static void applyAnalysisTagOnDetachedHistory(
-      BoardData target, String tag, String tagContent) {
+  static void applyAnalysisTagOnDetachedHistory(BoardData target, String tag, String tagContent) {
     if (target == null || Utils.isBlank(tagContent)) {
       return;
     }
