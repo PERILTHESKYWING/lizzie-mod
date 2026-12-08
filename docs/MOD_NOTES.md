@@ -59,6 +59,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   page: silence, -84 and -66 dBFS failed; -54 and -42 dBFS worked. Do not lower the level below -54,
   and do not go back to closing the line between sounds (PR #42) or to a stream of zeros (PR #40):
   neither helped.
+- Start-up: `analysis/EngineLaunchPrewarm` replays the autoload engine's previous launch (stored
+  in `<workdir>/engine-launch.json`) from `Lizzie.main`; `Leelaz` adopts it at `startOrAdopt` only
+  when argv, folder and env delta are identical.
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
   `update/StartupClassCache` (run after it, same thread) dumps the runtime's base CDS archives
   (jlink runtime ships none, so `-XX:+AutoCreateSharedArchive` needs them; ZGC maps

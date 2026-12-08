@@ -242,19 +242,15 @@ public class Leelaz {
     SEND_FAILED
   }
 
-  // private static final long MINUTE = 60 * 1000; // number of milliseconds in a minute
   private static final Runnable NO_OP_RESPONSE_HANDLER = () -> {};
   private static final int NO_RESPONSE_COMMAND_ID = -1;
   private static final long FOREGROUND_INITIAL_STOP_TIMEOUT_MILLIS = 8000L;
   private static final long FOREGROUND_RELEASE_STOP_TIMEOUT_MILLIS = 8000L;
   private static final long STARTUP_COMMAND_DELIVERY_TIMEOUT_MILLIS = 8000L;
 
-  // private long maxAnalyzeTimeMillis; // , maxThinkingTimeMillis;
   int cmdNumber;
   int modifyNumber;
   private int currentCmdNum;
-  // public int modifyCmdNum;
-  // private boolean isResponse=false;
   private ArrayDeque<QueuedCommand> cmdQueue;
   private ArrayDeque<QueuedCommand> foregroundRestoreQueue;
   private volatile boolean normalCommandSendInProgress;
@@ -372,11 +368,9 @@ public class Leelaz {
   private volatile EngineStartupDiagnostics.Attempt startupDiagnosticAttempt;
   private EngineStartupDiagnostics.Attempt presentedStartupDiagnosticAttempt;
 
-  // public Board board;
   private volatile List<MoveData> bestMoves;
   private final Object previousAnalysisSummaryLock = new Object();
   private AnalysisSummaryBatch previousAnalysisSummaryBatch;
-  // private List<MoveData> bestMovesTemp;
   // public boolean canGetGenmoveInfo = false;
   private boolean underPonder = false;
   public boolean canGetSummaryInfo = false;
@@ -1686,7 +1680,12 @@ public class Leelaz {
       processBuilder.redirectErrorStream(false);
       if (startupDiagnosticAttempt != null) startupDiagnosticAttempt.capture(processBuilder);
       try {
-        process = processBuilder.start();
+        process =
+            EngineLaunchPrewarm.shared()
+                .startOrAdopt(
+                    oriEngineCommand,
+                    processBuilder,
+                    engineGameStartupTransaction == null && !deferredEngineGameRecovery && !isSSH);
         if (startupDiagnosticAttempt != null) startupDiagnosticAttempt.attachProcess(process);
         recordUpdateEngineStartProcess(process);
         AnalysisResourceCoordinator.processStarted(
