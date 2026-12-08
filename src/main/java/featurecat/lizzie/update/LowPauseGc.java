@@ -34,20 +34,30 @@ public final class LowPauseGc {
 
   private LowPauseGc() {}
 
-  /** On the Windows app image, adds the options in the background when not done before. */
+  /**
+   * On the Windows app image, adds the options in the background when not done before, then the
+   * {@link StartupClassCache} (in the same thread: both rewrite the launcher config).
+   */
   public static void ensureInBackground() {
     if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) return;
     Thread t =
         new Thread(
             () -> {
+              Path jar = runningJar();
+              if (jar == null) return;
+              Path java = javaNextTo(jar);
               try {
-                Path jar = runningJar();
-                if (jar != null) ensure(jar, javaNextTo(jar));
+                ensure(jar, java);
               } catch (RuntimeException e) {
                 LOGGER.info("Low-pause GC setup skipped", e);
               }
+              try {
+                StartupClassCache.ensure(jar, java);
+              } catch (RuntimeException e) {
+                LOGGER.info("Startup class cache setup skipped", e);
+              }
             },
-            "low-pause-gc");
+            "launcher-options");
     t.setDaemon(true);
     t.setPriority(Thread.MIN_PRIORITY);
     t.start();
@@ -92,6 +102,11 @@ public final class LowPauseGc {
 
   /** The config with the options appended to its {@code [JavaOptions]} section (made if absent). */
   static String withOptions(String cfgText) {
+    return withOptions(cfgText, OPTIONS);
+  }
+
+  /** The config with {@code options} appended to its {@code [JavaOptions]} section. */
+  static String withOptions(String cfgText, List<String> options) {
     String nl = cfgText.contains("\r\n") ? "\r\n" : "\n";
     List<String> lines = new ArrayList<>(List.of(cfgText.split("\r?\n", -1)));
     if (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) lines.remove(lines.size() - 1);
@@ -100,7 +115,7 @@ public final class LowPauseGc {
       if (lines.get(i).trim().equalsIgnoreCase("[JavaOptions]")) section = i;
     }
     List<String> add = new ArrayList<>();
-    for (String option : OPTIONS) add.add("java-options=" + option);
+    for (String option : options) add.add("java-options=" + option);
     if (section < 0) {
       lines.add("[JavaOptions]");
       lines.addAll(add);
