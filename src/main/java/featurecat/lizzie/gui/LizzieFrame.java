@@ -10023,14 +10023,6 @@ public class LizzieFrame extends JFrame {
     }
   }
 
-  //  public void clearMoved2() {
-  //    isReplayVariation = false;
-  //    Lizzie.frame.isMouseOver = false;
-  //    boardRenderer2.startNormalBoard();
-  //    boardRenderer2.clearBranch();
-  //    boardRenderer2.notShowingBranch();
-  //  }
-
   public boolean isMouseOver(int x, int y) {
     BoardHistoryNode displayNode = getDisplayNode();
     if (!shouldShowCandidatesFor(displayNode)) {
