@@ -207,7 +207,6 @@ public class LizzieFrame extends JFrame {
   public WindowMenuStrip windowMenuStrip;
   private final MenuPresentationMode menuPresentationMode;
   private int windowMenuHeight = Config.menuHeight;
-  // public static EditToolbar editToolbar;
 
   public static volatile boolean urlSgf = false;
   public boolean syncBoard = false;
@@ -230,8 +229,6 @@ public class LizzieFrame extends JFrame {
   public static final int SETUP_TOOL_WHITE = 1;
   public static final int SETUP_TOOL_ERASE = 2;
   public int setupTool = SETUP_TOOL_BLACK;
-
-  // private final BufferStrategy bs;
 
   public static final int[] outOfBoundCoordinate = new int[] {-1, -1};
 
@@ -278,8 +275,6 @@ public class LizzieFrame extends JFrame {
   private InFrameLeftoverDragHandles leftoverDragHandles;
   private long lastAutocomTime = System.currentTimeMillis();
   private int autoIntervalCom;
-  // private int autoInterval;
-  // private long lastAutosaveTime = System.currentTimeMillis();
   private int autosaveTime = 0;
   public volatile boolean isReplayVariation = false;
   private javax.swing.Timer replayTimer;
@@ -290,11 +285,8 @@ public class LizzieFrame extends JFrame {
       new java.util.concurrent.atomic.AtomicBoolean();
   public RightClickMenu RightClickMenu;
   public RightClickMenu2 RightClickMenu2;
-  //  private int boardPos = 0;
-  // public String komi = "7.5";
   double winRate;
   double score;
-  // private ChangeMoveDialog2 ChangeMoveDialog2 = new ChangeMoveDialog2();
 
   // Save the player title
   public String playerTitle = "";
@@ -302,13 +294,9 @@ public class LizzieFrame extends JFrame {
   public static String fileNameTitle = "";
   public volatile String webBoardSuffix = "";
 
-  // private JScrollPane variationScrollPane;
-  // private Rectangle variationCommentRect;
-
   // Display Comment
   private boolean isCommentArea = true;
   private boolean cachedIsCommentArea = true;
-  // private BufferedImage cachedCommentImage = new BufferedImage(1, 1, TYPE_INT_ARGB);
   public JScrollPane commentScrollPane;
   public JPanel commentBlunderControlPane;
   public SidebarPanel sidebarPanel;
@@ -372,8 +360,6 @@ public class LizzieFrame extends JFrame {
   private JPanel tablePanelMinWhite;
   public JScrollPane minScrollpaneBlack;
   public JScrollPane minScrollpaneWhite;
-  //  private boolean isMouseOverComment = false;
-  //  private boolean isMouseOverBlunderControl = false;
   private JPaintTextPane commentTextPane;
   private JPaintTextPane commentTextArea;
   private String cachedComment = "";
@@ -393,7 +379,6 @@ public class LizzieFrame extends JFrame {
   public boolean isMouseOnSub = false;
   // Show the playouts in the title
   private ScheduledExecutorService showPlayouts = Executors.newScheduledThreadPool(1);
-  // private ScheduledExecutorService updateTitleSchedual = Executors.newScheduledThreadPool(1);
   private String visitsString = "";
   private long visitsStringTime;
   private int visitsCount = 4;
@@ -405,7 +390,6 @@ public class LizzieFrame extends JFrame {
   private int[] draggedCoords;
   public JPanel mainPanel;
   public TopHeaderPanel topPanel;
-  // private JPanel listPanel;
   private boolean canShowBigBoardImage = true;
   private boolean oriShowListPane;
   private boolean OriShowVariationGraph;
@@ -650,6 +634,7 @@ public class LizzieFrame extends JFrame {
     subBoardRenderer = new SubBoardRenderer(false);
     variationTree = new VariationTree();
     winrateGraph = new WinrateGraph();
+    winrateGraph.setFrameRequest(this::repaintWinrateGraphFrame);
     toolbar = new BottomToolbar();
     topPanel = new TopHeaderPanel();
     menu = new Menu();
@@ -9977,6 +9962,15 @@ public class LizzieFrame extends JFrame {
       boardRenderer2.startNormalBoard();
       boardRenderer2.clearBranch();
     }
+  }
+
+  /** One animation frame of the winrate graph: redraws and repaints only the graph pane. */
+  void repaintWinrateGraphFrame() {
+    if (mainPanel == null || !Lizzie.config.showWinrateGraph) return;
+    redrawWinratePaneOnly = true;
+    refreshWinratePane = true;
+    DirtyRepaint.repaint(
+        mainPanel, new Rectangle(grx, gry, grw, grh), Config.isScaled, Lizzie.isMultiScreen);
   }
 
   void repaintSuggestionHoverPreview() {
