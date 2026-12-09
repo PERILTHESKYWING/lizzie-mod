@@ -174,6 +174,44 @@ class GrillMePanelTest {
         });
   }
 
+  @Test
+  void aFightAsksToKeepFightingAndPopsUpWhenTheEngineHitsBack() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          GrillMeControllerTest.FakeHost host = new GrillMeControllerTest.FakeHost();
+          GrillMeControllerTest.analyseFight(host);
+          GrillMePanel panel = panel(host, new GrillMeSettings(() -> null));
+          panel.open();
+          panel.controller().start(GrillPicker.Side.WHITE);
+          answerQ4(panel);
+          GrillButton keep = field(panel, "primaryButton", GrillButton.class);
+          assertTrue(keep.isVisible());
+          assertEquals("Keep fighting", keep.getText());
+
+          keep.doClick();
+          assertEquals(GrillMeController.Phase.REPLYING, panel.controller().phase());
+          GrillMeControllerTest.analyse(
+              host.current.getData(),
+              1000,
+              52,
+              1.0,
+              GrillMeControllerTest.candidate("Q3", 700, 52, 1.0),
+              GrillMeControllerTest.candidate("K10", 200, 41, -2));
+          now[0] += 500;
+          panel.controller().tick();
+          panel.sync();
+
+          assertEquals(2, panel.controller().fightMove());
+          assertTrue(panel.popup().showing());
+          assertTrue(
+              GrillQuips.FALLBACK
+                  .get(GrillQuips.Kind.FIGHT)
+                  .contains(panel.popup().content().line()));
+          panel.controller().close();
+          panel.sync();
+        });
+  }
+
   private static GrillSession.Award award(GrillVerdict verdict, boolean firstTry) {
     GrillGrade grade = new GrillGrade("Q4", verdict, 1, 0.5, "Q4", false, false, 800, false);
     return new GrillSession.Award(grade, 100, 0, 1, firstTry);

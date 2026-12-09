@@ -38,7 +38,7 @@ class GrillMeControllerTest {
         0);
   }
 
-  private static MoveData candidate(String move, int visits, double winrate, double lead) {
+  static MoveData candidate(String move, int visits, double winrate, double lead) {
     MoveData data = new MoveData();
     data.coordinate = move;
     data.playouts = visits;
@@ -48,8 +48,7 @@ class GrillMeControllerTest {
     return data;
   }
 
-  private static void analyse(
-      BoardData data, int visits, double winrate, double lead, MoveData... moves) {
+  static void analyse(BoardData data, int visits, double winrate, double lead, MoveData... moves) {
     data.setPlayouts(visits);
     data.winrate = winrate;
     data.scoreMean = lead;
@@ -381,10 +380,10 @@ class GrillMeControllerTest {
     assertEquals(Boolean.TRUE, next.hints);
   }
 
-  /** Q4 is best and KataGo expects Black R6, then White O3. */
+  /** Q4 is best and KataGo expects Black to tenuki at C16, then White O3. */
   private static void analyseWithLine(FakeHost host) {
     MoveData q4 = candidate("Q4", 600, 48, -1.0);
-    q4.variation = new ArrayList<>(List.of("Q4", "R6", "O3", "pass", "K10"));
+    q4.variation = new ArrayList<>(List.of("Q4", "C16", "O3", "pass", "K10"));
     analyse(host.first.getData(), 1000, 48, -1.0, q4, candidate("R4", 300, 46.8, -1.3));
   }
 
@@ -396,7 +395,7 @@ class GrillMeControllerTest {
     controller.start(GrillPicker.Side.WHITE);
     int[] q4 = Board.convertNameToCoordinates("Q4", 19);
     controller.boardClicked(q4[0], q4[1]);
-    assertEquals(List.of("Q4", "R6", "O3"), controller.followUpMoves(), "stops at the pass");
+    assertEquals(List.of("Q4", "C16", "O3"), controller.followUpMoves(), "stops at the pass");
     assertTrue(controller.followUpKnown());
 
     controller.followUp();
@@ -443,5 +442,132 @@ class GrillMeControllerTest {
     controller.tick();
     assertFalse(controller.followingUp());
     assertEquals(1, controller.marks().sequence().size());
+  }
+
+  /** Q4 is best; KataGo expects Black to hane at R3, then White must block at Q3. */
+  static void analyseFight(FakeHost host) {
+    MoveData q4 = candidate("Q4", 600, 48, -1.0);
+    q4.variation = new ArrayList<>(List.of("Q4", "R3", "Q3"));
+    analyse(host.first.getData(), 1000, 48, -1.0, q4, candidate("R4", 300, 46.8, -1.3));
+  }
+
+  private GrillMeController answerQ4InAFight(FakeHost host) {
+    analyseFight(host);
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    int[] q4 = Board.convertNameToCoordinates("Q4", 19);
+    controller.boardClicked(q4[0], q4[1]);
+    return controller;
+  }
+
+  @Test
+  void aGoodAnswerInAFightBringsTheEnginesReplyAndTheNextMoveToFind() {
+    FakeHost host = new FakeHost();
+    GrillMeController controller = answerQ4InAFight(host);
+    assertEquals(GrillVerdict.PERFECT, controller.grade().verdict());
+    assertTrue(controller.fightGoesOn());
+    assertFalse(controller.followUpKnown(), "no follow-up while the engine is about to reply");
+
+    controller.tick();
+    assertEquals(GrillMeController.Phase.JUDGED, controller.phase(), "the verdict shows first");
+    now += GrillMeController.FIGHT_PAUSE_MILLIS;
+    controller.tick();
+    assertEquals(GrillMeController.Phase.REPLYING, controller.phase());
+    assertEquals("R3", controller.replyMove());
+    BoardHistoryNode reply = host.current;
+    int[] r3 = Board.convertNameToCoordinates("R3", 19);
+    assertEquals(r3[0], reply.getData().lastMove.get()[0]);
+    assertTrue(controller.boardClicked(1, 1), "clicks wait for the engine's reply");
+    assertSame(reply, host.current);
+
+    // After R3 only Q3 holds: everything else loses 11%.
+    analyse(
+        reply.getData(),
+        1000,
+        52,
+        1.0,
+        candidate("Q3", 700, 52, 1.0),
+        candidate("K10", 200, 41, -2));
+    now += 500;
+    controller.tick();
+    assertEquals(GrillMeController.Phase.ANSWERING, controller.phase());
+    assertEquals(2, controller.fightMove());
+    assertEquals("", controller.puzzle().gameMove());
+    assertNull(controller.marks().gameMove(), "the game's cross goes once the fight moves on");
+
+    int[] q3 = Board.convertNameToCoordinates("Q3", 19);
+    controller.boardClicked(q3[0], q3[1]);
+    assertEquals(GrillMeController.Phase.JUDGED, controller.phase());
+    assertEquals(GrillVerdict.PERFECT, controller.grade().verdict());
+    assertEquals(30, controller.award().total());
+    assertEquals(130, controller.session().score());
+    assertFalse(controller.fightGoesOn(), "no line after Q3: the fight is won");
+    assertEquals(GrillSession.Outcome.SOLVED, controller.session().current().outcome());
+
+    controller.close();
+    assertEquals(1, host.first.getVariations().size(), "the whole fight goes with the round");
+  }
+
+  @Test
+  void aCalmReplyEndsThePuzzleOnTheEnginesMove() {
+    FakeHost host = new FakeHost();
+    GrillMeController controller = answerQ4InAFight(host);
+    now += GrillMeController.FIGHT_PAUSE_MILLIS;
+    controller.tick();
+    BoardHistoryNode reply = host.current;
+    analyse(
+        reply.getData(),
+        1000,
+        52,
+        1.0,
+        candidate("Q3", 700, 52, 1.0),
+        candidate("K10", 200, 50, 0));
+    now += 500;
+    controller.tick();
+    assertEquals(GrillMeController.Phase.JUDGED, controller.phase());
+    assertEquals(1, controller.fightMove());
+    assertFalse(controller.away(), "the board rests on the engine's reply");
+    assertEquals(100, controller.session().score());
+  }
+
+  @Test
+  void missingAMoveOfTheFightOnlyPartlySolvesThePuzzle() {
+    FakeHost host = new FakeHost();
+    GrillMeController controller = answerQ4InAFight(host);
+    controller.reply(); // Keep fighting, without waiting
+    BoardHistoryNode reply = host.current;
+    analyse(
+        reply.getData(),
+        1000,
+        52,
+        1.0,
+        candidate("Q3", 700, 52, 1.0),
+        candidate("K10", 200, 41, -2));
+    now += 500;
+    controller.tick();
+    int[] k10 = Board.convertNameToCoordinates("K10", 19);
+    controller.boardClicked(k10[0], k10[1]);
+    assertEquals(GrillVerdict.MISS, controller.grade().verdict());
+    assertEquals(GrillSession.Outcome.PARTIAL, controller.session().current().outcome());
+    assertEquals(0, controller.session().streak());
+
+    controller.retry();
+    assertEquals(1, controller.fightMove(), "a retry starts the fight over");
+    assertSame(host.first, host.current);
+    assertEquals(3, controller.marks().gameMove()[0], "with the game's cross back");
+  }
+
+  @Test
+  void aReplyFarFromTheAnswerIsNoFight() {
+    FakeHost host = new FakeHost();
+    MoveData q4 = candidate("Q4", 600, 48, -1.0);
+    q4.variation = new ArrayList<>(List.of("Q4", "D16", "C14"));
+    analyse(host.first.getData(), 1000, 48, -1.0, q4, candidate("R4", 300, 46.8, -1.3));
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    int[] q4Point = Board.convertNameToCoordinates("Q4", 19);
+    controller.boardClicked(q4Point[0], q4Point[1]);
+    assertFalse(controller.fightGoesOn());
+    assertTrue(controller.followUpKnown());
   }
 }

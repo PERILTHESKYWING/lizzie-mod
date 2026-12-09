@@ -111,6 +111,7 @@ public final class GrillMePanel extends JPanel {
   private long fillAt = -1;
   private int fillIndex = -1;
   private int seenStreak;
+  private int seenFightMove = 1;
   private GrillSession.Award seenAward;
   private boolean seenRevealed;
   private GrillClawdCues.Moment clawdMoment;
@@ -388,6 +389,12 @@ public final class GrillMePanel extends JPanel {
       popAt = now;
       showRevealedPopup();
     }
+    if (controller.fightMove() > seenFightMove
+        && controller.phase() == GrillMeController.Phase.ANSWERING) {
+      popAt = now;
+      showFightPopup();
+    }
+    seenFightMove = controller.fightMove();
     if (session != null) {
       if (session.streak() > seenStreak) {
         streakAt = now;
@@ -487,6 +494,25 @@ public final class GrillMePanel extends JPanel {
         controller.boardRows());
   }
 
+  /** The engine hit back: the fight goes on and the player has to answer again. */
+  private void showFightPopup() {
+    if (!settings.popups()) {
+      return;
+    }
+    popup.show(
+        new GrillPopup.Content(
+            quips.pick(GrillQuips.Kind.FIGHT),
+            GrillQuips.Tone.CLOSE,
+            GrillMeStyle.BLUE,
+            null,
+            false,
+            Act.HMM,
+            Mood.IDLE,
+            settings.clawd().isOn()),
+        boardMarks(),
+        controller.boardRows());
+  }
+
   private List<int[]> boardMarks() {
     GrillBoardMarks marks = controller.marks();
     List<int[]> points = new ArrayList<>();
@@ -553,6 +579,10 @@ public final class GrillMePanel extends JPanel {
         + (controller.ownsBoard() && controller.bestKnown())
         + "|"
         + controller.followUpKnown()
+        + "|"
+        + controller.fightMove()
+        + "|"
+        + controller.fightGoesOn()
         + "|"
         + System.identityHashCode(controller.award())
         + "|"
@@ -688,9 +718,15 @@ public final class GrillMePanel extends JPanel {
         quiet(skip, controller::skip);
         break;
       case CHECKING:
+      case REPLYING:
         quiet(skip, controller::skip);
         break;
       case JUDGED:
+        if (controller.fightGoesOn()) {
+          primary(text("GrillMe.fight.continue", "Keep fighting"), controller::reply);
+          quiet(skip, controller::skip);
+          break;
+        }
         boolean last = session != null && session.index() >= session.size() - 1;
         primary(
             last ? text("GrillMe.results", "See results") : text("GrillMe.next", "Next"),
@@ -872,6 +908,7 @@ public final class GrillMePanel extends JPanel {
       case ANSWERING:
         return paragraphHeight(g, answeringRuns(), 19, inner, 26);
       case CHECKING:
+      case REPLYING:
         return 84;
       case JUDGED:
         return verdictCardHeight();
@@ -1008,7 +1045,10 @@ public final class GrillMePanel extends JPanel {
             g, GrillMeStyle.wrap(g, answeringRuns(), 19, inner), 19, PAD, statusTop + 20, 26);
         break;
       case CHECKING:
-        paintChecking(g, inner, now);
+        paintChecking(g, inner, text("GrillMe.checking", "Checking…"));
+        break;
+      case REPLYING:
+        paintChecking(g, inner, text("GrillMe.fight.replying", "AI answers…"));
         break;
       case JUDGED:
         paintVerdict(g, inner, now);
@@ -1122,11 +1162,10 @@ public final class GrillMePanel extends JPanel {
   }
 
   private void paintPrompt(Graphics2D g, GrillSession session, int inner) {
-    GrillSession.Entry entry = session.current();
-    if (entry == null) {
+    GrillPuzzle puzzle = controller.puzzle();
+    if (session.current() == null || puzzle == null) {
       return;
     }
-    GrillPuzzle puzzle = entry.puzzle();
     int top = promptTop;
     GrillMeStyle.paintCard(g, PAD, top, inner, PROMPT_HEIGHT, GrillMeStyle.CARD, GrillMeStyle.LIP);
     int x = PAD + 18;
@@ -1144,6 +1183,10 @@ public final class GrillMePanel extends JPanel {
     g.setColor(GrillMeStyle.MUTED);
     g.drawString(move, PAD + inner - 18 - g.getFontMetrics().stringWidth(move), row1 - 1);
     int row2 = top + 82;
+    if (controller.fightMove() > 1) {
+      paintFightRow(g, puzzle, x, row2, inner);
+      return;
+    }
     String beat = text("GrillMe.beat", "Beat");
     g.setFont(GrillMeStyle.font(beat, Font.BOLD, 21));
     g.setColor(GrillMeStyle.MUTED);
@@ -1159,10 +1202,26 @@ public final class GrillMePanel extends JPanel {
         g, lost, 21, PAD + inner - 16, row2 - 8, GrillMeStyle.MISS, GrillMeStyle.ON_COLOR);
   }
 
-  private void paintChecking(Graphics2D g, int inner, long now) {
+  /** In a fight: the engine's reply to answer, and which move of the fight this is. */
+  private void paintFightRow(Graphics2D g, GrillPuzzle puzzle, int x, int row2, int inner) {
+    String ai = text("GrillMe.aiMove", "AI");
+    g.setFont(GrillMeStyle.font(ai, Font.BOLD, 21));
+    g.setColor(GrillMeStyle.MUTED);
+    g.drawString(ai, x, row2);
+    int stoneX = x + g.getFontMetrics().stringWidth(ai) + 22;
+    GrillMeStyle.paintStone(g, stoneX, row2 - 8, 11, !puzzle.black());
+    String reply = controller.replyMove() == null ? "" : controller.replyMove();
+    g.setFont(GrillMeStyle.font(reply, Font.BOLD, 27));
+    g.setColor(GrillMeStyle.TEXT);
+    g.drawString(reply, stoneX + 18, row2 + 1);
+    String step = format("GrillMe.fight.step", "Fight {0}", controller.fightMove());
+    GrillMeStyle.paintPill(
+        g, step, 21, PAD + inner - 16, row2 - 8, GrillMeStyle.BLUE, GrillMeStyle.ON_COLOR);
+  }
+
+  private void paintChecking(Graphics2D g, int inner, String label) {
     int y = statusTop;
     GrillMeStyle.paintCard(g, PAD, y, inner, 84, GrillMeStyle.CARD, GrillMeStyle.LIP);
-    String label = text("GrillMe.checking", "Checking…");
     g.setFont(GrillMeStyle.font(label, Font.BOLD, 22));
     g.setColor(GrillMeStyle.TEXT);
     g.drawString(label, PAD + 18, y + 36);
@@ -1534,8 +1593,7 @@ public final class GrillMePanel extends JPanel {
     List<Row> rows = new ArrayList<>();
     GrillGrade grade = controller.grade();
     GrillSession session = controller.session();
-    GrillPuzzle puzzle =
-        session == null || session.current() == null ? null : session.current().puzzle();
+    GrillPuzzle puzzle = session == null || session.current() == null ? null : controller.puzzle();
     if (puzzle == null) {
       return rows;
     }
@@ -1548,12 +1606,14 @@ public final class GrillMePanel extends JPanel {
               : byPoints ? points(grade.scoreLoss()) : loss(grade.winrateLoss());
       rows.add(new Row(text("GrillMe.yourMove", "You"), grade.move(), lost, "answer"));
     }
-    rows.add(
-        new Row(
-            text("GrillMe.gameMove", "Game"),
-            puzzle.gameMove(),
-            byPoints ? points(puzzle.gameScoreLoss()) : loss(puzzle.gameWinrateLoss()),
-            "game"));
+    if (!puzzle.gameMove().isEmpty()) { // a fight's later moves have no game move
+      rows.add(
+          new Row(
+              text("GrillMe.gameMove", "Game"),
+              puzzle.gameMove(),
+              byPoints ? points(puzzle.gameScoreLoss()) : loss(puzzle.gameWinrateLoss()),
+              "game"));
+    }
     boolean showAi =
         controller.revealed() || (grade != null && grade.verdict().solved() && !grade.playedBest());
     String bestMove = controller.bestMove();

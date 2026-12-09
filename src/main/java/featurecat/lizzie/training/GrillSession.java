@@ -27,6 +27,9 @@ public final class GrillSession {
 
   static final int MAX_STREAK_STEPS = 5;
 
+  /** Points for each further move of a fight found on the first try; a hint halves them. */
+  static final int FIGHT_BONUS = 30;
+
   /** One puzzle of the round and what happened to it. */
   public static final class Entry {
     private final GrillPuzzle puzzle;
@@ -182,6 +185,43 @@ public final class GrillSession {
       entry.outcome = Outcome.SOLVED_ON_RETRY;
     }
     return new Award(grade, points, bonus, streak, firstTry);
+  }
+
+  /**
+   * A further move of a fight on the current puzzle, after a good first answer. On the scoring
+   * first try a found move adds {@link #FIGHT_BONUS}; a missed one loses the fight: the puzzle then
+   * counts as only partly solved and the streak ends. Later tries score nothing.
+   */
+  public Award fightMove(GrillGrade grade, boolean hinted) {
+    Entry entry = current();
+    if (entry == null || grade == null) {
+      return new Award(grade, 0, 0, streak, false);
+    }
+    boolean scoring = fightScores(entry);
+    if (!scoring) {
+      return new Award(grade, 0, 0, streak, false);
+    }
+    if (!grade.verdict().solved()) {
+      loseFight();
+      return new Award(grade, 0, 0, streak, true);
+    }
+    int points = hinted ? FIGHT_BONUS / 2 : FIGHT_BONUS;
+    entry.points += points;
+    score += points;
+    return new Award(grade, points, 0, streak, true);
+  }
+
+  /** The fight on the current puzzle was given up or lost on the scoring try. */
+  public void loseFight() {
+    Entry entry = current();
+    if (entry != null && fightScores(entry)) {
+      entry.outcome = Outcome.PARTIAL;
+      streak = 0;
+    }
+  }
+
+  private static boolean fightScores(Entry entry) {
+    return entry.outcome == Outcome.SOLVED && entry.attempts == 1 && !entry.revealed;
   }
 
   /** The player asked for a hint: the first try now earns half the points. */

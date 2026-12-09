@@ -112,4 +112,42 @@ class GrillSessionTest {
   void theMaximumScoreAssumesAPerfectStreak() {
     assertEquals(100 + 110 + 120, session(3).maxScore());
   }
+
+  @Test
+  void eachFoundMoveOfAFightAddsABonusOnTheFirstTry() {
+    GrillSession session = session(2);
+    session.answer(grade(GrillVerdict.PERFECT));
+    GrillSession.Award second = session.fightMove(grade(GrillVerdict.GREAT), false);
+    assertEquals(30, second.points());
+    assertTrue(second.firstTry());
+    assertEquals(15, session.fightMove(grade(GrillVerdict.GOOD), true).points(), "a hint halves");
+    assertEquals(145, session.score());
+    assertEquals(GrillSession.Outcome.SOLVED, session.current().outcome());
+    assertEquals(1, session.streak());
+  }
+
+  @Test
+  void aMissedMoveLosesTheFightButKeepsThePoints() {
+    GrillSession session = session(2);
+    session.answer(grade(GrillVerdict.PERFECT));
+    session.fightMove(grade(GrillVerdict.GOOD), false);
+    GrillSession.Award miss = session.fightMove(grade(GrillVerdict.MISS), false);
+    assertEquals(0, miss.total());
+    assertEquals(GrillSession.Outcome.PARTIAL, session.current().outcome());
+    assertEquals(0, session.streak());
+    assertEquals(130, session.score(), "the score never goes down");
+    assertEquals(0, session.fightMove(grade(GrillVerdict.PERFECT), false).total(), "lost is lost");
+  }
+
+  @Test
+  void fightsOnLaterTriesScoreNothing() {
+    GrillSession session = session(1);
+    session.answer(grade(GrillVerdict.MISS));
+    session.answer(grade(GrillVerdict.PERFECT));
+    GrillSession.Award later = session.fightMove(grade(GrillVerdict.PERFECT), false);
+    assertFalse(later.firstTry());
+    assertEquals(0, later.total());
+    session.loseFight();
+    assertEquals(GrillSession.Outcome.SOLVED_ON_RETRY, session.current().outcome());
+  }
 }

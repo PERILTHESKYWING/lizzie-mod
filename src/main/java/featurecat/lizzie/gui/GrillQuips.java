@@ -31,7 +31,9 @@ final class GrillQuips {
     SAME("GrillMe.quips.same", Tone.WRONG),
     SAME_KIND("GrillMe.quips.sameKind", Tone.WRONG),
     /** The answer was shown before any try. */
-    REVEALED("GrillMe.quips.revealed", Tone.CLOSE);
+    REVEALED("GrillMe.quips.revealed", Tone.CLOSE),
+    /** The engine hit back in a fight: answer again. */
+    FIGHT("GrillMe.quips.fight", Tone.CLOSE);
 
     final String key;
     final Tone tone;
@@ -157,6 +159,8 @@ final class GrillQuips {
         Kind.SAME_KIND,
         "That was the game move. Try another!|Same as the game. Look around!"
             + "|Old habit! Try something new.");
+    FALLBACK.put(
+        Kind.FIGHT, "Your move again!|They hit back. Answer it!|Keep fighting!|Not over yet!");
     FALLBACK.put(
         Kind.REVEALED, "Peeking? I won’t tell.|Now you know. Next time!|Study it, then try again.");
   }
