@@ -52,6 +52,7 @@ final class GrillMeStyle {
   static final Color BETTER = new Color(0x6f, 0x86, 0xab);
   static final Color MISS = new Color(0xd9, 0x50, 0x3c);
   static final Color PENDING = new Color(0xff, 0xff, 0xff, 150);
+  static final Color STAR_EMPTY = new Color(0xb4, 0xcf, 0xea);
 
   private static final Map<String, Font> FONTS = new HashMap<>();
 
@@ -510,7 +511,10 @@ final class GrillMeStyle {
       g.setColor(GOLD);
       g.fill(star);
     } else {
-      g.setColor(PENDING);
+      // Not earned: a pale blue star sunk into a white one, so it reads over clouds too.
+      g.setColor(Color.WHITE);
+      g.fill(starShape(cx, cy + Math.max(2f, radius / 9f), radius));
+      g.setColor(STAR_EMPTY);
       g.fill(star);
     }
   }

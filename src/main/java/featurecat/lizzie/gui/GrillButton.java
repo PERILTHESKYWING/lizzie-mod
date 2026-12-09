@@ -88,10 +88,9 @@ final class GrillButton extends JButton {
       Color text;
       int sink = 0;
       if (kind == Kind.GHOST) {
-        if (hover) {
-          g.setColor(GrillMeStyle.alpha(Color.WHITE, pressed ? 150 : 110));
-          g.fillRoundRect(0, 0, width, height, GrillMeStyle.ARC, GrillMeStyle.ARC);
-        }
+        // A frosted pill, so the label reads over any part of the painting behind it.
+        g.setColor(GrillMeStyle.alpha(Color.WHITE, pressed ? 235 : hover ? 215 : 170));
+        g.fillRoundRect(0, 0, width, height, height, height);
         text = GrillMeStyle.BODY;
       } else {
         Color face;

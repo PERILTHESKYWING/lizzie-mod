@@ -107,6 +107,17 @@ class GrillMePanelTest {
         });
   }
 
+  @Test
+  void theTitleShrinksRatherThanRunUnderClawdsSigns() {
+    java.awt.Graphics2D g =
+        new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            .createGraphics();
+    assertEquals(28, GrillMePanel.titleSize(g, 400));
+    int tight = GrillMePanel.titleSize(g, 60);
+    assertTrue(tight < 28 && tight >= 20, "never below 20: " + tight);
+    assertEquals(20, GrillMePanel.titleSize(g, 5));
+  }
+
   private static GrillToggle toggle(GrillMePanel panel, String name) {
     return field(panel, name, GrillToggle.class);
   }

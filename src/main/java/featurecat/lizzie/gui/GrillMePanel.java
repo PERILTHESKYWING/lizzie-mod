@@ -59,8 +59,9 @@ public final class GrillMePanel extends JPanel {
 
   private static final int CHIP_HEIGHT = 66;
   private static final int PROMPT_HEIGHT = 112;
-  private static final int ICON_BUTTON = 38;
-  private static final double CLAWD_SCALE = 1.5;
+  private static final int ICON_BUTTON = 36;
+  private static final double CLAWD_SCALE = 1.35;
+  private static final int TITLE_X = PAD + 32;
 
   private final GrillMeController controller;
   private final LongSupplier clock;
@@ -120,6 +121,8 @@ public final class GrillMePanel extends JPanel {
 
   /** Section bounds from the last layout, shared by painting. */
   private int promptTop;
+
+  private int titleSize = 28;
 
   private int statusTop;
   private int statusHeight;
@@ -571,19 +574,17 @@ public final class GrillMePanel extends JPanel {
 
   private void launchConfetti() {
     particles.clear();
-    Color[] colors = {
-      GrillMeStyle.GOLD, Color.WHITE, GrillMeStyle.FLAME_HOT, new Color(0xa8, 0xd8, 0xf5)
-    };
-    for (int i = 0; i < 18; i++) {
-      double angle = -Math.PI / 2 + (random.nextDouble() - 0.5) * Math.PI * 0.95;
-      double speed = 110 + random.nextDouble() * 110;
+    Color[] colors = {GrillMeStyle.GOLD, Color.WHITE, GrillMeStyle.FLAME_HOT};
+    for (int i = 0; i < 14; i++) {
+      double angle = -Math.PI / 2 + (i / 13.0 - 0.5) * Math.PI * 1.1 + random.nextDouble() * 0.2;
+      double speed = 120 + random.nextDouble() * 90;
       particles.add(
           new Particle(
               Math.cos(angle) * speed,
               Math.sin(angle) * speed,
               colors[i % colors.length],
               random.nextDouble() * Math.PI,
-              4 + random.nextInt(4)));
+              6 + random.nextInt(4)));
     }
   }
 
@@ -721,18 +722,19 @@ public final class GrillMePanel extends JPanel {
   public void doLayout() {
     int width = getWidth();
     int inner = width - PAD * 2;
-    closeButton.setBounds(width - PAD - ICON_BUTTON, 16, ICON_BUTTON, ICON_BUTTON);
-    gearButton.setBounds(width - PAD - ICON_BUTTON * 2 - 10, 16, ICON_BUTTON, ICON_BUTTON);
+    closeButton.setBounds(width - PAD - ICON_BUTTON, 17, ICON_BUTTON, ICON_BUTTON);
+    gearButton.setBounds(width - PAD - ICON_BUTTON * 2 - 8, 17, ICON_BUTTON, ICON_BUTTON);
     // Clawd stands on the header line, just left of the buttons; its signs use the room between
-    // it and the title.
+    // it and the title, which gets smaller rather than run under them.
     clawd.setBounds(
-        gearButton.getX() - 8 - clawd.scaledArtRight(),
+        gearButton.getX() - 2 - clawd.scaledArtRight(),
         HEADER - clawd.scaledHeight(),
         clawd.scaledWidth(),
         clawd.scaledHeight());
     GrillMeController.Phase phase = controller.phase();
     Graphics2D g = (Graphics2D) getGraphicsForMeasure();
     try {
+      titleSize = titleSize(g, clawd.getX() - 6 - TITLE_X);
       int y;
       if (settingsOpen) {
         y = HEADER + 56;
@@ -912,10 +914,21 @@ public final class GrillMePanel extends JPanel {
   }
 
   private void paintHeader(Graphics2D g) {
-    GrillMeStyle.paintFlame(g, PAD + 14, 50, 32);
+    GrillMeStyle.paintFlame(g, PAD + 12, 50, 32);
     String title = text("GrillMe.title", "Grill Me");
-    g.setFont(GrillMeStyle.font(title, Font.BOLD, 28));
-    paintSoftText(g, title, PAD + 36, 45, GrillMeStyle.TEXT);
+    g.setFont(GrillMeStyle.font(title, Font.BOLD, titleSize));
+    paintSoftText(g, title, TITLE_X, 45, GrillMeStyle.TEXT);
+  }
+
+  /** The title's size: 28 when it fits left of Clawd's signs, smaller down to 20 when not. */
+  static int titleSize(Graphics2D g, int room) {
+    String title = text("GrillMe.title", "Grill Me");
+    int size = 28;
+    while (size > 20
+        && g.getFontMetrics(GrillMeStyle.font(title, Font.BOLD, size)).stringWidth(title) > room) {
+      size--;
+    }
+    return size;
   }
 
   /** Text over the painting, with a faint white lift under it so it reads over any part of it. */
@@ -1280,11 +1293,12 @@ public final class GrillMePanel extends JPanel {
     try {
       confetti.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fade));
       for (Particle p : particles) {
+        // Little stars burst out of the badge and drift down.
         Graphics2D piece = (Graphics2D) confetti.create();
-        piece.translate(cx + 60 + p.vx() * t, cy + p.vy() * t + 260 * t * t);
-        piece.rotate(p.spin() + t * 5);
+        piece.translate(cx + p.vx() * t, cy + p.vy() * t + 220 * t * t);
+        piece.rotate(p.spin() + t * 4);
         piece.setColor(p.color());
-        piece.fillRoundRect(-p.size(), -p.size() / 2, p.size() * 2, p.size(), 2, 2);
+        piece.fill(GrillMeStyle.starShape(0, 0, p.size()));
         piece.dispose();
       }
     } finally {

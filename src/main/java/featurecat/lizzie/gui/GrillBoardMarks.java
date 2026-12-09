@@ -194,7 +194,8 @@ final class GrillBoardMarks implements BoardMarks {
               top + stone[1] * squareHeight,
               squareWidth,
               i + 1,
-              black);
+              black,
+              i == sequence.size() - 1);
         }
       }
     } finally {
@@ -204,8 +205,20 @@ final class GrillBoardMarks implements BoardMarks {
 
   /** A move number on a stone of the follow-up, in the colour that reads on that stone. */
   private static void paintNumber(
-      Graphics2D g, int cx, int cy, int squareWidth, int number, boolean blackStone) {
+      Graphics2D g,
+      int cx,
+      int cy,
+      int squareWidth,
+      int number,
+      boolean blackStone,
+      boolean latest) {
     String text = Integer.toString(number);
+    if (latest) {
+      // The board marks the last move on this stone; a disc of the stone's colour covers it.
+      int radius = Math.max(4, squareWidth * 36 / 100);
+      g.setColor(blackStone ? new Color(0x1c, 0x1c, 0x1e) : new Color(0xf2, 0xf2, 0xee));
+      g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+    }
     int size = Math.max(9, squareWidth * (text.length() > 1 ? 40 : 48) / 100);
     g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
     FontMetrics metrics = g.getFontMetrics();

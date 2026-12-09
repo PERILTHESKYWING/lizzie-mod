@@ -88,5 +88,14 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   Toolbars saved before it existed do not show its button; the link under the
   blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
   plus critic agents, against the taste rules (no gradients, glows or pulses).
+  The panel no longer sits on the theme's wood: it is set on a painted backdrop (`GrillScenery`,
+  `assets/grill-me/fairyland.jpg`, made with the Dop hub's image generator from XIAO's 仙境
+  references: sky, clouds, waterfalls, a river, white and blue) with white cards, Fredoka (OFL,
+  `fonts/`, via `GrillMeStyle.font`) and drawn icons only (XIAO: emoji icons look AI-made; no small
+  words). Settings live in `GrillMeSettings` (`grill-me-hints` off by default, `grill-me-clawd`
+  apart from the coach's `ai-coach-clawd`, `grill-me-popups`, `grill-me-roast`). The pop-up is
+  `GrillPopup`: a cloud card in the layered pane at layer 14 that takes only the card's bounds and
+  never the mouse; its lines are in `GrillQuips` (keys `GrillMe.quips.*`, `|`-separated). See
+  follow-up plays the best move's PV as numbered stones (`GrillMeController.followUp`).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`).
