@@ -3786,22 +3786,17 @@ public class Menu extends JMenuBar {
     final JFontMenuItem delete =
         new JFontMenuItem(resourceBundle.getString("Menu.delete")); // ("删除一手(Delete)");
     editMenu.add(delete);
-    delete.addActionListener(
-        new ActionListener() {
-          public void actionPerformed(ActionEvent e) {
-            Lizzie.board.deleteMove();
-          }
-        });
+    delete.addActionListener(e -> Lizzie.board.deleteMove());
 
     final JFontMenuItem deleteBranch =
         new JFontMenuItem(resourceBundle.getString("Menu.deleteBranch")); // ("删除分支(Shift+Delete)");
     editMenu.add(deleteBranch);
-    deleteBranch.addActionListener(
-        new ActionListener() {
-          public void actionPerformed(ActionEvent e) {
-            Lizzie.board.deleteBranch();
-          }
-        });
+    deleteBranch.addActionListener(e -> Lizzie.board.deleteBranch());
+
+    final JFontMenuItem deleteSideBranches =
+        new JFontMenuItem(resourceBundle.getString("Menu.deleteSideBranches"));
+    editMenu.add(deleteSideBranches);
+    deleteSideBranches.addActionListener(e -> DeleteSideBranchesAction.runForApp());
 
     final JFontMenuItem undoDelete = new JFontMenuItem(resourceBundle.getString("Menu.undoDelete"));
     editMenu.add(undoDelete);

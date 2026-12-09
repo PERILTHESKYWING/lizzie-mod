@@ -5,7 +5,7 @@
     "src/main/java/featurecat/lizzie/analysis/Leelaz.java": 25466,
     "src/main/java/featurecat/lizzie/gui/LizzieFrame.java": 18390,
     "src/main/java/featurecat/lizzie/analysis/EngineManager.java": 15750,
-    "src/main/java/featurecat/lizzie/gui/Menu.java": 10899,
+    "src/main/java/featurecat/lizzie/gui/Menu.java": 10894,
     "src/main/java/featurecat/lizzie/gui/MoveListFrame.java": 8313,
     "src/main/java/featurecat/lizzie/gui/KataGoAutoSetupDialog.java": 8256,
     "src/main/java/featurecat/lizzie/util/KataGoRuntimeHelper.java": 7609,
@@ -29,8 +29,8 @@
   },
   "max_static_references": {
     "Lizzie.config": 6701,
-    "Lizzie.frame": 3185,
-    "Lizzie.board": 1914,
+    "Lizzie.frame": 3183,
+    "Lizzie.board": 1912,
     "Lizzie.leelaz": 1043,
     "Lizzie.leelaz2": 115,
     "Lizzie.engineManager": 148

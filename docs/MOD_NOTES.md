@@ -98,4 +98,6 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   never the mouse; its lines are in `GrillQuips` (keys `GrillMe.quips.*`, `|`-separated). See
   follow-up plays the best move's PV as numbered stones (`GrillMeController.followUp`).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
-  re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`).
+  re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
+  delete all branches except main line (`rules/SideBranches` for the tree and the board step,
+  `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
