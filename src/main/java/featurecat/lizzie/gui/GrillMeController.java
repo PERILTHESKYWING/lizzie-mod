@@ -41,6 +41,12 @@ final class GrillMeController {
     SUMMARY
   }
 
+  /** At most this many moves of the engine's line are played out by {@link #followUp}. */
+  static final int FOLLOW_UP_MOVES = 10;
+
+  /** The time between two moves of the follow-up. */
+  static final long FOLLOW_UP_STEP_MILLIS = 650;
+
   private final GrillMeHost host;
   private final LongSupplier clock;
   private final GrillBoardMarks marks = new GrillBoardMarks();
@@ -61,6 +67,12 @@ final class GrillMeController {
   private long gainedAt;
   private int marksVersion;
   private boolean revealed;
+  private boolean hints;
+  private List<int[]> followLine = List.of();
+  private int followShown;
+  private boolean following;
+  private long followAt;
+  private BoardHistoryNode followNode;
 
   GrillMeController(GrillMeHost host) {
     this(host, System::currentTimeMillis);
@@ -105,6 +117,11 @@ final class GrillMeController {
 
   GrillBoardMarks marks() {
     return marks;
+  }
+
+  /** Rows of the board, for placing things over it. */
+  int boardRows() {
+    return host.boardHeight();
   }
 
   /** Visits of the search of the answer so far, and the target. */
@@ -190,6 +207,7 @@ final class GrillMeController {
     session = new GrillSession(side, puzzles);
     root = host.root();
     host.hideAnalysis();
+    host.showHints(hints);
     host.setMarks(marks);
     phase = Phase.ANSWERING;
     if (!wasOpen) {
@@ -269,6 +287,9 @@ final class GrillMeController {
       close();
       return;
     }
+    if (following) {
+      stepFollowUp(clock.getAsLong());
+    }
     if (phase == Phase.CHECKING && host.current() == answerNode) {
       int now = answerNode.getData().getPlayouts();
       long time = clock.getAsLong();
@@ -314,6 +335,7 @@ final class GrillMeController {
   }
 
   void backToPuzzle() {
+    stopFollowUp();
     if (phase == Phase.ANSWERING) {
       host.show(puzzleNode);
     } else if (ownsBoard()) {
@@ -326,6 +348,7 @@ final class GrillMeController {
     if (phase != Phase.JUDGED && phase != Phase.NO_ENGINE) {
       return;
     }
+    stopFollowUp();
     host.show(puzzleNode);
     answerNode = null;
     answerPoint = null;
@@ -434,6 +457,160 @@ final class GrillMeController {
     }
   }
 
+  /** Whether the hints of the engine (winrate, graph, candidates) show during the round. */
+  boolean hints() {
+    return hints;
+  }
+
+  /** Shows or hides the engine's hints, now and for later rounds. */
+  void setHints(boolean value) {
+    hints = value;
+    if (ownsBoard()) {
+      host.showHints(value);
+      host.refreshBoard();
+    }
+  }
+
+  /**
+   * The engine's line from the puzzle position, starting with its move, as "Q16" names: what
+   * happens after the best move. At most {@link #FOLLOW_UP_MOVES} moves; empty when unknown.
+   */
+  List<String> followUpMoves() {
+    String best = bestMove();
+    if (best == null || best.equalsIgnoreCase("pass") || puzzleNode == null) {
+      return List.of();
+    }
+    List<String> line = new ArrayList<>();
+    List<MoveData> moves = puzzleNode.getData().bestMoves;
+    if (moves != null) {
+      try {
+        for (MoveData move : new ArrayList<>(moves)) {
+          if (move != null
+              && move.coordinate != null
+              && move.coordinate.trim().equalsIgnoreCase(best)
+              && move.variation != null) {
+            line.addAll(move.variation);
+            break;
+          }
+        }
+      } catch (RuntimeException concurrentUpdate) {
+        line.clear(); // the engine replaced the list meanwhile
+      }
+    }
+    if (line.isEmpty() || !line.get(0).trim().equalsIgnoreCase(best)) {
+      line.add(0, best);
+    }
+    List<String> names = new ArrayList<>();
+    for (String move : line) {
+      String name = move == null ? "" : move.trim();
+      int[] point = Board.convertNameToCoordinates(name, host.boardHeight());
+      if (name.isEmpty()
+          || name.equalsIgnoreCase("pass")
+          || point == null
+          || point.length < 2
+          || point[0] < 0
+          || point[1] < 0
+          || point[0] >= host.boardWidth()
+          || point[1] >= host.boardHeight()
+          || names.size() >= FOLLOW_UP_MOVES) {
+        break;
+      }
+      names.add(name);
+    }
+    return names;
+  }
+
+  /** Whether {@link #followUp} has a line to play. */
+  boolean followUpKnown() {
+    return ownsBoard() && phase != Phase.CHECKING && !followUpMoves().isEmpty();
+  }
+
+  /** Whether the follow-up is being played out on the board. */
+  boolean followingUp() {
+    return following;
+  }
+
+  /**
+   * Plays out the engine's line from the puzzle position, one move at a time with numbers on the
+   * stones. It shows the engine's move, so before any answer it gives the puzzle up.
+   */
+  void followUp() {
+    if (!ownsBoard() || session == null || phase == Phase.CHECKING) {
+      return;
+    }
+    List<int[]> line = new ArrayList<>();
+    for (String move : followUpMoves()) {
+      line.add(Board.convertNameToCoordinates(move, host.boardHeight()));
+    }
+    if (line.isEmpty()) {
+      return;
+    }
+    if (!revealed && (grade == null || !grade.playedBest())) {
+      reveal();
+    }
+    followLine = line;
+    followShown = 0;
+    following = true;
+    followAt = clock.getAsLong() - FOLLOW_UP_STEP_MILLIS;
+    followNode = puzzleNode;
+    host.show(puzzleNode);
+    marks.showSequence(List.of(), session.current().puzzle().black());
+    host.refreshBoard();
+  }
+
+  private void stepFollowUp(long time) {
+    if (time - followAt < FOLLOW_UP_STEP_MILLIS) {
+      return;
+    }
+    if (host.current() != followNode || followShown >= followLine.size()) {
+      following = false;
+      return;
+    }
+    int[] point = followLine.get(followShown);
+    if (host.occupied(point[0], point[1])) {
+      following = false;
+      return;
+    }
+    List<BoardHistoryNode> existing = new ArrayList<>(followNode.getVariations());
+    BoardHistoryNode after = host.play(point[0], point[1]);
+    if (after == null
+        || after.previous().orElse(null) != followNode
+        || !isMoveAt(after.getData(), point[0], point[1])) {
+      host.show(followNode); // the line no longer fits the board
+      following = false;
+      return;
+    }
+    if (!existing.contains(after) && !insideAdded(followNode)) {
+      added.add(after);
+    }
+    followNode = after;
+    followShown++;
+    followAt = time;
+    marks.showSequence(followLine.subList(0, followShown), session.current().puzzle().black());
+    if (followShown >= followLine.size()) {
+      following = false;
+    }
+    host.refreshBoard();
+  }
+
+  /** Whether {@code node} lies in a variation Grill Me added, which goes with it at the end. */
+  private boolean insideAdded(BoardHistoryNode node) {
+    for (BoardHistoryNode at = node; at != null; at = at.previous().orElse(null)) {
+      if (added.contains(at)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private void stopFollowUp() {
+    following = false;
+    followLine = List.of();
+    followShown = 0;
+    followNode = null;
+    marks.showSequence(null, true);
+  }
+
   void next() {
     if (session == null || !ownsBoard()) {
       return;
@@ -479,6 +656,7 @@ final class GrillMeController {
   }
 
   private void cleanUp() {
+    stopFollowUp();
     boolean ran = ownsBoard();
     if (ran && puzzleNode != null && GameTreePosition.isAttached(puzzleNode, host.root())) {
       host.show(puzzleNode);
@@ -504,6 +682,7 @@ final class GrillMeController {
       GrillPuzzle puzzle = session.current().puzzle();
       BoardHistoryNode node = positionBefore(root, puzzle);
       if (node != null) {
+        stopFollowUp();
         puzzleNode = node;
         answerNode = null;
         answerPoint = null;

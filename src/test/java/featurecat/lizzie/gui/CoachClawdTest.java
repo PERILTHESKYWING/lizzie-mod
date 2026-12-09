@@ -206,6 +206,31 @@ class CoachClawdTest {
         });
   }
 
+  @Test
+  void aClawdWithoutCloseButtonCannotBeHiddenByAccident() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          ClawdSetting setting = new ClawdSetting(() -> null);
+          CoachClawd clawd = new CoachClawd(setting, () -> {}, () -> now[0], 1.5, false);
+          clawd.setSize(clawd.scaledWidth(), clawd.scaledHeight());
+          assertEquals((int) Math.round(CoachClawd.WIDTH * 1.5), clawd.scaledWidth());
+          clawd.start();
+          clawd.show(ClawdMotion.Mood.IDLE, null, null);
+          Rectangle body = clawd.body();
+          Rectangle close = clawd.closeButton();
+          mouse(clawd, MouseEvent.MOUSE_MOVED, body.x + body.width / 2, body.y + body.height / 2);
+          mouse(
+              clawd,
+              MouseEvent.MOUSE_CLICKED,
+              close.x + close.width / 2,
+              close.y + close.height / 2);
+
+          assertTrue(setting.isOn(), "only the settings switch turns this Clawd off");
+          assertTrue(
+              clawd.body().height > CoachClawd.HEIGHT - ClawdMotion.HEADROOM, "drawn larger");
+        });
+  }
+
   private CoachClawd clawd(ClawdSetting setting, Runnable onShownChanged) {
     return new CoachClawd(setting, onShownChanged, () -> now[0]);
   }

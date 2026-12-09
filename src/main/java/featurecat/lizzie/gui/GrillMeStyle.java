@@ -5,7 +5,6 @@ import featurecat.lizzie.training.GrillVerdict;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
@@ -15,27 +14,44 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Colours, fonts and small drawings of the Grill Me panel, which sits beside the board. */
+/**
+ * Colours, fonts and small drawings of Grill Me: a calm sky of white clouds and porcelain blue,
+ * white cards with a soft lip below them, a rounded game font and big numbers. Every icon is drawn
+ * here.
+ */
 final class GrillMeStyle {
-  // Warm walnut tones, like a goban's wood in the shade, rather than a plain black panel.
-  static final Color BACKGROUND = new Color(0x26, 0x20, 0x1b);
-  static final Color SURFACE = new Color(0x31, 0x29, 0x23);
-  static final Color RAISED = new Color(0x3d, 0x34, 0x2c);
-  static final Color LINE = new Color(0x4d, 0x42, 0x38);
-  static final Color TEXT = new Color(0xf7, 0xf1, 0xe9);
-  static final Color BODY = new Color(0xe6, 0xdc, 0xd0);
-  static final Color MUTED = new Color(0xbc, 0xae, 0x9e);
-  static final Color FAINT = new Color(0x92, 0x84, 0x75);
-  static final Color SECONDARY_NUMBER = new Color(0xd9, 0xcd, 0xbf);
+  // The sky behind the cards: flat bands, with white clouds drawn over them.
+  static final Color BACKGROUND = new Color(0xdc, 0xee, 0xfa);
+  static final Color SKY_HIGH = new Color(0xcf, 0xe7, 0xf8);
+  static final Color CLOUD = Color.WHITE;
+  static final Color CLOUD_FAR = new Color(0xee, 0xf7, 0xfd);
+  // White cards and their lip.
+  static final Color CARD = Color.WHITE;
+  static final Color CARD_HOVER = new Color(0xf6, 0xfb, 0xff);
+  static final Color CARD_PRESSED = new Color(0xea, 0xf3, 0xfb);
+  static final Color CARD_EDGE = new Color(0xbc, 0xd6, 0xec);
+  static final Color TRACK = new Color(0xff, 0xff, 0xff, 170);
+  // Ink: a deep celestial blue rather than black.
+  static final Color TEXT = new Color(0x1d, 0x36, 0x5c);
+  static final Color BODY = new Color(0x2c, 0x4a, 0x72);
+  static final Color MUTED = new Color(0x55, 0x74, 0x98);
+  static final Color ON_COLOR = Color.WHITE;
+  // Porcelain blue for the main actions, gold for scores and stars, a warm flame for streaks.
+  static final Color BLUE = new Color(0x2d, 0x63, 0xc8);
+  static final Color BLUE_EDGE = new Color(0x1d, 0x47, 0x98);
+  static final Color BLUE_HOVER = new Color(0x3a, 0x72, 0xd6);
+  static final Color GOLD = new Color(0xf2, 0xb5, 0x3a);
+  static final Color GOLD_EDGE = new Color(0xc8, 0x86, 0x14);
   static final Color FLAME = new Color(0xff, 0x8a, 0x3d);
-  static final Color FLAME_HOT = new Color(0xff, 0xc8, 0x57);
-  static final Color CHECKING = new Color(0xb8, 0xc2, 0xbe);
-  static final Color PERFECT = new Color(0x5f, 0xd8, 0xc6);
-  static final Color GREAT = new Color(0x74, 0xdc, 0x8c);
-  static final Color GOOD = new Color(0xb4, 0xdc, 0x6c);
-  static final Color BETTER = new Color(0xf2, 0xc1, 0x4e);
-  static final Color MISS = new Color(0xff, 0x8a, 0x7f);
-  static final Color PENDING = new Color(0x55, 0x4a, 0x40);
+  static final Color FLAME_HOT = new Color(0xff, 0xc4, 0x4f);
+  static final Color CHECKING = new Color(0x8f, 0xa8, 0xc6);
+  // Ratings: each takes white text at the sizes Grill Me uses.
+  static final Color PERFECT = new Color(0x2d, 0x63, 0xc8);
+  static final Color GREAT = new Color(0x1f, 0x9a, 0x68);
+  static final Color GOOD = new Color(0x5e, 0x9a, 0x36);
+  static final Color BETTER = new Color(0x6f, 0x86, 0xab);
+  static final Color MISS = new Color(0xd9, 0x50, 0x3c);
+  static final Color PENDING = new Color(0xff, 0xff, 0xff, 150);
 
   private static final Map<String, Font> FONTS = new HashMap<>();
 
@@ -65,17 +81,34 @@ final class GrillMeStyle {
       case SOLVED:
         return GREAT;
       case SOLVED_ON_RETRY:
-        return PERFECT.darker();
+        return GOOD;
       case PARTIAL:
         return BETTER;
       case MISSED:
         return MISS;
       case SKIPPED:
-        return MUTED;
+        return CHECKING;
       case PENDING:
       default:
         return PENDING;
     }
+  }
+
+  /** The darker lip under a card or button of {@code color}. */
+  static Color edge(Color color) {
+    if (color.equals(CARD)) {
+      return CARD_EDGE;
+    }
+    if (color.equals(BLUE)) {
+      return BLUE_EDGE;
+    }
+    if (color.equals(GOLD)) {
+      return GOLD_EDGE;
+    }
+    return new Color(
+        (int) (color.getRed() * 0.74),
+        (int) (color.getGreen() * 0.74),
+        (int) (color.getBlue() * 0.74));
   }
 
   static Color alpha(Color color, int alpha) {
@@ -91,34 +124,176 @@ final class GrillMeStyle {
         RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
   }
 
-  /** How much of the panel colour lies over the board wood: enough to keep text easy to read. */
-  static final float WOOD_TINT = 0.82f;
+  /** The lip under each card and button, in pixels. */
+  static final int LIP = 4;
+
+  /** The corner radius of cards and buttons. */
+  static final int ARC = 14;
 
   /**
-   * The panel's surface: the theme's board image scaled to cover {@code width} by {@code height}
-   * under the panel colour, so the panel is the board's wood, darkened, and follows the theme.
+   * A card: a flat {@code fill} with a darker lip below it, like a pressable tile. {@code height}
+   * includes the lip.
    */
-  static java.awt.image.BufferedImage surface(
-      java.awt.image.BufferedImage texture, int width, int height) {
+  static void paintCard(Graphics2D g, int x, int y, int width, int height, Color fill, int lip) {
+    g.setColor(edge(fill));
+    g.fillRoundRect(x, y, width, height, ARC, ARC);
+    g.setColor(fill);
+    g.fillRoundRect(x, y, width, height - lip, ARC, ARC);
+  }
+
+  /**
+   * The panel's sky: flat bands of blue with banks of white clouds along the bottom and a few small
+   * clouds high up. Drawn once per size.
+   */
+  static java.awt.image.BufferedImage sky(int width, int height) {
     java.awt.image.BufferedImage image =
         new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
     Graphics2D g = image.createGraphics();
     try {
-      g.setRenderingHint(
-          RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-      double scale =
-          Math.max(width / (double) texture.getWidth(), height / (double) texture.getHeight());
-      int w = (int) Math.ceil(texture.getWidth() * scale);
-      int h = (int) Math.ceil(texture.getHeight() * scale);
-      g.drawImage(texture, (width - w) / 2, (height - h) / 2, w, h, null);
-      g.setComposite(
-          java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, WOOD_TINT));
+      smooth(g);
       g.setColor(BACKGROUND);
       g.fillRect(0, 0, width, height);
+      g.setColor(SKY_HIGH);
+      g.fillRect(0, 0, width, Math.min(height, 72));
+      paintCloud(g, width * 0.78f, 40, 26, CLOUD_FAR);
+      paintCloud(g, width * 0.12f, 30, 16, CLOUD_FAR);
+      // Two banks of clouds rest on the bottom edge: a far, paler one and a near, white one.
+      float far = height - 70;
+      for (float x = -30; x < width + 60; x += 74) {
+        paintCloud(g, x, far + (((int) x / 74) % 2 == 0 ? 0 : 14), 46, CLOUD_FAR);
+      }
+      float near = height - 26;
+      for (float x = 10; x < width + 60; x += 92) {
+        paintCloud(g, x, near + (((int) x / 92) % 2 == 0 ? 6 : -8), 52, CLOUD);
+      }
     } finally {
       g.dispose();
     }
     return image;
+  }
+
+  /** A soft cloud of overlapping round puffs on a flat base, {@code size} high, centred on x. */
+  static void paintCloud(Graphics2D g, float cx, float baseY, float size, Color color) {
+    Path2D cloud = cloudShape(cx, baseY, size);
+    g.setColor(color);
+    g.fill(cloud);
+  }
+
+  static Path2D cloudShape(float cx, float baseY, float size) {
+    java.awt.geom.Area area = new java.awt.geom.Area();
+    float w = size * 2.4f;
+    area.add(
+        new java.awt.geom.Area(
+            new java.awt.geom.RoundRectangle2D.Float(
+                cx - w / 2, baseY - size * 0.46f, w, size * 0.46f, size * 0.46f, size * 0.46f)));
+    area.add(circle(cx - w * 0.22f, baseY - size * 0.42f, size * 0.38f));
+    area.add(circle(cx + w * 0.02f, baseY - size * 0.6f, size * 0.5f));
+    area.add(circle(cx + w * 0.26f, baseY - size * 0.38f, size * 0.34f));
+    return new Path2D.Float(area);
+  }
+
+  private static java.awt.geom.Area circle(float cx, float cy, float r) {
+    return new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(cx - r, cy - r, 2 * r, 2 * r));
+  }
+
+  /** A pill with {@code text} centred in it; returns its width. */
+  static int paintPill(
+      Graphics2D g, String text, int size, int right, int centerY, Color fill, Color ink) {
+    Font font = font(text, Font.BOLD, size);
+    java.awt.FontMetrics metrics = g.getFontMetrics(font);
+    int width = metrics.stringWidth(text) + size;
+    int height = size + 14;
+    int x = right - width;
+    int y = centerY - height / 2;
+    g.setColor(fill);
+    g.fillRoundRect(x, y, width, height, height, height);
+    g.setFont(font);
+    g.setColor(ink);
+    g.drawString(text, x + size / 2, y + (height - metrics.getHeight()) / 2 + metrics.getAscent());
+    return width;
+  }
+
+  /** A gear: the settings button's icon. */
+  static void paintGear(Graphics2D g, float cx, float cy, float radius, Color color) {
+    java.awt.geom.Area gear = new java.awt.geom.Area(circleShape(cx, cy, radius * 0.72f));
+    for (int i = 0; i < 8; i++) {
+      double angle = i * Math.PI / 4;
+      java.awt.geom.AffineTransform turn =
+          java.awt.geom.AffineTransform.getRotateInstance(angle, cx, cy);
+      java.awt.geom.Area tooth =
+          new java.awt.geom.Area(
+              new java.awt.geom.RoundRectangle2D.Float(
+                  cx - radius * 0.2f, cy - radius, radius * 0.4f, radius * 0.5f, 3, 3));
+      tooth.transform(turn);
+      gear.add(tooth);
+    }
+    gear.subtract(new java.awt.geom.Area(circleShape(cx, cy, radius * 0.32f)));
+    g.setColor(color);
+    g.fill(gear);
+  }
+
+  private static java.awt.Shape circleShape(float cx, float cy, float r) {
+    return new java.awt.geom.Ellipse2D.Float(cx - r, cy - r, 2 * r, 2 * r);
+  }
+
+  /** A cross of two round strokes, for close buttons and the game's move. */
+  static void paintCross(Graphics2D g, float cx, float cy, float arm, float width, Color color) {
+    g.setColor(color);
+    g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    g.draw(new java.awt.geom.Line2D.Float(cx - arm, cy - arm, cx + arm, cy + arm));
+    g.draw(new java.awt.geom.Line2D.Float(cx - arm, cy + arm, cx + arm, cy - arm));
+  }
+
+  /** A chevron pointing right. */
+  static void paintChevron(Graphics2D g, float cx, float cy, float size, Color color) {
+    g.setColor(color);
+    g.setStroke(new BasicStroke(size / 3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    Path2D path = new Path2D.Float();
+    path.moveTo(cx - size * 0.3f, cy - size * 0.55f);
+    path.lineTo(cx + size * 0.3f, cy);
+    path.lineTo(cx - size * 0.3f, cy + size * 0.55f);
+    g.draw(path);
+  }
+
+  /** A tick in a filled circle, for the solved counter. */
+  static void paintTickBadge(Graphics2D g, float cx, float cy, float radius, Color color) {
+    g.setColor(color);
+    g.fill(circleShape(cx, cy, radius));
+    g.setColor(ON_COLOR);
+    g.setStroke(
+        new BasicStroke(
+            Math.max(2f, radius / 3.6f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    Path2D tick = new Path2D.Float();
+    tick.moveTo(cx - radius * 0.45f, cy + radius * 0.02f);
+    tick.lineTo(cx - radius * 0.12f, cy + radius * 0.34f);
+    tick.lineTo(cx + radius * 0.48f, cy - radius * 0.32f);
+    g.draw(tick);
+  }
+
+  /** The look of the panel's text: Fredoka, a rounded game font, where it has the glyphs. */
+  private static final Font GAME_BOLD = load("fonts/Fredoka-Bold.ttf");
+
+  private static final Font GAME_SEMIBOLD = load("fonts/Fredoka-SemiBold.ttf");
+
+  private static Font load(String resource) {
+    try (java.io.InputStream in =
+        GrillMeStyle.class.getClassLoader().getResourceAsStream(resource)) {
+      return in == null ? null : Font.createFont(Font.TRUETYPE_FONT, in);
+    } catch (java.awt.FontFormatException | java.io.IOException | RuntimeException failure) {
+      return null;
+    }
+  }
+
+  /** The game font for {@code text} at {@code size}, or null where it lacks a glyph. */
+  static Font gameFont(String text, int style, int size) {
+    Font base = style == Font.BOLD ? GAME_BOLD : GAME_SEMIBOLD;
+    if (base == null) {
+      return null;
+    }
+    if (text != null && base.canDisplayUpTo(text) >= 0) {
+      return null;
+    }
+    return base.deriveFont(Font.PLAIN, (float) size);
   }
 
   /**
@@ -126,6 +301,12 @@ final class GrillMeStyle {
    * the script's font lacks (a minus beside Chinese, say) gets a font of its own.
    */
   static Font font(String text, int style, int size) {
+    Font game = gameFont(text, style, size);
+    if (game != null) {
+      return game;
+    }
+    // Text in another script gets the system's font for it, always bold so it stays as heavy.
+    style = Font.BOLD;
     String key = script(text) + ':' + style + ':' + size;
     Font font = FONTS.get(key);
     if (font == null) {
@@ -306,7 +487,7 @@ final class GrillMeStyle {
         cx,
         bottom - height);
     outer.closePath();
-    g.setPaint(new GradientPaint(cx, bottom - height, FLAME_HOT, cx, bottom, FLAME));
+    g.setColor(FLAME);
     g.fill(outer);
     Path2D inner = new Path2D.Float();
     float ih = height * 0.48f;
@@ -316,41 +497,57 @@ final class GrillMeStyle {
         cx + iw * 0.6f, bottom - ih * 0.55f, cx + iw * 0.55f, bottom, cx, bottom - ih * 0.04f);
     inner.curveTo(cx - iw * 0.55f, bottom, cx - iw * 0.6f, bottom - ih * 0.55f, cx, bottom - ih);
     inner.closePath();
-    g.setColor(new Color(0xff, 0xf1, 0xc2, 230));
+    g.setColor(FLAME_HOT);
     g.fill(inner);
   }
 
-  /** A five-pointed star, filled or as an empty outline. */
+  /** A five-pointed star: gold on a darker lip when earned, a pale shape when not. */
   static void paintStar(Graphics2D g, float cx, float cy, float radius, boolean filled) {
+    Path2D star = starShape(cx, cy, radius);
+    if (filled) {
+      g.setColor(GOLD_EDGE);
+      g.fill(starShape(cx, cy + Math.max(2f, radius / 9f), radius));
+      g.setColor(GOLD);
+      g.fill(star);
+    } else {
+      g.setColor(PENDING);
+      g.fill(star);
+    }
+  }
+
+  static Path2D starShape(float cx, float cy, float radius) {
     Path2D star = new Path2D.Float();
     for (int i = 0; i < 10; i++) {
       double angle = Math.PI / 2 + i * Math.PI / 5;
-      float r = i % 2 == 0 ? radius : radius * 0.45f;
+      float r = i % 2 == 0 ? radius : radius * 0.48f;
       float x = cx + (float) (r * Math.cos(angle));
       float y = cy - (float) (r * Math.sin(angle));
       if (i == 0) star.moveTo(x, y);
       else star.lineTo(x, y);
     }
     star.closePath();
-    if (filled) {
-      g.setPaint(new GradientPaint(cx, cy - radius, FLAME_HOT, cx, cy + radius, FLAME));
-      g.fill(star);
-    } else {
-      g.setColor(PENDING);
-      g.fill(star);
-      g.setColor(LINE.brighter());
-      g.setStroke(new BasicStroke(1.2f));
-      g.draw(star);
-    }
+    return star;
   }
 
   /** The icon of a rating: a star, ticks, a tilde or a cross, drawn in a circle. */
   static void paintVerdictIcon(
       Graphics2D g, GrillVerdict verdict, boolean gameMove, int cx, int cy, int radius) {
     Color color = verdictColor(verdict, gameMove);
-    g.setColor(color);
+    paintVerdictIcon(g, verdict, gameMove, cx, cy, radius, color, ON_COLOR);
+  }
+
+  /** The icon of a rating with its own colours: {@code fill} for the circle, {@code ink} inside. */
+  static void paintVerdictIcon(
+      Graphics2D g,
+      GrillVerdict verdict,
+      boolean gameMove,
+      int cx,
+      int cy,
+      int radius,
+      Color fill,
+      Color ink) {
+    g.setColor(fill);
     g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
-    Color ink = new Color(0x10, 0x1a, 0x18);
     g.setColor(ink);
     g.setStroke(
         new BasicStroke(

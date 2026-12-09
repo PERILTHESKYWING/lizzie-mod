@@ -1,6 +1,5 @@
 package featurecat.lizzie.gui;
 
-import java.awt.BasicStroke;
 import java.awt.Cursor;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -59,43 +58,42 @@ final class GrillChoiceCard extends JButton {
       boolean enabled = isEnabled();
       boolean hover = enabled && getModel().isRollover();
       boolean pressed = enabled && getModel().isArmed() && getModel().isPressed();
+      if (!enabled) {
+        g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.5f));
+      }
       int w = getWidth();
       int h = getHeight();
-      g.setColor(pressed ? GrillMeStyle.SURFACE : hover ? GrillMeStyle.LINE : GrillMeStyle.RAISED);
-      g.fillRoundRect(0, 0, w - 1, h - 1, 12, 12);
-      g.setColor(hover ? GrillMeStyle.alpha(GrillMeStyle.FLAME, 170) : GrillMeStyle.LINE);
-      g.setStroke(new BasicStroke(hover ? 1.5f : 1f));
-      g.drawRoundRect(0, 0, w - 1, h - 1, 12, 12);
-      if (!enabled) {
-        g.setComposite(
-            java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.45f));
-      }
-      int cy = h / 2;
-      int r = 13;
+      int lip = GrillMeStyle.LIP;
+      int sink = pressed ? lip - 1 : 0;
+      g.setColor(GrillMeStyle.CARD_EDGE);
+      g.fillRoundRect(0, sink, w, h - sink, GrillMeStyle.ARC, GrillMeStyle.ARC);
+      g.setColor(
+          pressed
+              ? GrillMeStyle.CARD_PRESSED
+              : hover ? GrillMeStyle.CARD_HOVER : GrillMeStyle.CARD);
+      g.fillRoundRect(0, sink, w, h - lip, GrillMeStyle.ARC, GrillMeStyle.ARC);
+      int cy = sink + (h - lip) / 2;
+      int r = 15;
       int iconX = 18 + r;
       if (stones == Stones.BOTH) {
-        GrillMeStyle.paintStone(g, iconX - 5, cy, r, true);
-        GrillMeStyle.paintStone(g, iconX + 7, cy, r, false);
+        GrillMeStyle.paintStone(g, iconX - 6, cy, r, true);
+        GrillMeStyle.paintStone(g, iconX + 8, cy, r, false);
       } else {
         GrillMeStyle.paintStone(g, iconX, cy, r, stones == Stones.BLACK);
       }
-      int textX = 18 + r * 2 + 22;
-      int chevronSpace = 30;
-      Font titleFont = GrillMeStyle.font(title, Font.BOLD, 17);
+      int textX = 18 + r * 2 + 24;
+      int chevronSpace = 36;
+      Font titleFont = GrillMeStyle.font(title, Font.BOLD, 21);
       g.setFont(titleFont);
       FontMetrics tm = g.getFontMetrics();
       g.setColor(GrillMeStyle.TEXT);
-      g.drawString(fit(title, tm, w - textX - chevronSpace), textX, cy - 3);
-      Font detailFont = GrillMeStyle.font(detail, Font.PLAIN, 15);
+      g.drawString(fit(title, tm, w - textX - chevronSpace), textX, cy - 4);
+      Font detailFont = GrillMeStyle.font(detail, Font.BOLD, 18);
       g.setFont(detailFont);
       FontMetrics dm = g.getFontMetrics();
-      g.setColor(enabled ? GrillMeStyle.FLAME_HOT : GrillMeStyle.MUTED);
-      g.drawString(fit(detail, dm, w - textX - chevronSpace), textX, cy + dm.getAscent() + 1);
-      g.setColor(hover ? GrillMeStyle.FLAME : GrillMeStyle.MUTED);
-      g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-      int cx = w - 22;
-      g.drawLine(cx - 4, cy - 6, cx + 2, cy);
-      g.drawLine(cx + 2, cy, cx - 4, cy + 6);
+      g.setColor(enabled ? GrillMeStyle.BLUE : GrillMeStyle.MUTED);
+      g.drawString(fit(detail, dm, w - textX - chevronSpace), textX, cy + dm.getAscent() - 1);
+      GrillMeStyle.paintChevron(g, w - 24, cy, 13, hover ? GrillMeStyle.BLUE : GrillMeStyle.MUTED);
     } finally {
       g.dispose();
     }

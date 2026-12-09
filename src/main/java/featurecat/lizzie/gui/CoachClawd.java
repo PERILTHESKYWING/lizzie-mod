@@ -48,6 +48,8 @@ final class CoachClawd extends JComponent {
   private final ClawdSetting setting;
   private final Runnable onShownChanged;
   private final LongSupplier clock;
+  private final double scale;
+  private final boolean closable;
   private final Timer timer;
   private boolean active;
   private Mood mood = Mood.IDLE;
@@ -68,9 +70,24 @@ final class CoachClawd extends JComponent {
   }
 
   CoachClawd(ClawdSetting setting, Runnable onShownChanged, LongSupplier clock) {
+    this(setting, onShownChanged, clock, 1, true);
+  }
+
+  /**
+   * @param scale how much larger than in the coach panel Clawd is drawn
+   * @param closable whether the × on hover turns Clawd off; panels with their own switch say no
+   */
+  CoachClawd(
+      ClawdSetting setting,
+      Runnable onShownChanged,
+      LongSupplier clock,
+      double scale,
+      boolean closable) {
     this.setting = setting;
     this.onShownChanged = onShownChanged;
     this.clock = clock;
+    this.scale = scale;
+    this.closable = closable;
     timer = new Timer(0, event -> tick());
     timer.setRepeats(false);
     setOpaque(false);
@@ -101,6 +118,21 @@ final class CoachClawd extends JComponent {
         };
     addMouseListener(mouse);
     addMouseMotionListener(mouse);
+  }
+
+  /** The component's width at its scale. */
+  int scaledWidth() {
+    return (int) Math.round(WIDTH * scale);
+  }
+
+  /** The component's height at its scale. */
+  int scaledHeight() {
+    return (int) Math.round(HEIGHT * scale);
+  }
+
+  /** Where the art ends, from the component's left edge, at its scale. */
+  int scaledArtRight() {
+    return (int) Math.round(ART_RIGHT * scale);
   }
 
   /** Whether Clawd takes its room in the panel: a game runs and it is on or still waving bye. */
@@ -172,10 +204,13 @@ final class CoachClawd extends JComponent {
 
   /** The art's bounds at rest, where clicks and hovers count. */
   Rectangle body() {
-    int cell = ClawdSprite.UNIT;
-    int visible = ClawdSprite.ROWS * cell;
+    double cell = ClawdSprite.UNIT * scale;
+    int visible = (int) Math.round(ClawdSprite.ROWS * cell);
     return new Rectangle(
-        LEFT_CELLS * cell, getHeight() - visible, ClawdSprite.COLUMNS * cell, visible);
+        (int) Math.round(LEFT_CELLS * cell),
+        getHeight() - visible,
+        (int) Math.round(ClawdSprite.COLUMNS * cell),
+        visible);
   }
 
   /** The × that turns Clawd off, on the top right corner of its body. */
@@ -211,12 +246,12 @@ final class CoachClawd extends JComponent {
   public boolean contains(int x, int y) {
     return wanted()
         && act != Act.BYE
-        && (body().contains(x, y) || (hover && closeButton().contains(x, y)));
+        && (body().contains(x, y) || (closable && hover && closeButton().contains(x, y)));
   }
 
   @Override
   public String getToolTipText(MouseEvent event) {
-    return hover && closeButton().contains(event.getPoint())
+    return closable && hover && closeButton().contains(event.getPoint())
         ? text(
             "CoachClawd.hide",
             "Hide Clawd (turn it back on under More settings in the coach setup)")
@@ -229,8 +264,19 @@ final class CoachClawd extends JComponent {
     try {
       Pose pose = pose(clock.getAsLong());
       painted = pose;
-      ClawdSprite.paint(g, LEFT_CELLS * ClawdSprite.UNIT, getHeight(), ClawdSprite.UNIT, pose);
-      if (hover && act() == null) {
+      Graphics2D art = (Graphics2D) g.create();
+      try {
+        art.scale(scale, scale);
+        ClawdSprite.paint(
+            art,
+            LEFT_CELLS * ClawdSprite.UNIT,
+            (int) Math.round(getHeight() / scale),
+            ClawdSprite.UNIT,
+            pose);
+      } finally {
+        art.dispose();
+      }
+      if (closable && hover && act() == null) {
         paintClose(g);
       }
     } finally {
@@ -332,7 +378,7 @@ final class CoachClawd extends JComponent {
 
   private void hovered(int x, int y) {
     boolean onBody = body().contains(x, y);
-    boolean onClose = (hover || onBody) && closeButton().contains(x, y);
+    boolean onClose = closable && (hover || onBody) && closeButton().contains(x, y);
     boolean now = onBody || onClose;
     if (now && !hover && mood == Mood.IDLE) {
       long time = clock.getAsLong();
@@ -354,7 +400,7 @@ final class CoachClawd extends JComponent {
     if (!wanted() || act == Act.BYE) {
       return;
     }
-    if (hover && closeButton().contains(x, y)) {
+    if (closable && hover && closeButton().contains(x, y)) {
       turnOff();
     } else if (body().contains(x, y)) {
       long now = clock.getAsLong();

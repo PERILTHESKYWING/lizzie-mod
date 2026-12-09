@@ -58,13 +58,14 @@ class GrillMeControllerTest {
   }
 
   /** A board of one game: Black Q16, White's blunder D4, Black C3. */
-  private static final class FakeHost implements GrillMeHost {
+  static final class FakeHost implements GrillMeHost {
     final BoardHistoryNode root = new BoardHistoryNode(BoardData.empty(19, 19));
     BoardHistoryNode gameRoot = root;
     final BoardHistoryNode first;
     final BoardHistoryNode blunder;
     BoardHistoryNode current;
     boolean hidden;
+    Boolean hints;
     int restored;
     int analysing;
     BoardMarks marks;
@@ -170,6 +171,11 @@ class GrillMeControllerTest {
     }
 
     @Override
+    public void showHints(boolean shown) {
+      hints = shown;
+    }
+
+    @Override
     public void setMarks(BoardMarks value) {
       marks = value;
     }
@@ -196,7 +202,7 @@ class GrillMeControllerTest {
   }
 
   /** White to play after Q16: KataGo prefers Q4 and also looked hard at R4. */
-  private static void analysePuzzle(FakeHost host) {
+  static void analysePuzzle(FakeHost host) {
     analyse(
         host.first.getData(),
         1000,
@@ -354,5 +360,88 @@ class GrillMeControllerTest {
     assertEquals(GrillMeController.Phase.CLOSED, controller.phase());
     assertEquals(1, host.restored);
     assertNull(host.marks);
+  }
+
+  @Test
+  void theEnginesHintsStayHiddenUnlessThePlayerTurnsThemOn() {
+    FakeHost host = new FakeHost();
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    assertEquals(Boolean.FALSE, host.hints, "winrate, graph and candidates hidden by default");
+
+    controller.setHints(true);
+    assertEquals(Boolean.TRUE, host.hints);
+    controller.close();
+
+    FakeHost next = new FakeHost();
+    GrillMeController withHints = controller(next);
+    withHints.setHints(true);
+    assertNull(next.hints, "nothing changes before a round");
+    withHints.start(GrillPicker.Side.WHITE);
+    assertEquals(Boolean.TRUE, next.hints);
+  }
+
+  /** Q4 is best and KataGo expects Black R6, then White O3. */
+  private static void analyseWithLine(FakeHost host) {
+    MoveData q4 = candidate("Q4", 600, 48, -1.0);
+    q4.variation = new ArrayList<>(List.of("Q4", "R6", "O3", "pass", "K10"));
+    analyse(host.first.getData(), 1000, 48, -1.0, q4, candidate("R4", 300, 46.8, -1.3));
+  }
+
+  @Test
+  void theFollowUpPlaysTheEnginesLineOneNumberedStoneAtATime() {
+    FakeHost host = new FakeHost();
+    analyseWithLine(host);
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    int[] q4 = Board.convertNameToCoordinates("Q4", 19);
+    controller.boardClicked(q4[0], q4[1]);
+    assertEquals(List.of("Q4", "R6", "O3"), controller.followUpMoves(), "stops at the pass");
+    assertTrue(controller.followUpKnown());
+
+    controller.followUp();
+    assertTrue(controller.followingUp());
+    assertSame(host.first, host.current, "starts from the puzzle");
+    for (int i = 1; i <= 3; i++) {
+      controller.tick();
+      assertEquals(i, controller.marks().sequence().size());
+      now += GrillMeController.FOLLOW_UP_STEP_MILLIS;
+    }
+    assertFalse(controller.followingUp());
+    int[] o3 = Board.convertNameToCoordinates("O3", 19);
+    assertEquals(o3[0], host.current.getData().lastMove.get()[0]);
+    assertEquals(o3[1], host.current.getData().lastMove.get()[1]);
+
+    controller.close();
+    assertEquals(1, host.first.getVariations().size(), "the played-out line goes with the round");
+    assertNull(host.marks);
+  }
+
+  @Test
+  void theFollowUpBeforeAnyAnswerGivesThePuzzleUp() {
+    FakeHost host = new FakeHost();
+    analyseWithLine(host);
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    controller.followUp();
+    assertTrue(controller.revealed(), "it shows the engine's move, so no points");
+    assertTrue(controller.followingUp());
+  }
+
+  @Test
+  void theFollowUpStopsWhenThePlayerLooksElsewhere() {
+    FakeHost host = new FakeHost();
+    analyseWithLine(host);
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    int[] q4 = Board.convertNameToCoordinates("Q4", 19);
+    controller.boardClicked(q4[0], q4[1]);
+    controller.followUp();
+    controller.tick();
+    host.current = host.root;
+    now += GrillMeController.FOLLOW_UP_STEP_MILLIS;
+    controller.tick();
+    assertFalse(controller.followingUp());
+    assertEquals(1, controller.marks().sequence().size());
   }
 }

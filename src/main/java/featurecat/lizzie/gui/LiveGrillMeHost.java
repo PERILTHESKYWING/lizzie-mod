@@ -23,6 +23,8 @@ final class LiveGrillMeHost implements GrillMeHost {
   private boolean estimate;
   private boolean policy;
   private boolean heatmap;
+  private boolean winrateGraph;
+  private boolean titleWinrate;
   private Leelaz startedEngine;
 
   LiveGrillMeHost(
@@ -153,6 +155,10 @@ final class LiveGrillMeHost implements GrillMeHost {
     estimate = settings.showKataGoEstimate;
     policy = frame.isShowingPolicy;
     heatmap = frame.isShowingHeatmap;
+    winrateGraph = settings.showWinrateGraph;
+    titleWinrate = settings.showTitleWr;
+    settings.showWinrateGraph = false;
+    settings.showTitleWr = false;
     settings.showBlackCandidates = false;
     settings.showWhiteCandidates = false;
     settings.showNextMoves = false;
@@ -162,6 +168,19 @@ final class LiveGrillMeHost implements GrillMeHost {
     frame.isShowingHeatmap = false;
     frame.clearKataEstimate();
     focusLayout.enter(frame, settings);
+  }
+
+  @Override
+  public void showHints(boolean shown) {
+    Config settings = config.get();
+    if (!hidden || settings == null) {
+      return;
+    }
+    settings.showBlackCandidates = shown && blackCandidates;
+    settings.showWhiteCandidates = shown && whiteCandidates;
+    settings.showWinrateGraph = shown && winrateGraph;
+    settings.showTitleWr = shown && titleWinrate;
+    frame.refreshContainer();
   }
 
   @Override
@@ -180,6 +199,8 @@ final class LiveGrillMeHost implements GrillMeHost {
     settings.showWhiteCandidates = whiteCandidates;
     settings.showNextMoves = nextMoves;
     settings.showKataGoEstimate = estimate;
+    settings.showWinrateGraph = winrateGraph;
+    settings.showTitleWr = titleWinrate;
     frame.isShowingPolicy = policy;
     frame.isShowingHeatmap = heatmap;
     focusLayout.exit(frame, settings);
