@@ -4,6 +4,7 @@ import static java.awt.event.KeyEvent.*;
 
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.enginegame.EngineGamePresentation;
+import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.util.Utils;
 import java.awt.event.*;
 import java.util.Optional;
@@ -288,19 +289,18 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
   //  }
 
   public static void nextBranch() {
-    if (Lizzie.frame.isPlayingAgainstLeelaz || Lizzie.frame.isAnaPlayingAgainstLeelaz) {
-      return;
-      // Lizzie.frame.isPlayingAgainstLeelaz = false;
-    }
+    if (playingAgainstEngine()) return;
     Lizzie.board.nextBranch();
   }
 
   public static void previousBranch() {
-    if (Lizzie.frame.isPlayingAgainstLeelaz || Lizzie.frame.isAnaPlayingAgainstLeelaz) {
-      return;
-      // Lizzie.frame.isPlayingAgainstLeelaz = false;
-    }
+    if (playingAgainstEngine()) return;
     Lizzie.board.previousBranch();
+  }
+
+  private static boolean playingAgainstEngine() {
+    LizzieFrame frame = Lizzie.frame;
+    return frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz;
   }
 
   private void moveBranchUp() {
@@ -319,6 +319,11 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
 
   private void deleteBranch() {
     Lizzie.board.deleteBranch();
+  }
+
+  static void clearAllBestMoves() {
+    Board board = Lizzie.board;
+    board.clearBestMovesAfter(board.getHistory().getStart());
   }
 
   /** The AI Coach game in progress, or null. */
@@ -719,9 +724,11 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         if (activeCoachGame() != null) {
           activeCoachGame().showDeleteBlockedHint();
         } else if (e.isAltDown()) {
-          Lizzie.board.clearBestMovesAfter(Lizzie.board.getHistory().getStart());
+          clearAllBestMoves();
         } else if (e.isShiftDown()) {
           deleteBranch();
+        } else if (controlIsPressed(e)) {
+          DeleteSideBranchesAction.runForApp();
         } else {
           deleteMove();
         }

@@ -89,4 +89,6 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
   plus critic agents, against the taste rules (no gradients, glows or pulses).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
-  re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`).
+  re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
+  delete all branches except main line (`rules/SideBranches` for the tree and the board step,
+  `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).

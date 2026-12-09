@@ -475,9 +475,11 @@ public class InputIndependentMainBoard implements KeyListener {
         // return;
         // }
         if (e.isAltDown()) {
-          Lizzie.board.clearBestMovesAfter(Lizzie.board.getHistory().getStart());
+          Input.clearAllBestMoves();
         } else if (e.isShiftDown()) {
           deleteBranch();
+        } else if (controlIsPressed(e)) {
+          DeleteSideBranchesAction.runForApp();
         } else {
           deleteMove();
         }
