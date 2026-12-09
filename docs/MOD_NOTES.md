@@ -83,12 +83,11 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Grill Me (training on the game's own blunders): scoring, picking and round state in `training/Grill*`
   (pure, tested); the round on the board in `gui/GrillMeController` behind `GrillMeHost`
   (`LiveGrillMeHost` for the app); `gui/GrillMePanel` docks right like the AI Coach
-  (`DockedSidePanels`), drawn on the theme's board image under a dark tint (`GrillMeStyle.surface`);
-  Clawd's moods and reactions there come from `gui/GrillClawdCues` through `CoachClawd.show`.
+  (`DockedSidePanels`); Clawd's moods and reactions there come from `gui/GrillClawdCues` through `CoachClawd.show`.
   Toolbars saved before it existed do not show its button; the link under the
   blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
   plus critic agents, against the taste rules (no gradients, glows or pulses).
-  The panel no longer sits on the theme's wood: it is set on a painted backdrop (`GrillScenery`,
+  The panel (once on the theme's wood under a dark tint) is set on a painted backdrop (`GrillScenery`,
   `assets/grill-me/fairyland.jpg`, made with the Dop hub's image generator from XIAO's 仙境
   references: sky, clouds, waterfalls, a river, white and blue) with white cards, Fredoka (OFL,
   `fonts/`, via `GrillMeStyle.font`) and drawn icons only (XIAO: emoji icons look AI-made; no small
