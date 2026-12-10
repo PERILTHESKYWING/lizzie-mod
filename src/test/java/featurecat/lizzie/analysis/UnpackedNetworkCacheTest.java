@@ -10,12 +10,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,9 +36,11 @@ class UnpackedNetworkCacheTest {
   private final List<Runnable> scheduled = new ArrayList<>();
   private final List<Long> delays = new ArrayList<>();
   private int probes;
+  private long now = 1_000;
 
   @BeforeEach
   void files() throws IOException {
+    dir = dir.toRealPath(); // Windows runners name the temporary folder with 8.3 short names
     engineDir = Files.createDirectories(dir.resolve("app").resolve("engine"));
     cacheDir = dir.resolve("app").resolve(UnpackedNetworkCache.DIRECTORY);
     katago = Files.writeString(engineDir.resolve("katago.exe"), "binary");
@@ -62,7 +67,8 @@ class UnpackedNetworkCacheTest {
         (delay, action) -> {
           delays.add(delay);
           scheduled.add(action);
-        });
+        },
+        () -> now);
   }
 
   private ProcessBuilder launch(String... args) {
@@ -265,17 +271,66 @@ class UnpackedNetworkCacheTest {
   }
 
   @Test
-  void aProbeThatPrintedNothingIsAskedAgainNextTime() {
+  void aProbeThatPrintedNothingIsAskedOncePerSessionAndAgainNextSession() {
     versionOutput = "";
     UnpackedNetworkCache cache = cache();
     cache.apply(launch("gtp", "-model", "b18.bin.gz"));
     runScheduled();
-    assertNull(cache.knownBackend(katago), "not remembered as unknown");
-    versionOutput = "Using OpenCL backend";
     cache.apply(launch("gtp", "-model", "b18.bin.gz"));
     runScheduled();
-    assertEquals("opencl", cache.knownBackend(katago));
-    assertTrue(Files.exists(cache.copyFor(network)));
+    assertEquals(1, probes, "a probe that hangs for 20 s is not repeated at every start");
+    assertNull(cache.knownBackend(katago), "not remembered as unknown");
+    versionOutput = "Using OpenCL backend";
+    UnpackedNetworkCache nextSession = cache();
+    nextSession.apply(launch("gtp", "-model", "b18.bin.gz"));
+    runScheduled();
+    assertEquals("opencl", nextSession.knownBackend(katago));
+    assertTrue(Files.exists(nextSession.copyFor(network)));
+  }
+
+  @Test
+  void anEngineThatFailsRightAfterStartingWithACopyGoesBackToTheZippedNetwork() throws IOException {
+    UnpackedNetworkCache cache = cache();
+    cache.apply(launch("gtp", "-model", "b18.bin.gz"));
+    runScheduled();
+
+    ProcessBuilder withCopy = launch("gtp", "-model", "b18.bin.gz");
+    var report = cache.apply(withCopy);
+    assertNotEquals("b18.bin.gz", withCopy.command().get(3));
+    EndingProcess failed = new EndingProcess(1);
+    report.accept(failed);
+    now += 900;
+    failed.end();
+
+    ProcessBuilder next = launch("gtp", "-model", "b18.bin.gz");
+    cache.apply(next);
+    assertEquals("b18.bin.gz", next.command().get(3), "zipped for the rest of the session");
+    assertTrue(scheduled.isEmpty());
+    ProcessBuilder nextSession = launch("gtp", "-model", "b18.bin.gz");
+    cache().apply(nextSession);
+    assertNotEquals("b18.bin.gz", nextSession.command().get(3), "a new session tries again");
+  }
+
+  @Test
+  void aCleanExitOrALaterFailureKeepsUsingTheCopy() throws IOException {
+    UnpackedNetworkCache cache = cache();
+    cache.apply(launch("gtp", "-model", "b18.bin.gz"));
+    runScheduled();
+    EndingProcess quit = new EndingProcess(0);
+    cache.apply(launch("gtp", "-model", "b18.bin.gz")).accept(quit);
+    quit.end();
+    EndingProcess late = new EndingProcess(1);
+    cache.apply(launch("gtp", "-model", "b18.bin.gz")).accept(late);
+    now += UnpackedNetworkCache.START_FAILURE_MILLIS;
+    late.end();
+    EndingProcess notACopy = new EndingProcess(1);
+    notACopy.end();
+    ProcessBuilder plain = new ProcessBuilder("leelaz", "-w", "net.gz");
+    cache.apply(plain).accept(notACopy);
+
+    ProcessBuilder next = launch("gtp", "-model", "b18.bin.gz");
+    cache.apply(next);
+    assertNotEquals("b18.bin.gz", next.command().get(3));
   }
 
   @Test
@@ -294,7 +349,8 @@ class UnpackedNetworkCacheTest {
               }
               return versionOutput;
             },
-            (delay, action) -> scheduled.add(action));
+            (delay, action) -> scheduled.add(action),
+            () -> now);
     cache.apply(launch("gtp", "-model", "b18.bin.gz"));
     Thread worker = new Thread(scheduled.remove(0));
     worker.start();
@@ -311,9 +367,9 @@ class UnpackedNetworkCacheTest {
   }
 
   @Test
-  void aSymlinkedEngineFolderGetsAPathThatResolvesFromTheRealFolder() throws IOException {
+  void aLinkedEngineFolderGetsAPathThatWorksOnEverySystem() throws IOException {
     Path real = Files.createDirectories(dir.resolve("ssd").resolve("katago"));
-    Path link = dir.resolve("home").resolve("katago");
+    Path link = dir.resolve("home").resolve("me").resolve("katago");
     Files.createDirectories(link.getParent());
     try {
       Files.createSymbolicLink(link, real);
@@ -322,10 +378,8 @@ class UnpackedNetworkCacheTest {
     }
     Path copy = Files.write(Files.createDirectories(cacheDir).resolve("x.bin"), new byte[1]);
     String argument = UnpackedNetworkCache.argumentFor(copy, link);
-    assertEquals(
-        copy.toRealPath(),
-        real.toRealPath().resolve(argument).normalize(),
-        "as the system sees it");
+    assertEquals(copy, real.resolve(argument).normalize(), "Linux and macOS: from the real folder");
+    assertEquals(copy, link.resolve(argument).normalize(), "Windows: from the link's own path");
   }
 
   @Test
@@ -341,7 +395,65 @@ class UnpackedNetworkCacheTest {
   @Test
   void notInstalledDoesNothing() {
     ProcessBuilder builder = launch("gtp", "-model", "b18.bin.gz");
-    new UnpackedNetworkCache(null, (p, l) -> versionOutput, (d, a) -> a.run()).apply(builder);
+    new UnpackedNetworkCache(null, (p, l) -> versionOutput, (d, a) -> a.run(), () -> now)
+        .apply(builder);
     assertEquals("b18.bin.gz", builder.command().get(3));
+  }
+
+  /** A process whose end the test decides. */
+  private static final class EndingProcess extends Process {
+    private final int exit;
+    private final CompletableFuture<Process> ended = new CompletableFuture<>();
+    private volatile boolean alive = true;
+
+    EndingProcess(int exit) {
+      this.exit = exit;
+    }
+
+    void end() {
+      alive = false;
+      ended.complete(this);
+    }
+
+    @Override
+    public CompletableFuture<Process> onExit() {
+      return ended;
+    }
+
+    @Override
+    public boolean isAlive() {
+      return alive;
+    }
+
+    @Override
+    public int exitValue() {
+      if (alive) throw new IllegalThreadStateException();
+      return exit;
+    }
+
+    @Override
+    public int waitFor() {
+      return exit;
+    }
+
+    @Override
+    public OutputStream getOutputStream() {
+      return OutputStream.nullOutputStream();
+    }
+
+    @Override
+    public InputStream getInputStream() {
+      return InputStream.nullInputStream();
+    }
+
+    @Override
+    public InputStream getErrorStream() {
+      return InputStream.nullInputStream();
+    }
+
+    @Override
+    public void destroy() {
+      end();
+    }
   }
 }

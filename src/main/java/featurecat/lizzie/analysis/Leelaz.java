@@ -1678,14 +1678,14 @@ public class Leelaz {
                   ? Path.of("").toAbsolutePath()
                   : processBuilder.directory().toPath());
       processBuilder.redirectErrorStream(false);
-      if (startupDiagnosticAttempt != null) startupDiagnosticAttempt.capture(processBuilder);
       try {
         process =
             EngineLaunchPrewarm.shared()
                 .startOrAdopt(
                     oriEngineCommand,
                     processBuilder,
-                    engineGameStartupTransaction == null && !deferredEngineGameRecovery && !isSSH);
+                    engineGameStartupTransaction == null && !deferredEngineGameRecovery && !isSSH,
+                    startupDiagnosticAttempt == null ? b -> {} : startupDiagnosticAttempt::capture);
         if (startupDiagnosticAttempt != null) startupDiagnosticAttempt.attachProcess(process);
         recordUpdateEngineStartProcess(process);
         AnalysisResourceCoordinator.processStarted(

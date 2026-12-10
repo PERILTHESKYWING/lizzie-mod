@@ -18,15 +18,19 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.zip.CRC32;
 import java.util.zip.GZIPInputStream;
 import org.json.JSONException;
@@ -46,7 +50,9 @@ import org.slf4j.LoggerFactory;
  * CRC-32 are checked against the gzip trailer of its network (the CRC once per session, about 20 ms
  * for 100 MB), the same check KataGo makes when it unzips. A copy is named after the network's
  * path, size and time, so an updated network never uses an old copy. Launchers such as {@code .bat}
- * or {@code .sh} wrappers are left alone, since the model path may not be theirs to change.
+ * or {@code .sh} wrappers are left alone, since the model path may not be theirs to change. When a
+ * process started with a copy ends with an error within {@link #START_FAILURE_MILLIS}, that program
+ * starts with its zipped networks for the rest of the session.
  *
  * <p>Only engines whose {@code version} output names the CUDA, OpenCL or Eigen backend use copies.
  * TensorRT ties its plan cache to the SHA-256 of the network file, which differs for the unzipped
@@ -61,6 +67,8 @@ public final class UnpackedNetworkCache {
   static final int MAX_COPIES = 4;
   static final long MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024;
   static final long SPARE_BYTES = 512L * 1024 * 1024;
+  static final long START_FAILURE_MILLIS = 10_000;
+  private static final Consumer<Process> NOTHING_TO_WATCH = process -> {};
   private static final Set<String> USABLE_BACKENDS = Set.of("cuda", "opencl", "eigen");
 
   interface VersionProbe {
@@ -73,7 +81,7 @@ public final class UnpackedNetworkCache {
   }
 
   private static volatile UnpackedNetworkCache shared =
-      new UnpackedNetworkCache(null, (program, like) -> "", (delay, action) -> {});
+      new UnpackedNetworkCache(null, (program, like) -> "", (delay, action) -> {}, () -> 0);
 
   /**
    * Turns copies on for this app session, kept under {@code workDirectory}. Called once by
@@ -95,7 +103,8 @@ public final class UnpackedNetworkCache {
               UnpackedNetworkCache::runVersion,
               (delay, action) ->
                   CompletableFuture.delayedExecutor(delay, TimeUnit.MILLISECONDS, worker)
-                      .execute(action));
+                      .execute(action),
+              () -> System.nanoTime() / 1_000_000);
     }
     return shared;
   }
@@ -107,30 +116,60 @@ public final class UnpackedNetworkCache {
   private final Path directory;
   private final VersionProbe versionProbe;
   private final Scheduler scheduler;
+  private final LongSupplier clockMillis;
   private final Set<Path> queued = new HashSet<>();
   private final Set<Path> verified = ConcurrentHashMap.newKeySet();
+  private final Set<String> failedPrograms = ConcurrentHashMap.newKeySet();
+  private final Set<String> silentPrograms = ConcurrentHashMap.newKeySet();
 
-  UnpackedNetworkCache(Path directory, VersionProbe versionProbe, Scheduler scheduler) {
+  UnpackedNetworkCache(
+      Path directory, VersionProbe versionProbe, Scheduler scheduler, LongSupplier clockMillis) {
     this.directory = directory;
     this.versionProbe = versionProbe;
     this.scheduler = scheduler;
+    this.clockMillis = clockMillis;
   }
 
   /**
    * Points the KataGo launch in {@code builder} at complete unzipped copies of its networks, and
    * queues copies that do not exist yet. Leaves every other launch alone, and never throws.
+   *
+   * @return where to hand the process once it started: when one started with a copy ends with an
+   *     error within {@link #START_FAILURE_MILLIS}, its program starts with the zipped networks for
+   *     the rest of the session, so the next start works even if the copy was the problem.
    */
-  public void apply(ProcessBuilder builder) {
-    if (directory == null) return;
+  public Consumer<Process> apply(ProcessBuilder builder) {
+    if (directory == null) return NOTHING_TO_WATCH;
     try {
-      builder.command(rewrite(builder.command(), builder));
+      List<String> command = List.copyOf(builder.command());
+      List<String> rewritten = rewrite(command, builder);
+      if (rewritten.equals(command)) return NOTHING_TO_WATCH;
+      builder.command(rewritten);
+      long startedAt = clockMillis.getAsLong();
+      return process -> {
+        if (process.isAlive()) process.onExit().thenAccept(p -> ended(p, command, startedAt));
+        else ended(process, command, startedAt);
+      };
     } catch (RuntimeException e) {
       LOG.info("unzipped network copies skipped", e);
+      return NOTHING_TO_WATCH;
+    }
+  }
+
+  private void ended(Process process, List<String> command, long startedAt) {
+    long after = clockMillis.getAsLong() - startedAt;
+    int exit = process.exitValue();
+    if (exit != 0 && after < START_FAILURE_MILLIS && failedPrograms.add(command.get(0))) {
+      LOG.warn(
+          "engine ended {} ms after starting with an unzipped network (exit code {}); it starts"
+              + " with its zipped network for the rest of this session",
+          after,
+          exit);
     }
   }
 
   List<String> rewrite(List<String> command, ProcessBuilder builder) {
-    if (command.size() < 3) return command;
+    if (command.size() < 3 || failedPrograms.contains(command.get(0))) return command;
     Path program = Path.of(command.get(0));
     String name = program.getFileName() == null ? "" : program.getFileName().toString();
     if (!name.toLowerCase(Locale.ROOT).contains("katago")
@@ -172,15 +211,17 @@ public final class UnpackedNetworkCache {
    * How the copy is named on the command line: relative to the engine's folder, and only when the
    * text is plain ASCII, since KataGo on Windows reads its arguments in the ANSI code page and
    * could not open a path with other characters (a user folder name often has them; the relative
-   * path leaves the shared part out). Both sides are real paths: the system resolves {@code ..}
-   * from the folder a symbolic link points to. Null when it cannot be named safely.
+   * path leaves the shared part out). When the engine's folder is reached through a link, the
+   * copy's absolute path is used: Linux and macOS resolve {@code ..} from the folder the link
+   * points to, Windows from the link's own path. Null when it cannot be named safely.
    */
   static String argumentFor(Path copy, Path workingDir) {
     String argument;
     try {
       Path to = realPath(copy);
+      Path from = workingDir.toAbsolutePath().normalize();
       try {
-        argument = realPath(workingDir).relativize(to).toString();
+        argument = realPath(from).equals(from) ? from.relativize(to).toString() : to.toString();
       } catch (IllegalArgumentException e) {
         argument = to.toString(); // another drive
       }
@@ -356,7 +397,9 @@ public final class UnpackedNetworkCache {
     } catch (IOException e) {
       return;
     }
-    copies.sort(Comparator.comparing(UnpackedNetworkCache::modified).reversed());
+    Map<Path, FileTime> times = new HashMap<>();
+    for (Path copy : copies) times.put(copy, modified(copy)); // a touch while sorting is harmless
+    copies.sort(Comparator.comparing(times::get).reversed());
     long total = sizeOf(keep);
     int count = 1;
     for (Path copy : copies) {
@@ -403,12 +446,16 @@ public final class UnpackedNetworkCache {
 
   /**
    * Runs {@code program version} (without holding this object's lock, so launches never wait for
-   * it) and remembers the backend. A probe that printed nothing (timed out, blocked) is not
-   * remembered, so a later session asks again.
+   * it) and remembers the backend. A probe that printed nothing (timed out, blocked) is asked once
+   * per session and not written down, so the next session asks again.
    */
   private String probeBackend(Path program, ProcessBuilder like) {
+    if (silentPrograms.contains(programKey(program))) return "unknown";
     String output = versionProbe.versionOutput(program, like);
-    if (output == null || output.isBlank()) return "unknown";
+    if (output == null || output.isBlank()) {
+      silentPrograms.add(programKey(program));
+      return "unknown";
+    }
     String backend = parseBackend(output);
     synchronized (this) {
       JSONObject known = readBackends();
@@ -469,7 +516,7 @@ public final class UnpackedNetworkCache {
       process.getOutputStream().close();
       if (!process.waitFor(20, TimeUnit.SECONDS)) {
         process.descendants().forEach(ProcessHandle::destroyForcibly);
-        process.destroyForcibly();
+        process.destroyForcibly().waitFor(5, TimeUnit.SECONDS); // Windows: it holds the file
         return "";
       }
       try (InputStream in = Files.newInputStream(output)) {
@@ -481,7 +528,7 @@ public final class UnpackedNetworkCache {
       Thread.currentThread().interrupt();
       return "";
     } finally {
-      if (output != null) deleteQuietly(output);
+      if (output != null && !output.toFile().delete()) output.toFile().deleteOnExit();
     }
   }
 
