@@ -73,9 +73,12 @@ public final class ContinueAnalysisPlan {
     return positions.isEmpty();
   }
 
-  /** The whole-game analysis plan that runs it, guarded against changes to the main line. */
-  public WholeGameAnalysisPlan wholeGamePlan(BoardHistoryNode root) {
+  /**
+   * The whole-game analysis plan that runs it at {@code deepVisits} (the depth shown in the dialog,
+   * which starts at {@link #visits()}), guarded against changes to the main line.
+   */
+  public WholeGameAnalysisPlan wholeGamePlan(BoardHistoryNode root, int deepVisits) {
     return WholeGameAnalysisPlan.forPositions(
-        root, positions, WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS, visits);
+        root, positions, WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS, deepVisits);
   }
 }

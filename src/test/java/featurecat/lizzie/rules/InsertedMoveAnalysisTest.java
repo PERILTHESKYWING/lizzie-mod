@@ -81,6 +81,98 @@ class InsertedMoveAnalysisTest {
     }
   }
 
+  @Test
+  void stoneOfTheSameColourDropsTheOtherPlayersCandidatesButKeepsTheComment() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb];B[cc])"));
+      Board board = Lizzie.board;
+      List<BoardHistoryNode> before = mainLine(board);
+      for (BoardHistoryNode node : before) analyse(node, 800, "E1", "E5");
+      before.get(2).getData().comment = "keep me";
+      assertTrue(before.get(2).getData().blackToPlay);
+      board.moveToAnyPosition(before.get(2)); // W[bb]
+
+      Lizzie.frame.insertMove(new int[] {4, 4}, false); // W at E1, so white plays twice
+
+      List<BoardHistoryNode> after = mainLine(board);
+      BoardData replayed = after.get(2).getData();
+      assertFalse(replayed.blackToPlay, "white plays next there now");
+      assertEquals(0, replayed.getPlayouts(), "black's candidates would be shown for white");
+      assertEquals("keep me", replayed.comment);
+      BoardData last = after.get(4).getData(); // B[cc]
+      assertEquals(800, last.getPlayouts());
+      assertTrue(last.isChanged);
+      awaitMoveListRefresh(board);
+    }
+  }
+
+  @Test
+  void editedLineStaysTheMainLineWhenItsParentHasVariations() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa](;W[bb];B[cc])(;W[ae]))"));
+      Board board = Lizzie.board;
+      List<BoardHistoryNode> before = mainLine(board);
+      for (BoardHistoryNode node : before) analyse(node, 800, "E1", "E5");
+      board.moveToAnyPosition(before.get(2)); // W[bb]
+
+      Lizzie.frame.insertMove(new int[] {4, 4}, true);
+
+      List<BoardHistoryNode> after = mainLine(board);
+      assertEquals(5, after.size(), "root, B[aa], W[bb], the inserted move and B[cc]");
+      assertTrue(RulesLayerTestHarness.sameLastMove(after.get(2).getData(), 1, 1));
+      assertTrue(RulesLayerTestHarness.sameLastMove(after.get(3).getData(), 4, 4));
+      assertEquals(800, after.get(2).getData().getPlayouts());
+      BoardHistoryNode variation = after.get(1).getVariations().get(1);
+      assertTrue(RulesLayerTestHarness.sameLastMove(variation.getData(), 0, 4));
+      awaitMoveListRefresh(board);
+    }
+  }
+
+  @Test
+  void insertingAtTheStartKeepsTheAnalysisToo() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb];B[cc])"));
+      Board board = Lizzie.board;
+      List<BoardHistoryNode> before = mainLine(board);
+      for (BoardHistoryNode node : before) analyse(node, 800, "E1", "E5");
+      before.get(3).getData().comment = "c3";
+      board.moveToAnyPosition(before.get(0));
+
+      Lizzie.frame.insertMove(new int[] {4, 4}, false); // goes after the first move, as before
+
+      List<BoardHistoryNode> after = mainLine(board);
+      assertEquals(5, after.size());
+      assertTrue(RulesLayerTestHarness.sameLastMove(after.get(2).getData(), 4, 4));
+      assertEquals(800, after.get(1).getData().getPlayouts(), "B[aa] is the same position");
+      assertFalse(after.get(1).getData().isChanged);
+      assertEquals(0, after.get(2).getData().getPlayouts());
+      assertEquals(800, after.get(3).getData().getPlayouts());
+      assertTrue(after.get(3).getData().isChanged);
+      assertEquals("c3", after.get(4).getData().comment);
+      assertTrue(after.get(4).getData().isChanged);
+      awaitMoveListRefresh(board);
+    }
+  }
+
+  @Test
+  void differentPrisonerCountsMakeTheCopiedAnalysisStale() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb])"));
+      BoardHistoryNode played = mainLine(Lizzie.board).get(2);
+      analyse(played, 800, "E5");
+      BoardHistoryNode old = new BoardHistoryNode(played.getData().clone());
+      BoardData same = played.getData().clone();
+      same.clearAnalysisPayloadState();
+      BoardData captured = same.clone();
+      captured.whiteCaptures = 1;
+
+      assertTrue(InsertedMoveAnalysis.restore(old, new BoardHistoryNode(same)));
+      assertFalse(same.isChanged, "same stones, same prisoners: fresh");
+      assertTrue(InsertedMoveAnalysis.restore(old, new BoardHistoryNode(captured)));
+      assertTrue(captured.isChanged, "an inserted stone was captured: one more prisoner");
+    }
+  }
+
   private static List<BoardHistoryNode> mainLine(Board board) {
     List<BoardHistoryNode> nodes = new ArrayList<>();
     BoardHistoryNode node = board.getHistory().getStart();

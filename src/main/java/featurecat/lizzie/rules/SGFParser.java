@@ -1312,10 +1312,6 @@ public class SGFParser {
   }
 
   //
-  //  public static void appendTimeAndPlayouts() {
-  //    appendGameTime();
-  //    appendGamePlayouts();
-  //  }
 
   public static void save(Board board, String filename) throws IOException {
     save(board, filename, false);
@@ -1671,9 +1667,6 @@ public class SGFParser {
   }
 
   //
-  //  public static void appendCommentForPk() {
-  //	  appendComment();
-  //  }
 
   private static double getMatchValue(BoardHistoryNode node) {
     if (!node.isMainTrunk()) return 0;
@@ -4627,7 +4620,9 @@ public class SGFParser {
     int headerSlots = Math.min(6, line1.length);
     int rootVisits = -1;
     double wrn = Double.NaN;
+    boolean stale = false;
     for (int i = 6; i < line1.length; i++) {
+      stale |= "stale=1".equals(line1[i]); // analysed before the position changed
       if (line1[i].startsWith("rootVisits=")) {
         try {
           rootVisits = Integer.parseInt(line1[i].substring("rootVisits=".length()));
@@ -4648,6 +4643,7 @@ public class SGFParser {
       target.rootVisits2 = rootVisits;
       target.wrnKnown2 = wrnKnown;
       target.wrn2 = wrnKnown ? wrn : 0;
+      if (stale) target.isChanged2 = true;
       target.isKataData2 = false;
       target.analysisHeaderSlots2 = headerSlots;
       target.scoreMean2 = 0;
@@ -4671,6 +4667,7 @@ public class SGFParser {
     target.rootVisits = rootVisits;
     target.wrnKnown = wrnKnown;
     target.wrn = wrnKnown ? wrn : 0;
+    if (stale) target.isChanged = true;
     target.isKataData = false;
     target.analysisHeaderSlots = headerSlots;
     target.scoreMean = 0;

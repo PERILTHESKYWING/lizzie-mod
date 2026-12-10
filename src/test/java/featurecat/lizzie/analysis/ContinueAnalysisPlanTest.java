@@ -84,7 +84,8 @@ class ContinueAnalysisPlanTest {
     }
     BoardHistoryNode root = game.get(0);
 
-    WholeGameAnalysisPlan plan = ContinueAnalysisPlan.of(root, 1000).wholeGamePlan(root);
+    ContinueAnalysisPlan picked = ContinueAnalysisPlan.of(root, 1000);
+    WholeGameAnalysisPlan plan = picked.wholeGamePlan(root, picked.visits());
 
     assertEquals(List.of(game.get(2), game.get(4)), plan.positions());
     assertEquals(2, plan.positionCount());
@@ -93,6 +94,7 @@ class ContinueAnalysisPlanTest {
     assertEquals(List.of(game.get(2), game.get(4)), plan.positionsMissingAnalysis(700, false));
     assertEquals(0, plan.completedAtLeast(700));
     assertTrue(plan.stillMatches(root));
+    assertEquals(900, picked.wholeGamePlan(root, 900).deepVisits(), "the dialog's depth is used");
     game.get(5).add(new BoardHistoryNode(moveData(Stone.WHITE, 6, 7)));
     assertFalse(plan.stillMatches(root), "a move added to the main line stops it");
   }

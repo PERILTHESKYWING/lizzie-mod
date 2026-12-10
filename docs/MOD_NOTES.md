@@ -121,8 +121,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   just those positions (`WholeGameAnalysisPlan.forPositions` still guards the whole main line);
   `gui/ContinueAnalysisAction`, dialog continue mode in `WholeGameAnalysisDialog`. Alt+B, toolbar,
   Analyze menu. `rules/InsertedMoveAnalysis` gives the nodes that `LizzieFrame.insertMove` replays
-  their analysis back (stale = `isChanged` where the position changed), so Continue analysis only
-  has the inserted moves left to do.
+  their analysis back (stale = `isChanged` where the position or prisoners changed; nothing but the
+  comment where the side to move flipped), so Continue analysis only has the inserted moves left.
+  The stale mark is saved as a `stale=1` header token in `LZ`/`LZ2` (`SgfAnalysisPayloadWriter`).
+  Chinese name is 补全分析/補全分析: 继续分析 was already the live-analysis button and Resume.
 - Edit undo: `rules/EditUndoHistory` (stacks of whole-game SGF + position path, 100 steps / 48M chars),
   used by `Board.saveListForEdit/cleanedit/reedit`; `gui/EditUndoAction` for the menus, the toolbar
   Undo button and Ctrl+Z / Ctrl+Y. Delete branch refuses the main line (`Board.deleteBranch`).

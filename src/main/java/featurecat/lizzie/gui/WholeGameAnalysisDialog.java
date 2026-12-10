@@ -466,6 +466,7 @@ public final class WholeGameAnalysisDialog extends JDialog
 
   void showPreStartEstimate(WholeGameAnalysisOptions options, long estimatedMillis) {
     if (latestState != WholeGameAnalysisSession.State.IDLE
+        || continueMode // the estimate is for the whole game
         || options == null
         || selectedOptions().deepVisits() != options.deepVisits()) {
       return;

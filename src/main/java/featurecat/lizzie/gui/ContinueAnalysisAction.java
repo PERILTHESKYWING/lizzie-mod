@@ -32,7 +32,7 @@ final class ContinueAnalysisAction {
     }
     BoardHistoryNode root = frame.currentHistoryRoot();
     if (root == null || WholeGameAnalysisPlan.countMainlineMoves(root) == 0) {
-      Utils.showMsg(Lizzie.resourceBundle.getString("WholeGameAnalysis.noGame"));
+      Utils.showMsg(Lizzie.resourceBundle.getString("ContinueAnalysis.noGame"));
       return;
     }
     if (ContinueAnalysisPlan.of(root, 0).isEmpty()) {

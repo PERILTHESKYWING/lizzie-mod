@@ -34,7 +34,7 @@ class AutoAnalyzeMenuTest {
     first.doClick();
     assertEquals(1, activations.get());
     JMenuItem continueAnalysis = menuItem(popup, 1);
-    assertEquals("继续分析 (Alt+B)", continueAnalysis.getText());
+    assertEquals("补全分析 (Alt+B)", continueAnalysis.getText());
     assertEquals(
         AutoAnalyzeMenu.CONTINUE_ACTION,
         continueAnalysis.getClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY));

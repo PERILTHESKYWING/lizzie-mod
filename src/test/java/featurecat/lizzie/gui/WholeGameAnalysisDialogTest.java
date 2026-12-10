@@ -72,6 +72,23 @@ class WholeGameAnalysisDialogTest {
   }
 
   @Test
+  void continueAnalysisAnnouncesItsOwnCompletion() throws Exception {
+    java.lang.reflect.Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+    unsafeField.setAccessible(true);
+    WholeGameAnalysisDialog dialog =
+        (WholeGameAnalysisDialog)
+            ((sun.misc.Unsafe) unsafeField.get(null))
+                .allocateInstance(WholeGameAnalysisDialog.class);
+    assertEquals("WholeGameAnalysis.resultsShown", WholeGameAnalysisDialog.doneKey(null));
+    assertEquals("WholeGameAnalysis.resultsShown", WholeGameAnalysisDialog.doneKey(dialog));
+    java.lang.reflect.Field continueMode =
+        WholeGameAnalysisDialog.class.getDeclaredField("continueMode");
+    continueMode.setAccessible(true);
+    continueMode.setBoolean(dialog, true);
+    assertEquals("ContinueAnalysis.done", WholeGameAnalysisDialog.doneKey(dialog));
+  }
+
+  @Test
   void packedDialogIsOnlyClampedWhenTheUsableScreenIsSmaller() {
     assertEquals(
         new Dimension(640, 430),

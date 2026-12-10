@@ -14,21 +14,38 @@ import java.util.Optional;
  * position is the same, and marked stale ({@link BoardData#isChanged}) where the inserted stone
  * changed it. Stale results are redone by Re-analyse, replaced by live analysis, never stored in
  * the analysis cache, and kept by Continue analysis. Candidates on a point the inserted stones now
- * hold are dropped, and lines are cut before such a point.
+ * hold are dropped, and lines are cut before such a point. A node whose side to move changed (a
+ * stone of the same colour inserted after it) keeps only its comment: its candidates were the other
+ * player's.
  */
 public final class InsertedMoveAnalysis {
   private final BoardHistoryNode before;
   private final BoardHistoryNode parent;
+  private final int branchIndex;
 
   private InsertedMoveAnalysis(BoardHistoryNode before, BoardHistoryNode parent) {
     this.before = before;
     this.parent = parent;
+    this.branchIndex = before == null || parent == null ? -1 : parent.indexOfNode(before);
   }
 
-  /** Remembers the current node before it and the moves after it are replayed. */
+  /**
+   * Remembers the node that is replayed, before it and the moves after it are: the current node, or
+   * at the start of the game its first move (the inserted move then follows that move).
+   */
   public static InsertedMoveAnalysis capture(BoardHistoryNode current) {
-    return new InsertedMoveAnalysis(
-        current, current == null ? null : current.previous().orElse(null));
+    if (current == null) return new InsertedMoveAnalysis(null, null);
+    if (current.previous().isEmpty())
+      return new InsertedMoveAnalysis(current.next().orElse(null), current);
+    return new InsertedMoveAnalysis(current, current.previous().get());
+  }
+
+  /**
+   * Where the replayed node goes among its parent's children: where the old one was, so that the
+   * edited line stays the main line when the parent has variations. -1 when unknown.
+   */
+  public int branchIndex() {
+    return branchIndex;
   }
 
   /**
@@ -94,26 +111,34 @@ public final class InsertedMoveAnalysis {
     BoardData from = old.getData();
     BoardData to = fresh.getData();
     if (from == null || to == null) return false;
-    if ((to.comment == null || to.comment.isEmpty()) && from.comment != null) {
-      to.comment = from.comment;
+    // The engine's reader thread may be writing the node it analyses at the same moment.
+    synchronized (to) {
+      if ((to.comment == null || to.comment.isEmpty()) && from.comment != null) {
+        to.comment = from.comment;
+      }
+      if (!hasAnalysis(from) || hasAnalysis(to) || from.blackToPlay != to.blackToPlay) {
+        return false;
+      }
+      to.copyAnalysisPayloadFrom(from);
+      if (samePosition(from, to)) return true;
+      List<Integer> taken = newlyTakenPoints(from.stones, to.stones);
+      boolean hadCandidates = hasCandidates(to.bestMoves);
+      boolean hadCandidates2 = hasCandidates(to.bestMoves2);
+      to.bestMoves = playable(to.bestMoves, to.stones, taken);
+      to.bestMovesOutOfRange = playable(to.bestMovesOutOfRange, to.stones, taken);
+      to.bestMoves2 = playable(to.bestMoves2, to.stones, taken);
+      to.bestMoves2OutOfRange = playable(to.bestMoves2OutOfRange, to.stones, taken);
+      // Where every candidate stood on an inserted stone, nothing worth showing is left.
+      if (hadCandidates && !hasCandidates(to.bestMoves)) to.clearPrimaryAnalysisPayloadState();
+      if (hadCandidates2 && !hasCandidates(to.bestMoves2)) to.clearSecondaryAnalysisPayloadState();
+      if (to.getPlayouts() > 0) to.isChanged = true;
+      if (to.getPlayouts2() > 0) to.isChanged2 = true;
+      return hasAnalysis(to);
     }
-    if (!hasAnalysis(from) || hasAnalysis(to)) return false;
-    to.copyAnalysisPayloadFrom(from);
-    if (samePosition(from, to)) return true;
-    List<Integer> taken = newlyTakenPoints(from.stones, to.stones);
-    boolean hadCandidates = to.bestMoves != null && !to.bestMoves.isEmpty();
-    to.bestMoves = playable(to.bestMoves, to.stones, taken);
-    to.bestMovesOutOfRange = playable(to.bestMovesOutOfRange, to.stones, taken);
-    to.bestMoves2 = playable(to.bestMoves2, to.stones, taken);
-    to.bestMoves2OutOfRange = playable(to.bestMoves2OutOfRange, to.stones, taken);
-    if (hadCandidates && to.bestMoves.isEmpty()) {
-      // Every candidate stood on an inserted stone: nothing worth showing is left.
-      to.clearAnalysisPayloadState();
-      return false;
-    }
-    if (to.getPlayouts() > 0) to.isChanged = true;
-    if (to.getPlayouts2() > 0) to.isChanged2 = true;
-    return true;
+  }
+
+  private static boolean hasCandidates(List<MoveData> moves) {
+    return moves != null && !moves.isEmpty();
   }
 
   private static boolean hasAnalysis(BoardData data) {
@@ -123,6 +148,8 @@ public final class InsertedMoveAnalysis {
   private static boolean samePosition(BoardData a, BoardData b) {
     if (a.blackToPlay != b.blackToPlay || a.stones == null || b.stones == null) return false;
     if (a.stones.length != b.stones.length) return false;
+    // Prisoners count under Japanese rules, so a captured inserted stone still changes the result.
+    if (a.blackCaptures != b.blackCaptures || a.whiteCaptures != b.whiteCaptures) return false;
     for (int i = 0; i < a.stones.length; i++) {
       if (color(a.stones[i]) != color(b.stones[i])) return false;
     }

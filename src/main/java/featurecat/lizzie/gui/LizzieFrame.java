@@ -7476,8 +7476,6 @@ public class LizzieFrame extends JFrame {
                 grh += caph;
               }
               drawWinratePane(grx, gry, grw, grh);
-              //  winrateGraph.draw(g, grx, gry, grw, grh);
-              //  }
             } else if (isLargeSubboard) {
               setListScrollpane(grx, gry, grw, grh);
             }
@@ -15872,7 +15870,8 @@ public class LizzieFrame extends JFrame {
         || (setup == null
             && wholeGameAnalysisSession == null
             && wholeGameAnalysisDialog != null
-            && wholeGameAnalysisDialog.isDisplayable())) {
+            && wholeGameAnalysisDialog.isDisplayable()
+            && !wholeGameAnalysisDialog.isContinueMode())) {
       if (wholeGameAnalysisDialog != null) {
         wholeGameAnalysisDialog.showOnScreen();
       }
@@ -15930,7 +15929,7 @@ public class LizzieFrame extends JFrame {
     BoardHistoryNode root = Lizzie.board.getHistory().getStart();
     WholeGameAnalysisPlan plan =
         dialog.isContinueMode()
-            ? ContinueAnalysisPlan.of(root, options.deepVisits()).wholeGamePlan(root)
+            ? ContinueAnalysisPlan.of(root, 0).wholeGamePlan(root, options.deepVisits())
             : WholeGameAnalysisPlan.create(
                 root, WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS, options);
     if (plan.moveCount() == 0) {
@@ -17035,7 +17034,7 @@ public class LizzieFrame extends JFrame {
       listHead.variations = new ArrayList<MoveLinkedList>();
       listHead.variations.add(move);
 
-      board.placeLinkedList(listHead, null, false, -1);
+      board.placeLinkedList(listHead, null, true, keptAnalysis.branchIndex());
       if (keptAnalysis.restoreAfterInsert(coords, isBlack) > 0) board.setMovelistAll();
       board.gotoAnyMoveByCoords(coords);
     }
