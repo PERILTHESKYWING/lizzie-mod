@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Optional;
 import javax.swing.SwingUtilities;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -64,15 +65,16 @@ class TypedNameFontTest {
       config.useLanguage = AppLocale.ENGLISH.configValue();
       Config.sysDefaultFontName = "Dialog";
       config.uiFontName = Config.sysDefaultFontName;
-      config.uiConfig.remove("ui-font-name");
-      if (config.theme != null) config.theme.config.remove("ui-font-name");
+      config.uiConfig = new JSONObject();
+      config.theme = null;
       Lizzie.config = config;
       String name = "柯洁 李昌镐 井山裕太";
       SwingUtilities.invokeAndWait(
           () -> {
             JFontTextField field = new JFontTextField();
             field.setText(name);
-            assertEquals(-1, field.getFont().canDisplayUpTo(name), field.getFont().toString());
+            assertEquals("Segoe UI", field.getFont().getFamily(Locale.ROOT));
+            assertEquals(-1, field.getFont().canDisplayUpTo(name), "the name shows as boxes");
           });
     } finally {
       Lizzie.config = previous;
