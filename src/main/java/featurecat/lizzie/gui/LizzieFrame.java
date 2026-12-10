@@ -47,6 +47,7 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.EngineCountDown;
 import featurecat.lizzie.rules.GIBParser;
 import featurecat.lizzie.rules.GroupInfo;
+import featurecat.lizzie.rules.InsertedMoveAnalysis;
 import featurecat.lizzie.rules.MoveLinkedList;
 import featurecat.lizzie.rules.Movelist;
 import featurecat.lizzie.rules.NodeInfo;
@@ -17015,18 +17016,19 @@ public class LizzieFrame extends JFrame {
   }
 
   public void insertMove(int[] coords, boolean isBlack) {
-    GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
+    Board board = Lizzie.board;
+    GameInfo gameInfo = board.getHistory().getGameInfo();
     boolean oriPlaySound = Lizzie.config.playSound;
     Lizzie.config.playSound = false;
-    Lizzie.board.saveListForEdit();
-    MoveLinkedList listHead =
-        Lizzie.board.getMoveLinkedListAfter(Lizzie.board.getHistory().getCurrentHistoryNode());
+    board.saveListForEdit();
+    BoardHistoryNode current = board.getHistory().getCurrentHistoryNode();
+    MoveLinkedList listHead = board.getMoveLinkedListAfter(current);
     if (listHead == null) {
-      Lizzie.board.place(coords[0], coords[1], isBlack ? Stone.BLACK : Stone.WHITE);
+      board.place(coords[0], coords[1], isBlack ? Stone.BLACK : Stone.WHITE);
     } else {
-      if (Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent())
-        Lizzie.board.deleteMoveNoHint();
-      else Lizzie.board.deleteMoveNoHintAfter();
+      InsertedMoveAnalysis keptAnalysis = InsertedMoveAnalysis.capture(current);
+      if (current.previous().isPresent()) board.deleteMoveNoHint();
+      else board.deleteMoveNoHintAfter();
 
       MoveLinkedList move = new MoveLinkedList();
       move.x = coords[0];
@@ -17037,16 +17039,15 @@ public class LizzieFrame extends JFrame {
         sub.previous = Optional.of(move);
       }
       move.previous = Optional.of(listHead);
-      ;
       listHead.variations = new ArrayList<MoveLinkedList>();
       listHead.variations.add(move);
 
-      Lizzie.board.placeLinkedList(listHead, null, false, -1);
-      // 返回原点
-      Lizzie.board.gotoAnyMoveByCoords(coords);
+      board.placeLinkedList(listHead, null, false, -1);
+      if (keptAnalysis.restoreAfterInsert(coords, isBlack) > 0) board.setMovelistAll();
+      board.gotoAnyMoveByCoords(coords);
     }
     Lizzie.config.playSound = oriPlaySound;
-    Lizzie.board.getHistory().setGameInfo(gameInfo);
+    board.getHistory().setGameInfo(gameInfo);
   }
 
   public void startTemporaryBoard() {
