@@ -48,12 +48,12 @@ class BlankLayersTest {
   void aPaintedLayerIsDrawnAndClearedLikeBefore() {
     BlankLayers layers = new BlankLayers();
     BufferedImage layer = new BufferedImage(50, 30, BufferedImage.TYPE_INT_ARGB);
-    layers.markPainted(layer);
     Graphics2D lg = layer.createGraphics();
     lg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     lg.setColor(new Color(40, 200, 90, 120));
     lg.fillOval(10, 5, 20, 20);
     lg.dispose();
+    layers.markPainted(layer);
 
     BufferedImage expected = board();
     Graphics2D g = expected.createGraphics();

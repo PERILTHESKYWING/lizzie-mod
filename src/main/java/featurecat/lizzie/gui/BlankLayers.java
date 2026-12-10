@@ -13,24 +13,32 @@ import java.util.WeakHashMap;
  * so skipping it draws exactly the same frame; it saves a full-board pass on every repaint (the
  * layer of candidates past the 20th is usually empty).
  *
- * <p>Event thread only, like the renderer that owns the layers.
+ * <p>Owners call {@link #markPainted} after drawing on a layer, never before. The board's layer is
+ * drawn on the event thread but cleared by the engine reader too ({@code Board.place} reaches
+ * {@code BoardRenderer.clearAfterMove}); marking after drawing means a layer with pixels always
+ * ends up marked: a clear that runs between the drawing and the mark finds it unmarked and leaves
+ * it, and the mark then follows. The set is guarded, since both threads use it.
  */
 final class BlankLayers {
   // Images compare by identity; weak, so layers replaced after a resize are not kept alive.
   private final Set<BufferedImage> painted = Collections.newSetFromMap(new WeakHashMap<>());
 
-  /** Notes that {@code layer} may have visible pixels now. Call before or after drawing on it. */
-  void markPainted(BufferedImage layer) {
+  /** Notes that {@code layer} has visible pixels now. Call after drawing on it. */
+  synchronized void markPainted(BufferedImage layer) {
     painted.add(layer);
   }
 
-  boolean isPainted(BufferedImage layer) {
+  synchronized boolean isPainted(BufferedImage layer) {
     return painted.contains(layer);
+  }
+
+  private synchronized boolean unmark(BufferedImage layer) {
+    return painted.remove(layer);
   }
 
   /** Makes {@code layer} fully transparent; does nothing when nothing was drawn on it. */
   void clear(BufferedImage layer) {
-    if (!painted.remove(layer)) return;
+    if (!unmark(layer)) return;
     Graphics2D g = layer.createGraphics();
     g.setComposite(AlphaComposite.Clear);
     g.fillRect(0, 0, layer.getWidth(), layer.getHeight());
@@ -39,6 +47,6 @@ final class BlankLayers {
 
   /** Draws {@code layer} at ({@code x}, {@code y}) unless nothing was drawn on it. */
   void draw(Graphics2D g, BufferedImage layer, int x, int y) {
-    if (painted.contains(layer)) g.drawImage(layer, x, y, null);
+    if (isPainted(layer)) g.drawImage(layer, x, y, null);
   }
 }

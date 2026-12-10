@@ -3093,17 +3093,17 @@ public class BoardRenderer {
           float alpha;
           float alphaRatio = max(0, (float) log(percentPlayouts) / alphaFactor + 1);
           alpha = minAlpha + (maxAlpha - minAlpha) * alphaRatio;
-
           Color hsbColor = Color.getHSBColor(hue, saturation, brightness);
           Color color =
               new Color(hsbColor.getRed(), hsbColor.getGreen(), hsbColor.getBlue(), (int) alpha);
           if (!branchOpt.isPresent()) {
-            unimportantLayers.markPainted(newUnImportantSugg);
             g.setColor(color);
             fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
             float alphaCircle = 48 + 48 * alphaRatio;
             g.setColor(new Color(0, 0, 0, (int) alphaCircle));
             drawCircle(g, suggestionX, suggestionY, stoneRadius + 1, 26.5f);
+            // Any draw into this layer is followed by this (after, as the engine thread may clear).
+            unimportantLayers.markPainted(newUnImportantSugg);
           }
         }
       }
