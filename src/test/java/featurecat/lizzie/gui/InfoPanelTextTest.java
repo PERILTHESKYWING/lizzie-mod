@@ -99,34 +99,43 @@ class InfoPanelTextTest {
   @Test
   void theSideToMoveSitsUnderTheMoveNumberAboveTheAccuracyRow() {
     Graphics2D g = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB).createGraphics();
-    for (int height : new int[] {50, 64, 80, 100, 130, 180, 240}) {
-      // The full panel's sizes (LizzieFrame.drawCaptured) in a panel at least twice as wide.
-      int stonesBand = height / 3 * 3 / 2;
-      FontMetrics number =
-          g.getFontMetrics(
-              new Font(Font.SANS_SERIF, Font.PLAIN, (int) Math.max(11f, height * .18f)));
-      FontMetrics turn =
-          g.getFontMetrics(
-              new Font(Font.SANS_SERIF, Font.PLAIN, (int) Math.max(11f, height * .13f)));
-      FontMetrics accuracy =
-          g.getFontMetrics(new Font(Font.SANS_SERIF, Font.PLAIN, Math.min(18, height / 5)));
+    // Liberation Sans has Arial's metrics, the font of Windows CI and most Windows users.
+    for (String family : new String[] {Font.SANS_SERIF, "Liberation Sans", Font.DIALOG}) {
+      for (int height : new int[] {50, 64, 80, 100, 130, 180, 240}) {
+        String size = family + " " + height;
+        // The full panel's sizes (LizzieFrame.drawCaptured) in a panel at least twice as wide.
+        int stonesBand = height / 3 * 3 / 2;
+        FontMetrics number =
+            g.getFontMetrics(new Font(family, Font.PLAIN, (int) Math.max(11f, height * .18f)));
+        FontMetrics turn =
+            g.getFontMetrics(new Font(family, Font.PLAIN, (int) Math.max(11f, height * .13f)));
+        FontMetrics accuracy =
+            g.getFontMetrics(new Font(family, Font.PLAIN, Math.min(18, height / 5)));
 
-      InfoPanelText.MiddleLines lines =
-          InfoPanelText.MiddleLines.centredOn(0, stonesBand, number, turn);
+        InfoPanelText.MiddleLines lines =
+            InfoPanelText.MiddleLines.centredOn(0, stonesBand, number, turn);
 
-      int numberTop = lines.captionBaseline() - (number.getAscent() - number.getDescent());
-      int turnHalf = (turn.getAscent() - turn.getDescent()) / 2;
-      int turnTop = lines.turnCenterY() - turnHalf;
-      int turnBottom = lines.turnCenterY() + turnHalf + turn.getDescent();
-      int accuracyTop = height * 19 / 32 - (accuracy.getAscent() - accuracy.getDescent()) / 2;
-      assertTrue(numberTop >= 0, height + ": the number stays in the panel");
-      assertTrue(turnTop > lines.captionBaseline(), height + ": the side to move is under it");
-      assertTrue(
-          turnBottom < accuracyTop,
-          height + ": clear of the accuracy row, " + turnBottom + " < " + accuracyTop);
-      int middle = (numberTop + turnTop + 2 * turnHalf) / 2;
-      assertEquals(stonesBand / 2, middle, 2, height + ": the pair is centred on the stones");
+        int numberTop = lines.captionBaseline() - (number.getAscent() - number.getDescent());
+        int turnHalf = (turn.getAscent() - turn.getDescent()) / 2;
+        int turnTop = lines.turnCenterY() - turnHalf;
+        int turnBottom = lines.turnCenterY() + turnHalf + turn.getDescent();
+        int accuracyTop = height * 19 / 32 - (accuracy.getAscent() - accuracy.getDescent()) / 2;
+        assertEquals("黑走", lines.fitting("黑走"), size + ": both lines fit between the stones");
+        assertTrue(numberTop >= 0, size + ": the number stays in the panel");
+        assertTrue(turnTop > lines.captionBaseline(), size + ": the side to move is under it");
+        assertTrue(
+            turnBottom < accuracyTop,
+            size + ": clear of the accuracy row, " + turnBottom + " < " + accuracyTop);
+        if (height >= 64) {
+          int middle = (numberTop + turnTop + 2 * turnHalf) / 2;
+          assertEquals(stonesBand / 2, middle, 2, size + ": the pair is centred on the stones");
+        }
+      }
     }
+    FontMetrics eleven = g.getFontMetrics(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
+    InfoPanelText.MiddleLines cramped = InfoPanelText.MiddleLines.centredOn(0, 19, eleven, eleven);
+    assertFalse(cramped.turnFits(), "a 40 px panel's stones are too small for both lines");
+    assertEquals(null, cramped.fitting("Black to play"), "so only the dot is drawn");
     g.dispose();
   }
 

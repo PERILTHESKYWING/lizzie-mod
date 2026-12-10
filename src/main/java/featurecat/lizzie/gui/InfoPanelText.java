@@ -70,19 +70,29 @@ final class InfoPanelText {
   /**
    * The two lines between the stones of the full panel: the move number (or the rules caption) and
    * under it the engine dot with the side to move. They are centred together on the stones, which
-   * keeps the lower line above the accuracy row instead of on top of it.
+   * keeps the lower line above the accuracy row instead of on top of it. {@code turnFits} is false
+   * when the stones are too small to hold both lines; then only the dot is drawn.
    */
-  record MiddleLines(int captionBaseline, int turnCenterY) {
+  record MiddleLines(int captionBaseline, int turnCenterY, boolean turnFits) {
     /**
      * The two lines centred on the stones, which fill a band {@code band} high from {@code top}.
      */
     static MiddleLines centredOn(int top, int band, FontMetrics caption, FontMetrics turn) {
       int upper = caption.getAscent() - caption.getDescent();
       int lower = turn.getAscent() - turn.getDescent();
+      int descent = turn.getDescent();
       // A line's height apart where the band has room, never closer than 4 px.
-      int gap = Math.max(4, Math.min(lower, (band - upper - lower) / 2));
-      int y = top + band / 2 - (upper + gap + lower) / 2;
-      return new MiddleLines(y + upper, y + upper + gap + lower / 2);
+      int gap = Math.max(4, Math.min(lower, (band - upper - lower - descent) / 2));
+      int height = upper + gap + lower + descent;
+      // Centred, but moved up when the descenders of the lower line would leave the band.
+      int y =
+          Math.max(top, Math.min(top + band / 2 - (upper + gap + lower) / 2, top + band - height));
+      return new MiddleLines(y + upper, y + upper + gap + lower / 2, height <= band);
+    }
+
+    /** {@code turn} when both lines fit between the stones, else null (the dot only). */
+    String fitting(String turn) {
+      return turnFits ? turn : null;
     }
   }
 

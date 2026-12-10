@@ -8931,7 +8931,7 @@ public class LizzieFrame extends JFrame {
         isSmallCap ? posY + height * 7 / 26 + diam / 2 : middle.turnCenterY(),
         Math.min(10, height / 4),
         Lizzie.leelaz != null && Lizzie.leelaz.isPondering(),
-        isSmallCap ? null : InfoPanelText.turn(Lizzie.resourceBundle, blackToPlay),
+        isSmallCap ? null : middle.fitting(InfoPanelText.turn(Lizzie.resourceBundle, blackToPlay)),
         width / 2 - Math.max(bdiam, wdiam) - 4);
 
     g.setColor(Color.WHITE);
