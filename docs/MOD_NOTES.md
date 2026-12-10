@@ -92,3 +92,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
   `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
+- Edit undo: `rules/EditUndoHistory` (stacks of whole-game SGF + position path, 100 steps / 48M chars),
+  used by `Board.saveListForEdit/cleanedit/reedit`; `gui/EditUndoAction` for the menus, the toolbar
+  Undo button and Ctrl+Z / Ctrl+Y. Delete branch refuses the main line (`Board.deleteBranch`).
+- Toolbar buttons added to the defaults later go in `TopHeaderPanel.LATER_DEFAULT_KEYS`: a toolbar
+  choice saved before them shows each once (`offered` in `top-toolbar.json`).

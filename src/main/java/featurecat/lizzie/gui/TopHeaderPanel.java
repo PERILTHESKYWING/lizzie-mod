@@ -28,7 +28,7 @@ public class TopHeaderPanel extends JPanel {
   private final TopBarCustomization customization;
 
   public TopHeaderPanel() {
-    this(defaultCustomizationFile(), defaultShown());
+    this(defaultCustomizationFile(), defaultShown(), laterDefaults());
   }
 
   /** {@code customizationFile} keeps the toolbar choice; null keeps it in memory only. */
@@ -37,7 +37,14 @@ public class TopHeaderPanel extends JPanel {
   }
 
   TopHeaderPanel(java.nio.file.Path customizationFile, java.util.Set<String> defaultShown) {
-    customization = new TopBarCustomization(customizationFile, defaultShown);
+    this(customizationFile, defaultShown, java.util.Map.of());
+  }
+
+  TopHeaderPanel(
+      java.nio.file.Path customizationFile,
+      java.util.Set<String> defaultShown,
+      java.util.Map<String, String> laterDefaults) {
+    customization = new TopBarCustomization(customizationFile, defaultShown, laterDefaults);
     // during a game New game reads End game (and the engine game's Stop button too), Pause reads
     // Continue: they keep the place the user chose for the button
     customization.alias(label("Menu.endGameBtn"), label("Menu.newGameBtn"));
@@ -78,6 +85,7 @@ public class TopHeaderPanel extends JPanel {
           "Menu.rulesBtn",
           "Menu.reanalyzeBtn",
           "GrillMe.button",
+          "TopBar.undoDelete",
           "Menu.newGameBtn",
           "Menu.gobanBtn",
           "Menu.btnHawkeye.toolTipText",
@@ -85,6 +93,19 @@ public class TopHeaderPanel extends JPanel {
           "TopBar.updateMod",
           "TopBar.updateModel",
           "TopBar.theme");
+
+  /**
+   * Keys of default buttons added after users could save their own toolbar choice: such a choice
+   * shows each of them once (see {@link TopBarCustomization}).
+   */
+  static final java.util.List<String> LATER_DEFAULT_KEYS = java.util.List.of("TopBar.undoDelete");
+
+  /** The later default buttons, key to label in the current language. */
+  static java.util.Map<String, String> laterDefaults() {
+    java.util.Map<String, String> labels = new java.util.LinkedHashMap<>();
+    for (String key : LATER_DEFAULT_KEYS) labels.put(key, label(key));
+    return labels;
+  }
 
   /** The default buttons' labels in the current language. */
   static java.util.Set<String> defaultShown() {

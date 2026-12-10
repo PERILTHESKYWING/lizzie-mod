@@ -318,7 +318,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
   }
 
   private void deleteBranch() {
-    Lizzie.board.deleteBranch();
+    DeleteSideBranchesAction.deleteBranchForApp();
   }
 
   static void clearAllBestMoves() {
@@ -677,8 +677,11 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         break;
 
       case VK_Y:
-        //  Lizzie.config.toggleNodeColorMode();
-        Lizzie.frame.toggleBadMoves();
+        if (controlIsPressed(e)) {
+          EditUndoAction.redoForApp();
+        } else {
+          Lizzie.frame.toggleBadMoves();
+        }
         break;
 
       case VK_C:
@@ -735,11 +738,15 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         break;
 
       case VK_Z:
-        if (e.isControlDown()) {
+        if (controlIsPressed(e) && e.isAltDown()) {
           Lizzie.frame.toggleAlwaysOntop();
-        } else if (e.isAltDown()) Lizzie.config.toggleShowSubBoard();
-        // }
-        else {
+        } else if (controlIsPressed(e) && e.isShiftDown()) {
+          EditUndoAction.redoForApp();
+        } else if (controlIsPressed(e)) {
+          EditUndoAction.undoForApp();
+        } else if (e.isAltDown()) {
+          Lizzie.config.toggleShowSubBoard();
+        } else {
           Lizzie.frame.startTemporaryBoard();
         }
         break;
@@ -880,7 +887,8 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         break;
 
       case VK_Z:
-        Lizzie.frame.stopTemporaryBoard();
+        // only a plain Z starts the temporary board; Ctrl+Z (undo) must not reset candidates
+        Lizzie.frame.stopTemporaryBoardMaybe();
         Lizzie.frame.refresh();
         break;
 
