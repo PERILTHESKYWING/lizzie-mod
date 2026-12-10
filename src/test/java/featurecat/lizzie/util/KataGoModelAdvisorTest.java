@@ -1,7 +1,6 @@
 package featurecat.lizzie.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,14 +46,64 @@ class KataGoModelAdvisorTest {
     assertNull(a.lighterThan(LIGHT));
   }
 
+  /** Rows as fetched when katagotraining.org named {@code strongest} as its strongest network. */
+  private static List<RemoteWeightInfo> online(
+      RemoteWeightInfo strongest, RemoteWeightInfo... rows) {
+    return KataGoAutoSetupHelper.withOfficialStrongest(List.of(rows), strongest);
+  }
+
+  private static KataGoModelAdvisor.Outcome outcome(List<RemoteWeightInfo> rows, String current) {
+    return KataGoModelAdvisor.outcome(
+        rows, KataGoModelAdvisor.advise(rows, "1.18.2", "1.18.2", current, -1), current);
+  }
+
   @Test
   void neverRecommendsTheCurrentNetworkAndKnowsWhenItIsBest() {
-    List<RemoteWeightInfo> rows = List.of(STRONG, BALANCED);
-    assertTrue(KataGoModelAdvisor.currentIsBest(rows, "strong.bin.gz"));
-    assertFalse(KataGoModelAdvisor.currentIsBest(rows, "balanced.bin.gz"));
+    List<RemoteWeightInfo> rows = online(STRONG, STRONG, BALANCED);
+    assertEquals(KataGoModelAdvisor.Outcome.UP_TO_DATE, outcome(rows, "strong.bin.gz"));
+    assertEquals(KataGoModelAdvisor.Outcome.OFFER, outcome(rows, "balanced.bin.gz"));
     assertEquals(
         BALANCED, KataGoModelAdvisor.advise(rows, "1.18.2", "1.18.2", "strong.bin.gz", -1).best());
-    assertFalse(KataGoModelAdvisor.currentIsBest(rows, "custom.bin.gz"));
+    assertEquals(KataGoModelAdvisor.Outcome.OFFER, outcome(rows, "custom.bin.gz"));
+    assertEquals(KataGoModelAdvisor.Outcome.OFFER, outcome(rows, ""));
+  }
+
+  @Test
+  void withoutKatagoTrainingTheCheckSaysSoInsteadOfUpToDate() {
+    // Only the built-in rows: the current one ranks first among them, but a newer official
+    // network may exist, so "up to date" would be a guess.
+    List<RemoteWeightInfo> builtIn = List.of(STRONG, BALANCED, LIGHT);
+    assertEquals(KataGoModelAdvisor.Outcome.UNREACHABLE, outcome(builtIn, "strong.bin.gz"));
+    // Nor is an older built-in network offered to someone on a newer one.
+    assertEquals(KataGoModelAdvisor.Outcome.UNREACHABLE, outcome(builtIn, "newer.bin.gz"));
+  }
+
+  @Test
+  void neverOffersANetworkRankedBelowTheCurrentOne() {
+    RemoteWeightInfo current =
+        row("current.bin.gz", "14600", 260_000_000L, "1.17.0", TransformerTier.UNTIERED);
+    // Rated higher but without a published SHA-256, so it cannot be installed safely.
+    RemoteWeightInfo unverified =
+        new RemoteWeightInfo(
+            "test", "newer.bin.gz", BASE + "newer.bin.gz", "2026-12-03", "14700", false, true);
+    List<RemoteWeightInfo> rows = online(current, current, unverified, STRONG, BALANCED);
+    assertEquals(KataGoModelAdvisor.Outcome.UP_TO_DATE, outcome(rows, "current.bin.gz"));
+  }
+
+  @Test
+  void upToDateOnlyWhenNothingRanksAboveTheCurrentNetwork() {
+    List<RemoteWeightInfo> rows = online(STRONG, STRONG, BALANCED);
+    // Not enough disk for anything: the strongest network exists but cannot be offered.
+    KataGoModelAdvisor.Advice full = KataGoModelAdvisor.advise(rows, "1.18.2", "1.18.2", "", 0);
+    assertEquals(
+        KataGoModelAdvisor.Outcome.NO_CANDIDATE,
+        KataGoModelAdvisor.outcome(rows, full, "balanced.bin.gz"));
+    assertEquals(
+        KataGoModelAdvisor.Outcome.NO_CANDIDATE,
+        KataGoModelAdvisor.outcome(rows, full, "default.bin.gz"));
+    assertEquals(
+        KataGoModelAdvisor.Outcome.UP_TO_DATE,
+        KataGoModelAdvisor.outcome(rows, full, "strong.bin.gz"));
   }
 
   @Test

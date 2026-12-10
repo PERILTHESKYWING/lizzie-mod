@@ -10,6 +10,7 @@ import featurecat.lizzie.util.KataGoModelAdvisor;
 import featurecat.lizzie.util.KataGoRuntimeHelper;
 import java.awt.BorderLayout;
 import java.awt.Window;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
@@ -76,7 +77,9 @@ final class KataGoModelUpgradeFlow {
           } catch (RuntimeException e) {
             LOGGER.info("KataGo version check failed; assuming the bundled version", e);
           }
-          List<RemoteWeightInfo> rows = KataGoAutoSetupHelper.fetchOfficialWeights();
+          List<IOException> failures = new ArrayList<>();
+          List<RemoteWeightInfo> rows = KataGoAutoSetupHelper.fetchOfficialWeights(failures);
+          for (IOException e : failures) LOGGER.warn("katagotraining.org lookup failed", e);
           String current =
               snapshot.activeWeightPath == null
                   ? ""
@@ -86,7 +89,7 @@ final class KataGoModelUpgradeFlow {
           try {
             Files.createDirectories(weights);
             usable = Files.getFileStore(weights).getUsableSpace();
-          } catch (java.io.IOException e) {
+          } catch (IOException e) {
             LOGGER.info("Free space of {} unknown", weights, e);
           }
           KataGoModelAdvisor.Advice advice =
@@ -96,8 +99,9 @@ final class KataGoModelUpgradeFlow {
                   KataGoAssetCatalog.get().katagoVersion(),
                   current,
                   usable);
-          boolean currentIsBest = KataGoModelAdvisor.currentIsBest(rows, current);
-          onEdt(() -> offer(snapshot, current, advice, currentIsBest));
+          KataGoModelAdvisor.Outcome outcome = KataGoModelAdvisor.outcome(rows, advice, current);
+          String reason = failures.isEmpty() ? "" : describeFailure(failures.get(0));
+          onEdt(() -> offer(snapshot, current, advice, outcome, reason));
         });
   }
 
@@ -105,17 +109,23 @@ final class KataGoModelUpgradeFlow {
       SetupSnapshot snapshot,
       String current,
       KataGoModelAdvisor.Advice advice,
-      boolean currentIsBest) {
+      KataGoModelAdvisor.Outcome outcome,
+      String reason) {
     closeProgress();
     String currentName =
         current.isEmpty() ? "—" : KataGoAutoSetupHelper.resolveWeightDisplayName(current);
-    if (currentIsBest || (!advice.hasCandidate() && !current.isEmpty())) {
-      message(format("upToDate", currentName), JOptionPane.INFORMATION_MESSAGE);
-      return;
-    }
-    if (!advice.hasCandidate()) {
-      message(text("noCandidate"), JOptionPane.WARNING_MESSAGE);
-      return;
+    switch (outcome) {
+      case UNREACHABLE:
+        message(format("unreachable", reason), JOptionPane.WARNING_MESSAGE);
+        return;
+      case UP_TO_DATE:
+        message(format("upToDate", currentName), JOptionPane.INFORMATION_MESSAGE);
+        return;
+      case NO_CANDIDATE:
+        message(text("noCandidate"), JOptionPane.WARNING_MESSAGE);
+        return;
+      default:
+        break;
     }
     RemoteWeightInfo best = advice.best();
     int answer =
@@ -148,7 +158,7 @@ final class KataGoModelUpgradeFlow {
                     .visitsPerSecond;
           } catch (DownloadCancelledException e) {
             throw e;
-          } catch (java.io.IOException | RuntimeException e) {
+          } catch (IOException | RuntimeException e) {
             LOGGER.warn("Benchmark of {} failed", file, e);
             String reason = e.getMessage() == null ? e.toString() : e.getMessage();
             onEdt(
@@ -207,6 +217,10 @@ final class KataGoModelUpgradeFlow {
   }
 
   // ------------------------------------------------------------------------------ helpers
+
+  private static String describeFailure(Exception e) {
+    return e.getMessage() == null || e.getMessage().isBlank() ? e.toString() : e.getMessage();
+  }
 
   private static String displayName(RemoteWeightInfo info) {
     return KataGoAutoSetupHelper.resolveRemoteWeightDisplayName(info);

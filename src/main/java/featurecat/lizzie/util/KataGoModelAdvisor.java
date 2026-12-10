@@ -89,17 +89,44 @@ public final class KataGoModelAdvisor {
     return new Advice(List.copyOf(safe), List.copyOf(rejected));
   }
 
-  /** True when {@code current} already ranks at least as high as every safe candidate. */
-  public static boolean currentIsBest(List<RemoteWeightInfo> rows, String currentModelFile) {
-    RemoteWeightInfo current = null;
-    for (RemoteWeightInfo r : rows) {
-      if (r.fileName().equalsIgnoreCase(currentModelFile)) current = r;
+  /** What the one-click update tells the user after {@link #advise}. */
+  public enum Outcome {
+    /** {@link Advice#best()} ranks above the current network: offer it. */
+    OFFER,
+    /** Nothing published ranks above the current network. */
+    UP_TO_DATE,
+    /** A better or different network exists, but none passed the safety checks. */
+    NO_CANDIDATE,
+    /** katagotraining.org did not name its strongest network, so newer ones are unknown. */
+    UNREACHABLE
+  }
+
+  /**
+   * Decides what to tell the user. Without katagotraining's strongest-network answer only the
+   * built-in rows are left; they would call an old network the best, or offer one older than the
+   * current network, without having checked, so that case is {@link Outcome#UNREACHABLE}. A
+   * candidate that ranks below the current network is never offered, and "up to date" is only said
+   * when no row at all ranks above the current network.
+   */
+  public static Outcome outcome(
+      List<RemoteWeightInfo> rows, Advice advice, String currentModelFile) {
+    if (rows.stream().noneMatch(r -> r.officialStrongest)) return Outcome.UNREACHABLE;
+    RemoteWeightInfo current = find(rows, currentModelFile);
+    if (advice.hasCandidate()) {
+      boolean downgrade = current != null && BEST_FIRST.compare(advice.best(), current) >= 0;
+      return downgrade ? Outcome.UP_TO_DATE : Outcome.OFFER;
     }
-    if (current == null) return false;
-    for (RemoteWeightInfo r : rows) {
-      if (r != current && BEST_FIRST.compare(r, current) < 0) return false;
+    if (current != null && rows.stream().noneMatch(r -> BEST_FIRST.compare(r, current) < 0)) {
+      return Outcome.UP_TO_DATE;
     }
-    return true;
+    return Outcome.NO_CANDIDATE;
+  }
+
+  private static RemoteWeightInfo find(List<RemoteWeightInfo> rows, String fileName) {
+    for (RemoteWeightInfo r : rows) {
+      if (r.fileName().equalsIgnoreCase(fileName == null ? "" : fileName)) return r;
+    }
+    return null;
   }
 
   static String rejection(RemoteWeightInfo r, String engineVersion, long usableDiskBytes) {
