@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
@@ -77,10 +78,84 @@ class InfoPanelTextTest {
     g.dispose();
   }
 
+  @Test
+  void theSideToMoveShrinksToItsRoomAndIsLeftOutWhenItCannotFit() {
+    Font font = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+    String turn = InfoPanelText.turn(ENGLISH, true);
+    int roomy = paintedWidth(drawTurn(font, turn, 400));
+    assertTrue(roomy > 60, "fits as it is: " + roomy);
+
+    int tight = roomy * 3 / 4;
+    int shrunk = paintedWidth(drawTurn(font, turn, tight));
+    assertTrue(shrunk <= tight + 1, "set smaller to fit " + tight + ": " + shrunk);
+    assertTrue(shrunk > 30, "still spelled out: " + shrunk);
+
+    BufferedImage dotOnly = drawTurn(font, turn, 24);
+    assertTrue(paintedWidth(dotOnly) <= 11, "only the dot when even 9 pt is too wide");
+    int dotLeft = leftmostPainted(dotOnly);
+    assertEquals(200, dotLeft + 5, 1, "the lone dot is centred");
+  }
+
+  @Test
+  void theSideToMoveSitsUnderTheMoveNumberAboveTheAccuracyRow() {
+    Graphics2D g = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB).createGraphics();
+    for (int height : new int[] {50, 64, 80, 100, 130, 180, 240}) {
+      // The full panel's sizes (LizzieFrame.drawCaptured) in a panel at least twice as wide.
+      int stonesBand = height / 3 * 3 / 2;
+      FontMetrics number =
+          g.getFontMetrics(
+              new Font(Font.SANS_SERIF, Font.PLAIN, (int) Math.max(11f, height * .18f)));
+      FontMetrics turn =
+          g.getFontMetrics(
+              new Font(Font.SANS_SERIF, Font.PLAIN, (int) Math.max(11f, height * .13f)));
+      FontMetrics accuracy =
+          g.getFontMetrics(new Font(Font.SANS_SERIF, Font.PLAIN, Math.min(18, height / 5)));
+
+      InfoPanelText.MiddleLines lines =
+          InfoPanelText.MiddleLines.centredOn(stonesBand / 2, number, turn);
+
+      int numberTop = lines.captionBaseline() - (number.getAscent() - number.getDescent());
+      int turnHalf = (turn.getAscent() - turn.getDescent()) / 2;
+      int turnTop = lines.turnCenterY() - turnHalf;
+      int turnBottom = lines.turnCenterY() + turnHalf + turn.getDescent();
+      int accuracyTop = height * 19 / 32 - (accuracy.getAscent() - accuracy.getDescent()) / 2;
+      assertTrue(numberTop >= 0, height + ": the number stays in the panel");
+      assertTrue(turnTop > lines.captionBaseline(), height + ": the side to move is under it");
+      assertTrue(
+          turnBottom < accuracyTop,
+          height + ": clear of the accuracy row, " + turnBottom + " < " + accuracyTop);
+      int middle = (numberTop + turnTop + 2 * turnHalf) / 2;
+      assertEquals(stonesBand / 2, middle, 2, height + ": the pair is centred on the stones");
+    }
+    g.dispose();
+  }
+
+  private static BufferedImage drawTurn(Font font, String turn, int room) {
+    BufferedImage image = new BufferedImage(400, 40, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = image.createGraphics();
+    InfoPanelText.drawStatusAndTurn(g, font, 200, 20, 10, true, turn, room);
+    g.dispose();
+    return image;
+  }
+
+  private static int paintedWidth(BufferedImage image) {
+    int left = Integer.MAX_VALUE;
+    int right = -1;
+    for (int x = 0; x < image.getWidth(); x++) {
+      for (int y = 0; y < image.getHeight(); y++) {
+        if ((image.getRGB(x, y) >>> 24) > 0) {
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+        }
+      }
+    }
+    return right < 0 ? 0 : right - left + 1;
+  }
+
   private static BufferedImage render(Font font, boolean analysing, String turn) {
     BufferedImage image = new BufferedImage(120, 40, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g = image.createGraphics();
-    InfoPanelText.drawStatusAndTurn(g, font, 60, 20, 10, analysing, turn);
+    InfoPanelText.drawStatusAndTurn(g, font, 60, 20, 10, analysing, turn, 1000);
     g.dispose();
     return image;
   }

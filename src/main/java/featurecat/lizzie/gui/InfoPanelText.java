@@ -38,15 +38,25 @@ final class InfoPanelText {
 
   /**
    * Draws the engine status dot, green while it analyses and red otherwise, and after it the side
-   * to move unless {@code turn} is null, together centred on ({@code centerX}, {@code centerY}).
+   * to move unless {@code turn} is null, together centred on ({@code centerX}, {@code centerY}) and
+   * at most {@code room} wide: the side to move is set smaller to fit, and left out when even the
+   * smallest size would not fit, so it never runs into the stones or the figures beside it.
    */
   static void drawStatusAndTurn(
-      Graphics2D g, Font font, int centerX, int centerY, int dot, boolean analysing, String turn) {
-    Font kerned = FittedFont.withKerning(font);
-    FontMetrics metrics = g.getFontMetrics(kerned);
-    int gap = turn == null ? 0 : Math.max(4, dot / 2 + 1);
+      Graphics2D g,
+      Font font,
+      int centerX,
+      int centerY,
+      int dot,
+      boolean analysing,
+      String turn,
+      int room) {
+    int gap = Math.max(4, dot / 2 + 1);
+    Font kerned = turn == null ? null : fitWidth(g, font, turn, room - dot - gap);
+    if (kerned == null) turn = null;
+    FontMetrics metrics = turn == null ? null : g.getFontMetrics(kerned);
     int textWidth = turn == null ? 0 : metrics.stringWidth(turn);
-    int left = centerX - (dot + gap + textWidth) / 2;
+    int left = centerX - (dot + (turn == null ? 0 : gap) + textWidth) / 2;
     g.setColor(analysing ? Color.GREEN : Color.RED);
     g.fillOval(left, centerY - dot / 2, dot, dot);
     if (turn == null) return;
@@ -54,6 +64,21 @@ final class InfoPanelText {
     g.setColor(SECONDARY_TEXT);
     int baseline = centerY + (metrics.getAscent() - metrics.getDescent()) / 2;
     g.drawString(turn, left + dot + gap, baseline);
+  }
+
+  /**
+   * The two lines between the stones of the full panel: the move number (or the rules caption) and
+   * under it the engine dot with the side to move. They are centred together on the stones, which
+   * keeps the lower line above the accuracy row instead of on top of it.
+   */
+  record MiddleLines(int captionBaseline, int turnCenterY) {
+    static MiddleLines centredOn(int stonesCenterY, FontMetrics caption, FontMetrics turn) {
+      int top = caption.getAscent() - caption.getDescent();
+      int bottom = turn.getAscent() - turn.getDescent();
+      int gap = Math.max(4, bottom * 2 / 3);
+      int y = stonesCenterY - (top + gap + bottom) / 2;
+      return new MiddleLines(y + top, y + top + gap + bottom / 2);
+    }
   }
 
   /**
@@ -71,6 +96,16 @@ final class InfoPanelText {
       font = font.deriveFont(font.getSize2D() - 1f);
     }
     return font.getSize2D() < MIN_CAPTION_SIZE ? font.deriveFont(MIN_CAPTION_SIZE) : font;
+  }
+
+  /** {@code font} with kerning, made smaller down to 9 pt until {@code text} fits; else null. */
+  private static Font fitWidth(Graphics2D g, Font font, String text, int room) {
+    Font fitted = FittedFont.withKerning(font);
+    while (g.getFontMetrics(fitted).stringWidth(text) > room) {
+      if (fitted.getSize2D() - 1f < MIN_CAPTION_SIZE) return null;
+      fitted = fitted.deriveFont(fitted.getSize2D() - 1f);
+    }
+    return fitted;
   }
 
   private static String format(ResourceBundle strings, String key, String value) {
