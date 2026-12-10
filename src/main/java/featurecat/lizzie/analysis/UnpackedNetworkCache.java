@@ -1,10 +1,13 @@
 package featurecat.lizzie.analysis;
 
 import featurecat.lizzie.logging.LogCategories;
+import featurecat.lizzie.util.CommandLaunchHelper;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -20,9 +23,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.CRC32;
 import java.util.zip.GZIPInputStream;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -32,14 +37,16 @@ import org.slf4j.LoggerFactory;
 /**
  * Keeps an unzipped copy of the KataGo networks ({@code .bin.gz}) that engines are started with,
  * and points KataGo at the copy, so it does not inflate the whole network again at every start
- * (about 0.7 s of a 2.6 s start for an 18-block network, more for larger ones and for a human
- * model).
+ * (about 0.6 s of a 3.1 s start for an 18-block network on the CPU backend; more for larger
+ * networks).
  *
  * <p>A launch only uses a copy that is already complete: the first start of a network is unchanged
  * and queues the copy, which is written later on a low-priority background thread, to a temporary
- * name that is renamed when the bytes are known to be right (the gzip checksum passed and the
- * length matches the size in the gzip trailer). A copy is named after the network's path, size and
- * time, so an updated network never uses an old copy.
+ * name that is renamed when the gzip checksum passed. Before a launch uses a copy, its length and
+ * CRC-32 are checked against the gzip trailer of its network (the CRC once per session, about 20 ms
+ * for 100 MB), the same check KataGo makes when it unzips. A copy is named after the network's
+ * path, size and time, so an updated network never uses an old copy. Launchers such as {@code .bat}
+ * or {@code .sh} wrappers are left alone, since the model path may not be theirs to change.
  *
  * <p>Only engines whose {@code version} output names the CUDA, OpenCL or Eigen backend use copies.
  * TensorRT ties its plan cache to the SHA-256 of the network file, which differs for the unzipped
@@ -101,6 +108,7 @@ public final class UnpackedNetworkCache {
   private final VersionProbe versionProbe;
   private final Scheduler scheduler;
   private final Set<Path> queued = new HashSet<>();
+  private final Set<Path> verified = ConcurrentHashMap.newKeySet();
 
   UnpackedNetworkCache(Path directory, VersionProbe versionProbe, Scheduler scheduler) {
     this.directory = directory;
@@ -125,7 +133,8 @@ public final class UnpackedNetworkCache {
     if (command.size() < 3) return command;
     Path program = Path.of(command.get(0));
     String name = program.getFileName() == null ? "" : program.getFileName().toString();
-    if (!name.toLowerCase(Locale.ROOT).contains("katago")) return command;
+    if (!name.toLowerCase(Locale.ROOT).contains("katago")
+        || CommandLaunchHelper.isIndirectLauncher(command.get(0))) return command;
     Path workingDir =
         builder.directory() == null ? Path.of("").toAbsolutePath() : builder.directory().toPath();
     program = resolve(workingDir, program);
@@ -151,6 +160,7 @@ public final class UnpackedNetworkCache {
       if (backend != null && isComplete(copy, network)) {
         result.set(i + 1, argument);
         touch(copy);
+        LOG.info("engine starts with unzipped network {} for {}", argument, network.getFileName());
       } else {
         queue(program, builder, network, copy);
       }
@@ -162,20 +172,35 @@ public final class UnpackedNetworkCache {
    * How the copy is named on the command line: relative to the engine's folder, and only when the
    * text is plain ASCII, since KataGo on Windows reads its arguments in the ANSI code page and
    * could not open a path with other characters (a user folder name often has them; the relative
-   * path leaves the shared part out). Null when it cannot be named safely.
+   * path leaves the shared part out). Both sides are real paths: the system resolves {@code ..}
+   * from the folder a symbolic link points to. Null when it cannot be named safely.
    */
   static String argumentFor(Path copy, Path workingDir) {
     String argument;
     try {
-      argument = workingDir.toAbsolutePath().normalize().relativize(copy).toString();
-    } catch (IllegalArgumentException e) {
-      argument = copy.toString(); // another drive
+      Path to = realPath(copy);
+      try {
+        argument = realPath(workingDir).relativize(to).toString();
+      } catch (IllegalArgumentException e) {
+        argument = to.toString(); // another drive
+      }
+    } catch (IOException e) {
+      return null;
     }
     if (argument.isEmpty()) return null;
     for (int i = 0; i < argument.length(); i++) {
       if (argument.charAt(i) > 0x7E || argument.charAt(i) < 0x20) return null;
     }
     return argument;
+  }
+
+  /** The real path of {@code path}, or of its nearest existing folder joined with the rest. */
+  static Path realPath(Path path) throws IOException {
+    Path absolute = path.toAbsolutePath().normalize();
+    Path existing = absolute;
+    while (existing != null && !Files.exists(existing)) existing = existing.getParent();
+    if (existing == null) return absolute;
+    return existing.toRealPath().resolve(existing.relativize(absolute));
   }
 
   private static Path resolve(Path workingDir, Path path) {
@@ -198,26 +223,53 @@ public final class UnpackedNetworkCache {
     }
   }
 
-  /** A copy is complete when it exists with the length the gzip trailer of its network records. */
-  static boolean isComplete(Path copy, Path network) {
+  /**
+   * A copy is complete when its length and CRC-32 match the gzip trailer of its network. The CRC is
+   * read once per session for each copy.
+   */
+  boolean isComplete(Path copy, Path network) {
     try {
       if (!Files.isRegularFile(copy)) return false;
-      long expected = trailerSize(network);
-      return expected >= 0 && (Files.size(copy) & 0xFFFFFFFFL) == expected;
+      long[] trailer = trailer(network);
+      if (trailer == null || (Files.size(copy) & 0xFFFFFFFFL) != trailer[1]) return false;
+      if (verified.contains(copy)) return true;
+      if (crc32(copy) != trailer[0]) return false;
+      verified.add(copy);
+      return true;
     } catch (IOException e) {
       return false;
     }
   }
 
-  /** The uncompressed size modulo 2^32 from the gzip trailer, or -1. */
-  static long trailerSize(Path gzip) throws IOException {
+  /** The CRC-32 and the uncompressed size modulo 2^32 from the gzip trailer, or null. */
+  static long[] trailer(Path gzip) throws IOException {
     try (RandomAccessFile file = new RandomAccessFile(gzip.toFile(), "r")) {
-      if (file.length() < 18) return -1;
-      file.seek(file.length() - 4);
-      byte[] b = new byte[4];
+      if (file.length() < 18) return null;
+      file.seek(file.length() - 8);
+      byte[] b = new byte[8];
       file.readFully(b);
-      return (b[0] & 0xFFL) | (b[1] & 0xFFL) << 8 | (b[2] & 0xFFL) << 16 | (b[3] & 0xFFL) << 24;
+      return new long[] {littleEndian(b, 0), littleEndian(b, 4)};
     }
+  }
+
+  private static long littleEndian(byte[] b, int at) {
+    return (b[at] & 0xFFL)
+        | (b[at + 1] & 0xFFL) << 8
+        | (b[at + 2] & 0xFFL) << 16
+        | (b[at + 3] & 0xFFL) << 24;
+  }
+
+  static long crc32(Path file) throws IOException {
+    CRC32 crc = new CRC32();
+    try (FileChannel channel = FileChannel.open(file)) {
+      ByteBuffer buffer = ByteBuffer.allocateDirect(1 << 20);
+      while (channel.read(buffer) > 0) {
+        buffer.flip();
+        crc.update(buffer);
+        buffer.clear();
+      }
+    }
+    return crc.getValue();
   }
 
   private static void touch(Path copy) {
@@ -241,6 +293,7 @@ public final class UnpackedNetworkCache {
             String backend = knownBackend(program);
             if (backend == null) backend = probeBackend(program, probeLike);
             if (USABLE_BACKENDS.contains(backend) && !isComplete(copy, network)) {
+              verified.remove(copy);
               unpack(network, copy);
               prune(copy);
             }
@@ -257,8 +310,9 @@ public final class UnpackedNetworkCache {
   /** Writes the unzipped bytes of {@code network} to {@code copy}, or leaves nothing behind. */
   void unpack(Path network, Path copy) throws IOException {
     Files.createDirectories(directory);
-    long expected = trailerSize(network);
-    if (expected < 0) return;
+    long[] trailer = trailer(network);
+    if (trailer == null) return;
+    long expected = trailer[1];
     if (Files.getFileStore(directory).getUsableSpace() < expected + SPARE_BYTES) {
       LOG.info("network not unzipped: not enough free disk space");
       return;
@@ -277,6 +331,7 @@ public final class UnpackedNetworkCache {
       } catch (IOException e) {
         Files.move(tmp, copy, StandardCopyOption.REPLACE_EXISTING);
       }
+      verified.add(copy); // GZIPInputStream checked the CRC
       LOG.info("network unzipped for faster engine starts: {}", copy.getFileName());
     } finally {
       Files.deleteIfExists(tmp);
@@ -346,18 +401,27 @@ public final class UnpackedNetworkCache {
     return backend.isEmpty() ? null : backend;
   }
 
-  private synchronized String probeBackend(Path program, ProcessBuilder like) {
-    String backend = parseBackend(versionProbe.versionOutput(program, like));
-    JSONObject known = readBackends();
-    known.put(programKey(program), backend);
-    try {
-      Files.createDirectories(directory);
-      Path file = directory.resolve(BACKENDS_FILE);
-      Path tmp = directory.resolve(BACKENDS_FILE + ".part");
-      Files.writeString(tmp, known.toString(1), StandardCharsets.UTF_8);
-      Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-    } catch (IOException e) {
-      LOG.info("engine backend could not be remembered", e);
+  /**
+   * Runs {@code program version} (without holding this object's lock, so launches never wait for
+   * it) and remembers the backend. A probe that printed nothing (timed out, blocked) is not
+   * remembered, so a later session asks again.
+   */
+  private String probeBackend(Path program, ProcessBuilder like) {
+    String output = versionProbe.versionOutput(program, like);
+    if (output == null || output.isBlank()) return "unknown";
+    String backend = parseBackend(output);
+    synchronized (this) {
+      JSONObject known = readBackends();
+      known.put(programKey(program), backend);
+      try {
+        Files.createDirectories(directory);
+        Path file = directory.resolve(BACKENDS_FILE);
+        Path tmp = directory.resolve(BACKENDS_FILE + ".part");
+        Files.writeString(tmp, known.toString(1), StandardCharsets.UTF_8);
+        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+      } catch (IOException e) {
+        LOG.info("engine backend could not be remembered", e);
+      }
     }
     return backend;
   }
@@ -395,24 +459,29 @@ public final class UnpackedNetworkCache {
     builder.directory(like.directory());
     builder.environment().clear();
     builder.environment().putAll(like.environment());
-    builder.redirectErrorStream(true);
+    Path output = null;
     try {
+      // Into a file, not a pipe: a child that keeps the pipe open cannot hold this thread.
+      output = Files.createTempFile("katago-version", ".txt");
+      builder.redirectErrorStream(true);
+      builder.redirectOutput(output.toFile());
       Process process = builder.start();
       process.getOutputStream().close();
-      byte[] output;
-      try (InputStream in = process.getInputStream()) {
-        output = in.readNBytes(64 * 1024);
-      }
       if (!process.waitFor(20, TimeUnit.SECONDS)) {
+        process.descendants().forEach(ProcessHandle::destroyForcibly);
         process.destroyForcibly();
         return "";
       }
-      return new String(output, StandardCharsets.UTF_8);
+      try (InputStream in = Files.newInputStream(output)) {
+        return new String(in.readNBytes(64 * 1024), StandardCharsets.UTF_8);
+      }
     } catch (IOException e) {
       return "";
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return "";
+    } finally {
+      if (output != null) deleteQuietly(output);
     }
   }
 

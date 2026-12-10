@@ -221,14 +221,111 @@ class UnpackedNetworkCacheTest {
   }
 
   @Test
-  void copiesAreNamedOnlyWithPlainAsciiRelativePaths() {
-    Path base = dir.resolve("用户").resolve("app");
+  void copiesAreNamedOnlyWithPlainAsciiRelativePaths() throws IOException {
+    Path base = Files.createDirectories(dir.resolve("用户").resolve("app"));
+    Files.createDirectories(base.resolve("engine"));
     assertEquals(
         Path.of("..", "network-cache", "a.bin").toString(),
         UnpackedNetworkCache.argumentFor(
             base.resolve("network-cache").resolve("a.bin"), base.resolve("engine")));
     assertNull(
         UnpackedNetworkCache.argumentFor(dir.resolve("用户").resolve("a.bin"), dir.resolve("other")));
+  }
+
+  @Test
+  void aSameSizeButDamagedCopyIsNotUsedAndIsWrittenAgain() throws IOException {
+    UnpackedNetworkCache cache = cache();
+    cache.apply(launch("gtp", "-model", "b18.bin.gz"));
+    runScheduled();
+    Path copy = cache.copyFor(network);
+    byte[] damaged = weights.clone();
+    damaged[1234] ^= 1;
+    Files.write(copy, damaged);
+    UnpackedNetworkCache nextSession = cache();
+    ProcessBuilder again = launch("gtp", "-model", "b18.bin.gz");
+    nextSession.apply(again);
+    assertEquals("b18.bin.gz", again.command().get(3), "the CRC does not match the gzip trailer");
+    runScheduled();
+    assertArrayEquals(weights, Files.readAllBytes(copy));
+  }
+
+  @Test
+  void wrapperScriptsAreLeftAlone() throws IOException {
+    UnpackedNetworkCache cache = cache();
+    for (String name : List.of("katago.bat", "run-katago.cmd", "katago.sh", "katago.ps1")) {
+      Path wrapper = Files.writeString(engineDir.resolve(name), "echo");
+      ProcessBuilder builder =
+          new ProcessBuilder(wrapper.toString(), "gtp", "-model", "b18.bin.gz");
+      builder.directory(engineDir.toFile());
+      cache.apply(builder);
+      assertEquals("b18.bin.gz", builder.command().get(3), name);
+    }
+    assertTrue(scheduled.isEmpty());
+    assertEquals(0, probes);
+  }
+
+  @Test
+  void aProbeThatPrintedNothingIsAskedAgainNextTime() {
+    versionOutput = "";
+    UnpackedNetworkCache cache = cache();
+    cache.apply(launch("gtp", "-model", "b18.bin.gz"));
+    runScheduled();
+    assertNull(cache.knownBackend(katago), "not remembered as unknown");
+    versionOutput = "Using OpenCL backend";
+    cache.apply(launch("gtp", "-model", "b18.bin.gz"));
+    runScheduled();
+    assertEquals("opencl", cache.knownBackend(katago));
+    assertTrue(Files.exists(cache.copyFor(network)));
+  }
+
+  @Test
+  void aSlowProbeNeverHoldsUpAnotherEngineStart() throws Exception {
+    java.util.concurrent.CountDownLatch probing = new java.util.concurrent.CountDownLatch(1);
+    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+    UnpackedNetworkCache cache =
+        new UnpackedNetworkCache(
+            cacheDir,
+            (program, like) -> {
+              probing.countDown();
+              try {
+                release.await();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              return versionOutput;
+            },
+            (delay, action) -> scheduled.add(action));
+    cache.apply(launch("gtp", "-model", "b18.bin.gz"));
+    Thread worker = new Thread(scheduled.remove(0));
+    worker.start();
+    assertTrue(probing.await(5, java.util.concurrent.TimeUnit.SECONDS));
+    gzip(engineDir.resolve("other.bin.gz"), weights);
+    java.util.concurrent.CompletableFuture<Void> launch =
+        java.util.concurrent.CompletableFuture.runAsync(
+            () -> cache.apply(launch("gtp", "-model", "other.bin.gz")));
+    launch.get(
+        5, java.util.concurrent.TimeUnit.SECONDS); // would time out if the probe held the lock
+    release.countDown();
+    worker.join(5000);
+    assertFalse(worker.isAlive());
+  }
+
+  @Test
+  void aSymlinkedEngineFolderGetsAPathThatResolvesFromTheRealFolder() throws IOException {
+    Path real = Files.createDirectories(dir.resolve("ssd").resolve("katago"));
+    Path link = dir.resolve("home").resolve("katago");
+    Files.createDirectories(link.getParent());
+    try {
+      Files.createSymbolicLink(link, real);
+    } catch (IOException | UnsupportedOperationException e) {
+      org.junit.jupiter.api.Assumptions.assumeTrue(false, "no symbolic links here");
+    }
+    Path copy = Files.write(Files.createDirectories(cacheDir).resolve("x.bin"), new byte[1]);
+    String argument = UnpackedNetworkCache.argumentFor(copy, link);
+    assertEquals(
+        copy.toRealPath(),
+        real.toRealPath().resolve(argument).normalize(),
+        "as the system sees it");
   }
 
   @Test
