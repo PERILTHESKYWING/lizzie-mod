@@ -57,6 +57,21 @@ class WholeGameAnalysisDialogTest {
   }
 
   @Test
+  void continueAnalysisNamesItsOwnStepsAndKeepsTheOtherLines() {
+    assertEquals(
+        "ContinueAnalysis.baseline",
+        WholeGameAnalysisDialog.detailKey(true, "WholeGameAnalysis.baseline"));
+    assertEquals(
+        "ContinueAnalysis.deep", WholeGameAnalysisDialog.detailKey(true, "WholeGameAnalysis.deep"));
+    assertEquals(
+        "WholeGameAnalysis.paused",
+        WholeGameAnalysisDialog.detailKey(true, "WholeGameAnalysis.paused"));
+    assertEquals(
+        "WholeGameAnalysis.deep",
+        WholeGameAnalysisDialog.detailKey(false, "WholeGameAnalysis.deep"));
+  }
+
+  @Test
   void packedDialogIsOnlyClampedWhenTheUsableScreenIsSmaller() {
     assertEquals(
         new Dimension(640, 430),

@@ -80,6 +80,9 @@ public final class WholeGameAnalysisDialog extends JDialog
               WholeGameAnalysisOptions.MAXIMUM_VISITS,
               100));
   private final JTextArea visitsHint = textArea();
+  private final JLabel titleLabel = new JLabel();
+  private final JTextArea description = textArea();
+  private boolean continueMode;
   private WholeGameAnalysisSession session;
   private WholeGameAnalysisSession.State latestState = WholeGameAnalysisSession.State.IDLE;
   private int lastCustomVisits = WholeGameAnalysisOptions.DEFAULT_VISITS;
@@ -117,10 +120,42 @@ public final class WholeGameAnalysisDialog extends JDialog
         });
   }
 
+  /**
+   * Turns this dialog into Continue analysis for {@code positions} positions at {@code visits}
+   * visits each, and starts it.
+   */
+  void startContinue(int positions, int visits) {
+    continueMode = true;
+    String title = resources.getString("TopBar.continueAnalysis");
+    setTitle(title);
+    titleLabel.setText(title);
+    description.setText(
+        MessageFormat.format(
+            resources.getString("ContinueAnalysis.description"), positions, visits));
+    progressBar.getAccessibleContext().setAccessibleName(title);
+    setSelectedVisits(visits);
+    start();
+  }
+
+  boolean isContinueMode() {
+    return continueMode;
+  }
+
+  /** The stage line's string: Continue analysis names its own two steps. */
+  static String detailKey(boolean continueMode, String detailKey) {
+    if (continueMode && "WholeGameAnalysis.baseline".equals(detailKey)) {
+      return "ContinueAnalysis.baseline";
+    }
+    if (continueMode && "WholeGameAnalysis.deep".equals(detailKey)) {
+      return "ContinueAnalysis.deep";
+    }
+    return detailKey;
+  }
+
   @Override
   public void onSnapshot(WholeGameAnalysisSession.Snapshot snapshot) {
     latestState = snapshot.state;
-    phaseLabel.setText(resources.getString(snapshot.detailKey));
+    phaseLabel.setText(resources.getString(detailKey(continueMode, snapshot.detailKey)));
     progressBar.setValue(snapshot.overallPercent);
     progressBar.setString(snapshot.overallPercent + "%");
     progressLabel.setText(
@@ -176,11 +211,11 @@ public final class WholeGameAnalysisDialog extends JDialog
     JPanel copy = new JPanel();
     copy.setOpaque(false);
     copy.setLayout(new BoxLayout(copy, BoxLayout.Y_AXIS));
-    JLabel title = new JLabel(resources.getString("WholeGameAnalysis.title"));
+    JLabel title = titleLabel;
+    title.setText(resources.getString("WholeGameAnalysis.title"));
     title.setForeground(TEXT);
     title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
     title.setAlignmentX(Component.LEFT_ALIGNMENT);
-    JTextArea description = textArea();
     description.setText(resources.getString("WholeGameAnalysis.description"));
     description.setRows(2);
     description.setColumns(47);
@@ -417,7 +452,7 @@ public final class WholeGameAnalysisDialog extends JDialog
             options.isValid()
                 ? "WholeGameAnalysis.visits.hint"
                 : "WholeGameAnalysis.visits.invalid"));
-    if (options.isValid() && ownerFrame != null) {
+    if (options.isValid() && ownerFrame != null && !continueMode) {
       ownerFrame.requestWholeGameAnalysisEstimate(this, options);
     }
   }
@@ -486,19 +521,7 @@ public final class WholeGameAnalysisDialog extends JDialog
     startButton.setName("wholeGameStart");
     startButton.setText(resources.getString("WholeGameAnalysis.start"));
     styleButton(startButton, true);
-    startButton.addActionListener(
-        event -> {
-          WholeGameAnalysisOptions options = commitSelectedOptions();
-          if (options == null || !options.isValid()) {
-            visitsHint.setForeground(new Color(173, 52, 49));
-            visitsHint.setText(resources.getString("WholeGameAnalysis.visits.invalid"));
-            return;
-          }
-          if (session == null && ownerFrame.startWholeGameDeepAnalysis(this, options)) {
-            setVisitControlsEnabled(false);
-            applyControlState(controlState(WholeGameAnalysisSession.State.PREPARING));
-          }
-        });
+    startButton.addActionListener(event -> start());
 
     pauseButton.setName("wholeGamePause");
     pauseButton.setText(resources.getString("WholeGameAnalysis.pause"));
@@ -538,6 +561,19 @@ public final class WholeGameAnalysisDialog extends JDialog
     actions.add(stopButton);
     applyControlState(controlState(WholeGameAnalysisSession.State.IDLE));
     return actions;
+  }
+
+  private void start() {
+    WholeGameAnalysisOptions options = commitSelectedOptions();
+    if (options == null || !options.isValid()) {
+      visitsHint.setForeground(new Color(173, 52, 49));
+      visitsHint.setText(resources.getString("WholeGameAnalysis.visits.invalid"));
+      return;
+    }
+    if (session == null && ownerFrame.startWholeGameDeepAnalysis(this, options)) {
+      setVisitControlsEnabled(false);
+      applyControlState(controlState(WholeGameAnalysisSession.State.PREPARING));
+    }
   }
 
   private void applyControlState(ControlState controls) {

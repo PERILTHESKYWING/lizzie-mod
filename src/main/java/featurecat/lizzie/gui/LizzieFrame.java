@@ -15,6 +15,7 @@ import featurecat.lizzie.analysis.AnalysisEngine;
 import featurecat.lizzie.analysis.AnalysisResourceCoordinator;
 import featurecat.lizzie.analysis.AutomaticQuickAnalysisTask;
 import featurecat.lizzie.analysis.CaptureTsumeGo;
+import featurecat.lizzie.analysis.ContinueAnalysisPlan;
 import featurecat.lizzie.analysis.ContributeEngine;
 import featurecat.lizzie.analysis.EngineFollowController;
 import featurecat.lizzie.analysis.EngineManager;
@@ -3158,7 +3159,7 @@ public class LizzieFrame extends JFrame {
 
   public void extraMode(ExtraMode currentMode, ExtraMode previousMode) {
     setMinimumSize(new Dimension(520, 400));
-    boolean windowIsMaximized = Lizzie.frame.getExtendedState() == JFrame.MAXIMIZED_BOTH;
+    boolean windowIsMaximized = getExtendedState() == JFrame.MAXIMIZED_BOTH;
     boardRenderer = new BoardRenderer(false);
     subBoardXmouse = 0;
     subBoardYmouse = 0;
@@ -13598,23 +13599,6 @@ public class LizzieFrame extends JFrame {
     thread.start();
   }
 
-  //  public void handleAfterDrawGobanBottom() {
-  //    if (Lizzie.board.getHistory().getGameInfo().getPlayerWhite().equals("")
-  //        && Lizzie.board.getHistory().getGameInfo().getPlayerBlack().equals("")) {
-  //      boardRenderer.changedName = true;
-  //    //  boardRenderer.emptyName = true;
-  //    }
-  //    refresh();
-  //  }
-  //
-  //  public void handleAfterDrawGobanBottomSub() {
-  //    if (Lizzie.board.getHistory().getGameInfo().getPlayerWhite().equals("")
-  //        && Lizzie.board.getHistory().getGameInfo().getPlayerBlack().equals("")) {
-  //      boardRenderer2.changedName = true;
-  //    //  boardRenderer2.emptyName = true;
-  //    }
-  //  }
-
   public void clearKataEstimate() {
     boardRenderer.removeKataEstimateImage();
     if (Lizzie.config.showSubBoard) subBoardRenderer.removeKataEstimateImage();
@@ -15870,8 +15854,13 @@ public class LizzieFrame extends JFrame {
   }
 
   public void openWholeGameDeepAnalysis() {
+    openWholeGameDeepAnalysis(null);
+  }
+
+  /** Opens deep analysis; {@code setup} (Continue analysis) gets a newly opened dialog. */
+  void openWholeGameDeepAnalysis(Consumer<WholeGameAnalysisDialog> setup) {
     if (!SwingUtilities.isEventDispatchThread()) {
-      SwingUtilities.invokeLater(this::openWholeGameDeepAnalysis);
+      SwingUtilities.invokeLater(() -> openWholeGameDeepAnalysis(setup));
       return;
     }
     if (wholeGameAnalysisSession != null && wholeGameAnalysisSession.isTerminal()) {
@@ -15880,7 +15869,8 @@ public class LizzieFrame extends JFrame {
       return;
     }
     if ((wholeGameAnalysisSession != null && !wholeGameAnalysisSession.isTerminal())
-        || (wholeGameAnalysisSession == null
+        || (setup == null
+            && wholeGameAnalysisSession == null
             && wholeGameAnalysisDialog != null
             && wholeGameAnalysisDialog.isDisplayable())) {
       if (wholeGameAnalysisDialog != null) {
@@ -15903,6 +15893,7 @@ public class LizzieFrame extends JFrame {
     wholeGameAnalysisDialog = dialog;
     wholeGameAnalysisSession = null;
     dialog.showOnScreen();
+    if (setup != null) setup.accept(dialog);
   }
 
   boolean startWholeGameDeepAnalysis(
@@ -15936,11 +15927,12 @@ public class LizzieFrame extends JFrame {
       analysisEngine.normalQuit();
       analysisEngine = null;
     }
+    BoardHistoryNode root = Lizzie.board.getHistory().getStart();
     WholeGameAnalysisPlan plan =
-        WholeGameAnalysisPlan.create(
-            Lizzie.board.getHistory().getStart(),
-            WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS,
-            options);
+        dialog.isContinueMode()
+            ? ContinueAnalysisPlan.of(root, options.deepVisits()).wholeGamePlan(root)
+            : WholeGameAnalysisPlan.create(
+                root, WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS, options);
     if (plan.moveCount() == 0) {
       Utils.showMsg(Lizzie.resourceBundle.getString("WholeGameAnalysis.noGame"));
       return false;
@@ -15950,10 +15942,11 @@ public class LizzieFrame extends JFrame {
     dialog.setSession(session);
     cancelAutomaticQuickAnalysis(AutomaticQuickAnalysisTask.CancelReason.MANUAL_AUTO);
     quickAnalysisAdapter().invalidateStartup();
-    activateWholeGameAnalysisResultView(Lizzie.board.getHistory().getStart());
+    activateWholeGameAnalysisResultView(root);
     session.start();
     try {
-      Lizzie.config.saveWholeGameAnalysisDeepVisits(options.deepVisits());
+      if (!dialog.isContinueMode())
+        Lizzie.config.saveWholeGameAnalysisDeepVisits(options.deepVisits());
     } catch (IOException saveFailure) {
       saveFailure.printStackTrace();
       Utils.showMsgNoModalForTime(

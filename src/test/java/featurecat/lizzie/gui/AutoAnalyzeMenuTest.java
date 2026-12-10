@@ -24,7 +24,7 @@ class AutoAnalyzeMenuTest {
 
     JPopupMenu popup = AutoAnalyzeMenu.create(resources, activations::incrementAndGet);
 
-    assertEquals(8, popup.getComponentCount());
+    assertEquals(9, popup.getComponentCount());
     JMenuItem first = assertInstanceOf(JMenuItem.class, popup.getComponent(0));
     assertEquals("整盘精析（推荐）", first.getText());
     assertEquals("shift ctrl pressed B", first.getAccelerator().toString());
@@ -33,9 +33,14 @@ class AutoAnalyzeMenuTest {
         first.getClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY));
     first.doClick();
     assertEquals(1, activations.get());
-    assertEquals(resources.getString("Menu.autoAnalyze"), menuItem(popup, 1).getText());
-    assertInstanceOf(JPopupMenu.Separator.class, popup.getComponent(2));
-    assertEquals(resources.getString("Menu.batchAnalyze"), menuItem(popup, 3).getText());
+    JMenuItem continueAnalysis = menuItem(popup, 1);
+    assertEquals("继续分析 (Alt+B)", continueAnalysis.getText());
+    assertEquals(
+        AutoAnalyzeMenu.CONTINUE_ACTION,
+        continueAnalysis.getClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY));
+    assertEquals(resources.getString("Menu.autoAnalyze"), menuItem(popup, 2).getText());
+    assertInstanceOf(JPopupMenu.Separator.class, popup.getComponent(3));
+    assertEquals(resources.getString("Menu.batchAnalyze"), menuItem(popup, 4).getText());
   }
 
   @Test
@@ -53,6 +58,10 @@ class AutoAnalyzeMenuTest {
       ResourceBundle resources = ResourceBundle.getBundle("l10n.DisplayStrings", locale);
       assertFalse(resources.getString("BottomToolbar.autoAnalyzeTip").isBlank(), locale.toString());
       assertFalse(resources.getString("Menu.wholeGameDeepAnalysis").isBlank(), locale.toString());
+      assertNotEquals(
+          resources.getString("Menu.continueAnalysis"),
+          resources.getString("Menu.wholeGameDeepAnalysis"),
+          locale.toString());
       assertFalse(resources.getString("Menu.flashAnalyzeAllGame").isBlank(), locale.toString());
       assertNotEquals(
           resources.getString("Menu.wholeGameDeepAnalysis"),

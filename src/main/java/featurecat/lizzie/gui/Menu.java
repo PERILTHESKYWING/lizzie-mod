@@ -376,7 +376,6 @@ public class Menu extends JMenuBar {
 
     final JFontMenuItem saveWinrate =
         new JFontMenuItem(resourceBundle.getString("Menu.saveWinrate")); // ();
-    // saveWinrate.setText("保存胜率图(Shift+S)");
     saveWinrate.addActionListener(
         new ActionListener() {
 
@@ -390,7 +389,6 @@ public class Menu extends JMenuBar {
 
     final JFontMenuItem saveAndLoad =
         new JFontMenuItem(resourceBundle.getString("Menu.saveAndLoad")); // ();
-    // autoSave.setText("存档与读档");
     saveAndLoad.addActionListener(
         new ActionListener() {
 
@@ -3443,6 +3441,8 @@ public class Menu extends JMenuBar {
         AutoAnalyzeMenu.wholeGameDeepAnalysisItem(
             resourceBundle, () -> Lizzie.frame.openWholeGameDeepAnalysis());
     analyzeMenu.add(wholeGameDeepAnalysis);
+    analyzeMenu.add(
+        AutoAnalyzeMenu.continueAnalysisItem(resourceBundle, ContinueAnalysisAction::runForApp));
     analyzeMenu.addSeparator();
 
     final JFontMenuItem flashAnalyzeAllGame =

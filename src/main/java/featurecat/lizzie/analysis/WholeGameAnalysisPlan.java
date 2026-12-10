@@ -18,14 +18,23 @@ public final class WholeGameAnalysisPlan {
 
   private final BoardHistoryNode root;
   private final List<BoardHistoryNode> positions;
+  private final List<BoardHistoryNode> work;
   private final List<PositionFingerprint> positionFingerprints;
   private final int baselineVisits;
   private final int deepVisits;
 
   private WholeGameAnalysisPlan(
-      BoardHistoryNode root, List<BoardHistoryNode> positions, int baselineVisits, int deepVisits) {
+      BoardHistoryNode root,
+      List<BoardHistoryNode> positions,
+      List<BoardHistoryNode> work,
+      int baselineVisits,
+      int deepVisits) {
     this.root = root;
     this.positions = Collections.unmodifiableList(new ArrayList<BoardHistoryNode>(positions));
+    this.work =
+        work == positions
+            ? this.positions
+            : Collections.unmodifiableList(new ArrayList<BoardHistoryNode>(work));
     List<PositionFingerprint> fingerprints = new ArrayList<PositionFingerprint>(positions.size());
     for (BoardHistoryNode position : positions) {
       fingerprints.add(PositionFingerprint.capture(position.getData()));
@@ -37,6 +46,38 @@ public final class WholeGameAnalysisPlan {
 
   public static WholeGameAnalysisPlan create(
       BoardHistoryNode root, int baselineVisits, int requestedDeepVisits) {
+    List<BoardHistoryNode> positions = mainLinePositions(root);
+    return new WholeGameAnalysisPlan(
+        root, positions, positions, Math.max(1, baselineVisits), clampDeep(requestedDeepVisits));
+  }
+
+  /**
+   * A plan that analyses only {@code work} (main-line positions, as Continue analysis picks them)
+   * but still stops when anything on the main line changes.
+   */
+  public static WholeGameAnalysisPlan forPositions(
+      BoardHistoryNode root,
+      List<BoardHistoryNode> work,
+      int baselineVisits,
+      int requestedDeepVisits) {
+    List<BoardHistoryNode> positions = mainLinePositions(root);
+    Set<BoardHistoryNode> wanted = new LinkedHashSet<BoardHistoryNode>(work);
+    List<BoardHistoryNode> picked = new ArrayList<BoardHistoryNode>();
+    for (BoardHistoryNode position : positions) {
+      if (wanted.contains(position)) picked.add(position);
+    }
+    return new WholeGameAnalysisPlan(
+        root, positions, picked, Math.max(1, baselineVisits), clampDeep(requestedDeepVisits));
+  }
+
+  private static int clampDeep(int requestedDeepVisits) {
+    return Math.max(
+        MINIMUM_DEEP_VISITS,
+        Math.min(WholeGameAnalysisOptions.MAXIMUM_VISITS, requestedDeepVisits));
+  }
+
+  /** The root and every real move or pass of the main line, in order. */
+  public static List<BoardHistoryNode> mainLinePositions(BoardHistoryNode root) {
     if (root == null) {
       throw new IllegalArgumentException("A game root is required");
     }
@@ -49,13 +90,7 @@ public final class WholeGameAnalysisPlan {
         positions.add(node);
       }
     }
-    return new WholeGameAnalysisPlan(
-        root,
-        positions,
-        Math.max(1, baselineVisits),
-        Math.max(
-            MINIMUM_DEEP_VISITS,
-            Math.min(WholeGameAnalysisOptions.MAXIMUM_VISITS, requestedDeepVisits)));
+    return positions;
   }
 
   public static WholeGameAnalysisPlan create(
@@ -85,12 +120,13 @@ public final class WholeGameAnalysisPlan {
     return root;
   }
 
+  /** The positions this plan analyses: the whole main line, or the ones it was made for. */
   public List<BoardHistoryNode> positions() {
-    return positions;
+    return work;
   }
 
   public int positionCount() {
-    return positions.size();
+    return work.size();
   }
 
   public int moveCount() {
@@ -129,7 +165,7 @@ public final class WholeGameAnalysisPlan {
   public List<BoardHistoryNode> positionsMissingAnalysis(
       int targetVisits, boolean ownershipRequested) {
     List<BoardHistoryNode> pending = new ArrayList<BoardHistoryNode>();
-    for (BoardHistoryNode node : positions) {
+    for (BoardHistoryNode node : work) {
       BoardData data = node.getData();
       if (data == null || !data.hasCompletePrimaryAnalysis(targetVisits, ownershipRequested)) {
         pending.add(node);

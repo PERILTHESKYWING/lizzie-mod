@@ -84,6 +84,7 @@ public class TopHeaderPanel extends JPanel {
           "Menu.komi",
           "Menu.rulesBtn",
           "Menu.reanalyzeBtn",
+          "TopBar.continueAnalysis",
           "GrillMe.button",
           "TopBar.undoDelete",
           "Menu.newGameBtn",
@@ -98,7 +99,8 @@ public class TopHeaderPanel extends JPanel {
    * Keys of default buttons added after users could save their own toolbar choice: such a choice
    * shows each of them once (see {@link TopBarCustomization}).
    */
-  static final java.util.List<String> LATER_DEFAULT_KEYS = java.util.List.of("TopBar.undoDelete");
+  static final java.util.List<String> LATER_DEFAULT_KEYS =
+      java.util.List.of("TopBar.undoDelete", "TopBar.continueAnalysis");
 
   /** The later default buttons, key to label in the current language. */
   static java.util.Map<String, String> laterDefaults() {

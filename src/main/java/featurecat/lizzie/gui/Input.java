@@ -706,7 +706,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
 
       case VK_B:
         if (e.isAltDown()) {
-          // Alt+B shared to the retired lizzieyzy.cn service; it stays unbound.
+          ContinueAnalysisAction.runForApp();
         } else {
           if (e.isControlDown()) {
             if (e.isShiftDown()) {

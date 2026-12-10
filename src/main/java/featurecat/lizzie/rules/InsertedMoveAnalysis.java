@@ -143,7 +143,8 @@ public final class InsertedMoveAnalysis {
   }
 
   /** The candidates whose point is still empty, each line cut before a newly taken point. */
-  private static List<MoveData> playable(List<MoveData> moves, Stone[] stones, List<Integer> taken) {
+  private static List<MoveData> playable(
+      List<MoveData> moves, Stone[] stones, List<Integer> taken) {
     if (moves == null || moves.isEmpty()) return moves;
     List<MoveData> kept = new ArrayList<>(moves.size());
     for (MoveData move : moves) {
@@ -173,7 +174,9 @@ public final class InsertedMoveAnalysis {
   }
 
   private static List<String> prefix(List<String> values, int length) {
-    return values == null ? null : new ArrayList<>(values.subList(0, Math.min(length, values.size())));
+    return values == null
+        ? null
+        : new ArrayList<>(values.subList(0, Math.min(length, values.size())));
   }
 
   private static int pointOf(String coordinate, Stone[] stones) {
