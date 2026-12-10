@@ -26,10 +26,27 @@ final class ClawdScene {
     /** A miss: up close, he knocks on the screen and shakes his head. */
     KNOCK,
     /** He carries a stone to a point and plays it: the engine's reply, or its move. */
-    PLAY_STONE
+    PLAY_STONE,
+    /** Like a player across the board, he leans in from its far side and sets the stone down. */
+    PLACE_BY_HAND,
+    /** He wheels in a little catapult and launches the stone onto its point. */
+    CATAPULT,
+    /** He glides in on a cloud and drops the stone onto its point from above. */
+    CLOUD_DROP,
+    /** He runs in, leaps over the point and slams the stone down onto it. */
+    DUNK;
+
+    /** Whether the scene plays a stone on {@link Stage#targetX()}, {@link Stage#targetY()}. */
+    boolean placesStone() {
+      return this == PLAY_STONE
+          || this == PLACE_BY_HAND
+          || this == CATAPULT
+          || this == CLOUD_DROP
+          || this == DUNK;
+    }
   }
 
-  /** In {@link Kind#PLAY_STONE}, when the stone lands on its point. */
+  /** In every scene that plays a stone, when the stone lands on its point. */
   static final long LAND = 1350;
 
   private static final long OUT = 300;
@@ -81,7 +98,47 @@ final class ClawdScene {
       double knock,
       double knockX,
       double knockY,
-      double card) {
+      double card,
+      Rig rig) {
+
+    Frame(
+        boolean clawd,
+        double x,
+        double floor,
+        double cell,
+        Pose pose,
+        Prop prop,
+        double slash,
+        double afterglow,
+        double stoneX,
+        double stoneY,
+        double stoneRadius,
+        double stoneAlpha,
+        double ripple,
+        double knock,
+        double knockX,
+        double knockY,
+        double card) {
+      this(
+          clawd,
+          x,
+          floor,
+          cell,
+          pose,
+          prop,
+          slash,
+          afterglow,
+          stoneX,
+          stoneY,
+          stoneRadius,
+          stoneAlpha,
+          ripple,
+          knock,
+          knockX,
+          knockY,
+          card,
+          Rig.NONE);
+    }
 
     /** Clawd's grid width and height. */
     double width() {
@@ -90,6 +147,54 @@ final class ClawdScene {
 
     double height() {
       return ClawdSprite.ROWS * cell;
+    }
+  }
+
+  /**
+   * What some scenes add around Clawd, in board pixels; NaN where a scene has none of it.
+   *
+   * @param reachX the left of his arm reaching down to the board, two cells wide
+   * @param reachTop where that arm leaves his body
+   * @param reachBottom where his hand is
+   * @param catapultX the left of the catapult's frame
+   * @param catapultFloor where its wheels rest
+   * @param catapultAngle the angle of its throwing arm, in degrees, as it throws to the right
+   * @param catapultLeft whether it throws to the left (its art mirrored)
+   * @param cloudX the left of the cloud he rides
+   * @param cloudY the top of that cloud
+   */
+  record Rig(
+      double reachX,
+      double reachTop,
+      double reachBottom,
+      double catapultX,
+      double catapultFloor,
+      double catapultAngle,
+      boolean catapultLeft,
+      double cloudX,
+      double cloudY) {
+    static final Rig NONE =
+        new Rig(
+            Double.NaN,
+            Double.NaN,
+            Double.NaN,
+            Double.NaN,
+            Double.NaN,
+            Double.NaN,
+            false,
+            Double.NaN,
+            Double.NaN);
+
+    boolean reaching() {
+      return !Double.isNaN(reachX);
+    }
+
+    boolean catapult() {
+      return !Double.isNaN(catapultX);
+    }
+
+    boolean cloud() {
+      return !Double.isNaN(cloudX);
     }
   }
 
@@ -104,7 +209,12 @@ final class ClawdScene {
       case KNOCK:
         return 2900 + extra;
       case PLAY_STONE:
+      case PLACE_BY_HAND:
+      case CLOUD_DROP:
+      case DUNK:
         return 3000 + extra;
+      case CATAPULT:
+        return 3300 + extra;
       case PEEK_UP:
       case PEEK_SIDE:
       default:
@@ -120,6 +230,10 @@ final class ClawdScene {
       case KNOCK:
         return 700;
       case PLAY_STONE:
+      case PLACE_BY_HAND:
+      case CATAPULT:
+      case CLOUD_DROP:
+      case DUNK:
         return 300;
       default:
         return 420;
@@ -144,6 +258,14 @@ final class ClawdScene {
         return knock(stage, t, total, card);
       case PLAY_STONE:
         return playStone(stage, t, total, card);
+      case PLACE_BY_HAND:
+        return ClawdStoneScenes.byHand(stage, t, total, card);
+      case CATAPULT:
+        return ClawdStoneScenes.catapult(stage, t, total, card);
+      case CLOUD_DROP:
+        return ClawdStoneScenes.cloud(stage, t, total, card);
+      case DUNK:
+        return ClawdStoneScenes.dunk(stage, t, total, card);
       case PEEK_SIDE:
         return peekSide(stage, t, total, card);
       case PEEK_UP:
@@ -334,7 +456,10 @@ final class ClawdScene {
         fromLeft ? s.targetX() - gap - cw : s.targetX() + gap; // beside the point, facing it
     standX = Math.max(-cw * 0.3, Math.min(s.width() - cw * 0.7, standX));
     double startX = fromLeft ? -cw - 2 * c : s.width() + 2 * c;
-    double floor = Math.min(s.height() + c, s.targetY() + s.square() * 0.45);
+    // On the point's row, or lower where the point is near the top, so he and the stone he
+    // holds up stay in view.
+    double floor =
+        Math.min(s.height() + c, Math.max(s.targetY() + s.square() * 0.45, ch + 7.5 * c));
     Prop held = s.blackStone() ? Prop.BLACK_STONE : Prop.WHITE_STONE;
     Eyes facing = fromLeft ? Eyes.RIGHT : Eyes.LEFT;
     long exit = total - 600;

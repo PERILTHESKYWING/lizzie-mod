@@ -17,6 +17,7 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Random;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javax.swing.JComponent;
@@ -35,7 +36,8 @@ final class GrillPopup extends JComponent {
    * What the pop-up says and shows.
    *
    * @param scene Clawd's scene, or null for the card alone
-   * @param target the board point a stone goes to in {@link ClawdScene.Kind#PLAY_STONE}
+   * @param target the board point a stone goes to in {@link ClawdScene.Kind#PLAY_STONE}, which
+   *     plays as one of the ways Clawd places a stone that fits the point
    * @param blackStone the colour of that stone
    */
   record Content(
@@ -136,7 +138,15 @@ final class GrillPopup extends JComponent {
   private final Supplier<Rectangle> boardArea;
   private final Supplier<Grid> grid;
   private final Timer timer;
+  private Random random;
   private Content content;
+
+  /** The scene that plays: for a stone, one of the ways Clawd plays it. */
+  private ClawdScene.Kind playing;
+
+  /** The way Clawd played the last stone, so the next one is played another way. */
+  private ClawdScene.Kind lastStone;
+
   private Card card;
   private ClawdScene.Stage stage;
   private long hold;
@@ -156,6 +166,7 @@ final class GrillPopup extends JComponent {
     this.clock = clock;
     this.boardArea = boardArea;
     this.grid = grid;
+    this.random = new Random();
     timer = new Timer(0, event -> tick());
     timer.setRepeats(false);
     setOpaque(false);
@@ -200,9 +211,19 @@ final class GrillPopup extends JComponent {
     stage = null;
     painted = null;
     dirty = null;
+    playing = next.scene();
     if (next.clawd()) {
       stage = stage(next, area, grid.get(), rows, onTop);
-      Rectangle2D body = ClawdScene.body(ClawdScene.resting(next.scene(), stage, hold));
+      if (playing == ClawdScene.Kind.PLAY_STONE) {
+        playing = ClawdStoneScenes.pick(stage, random, lastStone);
+        lastStone = playing;
+      }
+      ClawdScene.Frame resting = ClawdScene.resting(playing, stage, hold);
+      Rectangle2D body = ClawdScene.body(resting);
+      Rectangle2D rig = ClawdStoneScenes.rigBounds(resting);
+      if (rig != null) {
+        body = body.createUnion(rig);
+      }
       card =
           card.avoiding(
               new Rectangle2D.Double(
@@ -250,9 +271,20 @@ final class GrillPopup extends JComponent {
         area.width, area.height, targetX, targetY, lines.square(), onTop, content.blackStone());
   }
 
+  /** The random source that picks how Clawd plays a stone; tests pass a seeded one. */
+  void random(Random value) {
+    random = value;
+  }
+
+  /** The scene that plays now, or null: for a stone, the way Clawd plays it. */
+  ClawdScene.Kind playing() {
+    return content == null ? null : playing;
+  }
+
   void dismiss() {
     timer.stop();
     content = null;
+    playing = null;
     card = null;
     stage = null;
     painted = null;
@@ -277,7 +309,7 @@ final class GrillPopup extends JComponent {
     if (content == null || stage == null) {
       return null;
     }
-    return ClawdScene.frame(content.scene(), stage, clock.getAsLong() - shownAt, hold);
+    return ClawdScene.frame(playing, stage, clock.getAsLong() - shownAt, hold);
   }
 
   ClawdScene.Stage stage() {
@@ -285,9 +317,7 @@ final class GrillPopup extends JComponent {
   }
 
   private long total() {
-    return content.clawd()
-        ? ClawdScene.duration(content.scene(), hold)
-        : Timeline.total(content.line());
+    return content.clawd() ? ClawdScene.duration(playing, hold) : Timeline.total(content.line());
   }
 
   Content content() {
@@ -326,6 +356,10 @@ final class GrillPopup extends JComponent {
   /** What a scene's frame paints, in this component's coordinates. */
   private Rectangle dirty(ClawdScene.Frame f) {
     Rectangle2D area = ClawdScene.reach(f);
+    Rectangle2D rig = ClawdStoneScenes.rigBounds(f);
+    if (rig != null) {
+      area = area.createUnion(rig);
+    }
     double c = f.cell();
     if (f.slash() >= 0) {
       area = area.createUnion(new Rectangle2D.Double(0, 0, stage.width(), stage.height()));
@@ -384,7 +418,7 @@ final class GrillPopup extends JComponent {
         paintScene(g, frame);
         double alpha = frame.card();
         if (alpha > 0) {
-          long since = elapsed - ClawdScene.cardAt(content.scene());
+          long since = elapsed - ClawdScene.cardAt(playing);
           g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
           g.translate(-getX(), -getY() + Math.round(Timeline.drop(since, card.drop())));
           paintCard(g);
@@ -414,6 +448,7 @@ final class GrillPopup extends JComponent {
     if (f.ripple() >= 0) {
       paintRings(g, f.stoneX(), f.stoneY(), f.stoneRadius(), f.ripple(), 2.6);
     }
+    ClawdRigs.paintBehind(g, f);
     if (f.clawd()) {
       Graphics2D clawd = (Graphics2D) g.create();
       try {
@@ -426,6 +461,7 @@ final class GrillPopup extends JComponent {
         clawd.dispose();
       }
     }
+    ClawdRigs.paintFront(g, f);
     // The loose stone flies in front of him.
     if (f.stoneAlpha() > 0) {
       Graphics2D stone = (Graphics2D) g.create();

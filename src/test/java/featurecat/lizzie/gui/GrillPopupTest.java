@@ -174,6 +174,37 @@ class GrillPopupTest {
   }
 
   @Test
+  void aStoneIsPlayedADifferentWayEachTime() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          Rectangle board = new Rectangle(0, 0, 760, 760);
+          GrillPopup popup =
+              new GrillPopup(() -> now[0], () -> board, () -> new GrillPopup.Grid(38, 38, 38));
+          popup.random(new java.util.Random(3));
+          java.util.Set<ClawdScene.Kind> seen = java.util.EnumSet.noneOf(ClawdScene.Kind.class);
+          ClawdScene.Kind last = null;
+          for (int i = 0; i < 40; i++) {
+            popup.show(content("Mine!", ClawdScene.Kind.PLAY_STONE), List.of(), 19);
+            assertEquals(ClawdScene.Kind.PLAY_STONE, popup.content().scene(), "what was asked");
+            ClawdScene.Kind playing = popup.playing();
+            assertTrue(playing.placesStone(), playing + " plays the stone");
+            assertTrue(playing != last, "not the same way twice in a row");
+            assertEquals(playing, ClawdScene.Kind.valueOf(playing.name()));
+            ClawdScene.Frame landed = ClawdScene.frame(playing, popup.stage(), ClawdScene.LAND, 0);
+            assertEquals(popup.stage().targetX(), landed.stoneX(), 1e-6);
+            assertEquals(popup.stage().targetY(), landed.stoneY(), 1e-6);
+            seen.add(playing);
+            last = playing;
+          }
+          assertTrue(seen.size() >= 4, "several ways: " + seen);
+          popup.show(content("Nice", ClawdScene.Kind.SLASH), List.of(), 19);
+          assertEquals(ClawdScene.Kind.SLASH, popup.playing(), "other scenes play as asked");
+          popup.dismiss();
+          assertNull(popup.playing());
+        });
+  }
+
+  @Test
   void theStoneGoesToItsPointOnTheGrid() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {
