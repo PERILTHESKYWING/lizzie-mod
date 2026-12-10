@@ -99,8 +99,10 @@ class InfoPanelTextTest {
   @Test
   void theSideToMoveSitsUnderTheMoveNumberAboveTheAccuracyRow() {
     Graphics2D g = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB).createGraphics();
-    // Liberation Sans has Arial's metrics, the font of Windows CI and most Windows users.
-    for (String family : new String[] {Font.SANS_SERIF, "Liberation Sans", Font.DIALOG}) {
+    // Liberation Sans has Arial's metrics; IPAGothic is a CJK font with tall ones, like the
+    // fonts Windows uses for SansSerif and Chinese UIs. Missing families fall back to Dialog.
+    String[] families = {Font.SANS_SERIF, Font.DIALOG, "Liberation Sans", "IPAGothic"};
+    for (String family : families) {
       for (int height : new int[] {50, 64, 80, 100, 130, 180, 240}) {
         String size = family + " " + height;
         // The full panel's sizes (LizzieFrame.drawCaptured) in a panel at least twice as wide.
@@ -115,21 +117,28 @@ class InfoPanelTextTest {
         InfoPanelText.MiddleLines lines =
             InfoPanelText.MiddleLines.centredOn(0, stonesBand, number, turn);
 
+        if (height >= 80) {
+          assertEquals("黑走", lines.fitting("黑走"), size + ": both lines fit between the stones");
+        }
+        if (!lines.turnFits()) {
+          assertEquals(null, lines.fitting("黑走"), size + ": else only the dot is drawn");
+          continue;
+        }
         int numberTop = lines.captionBaseline() - (number.getAscent() - number.getDescent());
         int turnHalf = (turn.getAscent() - turn.getDescent()) / 2;
         int turnTop = lines.turnCenterY() - turnHalf;
         int turnBottom = lines.turnCenterY() + turnHalf + turn.getDescent();
         int accuracyTop = height * 19 / 32 - (accuracy.getAscent() - accuracy.getDescent()) / 2;
-        assertEquals("黑走", lines.fitting("黑走"), size + ": both lines fit between the stones");
         assertTrue(numberTop >= 0, size + ": the number stays in the panel");
         assertTrue(turnTop > lines.captionBaseline(), size + ": the side to move is under it");
+        assertTrue(turnBottom <= stonesBand + 1, size + ": it ends with the stones");
         assertTrue(
             turnBottom < accuracyTop,
             size + ": clear of the accuracy row, " + turnBottom + " < " + accuracyTop);
-        if (height >= 64) {
-          int middle = (numberTop + turnTop + 2 * turnHalf) / 2;
-          assertEquals(stonesBand / 2, middle, 2, size + ": the pair is centred on the stones");
-        }
+        int middle = (numberTop + turnTop + 2 * turnHalf) / 2;
+        boolean centred = Math.abs(middle - stonesBand / 2) <= 2;
+        boolean liftedForDescenders = turnBottom >= stonesBand - 1;
+        assertTrue(centred || liftedForDescenders, size + ": centred on the stones, " + middle);
       }
     }
     FontMetrics eleven = g.getFontMetrics(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
