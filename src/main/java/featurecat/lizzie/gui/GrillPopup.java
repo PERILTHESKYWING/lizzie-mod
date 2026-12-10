@@ -1,8 +1,5 @@
 package featurecat.lizzie.gui;
 
-import featurecat.lizzie.gui.ClawdMotion.Act;
-import featurecat.lizzie.gui.ClawdMotion.Mood;
-import featurecat.lizzie.gui.ClawdSprite.Pose;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -14,6 +11,9 @@ import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
@@ -23,22 +23,42 @@ import javax.swing.JComponent;
 import javax.swing.Timer;
 
 /**
- * The pop-up Grill Me shows on the board after an answer: a white cloud with one of Clawd's lines,
- * the rating's icon, and Clawd riding it, acting out the result. It rises in, rests long enough to
- * read and fades out; it never takes a click, so the board under it keeps working. It sits on the
- * half of the board away from the marks, so it never hides the answer.
+ * The pop-up Grill Me shows on the board after an answer: a white cloud with one of Clawd's lines
+ * and the rating's icon. With Clawd on, he steps out of the panel into the board and acts the
+ * result out in a short scene ({@link ClawdScene}): a sword slash, a stone of his own, a knock on
+ * the screen or a peek in from the edge. It rises in, rests long enough to read and fades out; it
+ * never takes a click, so the board under it keeps working. The card sits on the half of the board
+ * away from the marks, so it never hides the answer.
  */
 final class GrillPopup extends JComponent {
-  /** What the pop-up says and shows. */
+  /**
+   * What the pop-up says and shows.
+   *
+   * @param scene Clawd's scene, or null for the card alone
+   * @param target the board point a stone goes to in {@link ClawdScene.Kind#PLAY_STONE}
+   * @param blackStone the colour of that stone
+   */
   record Content(
       String line,
       GrillQuips.Tone tone,
       Color color,
       featurecat.lizzie.training.GrillVerdict verdict,
       boolean gameMove,
-      Act act,
-      Mood mood,
-      boolean clawd) {}
+      ClawdScene.Kind scene,
+      int[] target,
+      boolean blackStone) {
+
+    /** Whether Clawd acts on the board. */
+    boolean clawd() {
+      return scene != null;
+    }
+  }
+
+  /**
+   * The board's grid in the pop-up's parent: where its first lines cross and how far apart they
+   * are.
+   */
+  record Grid(double left, double top, double square) {}
 
   /** When the pop-up moves: in, rest and out, in milliseconds from its start. */
   static final class Timeline {
@@ -114,17 +134,28 @@ final class GrillPopup extends JComponent {
 
   private final LongSupplier clock;
   private final Supplier<Rectangle> boardArea;
+  private final Supplier<Grid> grid;
   private final Timer timer;
   private Content content;
   private Card card;
+  private ClawdScene.Stage stage;
+  private long hold;
   private long shownAt = -1;
+  private ClawdScene.Frame painted;
+  private Rectangle dirty;
+
+  GrillPopup(LongSupplier clock, Supplier<Rectangle> boardArea) {
+    this(clock, boardArea, () -> null);
+  }
 
   /**
    * @param boardArea the board's bounds in this component's parent, or null when unknown
+   * @param grid the board's grid in the same coordinates, or null when unknown
    */
-  GrillPopup(LongSupplier clock, Supplier<Rectangle> boardArea) {
+  GrillPopup(LongSupplier clock, Supplier<Rectangle> boardArea, Supplier<Grid> grid) {
     this.clock = clock;
     this.boardArea = boardArea;
+    this.grid = grid;
     timer = new Timer(0, event -> tick());
     timer.setRepeats(false);
     setOpaque(false);
@@ -133,8 +164,9 @@ final class GrillPopup extends JComponent {
   }
 
   /**
-   * Shows {@code next}; {@code marks} are the board points the card must not hide. The component
-   * takes only the card's bounds, so its frames repaint just that part of the window.
+   * Shows {@code next}; {@code marks} are the board points the card must not hide. The card alone
+   * takes only its own bounds; a scene takes the board, and its frames repaint only the parts of it
+   * that change.
    */
   void show(Content next, List<int[]> marks, int rows) {
     Rectangle area = boardArea.get();
@@ -143,24 +175,66 @@ final class GrillPopup extends JComponent {
       return;
     }
     content = next;
+    boolean onTop = next.scene() == ClawdScene.Kind.KNOCK || placeOnTop(marks, rows);
+    hold = Timeline.rest(next.line()) - Timeline.MIN_REST;
     Graphics2D scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
     try {
       GrillMeStyle.smooth(scratch);
-      card = Card.of(scratch, next, area, placeOnTop(marks, rows));
+      card = Card.of(scratch, next, area, onTop);
     } finally {
       scratch.dispose();
     }
+    stage = null;
+    painted = null;
+    dirty = null;
+    if (next.clawd()) {
+      stage = stage(next, area, grid.get(), rows, onTop);
+      Rectangle2D body = ClawdScene.body(ClawdScene.resting(next.scene(), stage, hold));
+      card =
+          card.avoiding(
+              new Rectangle2D.Double(
+                  area.x + body.getX(), area.y + body.getY(), body.getWidth(), body.getHeight()),
+              area);
+      setBounds(area);
+    } else {
+      setBounds(card.bounds());
+    }
     shownAt = clock.getAsLong();
-    setBounds(card.bounds());
     setVisible(true);
     repaint();
     schedule();
+  }
+
+  /** Where a scene plays: the board, and the point a stone goes to in board pixels. */
+  static ClawdScene.Stage stage(
+      Content content, Rectangle area, Grid grid, int rows, boolean onTop) {
+    Grid lines = grid;
+    if (lines == null || lines.square() <= 0) {
+      double square = Math.min(area.width, area.height) / (double) (Math.max(2, rows) + 1);
+      lines =
+          new Grid(
+              area.x + (area.width - square * (rows - 1)) / 2.0,
+              area.y + (area.height - square * (rows - 1)) / 2.0,
+              square);
+    }
+    int[] target = content.target();
+    double targetX = area.width / 2.0;
+    double targetY = area.height / 2.0;
+    if (target != null && target.length >= 2) {
+      targetX = lines.left() + target[0] * lines.square() - area.x;
+      targetY = lines.top() + target[1] * lines.square() - area.y;
+    }
+    return new ClawdScene.Stage(
+        area.width, area.height, targetX, targetY, lines.square(), onTop, content.blackStone());
   }
 
   void dismiss() {
     timer.stop();
     content = null;
     card = null;
+    stage = null;
+    painted = null;
+    dirty = null;
     shownAt = -1;
     if (isVisible()) {
       setVisible(false);
@@ -169,6 +243,29 @@ final class GrillPopup extends JComponent {
 
   boolean showing() {
     return content != null;
+  }
+
+  /** Whether Clawd is out on the board in a scene, so he is not in the panel at the same time. */
+  boolean clawdOnBoard() {
+    return content != null && content.clawd();
+  }
+
+  /** The scene's frame now, or null without a scene. */
+  ClawdScene.Frame frame() {
+    if (content == null || stage == null) {
+      return null;
+    }
+    return ClawdScene.frame(content.scene(), stage, clock.getAsLong() - shownAt, hold);
+  }
+
+  ClawdScene.Stage stage() {
+    return stage;
+  }
+
+  private long total() {
+    return content.clawd()
+        ? ClawdScene.duration(content.scene(), hold)
+        : Timeline.total(content.line());
   }
 
   Content content() {
@@ -186,12 +283,49 @@ final class GrillPopup extends JComponent {
       return;
     }
     long elapsed = clock.getAsLong() - shownAt;
-    if (elapsed >= Timeline.total(content.line())) {
+    if (elapsed >= total()) {
       dismiss();
       return;
     }
-    repaint();
+    if (content.clawd()) {
+      ClawdScene.Frame frame = frame();
+      if (!frame.equals(painted)) {
+        Rectangle next = dirty(frame);
+        Rectangle union = dirty == null ? next : next.union(dirty);
+        dirty = next;
+        repaint(union);
+      }
+    } else {
+      repaint();
+    }
     schedule();
+  }
+
+  /** What a scene's frame paints, in this component's coordinates. */
+  private Rectangle dirty(ClawdScene.Frame f) {
+    Rectangle2D area = ClawdScene.reach(f);
+    double c = f.cell();
+    if (f.slash() >= 0) {
+      area = area.createUnion(new Rectangle2D.Double(0, 0, stage.width(), stage.height()));
+    }
+    if (f.stoneAlpha() > 0 || f.ripple() >= 0) {
+      double r = Math.max(f.stoneRadius(), stage.square()) * 3;
+      area = area.createUnion(new Rectangle2D.Double(f.stoneX() - r, f.stoneY() - r, 2 * r, 2 * r));
+    }
+    if (f.knock() >= 0) {
+      double r = c * 6;
+      area = area.createUnion(new Rectangle2D.Double(f.knockX() - r, f.knockY() - r, 2 * r, 2 * r));
+    }
+    if (f.card() > 0 && card != null) {
+      Rectangle bounds = card.bounds();
+      area =
+          area.createUnion(
+              new Rectangle2D.Double(
+                  bounds.x - getX(), bounds.y - getY(), bounds.width, bounds.height));
+    }
+    Rectangle out = area.getBounds();
+    out.grow(2, 2);
+    return out;
   }
 
   private void schedule() {
@@ -201,35 +335,13 @@ final class GrillPopup extends JComponent {
     }
     long elapsed = clock.getAsLong() - shownAt;
     long delay;
-    if (Timeline.moving(content.line(), elapsed)) {
+    if (content.clawd() || Timeline.moving(content.line(), elapsed)) {
       delay = 16;
     } else {
-      long outStart = Timeline.IN + Timeline.rest(content.line());
-      delay = outStart - elapsed;
-      if (content.clawd()) {
-        delay = Math.min(delay, clawdNext(elapsed));
-      }
+      delay = Timeline.IN + Timeline.rest(content.line()) - elapsed;
     }
     timer.setInitialDelay((int) Math.max(1, Math.min(60_000, delay)));
     timer.restart();
-  }
-
-  private long clawdNext(long elapsed) {
-    Act act = content.act();
-    if (act != null && elapsed < ClawdMotion.duration(act)) {
-      return Math.max(16, ClawdMotion.next(act, elapsed));
-    }
-    long since = act == null ? elapsed : elapsed - ClawdMotion.duration(act);
-    return Math.max(16, ClawdMotion.next(content.mood(), since));
-  }
-
-  private Pose pose(long elapsed) {
-    Act act = content.act();
-    if (act != null && elapsed < ClawdMotion.duration(act)) {
-      return ClawdMotion.pose(act, elapsed, content.color());
-    }
-    long since = act == null ? elapsed : elapsed - ClawdMotion.duration(act);
-    return ClawdMotion.pose(content.mood(), since);
   }
 
   @Override
@@ -238,19 +350,190 @@ final class GrillPopup extends JComponent {
       return;
     }
     long elapsed = clock.getAsLong() - shownAt;
-    double alpha = Timeline.alpha(content.line(), elapsed);
-    if (alpha <= 0) {
-      return;
-    }
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       GrillMeStyle.smooth(g);
+      if (content.clawd()) {
+        ClawdScene.Frame frame = frame();
+        painted = frame;
+        if (dirty == null) {
+          dirty = dirty(frame);
+        }
+        paintScene(g, frame);
+        double alpha = frame.card();
+        if (alpha > 0) {
+          long since = elapsed - ClawdScene.cardAt(content.scene());
+          g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
+          g.translate(-getX(), -getY() + Math.round(Timeline.drop(since, card.drop())));
+          paintCard(g);
+        }
+        return;
+      }
+      double alpha = Timeline.alpha(content.line(), elapsed);
+      if (alpha <= 0) {
+        return;
+      }
       g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
       g.translate(-getX(), -getY());
       g.translate(0, Math.round(Timeline.drop(elapsed, card.drop())));
-      paintCard(g, elapsed);
+      paintCard(g);
     } finally {
       g.dispose();
+    }
+  }
+
+  /** One frame of Clawd's scene, in board pixels: effects behind him, then Clawd and his prop. */
+  private void paintScene(Graphics2D g, ClawdScene.Frame f) {
+    if (f.slash() >= 0) {
+      paintSlash(g, f.slash(), f.slash() < 1 ? 1 : f.afterglow());
+    }
+    if (f.ripple() >= 0) {
+      paintRings(g, f.stoneX(), f.stoneY(), f.stoneRadius(), f.ripple(), 2.6);
+    }
+    if (f.stoneAlpha() > 0) {
+      Graphics2D stone = (Graphics2D) g.create();
+      try {
+        stone.setComposite(
+            AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) f.stoneAlpha()));
+        GrillMeStyle.paintStone(
+            stone,
+            (int) Math.round(f.stoneX()),
+            (int) Math.round(f.stoneY()),
+            (int) Math.round(f.stoneRadius()),
+            stage.blackStone());
+      } finally {
+        stone.dispose();
+      }
+    }
+    if (f.clawd()) {
+      Graphics2D clawd = (Graphics2D) g.create();
+      try {
+        clawd.translate(f.x(), f.floor());
+        double scale = f.cell() / ClawdSprite.UNIT;
+        clawd.scale(scale, scale);
+        ClawdSprite.paint(clawd, 0, 0, ClawdSprite.UNIT, f.pose());
+        ClawdProps.paint(clawd, 0, 0, ClawdSprite.UNIT, f.pose(), f.prop());
+      } finally {
+        clawd.dispose();
+      }
+    }
+    if (f.knock() >= 0) {
+      paintKnock(g, f.knockX(), f.knockY(), f.cell(), f.knock());
+    }
+  }
+
+  /**
+   * The sword's cut: a white crescent across the board with a thin blue edge, drawn as far as
+   * {@code progress} and faded by {@code alpha}.
+   */
+  private void paintSlash(Graphics2D g, double progress, double alpha) {
+    if (alpha <= 0 || progress <= 0) {
+      return;
+    }
+    int steps = 40;
+    int shown = Math.max(2, (int) Math.ceil(steps * Math.min(1, progress)));
+    Point2D[] outer = new Point2D[shown + 1];
+    Point2D[] inner = new Point2D[shown + 1];
+    for (int i = 0; i <= shown; i++) {
+      double u = Math.min(progress, i / (double) steps);
+      Point2D p = ClawdScene.slashPoint(stage, u);
+      Point2D q = ClawdScene.slashPoint(stage, Math.min(1, u + 0.01));
+      Point2D r = ClawdScene.slashPoint(stage, Math.max(0, u - 0.01));
+      double dx = q.getX() - r.getX();
+      double dy = q.getY() - r.getY();
+      double length = Math.max(1e-6, Math.hypot(dx, dy));
+      // The normal on the outside of the sweep, away from its centre.
+      double nx = dy / length;
+      double ny = -dx / length;
+      Point2D centre = ClawdScene.slashCentre(stage);
+      if (nx * (p.getX() - centre.getX()) + ny * (p.getY() - centre.getY()) < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      double thick = ClawdScene.slashThickness(stage, u);
+      outer[i] = new Point2D.Double(p.getX() + nx * thick, p.getY() + ny * thick);
+      inner[i] = new Point2D.Double(p.getX() - nx * thick * 0.15, p.getY() - ny * thick * 0.15);
+    }
+    Path2D crescent = new Path2D.Double();
+    crescent.moveTo(outer[0].getX(), outer[0].getY());
+    for (int i = 1; i <= shown; i++) {
+      crescent.lineTo(outer[i].getX(), outer[i].getY());
+    }
+    for (int i = shown; i >= 0; i--) {
+      crescent.lineTo(inner[i].getX(), inner[i].getY());
+    }
+    crescent.closePath();
+    Path2D edge = new Path2D.Double();
+    edge.moveTo(outer[0].getX(), outer[0].getY());
+    for (int i = 1; i <= shown; i++) {
+      edge.lineTo(outer[i].getX(), outer[i].getY());
+    }
+    Graphics2D s = (Graphics2D) g.create();
+    try {
+      s.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
+      s.setColor(new Color(255, 255, 255, 240));
+      s.fill(crescent);
+      s.setColor(SLASH_EDGE);
+      s.setStroke(
+          new BasicStroke(
+              (float) Math.max(2, stage.width() / 260.0),
+              BasicStroke.CAP_ROUND,
+              BasicStroke.JOIN_ROUND));
+      s.draw(edge);
+    } finally {
+      s.dispose();
+    }
+  }
+
+  private static final Color SLASH_EDGE = new Color(0x7f, 0xb8, 0xf0);
+
+  /** Rings spreading out from a point: {@code spread} from 0 to 1, out to {@code reach} radii. */
+  private static void paintRings(
+      Graphics2D g, double cx, double cy, double radius, double spread, double reach) {
+    Graphics2D r = (Graphics2D) g.create();
+    try {
+      for (int ring = 0; ring < 2; ring++) {
+        double u = spread - ring * 0.25;
+        if (u <= 0 || u >= 1) {
+          continue;
+        }
+        double size = radius * (1.05 + (reach - 1.05) * GrillMeStyle.easeOut(u));
+        float width = (float) Math.max(1.5, radius * 0.22 * (1 - u));
+        r.setColor(new Color(255, 255, 255, (int) Math.round(230 * (1 - u))));
+        r.setStroke(new BasicStroke(width));
+        r.draw(new Ellipse2D.Double(cx - size, cy - size, size * 2, size * 2));
+      }
+    } finally {
+      r.dispose();
+    }
+  }
+
+  /** A knock on the screen: rings where the claw hits and short lines bursting out of it. */
+  private static void paintKnock(Graphics2D g, double cx, double cy, double cell, double spread) {
+    paintRings(g, cx, cy, cell * 1.4, spread, 3.6);
+    if (spread >= 0.5) {
+      return;
+    }
+    Graphics2D lines = (Graphics2D) g.create();
+    try {
+      double u = spread / 0.5;
+      lines.setColor(new Color(255, 255, 255, (int) Math.round(240 * (1 - u))));
+      lines.setStroke(
+          new BasicStroke(
+              (float) Math.max(2, cell * 0.4), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+      for (double angle : new double[] {-150, -110, -70, -30, 10}) {
+        double a = Math.toRadians(angle);
+        double from = cell * (2.2 + 1.6 * u);
+        double to = from + cell * 1.6;
+        lines.draw(
+            new java.awt.geom.Line2D.Double(
+                cx + Math.cos(a) * from,
+                cy + Math.sin(a) * from,
+                cx + Math.cos(a) * to,
+                cy + Math.sin(a) * to));
+      }
+    } finally {
+      lines.dispose();
     }
   }
 
@@ -273,17 +556,14 @@ final class GrillPopup extends JComponent {
       int padding,
       int icon,
       int lineHeight,
-      int clawdScale,
       int drop,
-      List<GrillMeStyle.Line> lines,
-      boolean clawd) {
+      List<GrillMeStyle.Line> lines) {
 
     static Card of(Graphics2D g, Content content, Rectangle board, boolean onTop) {
       double scale = Math.max(0.75, Math.min(1.5, Math.min(board.width, board.height) / 760.0));
       int textSize = (int) Math.round(24 * scale);
       int padding = (int) Math.round(18 * scale);
       int icon = (int) Math.round(19 * scale);
-      int clawdScale = Math.max(2, (int) Math.round(2 * scale));
       int textRoom = (int) (board.width * 0.78) - padding * 3 - icon * 2;
       List<GrillMeStyle.Line> lines =
           GrillMeStyle.wrap(
@@ -301,15 +581,11 @@ final class GrillPopup extends JComponent {
       int lineHeight = (int) Math.round(textSize * 1.32);
       int width = padding * 3 + icon * 2 + textWidth;
       int height = Math.max(icon * 2 + padding * 2, lines.size() * lineHeight + 30);
-      int clawdHeight =
-          content.clawd()
-              ? (ClawdSprite.ROWS * ClawdSprite.UNIT + ClawdMotion.HEADROOM) * clawdScale
-              : 0;
       int puff = (int) Math.round(height * 0.42);
       int x = board.x + (board.width - width) / 2;
       int y =
           onTop
-              ? board.y + (int) (board.height * 0.1) + Math.max(clawdHeight, puff)
+              ? board.y + (int) (board.height * 0.1) + puff
               : board.y + (int) (board.height * 0.9) - height;
       int edge = Math.max(3, (int) Math.round(4 * scale));
       return new Card(
@@ -323,26 +599,61 @@ final class GrillPopup extends JComponent {
           padding,
           icon,
           lineHeight,
-          clawdScale,
           (int) Math.round(14 * scale),
-          lines,
-          content.clawd());
+          lines);
     }
 
-    /** Everything the card paints: puffs, Clawd above it, the band and shadow below. */
+    /** Everything the card paints: puffs above it, the band and shadow below. */
     Rectangle bounds() {
-      int clawdHeight =
-          clawd ? (ClawdSprite.ROWS * ClawdSprite.UNIT + ClawdMotion.HEADROOM) * clawdScale : 0;
-      int above = Math.max(clawdHeight, puff) + 4;
+      int above = puff + 4;
       int below = edge + 3 + drop + 6;
       return new Rectangle(x - 6, y - above, width + 12, height + above + below);
     }
+
+    /**
+     * The card moved off {@code clawd}: sideways to whichever side has room on the board, else up
+     * above him; where there is no room at all, it stays.
+     */
+    Card avoiding(Rectangle2D clawd, Rectangle board) {
+      Rectangle bounds = bounds();
+      if (clawd == null || !clawd.intersects(bounds)) {
+        return this;
+      }
+      int gap = 8;
+      int left = (int) Math.floor(clawd.getMinX()) - gap - bounds.width;
+      int right = (int) Math.ceil(clawd.getMaxX()) + gap;
+      int up = (int) Math.floor(clawd.getMinY()) - gap - bounds.height;
+      int shiftX = 0;
+      int shiftY = 0;
+      if (left >= board.x) {
+        shiftX = left - bounds.x;
+      } else if (right + bounds.width <= board.x + board.width) {
+        shiftX = right - bounds.x;
+      } else if (up >= board.y) {
+        shiftY = up - bounds.y;
+      } else {
+        return this;
+      }
+      return new Card(
+          x + shiftX,
+          y + shiftY,
+          width,
+          height,
+          puff,
+          edge,
+          textSize,
+          padding,
+          icon,
+          lineHeight,
+          drop,
+          lines);
+    }
   }
 
-  private void paintCard(Graphics2D g, long elapsed) {
+  private void paintCard(Graphics2D g) {
     int x = card.x();
     int y = card.y();
-    Shape cloud = cloud(x, y, card.width(), card.height(), card.puff(), card.clawd());
+    Shape cloud = cloud(x, y, card.width(), card.height(), card.puff());
     // A white cloud resting on a band of the rating's colour, with a soft shadow on the board.
     g.setColor(new Color(16, 44, 86, 54));
     g.fill(AffineTransform.getTranslateInstance(0, card.edge() + 3).createTransformedShape(cloud));
@@ -362,31 +673,13 @@ final class GrillPopup extends JComponent {
         textX,
         textTop + (int) Math.round(card.lineHeight() * 0.76),
         card.lineHeight());
-    if (card.clawd()) {
-      Graphics2D clawd = (Graphics2D) g.create();
-      try {
-        int s = card.clawdScale();
-        // Stand where the body's top is flat, past the rounded corner.
-        clawd.translate(x + Math.max(card.padding(), card.height() * 0.3), y);
-        clawd.scale(s, s);
-        ClawdSprite.paint(clawd, 0, 0, ClawdSprite.UNIT, pose(elapsed));
-      } finally {
-        clawd.dispose();
-      }
-    }
   }
 
-  /**
-   * The card's outline: a rounded body with puffs of cloud along its top. With Clawd on board the
-   * left of the top stays flat, so he stands level.
-   */
-  static Shape cloud(int x, int y, int width, int height, int puff, boolean flatLeft) {
+  /** The card's outline: a rounded body with puffs of cloud along its top. */
+  static Shape cloud(int x, int y, int width, int height, int puff) {
     Area area =
         new Area(new RoundRectangle2D.Float(x, y, width, height, height * 0.8f, height * 0.8f));
-    double[][] puffs =
-        flatLeft
-            ? new double[][] {{0.56, 0.78}, {0.74, 1.0}, {0.9, 0.7}}
-            : new double[][] {{0.2, 0.72}, {0.42, 1.0}, {0.66, 0.84}, {0.86, 0.66}};
+    double[][] puffs = {{0.2, 0.72}, {0.42, 1.0}, {0.66, 0.84}, {0.86, 0.66}};
     for (double[] p : puffs) {
       double r = puff * p[1];
       double cx = x + width * p[0];

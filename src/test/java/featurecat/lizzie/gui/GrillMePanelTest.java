@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.training.GrillGrade;
 import featurecat.lizzie.training.GrillPicker;
+import featurecat.lizzie.training.GrillSession;
+import featurecat.lizzie.training.GrillVerdict;
 import java.awt.Rectangle;
 import java.util.Random;
 import javax.swing.SwingUtilities;
@@ -22,7 +25,8 @@ class GrillMePanelTest {
             () -> now[0],
             settings,
             new GrillQuips(kind -> null, new Random(4)),
-            () -> new Rectangle(0, 0, 800, 800));
+            () -> new Rectangle(0, 0, 800, 800),
+            () -> null);
     panel.setSize(GrillMePanel.WIDTH, 900);
     return panel;
   }
@@ -49,7 +53,14 @@ class GrillMePanelTest {
           assertEquals(GrillQuips.Tone.RIGHT, popup.content().tone());
           assertTrue(
               GrillQuips.FALLBACK.get(GrillQuips.Kind.PERFECT).contains(popup.content().line()));
-          assertTrue(popup.content().clawd(), "Clawd rides the pop-up");
+          assertTrue(popup.content().clawd(), "Clawd acts it out on the board");
+          assertEquals(ClawdScene.Kind.SLASH, popup.content().scene(), "a perfect first try");
+          panel.sync();
+          assertFalse(panel.clawd().isVisible(), "he left the header for the board");
+          now[0] += ClawdScene.duration(ClawdScene.Kind.SLASH, 3000);
+          popup.tick();
+          panel.sync();
+          assertTrue(panel.clawd().isVisible(), "and is back once the scene ends");
           panel.controller().close();
           panel.sync();
           assertFalse(popup.showing(), "closing Grill Me takes the pop-up away");
@@ -108,14 +119,64 @@ class GrillMePanelTest {
   }
 
   @Test
-  void theTitleShrinksRatherThanRunUnderClawdsSigns() {
-    java.awt.Graphics2D g =
-        new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-            .createGraphics();
-    assertEquals(28, GrillMePanel.titleSize(g, 400));
-    int tight = GrillMePanel.titleSize(g, 60);
-    assertTrue(tight < 28 && tight >= 20, "never below 20: " + tight);
-    assertEquals(20, GrillMePanel.titleSize(g, 5));
+  void theHeaderHasNoTitleOnlyClawdOnTheLeftWithoutSigns() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          GrillMeControllerTest.FakeHost host = new GrillMeControllerTest.FakeHost();
+          GrillMePanel panel = panel(host, new GrillMeSettings(() -> null));
+          panel.open();
+          panel.controller().start(GrillPicker.Side.WHITE);
+          panel.sync();
+          panel.doLayout();
+          CoachClawd clawd = panel.clawd();
+          assertEquals(GrillMePanel.PAD, clawd.getX() + clawd.scaledArtLeft());
+          assertTrue(clawd.getX() + clawd.getWidth() < gear(panel).getX(), "clear of the buttons");
+          assertFalse(clawd.showsSigns(), "no signs next to him in the header");
+          panel.controller().close();
+          panel.sync();
+        });
+  }
+
+  @Test
+  void eachKindOfAnswerGetsItsOwnScene() {
+    assertEquals(ClawdScene.Kind.SLASH, GrillMePanel.scene(award(GrillVerdict.PERFECT, true)));
+    assertEquals(ClawdScene.Kind.PEEK_UP, GrillMePanel.scene(award(GrillVerdict.PERFECT, false)));
+    assertEquals(ClawdScene.Kind.PEEK_UP, GrillMePanel.scene(award(GrillVerdict.GREAT, true)));
+    assertEquals(ClawdScene.Kind.PEEK_UP, GrillMePanel.scene(award(GrillVerdict.GOOD, true)));
+    assertEquals(ClawdScene.Kind.PEEK_SIDE, GrillMePanel.scene(award(GrillVerdict.BETTER, true)));
+    assertEquals(ClawdScene.Kind.KNOCK, GrillMePanel.scene(award(GrillVerdict.MISS, true)));
+    GrillGrade same = new GrillGrade("D7", GrillVerdict.GOOD, 9, 3, "Q4", false, true, 800, false);
+    assertEquals(
+        ClawdScene.Kind.KNOCK, GrillMePanel.scene(new GrillSession.Award(same, 0, 0, 0, true)));
+  }
+
+  @Test
+  void showingTheAnswerHasClawdPlayTheEnginesStone() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          GrillMeControllerTest.FakeHost host = new GrillMeControllerTest.FakeHost();
+          GrillMeControllerTest.analysePuzzle(host);
+          GrillMePanel panel = panel(host, new GrillMeSettings(() -> null));
+          panel.open();
+          panel.controller().start(GrillPicker.Side.WHITE);
+          panel.sync();
+          panel.controller().reveal();
+          panel.sync();
+
+          GrillPopup.Content content = panel.popup().content();
+          assertEquals(ClawdScene.Kind.PLAY_STONE, content.scene());
+          assertTrue(
+              java.util.Arrays.equals(panel.controller().marks().best(), content.target()),
+              "on the engine's point");
+          assertFalse(content.blackStone(), "White to play");
+          panel.controller().close();
+          panel.sync();
+        });
+  }
+
+  private static GrillSession.Award award(GrillVerdict verdict, boolean firstTry) {
+    GrillGrade grade = new GrillGrade("Q4", verdict, 1, 0.5, "Q4", false, false, 800, false);
+    return new GrillSession.Award(grade, 100, 0, 1, firstTry);
   }
 
   private static GrillToggle toggle(GrillMePanel panel, String name) {

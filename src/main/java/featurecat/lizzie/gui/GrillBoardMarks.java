@@ -16,6 +16,8 @@ import java.util.List;
  * stones.
  */
 final class GrillBoardMarks implements BoardMarks {
+  private volatile int[] grid;
+
   static final Color GAME_MOVE = new Color(0xff, 0x6b, 0x5e);
   static final Color AI_MOVE = new Color(0x3d, 0xbe, 0xaa);
   private static final Color AREA_EDGE = new Color(61, 190, 170, 190);
@@ -134,8 +136,19 @@ final class GrillBoardMarks implements BoardMarks {
     return false;
   }
 
+  /**
+   * Where the board's grid was when the marks were last painted: {left, top, square} in the board
+   * panel's device pixels, or null before the first paint. Clawd's scenes find points with it.
+   */
+  int[] grid() {
+    return grid;
+  }
+
   @Override
   public void paint(Graphics2D graphics, int left, int top, int squareWidth, int squareHeight) {
+    if (squareWidth > 0) {
+      grid = new int[] {left, top, squareWidth};
+    }
     if (isEmpty() || squareWidth <= 0 || squareHeight <= 0) {
       return;
     }

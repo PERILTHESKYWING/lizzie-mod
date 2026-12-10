@@ -50,6 +50,7 @@ final class CoachClawd extends JComponent {
   private final LongSupplier clock;
   private final double scale;
   private final boolean closable;
+  private boolean signs = true;
   private final Timer timer;
   private boolean active;
   private Mood mood = Mood.IDLE;
@@ -128,6 +129,11 @@ final class CoachClawd extends JComponent {
   /** The component's height at its scale. */
   int scaledHeight() {
     return (int) Math.round(HEIGHT * scale);
+  }
+
+  /** Where the art starts, from the component's left edge, at its scale. */
+  int scaledArtLeft() {
+    return (int) Math.round(LEFT_CELLS * ClawdSprite.UNIT * scale);
   }
 
   /** Where the art ends, from the component's left edge, at its scale. */
@@ -299,16 +305,28 @@ final class CoachClawd extends JComponent {
     g.drawLine(cx - 3, cy + 3, cx + 3, cy - 3);
   }
 
-  private Pose pose(long now) {
+  Pose pose(long now) {
+    Pose pose;
     if (act != null && now - actStart < ClawdMotion.duration(act)) {
-      return ClawdMotion.pose(act, now - actStart, markColor);
+      pose = ClawdMotion.pose(act, now - actStart, markColor);
+    } else {
+      pose = ClawdMotion.pose(mood, now - moodStart);
+      if (hover && pose.eyes() != Eyes.CLOSED && pose.eyes() != Eyes.HAPPY) {
+        // Looks up at the pointer.
+        pose = pose.eyes(Eyes.UP);
+      }
     }
-    Pose pose = ClawdMotion.pose(mood, now - moodStart);
-    if (hover && pose.eyes() != Eyes.CLOSED && pose.eyes() != Eyes.HAPPY) {
-      // Looks up at the pointer.
-      pose = pose.eyes(Eyes.UP);
-    }
-    return pose;
+    return signs ? pose : pose.mark(ClawdSprite.Mark.NONE);
+  }
+
+  /** Whether Clawd shows signs (hearts, dots, marks) beside his head; panels may turn them off. */
+  boolean showsSigns() {
+    return signs;
+  }
+
+  void showSigns(boolean value) {
+    signs = value;
+    repaint();
   }
 
   private void play(Act next, Color color, long now) {

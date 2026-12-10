@@ -93,8 +93,12 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `fonts/`, via `GrillMeStyle.font`) and drawn icons only (XIAO: emoji icons look AI-made; no small
   words). Settings live in `GrillMeSettings` (`grill-me-hints` off by default, `grill-me-clawd`
   apart from the coach's `ai-coach-clawd`, `grill-me-popups`, `grill-me-roast`). The pop-up is
-  `GrillPopup`: a cloud card in the layered pane at layer 14 that takes only the card's bounds and
-  never the mouse; its lines are in `GrillQuips` (keys `GrillMe.quips.*`, `|`-separated). See
+  `GrillPopup`: a cloud card in the layered pane at layer 14 that never takes the mouse; its lines
+  are in `GrillQuips` (keys `GrillMe.quips.*`, `|`-separated). With Clawd on, it covers the board
+  and plays a `ClawdScene` (pure timelines: SLASH, PEEK_UP, PEEK_SIDE, KNOCK, PLAY_STONE; props
+  such as the pixel sword in `ClawdProps`), repainting only what changes; the header Clawd hides
+  meanwhile. XIAO asked for these "fourth wall" scenes instead of a title, flame and signs in the
+  header (2026-12-10). Points on the board come from the grid `GrillBoardMarks.paint` last saw. See
   follow-up plays the best move's PV as numbered stones (`GrillMeController.followUp`).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),

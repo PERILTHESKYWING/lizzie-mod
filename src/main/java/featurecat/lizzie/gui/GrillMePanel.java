@@ -2,7 +2,6 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.gui.ClawdMotion.Act;
-import featurecat.lizzie.gui.ClawdMotion.Mood;
 import featurecat.lizzie.training.GrillGrade;
 import featurecat.lizzie.training.GrillPicker;
 import featurecat.lizzie.training.GrillPuzzle;
@@ -40,7 +39,7 @@ import javax.swing.Timer;
  */
 public final class GrillMePanel extends JPanel {
   static final int WIDTH = 360;
-  private static final int PAD = 18;
+  static final int PAD = 18;
   private static final int GAP = 14;
   private static final int CHIPS = 4;
   private static final int TILE_HEIGHT = 58;
@@ -61,7 +60,6 @@ public final class GrillMePanel extends JPanel {
   private static final int PROMPT_HEIGHT = 112;
   private static final int ICON_BUTTON = 36;
   private static final double CLAWD_SCALE = 1.35;
-  private static final int TITLE_X = PAD + 32;
 
   private final GrillMeController controller;
   private final LongSupplier clock;
@@ -122,8 +120,6 @@ public final class GrillMePanel extends JPanel {
   /** Section bounds from the last layout, shared by painting. */
   private int promptTop;
 
-  private int titleSize = 28;
-
   private int statusTop;
   private int statusHeight;
   private int setupChoicesTop;
@@ -135,6 +131,7 @@ public final class GrillMePanel extends JPanel {
         System::currentTimeMillis,
         new GrillMeSettings(() -> null),
         new GrillQuips(kind -> null, new Random(3)),
+        () -> null,
         () -> null);
   }
 
@@ -143,14 +140,16 @@ public final class GrillMePanel extends JPanel {
       LongSupplier clock,
       GrillMeSettings settings,
       GrillQuips quips,
-      Supplier<Rectangle> boardArea) {
+      Supplier<Rectangle> boardArea,
+      Supplier<GrillPopup.Grid> boardGrid) {
     super(null);
     this.controller = controller;
     this.clock = clock;
     this.settings = settings;
     this.quips = quips;
-    popup = new GrillPopup(clock, boardArea);
+    popup = new GrillPopup(clock, boardArea, boardGrid);
     clawd = new CoachClawd(settings.clawd(), this::clawdTurnedOff, clock, CLAWD_SCALE, false);
+    clawd.showSigns(false);
     hintsToggle = toggle(GrillMeSettings.Option.HINTS);
     clawdToggle = toggle(GrillMeSettings.Option.CLAWD);
     popupsToggle = toggle(GrillMeSettings.Option.POPUPS);
@@ -205,12 +204,15 @@ public final class GrillMePanel extends JPanel {
       Supplier<featurecat.lizzie.rules.Board> board,
       Supplier<featurecat.lizzie.analysis.Leelaz> engine,
       Supplier<featurecat.lizzie.Config> config) {
+    GrillMeController controller =
+        new GrillMeController(new LiveGrillMeHost(frame, board, engine, config));
     return new GrillMePanel(
-        new GrillMeController(new LiveGrillMeHost(frame, board, engine, config)),
+        controller,
         System::currentTimeMillis,
         new GrillMeSettings(config),
         GrillQuips.live(),
-        () -> liveBoardArea(frame.mainPanel));
+        () -> liveBoardArea(frame.mainPanel),
+        () -> liveGrid(frame.mainPanel, controller.marks().grid()));
   }
 
   /**
@@ -228,6 +230,20 @@ public final class GrillMePanel extends JPanel {
         boardPanel.getY() + featurecat.lizzie.util.Utils.zoomIn(at.y),
         featurecat.lizzie.util.Utils.zoomIn(renderer.boardWidth),
         featurecat.lizzie.util.Utils.zoomIn(renderer.boardHeight));
+  }
+
+  /**
+   * The board's grid in the layered pane, from where the marks were last painted: {left, top,
+   * square} in the board panel's device pixels.
+   */
+  private static GrillPopup.Grid liveGrid(JComponent boardPanel, int[] grid) {
+    if (grid == null || boardPanel == null) {
+      return null;
+    }
+    return new GrillPopup.Grid(
+        boardPanel.getX() + featurecat.lizzie.util.Utils.zoomIn(grid[0]),
+        boardPanel.getY() + featurecat.lizzie.util.Utils.zoomIn(grid[1]),
+        featurecat.lizzie.util.Utils.zoomIn(grid[2]));
   }
 
   GrillMeController controller() {
@@ -416,13 +432,6 @@ public final class GrillMePanel extends JPanel {
     }
     GrillGrade grade = award.grade();
     GrillVerdict verdict = grade.verdict();
-    boolean missed = grade.gameMove() || verdict == GrillVerdict.MISS;
-    Act act =
-        missed
-            ? Act.OOPS
-            : verdict == GrillVerdict.BETTER
-                ? Act.HMM
-                : verdict == GrillVerdict.PERFECT && award.firstTry() ? Act.STAR : Act.NOD;
     popup.show(
         new GrillPopup.Content(
             quips.pick(kind),
@@ -430,17 +439,40 @@ public final class GrillMePanel extends JPanel {
             GrillMeStyle.verdictColor(verdict, grade.gameMove()),
             verdict,
             grade.gameMove(),
-            act,
-            missed ? Mood.WORRIED : Mood.IDLE,
-            settings.clawd().isOn()),
+            settings.clawd().isOn() ? scene(award) : null,
+            null,
+            false),
         boardMarks(),
         controller.boardRows());
+  }
+
+  /**
+   * Clawd's scene for an answer: a sword slash for a perfect first try, a wave from below the board
+   * for a good one, a puzzled peek from the side for a close one, and a knock on the screen for a
+   * miss.
+   */
+  static ClawdScene.Kind scene(GrillSession.Award award) {
+    GrillGrade grade = award.grade();
+    GrillVerdict verdict = grade.verdict();
+    if (grade.gameMove() || verdict == GrillVerdict.MISS) {
+      return ClawdScene.Kind.KNOCK;
+    }
+    if (verdict == GrillVerdict.BETTER) {
+      return ClawdScene.Kind.PEEK_SIDE;
+    }
+    if (verdict == GrillVerdict.PERFECT && award.firstTry()) {
+      return ClawdScene.Kind.SLASH;
+    }
+    return ClawdScene.Kind.PEEK_UP;
   }
 
   private void showRevealedPopup() {
     if (!settings.popups()) {
       return;
     }
+    // Clawd plays the engine's move himself.
+    int[] best = controller.marks().best();
+    boolean black = controller.session() == null || controller.session().current().puzzle().black();
     popup.show(
         new GrillPopup.Content(
             quips.pick(GrillQuips.Kind.REVEALED),
@@ -448,9 +480,9 @@ public final class GrillMePanel extends JPanel {
             GrillMeStyle.BLUE,
             null,
             false,
-            Act.HMM,
-            Mood.IDLE,
-            settings.clawd().isOn()),
+            settings.clawd().isOn() && best != null ? ClawdScene.Kind.PLAY_STONE : null,
+            best,
+            black),
         boardMarks(),
         controller.boardRows());
   }
@@ -481,12 +513,14 @@ public final class GrillMePanel extends JPanel {
     }
     GrillClawdCues.Moment moment = GrillClawdCues.of(controller);
     Act reaction = GrillClawdCues.reaction(clawdMoment, moment);
-    if (reaction != null && reaction != Act.HELLO && popup.showing() && popup.content().clawd()) {
-      reaction = null; // Clawd acts it out on the board's pop-up instead
+    boolean onBoard = popup.clawdOnBoard();
+    if (reaction != null && reaction != Act.HELLO && onBoard) {
+      reaction = null; // Clawd acts it out on the board instead
     }
     clawd.show(GrillClawdCues.mood(moment), reaction, GrillClawdCues.mark(moment));
     clawdMoment = moment;
-    clawd.setVisible(clawd.wanted());
+    // While he is out on the board, his place in the header stays empty.
+    clawd.setVisible(clawd.wanted() && !onBoard);
   }
 
   private void clawdTurnedOff() {
@@ -724,17 +758,15 @@ public final class GrillMePanel extends JPanel {
     int inner = width - PAD * 2;
     closeButton.setBounds(width - PAD - ICON_BUTTON, 17, ICON_BUTTON, ICON_BUTTON);
     gearButton.setBounds(width - PAD - ICON_BUTTON * 2 - 8, 17, ICON_BUTTON, ICON_BUTTON);
-    // Clawd stands on the header line, just left of the buttons; its signs use the room between
-    // it and the title, which gets smaller rather than run under them.
+    // Clawd hosts from the left of the header line, across from the buttons.
     clawd.setBounds(
-        gearButton.getX() - 2 - clawd.scaledArtRight(),
+        PAD - clawd.scaledArtLeft(),
         HEADER - clawd.scaledHeight(),
         clawd.scaledWidth(),
         clawd.scaledHeight());
     GrillMeController.Phase phase = controller.phase();
     Graphics2D g = (Graphics2D) getGraphicsForMeasure();
     try {
-      titleSize = titleSize(g, clawd.getX() - 6 - TITLE_X);
       int y;
       if (settingsOpen) {
         y = HEADER + 56;
@@ -877,7 +909,6 @@ public final class GrillMePanel extends JPanel {
       GrillMeStyle.smooth(g);
       long now = clock.getAsLong();
       int inner = getWidth() - PAD * 2;
-      paintHeader(g);
       if (settingsOpen) {
         paintSettings(g);
         return;
@@ -911,24 +942,6 @@ public final class GrillMePanel extends JPanel {
       background = GrillScenery.cover(width, height);
     }
     return background;
-  }
-
-  private void paintHeader(Graphics2D g) {
-    GrillMeStyle.paintFlame(g, PAD + 12, 50, 32);
-    String title = text("GrillMe.title", "Grill Me");
-    g.setFont(GrillMeStyle.font(title, Font.BOLD, titleSize));
-    paintSoftText(g, title, TITLE_X, 45, GrillMeStyle.TEXT);
-  }
-
-  /** The title's size: 28 when it fits left of Clawd's signs, smaller down to 20 when not. */
-  static int titleSize(Graphics2D g, int room) {
-    String title = text("GrillMe.title", "Grill Me");
-    int size = 28;
-    while (size > 20
-        && g.getFontMetrics(GrillMeStyle.font(title, Font.BOLD, size)).stringWidth(title) > room) {
-      size--;
-    }
-    return size;
   }
 
   /** Text over the painting, with a faint white lift under it so it reads over any part of it. */
