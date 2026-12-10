@@ -85,13 +85,13 @@ class InfoPanelTextTest {
     int roomy = paintedWidth(drawTurn(font, turn, 400));
     assertTrue(roomy > 60, "fits as it is: " + roomy);
 
-    int tight = roomy * 3 / 4;
+    int tight = roomy * 5 / 6;
     int shrunk = paintedWidth(drawTurn(font, turn, tight));
     assertTrue(shrunk <= tight + 1, "set smaller to fit " + tight + ": " + shrunk);
     assertTrue(shrunk > 30, "still spelled out: " + shrunk);
 
     BufferedImage dotOnly = drawTurn(font, turn, 24);
-    assertTrue(paintedWidth(dotOnly) <= 11, "only the dot when even 9 pt is too wide");
+    assertTrue(paintedWidth(dotOnly) <= 11, "only the dot when even 10 pt is too wide");
     int dotLeft = leftmostPainted(dotOnly);
     assertEquals(200, dotLeft + 5, 1, "the lone dot is centred");
   }
@@ -112,7 +112,7 @@ class InfoPanelTextTest {
           g.getFontMetrics(new Font(Font.SANS_SERIF, Font.PLAIN, Math.min(18, height / 5)));
 
       InfoPanelText.MiddleLines lines =
-          InfoPanelText.MiddleLines.centredOn(stonesBand / 2, number, turn);
+          InfoPanelText.MiddleLines.centredOn(0, stonesBand, number, turn);
 
       int numberTop = lines.captionBaseline() - (number.getAscent() - number.getDescent());
       int turnHalf = (turn.getAscent() - turn.getDescent()) / 2;

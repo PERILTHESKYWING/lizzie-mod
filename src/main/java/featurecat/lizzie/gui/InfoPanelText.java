@@ -11,8 +11,9 @@ import java.util.ResourceBundle;
 
 /** The labelled figures of the game panel above the win-rate bar: "吻合度 54.4", "贴目 7.5". */
 final class InfoPanelText {
-  static final Color SECONDARY_TEXT = new Color(0xB7, 0xBC, 0xC4);
+  static final Color SECONDARY_TEXT = new Color(0xD0, 0xD4, 0xDA);
   private static final float MIN_CAPTION_SIZE = 9f;
+  private static final float MIN_TURN_SIZE = 10f;
 
   private InfoPanelText() {}
 
@@ -72,12 +73,16 @@ final class InfoPanelText {
    * keeps the lower line above the accuracy row instead of on top of it.
    */
   record MiddleLines(int captionBaseline, int turnCenterY) {
-    static MiddleLines centredOn(int stonesCenterY, FontMetrics caption, FontMetrics turn) {
-      int top = caption.getAscent() - caption.getDescent();
-      int bottom = turn.getAscent() - turn.getDescent();
-      int gap = Math.max(4, bottom * 2 / 3);
-      int y = stonesCenterY - (top + gap + bottom) / 2;
-      return new MiddleLines(y + top, y + top + gap + bottom / 2);
+    /**
+     * The two lines centred on the stones, which fill a band {@code band} high from {@code top}.
+     */
+    static MiddleLines centredOn(int top, int band, FontMetrics caption, FontMetrics turn) {
+      int upper = caption.getAscent() - caption.getDescent();
+      int lower = turn.getAscent() - turn.getDescent();
+      // A line's height apart where the band has room, never closer than 4 px.
+      int gap = Math.max(4, Math.min(lower, (band - upper - lower) / 2));
+      int y = top + band / 2 - (upper + gap + lower) / 2;
+      return new MiddleLines(y + upper, y + upper + gap + lower / 2);
     }
   }
 
@@ -98,11 +103,11 @@ final class InfoPanelText {
     return font.getSize2D() < MIN_CAPTION_SIZE ? font.deriveFont(MIN_CAPTION_SIZE) : font;
   }
 
-  /** {@code font} with kerning, made smaller down to 9 pt until {@code text} fits; else null. */
+  /** {@code font} with kerning, made smaller down to 10 pt until {@code text} fits; else null. */
   private static Font fitWidth(Graphics2D g, Font font, String text, int room) {
     Font fitted = FittedFont.withKerning(font);
     while (g.getFontMetrics(fitted).stringWidth(text) > room) {
-      if (fitted.getSize2D() - 1f < MIN_CAPTION_SIZE) return null;
+      if (fitted.getSize2D() - 1f < MIN_TURN_SIZE) return null;
       fitted = fitted.deriveFont(fitted.getSize2D() - 1f);
     }
     return fitted;

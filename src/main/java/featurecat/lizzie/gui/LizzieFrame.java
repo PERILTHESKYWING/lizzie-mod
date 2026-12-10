@@ -8920,7 +8920,8 @@ public class LizzieFrame extends JFrame {
     Font turnFont = uiFont.deriveFont(Font.PLAIN, Math.max(11f, height * 0.13f));
     InfoPanelText.MiddleLines middle =
         InfoPanelText.MiddleLines.centredOn(
-            posY + diam / 2,
+            posY,
+            diam,
             g.getFontMetrics(uiFont.deriveFont(Font.PLAIN, (int) Math.max(11f, height * 0.18f))),
             g.getFontMetrics(turnFont));
     InfoPanelText.drawStatusAndTurn(
@@ -8931,7 +8932,7 @@ public class LizzieFrame extends JFrame {
         Math.min(10, height / 4),
         Lizzie.leelaz != null && Lizzie.leelaz.isPondering(),
         isSmallCap ? null : InfoPanelText.turn(Lizzie.resourceBundle, blackToPlay),
-        width / 2 - Math.max(bdiam, wdiam) - 8);
+        width / 2 - Math.max(bdiam, wdiam) - 4);
 
     g.setColor(Color.WHITE);
     int analyzedBlack = 0;
