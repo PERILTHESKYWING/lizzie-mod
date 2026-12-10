@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -120,7 +121,8 @@ public final class EngineLaunchPrewarm {
 
   /**
    * Turns remembering and pre-starting on for this app session, with the launches kept in {@code
-   * workDirectory}. Called once by start-up; until then engines just start.
+   * workDirectory}, and starts engines with unzipped network copies ({@link UnpackedNetworkCache}).
+   * Called once by start-up; until then engines just start.
    */
   public static synchronized EngineLaunchPrewarm install(Path workDirectory) {
     if (shared.store == null && workDirectory != null) {
@@ -131,7 +133,8 @@ public final class EngineLaunchPrewarm {
               ProcessBuilder::start,
               (delay, action) ->
                   CompletableFuture.delayedExecutor(delay, TimeUnit.MILLISECONDS).execute(action),
-              true);
+              true,
+              UnpackedNetworkCache.install(workDirectory)::apply);
     }
     return shared;
   }
@@ -140,6 +143,7 @@ public final class EngineLaunchPrewarm {
   private final Map<String, String> baseEnv;
   private final Starter starter;
   private final Scheduler scheduler;
+  private final Consumer<ProcessBuilder> beforeStart;
   private String prewarmedSource;
   private LaunchSpec prewarmedSpec;
   private Process prewarmed;
@@ -150,10 +154,25 @@ public final class EngineLaunchPrewarm {
       Starter starter,
       Scheduler scheduler,
       boolean endOnExit) {
+    this(store, baseEnv, starter, scheduler, endOnExit, builder -> {});
+  }
+
+  /**
+   * {@code beforeStart} may change a launch just before its process starts (pre-started or not);
+   * launches are remembered and matched as the settings produced them.
+   */
+  EngineLaunchPrewarm(
+      Path store,
+      Map<String, String> baseEnv,
+      Starter starter,
+      Scheduler scheduler,
+      boolean endOnExit,
+      Consumer<ProcessBuilder> beforeStart) {
     this.store = store;
     this.baseEnv = baseEnv;
     this.starter = starter;
     this.scheduler = scheduler;
+    this.beforeStart = beforeStart;
     if (endOnExit) {
       Runtime.getRuntime()
           .addShutdownHook(new Thread(() -> discard("app exit"), "engine-prewarm-exit"));
@@ -190,7 +209,9 @@ public final class EngineLaunchPrewarm {
     Path program = Path.of(spec.command.get(0));
     if (program.isAbsolute() && !Files.isRegularFile(program)) return false;
     try {
-      Process process = starter.start(spec.toBuilder());
+      ProcessBuilder builder = spec.toBuilder();
+      beforeStart.accept(builder);
+      Process process = starter.start(builder);
       prewarmed = process;
       prewarmedSource = source;
       prewarmedSpec = spec;
@@ -226,6 +247,7 @@ public final class EngineLaunchPrewarm {
         prewarmedSpec = null;
       }
     }
+    if (adopted == null) beforeStart.accept(builder);
     Process process = adopted != null ? adopted : starter.start(builder);
     if (remember && eligible(source)) remember(source, spec);
     return process;
