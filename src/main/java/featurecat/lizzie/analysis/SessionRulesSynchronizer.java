@@ -140,6 +140,16 @@ public final class SessionRulesSynchronizer {
       Leelaz.ExactSnapshotRestoreAdmission restoreAdmission) {
     Objects.requireNonNull(target, "target");
     if (target.kind() == BoardHistoryList.SessionRulesKind.UNSPECIFIED) {
+      // A game that names no rules is analysed under the default rules, once the engine has
+      // answered (so the rules command does not cut the analysis short). The sync never fails on
+      // them: when the engine does not take them, it keeps the rules it has.
+      KataGoRules defaults = DefaultRules.of(Lizzie.config).orElse(null);
+      if (engine != null
+          && engine.isKatago
+          && engine.isRulesCapabilityDiscoveryComplete()
+          && DefaultRules.engineNeeds(engine.engineRulesResult(), defaults)) {
+        apply(defaults, engine, restoreAdmission);
+      }
       return success(null, null);
     }
     if (target.kind() != BoardHistoryList.SessionRulesKind.VALID
@@ -149,7 +159,11 @@ public final class SessionRulesSynchronizer {
     if (engine == null || !engine.isStarted() || !engine.isRulesCapabilityDiscoveryComplete()) {
       return failure(Failure.ENGINE_UNAVAILABLE, null, null);
     }
-    KataGoRules requested = target.parsedRules().orElseThrow();
+    return apply(target.parsedRules().orElseThrow(), engine, restoreAdmission);
+  }
+
+  private static Result apply(
+      KataGoRules requested, Leelaz engine, Leelaz.ExactSnapshotRestoreAdmission restoreAdmission) {
     EngineRulesResult current = engine.engineRulesResult();
     if (current != null
         && current.isConfirmed()

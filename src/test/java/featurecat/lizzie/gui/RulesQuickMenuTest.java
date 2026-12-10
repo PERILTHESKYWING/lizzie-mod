@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.analysis.RulePreset;
 import java.awt.Component;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import org.junit.jupiter.api.Test;
@@ -23,11 +25,10 @@ class RulesQuickMenuTest {
   @Test
   void listsEveryRuleSetWithTheCurrentOneTickedAndEndsWithTheRulesDialog() {
     Recorder actions = new Recorder();
-    JPopupMenu menu =
-        RulesQuickMenu.build(STRINGS, Optional.of(RulePreset.CHINESE_2027), false, actions);
+    JPopupMenu menu = build(Optional.of(RulePreset.CHINESE_2027), false, actions);
 
     List<JMenuItem> items = items(menu);
-    assertEquals(RulePreset.values().length + 1, items.size());
+    assertEquals(RulePreset.values().length + 2, items.size());
     for (int i = 0; i < RulePreset.values().length; i++) {
       RulePreset preset = RulePreset.values()[i];
       JCheckBoxMenuItem item = (JCheckBoxMenuItem) items.get(i);
@@ -41,7 +42,7 @@ class RulesQuickMenuTest {
   @Test
   void anEntryAppliesItsRuleSetAndTheLastOneOpensTheRulesDialog() {
     Recorder actions = new Recorder();
-    List<JMenuItem> items = items(RulesQuickMenu.build(STRINGS, Optional.empty(), false, actions));
+    List<JMenuItem> items = items(build(Optional.empty(), false, actions));
 
     items.get(RulePreset.JAPANESE.ordinal()).doClick();
     items.get(items.size() - 1).doClick();
@@ -52,15 +53,50 @@ class RulesQuickMenuTest {
 
   @Test
   void aHandicapGameSaysTheKomiStays() {
-    List<JMenuItem> plain =
-        items(RulesQuickMenu.build(STRINGS, Optional.empty(), false, new Recorder()));
-    List<JMenuItem> handicap =
-        items(RulesQuickMenu.build(STRINGS, Optional.empty(), true, new Recorder()));
+    List<JMenuItem> plain = items(build(Optional.empty(), false, new Recorder()));
+    List<JMenuItem> handicap = items(build(Optional.empty(), true, new Recorder()));
 
     assertEquals(plain.size() + 1, handicap.size());
     JMenuItem note = handicap.get(RulePreset.values().length);
     assertEquals(STRINGS.getString("RulesQuickMenu.handicapKomi"), note.getText());
     assertFalse(note.isEnabled());
+  }
+
+  @Test
+  void theDefaultRulesSubmenuNamesAndTicksTheDefaultAndMakesAnEntryTheDefault() {
+    Recorder actions = new Recorder();
+    List<JMenuItem> items =
+        items(
+            RulesQuickMenu.build(
+                STRINGS,
+                Optional.of(RulePreset.JAPANESE),
+                Optional.of(RulePreset.CHINESE),
+                "Chinese",
+                false,
+                actions));
+
+    JMenu defaults = (JMenu) items.get(items.size() - 2);
+    assertEquals(
+        MessageFormat.format(STRINGS.getString("RulesQuickMenu.defaultRules"), "Chinese"),
+        defaults.getText());
+    List<JMenuItem> entries = items(defaults.getPopupMenu());
+    assertEquals(RulePreset.values().length + 1, entries.size());
+    assertEquals(STRINGS.getString("RulesQuickMenu.defaultRulesNote"), entries.get(0).getText());
+    assertFalse(entries.get(0).isEnabled());
+    for (RulePreset preset : RulePreset.values()) {
+      JCheckBoxMenuItem entry = (JCheckBoxMenuItem) entries.get(preset.ordinal() + 1);
+      assertEquals(STRINGS.getString(preset.labelKey()), entry.getText());
+      assertEquals(preset == RulePreset.CHINESE, entry.isSelected(), preset.name());
+    }
+
+    entries.get(RulePreset.CHINESE_2027.ordinal() + 1).doClick();
+    assertEquals(List.of(RulePreset.CHINESE_2027), actions.defaults);
+    assertTrue(actions.applied.isEmpty(), "picking a default leaves the game's own pick alone");
+  }
+
+  private static JPopupMenu build(
+      Optional<RulePreset> current, boolean handicap, RulesQuickMenu.Actions actions) {
+    return RulesQuickMenu.build(STRINGS, current, Optional.empty(), "", handicap, actions);
   }
 
   private static List<JMenuItem> items(JPopupMenu menu) {
@@ -73,11 +109,17 @@ class RulesQuickMenuTest {
 
   private static final class Recorder implements RulesQuickMenu.Actions {
     final List<RulePreset> applied = new ArrayList<>();
+    final List<RulePreset> defaults = new ArrayList<>();
     int dialogs;
 
     @Override
     public void apply(RulePreset preset) {
       applied.add(preset);
+    }
+
+    @Override
+    public void makeDefault(RulePreset preset) {
+      defaults.add(preset);
     }
 
     @Override

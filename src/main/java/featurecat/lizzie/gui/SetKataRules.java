@@ -122,10 +122,8 @@ public class SetKataRules extends JDialog {
             resourceBundle.getString(
                 "SetKataRules.chkbxAutoLoadRules")); // ("自动设置为此规则(勾选则所有Katago引擎启动时自动设置为此规则,仅支持KataGo v1.3引擎)");
     chkbxAutoLoadRules.setBounds(18, below, 897, 23);
+    // Unticked each time: rules set here are for this game unless asked to be the default too.
     getContentPane().add(chkbxAutoLoadRules);
-    if (Lizzie.config.autoLoadKataRules) {
-      chkbxAutoLoadRules.setSelected(true);
-    }
     // Size the row for the widest komi KataGo accepts (-400..400) so any real value fits.
     lblKomiHint = new JFontLabel(formatKomiHint(-400.0, 7.5));
     int width =
@@ -280,7 +278,12 @@ public class SetKataRules extends JDialog {
     ManualRulesSelection selection =
         new ManualRulesSelection(Lizzie.config, () -> Lizzie.board, () -> Lizzie.frame);
     try {
-      selection.saveStartupRules(requested, chkbxAutoLoadRules.isSelected());
+      if (chkbxAutoLoadRules.isSelected()) {
+        double komi = Lizzie.board.getHistory().getGameInfo().getKomi();
+        selection
+            .saveAsDefault(requested, komi)
+            .ifPresent(set -> engine.orikomi = (float) set.komi());
+      }
     } catch (IOException failure) {
       Utils.showMsg(resourceBundle.getString("Lizzie.save.error") + failure.getLocalizedMessage());
       return;
