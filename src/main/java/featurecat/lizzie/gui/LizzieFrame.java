@@ -8915,7 +8915,8 @@ public class LizzieFrame extends JFrame {
     g.fillOval(posX + width / 4 - bdiam / 2, posY + (diam - bdiam) / 2, bdiam, bdiam);
     g.setColor(Color.WHITE);
     g.fillOval(posX + width * 3 / 4 - wdiam / 2, posY + (diam - wdiam) / 2, wdiam, wdiam);
-    // The engine status dot, with the side to move under the move number when there is room.
+    // The engine status dot stays where it was, followed by the side to move when there is room.
+    // In the full panel the two sit under the move number instead, centred with it on the stones.
     Font turnFont = uiFont.deriveFont(Font.PLAIN, Math.max(11f, height * 0.13f));
     InfoPanelText.MiddleLines middle =
         InfoPanelText.MiddleLines.centredOn(
