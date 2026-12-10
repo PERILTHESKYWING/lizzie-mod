@@ -16,7 +16,7 @@
     "src/main/java/featurecat/lizzie/rules/SGFParser.java": 5018,
     "src/main/java/featurecat/lizzie/gui/BoardRenderer.java": 4625,
     "src/main/java/featurecat/lizzie/gui/OnlineDialog.java": 4552,
-    "src/main/java/featurecat/lizzie/util/KataGoAutoSetupHelper.java": 3996,
+    "src/main/java/featurecat/lizzie/util/KataGoAutoSetupHelper.java": 3995,
     "src/main/java/featurecat/lizzie/Config.java": 4030,
     "src/main/java/featurecat/lizzie/analysis/AnalysisEngine.java": 3258,
     "src/main/java/featurecat/lizzie/gui/WinrateGraph.java": 3189,

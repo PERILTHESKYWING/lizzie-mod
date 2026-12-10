@@ -1260,13 +1260,18 @@ public final class KataGoAutoSetupHelper {
   }
 
   public static List<RemoteWeightInfo> fetchOfficialWeights() throws IOException {
+    return fetchOfficialWeights(new ArrayList<>());
+  }
+
+  /** Same rows; each katagotraining.org lookup that failed is added to {@code failures}. */
+  public static List<RemoteWeightInfo> fetchOfficialWeights(List<IOException> failures) {
     List<RemoteWeightInfo> weights = new ArrayList<>(officialTransformerWeights());
     try {
       weights =
           withOfficialStrongest(
               weights, parseOfficialStrongest(httpGet(officialStrongestUrl(), "application/json")));
     } catch (IOException e) {
-      // The pinned catalog rows remain the offline and invalid-response fallback.
+      failures.add(e); // The pinned catalog rows remain the offline fallback.
     }
     try {
       List<RemoteWeightInfo> table =
@@ -1287,17 +1292,11 @@ public final class KataGoAutoSetupHelper {
       }
       for (RemoteWeightInfo info : selectOfficialWeightChoices(table)) {
         boolean listed = false;
-        for (RemoteWeightInfo row : weights) {
-          listed |= row.fileName().equals(info.fileName());
-        }
-        if (!listed) {
-          weights.add(info);
-        }
+        for (RemoteWeightInfo row : weights) listed |= row.fileName().equals(info.fileName());
+        if (!listed) weights.add(info);
       }
     } catch (IOException e) {
-      if (weights.isEmpty()) {
-        throw e;
-      }
+      failures.add(e);
     }
     return KataGoUserModelCatalog.merge(weights, currentWorkingDir());
   }

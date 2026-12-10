@@ -840,12 +840,17 @@ public class KataGoAutoSetupHelperTest {
       try {
         System.setProperty("lizzie.katago.networks.url", server.url());
         System.setProperty("lizzie.katago.strongest.url", server.url());
+        List<IOException> failures = new ArrayList<>();
         List<KataGoAutoSetupHelper.RemoteWeightInfo> weights =
-            KataGoAutoSetupHelper.fetchOfficialWeights();
+            KataGoAutoSetupHelper.fetchOfficialWeights(failures);
 
         assertEquals(3, weights.size());
         assertTrue(
             weights.stream().allMatch(KataGoAutoSetupHelper.RemoteWeightInfo::isTransformer));
+        // Both lookups failed and the caller is told, so it does not mistake the built-in rows
+        // for an answer from katagotraining.org.
+        assertEquals(2, failures.size());
+        assertTrue(weights.stream().noneMatch(info -> info.officialStrongest));
       } finally {
         restoreProperty("lizzie.katago.networks.url", previous);
         restoreProperty("lizzie.katago.strongest.url", previousStrongest);
