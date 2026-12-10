@@ -192,7 +192,6 @@ public class BoardRenderer {
   private String nextBlunderScore;
 
   public void setOrder(int index) {
-    // TODO Auto-generated method stub
     boardIndex = index;
   }
 
@@ -3591,6 +3590,7 @@ public class BoardRenderer {
       }
       g.setStroke(new BasicStroke(1));
     }
+    XianjingStyle.frameBoard(g, boardWidth, boardHeight);
   }
 
   private boolean isBigMargin() {

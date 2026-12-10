@@ -74,8 +74,11 @@ final class HumanSlTrainingStyle {
 
   static void stylePrimary(AbstractButton button) {
     button.putClientProperty(BUTTON_STYLE_ROLE, BUTTON_STYLE_PRIMARY);
-    Color accent = XianjingStyle.isOn() ? XianjingStyle.AZURE : ACCENT;
-    styleButton(button, accent, Color.WHITE, accent, 12);
+    if (XianjingStyle.isOn()) {
+      styleButton(button, XianjingStyle.SKY, XianjingStyle.AZURE_DEEP, XianjingStyle.AZURE, 12);
+      return;
+    }
+    styleButton(button, ACCENT, Color.WHITE, ACCENT, 12);
   }
 
   static void styleSecondary(AbstractButton button) {

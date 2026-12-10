@@ -3364,7 +3364,6 @@ public class LizzieFrame extends JFrame {
           Lizzie.frame.getHeight());
       reSetLoc();
     }
-    // Lizzie.frame.redrawBackgroundAnyway=true;
     Lizzie.frame.refresh();
   }
 
@@ -7996,7 +7995,8 @@ public class LizzieFrame extends JFrame {
     cachedBackgroundHeight = cachedBackground.getHeight();
     Graphics2D g = cachedBackground.createGraphics();
 
-    BufferedImage wallpaper = XianjingStyle.wallpaper(boardRenderer.getWallpaper(), width, height);
+    BufferedImage wallpaper =
+        XianjingStyle.wallpaper(boardRenderer.getWallpaper(), mainPanel, width, height);
     int drawWidth = max(wallpaper.getWidth(), mainPanel.getWidth());
     int drawHeight = max(wallpaper.getHeight(), mainPanel.getHeight());
     // Support seamless texture
@@ -8692,11 +8692,11 @@ public class LizzieFrame extends JFrame {
       int barHeight = height / 3;
 
       // Draw winrate bars: warm white, Black at least 2 px, outlined so Black shows on the panel
-      g.setColor(new Color(0xEF, 0xEB, 0xE3));
+      g.setColor(XianjingStyle.isOn() ? XianjingStyle.BAR_WHITE : new Color(0xEF, 0xEB, 0xE3));
       g.fillRect(barPosxW, barPosY, barWidthW, barHeight);
-      g.setColor(Color.BLACK);
+      g.setColor(XianjingStyle.isOn() ? XianjingStyle.BAR_BLACK : Color.BLACK);
       g.fillRect(barPosxB, barPosY, blackWR > 0 ? Math.max(2, barWidthB) : 0, barHeight);
-      g.setColor(new Color(0xC9, 0xC3, 0xB8));
+      g.setColor(XianjingStyle.hairline(new Color(0xC9, 0xC3, 0xB8)));
       g.drawRect(barPosxB, barPosY, maxBarwidth - 1, barHeight - 1);
       // Draw change of winrate bars
       if (validWinrate && validLastWinrate) {

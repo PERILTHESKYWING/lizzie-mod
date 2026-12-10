@@ -2,13 +2,19 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import java.awt.AlphaComposite;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Composite;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,17 +69,27 @@ public final class XianjingStyle {
   static final Color GRID = new Color(31, 49, 71, 58);
 
   /** The graph's own card over the painting. */
-  static final Color GRAPH = new Color(249, 251, 254, 196);
+  static final Color GRAPH = new Color(249, 251, 254, 212);
 
   /** Laid over the painting under every side panel, so text sits on calm mist. */
-  static final Color VEIL = new Color(249, 251, 254, 172);
+  static final Color VEIL = new Color(249, 251, 254, 208);
 
   /** Small labels over the board area need a nearly solid card. */
   static final Color LABEL_VEIL = new Color(249, 251, 254, 228);
 
+  /** The toolbar strips: the painting shows through this much mist. */
+  static final Color STRIP_VEIL = new Color(247, 250, 253, 206);
+
+  /** The win-rate bar: Black's share in slate ink, White's in mist. */
+  static final Color BAR_BLACK = new Color(44, 58, 78);
+
+  static final Color BAR_WHITE = new Color(250, 252, 255);
+
   private static BufferedImage painting;
   private static boolean paintingLoaded;
+  private static BufferedImage windowCover;
   private static BufferedImage covered;
+  private static Point coveredAt;
 
   private XianjingStyle() {}
 
@@ -132,7 +148,7 @@ public final class XianjingStyle {
   /** Gain and loss colours deep enough for the mist, or {@code fallback} while off. */
   static Color change(boolean gain, Color fallback) {
     if (!isOn()) return fallback;
-    return gain ? new Color(38, 120, 82) : SEAL;
+    return gain ? new Color(22, 92, 58) : SEAL;
   }
 
   /**
@@ -146,7 +162,7 @@ public final class XianjingStyle {
     }
     config.usePureBackground = false;
     config.commentFontColor = INK;
-    config.commentBackgroundColor = new Color(249, 251, 254, 176);
+    config.commentBackgroundColor = new Color(249, 251, 254, 206);
     config.winrateLineColor = AZURE;
     config.scoreMeanLineColor = GOLD;
     config.winrateMissLineColor = new Color(120, 150, 186);
@@ -155,22 +171,109 @@ public final class XianjingStyle {
   }
 
   /**
-   * The window's wallpaper: the painting scaled to cover {@code width} x {@code height}, or {@code
-   * fallback} while the look is off (or when the painting cannot be read).
+   * The wallpaper of {@code panel} ({@code width} x {@code height}): its part of the painting as it
+   * covers the whole window, so the panel and the toolbar strips show one continuous picture. While
+   * the look is off (or when the painting cannot be read) it is {@code fallback}.
    */
-  static synchronized BufferedImage wallpaper(BufferedImage fallback, int width, int height) {
+  static synchronized BufferedImage wallpaper(
+      BufferedImage fallback, Component panel, int width, int height) {
     if (!isOn() || width <= 0 || height <= 0) {
       return fallback;
     }
-    if (covered != null && covered.getWidth() == width && covered.getHeight() == height) {
-      return covered;
-    }
-    BufferedImage source = painting();
-    if (source == null) {
+    Window window = panel == null ? null : SwingUtilities.getWindowAncestor(panel);
+    Point at = window == null ? new Point() : SwingUtilities.convertPoint(panel, 0, 0, window);
+    BufferedImage full =
+        window == null
+            ? windowCover(width, height)
+            : windowCover(Math.max(width, window.getWidth()), Math.max(height, window.getHeight()));
+    if (full == null) {
       return fallback;
     }
-    covered = cover(source, width, height);
+    if (covered != null
+        && covered.getWidth() == width
+        && covered.getHeight() == height
+        && at.equals(coveredAt)) {
+      return covered;
+    }
+    BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = image.createGraphics();
+    try {
+      g.drawImage(full, -at.x, -at.y, null);
+    } finally {
+      g.dispose();
+    }
+    covered = image;
+    coveredAt = at;
     return covered;
+  }
+
+  /** The painting scaled to cover a window of this size; null when it cannot be read. */
+  static synchronized BufferedImage windowCover(int width, int height) {
+    if (windowCover != null
+        && windowCover.getWidth() == width
+        && windowCover.getHeight() == height) {
+      return windowCover;
+    }
+    BufferedImage source = painting();
+    if (source == null || width <= 0 || height <= 0) {
+      return null;
+    }
+    windowCover = cover(source, width, height);
+    return windowCover;
+  }
+
+  /**
+   * A toolbar strip: its part of the window's painting under a sheet of mist, with one hairline
+   * toward the board.
+   */
+  static void paintStrip(Graphics2D graphics, Component strip, boolean top) {
+    int width = strip.getWidth();
+    int height = strip.getHeight();
+    if (width <= 0 || height <= 0) {
+      return;
+    }
+    Graphics2D g = (Graphics2D) graphics.create();
+    try {
+      Window window = SwingUtilities.getWindowAncestor(strip);
+      BufferedImage full =
+          window == null ? null : windowCover(window.getWidth(), window.getHeight());
+      if (full != null) {
+        Point at = SwingUtilities.convertPoint(strip, 0, 0, window);
+        g.clipRect(0, 0, width, height);
+        g.drawImage(full, -at.x, -at.y, null);
+      }
+      g.setColor(full != null ? STRIP_VEIL : MIST);
+      g.fillRect(0, 0, width, height);
+      g.setColor(HAIRLINE);
+      g.drawLine(0, top ? height - 1 : 0, width, top ? height - 1 : 0);
+    } finally {
+      g.dispose();
+    }
+  }
+
+  /**
+   * Lets the board float on the painting: clears a thin band around the wood (the window's painting
+   * shows there) and draws one hairline where the wood starts. Nothing while the look is off.
+   */
+  static void frameBoard(Graphics2D g, int width, int height) {
+    if (!isOn() || width < 120 || height < 120) {
+      return;
+    }
+    int band = boardBand(width, height);
+    Composite previous = g.getComposite();
+    g.setComposite(AlphaComposite.Clear);
+    g.fillRect(0, 0, width, band);
+    g.fillRect(0, height - band, width, band);
+    g.fillRect(0, band, band, height - 2 * band);
+    g.fillRect(width - band, band, band, height - 2 * band);
+    g.setComposite(previous);
+    g.setColor(new Color(31, 49, 71, 72));
+    g.drawRect(band, band, width - 2 * band - 1, height - 2 * band - 1);
+  }
+
+  /** The width of that band: 6 px on a normal board, never more than 1/120 of the board. */
+  static int boardBand(int width, int height) {
+    return Math.max(3, Math.min(6, Math.min(width, height) / 120));
   }
 
   static synchronized BufferedImage painting() {

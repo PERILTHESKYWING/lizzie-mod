@@ -43,7 +43,7 @@ final class WinrateGraphFrame {
     Font previousFont = g.getFont();
     Color previousColor = g.getColor();
     g.setFont(font);
-    g.setColor(XianjingStyle.softText(SCALE));
+    g.setColor(XianjingStyle.text(SCALE));
     FontMetrics metrics = g.getFontMetrics();
     int x = plotX + SCALE_INSET;
     g.drawString("100", x, plotY + metrics.getAscent());

@@ -464,6 +464,15 @@ public final class AppleStyleSupport {
     }
   }
 
+  /** Paints a toolbar strip behind {@code strip}; the 仙境 look shows its painting through it. */
+  public static void paintToolbarSurface(Graphics2D graphics, JComponent strip, boolean top) {
+    if (XianjingStyle.isOn() && graphics != null) {
+      XianjingStyle.paintStrip(graphics, strip, top);
+      return;
+    }
+    paintToolbarSurface(graphics, strip.getWidth(), strip.getHeight(), top);
+  }
+
   public static void paintToolbarSurface(Graphics2D graphics, int width, int height, boolean top) {
     if (graphics == null || width <= 0 || height <= 0) {
       return;
@@ -520,8 +529,8 @@ public final class AppleStyleSupport {
     String role = buttonRole(button);
     if (ROLE_PRIMARY.equals(role) || ROLE_DANGER.equals(role)) {
       if (XianjingStyle.isOn()) {
-        // Primary is a pale sky key with deep azure text; only danger is a filled seal.
-        return ROLE_PRIMARY.equals(role) ? XianjingStyle.AZURE_DEEP : Color.WHITE;
+        // Primary is a pale sky key with deep azure text, danger a pale rose one in seal red.
+        return ROLE_PRIMARY.equals(role) ? XianjingStyle.AZURE_DEEP : XianjingStyle.SEAL;
       }
       // Classic mode uses flat light fills instead of saturated accent colors,
       // so black text reads better than white.
@@ -545,7 +554,9 @@ public final class AppleStyleSupport {
             : hover ? new Color(211, 227, 245) : XianjingStyle.SKY;
       }
       if (ROLE_DANGER.equals(role)) {
-        return pressed || hover ? XianjingStyle.SEAL.darker() : XianjingStyle.SEAL;
+        return pressed
+            ? new Color(240, 210, 205)
+            : hover ? new Color(246, 222, 218) : new Color(251, 236, 233);
       }
       return pressed ? XianjingStyle.SKY_DEEP : hover ? XianjingStyle.SKY : XianjingStyle.CLOUD;
     }
@@ -584,7 +595,7 @@ public final class AppleStyleSupport {
       return accentBorderColor();
     }
     if (ROLE_DANGER.equals(role)) {
-      if (XianjingStyle.isOn()) return XianjingStyle.SEAL;
+      if (XianjingStyle.isOn()) return new Color(172, 72, 56, 110);
       return new Color(255, 130, 130, isAppleStyleEnabled() ? 180 : 220);
     }
     return controlBorderColor();
