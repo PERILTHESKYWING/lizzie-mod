@@ -111,7 +111,12 @@ class ClawdSceneTest {
     Rectangle2D body = ClawdScene.body(landed);
     assertFalse(body.contains(STAGE.targetX(), STAGE.targetY()), "he does not hide the point");
     assertTrue(body.getMaxX() < STAGE.targetX(), "from the left for a point on the right");
-    assertEquals(0, at(Kind.PLAY_STONE, 1800).stoneAlpha(), 1e-9, "the board's own mark stays");
+    Frame resting = at(Kind.PLAY_STONE, 2200);
+    assertEquals(1, resting.stoneAlpha(), 1e-9, "the stone stays on its point");
+    assertEquals(STAGE.targetX(), resting.stoneX(), 1e-6);
+    assertEquals(STAGE.targetY(), resting.stoneY(), 1e-6);
+    long total = ClawdScene.duration(Kind.PLAY_STONE, 0);
+    assertEquals(0, at(Kind.PLAY_STONE, total).stoneAlpha(), 1e-9, "and goes with the scene");
 
     Stage left = new Stage(760, 760, 114, 152, 38, false, true);
     Frame fromRight = ClawdScene.frame(Kind.PLAY_STONE, left, ClawdScene.LAND, 0);

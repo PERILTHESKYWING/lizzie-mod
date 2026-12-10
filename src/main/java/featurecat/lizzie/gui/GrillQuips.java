@@ -33,7 +33,9 @@ final class GrillQuips {
     /** The answer was shown before any try. */
     REVEALED("GrillMe.quips.revealed", Tone.CLOSE),
     /** The engine hit back in a fight: answer again. */
-    FIGHT("GrillMe.quips.fight", Tone.CLOSE);
+    FIGHT("GrillMe.quips.fight", Tone.CLOSE),
+    /** A fight played out to its end, every move found. */
+    FIGHT_WON("GrillMe.quips.fightWon", Tone.RIGHT);
 
     final String key;
     final Tone tone;
@@ -161,6 +163,9 @@ final class GrillQuips {
             + "|Old habit! Try something new.");
     FALLBACK.put(
         Kind.FIGHT, "Your move again!|They hit back. Answer it!|Keep fighting!|Not over yet!");
+    FALLBACK.put(
+        Kind.FIGHT_WON,
+        "Fight won!|You played it all the way out.|Every reply answered.|That fight is yours.");
     FALLBACK.put(
         Kind.REVEALED, "Peeking? I won’t tell.|Now you know. Next time!|Study it, then try again.");
   }

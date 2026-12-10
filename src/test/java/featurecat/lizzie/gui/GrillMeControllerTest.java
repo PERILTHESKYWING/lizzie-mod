@@ -502,10 +502,70 @@ class GrillMeControllerTest {
     assertEquals(30, controller.award().total());
     assertEquals(130, controller.session().score());
     assertFalse(controller.fightGoesOn(), "no line after Q3: the fight is won");
+    assertTrue(controller.fightWon());
     assertEquals(GrillSession.Outcome.SOLVED, controller.session().current().outcome());
+    List<int[]> fight = controller.marks().sequence();
+    assertEquals(3, fight.size(), "the whole fight numbered, the way the engine shows a line");
+    assertEquals(15, fight.get(0)[0]);
+    assertEquals(16, fight.get(1)[0]);
+    assertEquals(16, fight.get(2)[1]);
 
     controller.close();
     assertEquals(1, host.first.getVariations().size(), "the whole fight goes with the round");
+  }
+
+  @Test
+  void aFightIsPlayedOutForAsLongAsItLastsNotJustFourMoves() {
+    FakeHost host = new FakeHost();
+    // White climbs the fourth line from Q4, Black hanes along the third, move after move.
+    String[] white = {"Q4", "Q5", "Q6", "Q7", "Q8", "Q9"};
+    String[] black = {"R4", "R5", "R6", "R7", "R8", "R9"};
+    MoveData first = candidate(white[0], 600, 48, -1.0);
+    first.variation = new ArrayList<>(List.of(white[0], black[0]));
+    analyse(host.first.getData(), 1000, 48, -1.0, first, candidate("K10", 200, 40, -3));
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    int[] point = Board.convertNameToCoordinates(white[0], 19);
+    controller.boardClicked(point[0], point[1]);
+    for (int k = 1; k < white.length; k++) {
+      assertTrue(controller.fightGoesOn(), "move " + k);
+      now += GrillMeController.FIGHT_PAUSE_MILLIS;
+      controller.tick();
+      MoveData next = candidate(white[k], 700, 52, 1.0);
+      next.variation = new ArrayList<>(List.of(white[k], black[k]));
+      analyse(host.current.getData(), 1000, 52, 1.0, next, candidate("K10", 200, 41, -2));
+      now += 500;
+      controller.tick();
+      assertEquals(GrillMeController.Phase.ANSWERING, controller.phase());
+      point = Board.convertNameToCoordinates(white[k], 19);
+      controller.boardClicked(point[0], point[1]);
+      assertEquals(GrillVerdict.PERFECT, controller.grade().verdict());
+    }
+    assertEquals(white.length, controller.fightMove());
+    assertTrue(controller.fightGoesOn(), "still in the fight after six moves");
+  }
+
+  @Test
+  void aKoThreatElsewhereIsPartOfTheFightWhenTheLineComesBack() {
+    FakeHost host = new FakeHost();
+    MoveData q4 = candidate("Q4", 600, 48, -1.0);
+    // Black threatens at D16, White answers at D15, Black takes the ko back at R3.
+    q4.variation = new ArrayList<>(List.of("Q4", "D16", "D15", "R3"));
+    analyse(host.first.getData(), 1000, 48, -1.0, q4, candidate("R4", 300, 46.8, -1.3));
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    int[] q4Point = Board.convertNameToCoordinates("Q4", 19);
+    controller.boardClicked(q4Point[0], q4Point[1]);
+    assertTrue(controller.fightGoesOn());
+    controller.reply();
+    assertEquals("D16", controller.replyMove());
+
+    MoveData answer = candidate("D15", 700, 52, 1.0);
+    answer.variation = new ArrayList<>(List.of("D15", "R3"));
+    analyse(host.current.getData(), 1000, 52, 1.0, answer, candidate("K10", 200, 40, -2));
+    now += 500;
+    controller.tick();
+    assertEquals(2, controller.fightMove(), "the player has to answer the threat");
   }
 
   @Test

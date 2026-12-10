@@ -17,12 +17,88 @@ class GrillFightTest {
     return new GrillFight.Candidate(name, 300, winrate, lead);
   }
 
+  private static int[] p(int x, int y) {
+    return new int[] {x, y};
+  }
+
+  /** A fight in the lower right: the blunder at Q4 and the engine's move at R3. */
+  private static GrillFight.Area lowerRight() {
+    GrillFight.Stones none = GrillFight.Stones.empty(19, 19);
+    return GrillFight.Area.empty(19, 19).with(p(15, 15), none).with(p(16, 16), none);
+  }
+
   @Test
-  void movesWithinThreeLinesAreOneFight() {
-    assertTrue(GrillFight.local(new int[] {15, 15}, new int[] {16, 16}));
-    assertTrue(GrillFight.local(new int[] {3, 3}, new int[] {6, 0}));
-    assertFalse(GrillFight.local(new int[] {3, 3}, new int[] {7, 3}));
-    assertFalse(GrillFight.local(null, new int[] {7, 3}));
+  void movesOnOrNearTheFightsGroundBelongToIt() {
+    GrillFight.Area area = lowerRight();
+    assertTrue(GrillFight.belongs(area, List.of(p(17, 17))), "next to it");
+    assertTrue(GrillFight.belongs(area, List.of(p(13, 17))), "two lines away");
+    assertFalse(GrillFight.belongs(area, List.of(p(12, 15))), "three lines away");
+    assertFalse(GrillFight.belongs(area, List.of()));
+    assertFalse(GrillFight.belongs(null, List.of(p(15, 15))));
+  }
+
+  @Test
+  void theGroundTakesInEveryStoneOfTheGroupsAMoveTouches() {
+    GrillFight.Stones stones = GrillFight.Stones.empty(19, 19);
+    for (int x = 4; x <= 14; x++) {
+      stones = stones.with(x, 12, false); // a long white wall along the bottom
+    }
+    stones = stones.with(3, 3, true);
+    GrillFight.Area area = GrillFight.Area.empty(19, 19).with(p(15, 12), stones);
+
+    assertTrue(area.contains(4, 12), "the far end of the wall the move touches");
+    assertTrue(GrillFight.belongs(area, List.of(p(4, 14))), "a move against that end of the wall");
+    assertFalse(area.contains(3, 3), "a stone that is not touched");
+    assertFalse(GrillFight.belongs(area, List.of(p(3, 5))));
+    assertEquals(12, area.size(), "the move and the eleven stones of the wall");
+  }
+
+  @Test
+  void aKoThreatFarAwayBelongsWhenTheLineComesStraightBack() {
+    GrillFight.Area area = lowerRight();
+    // Threat at D16, answered at D15, then the ko in the corner again.
+    List<int[]> koThreat = List.of(p(3, 3), p(3, 4), p(16, 15));
+    assertTrue(GrillFight.belongs(area, koThreat));
+    // A big move elsewhere: the line stays elsewhere.
+    List<int[]> bigMove = List.of(p(3, 3), p(15, 3), p(9, 3));
+    assertFalse(GrillFight.belongs(area, bigMove));
+    assertFalse(
+        GrillFight.belongs(area, List.of(p(3, 3), p(16, 15))), "no answer on the spot: no trip");
+    assertFalse(GrillFight.belongs(area, List.of(p(3, 3))), "too short a line to tell");
+
+    // Once the threat is played it is part of the fight, so the answer to it is too.
+    GrillFight.Area withThreat = area.with(p(3, 3), GrillFight.Stones.empty(19, 19));
+    assertTrue(GrillFight.belongs(withThreat, List.of(p(3, 4), p(16, 15))));
+  }
+
+  @Test
+  void theFightIsOverWhenTurningAwayIsAboutAsGood() {
+    GrillFight.Candidate local = move("Q3", 52, 1);
+    assertTrue(
+        GrillFight.urgent(List.of(local, move("K10", 41, -2)), List.of(true, false), true),
+        "everything elsewhere loses 11%");
+    assertFalse(
+        GrillFight.urgent(List.of(local, move("K10", 50, 0)), List.of(true, false), true),
+        "a big move elsewhere is about as good");
+    assertTrue(
+        GrillFight.urgent(List.of(local, move("R2", 51.5, 1)), List.of(true, true), true),
+        "a second way to go on is still the fight");
+    GrillFight.Candidate barelyLooked = new GrillFight.Candidate("K10", 10, 51, 0);
+    assertTrue(
+        GrillFight.urgent(List.of(local, barelyLooked), List.of(true, false), true),
+        "a move the engine hardly looked at says nothing");
+    assertTrue(GrillFight.urgent(List.of(local), List.of(true), true), "nothing else searched");
+    assertFalse(GrillFight.urgent(List.of(), List.of(), true));
+  }
+
+  @Test
+  void whereTheGameIsDecidedPointsSayWhetherTheFightStillMatters() {
+    GrillFight.Candidate local = move("Q3", 95, 12);
+    assertTrue(
+        GrillFight.urgent(List.of(local, move("K10", 94.5, 9)), List.of(true, false), true),
+        "half a percent, but three points");
+    assertFalse(
+        GrillFight.urgent(List.of(local, move("K10", 94.5, 11)), List.of(true, false), true));
   }
 
   @Test
@@ -36,56 +112,21 @@ class GrillFightTest {
   }
 
   @Test
-  void theFightGoesOnOnlyWhenOneNearbyMoveIsClearlyBest() {
-    int[] reply = {16, 16};
-    int[] answer = {15, 15};
+  void aFightsNextMoveCountsAnyGoodMoveAsFound() {
     GrillFight.Position forcing = searched(800, move("Q3", 52, 1), move("K10", 41, -2));
-    Optional<GrillPuzzle> next =
-        GrillFight.nextMove(forcing, new int[] {15, 16}, reply, answer, 25, false);
+    Optional<GrillPuzzle> next = GrillFight.nextMove(forcing, 25, false);
     assertTrue(next.isPresent());
     assertEquals("", next.get().gameMove(), "no game move in a fight's later moves");
     assertEquals(11, next.get().gameWinrateLoss(), 1e-9, "the runner-up's loss");
     assertEquals(25, next.get().moveNumber());
 
-    GrillFight.Position calm = searched(800, move("Q3", 52, 1), move("K10", 48, 0));
-    assertTrue(GrillFight.nextMove(calm, new int[] {15, 16}, reply, answer, 25, false).isEmpty());
-    assertTrue(
-        GrillFight.nextMove(forcing, new int[] {3, 3}, reply, answer, 25, false).isEmpty(),
-        "the best move is elsewhere: the fight is over");
-    GrillFight.Position single = searched(800, move("Q3", 52, 1));
-    assertTrue(GrillFight.nextMove(single, new int[] {15, 16}, reply, answer, 25, false).isEmpty());
-  }
-
-  @Test
-  void whereTheGameIsDecidedPointsSayWhetherAMoveIsForcing() {
-    int[] near = {15, 16};
-    GrillFight.Position decided = searched(800, move("Q3", 95, 12), move("K10", 94, 7));
-    Optional<GrillPuzzle> next =
-        GrillFight.nextMove(decided, near, new int[] {16, 16}, new int[] {15, 15}, 25, true);
-    assertTrue(next.isPresent(), "1% win rate but 5 points");
-    // A good answer there is judged by points, not held back by the tiny win rate gap.
-    GrillJudge.Position before =
-        new GrillJudge.Position(
-            800,
-            95,
-            12,
-            true,
-            List.of(
-                new GrillJudge.Candidate("Q3", 500, 95, 12),
-                new GrillJudge.Candidate("R2", 200, 94.6, 10.5)));
+    GrillFight.Position open = searched(800, move("Q3", 52, 1), move("R2", 51, 0.5));
+    GrillPuzzle loose = GrillFight.nextMove(open, 25, false).get();
     assertEquals(
-        GrillVerdict.GREAT,
-        GrillJudge.fromSearchBefore(before, next.get(), "R2").get().verdict(),
-        "1.5 points lost is great");
-    GrillFight.Position small = searched(800, move("Q3", 95, 12), move("K10", 94, 10));
-    assertTrue(
-        GrillFight.nextMove(small, near, new int[] {16, 16}, new int[] {15, 15}, 25, true)
-            .isEmpty());
-  }
-
-  @Test
-  void aFightsLaterMoveIsJudgedAgainstTheRunnerUp() {
-    GrillPuzzle step = new GrillPuzzle(25, false, "", 11, Double.NaN);
+        GrillVerdict.GOOD_LOSS + GrillVerdict.MIN_IMPROVEMENT,
+        loose.gameWinrateLoss(),
+        1e-9,
+        "never so close that a good move would not count");
     GrillJudge.Position before =
         new GrillJudge.Position(
             800,
@@ -94,15 +135,19 @@ class GrillFightTest {
             false,
             List.of(
                 new GrillJudge.Candidate("Q3", 500, 52, 1),
-                new GrillJudge.Candidate("R2", 200, 49.5, 0),
+                new GrillJudge.Candidate("R2", 200, 47, 0),
                 new GrillJudge.Candidate("K10", 100, 41, 0)));
     assertEquals(
-        GrillVerdict.PERFECT, GrillJudge.fromSearchBefore(before, step, "Q3").get().verdict());
+        GrillVerdict.GOOD, GrillJudge.fromSearchBefore(before, loose, "R2").get().verdict());
     assertEquals(
-        GrillVerdict.GREAT, GrillJudge.fromSearchBefore(before, step, "R2").get().verdict());
-    assertEquals(
-        GrillVerdict.MISS, GrillJudge.fromSearchBefore(before, step, "K10").get().verdict());
+        GrillVerdict.MISS, GrillJudge.fromSearchBefore(before, loose, "K10").get().verdict());
+    assertTrue(GrillFight.nextMove(searched(0), 25, false).isEmpty());
+  }
+
+  @Test
+  void aFightsVerdictIsItsWorstMove() {
     assertEquals(GrillVerdict.MISS, GrillFight.worst(GrillVerdict.GOOD, GrillVerdict.MISS));
     assertEquals(GrillVerdict.GOOD, GrillFight.worst(null, GrillVerdict.GOOD));
+    assertTrue(GrillFight.MAX_MOVES >= 10, "long enough to play a whole fight out");
   }
 }

@@ -151,6 +151,29 @@ class GrillPopupTest {
   }
 
   @Test
+  void withoutARealPointClawdNeverPlaysAStone() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          Rectangle board = new Rectangle(0, 0, 760, 760);
+          GrillPopup popup = new GrillPopup(() -> now[0], () -> board);
+          GrillPopup.Content nowhere =
+              new GrillPopup.Content(
+                  "Mine!",
+                  GrillQuips.Tone.CLOSE,
+                  GrillMeStyle.BLUE,
+                  null,
+                  false,
+                  ClawdScene.Kind.PLAY_STONE,
+                  null,
+                  true);
+          popup.show(nowhere, List.of(), 19);
+          assertEquals(ClawdScene.Kind.PEEK_UP, popup.content().scene());
+          popup.show(content("Mine!", ClawdScene.Kind.PLAY_STONE), List.of(), 19);
+          assertEquals(ClawdScene.Kind.PLAY_STONE, popup.content().scene(), "15-15 is real");
+        });
+  }
+
+  @Test
   void theStoneGoesToItsPointOnTheGrid() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {

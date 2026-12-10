@@ -120,7 +120,7 @@ final class ClawdScene {
       case KNOCK:
         return 700;
       case PLAY_STONE:
-        return 900;
+        return 300;
       default:
         return 420;
     }
@@ -372,7 +372,7 @@ final class ClawdScene {
       stoneX = s.targetX();
       stoneY = s.targetY();
       stoneRadius = landed;
-      stoneAlpha = t < 1500 ? 1 : Math.max(0, 1 - (t - 1500) / 200.0);
+      stoneAlpha = 1; // it stays on its point; the board shows the same move under it
       ripple = t < LAND + 450 ? (t - LAND) / 450.0 : -1;
       boolean dust = t >= 1400 && t < 1800 && ((t - 1400) / 120) % 2 == 0;
       pose =
@@ -381,6 +381,10 @@ final class ClawdScene {
     } else {
       double u = (t - exit) / 600.0;
       x = lerp(standX, startX, easeIn(u));
+      stoneX = s.targetX();
+      stoneY = s.targetY();
+      stoneRadius = landed;
+      stoneAlpha = Math.max(0, 1 - u * 2);
       lift = Math.abs(Math.sin(t / 70.0)) * c * 0.8;
       pose = pose.eyes(fromLeft ? Eyes.LEFT : Eyes.RIGHT);
     }

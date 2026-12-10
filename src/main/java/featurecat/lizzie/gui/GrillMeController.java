@@ -92,6 +92,12 @@ final class GrillMeController {
   private int[] replyPoint;
   private String replyMove;
 
+  /** The fight's ground, which says whether the engine's next move is still part of it. */
+  private GrillFight.Area fightArea;
+
+  /** Whether the fight was played out to where the engine's moves leave it. */
+  private boolean fightOver;
+
   GrillMeController(GrillMeHost host) {
     this(host, System::currentTimeMillis);
   }
@@ -131,6 +137,23 @@ final class GrillMeController {
   /** Whether the engine is about to reply to a good answer, so the fight goes on. */
   boolean fightGoesOn() {
     return phase == Phase.JUDGED && pendingReply != null;
+  }
+
+  /** The point of the engine's coming reply while {@link #fightGoesOn}, else null. */
+  int[] pendingReplyPoint() {
+    if (!fightGoesOn()) {
+      return null;
+    }
+    int[] point = Board.convertNameToCoordinates(pendingReply, host.boardHeight());
+    return onBoard(point) ? point : null;
+  }
+
+  /**
+   * Whether the player has just played a fight out to its end (more than its first move, every move
+   * found), and the board numbers the whole fight.
+   */
+  boolean fightWon() {
+    return fightOver && fightMove > 1 && phase == Phase.JUDGED;
   }
 
   /** What the player answers now: the blunder's puzzle, or the fight's next move. */
@@ -385,14 +408,78 @@ final class GrillMeController {
     if (value.verdict().solved() && !value.playedBest()) {
       showBestOnBoard();
     }
+    if (value.verdict().solved() && !value.gameMove() && answerPoint != null) {
+      fightArea =
+          (fightMove == 1 ? seedFightArea() : fightArea).with(answerPoint, stones(answerNode));
+    }
     pendingReply = fightReply(value);
     fightPauseAt = pendingReply == null ? -1 : clock.getAsLong();
+    if (pendingReply == null && fightMove > 1 && value.verdict().solved()) {
+      endFight(answerNode); // the engine turns elsewhere after this answer
+    }
     host.refreshBoard();
   }
 
   /**
+   * Where the fight starts: the game's blunder, the engine's move instead of it, and the groups
+   * either touches.
+   */
+  private GrillFight.Area seedFightArea() {
+    GrillFight.Stones stones = stones(puzzleNode);
+    GrillFight.Area area = GrillFight.Area.empty(host.boardWidth(), host.boardHeight());
+    GrillPuzzle puzzle = session.current().puzzle();
+    area = area.with(Board.convertNameToCoordinates(puzzle.gameMove(), host.boardHeight()), stones);
+    String best = bestMove();
+    if (best != null) {
+      area = area.with(Board.convertNameToCoordinates(best, host.boardHeight()), stones);
+    }
+    return area;
+  }
+
+  /** The stones of a position, for which groups the fight's moves touch. */
+  private GrillFight.Stones stones(BoardHistoryNode node) {
+    int width = host.boardWidth();
+    int height = host.boardHeight();
+    byte[] cells = new byte[width * height];
+    featurecat.lizzie.rules.Stone[] stones = node == null ? null : node.getData().stones;
+    if (stones != null) {
+      for (int i = 0; i < cells.length && i < stones.length; i++) {
+        featurecat.lizzie.rules.Stone stone = stones[i];
+        cells[i] = (byte) (stone == null ? 0 : stone.isBlack() ? 1 : stone.isWhite() ? 2 : 0);
+      }
+    }
+    return new GrillFight.Stones(width, height, cells);
+  }
+
+  /** The engine's line as board points; a pass or an unknown move is null. */
+  private List<int[]> points(List<String> line) {
+    List<int[]> points = new ArrayList<>();
+    for (String move : line) {
+      int[] point = Board.convertNameToCoordinates(move, host.boardHeight());
+      points.add(onBoard(point) ? point : null);
+    }
+    return points;
+  }
+
+  /**
+   * The fight is played out up to {@code last}: the board numbers every move of it from the
+   * puzzle's position on, the way the engine shows a whole variation.
+   */
+  private void endFight(BoardHistoryNode last) {
+    fightOver = true;
+    List<int[]> moves = new ArrayList<>();
+    for (BoardHistoryNode node = last;
+        node != null && node != puzzleNode;
+        node = node.previous().orElse(null)) {
+      node.getData().lastMove.ifPresent(point -> moves.add(0, point));
+    }
+    marks.clear();
+    marks.showSequence(moves, session.current().puzzle().black());
+  }
+
+  /**
    * The engine's reply when the fight goes on after this answer: a good answer, a fight not yet at
-   * its last move, and a reply close to the answer. Null when the puzzle ends here.
+   * its last move, and a reply that belongs to the fight. Null when the puzzle ends here.
    */
   private String fightReply(GrillGrade value) {
     if (!value.verdict().solved()
@@ -412,7 +499,12 @@ final class GrillMeController {
       return null;
     }
     int[] point = Board.convertNameToCoordinates(reply, host.boardHeight());
-    return onBoard(point) && GrillFight.local(point, answerPoint) ? reply : null;
+    List<String> line = lineOf(answerNode, reply);
+    if (line.isEmpty()) {
+      List<String> answerLine = lineOf(node, answerMove);
+      line = answerLine.size() >= 2 ? answerLine.subList(1, answerLine.size()) : List.of(reply);
+    }
+    return onBoard(point) && GrillFight.belongs(fightArea, points(line)) ? reply : null;
   }
 
   /** Plays the engine's reply in the fight; its search then shows whether the fight goes on. */
@@ -442,6 +534,7 @@ final class GrillMeController {
     replyNode = after;
     replyPoint = point;
     replyMove = move;
+    fightArea = fightArea.with(point, stones(after));
     phase = Phase.REPLYING;
     target = GrillCheck.targetVisits(before == null ? 0 : before.visits());
     visits = 0;
@@ -452,23 +545,32 @@ final class GrillMeController {
     host.refreshBoard();
   }
 
-  /** The reply's position is searched: the player's next move, if it is forcing, or the end. */
+  /**
+   * The reply's position is searched: the player's next move, while the engine's best move there
+   * still belongs to the fight, or the end of the fight.
+   */
   private void afterReply() {
     GrillJudge.Position at = position(replyNode.getData());
-    int[] best =
-        at.best()
-            .map(c -> Board.convertNameToCoordinates(c.move(), host.boardHeight()))
-            .orElse(null);
+    GrillFight.Position searched = GrillFight.Position.of(at);
+    List<Boolean> belongs = new ArrayList<>();
+    for (GrillFight.Candidate candidate : searched.candidates()) {
+      List<String> line = lineOf(replyNode, candidate.move());
+      belongs.add(
+          GrillFight.belongs(fightArea, points(line.isEmpty() ? List.of(candidate.move()) : line)));
+    }
+    boolean goesOn =
+        fightMove < GrillFight.MAX_MOVES
+            && !belongs.isEmpty()
+            && belongs.get(0)
+            && GrillFight.urgent(searched.candidates(), belongs, searched.hasScore());
     Optional<GrillPuzzle> next =
-        GrillFight.nextMove(
-            GrillFight.Position.of(at),
-            best,
-            replyPoint,
-            answerPoint,
-            replyNode.getData().moveNumber + 1,
-            session.current().puzzle().black());
+        goesOn
+            ? GrillFight.nextMove(
+                searched, replyNode.getData().moveNumber + 1, session.current().puzzle().black())
+            : Optional.empty();
     if (next.isEmpty()) {
       phase = Phase.JUDGED; // the fight is settled: the board shows the engine's reply
+      endFight(replyNode);
       host.refreshBoard();
       return;
     }
@@ -901,6 +1003,8 @@ final class GrillMeController {
     replyNode = null;
     replyPoint = null;
     replyMove = null;
+    fightArea = null;
+    fightOver = false;
   }
 
   private void showGameMove() {

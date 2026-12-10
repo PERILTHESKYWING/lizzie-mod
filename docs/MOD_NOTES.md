@@ -99,7 +99,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   such as the pixel sword in `ClawdProps`), repainting only what changes; the header Clawd hides
   meanwhile. XIAO asked for these "fourth wall" scenes instead of a title, flame and signs in the
   header (2026-12-10). Points on the board come from the grid `GrillBoardMarks.paint` last saw. See
-  follow-up plays the best move's PV as numbered stones (`GrillMeController.followUp`).
+  follow-up plays the best move's PV as numbered stones (`GrillMeController.followUp`). Fights
+  (`training/GrillFight`, no model of its own): a move belongs to the fight when it is within 2
+  lines of its `Area` (points played plus every group they touch) or is a trip away that the
+  engine's line answers on the spot and then comes back (ko threats); it goes on only while every
+  well-searched move elsewhere loses 3% (1.5 points when decided). XIAO (2026-12-10): a far tenuki
+  can belong to the fight, so judge connection, not distance; 4 moves was too few, play the whole
+  variation out (now 12).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

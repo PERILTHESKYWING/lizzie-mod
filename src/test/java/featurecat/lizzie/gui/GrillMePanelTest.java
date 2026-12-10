@@ -187,6 +187,13 @@ class GrillMePanelTest {
           GrillButton keep = field(panel, "primaryButton", GrillButton.class);
           assertTrue(keep.isVisible());
           assertEquals("Keep fighting", keep.getText());
+          GrillPopup.Content stone = panel.popup().content();
+          assertEquals(ClawdScene.Kind.PLAY_STONE, stone.scene(), "Clawd plays the reply");
+          assertTrue(
+              java.util.Arrays.equals(Board.convertNameToCoordinates("R3", 19), stone.target()));
+          assertTrue(stone.blackStone(), "the engine has Black here");
+          assertEquals(
+              GrillQuips.Tone.RIGHT, stone.tone(), "with the line for the player's answer");
 
           keep.doClick();
           assertEquals(GrillMeController.Phase.REPLYING, panel.controller().phase());
@@ -202,10 +209,29 @@ class GrillMePanelTest {
           panel.sync();
 
           assertEquals(2, panel.controller().fightMove());
+          assertEquals(
+              ClawdScene.Kind.PLAY_STONE,
+              panel.popup().content().scene(),
+              "the next line waits for Clawd's scene");
+          now[0] += ClawdScene.duration(ClawdScene.Kind.PLAY_STONE, 3000);
+          panel.popup().tick();
+          panel.sync();
           assertTrue(panel.popup().showing());
           assertTrue(
               GrillQuips.FALLBACK
                   .get(GrillQuips.Kind.FIGHT)
+                  .contains(panel.popup().content().line()));
+
+          now[0] += GrillPopup.Timeline.total(panel.popup().content().line());
+          panel.popup().tick();
+          int[] q3 = Board.convertNameToCoordinates("Q3", 19);
+          assertTrue(panel.boardClicked(q3[0], q3[1]));
+          panel.sync();
+          assertTrue(panel.controller().fightWon());
+          assertEquals(ClawdScene.Kind.SLASH, panel.popup().content().scene(), "fight won");
+          assertTrue(
+              GrillQuips.FALLBACK
+                  .get(GrillQuips.Kind.FIGHT_WON)
                   .contains(panel.popup().content().line()));
           panel.controller().close();
           panel.sync();

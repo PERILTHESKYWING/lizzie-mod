@@ -174,6 +174,19 @@ final class GrillPopup extends JComponent {
       dismiss();
       return;
     }
+    if (next.scene() == ClawdScene.Kind.PLAY_STONE && !onGrid(next.target(), rows)) {
+      // Clawd only ever plays a stone on a real point: without one he waves instead.
+      next =
+          new Content(
+              next.line(),
+              next.tone(),
+              next.color(),
+              next.verdict(),
+              next.gameMove(),
+              ClawdScene.Kind.PEEK_UP,
+              null,
+              next.blackStone());
+    }
     content = next;
     boolean onTop = next.scene() == ClawdScene.Kind.KNOCK || placeOnTop(marks, rows);
     hold = Timeline.rest(next.line()) - Timeline.MIN_REST;
@@ -203,6 +216,15 @@ final class GrillPopup extends JComponent {
     setVisible(true);
     repaint();
     schedule();
+  }
+
+  private static boolean onGrid(int[] point, int rows) {
+    return point != null
+        && point.length >= 2
+        && point[0] >= 0
+        && point[1] >= 0
+        && point[0] < Math.max(rows, 1)
+        && point[1] < Math.max(rows, 1);
   }
 
   /** Where a scene plays: the board, and the point a stone goes to in board pixels. */
@@ -382,7 +404,9 @@ final class GrillPopup extends JComponent {
     }
   }
 
-  /** One frame of Clawd's scene, in board pixels: effects behind him, then Clawd and his prop. */
+  /**
+   * One frame of Clawd's scene, in board pixels: effects behind him, Clawd, then what he throws.
+   */
   private void paintScene(Graphics2D g, ClawdScene.Frame f) {
     if (f.slash() >= 0) {
       paintSlash(g, f.slash(), f.slash() < 1 ? 1 : f.afterglow());
@@ -390,6 +414,19 @@ final class GrillPopup extends JComponent {
     if (f.ripple() >= 0) {
       paintRings(g, f.stoneX(), f.stoneY(), f.stoneRadius(), f.ripple(), 2.6);
     }
+    if (f.clawd()) {
+      Graphics2D clawd = (Graphics2D) g.create();
+      try {
+        clawd.translate(f.x(), f.floor());
+        double scale = f.cell() / ClawdSprite.UNIT;
+        clawd.scale(scale, scale);
+        ClawdSprite.paint(clawd, 0, 0, ClawdSprite.UNIT, f.pose());
+        ClawdProps.paint(clawd, 0, 0, ClawdSprite.UNIT, f.pose(), f.prop());
+      } finally {
+        clawd.dispose();
+      }
+    }
+    // The loose stone flies in front of him.
     if (f.stoneAlpha() > 0) {
       Graphics2D stone = (Graphics2D) g.create();
       try {
@@ -403,18 +440,6 @@ final class GrillPopup extends JComponent {
             stage.blackStone());
       } finally {
         stone.dispose();
-      }
-    }
-    if (f.clawd()) {
-      Graphics2D clawd = (Graphics2D) g.create();
-      try {
-        clawd.translate(f.x(), f.floor());
-        double scale = f.cell() / ClawdSprite.UNIT;
-        clawd.scale(scale, scale);
-        ClawdSprite.paint(clawd, 0, 0, ClawdSprite.UNIT, f.pose());
-        ClawdProps.paint(clawd, 0, 0, ClawdSprite.UNIT, f.pose(), f.prop());
-      } finally {
-        clawd.dispose();
       }
     }
     if (f.knock() >= 0) {

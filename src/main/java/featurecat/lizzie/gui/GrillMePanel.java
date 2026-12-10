@@ -112,6 +112,11 @@ public final class GrillMePanel extends JPanel {
   private int fillIndex = -1;
   private int seenStreak;
   private int seenFightMove = 1;
+  private boolean seenFightWon;
+
+  /** A pop-up that waits for the one on the board to finish, such as "Fight won!". */
+  private Runnable queuedPopup;
+
   private GrillSession.Award seenAward;
   private boolean seenRevealed;
   private GrillClawdCues.Moment clawdMoment;
@@ -361,6 +366,7 @@ public final class GrillMePanel extends JPanel {
       popAt = -1;
       particles.clear();
       seenRevealed = false;
+      queuedPopup = null;
       popup.dismiss();
     }
     if (controller.phase() == GrillMeController.Phase.ANSWERING && controller.award() == null) {
@@ -392,9 +398,20 @@ public final class GrillMePanel extends JPanel {
     if (controller.fightMove() > seenFightMove
         && controller.phase() == GrillMeController.Phase.ANSWERING) {
       popAt = now;
-      showFightPopup();
+      afterPopup(this::showFightPopup);
     }
     seenFightMove = controller.fightMove();
+    if (controller.fightWon() && !seenFightWon) {
+      seenFightWon = true;
+      afterPopup(this::showFightWonPopup);
+    } else if (!controller.fightWon()) {
+      seenFightWon = false;
+    }
+    if (queuedPopup != null && !popup.showing()) {
+      Runnable next = queuedPopup;
+      queuedPopup = null;
+      next.run();
+    }
     if (session != null) {
       if (session.streak() > seenStreak) {
         streakAt = now;
@@ -437,8 +454,14 @@ public final class GrillMePanel extends JPanel {
     if (kind == null) {
       return;
     }
+    if (controller.fightWon()) {
+      return; // "Fight won!" says it for this answer
+    }
     GrillGrade grade = award.grade();
     GrillVerdict verdict = grade.verdict();
+    // In a fight Clawd plays the engine's reply himself; his stone lands as it is played.
+    int[] reply = controller.pendingReplyPoint();
+    boolean clawd = settings.clawd().isOn();
     popup.show(
         new GrillPopup.Content(
             quips.pick(kind),
@@ -446,10 +469,47 @@ public final class GrillMePanel extends JPanel {
             GrillMeStyle.verdictColor(verdict, grade.gameMove()),
             verdict,
             grade.gameMove(),
-            settings.clawd().isOn() ? scene(award) : null,
+            !clawd ? null : reply != null ? ClawdScene.Kind.PLAY_STONE : scene(award),
+            reply,
+            !controller.session().current().puzzle().black()),
+        withPoint(boardMarks(), reply),
+        controller.boardRows());
+  }
+
+  private static List<int[]> withPoint(List<int[]> marks, int[] point) {
+    if (point == null) {
+      return marks;
+    }
+    List<int[]> all = new ArrayList<>(marks);
+    all.add(point);
+    return all;
+  }
+
+  /** Shows a pop-up now, or after the one on the board when one is playing. */
+  private void afterPopup(Runnable show) {
+    if (popup.showing()) {
+      queuedPopup = show;
+    } else {
+      show.run();
+    }
+  }
+
+  /** The fight is played out: Clawd's sword slash, and the whole fight numbered on the board. */
+  private void showFightWonPopup() {
+    if (!settings.popups() || !controller.fightWon()) {
+      return;
+    }
+    popup.show(
+        new GrillPopup.Content(
+            quips.pick(GrillQuips.Kind.FIGHT_WON),
+            GrillQuips.Tone.RIGHT,
+            GrillMeStyle.PERFECT,
+            GrillVerdict.PERFECT,
+            false,
+            settings.clawd().isOn() ? ClawdScene.Kind.SLASH : null,
             null,
             false),
-        boardMarks(),
+        controller.marks().sequence(),
         controller.boardRows());
   }
 
@@ -496,9 +556,16 @@ public final class GrillMePanel extends JPanel {
 
   /** The engine hit back: the fight goes on and the player has to answer again. */
   private void showFightPopup() {
-    if (!settings.popups()) {
+    if (!settings.popups()
+        || controller.phase() != GrillMeController.Phase.ANSWERING
+        || controller.fightMove() < 2) {
       return;
     }
+    int[] reply =
+        controller.replyMove() == null
+            ? null
+            : featurecat.lizzie.rules.Board.convertNameToCoordinates(
+                controller.replyMove(), controller.boardRows());
     popup.show(
         new GrillPopup.Content(
             quips.pick(GrillQuips.Kind.FIGHT),
@@ -506,10 +573,10 @@ public final class GrillMePanel extends JPanel {
             GrillMeStyle.BLUE,
             null,
             false,
-            Act.HMM,
-            Mood.IDLE,
-            settings.clawd().isOn()),
-        boardMarks(),
+            null,
+            null,
+            false),
+        reply == null ? boardMarks() : List.of(reply),
         controller.boardRows());
   }
 
