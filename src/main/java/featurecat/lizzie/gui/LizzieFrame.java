@@ -16059,6 +16059,7 @@ public class LizzieFrame extends JFrame {
     boolean reopen = reopenWholeGameAnalysisAfterHandoff;
     reopenWholeGameAnalysisAfterHandoff = false;
     boolean complete = session.state() == WholeGameAnalysisSession.State.COMPLETE;
+    String doneKey = WholeGameAnalysisDialog.doneKey(wholeGameAnalysisDialog);
     if (analysisEngine == completedEngine) {
       analysisEngine = null;
     }
@@ -16076,7 +16077,7 @@ public class LizzieFrame extends JFrame {
       }
     }
     if (complete) {
-      showWholeGameAnalysisCompleteNotice();
+      showWholeGameAnalysisCompleteNotice(doneKey);
       setMainPanelFocus();
     }
     if (reopen) {
@@ -16084,9 +16085,8 @@ public class LizzieFrame extends JFrame {
     }
   }
 
-  protected void showWholeGameAnalysisCompleteNotice() {
-    Utils.showMsgNoModalForTime(
-        Lizzie.resourceBundle.getString("WholeGameAnalysis.resultsShown"), 5);
+  protected void showWholeGameAnalysisCompleteNotice(String key) {
+    Utils.showMsgNoModalForTime(Lizzie.resourceBundle.getString(key), 5);
   }
 
   private boolean isWholeGameAnalysisConflict(boolean ownsOrdinaryBatch, boolean ownsFlashBatch) {

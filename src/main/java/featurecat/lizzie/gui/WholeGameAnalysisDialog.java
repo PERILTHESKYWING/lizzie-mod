@@ -141,6 +141,13 @@ public final class WholeGameAnalysisDialog extends JDialog
     return continueMode;
   }
 
+  /** The notice shown once {@code dialog}'s analysis is complete. */
+  static String doneKey(WholeGameAnalysisDialog dialog) {
+    return dialog != null && dialog.continueMode
+        ? "ContinueAnalysis.done"
+        : "WholeGameAnalysis.resultsShown";
+  }
+
   /** The stage line's string: Continue analysis names its own two steps. */
   static String detailKey(boolean continueMode, String detailKey) {
     if (continueMode && "WholeGameAnalysis.baseline".equals(detailKey)) {
