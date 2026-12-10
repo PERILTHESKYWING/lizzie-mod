@@ -98,7 +98,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   and plays a `ClawdScene` (pure timelines: SLASH, PEEK_UP, PEEK_SIDE, KNOCK, PLAY_STONE; props
   such as the pixel sword in `ClawdProps`), repainting only what changes; the header Clawd hides
   meanwhile. XIAO asked for these "fourth wall" scenes instead of a title, flame and signs in the
-  header (2026-12-10). Points on the board come from the grid `GrillBoardMarks.paint` last saw. See
+  header (2026-12-10). A PLAY_STONE request plays as one of five ways (`ClawdStoneScenes`: toss,
+  PLACE_BY_HAND from across the board, CATAPULT from the far bottom corner, CLOUD_DROP, DUNK),
+  picked by `GrillPopup` among the ones whose `fits` holds for the point, never the last one
+  (`playing()` is the way chosen; `content().scene()` stays PLAY_STONE). All land at
+  `ClawdScene.LAND`; catapult, cloud and reaching arm are cell art in `ClawdRigs`. XIAO
+  (2026-12-10): one stone animation gets boring, and each must make sense for the point.
+  Points on the board come from the grid `GrillBoardMarks.paint` last saw. See
   follow-up plays the best move's PV as numbered stones (`GrillMeController.followUp`). Fights
   (`training/GrillFight`, no model of its own): a move belongs to the fight when it is within 2
   lines of its `Area` (points played plus every group they touch) or is a trip away that the
