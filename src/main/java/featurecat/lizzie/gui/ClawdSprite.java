@@ -28,6 +28,9 @@ final class ClawdSprite {
   static final Color DROP = new Color(0x8c, 0xc3, 0xff);
   static final Color SPARKLE = new Color(0xff, 0xe0, 0x8a);
   static final Color BULB_BASE = new Color(0x8b, 0x95, 0x91);
+  static final Color INK = new Color(0x50, 0x56, 0x60);
+  static final Color GOLD = new Color(0xbe, 0x8c, 0x28);
+  static final Color DROP_DEEP = new Color(0x46, 0x8c, 0xdc);
   private static final Color[] CONFETTI = {
     new Color(0x5f, 0xd3, 0xa5),
     new Color(0xf2, 0xc1, 0x4e),
@@ -101,7 +104,14 @@ final class ClawdSprite {
     DROP(ClawdSprite.DROP, new String[] {".#", "##", "##"}),
     /** A light bulb; {@code +} marks its grey base. */
     BULB(CoachPanel.WARNING, new String[] {".##.", "####", "####", ".++."}),
-    CONFETTI(null, null);
+    CONFETTI(null, null),
+    /** Darker and bolder signs for a light toolbar strip (Clawd's perch in the main window). */
+    BANG_BOLD(null, new String[] {"##", "##", "##", "..", "##"}),
+    DOTS_INK(ClawdSprite.INK, new String[] {"#.#.#"}),
+    Z_INK(ClawdSprite.INK, new String[] {"###", ".#.", "###"}),
+    SPARKLE_GOLD(ClawdSprite.GOLD, new String[] {".#.", "#.#", ".#."}),
+    SPARKLE_GOLD_SMALL(ClawdSprite.GOLD, new String[] {"#"}),
+    DROP_DEEP(ClawdSprite.DROP_DEEP, new String[] {".#", "##", "##"});
 
     /** The colour, or null when the pose picks it. */
     final Color color;
@@ -114,7 +124,7 @@ final class ClawdSprite {
     }
 
     boolean dots() {
-      return this == DOTS_1 || this == DOTS_2 || this == DOTS_3;
+      return this == DOTS_1 || this == DOTS_2 || this == DOTS_3 || this == DOTS_INK;
     }
   }
 
@@ -282,7 +292,7 @@ final class ClawdSprite {
     if (mark.dots()) {
       markLeft = left + 6 * cell;
       markTop = top - 2 * cell;
-    } else if (mark == Mark.DROP) {
+    } else if (mark == Mark.DROP || mark == Mark.DROP_DEEP) {
       markLeft = left + (COLUMNS - 1) * cell;
       markTop = top - cell - rise;
     }

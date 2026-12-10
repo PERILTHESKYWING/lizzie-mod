@@ -12,22 +12,28 @@ import java.awt.geom.AffineTransform;
  * characters; a letter picks the colour.
  */
 final class ClawdKit {
-  static final Color CUP = new Color(0xe9, 0xf1, 0xee);
-  static final Color CUP_SHADE = new Color(0x9f, 0xbf, 0xb4);
-  static final Color STEAM = new Color(0xb4, 0xbd, 0xc6);
+  /** A celadon cup: body, its shaded side and the pale rim. */
+  static final Color CUP = new Color(0x82, 0xb6, 0xa0);
+
+  static final Color CUP_SHADE = new Color(0x52, 0x80, 0x6e);
+  static final Color CUP_RIM = new Color(0xe1, 0xf0, 0xe8);
+  static final Color STEAM = new Color(0x9a, 0xa6, 0xb2);
   static final Color PAPER = new Color(0xf6, 0xef, 0xdc);
   static final Color INK = new Color(0x4a, 0x4f, 0x57);
   static final Color WOOD = new Color(0x9a, 0x67, 0x3c);
   static final Color WOOD_DARK = new Color(0x6b, 0x4a, 0x2f);
   static final Color STRAW = new Color(0xd9, 0xb4, 0x62);
+  static final Color STRAW_SHADE = new Color(0xa8, 0x7e, 0x30);
   static final Color SEAL = new Color(0xb8, 0x3b, 0x2e);
   static final Color STONE_BLACK = new Color(0x22, 0x23, 0x27);
   static final Color STONE_BLACK_LIT = new Color(0x5c, 0x5e, 0x66);
   static final Color STONE_WHITE = new Color(0xf7, 0xf6, 0xf1);
-  static final Color STONE_WHITE_SHADE = new Color(0xb9, 0xb7, 0xae);
-  static final Color CLOUD = new Color(0xfb, 0xfd, 0xff);
-  static final Color CLOUD_SHADE = new Color(0xcd, 0xe2, 0xf6);
-  static final Color CLOUD_EDGE = new Color(0xa8, 0xc8, 0xe8);
+  static final Color STONE_WHITE_SHADE = new Color(0xcf, 0xcc, 0xc2);
+  static final Color STONE_WHITE_RIM = new Color(0x60, 0x5f, 0x5a);
+  static final Color SEAL_PAPER = new Color(0xfb, 0xf6, 0xee);
+  static final Color CLOUD = new Color(0xff, 0xff, 0xff);
+  static final Color CLOUD_SHADE = new Color(0xbe, 0xd6, 0xf0);
+  static final Color CLOUD_EDGE = new Color(0x78, 0xa0, 0xd2);
 
   /**
    * A look: rows of cells from {@code (x, y)} in Clawd's grid. {@code .} is empty; the other
@@ -41,15 +47,17 @@ final class ClawdKit {
 
   /** The red seal the stamp leaves on the floor beside Clawd; it stays put while he moves. */
   private static final Art SEAL_MARK =
-      new Art(16, 5, true, "rrrrrr", "r.rr.r", "rrrrrr", "r.rr.r", "rrrrrr");
+      new Art(16, 4, true, "rrrrrr", "rqqqqr", "rqrrqr", "rqrrqr", "rqqqqr", "rrrrrr");
 
   enum Kit {
     NONE(),
     /** A cup in the raised right hand ({@link ClawdSprite.Arm#LIFT}), steam curling up. */
-    CUP_STEAM_A(new Art(15, -3, "..s", ".s.", "...", "ccc", "cCc")),
-    CUP_STEAM_B(new Art(15, -3, ".s.", "..s", "...", "ccc", "cCc")),
+    CUP_STEAM_A(
+        new Art(14, -5, "..s...", "...s..", "..s...", "hhhhh.", "ccccCC", ".ccC.C", ".cCC..")),
+    CUP_STEAM_B(
+        new Art(14, -5, "...s..", "..s...", "...s..", "hhhhh.", "ccccCC", ".ccC.C", ".cCC..")),
     /** The cup at his face, a sip. */
-    CUP_SIP(new Art(12, 2, "ccc", "cCc")),
+    CUP_SIP(new Art(10, 2, "hhhhh", "ccccC", ".ccC.", ".cCC.")),
     /** A scroll held open in front of him, written in lines. */
     SCROLL(
         new Art(
@@ -63,8 +71,10 @@ final class ClawdKit {
     /** The scroll rolled up, across his hands. */
     SCROLL_SHUT(new Art(0, 5, "wwwwwwwwwwwwwwww")),
     /** A broom in the lowered right hand, bristles on the floor. */
-    BROOM_A(new Art(15, 4, "w....", ".w...", ".w...", "..w..", "yyyyy", "yyyyy")),
-    BROOM_B(new Art(15, 4, "w....", ".w...", "..w..", "..w..", ".yyyyy", ".yyyyy")),
+    BROOM_A(new Art(15, 3, "w.....", ".w....", ".w....", "..w...", "yYyyYy", "yYyyYy", "yYyyYy")),
+    BROOM_B(
+        new Art(
+            15, 3, "w......", ".w.....", "..w....", "..w....", ".yYyyYy", ".yYyyYy", ".yYyyYy")),
     /** A seal stamp raised in the right hand ({@link ClawdSprite.Arm#HIGH}). */
     STAMP_UP(new Art(13, -6, ".WW.", "wwww", "wwww", "rrrr")),
     /** The stamp pressed onto the floor beside him. */
@@ -74,17 +84,20 @@ final class ClawdKit {
     /** The seal alone. */
     SEAL(SEAL_MARK),
     /** A black or a white stone held up in the right hand; {@code rise} lifts it into the air. */
-    STONE_BLACK(new Art(15, -2, ".kk.", "kKkk", "kkkk", ".kk.")),
-    STONE_WHITE(new Art(15, -2, ".oo.", "oooo", "ooOo", ".OO.")),
+    STONE_BLACK(new Art(14, -3, ".kkk.", "kKkkk", "kkkkk", "kkkkk", ".kkk.")),
+    STONE_WHITE(new Art(14, -3, ".ggg.", "goooO", "goooO", "gOOOg", ".ggg.")),
     /** A small cloud under his feet; he rises with it. */
     CLOUD(
         new Art(
-            -1,
-            7,
-            "..####....###.....",
-            ".################.",
-            "##################",
-            ".~~~~~~~~~~~~~~~~."));
+            -2,
+            5,
+            ".........eeee........",
+            "...eee..e####e..eee..",
+            "..e###ee######ee###e.",
+            ".e#################e.",
+            "e###################e",
+            "e~~~~~~~~~~~~~~~~~~~e",
+            ".eeeeeeeeeeeeeeeeeee."));
 
     private final Art[] art;
 
@@ -143,6 +156,8 @@ final class ClawdKit {
     switch (c) {
       case 'c':
         return CUP;
+      case 'h':
+        return CUP_RIM;
       case 'C':
         return CUP_SHADE;
       case 's':
@@ -157,6 +172,8 @@ final class ClawdKit {
         return WOOD_DARK;
       case 'y':
         return STRAW;
+      case 'Y':
+        return STRAW_SHADE;
       case 'r':
         return SEAL;
       case 'k':
@@ -167,6 +184,12 @@ final class ClawdKit {
         return STONE_WHITE;
       case 'O':
         return STONE_WHITE_SHADE;
+      case 'g':
+        return STONE_WHITE_RIM;
+      case 'q':
+        return SEAL_PAPER;
+      case 'e':
+        return CLOUD_EDGE;
       case '#':
         return CLOUD;
       case '~':

@@ -50,8 +50,11 @@ final class ClawdPerch extends JComponent {
   static final long SETTLE_MS = 350;
   static final long ANALYSIS_WAIT_MS = 2500;
   static final long PASTIME_AFTER = 20_000;
-  static final long PASTIME_GAP = 25_000;
+  static final long PASTIME_GAP = 40_000;
   static final long SLEEP_AFTER = 240_000;
+
+  /** A big reaction this soon after the last one is only a glance, so stepping never nags. */
+  static final long REACTION_GAP = 3000;
 
   private static final int UNIT = ClawdSprite.UNIT;
 
@@ -92,6 +95,7 @@ final class ClawdPerch extends JComponent {
   private Act lastPastime;
   private long lastPlaced;
   private boolean hidden;
+  private long lastReaction = Long.MIN_VALUE / 2;
 
   ClawdPerch(Supplier<BoardHistoryList> history, Supplier<Config> config) {
     this(history, config, System::currentTimeMillis, new Random());
@@ -349,6 +353,13 @@ final class ClawdPerch extends JComponent {
   }
 
   private void react(PerchWatch.Event event, PerchWatch.Facts facts) {
+    long now = clock.getAsLong();
+    boolean big = event != PerchWatch.Event.MOVE && event != PerchWatch.Event.GAME_END;
+    if (big && now - lastReaction < REACTION_GAP) {
+      event = PerchWatch.Event.MOVE;
+    } else if (big) {
+      lastReaction = now;
+    }
     switch (event) {
       case GAME_END:
         play(Act.GAME_END, facts.blackWon());
@@ -405,9 +416,8 @@ final class ClawdPerch extends JComponent {
     int from = clamp(standing() < 0 ? home() : standing());
     int to = from;
     if (next == Act.ARRIVE) {
-      to = home();
-      from = clamp(getWidth()); // from the right end, behind the toolbar's last control
-      from = Math.max(to, from);
+      from = home();
+      to = from;
     } else if (next == Act.STROLL) {
       to = strollTarget(from);
     }
@@ -456,7 +466,7 @@ final class ClawdPerch extends JComponent {
     if (act != null && clip.done(t)) {
       x = clip.endX();
       if (act.pastime()) {
-        nextPastime = now + PASTIME_GAP + random.nextInt((int) PASTIME_GAP);
+        nextPastime = now + PASTIME_GAP + random.nextInt(50_000);
       }
       act = null;
       clip = PerchMotion.rest(x);
@@ -565,8 +575,9 @@ final class ClawdPerch extends JComponent {
     return px >= left && px < left + 12 * UNIT && py >= top && py < floor;
   }
 
+  /** His feet rest on the toolbar's bottom border, the perch's last row. */
   private int floor() {
-    return getHeight() - 1;
+    return getHeight();
   }
 
   @Override

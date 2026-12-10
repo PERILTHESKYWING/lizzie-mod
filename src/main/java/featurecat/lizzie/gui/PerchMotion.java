@@ -61,9 +61,20 @@ final class PerchMotion {
     }
   }
 
-  /** The pastimes, in no particular order. */
+  /** The pastimes; the calm 道 ones (tea, scroll, tai chi, cloud) twice as likely as the rest. */
   static final List<Act> PASTIMES =
-      List.of(Act.TEA, Act.SCROLL, Act.TAICHI, Act.CLOUD, Act.SWEEP, Act.STRETCH, Act.JUGGLE);
+      List.of(
+          Act.TEA,
+          Act.SCROLL,
+          Act.TAICHI,
+          Act.CLOUD,
+          Act.TEA,
+          Act.SCROLL,
+          Act.TAICHI,
+          Act.CLOUD,
+          Act.SWEEP,
+          Act.STRETCH,
+          Act.JUGGLE);
 
   /**
    * One moment of a clip.
@@ -106,10 +117,10 @@ final class PerchMotion {
   static Clip sleep(int x) {
     Pose asleep = R.eyes(Eyes.CLOSED);
     return new Script(x)
-        .hold(700, asleep.mark(Mark.Z))
-        .hold(700, asleep.mark(Mark.Z).rise(3))
-        .hold(700, asleep.squashed().mark(Mark.Z).rise(6))
-        .hold(700, asleep.squashed().mark(Mark.Z).rise(9))
+        .hold(700, asleep.mark(Mark.Z_INK))
+        .hold(700, asleep.mark(Mark.Z_INK).rise(3))
+        .hold(700, asleep.squashed().mark(Mark.Z_INK).rise(6))
+        .hold(700, asleep.squashed().mark(Mark.Z_INK).rise(9))
         .hold(900, asleep)
         .hold(1400, asleep.squashed())
         .loop();
@@ -127,7 +138,9 @@ final class PerchMotion {
     Script s = new Script(x);
     switch (act) {
       case ARRIVE:
-        return s.walk(to)
+        // Pops up from behind the toolbar's edge, as in the AI Coach.
+        return s.lift(360, R.lift(-(ClawdSprite.ROWS + 1) * ClawdSprite.UNIT), Kit.NONE, 0)
+            .hold(90, R.squashed())
             .hold(140, R)
             .hold(170, WAVE_OUT)
             .hold(170, WAVE_IN)
@@ -138,10 +151,12 @@ final class PerchMotion {
             .hold(300, HAPPY)
             .once();
       case BLUNDER:
-        Pose startled = R.eyes(Eyes.WIDE).arms(Arm.OUT, Arm.OUT).mark(Mark.BANG, ClawdKit.SEAL);
-        Pose slump = R.squashed().eyes(Eyes.DOWN).arms(Arm.DOWN, Arm.DOWN).mark(Mark.DROP);
+        Pose startled =
+            R.eyes(Eyes.WIDE).arms(Arm.OUT, Arm.OUT).mark(Mark.BANG_BOLD, ClawdKit.SEAL);
+        Pose slump = R.squashed().eyes(Eyes.DOWN).arms(Arm.DOWN, Arm.DOWN).mark(Mark.DROP_DEEP);
         return s.hold(70, R.squashed().eyes(Eyes.WIDE))
             .hop(200, startled.tucked(), Kit.NONE, 6)
+            .hold(70, startled.squashed())
             .hold(60, startled.shift(-2))
             .hold(60, startled.shift(2))
             .hold(60, startled.shift(-2))
@@ -153,11 +168,11 @@ final class PerchMotion {
             .once();
       case GREAT:
         return s.hold(90, HAPPY.squashed())
-            .hop(400, CHEER.tucked().mark(Mark.SPARKLE), Kit.NONE, 12)
-            .hold(80, CHEER.squashed().mark(Mark.SPARKLE_SMALL))
-            .hop(340, CHEER.tucked().mark(Mark.SPARKLE), Kit.NONE, 9)
-            .hold(90, HAPPY.squashed().mark(Mark.SPARKLE_SMALL))
-            .hold(800, HAPPY.arms(Arm.SIDE, Arm.LIFT).mark(Mark.SPARKLE))
+            .hop(400, CHEER.tucked().mark(Mark.SPARKLE_GOLD), Kit.NONE, 12)
+            .hold(80, CHEER.squashed().mark(Mark.SPARKLE_GOLD_SMALL))
+            .hop(340, CHEER.tucked().mark(Mark.SPARKLE_GOLD), Kit.NONE, 9)
+            .hold(90, HAPPY.squashed().mark(Mark.SPARKLE_GOLD_SMALL))
+            .hold(800, HAPPY.arms(Arm.SIDE, Arm.LIFT).mark(Mark.SPARKLE_GOLD))
             .once();
       case CAPTURE:
         return s.hold(320, WATCH)
@@ -168,8 +183,9 @@ final class PerchMotion {
             .hold(500, HOLD, stone)
             .once();
       case PASS:
-        return s.hold(400, R.eyes(Eyes.UP))
-            .hold(1200, R.squashed().eyes(Eyes.UP).arms(Arm.OUT, Arm.OUT).mark(Mark.DOTS_3))
+        return s.hold(400, R.eyes(Eyes.LEFT))
+            .hold(
+                1300, R.squashed().eyes(Eyes.UP_RIGHT).arms(Arm.LIFT, Arm.LIFT).mark(Mark.DOTS_INK))
             .hold(300, R)
             .once();
       case GAME_END:
@@ -178,8 +194,8 @@ final class PerchMotion {
             .hold(300, R);
         if (stone != Kit.NONE) {
           s.hop(320, HAPPY.tucked().arms(Arm.SIDE, Arm.LIFT), stone, 8)
-              .hold(1500, HAPPY.arms(Arm.SIDE, Arm.LIFT).mark(Mark.SPARKLE), stone)
-              .hold(260, HAPPY.arms(Arm.SIDE, Arm.LIFT).mark(Mark.SPARKLE_SMALL), stone)
+              .hold(1500, HAPPY.arms(Arm.SIDE, Arm.LIFT).mark(Mark.SPARKLE_GOLD), stone)
+              .hold(260, HAPPY.arms(Arm.SIDE, Arm.LIFT).mark(Mark.SPARKLE_GOLD_SMALL), stone)
               .hold(600, HAPPY.arms(Arm.SIDE, Arm.LIFT), stone);
         }
         return s.once();
@@ -199,7 +215,12 @@ final class PerchMotion {
       case WAKE:
         return s.hold(320, R.eyes(Eyes.WIDE)).hold(130, BLINK).hold(300, R).once();
       case GLANCE:
-        return s.hold(1500, WATCH).hold(120, BLINK).once();
+        // Leans a step toward the board to look.
+        return s.hold(250, WATCH.squashed())
+            .hold(1400, WATCH.shift(-6))
+            .hold(120, BLINK.shift(-6))
+            .hold(200, WATCH.shift(-3))
+            .once();
       case TEA:
         Pose sip = R.eyes(Eyes.CLOSED).arms(Arm.SIDE, Arm.LIFT);
         return s.hold(500, HOLD, Kit.CUP_STEAM_A)
@@ -227,22 +248,23 @@ final class PerchMotion {
         Pose calm = R.eyes(Eyes.CLOSED);
         return s.hold(600, calm)
             .hold(900, calm.arms(Arm.OUT, Arm.OUT))
-            .hold(900, calm.arms(Arm.UP, Arm.UP))
-            .hold(1100, calm.arms(Arm.HIGH, Arm.HIGH))
-            .hold(900, calm.arms(Arm.UP, Arm.OUT).shift(-3))
-            .hold(900, calm.arms(Arm.OUT, Arm.UP).shift(3))
-            .hold(1000, calm.squashed().arms(Arm.DOWN, Arm.DOWN))
+            .hold(900, calm.arms(Arm.UP, Arm.UP).lift(2))
+            .hold(1000, calm.squashed().arms(Arm.POINT, Arm.DOWN).shift(-3))
+            .hold(1000, calm.squashed().arms(Arm.DOWN, Arm.POINT).shift(3))
+            .hold(900, calm.tucked().arms(Arm.OUT, Arm.HIGH).lift(3))
+            .hold(1000, calm.arms(Arm.HIGH, Arm.HIGH))
+            .hold(900, calm.squashed().arms(Arm.DOWN, Arm.DOWN))
             .hold(500, calm)
             .hold(300, R)
             .once();
       case CLOUD:
         Pose still = R.eyes(Eyes.CLOSED).arms(Arm.DOWN, Arm.DOWN);
         return s.hold(400, R.eyes(Eyes.DOWN), Kit.CLOUD)
-            .lift(1000, still, Kit.CLOUD, 6)
-            .hold(2200, still.lift(6), Kit.CLOUD)
-            .hold(1200, still.lift(5), Kit.CLOUD)
-            .hold(2200, still.lift(6), Kit.CLOUD)
-            .lift(900, still.lift(6), Kit.CLOUD, 0)
+            .lift(1100, still, Kit.CLOUD, 9)
+            .hold(2200, still.lift(9), Kit.CLOUD)
+            .hold(1200, still.lift(8), Kit.CLOUD)
+            .hold(2200, still.lift(9), Kit.CLOUD)
+            .lift(1000, still.lift(9), Kit.CLOUD, 0)
             .hold(500, HAPPY, Kit.CLOUD)
             .once();
       case SWEEP:
