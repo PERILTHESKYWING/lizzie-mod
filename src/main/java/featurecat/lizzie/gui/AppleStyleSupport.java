@@ -4,6 +4,7 @@ import featurecat.lizzie.AppLocale;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.theme.MorandiPalette;
+import featurecat.lizzie.util.FallbackFonts;
 import featurecat.lizzie.util.LocaleFontSupport;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -684,7 +685,7 @@ public final class AppleStyleSupport {
                 locale, key -> LocaleFontSupport.resolveLanguageFontName("Segoe UI", key));
       }
     }
-    return new Font(family, style, Math.max(Config.frameFontSize, Math.round(size)));
+    return FallbackFonts.of(family, style, Math.max(Config.frameFontSize, Math.round(size)));
   }
 
   static Color controlTextColor() {

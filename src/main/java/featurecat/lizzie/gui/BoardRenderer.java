@@ -38,8 +38,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class BoardRenderer {
   enum MoveOverlayOrder {
@@ -796,16 +794,6 @@ public class BoardRenderer {
         boardWidth);
   }
 
-  // Compiled once: drawName calls this for both players on every repaint.
-  static final Pattern KOREAN_NAME_PATTERN =
-      Pattern.compile(
-          "^[\\u1100-\\u11ff\\uac00-\\ud7af\\u3130-\\u318F\\u3200-\\u32FF\\uA960-\\uA97F\\uD7B0-\\uD7FF\\uFF00-\\uFFEF\\w\\s]+$");
-
-  private boolean isKoreanName(String input) {
-    Matcher m = KOREAN_NAME_PATTERN.matcher(input);
-    return m.matches();
-  }
-
   private void drawName(Graphics2D g0) {
     featurecat.lizzie.rules.BoardHistoryList history = Lizzie.board.getHistory();
     featurecat.lizzie.analysis.GameInfo info = history.getGameInfo();
@@ -829,8 +817,8 @@ public class BoardRenderer {
     g0.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     String fontName = Lizzie.config.uiFontName;
     int size = (int) Math.min(28, scaledMarginHeight * 53 / 100);
-    Font blackFont = new Font(isKoreanName(black) ? "Malgun Gothic" : fontName, Font.PLAIN, size);
-    Font whiteFont = new Font(isKoreanName(white) ? "Malgun Gothic" : fontName, Font.PLAIN, size);
+    Font blackFont = BoardNamePlate.font(black, fontName, size);
+    Font whiteFont = BoardNamePlate.font(white, fontName, size);
     FontMetrics blackMetrics = g0.getFontMetrics(blackFont);
     FontMetrics whiteMetrics = g0.getFontMetrics(whiteFont);
     boolean winrates = NameWinrates.shown(Lizzie.config.uiConfig);
