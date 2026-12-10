@@ -206,6 +206,7 @@ public class LizzieFrame extends JFrame {
   public static Menu menu;
   public static BottomToolbar toolbar;
   public WindowMenuStrip windowMenuStrip;
+  private ClawdPerch clawdPerch;
   private final MenuPresentationMode menuPresentationMode;
   private int windowMenuHeight = Config.menuHeight;
 
@@ -642,7 +643,6 @@ public class LizzieFrame extends JFrame {
     RightClickMenu = new RightClickMenu();
     RightClickMenu2 = new RightClickMenu2();
     openInVisibleFrame();
-    // MenuTest menu = new MenuTest();
     this.setAlwaysOnTop(Lizzie.config.mainsalwaysontop);
     if (Lizzie.config.extraMode == ExtraMode.Float_Board) setMinimumSize(new Dimension(0, 0));
     else setMinimumSize(new Dimension(520, 400));
@@ -1653,6 +1653,9 @@ public class LizzieFrame extends JFrame {
     basePanel.add(topPanel, Integer.valueOf(3));
     basePanel.add(toolbar, Integer.valueOf(2));
     basePanel.add(mainPanel, Integer.valueOf(1));
+    clawdPerch =
+        ClawdPerch.install(
+            basePanel, this::currentHistory, () -> Lizzie.config, windowMenuStrip, topPanel);
     AccessibilitySupport.named(
         mainPanel,
         text("Accessibility.mainBoard", "Go board"),
@@ -2125,10 +2128,13 @@ public class LizzieFrame extends JFrame {
     return resultView != null && resultView.hasVisibleMoveEvaluation(currentGameRoot(), node);
   }
 
+  private static boolean configured(java.util.function.Predicate<Config> setting) {
+    return Lizzie.config != null && setting.test(Lizzie.config);
+  }
+
   boolean shouldShowBestMovesFor(BoardHistoryNode node) {
     if (Lizzie.board != null && Lizzie.board.isSetupMode()) return false;
-    Config config = Lizzie.config;
-    boolean configured = config != null && config.showBestMovesNow();
+    boolean configured = configured(Config::showBestMovesNow);
     WholeGameAnalysisResultView resultView = wholeGameAnalysisResultView;
     return resultView == null
         ? configured
@@ -2137,7 +2143,7 @@ public class LizzieFrame extends JFrame {
 
   boolean shouldShowBranchesFor(BoardHistoryNode node) {
     if (Lizzie.board != null && Lizzie.board.isSetupMode()) return false;
-    boolean configured = Lizzie.config != null && Lizzie.config.showBranchNow();
+    boolean configured = configured(Config::showBranchNow);
     WholeGameAnalysisResultView resultView = wholeGameAnalysisResultView;
     return resultView == null
         ? configured
@@ -2146,7 +2152,7 @@ public class LizzieFrame extends JFrame {
 
   boolean shouldShowSuggestionVariationsFor(BoardHistoryNode node) {
     if (Lizzie.board != null && Lizzie.board.isSetupMode()) return false;
-    boolean configured = Lizzie.config != null && Lizzie.config.showSuggestionVariations;
+    boolean configured = configured(c -> c.showSuggestionVariations);
     WholeGameAnalysisResultView resultView = wholeGameAnalysisResultView;
     return resultView == null
         ? configured
@@ -2156,12 +2162,10 @@ public class LizzieFrame extends JFrame {
   boolean shouldShowCandidatesFor(BoardHistoryNode node) {
     if (Lizzie.board != null && Lizzie.board.isSetupMode()) return false;
     boolean configured =
-        Lizzie.config != null
-            && node != null
+        node != null
             && node.getData() != null
-            && (node.getData().blackToPlay
-                ? Lizzie.config.showBlackCandidates
-                : Lizzie.config.showWhiteCandidates);
+            && configured(
+                c -> node.getData().blackToPlay ? c.showBlackCandidates : c.showWhiteCandidates);
     WholeGameAnalysisResultView resultView = wholeGameAnalysisResultView;
     return resultView == null
         ? configured
@@ -3627,7 +3631,6 @@ public class LizzieFrame extends JFrame {
     Lizzie.board.getHistory().setGameInfo(gameInfo);
     Lizzie.leelaz.komi(gameInfo.getKomi());
     Lizzie.frame.playerIsBlack = playerIsBlack;
-    // Lizzie.leelaz.isSettingHandicap=true;
     boolean isHandicapGame = gameInfo.getHandicap() != 0;
     Lizzie.frame.allowPlaceStone = false;
     Lizzie.frame.isPlayingAgainstLeelaz = true;
@@ -4407,7 +4410,6 @@ public class LizzieFrame extends JFrame {
       return;
     }
     JSONObject filesystem = Lizzie.config.persisted.getJSONObject("filesystem");
-    // JFrame frame = new JFrame();
     this.setAlwaysOnTop(false);
     File[] files =
         chooseKifuFiles(
@@ -7862,6 +7864,7 @@ public class LizzieFrame extends JFrame {
       independentMainBoard.refresh();
     if (floatBoard != null && floatBoard.isVisible()) floatBoard.refresh();
     appendComment();
+    if (clawdPerch != null) clawdPerch.look();
     requestProblemListRefresh();
     if (openingExplorer != null) openingExplorer.boardChanged();
     repaint();
@@ -8410,8 +8413,6 @@ public class LizzieFrame extends JFrame {
 
   public GaussianFilter filter20 = new GaussianFilter(Lizzie.config.backgroundFilter);
 
-  // private GaussianFilter filter10 = new GaussianFilter(10);
-
   /** Display the controls */
   void drawControls() {
     showControlTime = System.currentTimeMillis();
@@ -8479,8 +8480,6 @@ public class LizzieFrame extends JFrame {
     refreshContainer();
     Lizzie.board.setForceRefresh(true);
   }
-
-  // private boolean userAlreadyKnowsAboutCommandString = false;
 
   private int statusReservedHeight() {
     return StatusOverlay.reservedHeight(
@@ -9444,8 +9443,6 @@ public class LizzieFrame extends JFrame {
     BoardHistoryNode targetNode = resolveWinrateGraphTargetNode(x, y);
     if (targetNode != null) {
       if (isPlayingAgainstLeelaz || isAnaPlayingAgainstLeelaz) return;
-      // isPlayingAgainstLeelaz = false;
-      // noautocounting();
       if (canGoAfterload) goToWinrateGraphTarget(targetNode, false);
     }
     // if (Lizzie.config.showSubBoard && subBoardRenderer.isInside(x, y)) {
@@ -17619,6 +17616,7 @@ public class LizzieFrame extends JFrame {
               public void completed(AutomaticQuickAnalysisTask.Settlement settlement) {
                 if (automaticQuickAnalysisRoot != root || currentHistoryRoot() != root) return;
                 if (analysisCache != null) analysisCache.saveCurrent();
+                if (clawdPerch != null) clawdPerch.analysed();
                 refreshCompletedSilentAnalysisProgress();
                 if (settlement.restore().permitsForegroundAnalysis()) {
                   resumeForegroundAnalysisForCurrentPosition(settlement.positionAlreadyConfirmed());
