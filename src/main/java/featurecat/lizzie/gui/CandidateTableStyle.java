@@ -49,7 +49,7 @@ final class CandidateTableStyle {
   }
 
   static Color headerText() {
-    return XianjingStyle.softText(HEADER_TEXT);
+    return XianjingStyle.text(HEADER_TEXT);
   }
 
   static Color text() {

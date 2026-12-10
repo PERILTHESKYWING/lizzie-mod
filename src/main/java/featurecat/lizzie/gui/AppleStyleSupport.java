@@ -554,11 +554,9 @@ public final class AppleStyleSupport {
             : hover ? XianjingStyle.SKY_DEEP : new Color(212, 229, 247);
       }
       if (ROLE_DANGER.equals(role)) {
-        return pressed
-            ? new Color(240, 210, 205)
-            : hover ? new Color(246, 222, 218) : new Color(251, 236, 233);
+        return pressed ? XianjingStyle.SKY_DEEP : hover ? XianjingStyle.SKY : XianjingStyle.KEY;
       }
-      return pressed ? XianjingStyle.SKY_DEEP : hover ? XianjingStyle.SKY : XianjingStyle.CLOUD;
+      return pressed ? XianjingStyle.SKY_DEEP : hover ? XianjingStyle.SKY : XianjingStyle.KEY;
     }
     boolean classic = isClassicEnabled() && !isAppleStyleEnabled();
     if (ROLE_PRIMARY.equals(role)) {
@@ -595,7 +593,7 @@ public final class AppleStyleSupport {
       return XianjingStyle.isOn() ? new Color(58, 108, 162, 140) : accentBorderColor();
     }
     if (ROLE_DANGER.equals(role)) {
-      if (XianjingStyle.isOn()) return new Color(172, 72, 56, 110);
+      if (XianjingStyle.isOn()) return new Color(150, 180, 205);
       return new Color(255, 130, 130, isAppleStyleEnabled() ? 180 : 220);
     }
     return controlBorderColor();
@@ -738,7 +736,7 @@ public final class AppleStyleSupport {
   }
 
   private static Color controlBorderColor() {
-    if (XianjingStyle.isOn()) return new Color(31, 49, 71, 46);
+    if (XianjingStyle.isOn()) return new Color(150, 180, 205);
     if (isAppleStyleEnabled()) {
       return Lizzie.config != null && Lizzie.config.theme != null
           ? Lizzie.config.theme.glassPanelBorderColor()

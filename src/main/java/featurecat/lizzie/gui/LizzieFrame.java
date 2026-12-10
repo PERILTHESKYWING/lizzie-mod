@@ -1593,14 +1593,17 @@ public class LizzieFrame extends JFrame {
           protected void paintComponent(Graphics graphics) {
             Graphics2D g2 = (Graphics2D) graphics.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Color background =
-                isEnabled() ? new Color(91, 65, 25, 238) : new Color(34, 48, 64, 232);
-            if (getModel().isRollover() && isEnabled()) {
-              background = new Color(112, 78, 27, 242);
+            Color background = XianjingStyle.notice(isEnabled(), getModel().isRollover());
+            if (background == null) {
+              background = isEnabled() ? new Color(91, 65, 25, 238) : new Color(34, 48, 64, 232);
+              if (getModel().isRollover() && isEnabled()) background = new Color(112, 78, 27, 242);
             }
             g2.setColor(background);
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
-            g2.setColor(isEnabled() ? new Color(224, 177, 83) : new Color(116, 145, 174));
+            g2.setColor(
+                XianjingStyle.isOn()
+                    ? XianjingStyle.AZURE
+                    : isEnabled() ? new Color(224, 177, 83) : new Color(116, 145, 174));
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
             if (isFocusOwner()) {
               g2.setColor(new Color(255, 216, 132));
@@ -2020,7 +2023,6 @@ public class LizzieFrame extends JFrame {
     table.setRowHeight(Config.menuHeight - 4);
     table.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
 
-    //    table.getTableHeader().setBackground(new Color(51, 102, 255));
     ////    ((DefaultTableCellRenderer) table.getTableHeader().getDefaultRenderer())
     ////        .setHorizontalAlignment(JLabel.CENTER);
 
@@ -2601,7 +2603,6 @@ public class LizzieFrame extends JFrame {
       } catch (Exception ex) {
       }
     }
-    //  onlineDialog = new OnlineDialog();
 
   }
 
@@ -3372,7 +3373,6 @@ public class LizzieFrame extends JFrame {
     boardRenderer = new BoardRenderer(false);
     boolean windowIsMaximized = Lizzie.frame.getExtendedState() == JFrame.MAXIMIZED_BOTH;
     Lizzie.config.toggleExtraMode(0);
-    //   mode = 0;
     Lizzie.config.showStatus = Lizzie.config.uiConfig.getBoolean("show-status");
     if (!Lizzie.config.showSubBoard) Lizzie.config.toggleShowSubBoard();
     if (!Lizzie.config.showListPane) Lizzie.config.toggleShowListPane();

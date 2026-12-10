@@ -44,6 +44,9 @@ public final class XianjingStyle {
   /** Menus, fields and resting buttons. */
   static final Color CLOUD = Color.WHITE;
 
+  /** Resting keys (secondary buttons): a pale sky between the mist and the selection. */
+  static final Color KEY = new Color(236, 243, 250);
+
   /** Selection and hover. */
   static final Color SKY = new Color(222, 234, 247);
 
@@ -73,7 +76,7 @@ public final class XianjingStyle {
   static final Color GRAPH = new Color(243, 248, 255, 212);
 
   /** Laid over the painting under every side panel, so text sits on calm mist. */
-  static final Color VEIL = new Color(243, 248, 255, 208);
+  static final Color VEIL = new Color(243, 248, 255, 188);
 
   /** Small labels over the board area need a nearly solid card. */
   static final Color LABEL_VEIL = new Color(249, 251, 254, 228);
@@ -82,7 +85,7 @@ public final class XianjingStyle {
   static final Color STRIP_VEIL = new Color(247, 250, 253, 172);
 
   /** The win-rate bar: Black's share in slate ink, White's in mist. */
-  static final Color BAR_BLACK = new Color(44, 58, 78);
+  static final Color BAR_BLACK = new Color(50, 80, 122);
 
   static final Color BAR_WHITE = new Color(250, 252, 255);
 
@@ -147,6 +150,16 @@ public final class XianjingStyle {
       g.drawOval(x, y, diameter - 1, diameter - 1);
       g.setColor(previous);
     }
+  }
+
+  /**
+   * The engine notice button's fill in the 仙境 look (deep azure, its text stays white), or null
+   * while the look is off.
+   */
+  static Color notice(boolean enabled, boolean rollover) {
+    if (!isOn()) return null;
+    if (!enabled) return new Color(110, 132, 158);
+    return rollover ? AZURE_DEEP : AZURE;
   }
 
   /** Gain and loss colours deep enough for the mist, or {@code fallback} while off. */
