@@ -90,8 +90,8 @@ class XianjingStyleTest {
     XianjingStyle.overrideTheme(config);
     assertFalse(config.usePureBackground, "the painting replaces a plain background");
     assertEquals(XianjingStyle.INK, config.commentFontColor);
-    assertEquals(XianjingStyle.AZURE, config.winrateLineColor);
-    assertEquals(XianjingStyle.GOLD, config.scoreMeanLineColor);
+    assertEquals(XianjingStyle.LINE_BLUE, config.winrateLineColor);
+    assertEquals(XianjingStyle.LINE_AMBER, config.scoreMeanLineColor);
   }
 
   @Test
@@ -115,6 +115,39 @@ class XianjingStyleTest {
     }
     assertTrue(contrast(Color.WHITE, XianjingStyle.AZURE) >= 4.5, "white on azure keys");
     assertTrue(contrast(Color.WHITE, over(XianjingStyle.CHIP, Color.WHITE)) >= 7, "graph chips");
+  }
+
+  @Test
+  void dataSurfacesHideThePaintingAndCurvesStandOut() {
+    Color[] darkest = {Color.BLACK, new Color(40, 70, 60)};
+    for (Color under : darkest) {
+      // The painting may only tint a panel: at most 24 levels between its darkest and lightest
+      // spots under the veil, 12 under the graph, so thin text and curves never cross a tree.
+      assertTrue(spread(XianjingStyle.VEIL, under) <= 24, "veil over " + under);
+      assertTrue(spread(XianjingStyle.GRAPH, under) <= 12, "graph over " + under);
+      assertTrue(spread(XianjingStyle.COMMENT, under) <= 24, "comments over " + under);
+      Color graph = over(XianjingStyle.GRAPH, under);
+      assertTrue(contrast(XianjingStyle.LINE_BLUE, graph) >= 6, "win-rate curve on " + graph);
+      assertTrue(contrast(XianjingStyle.LINE_AMBER, graph) >= 4.5, "score curve on " + graph);
+      assertTrue(contrast(XianjingStyle.INK_SOFT, over(XianjingStyle.VEIL, under)) >= 7);
+    }
+  }
+
+  @Test
+  void thinGraphCurvesAreThickenedOnlyWhileOn() {
+    config.xianjingStyle = false;
+    assertEquals(1.0f, XianjingStyle.curveWidth(1.0f));
+    config.xianjingStyle = true;
+    assertEquals(XianjingStyle.MIN_CURVE, XianjingStyle.curveWidth(1.0f));
+    assertEquals(2.5f, XianjingStyle.curveWidth(2.5f));
+  }
+
+  private static int spread(Color veil, Color under) {
+    Color light = over(veil, Color.WHITE);
+    Color dark = over(veil, under);
+    return Math.max(
+        light.getRed() - dark.getRed(),
+        Math.max(light.getGreen() - dark.getGreen(), light.getBlue() - dark.getBlue()));
   }
 
   @Test

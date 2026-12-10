@@ -70,19 +70,36 @@ public final class XianjingStyle {
   static final Color CHIP = new Color(31, 49, 71, 218);
 
   /** Graph grid lines. */
-  static final Color GRID = new Color(31, 49, 71, 58);
+  static final Color GRID = new Color(31, 49, 71, 72);
 
-  /** The graph's own card over the painting. */
-  static final Color GRAPH = new Color(243, 248, 255, 212);
+  /**
+   * The graph's own card over the painting: nearly solid, so thin curves never cross the painting's
+   * trees and shadows (XIAO found the curves hard to read over a lighter card).
+   */
+  static final Color GRAPH = new Color(248, 250, 253, 244);
 
-  /** Laid over the painting under every side panel, so text sits on calm mist. */
-  static final Color VEIL = new Color(243, 248, 255, 188);
+  /**
+   * Laid over the painting under every side panel: the painting only tints it, text sits on even
+   * mist.
+   */
+  static final Color VEIL = new Color(246, 249, 253, 234);
 
   /** Small labels over the board area need a nearly solid card. */
-  static final Color LABEL_VEIL = new Color(249, 251, 254, 228);
+  static final Color LABEL_VEIL = new Color(250, 252, 254, 246);
 
   /** The toolbar strips: the painting shows through this much mist. */
-  static final Color STRIP_VEIL = new Color(247, 250, 253, 172);
+  static final Color STRIP_VEIL = new Color(247, 250, 253, 212);
+
+  /** The win-rate curve and the score curve on the light graph card. */
+  static final Color LINE_BLUE = new Color(28, 84, 152);
+
+  static final Color LINE_AMBER = new Color(138, 84, 14);
+
+  /** The thinnest graph curve while on: a 1 px curve washes out to a pale line on the mist. */
+  static final float MIN_CURVE = 1.6f;
+
+  /** The comment pane: as calm as the other panels. */
+  static final Color COMMENT = new Color(246, 249, 253, 236);
 
   /** The win-rate bar: Black's share in slate ink, White's in mist. */
   static final Color BAR_BLACK = new Color(50, 80, 122);
@@ -104,6 +121,11 @@ public final class XianjingStyle {
   public static boolean isOn() {
     Config config = Lizzie.config;
     return config != null && config.xianjingStyle;
+  }
+
+  /** A graph curve's width: never thinner than {@link #MIN_CURVE} while on. */
+  static float curveWidth(float width) {
+    return isOn() ? Math.max(width, MIN_CURVE) : width;
   }
 
   /** The panel veil, or {@code fallback} while the look is off. */
@@ -179,10 +201,10 @@ public final class XianjingStyle {
     }
     config.usePureBackground = false;
     config.commentFontColor = INK;
-    config.commentBackgroundColor = new Color(243, 248, 255, 206);
-    config.winrateLineColor = AZURE;
-    config.scoreMeanLineColor = GOLD;
-    config.winrateMissLineColor = new Color(120, 150, 186);
+    config.commentBackgroundColor = COMMENT;
+    config.winrateLineColor = LINE_BLUE;
+    config.scoreMeanLineColor = LINE_AMBER;
+    config.winrateMissLineColor = new Color(98, 130, 172);
     config.blunderBarColor = new Color(214, 128, 110);
     config.commentNodeColor = AZURE;
   }

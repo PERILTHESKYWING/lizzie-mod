@@ -25,7 +25,8 @@ final class WinrateGraphStyle {
 
   /** A curve stroke with round ends and joins, so segments meet without notches or gaps. */
   static Stroke curve(float width) {
-    return new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    return new BasicStroke(
+        XianjingStyle.curveWidth(width), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
   }
 
   /**
