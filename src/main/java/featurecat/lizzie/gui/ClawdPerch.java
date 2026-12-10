@@ -352,7 +352,7 @@ final class ClawdPerch extends JComponent {
     react(event, facts);
   }
 
-  private void react(PerchWatch.Event event, PerchWatch.Facts facts) {
+  void react(PerchWatch.Event event, PerchWatch.Facts facts) {
     long now = clock.getAsLong();
     boolean big = event != PerchWatch.Event.MOVE && event != PerchWatch.Event.GAME_END;
     if (big && now - lastReaction < REACTION_GAP) {
