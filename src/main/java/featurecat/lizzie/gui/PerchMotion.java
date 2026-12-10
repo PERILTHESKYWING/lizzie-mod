@@ -93,6 +93,9 @@ final class PerchMotion {
   private static final Pose CHEER = HAPPY.arms(Arm.UP, Arm.UP);
   private static final Pose HOLD = R.arms(Arm.SIDE, Arm.LIFT);
 
+  /** How high Clawd stands on his cloud at the least: its lowest row is then on the floor. */
+  static final int CLOUD_FLOOR = 6;
+
   private PerchMotion() {}
 
   /** Standing at {@code x}: blinks and glances at the board, mostly still. */
@@ -251,21 +254,29 @@ final class PerchMotion {
             .hold(900, calm.arms(Arm.UP, Arm.UP).lift(2))
             .hold(1000, calm.squashed().arms(Arm.POINT, Arm.DOWN).shift(-3))
             .hold(1000, calm.squashed().arms(Arm.DOWN, Arm.POINT).shift(3))
-            .hold(900, calm.tucked().arms(Arm.OUT, Arm.HIGH).lift(3))
-            .hold(1000, calm.arms(Arm.HIGH, Arm.HIGH))
+            .hold(1400, calm.tucked().arms(Arm.OUT, Arm.HIGH).lift(3))
+            .hold(1000, calm.arms(Arm.REACH, Arm.REACH))
+            .hold(400, calm.arms(Arm.OUT, Arm.OUT))
             .hold(900, calm.squashed().arms(Arm.DOWN, Arm.DOWN))
             .hold(500, calm)
             .hold(300, R)
             .once();
       case CLOUD:
         Pose still = R.eyes(Eyes.CLOSED).arms(Arm.DOWN, Arm.DOWN);
-        return s.hold(400, R.eyes(Eyes.DOWN), Kit.CLOUD)
-            .lift(1100, still, Kit.CLOUD, 9)
+        // He hops onto the cloud and off it again, so it is never shown cut off by the floor.
+        return s.hold(400, R.eyes(Eyes.DOWN))
+            .hold(90, R.eyes(Eyes.DOWN).squashed())
+            .lift(220, R.eyes(Eyes.UP).tucked(), Kit.NONE, CLOUD_FLOOR)
+            .hold(110, still.squashed().lift(CLOUD_FLOOR), Kit.CLOUD)
+            .lift(900, still.lift(CLOUD_FLOOR), Kit.CLOUD, 9)
             .hold(2200, still.lift(9), Kit.CLOUD)
             .hold(1200, still.lift(8), Kit.CLOUD)
             .hold(2200, still.lift(9), Kit.CLOUD)
-            .lift(1000, still.lift(9), Kit.CLOUD, 0)
-            .hold(500, HAPPY, Kit.CLOUD)
+            .lift(700, still.lift(9), Kit.CLOUD, CLOUD_FLOOR)
+            .hold(300, HAPPY.lift(CLOUD_FLOOR), Kit.CLOUD)
+            .lift(200, HAPPY.tucked().lift(CLOUD_FLOOR), Kit.NONE, 0)
+            .hold(90, HAPPY.squashed())
+            .hold(400, HAPPY)
             .once();
       case SWEEP:
         Pose sweeping = R.eyes(Eyes.DOWN_RIGHT).arms(Arm.SIDE, Arm.DOWN);

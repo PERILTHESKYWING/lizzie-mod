@@ -45,9 +45,13 @@ final class ClawdKit {
     }
   }
 
-  /** The red seal the stamp leaves on the floor beside Clawd; it stays put while he moves. */
+  /**
+   * The red seal the stamp leaves on the floor beside Clawd; it stays put while he moves. Cut in
+   * white like a real seal, with the character 上 ("excellent") rather than a frame, which read as a
+   * target.
+   */
   private static final Art SEAL_MARK =
-      new Art(16, 4, true, "rrrrrr", "rqqqqr", "rqrrqr", "rqrrqr", "rqqqqr", "rrrrrr");
+      new Art(16, 4, true, "rrrrrr", "rrqrrr", "rrqqrr", "rrqrrr", "rqqqqr", "rrrrrr");
 
   enum Kit {
     NONE(),
