@@ -91,10 +91,7 @@ public class Board {
   // private boolean scoreMode;
   private boolean analysisMode;
   private boolean setupMode = false;
-  public String boardstatbeforeedit = "";
-  public String boardstatafteredit = "";
-  private List<Integer> positionBeforeEdit = List.of();
-  private List<Integer> positionAfterEdit = List.of();
+  private EditUndoHistory editUndo;
   public boolean isLoadingFile = false;
   public boolean isPkBoard = false;
   public boolean isGameBoard = false;
@@ -178,10 +175,7 @@ public class Board {
     private final boolean isExtremlySmallBoard;
     private final ArrayList<Movelist> startStoneList;
     private final ArrayList<Movelistwr> moveListWr;
-    private final String boardStateBeforeEdit;
-    private final String boardStateAfterEdit;
-    private final List<Integer> positionBeforeEdit;
-    private final List<Integer> positionAfterEdit;
+    private final EditUndoHistory editUndo;
     private final ArrayList<Movelist> tempMoveList;
     private final ArrayList<Movelist> tempMoveList2;
     private final boolean isTsumegoMode;
@@ -212,10 +206,7 @@ public class Board {
           board.movelistwr == null
               ? new ArrayList<Movelistwr>()
               : new ArrayList<Movelistwr>(board.movelistwr);
-      boardStateBeforeEdit = board.boardstatbeforeedit;
-      boardStateAfterEdit = board.boardstatafteredit;
-      positionBeforeEdit = board.positionBeforeEdit;
-      positionAfterEdit = board.positionAfterEdit;
+      editUndo = board.editUndo == null ? null : board.editUndo.copy();
       tempMoveList = board.tempmovelist;
       tempMoveList2 = board.tempmovelist2;
       isTsumegoMode = board.isTusmegoMode;
@@ -818,85 +809,78 @@ public class Board {
     }
   }
 
-  //  public ArrayList<Movelist> savelistforeditmode() {
-  //    if (boardstatbeforeedit == "") {
-  //      try {
-  //        boardstatbeforeedit = SGFParser.saveToString(false);
-  //      } catch (IOException e) {
-  //        // TODO Auto-generated catch block
-  //        e.printStackTrace();
-  //      }
-  //      tempmovelist = getmovelistWithOutStartStone();
-  //    }
-  //    tempallmovelist = getallmovelist();
-  //    boardstatafteredit = "";
-  //    tempmovelist2 = new ArrayList<Movelist>();
-  //    return tempmovelist;
-  //  }
-
   public ArrayList<Movelist> saveListForEdit() {
-    try {
-      boardstatbeforeedit = SGFParser.saveToString(false);
-      positionBeforeEdit = captureEditPosition();
-    } catch (IOException e) {
-      // TODO Auto-generated catch block
-      e.printStackTrace();
-    }
+    captureEditState().ifPresent(editUndo()::beforeEdit);
     tempmovelist = getmovelistWithOutStartStone();
     tempallmovelist = getallmovelist();
-    boardstatafteredit = "";
     tempmovelist2 = new ArrayList<Movelist>();
     return tempmovelist;
   }
 
   public void cleanedittemp() {
-    boardstatbeforeedit = "";
-    boardstatafteredit = "";
+    editUndo().clear();
     tempmovelist2 = new ArrayList<Movelist>();
     tempmovelist = new ArrayList<Movelist>();
   }
 
   public void clearEditStuff() {
-    boardstatafteredit = "";
-    boardstatbeforeedit = "";
+    editUndo().clear();
     tempmovelist.clear();
     tempmovelist2.clear();
   }
 
-  public void cleanedit() {
-    if (boardstatbeforeedit != "") {
-      try {
-        boardstatafteredit = SGFParser.saveToString(false);
-        positionAfterEdit = captureEditPosition();
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
-      tempmovelist2 = getMoveList();
-    }
-    SGFParser.loadFromStringforedit(boardstatbeforeedit);
-    restoreEditPosition(positionBeforeEdit);
-    boardstatbeforeedit = "";
-    tempmovelist = new ArrayList<Movelist>();
-    return;
+  public boolean canUndoEdit() {
+    return editUndo != null && editUndo.canUndo();
   }
 
-  public void reedit() {
-    if (boardstatafteredit != "") {
-      try {
-        boardstatbeforeedit = SGFParser.saveToString(false);
-        positionBeforeEdit = captureEditPosition();
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
-      tempmovelist = getMoveList();
-    }
-    SGFParser.loadFromStringforedit(boardstatafteredit);
-    restoreEditPosition(positionAfterEdit);
-    boardstatafteredit = "";
+  public boolean canRedoEdit() {
+    return editUndo != null && editUndo.canRedo();
+  }
+
+  /** Undo delete: back one edit; false, with the game untouched, when none is left. */
+  public boolean cleanedit() {
+    if (!canUndoEdit()) return false;
+    tempmovelist2 = getMoveList();
+    boolean shown = showEditStep(true);
+    tempmovelist = new ArrayList<Movelist>();
+    return shown;
+  }
+
+  /** Redo delete: forward one undone edit; false when none is left. */
+  public boolean reedit() {
+    if (!canRedoEdit()) return false;
+    tempmovelist = getMoveList();
+    boolean shown = showEditStep(false);
     tempmovelist2.clear();
-    return;
+    return shown;
+  }
+
+  private boolean showEditStep(boolean back) {
+    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return false;
+    Optional<EditUndoHistory.State> current = captureEditState();
+    if (current.isEmpty()) return false;
+    Optional<EditUndoHistory.State> step =
+        back ? editUndo.undo(current::get) : editUndo.redo(current::get);
+    if (step.isEmpty()) return false;
+    SGFParser.loadFromStringforedit(step.get().sgf());
+    restoreEditPosition(step.get().position());
+    return true;
+  }
+
+  private Optional<EditUndoHistory.State> captureEditState() {
+    try {
+      return Optional.of(
+          new EditUndoHistory.State(SGFParser.saveToString(false), captureEditPosition()));
+    } catch (IOException e) {
+      org.slf4j.LoggerFactory.getLogger(Board.class).warn("Could not save the game for undo", e);
+      return Optional.empty();
+    }
+  }
+
+  /** Created on first use: tests build boards without running the constructor. */
+  private EditUndoHistory editUndo() {
+    if (editUndo == null) editUndo = new EditUndoHistory();
+    return editUndo;
   }
 
   public void resetlistforeditmode() {
@@ -1673,7 +1657,9 @@ public class Board {
   private void restoreEditPosition(List<Integer> path) {
     BoardHistoryNode target = history.getStart();
     for (int index = path.size() - 1; index >= 0; index--) {
-      target = target.getVariation(path.get(index)).orElseThrow();
+      Optional<BoardHistoryNode> next = target.getVariation(path.get(index));
+      if (next.isEmpty()) break;
+      target = next.get();
     }
     // The saved SGF already contains the entire tree, including static setup boundaries.
     // Navigate it instead of playing the move-only list into a second branch.
@@ -5180,8 +5166,10 @@ public class Board {
     // LizzieFrame.forceRecreate = true;
   }
 
+  /** Deletes the side branch shown, from where it leaves its line; never the main line. */
   public void deleteBranch() {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
+    if (history.getCurrentHistoryNode().isMainTrunk()) return;
     int originalMoveNumber = history.getMoveNumber();
     undoToChildOfPreviousWithVariation();
     int moveNumberBeforeOperation = history.getMoveNumber();
@@ -5240,10 +5228,7 @@ public class Board {
       }
       movelistwr.clear();
       movelistwr.addAll(snapshot.moveListWr);
-      boardstatbeforeedit = snapshot.boardStateBeforeEdit;
-      boardstatafteredit = snapshot.boardStateAfterEdit;
-      positionBeforeEdit = snapshot.positionBeforeEdit;
-      positionAfterEdit = snapshot.positionAfterEdit;
+      editUndo = snapshot.editUndo == null ? null : snapshot.editUndo.copy();
       tempmovelist = snapshot.tempMoveList;
       tempmovelist2 = snapshot.tempMoveList2;
       isTusmegoMode = snapshot.isTsumegoMode;

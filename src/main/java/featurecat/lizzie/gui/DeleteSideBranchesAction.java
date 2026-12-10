@@ -1,7 +1,6 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
-import featurecat.lizzie.fox.FoxLiveSession;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.SideBranches;
@@ -52,6 +51,23 @@ public final class DeleteSideBranchesAction {
         .run();
   }
 
+  /**
+   * Edit → Delete branch (Shift+Delete): deletes the side branch shown. On the main line there is
+   * no side branch to delete, so it only says so.
+   */
+  public static void deleteBranchForApp() {
+    LizzieFrame frame = Lizzie.frame;
+    Board board = Lizzie.board;
+    if (GameEditGuard.blocked(frame)) return;
+    if (board.getHistory().getCurrentHistoryNode().isMainTrunk()) {
+      String text = Lizzie.resourceBundle.getString("Menu.deleteBranch.mainLine");
+      Utils.showMsgNoModalForTime(text, 4);
+      return;
+    }
+    board.deleteBranch();
+    frame.refresh();
+  }
+
   Outcome run() {
     if (host.editingBlocked()) return Outcome.BLOCKED;
     SideBranches.Count count = SideBranches.count(host.gameRoot());
@@ -78,11 +94,7 @@ public final class DeleteSideBranchesAction {
 
     @Override
     public boolean editingBlocked() {
-      if (FoxLiveSession.rejectOrdinaryMutation()) return true;
-      HumanSlGameController coachGame = frame.humanSlGame;
-      if (coachGame == null || coachGame.isFinished()) return false;
-      coachGame.showDeleteBlockedHint();
-      return true;
+      return GameEditGuard.blocked(frame);
     }
 
     @Override

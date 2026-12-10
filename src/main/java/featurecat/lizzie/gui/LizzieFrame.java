@@ -12878,13 +12878,9 @@ public class LizzieFrame extends JFrame {
             ? null
             : "FunctionSearch.unavailable.fullTrace";
       case "menu.undoDelete":
-        return Lizzie.board.boardstatbeforeedit.isEmpty()
-            ? "FunctionSearch.unavailable.undoEdit"
-            : null;
+        return Lizzie.board.canUndoEdit() ? null : "FunctionSearch.unavailable.undoEdit";
       case "menu.redoDelete":
-        return Lizzie.board.boardstatafteredit.isEmpty()
-            ? "FunctionSearch.unavailable.redoEdit"
-            : null;
+        return Lizzie.board.canRedoEdit() ? null : "FunctionSearch.unavailable.redoEdit";
       case "menu.commitPane":
         return Lizzie.config.isCommentPanelAutoHiddenByMode()
             ? "FunctionSearch.unavailable.context"

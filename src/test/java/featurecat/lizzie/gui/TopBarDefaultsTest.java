@@ -66,6 +66,29 @@ class TopBarDefaultsTest {
   }
 
   @Test
+  void aButtonAddedToTheDefaultsLaterShowsOnceForAnOlderChoice() throws Exception {
+    Path file = tmp.resolve("top-toolbar.json");
+    Files.writeString(
+        file, "{\"version\":2,\"shown\":[\"Fox Kifu\",\"Rules\"]}", StandardCharsets.UTF_8);
+    java.util.Map<String, String> later = java.util.Map.of("TopBar.undoDelete", "Undo");
+
+    TopBarCustomization first = new TopBarCustomization(file, Set.of("Fox Kifu"), later);
+    assertFalse(first.isHidden("Undo"), "the new button joins a choice saved before it existed");
+    assertFalse(first.isHidden("Rules"));
+    assertTrue(first.isHidden("Tencent"));
+
+    first.setShown(Set.of("Fox Kifu", "Rules"));
+    TopBarCustomization second = new TopBarCustomization(file, Set.of("Fox Kifu"), later);
+    assertTrue(second.isHidden("Undo"), "unticking it afterwards sticks");
+  }
+
+  @Test
+  void theUndoButtonIsAnEverydayButton() {
+    assertTrue(TopHeaderPanel.defaultShown().contains(text("TopBar.undoDelete")));
+    assertTrue(TopHeaderPanel.DEFAULT_SHOWN_KEYS.containsAll(TopHeaderPanel.LATER_DEFAULT_KEYS));
+  }
+
+  @Test
   void thePanelHoldingKomiIsNamedKomi() {
     JPanel komi = new JPanel();
     komi.add(new JLabel("PDA:"));

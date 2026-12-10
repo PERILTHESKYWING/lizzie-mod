@@ -3791,7 +3791,7 @@ public class Menu extends JMenuBar {
     final JFontMenuItem deleteBranch =
         new JFontMenuItem(resourceBundle.getString("Menu.deleteBranch")); // ("删除分支(Shift+Delete)");
     editMenu.add(deleteBranch);
-    deleteBranch.addActionListener(e -> Lizzie.board.deleteBranch());
+    deleteBranch.addActionListener(e -> DeleteSideBranchesAction.deleteBranchForApp());
 
     final JFontMenuItem deleteSideBranches =
         new JFontMenuItem(resourceBundle.getString("Menu.deleteSideBranches"));
@@ -3800,27 +3800,11 @@ public class Menu extends JMenuBar {
 
     final JFontMenuItem undoDelete = new JFontMenuItem(resourceBundle.getString("Menu.undoDelete"));
     editMenu.add(undoDelete);
-    undoDelete.addActionListener(
-        new ActionListener() {
-          public void actionPerformed(ActionEvent e) {
-            GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-            Lizzie.board.cleanedit();
-            Lizzie.board.getHistory().setGameInfo(gameInfo);
-            Lizzie.frame.refresh();
-          }
-        });
+    undoDelete.addActionListener(e -> EditUndoAction.undoForApp());
 
     final JFontMenuItem redoDelete = new JFontMenuItem(resourceBundle.getString("Menu.redoDelete"));
     editMenu.add(redoDelete);
-    redoDelete.addActionListener(
-        new ActionListener() {
-          public void actionPerformed(ActionEvent e) {
-            GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-            Lizzie.board.reedit();
-            Lizzie.board.getHistory().setGameInfo(gameInfo);
-            Lizzie.frame.refresh();
-          }
-        });
+    redoDelete.addActionListener(e -> EditUndoAction.redoForApp());
 
     editMenu.addSeparator();
 
@@ -3919,10 +3903,8 @@ public class Menu extends JMenuBar {
               insertBlack.setState(false);
               insertWhite.setState(true);
             }
-            if (Lizzie.board.boardstatbeforeedit == "") undoDelete.setVisible(false);
-            else undoDelete.setVisible(true);
-            if (Lizzie.board.boardstatafteredit == "") redoDelete.setVisible(false);
-            else redoDelete.setVisible(true);
+            undoDelete.setEnabled(Lizzie.board.canUndoEdit());
+            redoDelete.setEnabled(Lizzie.board.canRedoEdit());
           }
 
           @Override

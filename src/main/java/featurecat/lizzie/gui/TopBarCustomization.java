@@ -55,15 +55,37 @@ final class TopBarCustomization {
   /** Components this class hid, so un-ticking can show exactly those again. */
   private final Map<Component, Boolean> hiddenByUs = new IdentityHashMap<>();
 
+  /** Buttons added to the defaults later (id to label), shown once to users who already chose. */
+  private final Map<String, String> laterDefaults;
+
+  /** Ids of later default buttons the saved choice has already taken in. */
+  private final Set<String> offered = new LinkedHashSet<>();
+
   TopBarCustomization(Path file) {
     this(file, null);
   }
 
   /** {@code defaultShown}: what to show when no version 2 choice was saved; null shows all. */
   TopBarCustomization(Path file, Set<String> defaultShown) {
+    this(file, defaultShown, Map.of());
+  }
+
+  TopBarCustomization(Path file, Set<String> defaultShown, Map<String, String> laterDefaults) {
     this.file = file;
+    this.laterDefaults = laterDefaults;
     if (defaultShown != null) shown = new LinkedHashSet<>(defaultShown);
-    load();
+    if (load()) showLaterDefaultsOnce();
+  }
+
+  /** A choice saved before a default button existed shows that button once; unticking sticks. */
+  private void showLaterDefaultsOnce() {
+    boolean added = false;
+    for (Map.Entry<String, String> later : laterDefaults.entrySet()) {
+      if (offered.contains(later.getKey())) continue;
+      shown.add(later.getValue());
+      added = true;
+    }
+    if (added) save();
   }
 
   Set<String> hiddenLabels() {
@@ -273,22 +295,32 @@ final class TopBarCustomization {
     return true;
   }
 
-  private void load() {
-    if (file == null || !Files.isRegularFile(file)) return;
+  /** Returns whether a saved list of shown items (version 2) was read. */
+  private boolean load() {
+    if (file == null || !Files.isRegularFile(file)) return false;
     try {
       JSONObject json = new JSONObject(Files.readString(file, StandardCharsets.UTF_8));
       JSONArray s = json.optJSONArray("shown");
       if (s != null) {
         shown = new LinkedHashSet<>();
         for (int i = 0; i < s.length(); i++) shown.add(s.optString(i));
-        return;
+        JSONArray o = json.optJSONArray("offered");
+        if (o != null) for (int i = 0; i < o.length(); i++) offered.add(o.optString(i));
+        return true;
       }
-      if (shown != null) return; // an older "hidden" list gives way to the new default set
+      if (shown != null) return false; // an older "hidden" list gives way to the new default set
       JSONArray a = json.optJSONArray("hidden");
       if (a != null) for (int i = 0; i < a.length(); i++) hidden.add(a.optString(i));
     } catch (IOException | RuntimeException e) {
       LOGGER.warn("Ignoring unreadable {}", file, e);
     }
+    return false;
+  }
+
+  /** Every later default has been offered once the choice is saved with it in the list. */
+  private Set<String> offeredAfterSave() {
+    offered.addAll(laterDefaults.keySet());
+    return offered;
   }
 
   private void save() {
@@ -298,7 +330,10 @@ final class TopBarCustomization {
       Files.writeString(
           file,
           (shown != null
-                  ? new JSONObject().put("version", 2).put("shown", new JSONArray(shown))
+                  ? new JSONObject()
+                      .put("version", 2)
+                      .put("shown", new JSONArray(shown))
+                      .put("offered", new JSONArray(offeredAfterSave()))
                   : new JSONObject().put("hidden", new JSONArray(hidden)))
               .toString(2),
           StandardCharsets.UTF_8);

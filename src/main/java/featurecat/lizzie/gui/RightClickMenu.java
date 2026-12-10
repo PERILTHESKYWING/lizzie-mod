@@ -110,16 +110,16 @@ public class RightClickMenu extends JPopupMenu {
             addSuggestionAsBranch.setVisible(
                 previewOwner.hasSelectedVariation() && !Lizzie.frame.isAnaPlayingAgainstLeelaz);
 
-            if (Lizzie.board.boardstatbeforeedit == "") {
+            if (!Lizzie.board.canUndoEdit()) {
               cleanupedit.setVisible(false);
-              if (Lizzie.board.boardstatafteredit == "") {
+              if (!Lizzie.board.canRedoEdit()) {
                 cleanedittemp.setVisible(false);
               }
             } else {
               cleanupedit.setVisible(true);
               cleanedittemp.setVisible(true);
             }
-            if (Lizzie.board.boardstatafteredit == "") {
+            if (!Lizzie.board.canRedoEdit()) {
               reedit.setVisible(false);
             } else {
               reedit.setVisible(true);
@@ -336,27 +336,8 @@ public class RightClickMenu extends JPopupMenu {
           }
         });
 
-    reedit.addActionListener(
-        new ActionListener() {
-          @Override
-          public void actionPerformed(ActionEvent e) {
-            GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-            reedit();
-            Lizzie.board.getHistory().setGameInfo(gameInfo);
-            Lizzie.frame.refresh();
-          }
-        });
-
-    cleanupedit.addActionListener(
-        new ActionListener() {
-          @Override
-          public void actionPerformed(ActionEvent e) {
-            GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-            cleanupedit();
-            Lizzie.board.getHistory().setGameInfo(gameInfo);
-            Lizzie.frame.refresh();
-          }
-        });
+    reedit.addActionListener(e -> EditUndoAction.redoForApp());
+    cleanupedit.addActionListener(e -> EditUndoAction.undoForApp());
 
     allow2.addActionListener(
         new ActionListener() {
@@ -447,16 +428,8 @@ public class RightClickMenu extends JPopupMenu {
     BoardMenuStyle.install(this);
   }
 
-  private void cleanupedit() {
-    Lizzie.board.cleanedit();
-  }
-
   private void cleanedittemp() {
     Lizzie.board.cleanedittemp();
-  }
-
-  private void reedit() {
-    Lizzie.board.reedit();
   }
 
   private void addblack() {
