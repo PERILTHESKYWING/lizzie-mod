@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.gui.ClawdMotion.Act;
 import featurecat.lizzie.training.GrillGrade;
 import featurecat.lizzie.training.GrillPicker;
 import featurecat.lizzie.training.GrillPuzzle;
@@ -14,6 +15,8 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,38 +24,50 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.Random;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
 /**
  * Grill Me, docked right of the board while reviewing a game: pick whose blunders to try, then for
- * each one find a better move than the game's. Shows the puzzle, the check of the answer, its
- * rating with the points earned, the streak and, at the end, the results. Its buttons never take
- * keyboard focus, so the board keeps its shortcuts.
+ * each one find a better move than the game's. It is set in a painted fairyland of sky, clouds and
+ * water, with white cards, a rounded game font and big numbers; Clawd hosts from the header and
+ * pops up on the board after each answer. Its buttons never take keyboard focus, so the board keeps
+ * its shortcuts.
  */
 public final class GrillMePanel extends JPanel {
   static final int WIDTH = 360;
-  private static final int PAD = 20;
-  private static final int GAP = 12;
-  private static final int ARC = 12;
+  static final int PAD = 18;
+  private static final int GAP = 14;
   private static final int CHIPS = 4;
-  private static final int CHIP_HEIGHT = 52;
-  private static final long POP_MILLIS = 420;
-  private static final long COUNT_MILLIS = 650;
-  private static final long SLIDE_MILLIS = 240;
-  private static final long CONFETTI_MILLIS = 1100;
-  private static final int ROW_HEIGHT = 34;
-  private static final int BONUS_HEIGHT = 30;
-  private static final int HEADER = PAD + 34 + 12;
-  private static final int TILE = 70;
-  private static final int CARD = 72;
-  private static final int PROMPT_HEIGHT = 16 + 28 + 8 + ROW_HEIGHT + 8;
-  private static final long STAR_MILLIS = 900;
+  private static final int TILE_HEIGHT = 58;
+  private static final long POP_MILLIS = 460;
+  private static final long RISE_MILLIS = 260;
+  private static final long COUNT_MILLIS = 700;
+  private static final long SLIDE_MILLIS = 280;
+  private static final long CONFETTI_MILLIS = 1300;
+  private static final long STAR_MILLIS = 1000;
+  private static final long FILL_MILLIS = 420;
+  private static final int ROW_HEIGHT = 38;
+  private static final int BONUS_HEIGHT = 32;
+
+  /** The header's bottom: Clawd stands on it. */
+  private static final int HEADER = 72;
+
+  private static final int CHIP_HEIGHT = 66;
+  private static final int PROMPT_HEIGHT = 112;
+  private static final int ICON_BUTTON = 36;
+  private static final double CLAWD_SCALE = 1.35;
 
   private final GrillMeController controller;
   private final LongSupplier clock;
-  private final JButton closeButton = new CloseButton();
+  private final GrillMeSettings settings;
+  private final GrillQuips quips;
+  private final GrillPopup popup;
+  private final JButton closeButton = new IconButton(IconButton.Icon.CLOSE);
+  private final JButton gearButton = new IconButton(IconButton.Icon.GEAR);
   private final GrillChoiceCard blackCard = new GrillChoiceCard(GrillChoiceCard.Stones.BLACK);
   private final GrillChoiceCard whiteCard = new GrillChoiceCard(GrillChoiceCard.Stones.WHITE);
   private final GrillChoiceCard bothCard = new GrillChoiceCard(GrillChoiceCard.Stones.BOTH);
@@ -63,6 +78,11 @@ public final class GrillMePanel extends JPanel {
   private final GrillButton quietButton = GrillButton.ghost();
   private final GrillButton backButton = GrillButton.accent();
   private final GrillButton endButton = GrillButton.ghost();
+  private final GrillButton doneButton = GrillButton.primary();
+  private final GrillToggle hintsToggle;
+  private final GrillToggle clawdToggle;
+  private final GrillToggle popupsToggle;
+  private final GrillToggle roastToggle;
   private final CoachClawd clawd;
   private final Timer tickTimer;
   private final Timer animationTimer;
@@ -78,6 +98,7 @@ public final class GrillMePanel extends JPanel {
   private List<GrillPuzzle> blunders = List.of();
   private boolean analysed;
   private boolean analysing;
+  private boolean settingsOpen;
   private int shownScore;
   private int scoreFrom;
   private int scoreTo;
@@ -86,36 +107,68 @@ public final class GrillMePanel extends JPanel {
   private long slideAt = -1;
   private long confettiAt = -1;
   private long starsAt = -1;
+  private long streakAt = -1;
+  private long fillAt = -1;
+  private int fillIndex = -1;
+  private int seenStreak;
+  private int seenFightMove = 1;
+  private boolean seenFightWon;
+
+  /** A pop-up that waits for the one on the board to finish, such as "Fight won!". */
+  private Runnable queuedPopup;
+
   private GrillSession.Award seenAward;
+  private boolean seenRevealed;
   private GrillClawdCues.Moment clawdMoment;
-  private java.awt.image.BufferedImage surfaceTexture;
-  private java.awt.image.BufferedImage surface;
+  private BufferedImage background;
   private int seenIndex = -1;
 
   /** Section bounds from the last layout, shared by painting. */
   private int promptTop;
 
-  private int promptHeight;
   private int statusTop;
   private int statusHeight;
   private int setupChoicesTop;
   private int summaryChipsTop;
 
   GrillMePanel(GrillMeController controller) {
-    this(controller, System::currentTimeMillis, new ClawdSetting(() -> null));
+    this(
+        controller,
+        System::currentTimeMillis,
+        new GrillMeSettings(() -> null),
+        new GrillQuips(kind -> null, new Random(3)),
+        () -> null,
+        () -> null);
   }
 
-  GrillMePanel(GrillMeController controller, LongSupplier clock, ClawdSetting clawdSetting) {
+  GrillMePanel(
+      GrillMeController controller,
+      LongSupplier clock,
+      GrillMeSettings settings,
+      GrillQuips quips,
+      Supplier<Rectangle> boardArea,
+      Supplier<GrillPopup.Grid> boardGrid) {
     super(null);
     this.controller = controller;
     this.clock = clock;
-    clawd = new CoachClawd(clawdSetting, this::clawdTurnedOff, clock);
+    this.settings = settings;
+    this.quips = quips;
+    popup = new GrillPopup(clock, boardArea, boardGrid);
+    clawd = new CoachClawd(settings.clawd(), this::clawdTurnedOff, clock, CLAWD_SCALE, false);
+    clawd.showSigns(false);
+    hintsToggle = toggle(GrillMeSettings.Option.HINTS);
+    clawdToggle = toggle(GrillMeSettings.Option.CLAWD);
+    popupsToggle = toggle(GrillMeSettings.Option.POPUPS);
+    roastToggle = toggle(GrillMeSettings.Option.ROAST);
+    controller.setHints(settings.hints());
     setOpaque(true);
     setBackground(GrillMeStyle.BACKGROUND);
     setVisible(false);
     tickTimer = new Timer(100, event -> tick());
     animationTimer = new Timer(16, event -> animate());
-    closeButton.addActionListener(event -> act(controller::close));
+    closeButton.addActionListener(event -> act(this::closeOrLeaveSettings));
+    gearButton.addActionListener(event -> act(() -> settingsOpen = !settingsOpen));
+    doneButton.addActionListener(event -> act(() -> settingsOpen = false));
     blackCard.addActionListener(event -> act(() -> controller.start(GrillPicker.Side.BLACK)));
     whiteCard.addActionListener(event -> act(() -> controller.start(GrillPicker.Side.WHITE)));
     bothCard.addActionListener(event -> act(() -> controller.start(GrillPicker.Side.BOTH)));
@@ -126,9 +179,10 @@ public final class GrillMePanel extends JPanel {
     quietButton.addActionListener(event -> act(() -> quietAction.run()));
     backButton.addActionListener(event -> act(controller::backToPuzzle));
     endButton.addActionListener(event -> act(controller::finish));
-    for (JButton button :
-        new JButton[] {
+    for (JComponent component :
+        new JComponent[] {
           closeButton,
+          gearButton,
           blackCard,
           whiteCard,
           bothCard,
@@ -138,9 +192,14 @@ public final class GrillMePanel extends JPanel {
           rightButton,
           quietButton,
           backButton,
-          endButton
+          endButton,
+          doneButton,
+          hintsToggle,
+          clawdToggle,
+          popupsToggle,
+          roastToggle
         }) {
-      add(button);
+      add(component);
     }
     add(clawd);
   }
@@ -148,17 +207,65 @@ public final class GrillMePanel extends JPanel {
   /** The panel of the main window. */
   static GrillMePanel live(
       LizzieFrame frame,
-      java.util.function.Supplier<featurecat.lizzie.rules.Board> board,
-      java.util.function.Supplier<featurecat.lizzie.analysis.Leelaz> engine,
-      java.util.function.Supplier<featurecat.lizzie.Config> config) {
+      Supplier<featurecat.lizzie.rules.Board> board,
+      Supplier<featurecat.lizzie.analysis.Leelaz> engine,
+      Supplier<featurecat.lizzie.Config> config) {
+    GrillMeController controller =
+        new GrillMeController(new LiveGrillMeHost(frame, board, engine, config));
     return new GrillMePanel(
-        new GrillMeController(new LiveGrillMeHost(frame, board, engine, config)),
+        controller,
         System::currentTimeMillis,
-        new ClawdSetting(config));
+        new GrillMeSettings(config),
+        GrillQuips.live(),
+        () -> liveBoardArea(frame.mainPanel),
+        () -> liveGrid(frame.mainPanel, controller.marks().grid()));
+  }
+
+  /**
+   * The main board's bounds in the window's layered pane, where the pop-up goes: the board panel
+   * paints in device pixels, the pane works in logical ones.
+   */
+  private static Rectangle liveBoardArea(JComponent boardPanel) {
+    BoardRenderer renderer = LizzieFrame.boardRenderer;
+    if (renderer == null || boardPanel == null) {
+      return null;
+    }
+    java.awt.Point at = renderer.getLocation();
+    return new Rectangle(
+        boardPanel.getX() + featurecat.lizzie.util.Utils.zoomIn(at.x),
+        boardPanel.getY() + featurecat.lizzie.util.Utils.zoomIn(at.y),
+        featurecat.lizzie.util.Utils.zoomIn(renderer.boardWidth),
+        featurecat.lizzie.util.Utils.zoomIn(renderer.boardHeight));
+  }
+
+  /**
+   * The board's grid in the layered pane, from where the marks were last painted: {left, top,
+   * square} in the board panel's device pixels.
+   */
+  private static GrillPopup.Grid liveGrid(JComponent boardPanel, int[] grid) {
+    if (grid == null || boardPanel == null) {
+      return null;
+    }
+    return new GrillPopup.Grid(
+        boardPanel.getX() + featurecat.lizzie.util.Utils.zoomIn(grid[0]),
+        boardPanel.getY() + featurecat.lizzie.util.Utils.zoomIn(grid[1]),
+        featurecat.lizzie.util.Utils.zoomIn(grid[2]));
   }
 
   GrillMeController controller() {
     return controller;
+  }
+
+  GrillPopup popup() {
+    return popup;
+  }
+
+  GrillMeSettings settings() {
+    return settings;
+  }
+
+  boolean settingsOpen() {
+    return settingsOpen;
   }
 
   /** Opens Grill Me on the choice of player. */
@@ -187,6 +294,30 @@ public final class GrillMePanel extends JPanel {
   @Override
   public Dimension getPreferredSize() {
     return new Dimension(WIDTH, super.getPreferredSize().height);
+  }
+
+  private GrillToggle toggle(GrillMeSettings.Option option) {
+    GrillToggle toggle = new GrillToggle(clock);
+    toggle.set(settings.isOn(option), false);
+    toggle.onChange(
+        value -> {
+          settings.set(option, value);
+          if (option == GrillMeSettings.Option.HINTS) {
+            controller.setHints(value);
+          } else if (option == GrillMeSettings.Option.CLAWD) {
+            clawd.setVisible(clawd.wanted());
+          }
+          sync();
+        });
+    return toggle;
+  }
+
+  private void closeOrLeaveSettings() {
+    if (settingsOpen) {
+      settingsOpen = false;
+    } else {
+      controller.close();
+    }
   }
 
   private void act(Runnable action) {
@@ -224,6 +355,8 @@ public final class GrillMePanel extends JPanel {
     } else if (!open) {
       tickTimer.stop();
       animationTimer.stop();
+      settingsOpen = false;
+      popup.dismiss();
     }
     GrillSession session = controller.session();
     long now = clock.getAsLong();
@@ -232,11 +365,21 @@ public final class GrillMePanel extends JPanel {
       slideAt = now;
       popAt = -1;
       particles.clear();
+      seenRevealed = false;
+      queuedPopup = null;
+      popup.dismiss();
+    }
+    if (controller.phase() == GrillMeController.Phase.ANSWERING && controller.award() == null) {
+      seenAward = null;
     }
     GrillSession.Award award = controller.award();
     if (award != null && award != seenAward) {
       seenAward = award;
       popAt = now;
+      if (award.firstTry()) {
+        fillAt = now;
+        fillIndex = session.index();
+      }
       if (award.total() > 0) {
         scoreFrom = shownScore;
         scoreTo = session.score();
@@ -246,6 +389,36 @@ public final class GrillMePanel extends JPanel {
         confettiAt = now;
         launchConfetti();
       }
+      showPopup(award);
+    } else if (controller.revealed() && !seenRevealed && controller.award() == null) {
+      seenRevealed = true;
+      popAt = now;
+      showRevealedPopup();
+    }
+    if (controller.fightMove() > seenFightMove
+        && controller.phase() == GrillMeController.Phase.ANSWERING) {
+      popAt = now;
+      afterPopup(this::showFightPopup);
+    }
+    seenFightMove = controller.fightMove();
+    if (controller.fightWon() && !seenFightWon) {
+      seenFightWon = true;
+      afterPopup(this::showFightWonPopup);
+    } else if (!controller.fightWon()) {
+      seenFightWon = false;
+    }
+    if (queuedPopup != null && !popup.showing()) {
+      Runnable next = queuedPopup;
+      queuedPopup = null;
+      next.run();
+    }
+    if (session != null) {
+      if (session.streak() > seenStreak) {
+        streakAt = now;
+      }
+      seenStreak = session.streak();
+    } else {
+      seenStreak = 0;
     }
     if (session != null && scoreAt < 0) {
       shownScore = session.score();
@@ -272,7 +445,153 @@ public final class GrillMePanel extends JPanel {
     syncClawd(open);
   }
 
-  /** Clawd stands in the header and reacts to the answers. */
+  /** Clawd's pop-up on the board for an answer, with a line that fits it. */
+  private void showPopup(GrillSession.Award award) {
+    if (!settings.popups()) {
+      return;
+    }
+    GrillQuips.Kind kind = GrillQuips.kind(award, settings.roast());
+    if (kind == null) {
+      return;
+    }
+    if (controller.fightWon()) {
+      return; // "Fight won!" says it for this answer
+    }
+    GrillGrade grade = award.grade();
+    GrillVerdict verdict = grade.verdict();
+    // In a fight Clawd plays the engine's reply himself; his stone lands as it is played.
+    int[] reply = controller.pendingReplyPoint();
+    boolean clawd = settings.clawd().isOn();
+    popup.show(
+        new GrillPopup.Content(
+            quips.pick(kind),
+            kind.tone,
+            GrillMeStyle.verdictColor(verdict, grade.gameMove()),
+            verdict,
+            grade.gameMove(),
+            !clawd ? null : reply != null ? ClawdScene.Kind.PLAY_STONE : scene(award),
+            reply,
+            !controller.session().current().puzzle().black()),
+        withPoint(boardMarks(), reply),
+        controller.boardRows());
+  }
+
+  private static List<int[]> withPoint(List<int[]> marks, int[] point) {
+    if (point == null) {
+      return marks;
+    }
+    List<int[]> all = new ArrayList<>(marks);
+    all.add(point);
+    return all;
+  }
+
+  /** Shows a pop-up now, or after the one on the board when one is playing. */
+  private void afterPopup(Runnable show) {
+    if (popup.showing()) {
+      queuedPopup = show;
+    } else {
+      show.run();
+    }
+  }
+
+  /** The fight is played out: Clawd's sword slash, and the whole fight numbered on the board. */
+  private void showFightWonPopup() {
+    if (!settings.popups() || !controller.fightWon()) {
+      return;
+    }
+    popup.show(
+        new GrillPopup.Content(
+            quips.pick(GrillQuips.Kind.FIGHT_WON),
+            GrillQuips.Tone.RIGHT,
+            GrillMeStyle.PERFECT,
+            GrillVerdict.PERFECT,
+            false,
+            settings.clawd().isOn() ? ClawdScene.Kind.SLASH : null,
+            null,
+            false),
+        controller.marks().sequence(),
+        controller.boardRows());
+  }
+
+  /**
+   * Clawd's scene for an answer: a sword slash for a perfect first try, a wave from below the board
+   * for a good one, a puzzled peek from the side for a close one, and a knock on the screen for a
+   * miss.
+   */
+  static ClawdScene.Kind scene(GrillSession.Award award) {
+    GrillGrade grade = award.grade();
+    GrillVerdict verdict = grade.verdict();
+    if (grade.gameMove() || verdict == GrillVerdict.MISS) {
+      return ClawdScene.Kind.KNOCK;
+    }
+    if (verdict == GrillVerdict.BETTER) {
+      return ClawdScene.Kind.PEEK_SIDE;
+    }
+    if (verdict == GrillVerdict.PERFECT && award.firstTry()) {
+      return ClawdScene.Kind.SLASH;
+    }
+    return ClawdScene.Kind.PEEK_UP;
+  }
+
+  private void showRevealedPopup() {
+    if (!settings.popups()) {
+      return;
+    }
+    // Clawd plays the engine's move himself.
+    int[] best = controller.marks().best();
+    boolean black = controller.session() == null || controller.session().current().puzzle().black();
+    popup.show(
+        new GrillPopup.Content(
+            quips.pick(GrillQuips.Kind.REVEALED),
+            GrillQuips.Tone.CLOSE,
+            GrillMeStyle.BLUE,
+            null,
+            false,
+            settings.clawd().isOn() && best != null ? ClawdScene.Kind.PLAY_STONE : null,
+            best,
+            black),
+        boardMarks(),
+        controller.boardRows());
+  }
+
+  /** The engine hit back: the fight goes on and the player has to answer again. */
+  private void showFightPopup() {
+    if (!settings.popups()
+        || controller.phase() != GrillMeController.Phase.ANSWERING
+        || controller.fightMove() < 2) {
+      return;
+    }
+    int[] reply =
+        controller.replyMove() == null
+            ? null
+            : featurecat.lizzie.rules.Board.convertNameToCoordinates(
+                controller.replyMove(), controller.boardRows());
+    popup.show(
+        new GrillPopup.Content(
+            quips.pick(GrillQuips.Kind.FIGHT),
+            GrillQuips.Tone.CLOSE,
+            GrillMeStyle.BLUE,
+            null,
+            false,
+            null,
+            null,
+            false),
+        reply == null ? boardMarks() : List.of(reply),
+        controller.boardRows());
+  }
+
+  private List<int[]> boardMarks() {
+    GrillBoardMarks marks = controller.marks();
+    List<int[]> points = new ArrayList<>();
+    for (int[] point : new int[][] {marks.answer(), marks.best(), marks.gameMove()}) {
+      if (point != null) {
+        points.add(point);
+      }
+    }
+    return points;
+  }
+
+  /** Clawd stands on the header line and reacts to the answers. */
   private void syncClawd(boolean open) {
     if (!open) {
       if (clawdMoment != null) {
@@ -286,12 +605,15 @@ public final class GrillMePanel extends JPanel {
       clawd.start();
     }
     GrillClawdCues.Moment moment = GrillClawdCues.of(controller);
-    clawd.show(
-        GrillClawdCues.mood(moment),
-        GrillClawdCues.reaction(clawdMoment, moment),
-        GrillClawdCues.mark(moment));
+    Act reaction = GrillClawdCues.reaction(clawdMoment, moment);
+    boolean onBoard = popup.clawdOnBoard();
+    if (reaction != null && reaction != Act.HELLO && onBoard) {
+      reaction = null; // Clawd acts it out on the board instead
+    }
+    clawd.show(GrillClawdCues.mood(moment), reaction, GrillClawdCues.mark(moment));
     clawdMoment = moment;
-    clawd.setVisible(clawd.wanted());
+    // While he is out on the board, his place in the header stays empty.
+    clawd.setVisible(clawd.wanted() && !onBoard);
   }
 
   private void clawdTurnedOff() {
@@ -307,6 +629,8 @@ public final class GrillMePanel extends JPanel {
     GrillSession session = controller.session();
     return controller.phase()
         + "|"
+        + settingsOpen
+        + "|"
         + (session == null ? -1 : session.index())
         + "|"
         + (session == null ? -1 : session.score())
@@ -317,7 +641,15 @@ public final class GrillMePanel extends JPanel {
         + "|"
         + controller.revealed()
         + "|"
+        + controller.followingUp()
+        + "|"
         + (controller.ownsBoard() && controller.bestKnown())
+        + "|"
+        + controller.followUpKnown()
+        + "|"
+        + controller.fightMove()
+        + "|"
+        + controller.fightGoesOn()
         + "|"
         + System.identityHashCode(controller.award())
         + "|"
@@ -340,7 +672,9 @@ public final class GrillMePanel extends JPanel {
         || within(scoreAt, COUNT_MILLIS, now)
         || within(slideAt, SLIDE_MILLIS, now)
         || within(confettiAt, CONFETTI_MILLIS, now)
-        || within(starsAt, STAR_MILLIS, now);
+        || within(starsAt, STAR_MILLIS, now)
+        || within(streakAt, POP_MILLIS, now)
+        || within(fillAt, FILL_MILLIS, now);
   }
 
   private static boolean within(long start, long duration, long now) {
@@ -371,19 +705,17 @@ public final class GrillMePanel extends JPanel {
 
   private void launchConfetti() {
     particles.clear();
-    Color[] colors = {
-      GrillMeStyle.FLAME, GrillMeStyle.FLAME_HOT, GrillMeStyle.PERFECT, GrillMeStyle.GREAT
-    };
+    Color[] colors = {GrillMeStyle.GOLD, Color.WHITE, GrillMeStyle.FLAME_HOT};
     for (int i = 0; i < 14; i++) {
-      double angle = -Math.PI / 2 + (random.nextDouble() - 0.2) * Math.PI * 0.9;
-      double speed = 90 + random.nextDouble() * 90;
+      double angle = -Math.PI / 2 + (i / 13.0 - 0.5) * Math.PI * 1.1 + random.nextDouble() * 0.2;
+      double speed = 120 + random.nextDouble() * 90;
       particles.add(
           new Particle(
               Math.cos(angle) * speed,
               Math.sin(angle) * speed,
               colors[i % colors.length],
               random.nextDouble() * Math.PI,
-              3 + random.nextInt(4)));
+              6 + random.nextInt(4)));
     }
   }
 
@@ -394,7 +726,7 @@ public final class GrillMePanel extends JPanel {
   private void configureButtons() {
     GrillMeController.Phase phase = controller.phase();
     GrillSession session = controller.session();
-    boolean setup = phase == GrillMeController.Phase.SETUP;
+    boolean setup = phase == GrillMeController.Phase.SETUP && !settingsOpen;
     blackCard.setVisible(setup);
     whiteCard.setVisible(setup);
     bothCard.setVisible(setup);
@@ -411,17 +743,35 @@ public final class GrillMePanel extends JPanel {
       whiteCard.setEnabled(white > 0);
       bothCard.setEnabled(both > 0);
     }
+    for (GrillToggle toggle : toggles()) {
+      toggle.setVisible(settingsOpen);
+    }
+    hintsToggle.setText(text("GrillMe.settings.hints", "Show AI hints"));
+    clawdToggle.setText(text("GrillMe.settings.clawd", "Show Clawd"));
+    popupsToggle.setText(text("GrillMe.settings.popups", "Pop-ups"));
+    roastToggle.setText(text("GrillMe.settings.roast", "Roast my misses"));
+    hintsToggle.set(settings.hints(), false);
+    clawdToggle.set(settings.clawd().isOn(), false);
+    popupsToggle.set(settings.popups(), false);
+    roastToggle.set(settings.roast(), false);
+    doneButton.setVisible(settingsOpen);
+    doneButton.setText(text("GrillMe.done", "Done"));
+    gearButton.setToolTipText(text("GrillMe.settings", "Settings"));
+    closeButton.setToolTipText(text("GrillMe.close", "Close"));
     primaryButton.setVisible(false);
     leftButton.setVisible(false);
     rightButton.setVisible(false);
     quietButton.setVisible(false);
     backButton.setVisible(false);
-    endButton.setVisible(controller.ownsBoard());
+    endButton.setVisible(controller.ownsBoard() && !settingsOpen);
     endButton.setText(text("GrillMe.end", "End round"));
-    closeButton.setToolTipText(text("GrillMe.close", "Close"));
+    if (settingsOpen) {
+      return;
+    }
     String reveal = text("GrillMe.showAnswer", "Show answer");
     String tryAgain = text("GrillMe.tryAgain", "Try again");
     String skip = text("GrillMe.skip", "Skip");
+    String followUp = text("GrillMe.followUp", "See follow-up");
     switch (phase) {
       case ANSWERING:
         if (session.current().hinted() || controller.revealed()) {
@@ -435,19 +785,21 @@ public final class GrillMePanel extends JPanel {
         quiet(skip, controller::skip);
         break;
       case CHECKING:
+      case REPLYING:
         quiet(skip, controller::skip);
         break;
       case JUDGED:
+        if (controller.fightGoesOn()) {
+          primary(text("GrillMe.fight.continue", "Keep fighting"), controller::reply);
+          quiet(skip, controller::skip);
+          break;
+        }
         boolean last = session != null && session.index() >= session.size() - 1;
         primary(
             last ? text("GrillMe.results", "See results") : text("GrillMe.next", "Next"),
             controller::next);
-        if (controller.revealed()) {
-          two(tryAgain, controller::retry, null, null);
-        } else {
-          two(tryAgain, controller::retry, reveal, controller::reveal);
-          rightButton.setEnabled(controller.bestKnown());
-        }
+        two(tryAgain, controller::retry, followUp, controller::followUp);
+        rightButton.setEnabled(controller.followUpKnown());
         break;
       case NO_ENGINE:
         primary(text("GrillMe.checkAgain", "Check again"), controller::checkAgain);
@@ -467,7 +819,11 @@ public final class GrillMePanel extends JPanel {
         break;
     }
     backButton.setText(text("GrillMe.back", "Back to the puzzle"));
-    backButton.setVisible(controller.ownsBoard() && controller.away());
+    backButton.setVisible(controller.ownsBoard() && controller.away() && !controller.followingUp());
+  }
+
+  private List<GrillToggle> toggles() {
+    return List.of(hintsToggle, clawdToggle, popupsToggle, roastToggle);
   }
 
   private void primary(String label, Runnable action) {
@@ -503,52 +859,60 @@ public final class GrillMePanel extends JPanel {
   public void doLayout() {
     int width = getWidth();
     int inner = width - PAD * 2;
-    closeButton.setBounds(width - PAD - 30, PAD - 2, 30, 30);
-    // Clawd stands on the header line, just left of the close button; its signs use the room
-    // between it and the title.
+    closeButton.setBounds(width - PAD - ICON_BUTTON, 17, ICON_BUTTON, ICON_BUTTON);
+    gearButton.setBounds(width - PAD - ICON_BUTTON * 2 - 8, 17, ICON_BUTTON, ICON_BUTTON);
+    // Clawd hosts from the left of the header line, across from the buttons.
     clawd.setBounds(
-        width - PAD - 30 - 12 - CoachClawd.ART_RIGHT,
-        PAD + 30 - CoachClawd.HEIGHT,
-        CoachClawd.WIDTH,
-        CoachClawd.HEIGHT);
+        PAD - clawd.scaledArtLeft(),
+        HEADER - clawd.scaledHeight(),
+        clawd.scaledWidth(),
+        clawd.scaledHeight());
     GrillMeController.Phase phase = controller.phase();
     Graphics2D g = (Graphics2D) getGraphicsForMeasure();
     try {
       int y;
+      if (settingsOpen) {
+        y = HEADER + 56;
+        for (GrillToggle toggle : toggles()) {
+          toggle.setBounds(PAD, y, inner, GrillToggle.HEIGHT);
+          y += GrillToggle.HEIGHT + 12;
+        }
+        doneButton.setBounds(PAD, y + 8, inner, 58);
+        return;
+      }
       if (phase == GrillMeController.Phase.SETUP) {
-        y = HEADER;
-        y += paragraphHeight(g, introRuns(), 16, inner, 23) + 20;
-        y += 24;
+        y = HEADER + 22;
+        y += paragraphHeight(g, introRuns(), 20, inner, 28) + 18;
+        y += 26;
         setupChoicesTop = y;
         for (GrillChoiceCard choice : new GrillChoiceCard[] {blackCard, whiteCard, bothCard}) {
-          choice.setBounds(PAD, y, inner, CARD);
-          y += CARD + 10;
+          choice.setBounds(PAD, y, inner, 80);
+          y += 80 + 12;
         }
         if (analyseButton.isVisible()) {
-          y += paragraphHeight(g, emptyRuns(), 15, inner, 21) + 12;
-          analyseButton.setBounds(PAD, y, inner, 48);
+          y += paragraphHeight(g, emptyRuns(), 19, inner, 26) + 14;
+          analyseButton.setBounds(PAD, y, inner, 58);
         }
         return;
       }
       if (phase == GrillMeController.Phase.SUMMARY) {
-        y = summaryTilesTop() + TILE + 16;
+        y = summaryTilesTop() + CHIP_HEIGHT + 18;
         summaryChipsTop = y;
         GrillSession session = controller.session();
         int rows = session == null ? 0 : (session.size() + CHIPS - 1) / CHIPS;
-        y += rows * (CHIP_HEIGHT + 6) + 10;
+        y += rows * (TILE_HEIGHT + 8) + 12;
         placeButtons(y, inner);
         return;
       }
-      y = HEADER + 18 + 12 + TILE + 14;
+      y = progressTop() + 16 + GAP + CHIP_HEIGHT + GAP;
       promptTop = y;
-      promptHeight = PROMPT_HEIGHT;
-      y += promptHeight + GAP;
+      y += PROMPT_HEIGHT + GAP;
       statusTop = y;
       statusHeight = statusHeight(g, inner);
       y += statusHeight;
       if (backButton.isVisible()) {
-        backButton.setBounds(PAD, y, inner, 44);
-        y += 44 + GAP;
+        backButton.setBounds(PAD, y, inner, 52);
+        y += 52 + GAP;
       } else if (statusHeight > 0) {
         y += GAP;
       }
@@ -558,32 +922,36 @@ public final class GrillMePanel extends JPanel {
     }
   }
 
+  private static int progressTop() {
+    return HEADER + 8;
+  }
+
   private static int summaryTilesTop() {
-    return HEADER + 76 + 40 + 14;
+    return HEADER + 150;
   }
 
   private int placeButtons(int y, int inner) {
     if (primaryButton.isVisible()) {
-      primaryButton.setBounds(PAD, y, inner, 50);
-      y += 50 + 8;
+      primaryButton.setBounds(PAD, y, inner, 58);
+      y += 58 + 10;
     }
     if (leftButton.isVisible() && rightButton.isVisible()) {
-      int half = (inner - 8) / 2;
-      leftButton.setBounds(PAD, y, half, 46);
-      rightButton.setBounds(PAD + inner - half, y, half, 46);
-      y += 46 + 8;
+      int half = (inner - 10) / 2;
+      leftButton.setBounds(PAD, y, half, 52);
+      rightButton.setBounds(PAD + inner - half, y, half, 52);
+      y += 52 + 10;
     } else if (leftButton.isVisible()) {
-      leftButton.setBounds(PAD, y, inner, 46);
-      y += 46 + 8;
+      leftButton.setBounds(PAD, y, inner, 52);
+      y += 52 + 10;
     }
     if (quietButton.isVisible() && endButton.isVisible()) {
-      int half = (inner - 8) / 2;
-      quietButton.setBounds(PAD, y, half, 40);
-      endButton.setBounds(PAD + inner - half, y, half, 40);
-      y += 40 + 8;
+      int half = (inner - 10) / 2;
+      quietButton.setBounds(PAD, y, half, 46);
+      endButton.setBounds(PAD + inner - half, y, half, 46);
+      y += 46 + 8;
     } else if (quietButton.isVisible() || endButton.isVisible()) {
-      (quietButton.isVisible() ? quietButton : endButton).setBounds(PAD, y, inner, 40);
-      y += 40 + 8;
+      (quietButton.isVisible() ? quietButton : endButton).setBounds(PAD, y, inner, 46);
+      y += 46 + 8;
     }
     return y;
   }
@@ -591,9 +959,7 @@ public final class GrillMePanel extends JPanel {
   private Graphics getGraphicsForMeasure() {
     Graphics graphics = getGraphics();
     if (graphics == null) {
-      graphics =
-          new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-              .createGraphics();
+      graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
     }
     GrillMeStyle.smooth((Graphics2D) graphics);
     return graphics;
@@ -607,13 +973,14 @@ public final class GrillMePanel extends JPanel {
   private int statusHeight(Graphics2D g, int inner) {
     switch (controller.phase()) {
       case ANSWERING:
-        return paragraphHeight(g, answeringRuns(), 16, inner, 23);
+        return paragraphHeight(g, answeringRuns(), 19, inner, 26);
       case CHECKING:
-        return 12 + 30;
+      case REPLYING:
+        return 84;
       case JUDGED:
         return verdictCardHeight();
       case NO_ENGINE:
-        return 16 + paragraphHeight(g, noEngineRuns(), 16, inner - 32, 23) + 14;
+        return 20 + paragraphHeight(g, noEngineRuns(), 19, inner - 40, 26) + 20;
       default:
         return 0;
     }
@@ -621,11 +988,11 @@ public final class GrillMePanel extends JPanel {
 
   private int verdictCardHeight() {
     GrillSession.Award award = controller.award();
-    int height = 18 + 44 + 4;
+    int height = 18 + 48 + 8;
     if (award != null && award.firstTry() && award.streakBonus() > 0) {
       height += BONUS_HEIGHT;
     }
-    return height + 6 + rows().size() * ROW_HEIGHT + 10;
+    return height + 10 + rows().size() * ROW_HEIGHT + 12 + GrillMeStyle.LIP;
   }
 
   // ---- painting ----
@@ -634,19 +1001,22 @@ public final class GrillMePanel extends JPanel {
   protected void paintComponent(Graphics graphics) {
     Graphics2D g = (Graphics2D) graphics.create();
     try {
-      g.setComposite(AlphaComposite.Src);
-      g.setColor(GrillMeStyle.BACKGROUND);
-      g.fillRect(0, 0, getWidth(), getHeight());
-      g.setComposite(AlphaComposite.SrcOver);
-      java.awt.image.BufferedImage wood = surface();
-      if (wood != null) {
-        g.drawImage(wood, 0, 0, null);
+      BufferedImage scenery = background();
+      if (scenery != null) {
+        g.drawImage(scenery, 0, 0, null);
+      } else {
+        g.setColor(GrillMeStyle.BACKGROUND);
+        g.fillRect(0, 0, getWidth(), getHeight());
       }
-      g.setColor(GrillMeStyle.LINE);
+      g.setColor(GrillMeStyle.CARD_EDGE);
       g.fillRect(0, 0, 1, getHeight());
       GrillMeStyle.smooth(g);
       long now = clock.getAsLong();
       int inner = getWidth() - PAD * 2;
+      if (settingsOpen) {
+        paintSettings(g);
+        return;
+      }
       switch (controller.phase()) {
         case SETUP:
           paintSetup(g, inner);
@@ -665,41 +1035,57 @@ public final class GrillMePanel extends JPanel {
     }
   }
 
-  /** The theme's board wood under a dark tint, rebuilt when the theme or the size changes. */
-  private java.awt.image.BufferedImage surface() {
-    java.awt.image.BufferedImage texture = controller.boardTexture();
-    if (texture == null || getWidth() <= 0 || getHeight() <= 0) {
+  /** The painted fairyland behind the panel, scaled to cover it and kept to its bottom. */
+  private BufferedImage background() {
+    int width = getWidth();
+    int height = getHeight();
+    if (width <= 0 || height <= 0) {
       return null;
     }
-    if (texture != surfaceTexture
-        || surface == null
-        || surface.getWidth() != getWidth()
-        || surface.getHeight() != getHeight()) {
-      surfaceTexture = texture;
-      surface = GrillMeStyle.surface(texture, getWidth(), getHeight());
+    if (background == null || background.getWidth() != width || background.getHeight() != height) {
+      background = GrillScenery.cover(width, height);
     }
-    return surface;
+    return background;
   }
 
-  private void paintHeader(Graphics2D g) {
-    GrillMeStyle.paintFlame(g, PAD + 12, PAD + 27, 26);
-    String title = text("GrillMe.title", "Grill Me");
-    g.setFont(GrillMeStyle.font(title, Font.BOLD, 22));
-    g.setColor(GrillMeStyle.TEXT);
-    g.drawString(title, PAD + 32, PAD + 24);
+  /** Text over the painting, with a faint white lift under it so it reads over any part of it. */
+  private static void paintSoftText(Graphics2D g, String text, int x, int y, Color color) {
+    Color old = g.getColor();
+    g.setColor(new Color(255, 255, 255, 150));
+    g.drawString(text, x, y + 1);
+    g.setColor(color);
+    g.drawString(text, x, y);
+    g.setColor(old);
+  }
+
+  private void paintSettings(Graphics2D g) {
+    String title = text("GrillMe.settings", "Settings");
+    g.setFont(GrillMeStyle.font(title, Font.BOLD, 24));
+    paintSoftText(g, title, PAD, HEADER + 38, GrillMeStyle.TEXT);
   }
 
   private void paintSetup(Graphics2D g, int inner) {
-    paintHeader(g);
-    GrillMeStyle.paintLines(
-        g, GrillMeStyle.wrap(g, introRuns(), 16, inner), 16, PAD, HEADER + 17, 23);
+    List<GrillMeStyle.Line> intro = GrillMeStyle.wrap(g, introRuns(), 20, inner);
+    paintSoftLines(g, intro, 20, PAD, HEADER + 22 + 21, 28);
     String choose = text("GrillMe.choose", "Whose blunders?");
-    g.setFont(GrillMeStyle.font(choose, Font.BOLD, 15));
-    g.setColor(GrillMeStyle.MUTED);
-    g.drawString(choose, PAD, setupChoicesTop - 10);
+    g.setFont(GrillMeStyle.font(choose, Font.BOLD, 19));
+    paintSoftText(g, choose, PAD, setupChoicesTop - 12, GrillMeStyle.MUTED);
     if (analyseButton.isVisible() || (blunders.isEmpty() && analysing)) {
-      int top = setupChoicesTop + 3 * (CARD + 10) + 16;
-      GrillMeStyle.paintLines(g, GrillMeStyle.wrap(g, emptyRuns(), 15, inner), 15, PAD, top, 21);
+      int top = setupChoicesTop + 3 * (80 + 12) + 18;
+      paintSoftLines(g, GrillMeStyle.wrap(g, emptyRuns(), 19, inner), 19, PAD, top, 26);
+    }
+  }
+
+  private static void paintSoftLines(
+      Graphics2D g, List<GrillMeStyle.Line> lines, int size, int x, int y, int lineHeight) {
+    int baseline = y;
+    for (GrillMeStyle.Line line : lines) {
+      for (int i = 0; i < line.runs().size(); i++) {
+        GrillMeStyle.Run run = line.runs().get(i);
+        g.setFont(GrillMeStyle.font(run.text(), run.bold() ? Font.BOLD : Font.PLAIN, size));
+        paintSoftText(g, run.text(), x + line.offsets().get(i), baseline, run.color());
+      }
+      baseline += lineHeight;
     }
   }
 
@@ -708,26 +1094,28 @@ public final class GrillMePanel extends JPanel {
     if (session == null) {
       return;
     }
-    paintHeader(g);
-    paintProgress(g, session, HEADER, inner);
-    paintStats(g, session, HEADER + 18 + 12, inner);
+    paintProgress(g, session, progressTop(), inner, now);
+    paintStats(g, session, progressTop() + 16 + GAP, inner, now);
     double slide = GrillMeStyle.easeOut(progress(slideAt, SLIDE_MILLIS, now));
     Graphics2D card = (Graphics2D) g.create();
     try {
       card.setComposite(
           AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.max(0.05, slide)));
-      card.translate(0, (1 - slide) * 10);
+      card.translate((1 - slide) * 28, 0);
       paintPrompt(card, session, inner);
     } finally {
       card.dispose();
     }
     switch (controller.phase()) {
       case ANSWERING:
-        GrillMeStyle.paintLines(
-            g, GrillMeStyle.wrap(g, answeringRuns(), 16, inner), 16, PAD, statusTop + 17, 23);
+        paintSoftLines(
+            g, GrillMeStyle.wrap(g, answeringRuns(), 19, inner), 19, PAD, statusTop + 20, 26);
         break;
       case CHECKING:
-        paintChecking(g, inner);
+        paintChecking(g, inner, text("GrillMe.checking", "Checking…"));
+        break;
+      case REPLYING:
+        paintChecking(g, inner, text("GrillMe.fight.replying", "AI answers…"));
         break;
       case JUDGED:
         paintVerdict(g, inner, now);
@@ -740,184 +1128,245 @@ public final class GrillMePanel extends JPanel {
     }
   }
 
-  private void paintProgress(Graphics2D g, GrillSession session, int y, int inner) {
-    String count = (Math.min(session.index() + 1, session.size())) + " / " + session.size();
-    g.setFont(GrillMeStyle.font(count, Font.BOLD, 15));
+  /** A row of segments, one per puzzle, each filling with the colour of how it went. */
+  private void paintProgress(Graphics2D g, GrillSession session, int y, int inner, long now) {
+    String count = (Math.min(session.index() + 1, session.size())) + "/" + session.size();
+    g.setFont(GrillMeStyle.font(count, Font.BOLD, 20));
     FontMetrics metrics = g.getFontMetrics();
     int countWidth = metrics.stringWidth(count);
-    g.setColor(GrillMeStyle.BODY);
-    g.drawString(count, PAD + inner - countWidth, y + 14);
+    paintSoftText(g, count, PAD + inner - countWidth, y + 15, GrillMeStyle.TEXT);
     int available = inner - countWidth - 14;
     int n = session.size();
-    int step = Math.max(6, Math.min(20, available / Math.max(1, n)));
-    int dot = Math.max(5, Math.min(11, step - 6));
+    int gap = n > 14 ? 3 : 4;
+    double segment = (available - gap * (n - 1)) / (double) Math.max(1, n);
     for (int i = 0; i < n; i++) {
       GrillSession.Entry entry = session.entries().get(i);
-      int cx = PAD + i * step + dot / 2 + 2;
-      int cy = y + 9;
-      if (i == session.index() && controller.ownsBoard()) {
-        g.setColor(GrillMeStyle.FLAME);
-        g.fillOval(cx - dot / 2 - 2, cy - dot / 2 - 2, dot + 4, dot + 4);
-      } else if (entry.outcome() == GrillSession.Outcome.PENDING) {
-        g.setColor(GrillMeStyle.FAINT);
-        g.setStroke(new BasicStroke(1.5f));
-        g.drawOval(cx - dot / 2, cy - dot / 2, dot - 1, dot - 1);
-      } else {
-        g.setColor(GrillMeStyle.outcomeColor(entry.outcome()));
-        g.fillOval(cx - dot / 2, cy - dot / 2, dot, dot);
+      int x = PAD + (int) Math.round(i * (segment + gap));
+      int w = (int) Math.round(segment);
+      g.setColor(GrillMeStyle.TRACK);
+      g.fillRoundRect(x, y + 2, w, 14, 14, 14);
+      Color color = null;
+      double fill = 1;
+      if (i == session.index()
+          && controller.ownsBoard()
+          && entry.outcome() == GrillSession.Outcome.PENDING) {
+        color = GrillMeStyle.BLUE;
+      } else if (entry.outcome() != GrillSession.Outcome.PENDING) {
+        color = GrillMeStyle.outcomeColor(entry.outcome());
+        if (i == fillIndex) {
+          fill = GrillMeStyle.easeOut(progress(fillAt, FILL_MILLIS, now));
+        }
+      }
+      if (color != null) {
+        g.setColor(color);
+        g.fillRoundRect(x, y + 2, Math.max(8, (int) Math.round(w * fill)), 14, 14, 14);
       }
     }
   }
 
-  private void paintStats(Graphics2D g, GrillSession session, int y, int inner) {
-    int tile = (inner - 16) / 3;
-    paintTile(g, PAD, y, tile, text("GrillMe.score", "Score"), Integer.toString(shownScore), null);
+  private void paintStats(Graphics2D g, GrillSession session, int y, int inner, long now) {
+    int chip = (inner - 20) / 3;
+    paintChip(g, PAD, y, chip, Stat.SCORE, Integer.toString(shownScore), 1);
     int streak = session.streak();
-    paintTile(
+    double pop =
+        within(streakAt, POP_MILLIS, now)
+            ? GrillMeStyle.popScale(progress(streakAt, POP_MILLIS, now))
+            : 1;
+    paintChip(g, PAD + chip + 10, y, chip, Stat.STREAK, Integer.toString(streak), pop);
+    paintChip(
         g,
-        PAD + tile + 8,
+        PAD + (chip + 10) * 2,
         y,
-        tile,
-        text("GrillMe.streak", "Streak"),
-        Integer.toString(streak),
-        streak > 0 ? (streak >= 2 ? GrillMeStyle.FLAME_HOT : GrillMeStyle.TEXT) : null);
-    paintTile(
-        g,
-        PAD + (tile + 8) * 2,
-        y,
-        tile,
-        text("GrillMe.solved", "Solved"),
+        chip,
+        Stat.SOLVED,
         session.solvedFirstTry() + "/" + session.size(),
-        null);
+        1);
   }
 
-  /** A stat tile; a {@code flame} colour puts the streak flame before the value in that colour. */
-  private static void paintTile(
-      Graphics2D g, int x, int y, int width, String label, String value, Color flame) {
-    g.setColor(GrillMeStyle.SURFACE);
-    g.fillRoundRect(x, y, width, TILE, ARC, ARC);
-    g.setColor(GrillMeStyle.LINE);
-    g.drawRoundRect(x, y, width - 1, TILE - 1, ARC, ARC);
-    int labelSize = 14;
-    Font labelFont = GrillMeStyle.font(label, Font.PLAIN, labelSize);
-    while (labelSize > 12 && g.getFontMetrics(labelFont).stringWidth(label) > width - 20) {
-      labelFont = GrillMeStyle.font(label, Font.PLAIN, --labelSize);
+  private enum Stat {
+    SCORE,
+    STREAK,
+    BEST_STREAK,
+    SOLVED
+  }
+
+  /** A white chip with a drawn icon and a big number; no label, the icon says what it counts. */
+  private static void paintChip(
+      Graphics2D g, int x, int y, int width, Stat stat, String value, double iconScale) {
+    GrillMeStyle.paintCard(g, x, y, width, CHIP_HEIGHT, GrillMeStyle.CARD, GrillMeStyle.LIP);
+    int cy = y + (CHIP_HEIGHT - GrillMeStyle.LIP) / 2;
+    int iconX = x + 24;
+    Graphics2D icon = (Graphics2D) g.create();
+    try {
+      icon.translate(iconX, cy);
+      icon.scale(iconScale, iconScale);
+      switch (stat) {
+        case SCORE:
+          GrillMeStyle.paintStar(icon, 0, -1, 14, true);
+          break;
+        case STREAK:
+        case BEST_STREAK:
+          GrillMeStyle.paintFlame(icon, 0, 15, 30);
+          break;
+        case SOLVED:
+        default:
+          GrillMeStyle.paintTickBadge(icon, 0, 0, 13, GrillMeStyle.GREAT);
+          break;
+      }
+    } finally {
+      icon.dispose();
     }
-    g.setFont(labelFont);
-    g.setColor(GrillMeStyle.MUTED);
-    g.drawString(GrillChoiceCard.fit(label, g.getFontMetrics(), width - 20), x + 10, y + 22);
-    int valueX = x + 10;
-    if (flame != null) {
-      GrillMeStyle.paintFlame(g, x + 20, y + 58, 22);
-      valueX = x + 36;
+    int room = width - 46 - 10;
+    int size = 28;
+    Font font = GrillMeStyle.font(value, Font.BOLD, size);
+    while (size > 18 && g.getFontMetrics(font).stringWidth(value) > room) {
+      font = GrillMeStyle.font(value, Font.BOLD, --size);
     }
-    g.setFont(GrillMeStyle.font(value, Font.BOLD, 26));
-    g.setColor(flame != null ? flame : GrillMeStyle.TEXT);
-    g.drawString(value, valueX, y + 56);
+    g.setFont(font);
+    FontMetrics metrics = g.getFontMetrics();
+    g.setColor(GrillMeStyle.TEXT);
+    g.drawString(value, x + 44, cy + (metrics.getAscent() - metrics.getDescent()) / 2);
   }
 
   private void paintPrompt(Graphics2D g, GrillSession session, int inner) {
-    GrillSession.Entry entry = session.current();
-    if (entry == null) {
+    GrillPuzzle puzzle = controller.puzzle();
+    if (session.current() == null || puzzle == null) {
       return;
     }
-    GrillPuzzle puzzle = entry.puzzle();
     int top = promptTop;
-    g.setColor(GrillMeStyle.SURFACE);
-    g.fillRoundRect(PAD, top, inner, promptHeight, ARC, ARC);
-    g.setColor(GrillMeStyle.LINE);
-    g.drawRoundRect(PAD, top, inner - 1, promptHeight - 1, ARC, ARC);
-    int x = PAD + 16;
-    int rowY = top + 16;
-    GrillMeStyle.paintStone(g, x + 12, rowY + 13, 12, puzzle.black());
+    GrillMeStyle.paintCard(g, PAD, top, inner, PROMPT_HEIGHT, GrillMeStyle.CARD, GrillMeStyle.LIP);
+    int x = PAD + 18;
+    int row1 = top + 36;
+    GrillMeStyle.paintStone(g, x + 15, row1 - 8, 15, puzzle.black());
     String toPlay =
         puzzle.black()
             ? text("GrillMe.toPlay.black", "Black to play")
             : text("GrillMe.toPlay.white", "White to play");
-    g.setFont(GrillMeStyle.font(toPlay, Font.BOLD, 20));
+    g.setFont(GrillMeStyle.font(toPlay, Font.BOLD, 23));
     g.setColor(GrillMeStyle.TEXT);
-    g.drawString(toPlay, x + 32, rowY + 20);
+    g.drawString(toPlay, x + 40, row1);
     String move = format("GrillMe.moveNumber", "Move {0}", puzzle.moveNumber());
-    g.setFont(GrillMeStyle.font(move, Font.PLAIN, 15));
+    g.setFont(GrillMeStyle.font(move, Font.BOLD, 18));
     g.setColor(GrillMeStyle.MUTED);
-    g.drawString(move, PAD + inner - 16 - g.getFontMetrics().stringWidth(move), rowY + 19);
+    g.drawString(move, PAD + inner - 18 - g.getFontMetrics().stringWidth(move), row1 - 1);
+    int row2 = top + 82;
+    if (controller.fightMove() > 1) {
+      paintFightRow(g, puzzle, x, row2, inner);
+      return;
+    }
+    String beat = text("GrillMe.beat", "Beat");
+    g.setFont(GrillMeStyle.font(beat, Font.BOLD, 21));
+    g.setColor(GrillMeStyle.MUTED);
+    g.drawString(beat, x, row2);
+    int crossX = x + g.getFontMetrics().stringWidth(beat) + 20;
+    GrillMeStyle.paintCross(g, crossX, row2 - 8, 7, 4f, GrillMeStyle.MISS);
+    g.setFont(GrillMeStyle.font(puzzle.gameMove(), Font.BOLD, 27));
+    g.setColor(GrillMeStyle.TEXT);
+    g.drawString(puzzle.gameMove(), crossX + 16, row2 + 1);
     boolean byPoints = controller.decided() && puzzle.hasScore();
-    paintRow(
-        g,
-        new Row(
-            text("GrillMe.gameMove", "Game"),
-            puzzle.gameMove(),
-            byPoints ? points(puzzle.gameScoreLoss()) : loss(puzzle.gameWinrateLoss()),
-            "game",
-            GrillBoardMarks.GAME_MOVE,
-            GrillMeStyle.MISS),
-        rowY + 28 + 8,
-        inner,
-        labelColumn(g));
+    String lost = byPoints ? points(puzzle.gameScoreLoss()) : loss(puzzle.gameWinrateLoss());
+    GrillMeStyle.paintPill(
+        g, lost, 21, PAD + inner - 16, row2 - 8, GrillMeStyle.MISS, GrillMeStyle.ON_COLOR);
   }
 
-  private void paintChecking(Graphics2D g, int inner) {
-    int y = statusTop + 2;
+  /** In a fight: the engine's reply to answer, and which move of the fight this is. */
+  private void paintFightRow(Graphics2D g, GrillPuzzle puzzle, int x, int row2, int inner) {
+    String ai = text("GrillMe.aiMove", "AI");
+    g.setFont(GrillMeStyle.font(ai, Font.BOLD, 21));
+    g.setColor(GrillMeStyle.MUTED);
+    g.drawString(ai, x, row2);
+    int stoneX = x + g.getFontMetrics().stringWidth(ai) + 22;
+    GrillMeStyle.paintStone(g, stoneX, row2 - 8, 11, !puzzle.black());
+    String reply = controller.replyMove() == null ? "" : controller.replyMove();
+    g.setFont(GrillMeStyle.font(reply, Font.BOLD, 27));
+    g.setColor(GrillMeStyle.TEXT);
+    g.drawString(reply, stoneX + 18, row2 + 1);
+    String step = format("GrillMe.fight.step", "Fight {0}", controller.fightMove());
+    GrillMeStyle.paintPill(
+        g, step, 21, PAD + inner - 16, row2 - 8, GrillMeStyle.BLUE, GrillMeStyle.ON_COLOR);
+  }
+
+  private void paintChecking(Graphics2D g, int inner, String label) {
+    int y = statusTop;
+    GrillMeStyle.paintCard(g, PAD, y, inner, 84, GrillMeStyle.CARD, GrillMeStyle.LIP);
+    g.setFont(GrillMeStyle.font(label, Font.BOLD, 22));
+    g.setColor(GrillMeStyle.TEXT);
+    g.drawString(label, PAD + 18, y + 36);
+    String detail = controller.visits() + "/" + controller.target();
+    g.setFont(GrillMeStyle.font(detail, Font.BOLD, 19));
+    g.setColor(GrillMeStyle.MUTED);
+    g.drawString(detail, PAD + inner - 18 - g.getFontMetrics().stringWidth(detail), y + 35);
     double done =
         featurecat.lizzie.training.GrillCheck.progress(controller.visits(), controller.target());
-    g.setColor(GrillMeStyle.SURFACE);
-    g.fillRoundRect(PAD, y, inner, 10, 10, 10);
-    g.setColor(GrillMeStyle.FLAME);
-    g.fillRoundRect(PAD, y, (int) Math.round(inner * Math.max(0.04, done)), 10, 10, 10);
-    String label = text("GrillMe.checking", "Checking…");
-    g.setFont(GrillMeStyle.font(label, Font.BOLD, 16));
-    g.setColor(GrillMeStyle.TEXT);
-    g.drawString(label, PAD, y + 10 + 24);
-    String detail =
-        format("GrillMe.visits", "{0} / {1} visits", controller.visits(), controller.target());
-    g.setFont(GrillMeStyle.font(detail, Font.PLAIN, 15));
-    g.setColor(GrillMeStyle.BODY);
-    g.drawString(detail, PAD + inner - g.getFontMetrics().stringWidth(detail), y + 10 + 24);
+    int barWidth = inner - 36;
+    g.setColor(GrillMeStyle.CARD_PRESSED);
+    g.fillRoundRect(PAD + 18, y + 52, barWidth, 14, 14, 14);
+    g.setColor(GrillMeStyle.BLUE);
+    g.fillRoundRect(
+        PAD + 18,
+        y + 52,
+        Math.max(14, (int) Math.round(barWidth * Math.max(0.04, done))),
+        14,
+        14,
+        14);
   }
 
   private void paintNotice(Graphics2D g, int inner) {
-    g.setColor(GrillMeStyle.alpha(GrillMeStyle.BETTER, 30));
-    g.fillRoundRect(PAD, statusTop, inner, statusHeight, ARC, ARC);
-    g.setColor(GrillMeStyle.alpha(GrillMeStyle.BETTER, 130));
-    g.drawRoundRect(PAD, statusTop, inner - 1, statusHeight - 1, ARC, ARC);
+    GrillMeStyle.paintCard(
+        g, PAD, statusTop, inner, statusHeight, GrillMeStyle.CARD, GrillMeStyle.LIP);
     GrillMeStyle.paintLines(
         g,
-        GrillMeStyle.wrap(g, noEngineRuns(), 16, inner - 32),
-        16,
-        PAD + 16,
-        statusTop + 16 + 16,
-        23);
+        GrillMeStyle.wrap(g, noEngineRuns(), 19, inner - 40),
+        19,
+        PAD + 20,
+        statusTop + 20 + 20,
+        26);
   }
 
+  /**
+   * The verdict: a card in the rating's colour that rises in, with its icon and title stamped on as
+   * it lands, the points earned and the moves compared.
+   */
   private void paintVerdict(Graphics2D g, int inner, long now) {
     GrillGrade grade = controller.grade();
     GrillSession.Award award = controller.award();
     Color color =
         grade == null
-            ? GrillBoardMarks.AI_MOVE
+            ? GrillMeStyle.BLUE
             : GrillMeStyle.verdictColor(grade.verdict(), grade.gameMove());
+    double rise = GrillMeStyle.easeOut(progress(popAt, RISE_MILLIS, now));
+    Graphics2D sheet = (Graphics2D) g.create();
+    try {
+      sheet.setComposite(
+          AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.max(0.05, rise)));
+      sheet.translate(0, (1 - rise) * 16);
+      paintVerdictSheet(sheet, inner, now, grade, award, color);
+    } finally {
+      sheet.dispose();
+    }
+  }
+
+  private void paintVerdictSheet(
+      Graphics2D g, int inner, long now, GrillGrade grade, GrillSession.Award award, Color color) {
     int top = statusTop;
-    g.setColor(GrillMeStyle.SURFACE);
-    g.fillRoundRect(PAD, top, inner, statusHeight, ARC, ARC);
-    g.setColor(GrillMeStyle.alpha(color, 26));
-    g.fillRoundRect(PAD, top, inner, statusHeight, ARC, ARC);
-    g.setColor(GrillMeStyle.alpha(color, 130));
-    g.drawRoundRect(PAD, top, inner - 1, statusHeight - 1, ARC, ARC);
-    int cx = PAD + 18 + 22;
-    int cy = top + 18 + 22;
+    GrillMeStyle.paintCard(g, PAD, top, inner, statusHeight, color, GrillMeStyle.LIP);
+    int cx = PAD + 18 + 24;
+    int cy = top + 18 + 24;
     paintConfetti(g, inner, cx, cy, now);
     double pop = GrillMeStyle.popScale(progress(popAt, POP_MILLIS, now));
+    double stamp = 1 + (1 - Math.min(1, progress(popAt, POP_MILLIS, now))) * 0.35;
     Graphics2D badge = (Graphics2D) g.create();
     try {
       badge.translate(cx, cy);
       badge.scale(pop, pop);
       if (grade != null) {
-        GrillMeStyle.paintVerdictIcon(badge, grade.verdict(), grade.gameMove(), 0, 0, 22);
+        GrillMeStyle.paintVerdictIcon(
+            badge, grade.verdict(), grade.gameMove(), 0, 0, 24, GrillMeStyle.ON_COLOR, color);
       } else {
-        badge.setColor(GrillBoardMarks.AI_MOVE);
-        badge.fillOval(-22, -22, 44, 44);
-        badge.setColor(new Color(0x0b, 0x26, 0x22));
-        badge.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
+        badge.setColor(GrillMeStyle.ON_COLOR);
+        badge.fillOval(-24, -24, 48, 48);
+        badge.setColor(color);
+        badge.setFont(GrillMeStyle.font("AI", Font.BOLD, 20));
         FontMetrics m = badge.getFontMetrics();
         badge.drawString("AI", -m.stringWidth("AI") / 2, (m.getAscent() - m.getDescent()) / 2);
       }
@@ -925,47 +1374,46 @@ public final class GrillMePanel extends JPanel {
       badge.dispose();
     }
     String title = verdictTitle(grade);
-    int textX = cx + 22 + 12;
+    int textX = cx + 24 + 14;
     boolean scored = award != null && award.firstTry();
     int pillWidth = 0;
     if (scored && award.total() > 0) {
       String total = "+" + award.total();
-      g.setFont(GrillMeStyle.font(total, Font.BOLD, 22));
-      pillWidth = g.getFontMetrics().stringWidth(total) + 24;
-      int px = PAD + inner - 16 - pillWidth;
-      int py = cy - 19;
-      g.setColor(GrillMeStyle.alpha(color, 56));
-      g.fillRoundRect(px, py, pillWidth, 38, ARC, ARC);
-      g.setColor(color);
-      g.drawString(total, px + 12, py + 28);
+      pillWidth =
+          GrillMeStyle.paintPill(g, total, 22, PAD + inner - 16, cy, GrillMeStyle.ON_COLOR, color);
     }
     Graphics2D titleG = (Graphics2D) g.create();
     try {
-      float alpha = (float) Math.min(1, progress(popAt, POP_MILLIS, now) * 2.2);
-      titleG.setComposite(
-          AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0.05f, alpha)));
       int room = PAD + inner - 16 - pillWidth - (pillWidth > 0 ? 12 : 0) - textX;
-      int size = 22;
+      int size = 28;
       Font font = GrillMeStyle.font(title, Font.BOLD, size);
-      while (size > 17 && titleG.getFontMetrics(font).stringWidth(title) > room) {
+      while (size > 18 && titleG.getFontMetrics(font).stringWidth(title) > room) {
         font = GrillMeStyle.font(title, Font.BOLD, --size);
       }
       titleG.setFont(font);
-      titleG.setColor(color);
-      titleG.drawString(GrillChoiceCard.fit(title, titleG.getFontMetrics(), room), textX, cy + 8);
+      FontMetrics metrics = titleG.getFontMetrics();
+      String shown = GrillChoiceCard.fit(title, metrics, room);
+      int baseline = cy + (metrics.getAscent() - metrics.getDescent()) / 2;
+      // Stamped on: it lands from a little larger, anchored at its left edge.
+      titleG.translate(textX, baseline);
+      titleG.scale(stamp, stamp);
+      titleG.setColor(GrillMeStyle.ON_COLOR);
+      titleG.drawString(shown, 0, 0);
     } finally {
       titleG.dispose();
     }
-    int y = top + 18 + 44 + 4;
+    int y = top + 18 + 48 + 8;
     if (scored && award.streakBonus() > 0) {
       String bonus = "+" + award.streakBonus();
-      GrillMeStyle.paintFlame(g, PAD + 16 + 9, y + 24, 20);
-      g.setFont(GrillMeStyle.font(bonus, Font.BOLD, 18));
-      g.setColor(GrillMeStyle.FLAME_HOT);
-      g.drawString(bonus, PAD + 16 + 24, y + 22);
+      GrillMeStyle.paintFlame(g, PAD + 18 + 10, y + 26, 24);
+      g.setFont(GrillMeStyle.font(bonus, Font.BOLD, 21));
+      g.setColor(GrillMeStyle.ON_COLOR);
+      g.drawString(bonus, PAD + 18 + 28, y + 23);
       y += BONUS_HEIGHT;
     }
-    y += 6;
+    g.setColor(new Color(255, 255, 255, 80));
+    g.fillRect(PAD + 16, y + 2, inner - 32, 2);
+    y += 10;
     int column = labelColumn(g);
     for (Row row : rows()) {
       paintRow(g, row, y, inner, column);
@@ -973,7 +1421,7 @@ public final class GrillMePanel extends JPanel {
     }
   }
 
-  /** A short burst inside the verdict card after a first-try perfect, under its text. */
+  /** A short burst over the verdict card after a first-try perfect. */
   private void paintConfetti(Graphics2D g, int inner, int cx, int cy, long now) {
     if (particles.isEmpty() || !within(confettiAt, CONFETTI_MILLIS, now)) {
       return;
@@ -982,15 +1430,14 @@ public final class GrillMePanel extends JPanel {
     float fade = (float) Math.max(0, 1 - (now - confettiAt) / (double) CONFETTI_MILLIS);
     Graphics2D confetti = (Graphics2D) g.create();
     try {
-      confetti.clip(
-          new java.awt.geom.RoundRectangle2D.Float(PAD, statusTop, inner, statusHeight, ARC, ARC));
-      confetti.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fade * 0.85f));
+      confetti.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fade));
       for (Particle p : particles) {
+        // Little stars burst out of the badge and drift down.
         Graphics2D piece = (Graphics2D) confetti.create();
-        piece.translate(cx + p.vx() * t, cy + p.vy() * t + 200 * t * t);
+        piece.translate(cx + p.vx() * t, cy + p.vy() * t + 220 * t * t);
         piece.rotate(p.spin() + t * 4);
         piece.setColor(p.color());
-        piece.fillRoundRect(-p.size(), -p.size() / 2, p.size() * 2, p.size(), 2, 2);
+        piece.fill(GrillMeStyle.starShape(0, 0, p.size()));
         piece.dispose();
       }
     } finally {
@@ -999,8 +1446,7 @@ public final class GrillMePanel extends JPanel {
   }
 
   /** One line of a card: a short label, the move's mark and name, and what it lost. */
-  private record Row(
-      String label, String move, String loss, String kind, Color mark, Color lossColor) {}
+  private record Row(String label, String move, String loss, String kind) {}
 
   /** The width of the widest row label, so moves line up in every card. */
   private static int labelColumn(Graphics2D g) {
@@ -1013,35 +1459,35 @@ public final class GrillMePanel extends JPanel {
         }) {
       width =
           Math.max(
-              width, g.getFontMetrics(GrillMeStyle.font(label, Font.PLAIN, 16)).stringWidth(label));
+              width, g.getFontMetrics(GrillMeStyle.font(label, Font.BOLD, 19)).stringWidth(label));
     }
     return width;
   }
 
   private void paintRow(Graphics2D g, Row row, int y, int inner, int labelColumn) {
-    int x = PAD + 16;
-    int baseline = y + 23;
-    g.setFont(GrillMeStyle.font(row.label(), Font.PLAIN, 16));
-    g.setColor(GrillMeStyle.MUTED);
+    int x = PAD + 18;
+    int baseline = y + 26;
+    g.setFont(GrillMeStyle.font(row.label(), Font.BOLD, 19));
+    g.setColor(new Color(255, 255, 255, 215));
     g.drawString(row.label(), x, baseline);
     int markX = x + labelColumn + 16;
     if ("game".equals(row.kind())) {
-      g.setColor(row.mark());
-      g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-      g.drawLine(markX + 1, baseline - 13, markX + 11, baseline - 3);
-      g.drawLine(markX + 1, baseline - 3, markX + 11, baseline - 13);
+      GrillMeStyle.paintCross(g, markX + 7, baseline - 8, 6, 3.4f, GrillMeStyle.ON_COLOR);
+    } else if ("ai".equals(row.kind())) {
+      g.setColor(GrillMeStyle.ON_COLOR);
+      g.setStroke(new BasicStroke(3f));
+      g.drawOval(markX + 1, baseline - 14, 12, 12);
     } else {
-      g.setColor(row.mark());
-      g.fillOval(markX, baseline - 14, 13, 13);
+      g.setColor(GrillMeStyle.ON_COLOR);
+      g.fillOval(markX, baseline - 15, 14, 14);
     }
-    g.setFont(GrillMeStyle.font(row.move(), Font.BOLD, 19));
-    g.setColor(GrillMeStyle.TEXT);
-    g.drawString(row.move(), markX + 22, baseline);
+    g.setFont(GrillMeStyle.font(row.move(), Font.BOLD, 23));
+    g.setColor(GrillMeStyle.ON_COLOR);
+    g.drawString(row.move(), markX + 24, baseline);
     if (row.loss() != null) {
-      g.setFont(GrillMeStyle.font(row.loss(), Font.BOLD, 19));
-      g.setColor(row.lossColor());
+      g.setFont(GrillMeStyle.font(row.loss(), Font.BOLD, 23));
       g.drawString(
-          row.loss(), PAD + inner - 16 - g.getFontMetrics().stringWidth(row.loss()), baseline);
+          row.loss(), PAD + inner - 18 - g.getFontMetrics().stringWidth(row.loss()), baseline);
     }
   }
 
@@ -1050,71 +1496,65 @@ public final class GrillMePanel extends JPanel {
     if (session == null) {
       return;
     }
-    paintHeader(g);
     int y = HEADER;
     int stars = session.stars();
     for (int i = 0; i < 3; i++) {
-      double t = progress(starsAt < 0 ? -1 : starsAt + i * 180L, 420, now);
+      double t = progress(starsAt < 0 ? -1 : starsAt + i * 220L, 460, now);
       double scale = i < stars ? GrillMeStyle.popScale(t) : 1;
-      float cx = getWidth() / 2f + (i - 1) * 66;
-      float cy = y + 36 - (i == 1 ? 6 : 0);
+      float cx = getWidth() / 2f + (i - 1) * 76;
+      float cy = y + 48 - (i == 1 ? 8 : 0);
       Graphics2D star = (Graphics2D) g.create();
       try {
         star.translate(cx, cy);
         star.scale(Math.max(0.01, scale), Math.max(0.01, scale));
-        GrillMeStyle.paintStar(star, 0, 0, i == 1 ? 30 : 24, i < stars && t > 0);
+        GrillMeStyle.paintStar(star, 0, 0, i == 1 ? 36 : 29, i < stars && t > 0);
       } finally {
         star.dispose();
       }
     }
     String headline = text("GrillMe.summary.title" + stars, SUMMARY_TITLES[stars]);
-    g.setFont(GrillMeStyle.font(headline, Font.BOLD, 26));
-    g.setColor(GrillMeStyle.TEXT);
-    g.drawString(
-        headline, (getWidth() - g.getFontMetrics().stringWidth(headline)) / 2, y + 76 + 28);
+    g.setFont(GrillMeStyle.font(headline, Font.BOLD, 32));
+    paintSoftText(
+        g,
+        headline,
+        (getWidth() - g.getFontMetrics().stringWidth(headline)) / 2,
+        y + 128,
+        GrillMeStyle.TEXT);
     int top = summaryTilesTop();
-    int tile = (inner - 16) / 3;
-    paintTile(
-        g, PAD, top, tile, text("GrillMe.score", "Score"), Integer.toString(session.score()), null);
-    paintTile(
+    int chip = (inner - 20) / 3;
+    paintChip(g, PAD, top, chip, Stat.SCORE, Integer.toString(session.score()), 1);
+    paintChip(
+        g, PAD + chip + 10, top, chip, Stat.BEST_STREAK, Integer.toString(session.bestStreak()), 1);
+    paintChip(
         g,
-        PAD + tile + 8,
+        PAD + (chip + 10) * 2,
         top,
-        tile,
-        text("GrillMe.bestStreak", "Best streak"),
-        Integer.toString(session.bestStreak()),
-        session.bestStreak() >= 2 ? GrillMeStyle.FLAME_HOT : null);
-    paintTile(
-        g,
-        PAD + (tile + 8) * 2,
-        top,
-        tile,
-        text("GrillMe.solved", "Solved"),
+        chip,
+        Stat.SOLVED,
         session.solvedFirstTry() + "/" + session.size(),
-        null);
-    paintChips(g, session, inner);
+        1);
+    paintTiles(g, session, inner);
   }
 
-  private void paintChips(Graphics2D g, GrillSession session, int inner) {
-    int chip = (inner - (CHIPS - 1) * 6) / CHIPS;
+  /** One tile per puzzle in the colour of how it went, with its stone and move number. */
+  private void paintTiles(Graphics2D g, GrillSession session, int inner) {
+    int tile = (inner - (CHIPS - 1) * 8) / CHIPS;
     for (int i = 0; i < session.size(); i++) {
       GrillSession.Entry entry = session.entries().get(i);
-      int x = PAD + (i % CHIPS) * (chip + 6);
-      int y = summaryChipsTop + (i / CHIPS) * (CHIP_HEIGHT + 6);
+      int x = PAD + (i % CHIPS) * (tile + 8);
+      int y = summaryChipsTop + (i / CHIPS) * (TILE_HEIGHT + 8);
       Color color = GrillMeStyle.outcomeColor(entry.outcome());
-      g.setColor(GrillMeStyle.SURFACE);
-      g.fillRoundRect(x, y, chip, CHIP_HEIGHT, 10, 10);
-      g.setColor(GrillMeStyle.alpha(color, 160));
-      g.drawRoundRect(x, y, chip - 1, CHIP_HEIGHT - 1, 10, 10);
-      GrillMeStyle.paintStone(g, x + 15, y + 18, 7, entry.puzzle().black());
+      if (entry.outcome() == GrillSession.Outcome.PENDING) {
+        color = GrillMeStyle.CARD;
+      }
+      GrillMeStyle.paintCard(g, x, y, tile, TILE_HEIGHT, color, GrillMeStyle.LIP);
+      int cy = y + (TILE_HEIGHT - GrillMeStyle.LIP) / 2;
+      GrillMeStyle.paintStone(g, x + 18, cy, 9, entry.puzzle().black());
       String number = Integer.toString(entry.puzzle().moveNumber());
-      g.setFont(GrillMeStyle.font(number, Font.BOLD, 16));
-      g.setColor(GrillMeStyle.TEXT);
-      g.drawString(number, x + 28, y + 24);
-      String label = outcomeLabel(entry.outcome());
-      g.setFont(GrillMeStyle.font(label, Font.PLAIN, 14));
-      g.setColor(color);
-      g.drawString(GrillChoiceCard.fit(label, g.getFontMetrics(), chip - 16), x + 8, y + 45);
+      g.setFont(GrillMeStyle.font(number, Font.BOLD, 21));
+      g.setColor(color == GrillMeStyle.CARD ? GrillMeStyle.TEXT : GrillMeStyle.ON_COLOR);
+      FontMetrics metrics = g.getFontMetrics();
+      g.drawString(number, x + 33, cy + (metrics.getAscent() - metrics.getDescent()) / 2);
     }
   }
 
@@ -1127,7 +1567,7 @@ public final class GrillMePanel extends JPanel {
   private List<GrillMeStyle.Run> introRuns() {
     return runs(
         text("GrillMe.intro", "Find better moves than the blunders of this game."),
-        GrillMeStyle.BODY);
+        GrillMeStyle.TEXT);
   }
 
   private List<GrillMeStyle.Run> emptyRuns() {
@@ -1139,13 +1579,13 @@ public final class GrillMePanel extends JPanel {
                 : text(
                     "GrillMe.notAnalysed",
                     "This game has not been analysed yet. Analyse it to find its blunders.");
-    return runs(message, GrillMeStyle.BODY);
+    return runs(message, GrillMeStyle.TEXT);
   }
 
   private List<GrillMeStyle.Run> noEngineRuns() {
     return runs(
         text("GrillMe.noEngine", "The engine is off. Press Space, then Check again."),
-        GrillMeStyle.BETTER);
+        GrillMeStyle.TEXT);
   }
 
   /** A short line under the puzzle while answering: the hint, or that a retry scores nothing. */
@@ -1155,13 +1595,13 @@ public final class GrillMePanel extends JPanel {
       return List.of();
     }
     if (controller.revealed()) {
-      return runs(text("GrillMe.practice", "Practice: no points."), GrillMeStyle.BODY);
+      return runs(text("GrillMe.practice", "Practice: no points."), GrillMeStyle.TEXT);
     }
     boolean hinted = session != null && session.current() != null && session.current().hinted();
     return hinted
         ? runs(
             text("GrillMe.hintShown", "The best move is in the box. Half points."),
-            GrillBoardMarks.AI_MOVE)
+            GrillMeStyle.BLUE)
         : List.of();
   }
 
@@ -1220,42 +1660,32 @@ public final class GrillMePanel extends JPanel {
     List<Row> rows = new ArrayList<>();
     GrillGrade grade = controller.grade();
     GrillSession session = controller.session();
-    GrillPuzzle puzzle =
-        session == null || session.current() == null ? null : session.current().puzzle();
+    GrillPuzzle puzzle = session == null || session.current() == null ? null : controller.puzzle();
     if (puzzle == null) {
       return rows;
     }
     boolean byPoints = grade != null ? grade.byPoints() : controller.decided() && puzzle.hasScore();
     String best = text("GrillMe.best", "Best");
     if (grade != null && !grade.gameMove()) {
-      Color color = GrillMeStyle.verdictColor(grade.verdict(), false);
       String lost =
           grade.playedBest()
               ? best
               : byPoints ? points(grade.scoreLoss()) : loss(grade.winrateLoss());
-      rows.add(
-          new Row(text("GrillMe.yourMove", "You"), grade.move(), lost, "answer", color, color));
+      rows.add(new Row(text("GrillMe.yourMove", "You"), grade.move(), lost, "answer"));
     }
-    rows.add(
-        new Row(
-            text("GrillMe.gameMove", "Game"),
-            puzzle.gameMove(),
-            byPoints ? points(puzzle.gameScoreLoss()) : loss(puzzle.gameWinrateLoss()),
-            "game",
-            GrillBoardMarks.GAME_MOVE,
-            GrillMeStyle.MISS));
+    if (!puzzle.gameMove().isEmpty()) { // a fight's later moves have no game move
+      rows.add(
+          new Row(
+              text("GrillMe.gameMove", "Game"),
+              puzzle.gameMove(),
+              byPoints ? points(puzzle.gameScoreLoss()) : loss(puzzle.gameWinrateLoss()),
+              "game"));
+    }
     boolean showAi =
         controller.revealed() || (grade != null && grade.verdict().solved() && !grade.playedBest());
     String bestMove = controller.bestMove();
     if (showAi && bestMove != null) {
-      rows.add(
-          new Row(
-              text("GrillMe.aiMove", "AI"),
-              bestMove,
-              best,
-              "ai",
-              GrillBoardMarks.AI_MOVE,
-              GrillBoardMarks.AI_MOVE));
+      rows.add(new Row(text("GrillMe.aiMove", "AI"), bestMove, best, "ai"));
     }
     return rows;
   }
@@ -1268,29 +1698,8 @@ public final class GrillMePanel extends JPanel {
     return format("GrillMe.pointsShort", "{0} pts", (value < 0.05 ? "" : "−") + decimal(value));
   }
 
-  private static String hex(Color color) {
-    return String.format(
-        Locale.ROOT, "#%02x%02x%02x", color.getRed(), color.getGreen(), color.getBlue());
-  }
-
-  private String outcomeLabel(GrillSession.Outcome outcome) {
-    switch (outcome) {
-      case SOLVED:
-        return text("GrillMe.outcome.solved", "Solved");
-      case SOLVED_ON_RETRY:
-        return text("GrillMe.outcome.retry", "On retry");
-      case PARTIAL:
-        return text("GrillMe.outcome.partial", "Closer");
-      case MISSED:
-        return text("GrillMe.outcome.missed", "Missed");
-      case SKIPPED:
-      default:
-        return text("GrillMe.outcome.skipped", "Skipped");
-    }
-  }
-
   private static List<GrillMeStyle.Run> runs(String text, Color color) {
-    return List.of(new GrillMeStyle.Run(text, color, false));
+    return List.of(new GrillMeStyle.Run(text, color, true));
   }
 
   static String text(String key, String fallback) {
@@ -1313,9 +1722,17 @@ public final class GrillMePanel extends JPanel {
     }
   }
 
-  /** A small round close button at the top right. */
-  private static final class CloseButton extends JButton {
-    CloseButton() {
+  /** A round white button in the header with a drawn icon, like a pebble on the clouds. */
+  private static final class IconButton extends JButton {
+    enum Icon {
+      CLOSE,
+      GEAR
+    }
+
+    private final Icon icon;
+
+    IconButton(Icon icon) {
+      this.icon = icon;
       setFocusable(false);
       setContentAreaFilled(false);
       setBorderPainted(false);
@@ -1331,16 +1748,22 @@ public final class GrillMePanel extends JPanel {
       try {
         GrillMeStyle.smooth(g);
         boolean hover = getModel().isRollover();
-        if (hover) {
-          g.setColor(GrillMeStyle.RAISED);
-          g.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
+        boolean pressed = getModel().isArmed() && getModel().isPressed();
+        int size = Math.min(getWidth(), getHeight());
+        int lip = 3;
+        int sink = pressed ? lip - 1 : 0;
+        g.setColor(GrillMeStyle.CARD_EDGE);
+        g.fillOval(0, sink, size - 1, size - 1 - sink);
+        g.setColor(hover ? GrillMeStyle.CARD_HOVER : GrillMeStyle.CARD);
+        g.fillOval(0, sink, size - 1, size - 1 - lip);
+        float c = (size - 1) / 2f;
+        float cy = sink + (size - 1 - lip) / 2f;
+        Color ink = hover ? GrillMeStyle.BLUE : GrillMeStyle.TEXT;
+        if (icon == Icon.CLOSE) {
+          GrillMeStyle.paintCross(g, c, cy, size * 0.17f, 3f, ink);
+        } else {
+          GrillMeStyle.paintGear(g, c, cy, size * 0.3f, ink);
         }
-        g.setColor(hover ? GrillMeStyle.TEXT : GrillMeStyle.MUTED);
-        g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        int c = getWidth() / 2;
-        int a = 5;
-        g.drawLine(c - a, c - a, c + a, c + a);
-        g.drawLine(c - a, c + a, c + a, c - a);
       } finally {
         g.dispose();
       }

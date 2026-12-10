@@ -10,22 +10,22 @@ import java.awt.Graphics2D;
 import javax.swing.JButton;
 
 /**
- * A flat button of the Grill Me panel in its warm palette, with large labels. It never takes
- * keyboard focus, so Space and the board's shortcuts stay with the board.
+ * A chunky, flat button of Grill Me: a solid face on a darker lip that sinks when pressed, with a
+ * big rounded label. It never takes keyboard focus, so Space and the board's shortcuts stay with
+ * the board.
  */
 final class GrillButton extends JButton {
   enum Kind {
-    /** The one main action, such as Next. */
+    /** The one main action, such as Next: porcelain blue. */
     PRIMARY,
-    /** Filled, for actions beside the main one, such as Try again. */
+    /** White, for actions beside the main one, such as Try again. */
     SECONDARY,
-    /** An outline only, for minor actions such as Skip. */
+    /** Text only, for minor actions such as Skip. */
     GHOST,
-    /** A teal outline, for going back to the puzzle. */
+    /** Jade, for going back to the puzzle. */
     ACCENT
   }
 
-  private static final Color PRIMARY_INK = new Color(0x2b, 0x15, 0x06);
   private final Kind kind;
 
   private GrillButton(Kind kind) {
@@ -59,6 +59,18 @@ final class GrillButton extends JButton {
     return kind;
   }
 
+  /** The label's size for each kind. */
+  static int textSize(Kind kind) {
+    switch (kind) {
+      case PRIMARY:
+        return 22;
+      case GHOST:
+        return 18;
+      default:
+        return 20;
+    }
+  }
+
   @Override
   protected void paintComponent(Graphics graphics) {
     Graphics2D g = (Graphics2D) graphics.create();
@@ -67,58 +79,60 @@ final class GrillButton extends JButton {
       boolean enabled = isEnabled();
       boolean hover = enabled && getModel().isRollover();
       boolean pressed = enabled && getModel().isArmed() && getModel().isPressed();
-      Color fill;
-      Color border;
-      Color text;
-      switch (kind) {
-        case PRIMARY:
-          fill =
-              pressed
-                  ? GrillMeStyle.FLAME.darker()
-                  : hover ? GrillMeStyle.FLAME_HOT : GrillMeStyle.FLAME;
-          border = null;
-          text = PRIMARY_INK;
-          break;
-        case ACCENT:
-          fill = GrillMeStyle.alpha(GrillBoardMarks.AI_MOVE, hover ? 64 : 40);
-          border = GrillBoardMarks.AI_MOVE;
-          text = GrillMeStyle.TEXT;
-          break;
-        case GHOST:
-          fill = hover ? GrillMeStyle.SURFACE : null;
-          border = GrillMeStyle.LINE;
-          text = GrillMeStyle.BODY;
-          break;
-        case SECONDARY:
-        default:
-          fill = pressed ? GrillMeStyle.SURFACE : hover ? GrillMeStyle.LINE : GrillMeStyle.RAISED;
-          border = GrillMeStyle.LINE;
-          text = GrillMeStyle.TEXT;
-          break;
-      }
       if (!enabled) {
-        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.42f));
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
       }
       int width = getWidth();
       int height = getHeight();
-      if (fill != null) {
-        g.setColor(fill);
-        g.fillRoundRect(0, 0, width - 1, height - 1, 12, 12);
-      }
-      if (border != null) {
-        g.setColor(border);
-        g.drawRoundRect(0, 0, width - 1, height - 1, 12, 12);
+      int lip = GrillMeStyle.LIP;
+      Color text;
+      int sink = 0;
+      if (kind == Kind.GHOST) {
+        // A frosted pill, so the label reads over any part of the painting behind it.
+        g.setColor(GrillMeStyle.alpha(Color.WHITE, pressed ? 235 : hover ? 215 : 170));
+        g.fillRoundRect(0, 0, width, height, height, height);
+        text = GrillMeStyle.BODY;
+      } else {
+        Color face;
+        switch (kind) {
+          case PRIMARY:
+            face = hover && !pressed ? GrillMeStyle.BLUE_HOVER : GrillMeStyle.BLUE;
+            text = GrillMeStyle.ON_COLOR;
+            break;
+          case ACCENT:
+            face = GrillMeStyle.GREAT;
+            text = GrillMeStyle.ON_COLOR;
+            break;
+          case SECONDARY:
+          default:
+            face =
+                pressed
+                    ? GrillMeStyle.CARD_PRESSED
+                    : hover ? GrillMeStyle.CARD_HOVER : GrillMeStyle.CARD;
+            text = GrillMeStyle.TEXT;
+            break;
+        }
+        sink = pressed ? lip - 1 : 0;
+        Color base = kind == Kind.PRIMARY ? GrillMeStyle.BLUE : face;
+        g.setColor(kind == Kind.SECONDARY ? GrillMeStyle.CARD_EDGE : GrillMeStyle.edge(base));
+        g.fillRoundRect(0, sink, width, height - sink, GrillMeStyle.ARC, GrillMeStyle.ARC);
+        g.setColor(face);
+        g.fillRoundRect(0, sink, width, height - lip, GrillMeStyle.ARC, GrillMeStyle.ARC);
       }
       String label = getText() == null ? "" : getText();
-      g.setFont(
-          GrillMeStyle.font(
-              label, kind == Kind.PRIMARY ? Font.BOLD : Font.PLAIN, kind == Kind.GHOST ? 15 : 17));
+      int size = textSize(kind);
+      Font font = GrillMeStyle.font(label, Font.BOLD, size);
+      while (size > 15 && g.getFontMetrics(font).stringWidth(label) > width - 16) {
+        font = GrillMeStyle.font(label, Font.BOLD, --size);
+      }
+      g.setFont(font);
       FontMetrics metrics = g.getFontMetrics();
+      int faceHeight = kind == Kind.GHOST ? height : height - lip;
       g.setColor(text);
       g.drawString(
-          label,
-          (width - metrics.stringWidth(label)) / 2,
-          (height - metrics.getHeight()) / 2 + metrics.getAscent());
+          GrillChoiceCard.fit(label, metrics, width - 12),
+          (width - Math.min(width - 12, metrics.stringWidth(label))) / 2,
+          sink + (faceHeight - metrics.getHeight()) / 2 + metrics.getAscent());
     } finally {
       g.dispose();
     }

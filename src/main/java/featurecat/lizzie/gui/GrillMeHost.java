@@ -43,6 +43,12 @@ interface GrillMeHost {
   /** Hides candidate moves and the panels that would give the answer away. */
   void hideAnalysis();
 
+  /**
+   * After {@link #hideAnalysis}: shows the engine's hints (winrate, graph and candidate moves) as
+   * the player had them, or hides them again.
+   */
+  default void showHints(boolean shown) {}
+
   /** Puts back what {@link #hideAnalysis} and {@link #keepAnalysing} changed. */
   void restoreAnalysis();
 

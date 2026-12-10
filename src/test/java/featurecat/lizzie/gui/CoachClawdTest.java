@@ -66,6 +66,32 @@ class CoachClawdTest {
   }
 
   @Test
+  void signsCanBeLeftOutWhileEverythingElseStillMoves() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          CoachClawd clawd = clawd(new ClawdSetting(() -> null), () -> {});
+          clawd.start();
+          clawd.show(ClawdMotion.Mood.THINKING, Act.STAR, null);
+          long start = now[0];
+          boolean signed = false;
+          for (long t = 0; t < 4000; t += 20) {
+            signed |= clawd.pose(start + t).mark() != ClawdSprite.Mark.NONE;
+          }
+          assertTrue(signed, "thinking dots and a star's sparkles by default");
+
+          clawd.showSigns(false);
+          assertFalse(clawd.showsSigns());
+          java.util.Set<ClawdSprite.Pose> poses = new java.util.HashSet<>();
+          for (long t = 0; t < 4000; t += 20) {
+            ClawdSprite.Pose pose = clawd.pose(start + t);
+            assertEquals(ClawdSprite.Mark.NONE, pose.mark(), "at " + t);
+            poses.add(pose);
+          }
+          assertTrue(poses.size() > 1, "he still moves");
+        });
+  }
+
+  @Test
   void theCloseButtonTurnsClawdOffAfterItWavesBye() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {
@@ -203,6 +229,31 @@ class CoachClawdTest {
 
           assertTrue(setting.isOn());
           assertTrue(config.uiConfig.getBoolean(ClawdSetting.KEY));
+        });
+  }
+
+  @Test
+  void aClawdWithoutCloseButtonCannotBeHiddenByAccident() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          ClawdSetting setting = new ClawdSetting(() -> null);
+          CoachClawd clawd = new CoachClawd(setting, () -> {}, () -> now[0], 1.5, false);
+          clawd.setSize(clawd.scaledWidth(), clawd.scaledHeight());
+          assertEquals((int) Math.round(CoachClawd.WIDTH * 1.5), clawd.scaledWidth());
+          clawd.start();
+          clawd.show(ClawdMotion.Mood.IDLE, null, null);
+          Rectangle body = clawd.body();
+          Rectangle close = clawd.closeButton();
+          mouse(clawd, MouseEvent.MOUSE_MOVED, body.x + body.width / 2, body.y + body.height / 2);
+          mouse(
+              clawd,
+              MouseEvent.MOUSE_CLICKED,
+              close.x + close.width / 2,
+              close.y + close.height / 2);
+
+          assertTrue(setting.isOn(), "only the settings switch turns this Clawd off");
+          assertTrue(
+              clawd.body().height > CoachClawd.HEIGHT - ClawdMotion.HEADROOM, "drawn larger");
         });
   }
 
