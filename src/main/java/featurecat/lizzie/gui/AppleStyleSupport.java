@@ -154,29 +154,30 @@ public final class AppleStyleSupport {
 
   public static void refreshMainChrome() {
     applyUiDefaults();
-    if (Lizzie.frame == null) {
+    LizzieFrame frame = Lizzie.frame;
+    if (frame == null) {
       return;
     }
-    SwingUtilities.updateComponentTreeUI(Lizzie.frame);
+    SwingUtilities.updateComponentTreeUI(frame);
     if (LizzieFrame.menu != null) {
       applyToContainer(LizzieFrame.menu);
     }
-    if (Lizzie.frame.topPanel != null) {
-      applyToolbarContainerStyle(Lizzie.frame.topPanel);
-      applyToContainer(Lizzie.frame.topPanel);
+    if (frame.topPanel != null) {
+      applyToolbarContainerStyle(frame.topPanel);
+      applyToContainer(frame.topPanel);
     }
     if (LizzieFrame.toolbar != null) {
       LizzieFrame.toolbar.refreshComponentStyles();
     }
-    if (Lizzie.frame.sidebarPanel != null) {
-      applyToContainer(Lizzie.frame.sidebarPanel);
+    if (frame.sidebarPanel != null) {
+      applyToContainer(frame.sidebarPanel);
     }
-    Lizzie.frame.refreshSuggestionTableStyle();
-    Lizzie.frame.backgroundPaint = null;
-    Lizzie.frame.redrawBackgroundAnyway = true;
-    Lizzie.frame.revalidate();
-    Lizzie.frame.repaint();
-    Lizzie.frame.refresh();
+    frame.refreshSuggestionTableStyle();
+    frame.backgroundPaint = null;
+    frame.redrawBackgroundAnyway = true;
+    frame.revalidate();
+    frame.repaint();
+    frame.refresh();
   }
 
   public static void applyToolbarContainerStyle(JComponent component) {
@@ -469,7 +470,13 @@ public final class AppleStyleSupport {
     }
     Graphics2D g = (Graphics2D) graphics.create();
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    if (isAppleStyleEnabled()) {
+    if (XianjingStyle.isOn()) {
+      // One flat sheet of mist with a single hairline toward the board.
+      g.setColor(XianjingStyle.MIST);
+      g.fillRect(0, 0, width, height);
+      g.setColor(XianjingStyle.HAIRLINE);
+      g.drawLine(0, top ? height - 1 : 0, width, top ? height - 1 : 0);
+    } else if (isAppleStyleEnabled()) {
       // One flat translucent material for both strips — a single surface reads as one
       // product; gradients and specular highlights read as bolted-on chrome.
       g.setColor(top ? topStripColor() : bottomStripColor());
@@ -512,6 +519,7 @@ public final class AppleStyleSupport {
   private static Color buttonTextColor(AbstractButton button) {
     String role = buttonRole(button);
     if (ROLE_PRIMARY.equals(role) || ROLE_DANGER.equals(role)) {
+      if (XianjingStyle.isOn()) return Color.WHITE;
       // Classic mode uses flat light fills instead of saturated accent colors,
       // so black text reads better than white.
       if (isClassicEnabled() && !isAppleStyleEnabled()) {
@@ -526,6 +534,17 @@ public final class AppleStyleSupport {
       boolean hover, boolean pressed, boolean enabled, String role) {
     if (!enabled) {
       return isAppleStyleEnabled() ? new Color(255, 255, 255, 16) : new Color(238, 240, 243, 170);
+    }
+    if (XianjingStyle.isOn()) {
+      if (ROLE_PRIMARY.equals(role)) {
+        return pressed
+            ? XianjingStyle.AZURE_DEEP.darker()
+            : hover ? XianjingStyle.AZURE_DEEP : XianjingStyle.AZURE;
+      }
+      if (ROLE_DANGER.equals(role)) {
+        return pressed || hover ? XianjingStyle.SEAL.darker() : XianjingStyle.SEAL;
+      }
+      return pressed ? XianjingStyle.SKY_DEEP : hover ? XianjingStyle.SKY : XianjingStyle.CLOUD;
     }
     boolean classic = isClassicEnabled() && !isAppleStyleEnabled();
     if (ROLE_PRIMARY.equals(role)) {
@@ -562,37 +581,44 @@ public final class AppleStyleSupport {
       return accentBorderColor();
     }
     if (ROLE_DANGER.equals(role)) {
+      if (XianjingStyle.isOn()) return XianjingStyle.SEAL;
       return new Color(255, 130, 130, isAppleStyleEnabled() ? 180 : 220);
     }
     return controlBorderColor();
   }
 
   private static Color topStripColor() {
+    if (XianjingStyle.isOn()) return XianjingStyle.MIST;
     if (isAppleStyleEnabled()) return new Color(24, 26, 31, 232);
     return isClassicEnabled() ? new Color(244, 245, 247) : MorandiPalette.TOOLBAR_BG;
   }
 
   private static Color bottomStripColor() {
+    if (XianjingStyle.isOn()) return XianjingStyle.MIST;
     if (isAppleStyleEnabled()) return new Color(24, 26, 31, 232);
     return isClassicEnabled() ? new Color(244, 245, 247) : MorandiPalette.TOOLBAR_BG;
   }
 
   private static Color dialogSurfaceColor() {
+    if (XianjingStyle.isOn()) return XianjingStyle.MIST;
     if (isAppleStyleEnabled()) return new Color(30, 33, 38);
     return isClassicEnabled() ? new Color(246, 247, 249) : MorandiPalette.CREAM_WHITE;
   }
 
   static Color popupSurfaceColor() {
+    if (XianjingStyle.isOn()) return XianjingStyle.CLOUD;
     if (isAppleStyleEnabled()) return new Color(38, 41, 47);
     return isClassicEnabled() ? Color.WHITE : MorandiPalette.CREAM_WHITE;
   }
 
   static Color popupSelectionColor() {
+    if (XianjingStyle.isOn()) return XianjingStyle.SKY;
     if (isAppleStyleEnabled()) return accentFillColor(180);
     return isClassicEnabled() ? workspaceSelection() : MorandiPalette.MENU_ITEM_SELECTED;
   }
 
   private static Color fieldBackgroundColor() {
+    if (XianjingStyle.isOn()) return XianjingStyle.CLOUD;
     if (isAppleStyleEnabled()) return new Color(255, 255, 255, 22);
     return isClassicEnabled() ? Color.WHITE : MorandiPalette.CREAM_WHITE;
   }
@@ -636,18 +662,22 @@ public final class AppleStyleSupport {
   }
 
   public static Color workspaceBorder() {
+    if (XianjingStyle.isOn()) return new Color(208, 220, 233);
     return isAppleStyleEnabled() ? new Color(78, 84, 88) : new Color(213, 220, 218);
   }
 
   public static Color workspaceMuted() {
+    if (XianjingStyle.isOn()) return XianjingStyle.INK_SOFT;
     return isAppleStyleEnabled() ? new Color(185, 195, 191) : new Color(85, 99, 94);
   }
 
   public static Color workspaceAccent() {
+    if (XianjingStyle.isOn()) return XianjingStyle.AZURE;
     return isAppleStyleEnabled() ? new Color(91, 199, 176) : new Color(18, 107, 98);
   }
 
   public static Color workspaceSelection() {
+    if (XianjingStyle.isOn()) return XianjingStyle.SKY;
     return isAppleStyleEnabled() ? new Color(37, 76, 69) : new Color(226, 241, 236);
   }
 
@@ -688,11 +718,13 @@ public final class AppleStyleSupport {
   }
 
   static Color controlTextColor() {
+    if (XianjingStyle.isOn()) return XianjingStyle.INK;
     if (isAppleStyleEnabled()) return new Color(244, 247, 251);
     return isClassicEnabled() ? new Color(31, 41, 38) : MorandiPalette.MENU_ITEM_TEXT;
   }
 
   private static Color controlBorderColor() {
+    if (XianjingStyle.isOn()) return new Color(31, 49, 71, 46);
     if (isAppleStyleEnabled()) {
       return Lizzie.config != null && Lizzie.config.theme != null
           ? Lizzie.config.theme.glassPanelBorderColor()
@@ -702,19 +734,19 @@ public final class AppleStyleSupport {
   }
 
   private static Color accentFillColor(int alpha) {
-    Color accent =
-        Lizzie.config != null && Lizzie.config.theme != null
-            ? Lizzie.config.theme.glassAccentColor()
-            : new Color(96, 165, 250);
+    Color accent = accent();
     return new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), alpha);
   }
 
   private static Color accentBorderColor() {
-    Color accent =
-        Lizzie.config != null && Lizzie.config.theme != null
-            ? Lizzie.config.theme.glassAccentColor()
-            : new Color(96, 165, 250);
+    Color accent = accent();
     return new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 220);
+  }
+
+  private static Color accent() {
+    if (XianjingStyle.isOn()) return XianjingStyle.AZURE;
+    featurecat.lizzie.theme.Theme theme = Lizzie.config != null ? Lizzie.config.theme : null;
+    return theme != null ? theme.glassAccentColor() : new Color(96, 165, 250);
   }
 
   private static int controlCornerRadius() {

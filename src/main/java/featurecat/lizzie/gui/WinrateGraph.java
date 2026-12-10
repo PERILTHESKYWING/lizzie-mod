@@ -196,7 +196,7 @@ public class WinrateGraph {
   }
 
   private Color winrateGuideColor(int alpha) {
-    return new Color(232, 225, 210, clamp(alpha, 0, 255));
+    return XianjingStyle.grid(new Color(232, 225, 210, clamp(alpha, 0, 255)));
   }
 
   private void drawCurrentMoveMarker(Graphics2D g, int centerX, int centerY, int radius) {
@@ -312,6 +312,7 @@ public class WinrateGraph {
 
   static Color resolveGraphBackgroundColor(Color panelColor, boolean appleStyle) {
     Color fallback = appleStyle ? new Color(34, 39, 46, 150) : new Color(38, 44, 52, 158);
+    if (XianjingStyle.isOn()) return XianjingStyle.GRAPH;
     if (panelColor == null) {
       return fallback;
     }
@@ -324,7 +325,7 @@ public class WinrateGraph {
   }
 
   static Color resolveGridLineColor() {
-    return new Color(255, 255, 255, 72);
+    return XianjingStyle.grid(new Color(255, 255, 255, 72));
   }
 
   static final class RenderableMetrics {
@@ -400,7 +401,7 @@ public class WinrateGraph {
   }
 
   static Color resolveBaselineLineColor() {
-    return new Color(236, 232, 224, 168);
+    return XianjingStyle.grid(new Color(236, 232, 224, 168));
   }
 
   static String formatScoreLead(double blackPerspectiveScore, ResourceBundle bundle) {
@@ -579,7 +580,6 @@ public class WinrateGraph {
     BoardHistoryNode curMove = board.getHistory().getCurrentHistoryNode();
     BoardHistoryNode requestedCurrentMove = curMove;
     BoardHistoryNode node = curMove;
-    // draw background rectangle
     final Paint customBackground =
         resolveGraphBackgroundColor(config.commentBackgroundColor, config.isAppleStyle);
     gBackground.setPaint(customBackground);
@@ -1601,7 +1601,7 @@ public class WinrateGraph {
     if (width >= 150) {
       gBackground.setFont(
           new Font(Config.sysDefaultFontName, Font.PLAIN, largeEnough ? Utils.zoomOut(11) : 11));
-      gBackground.setColor(new Color(200, 200, 200));
+      gBackground.setColor(XianjingStyle.softText(new Color(200, 200, 200)));
       if (numMoves <= 63) {
         for (int i = 1; i <= (numMoves / 10); i++)
           if (numMoves - i * 10 > 3)
@@ -1724,7 +1724,7 @@ public class WinrateGraph {
     Font previousFont = g.getFont();
     g.setFont(chipFont);
     FontMetrics metrics = g.getFontMetrics();
-    g.setColor(new Color(0, 0, 0, 170));
+    g.setColor(XianjingStyle.chip(new Color(0, 0, 0, 170)));
     g.fillRoundRect(chip.x, chip.y, chip.width, chip.height, 6, 6);
     g.setColor(new Color(236, 232, 224, 230));
     g.drawString(baselineText, chip.x + 4, chip.y + metrics.getAscent() + 1);
@@ -1776,7 +1776,7 @@ public class WinrateGraph {
     Color overviewLineColor = winrateLineColor();
     Stroke previousStroke = g.getStroke();
 
-    gBackground.setColor(new Color(15, 20, 28, 205));
+    gBackground.setColor(XianjingStyle.chip(new Color(15, 20, 28, 205)));
     gBackground.fillRoundRect(
         layout.overviewX - 2,
         layout.overviewY,
@@ -2054,7 +2054,7 @@ public class WinrateGraph {
     int labelX = Math.max(minX, Math.min(x - labelWidth / 2, maxX - labelWidth));
     int labelY = Math.max(origParams[1] + 2, overviewY - labelHeight - 4);
 
-    g.setColor(new Color(0, 0, 0, 210));
+    g.setColor(XianjingStyle.chip(new Color(0, 0, 0, 210)));
     g.fillRoundRect(labelX, labelY, labelWidth, labelHeight, 10, 10);
     g.setColor(new Color(255, 255, 255, 90));
     g.drawRoundRect(labelX, labelY, labelWidth, labelHeight, 10, 10);
