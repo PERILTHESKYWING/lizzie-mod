@@ -86,6 +86,9 @@ public final class XianjingStyle {
 
   static final Color BAR_WHITE = new Color(250, 252, 255);
 
+  /** Laid over the wood so the board sits in the same light as the painting. */
+  static final Color WOOD_MIST = new Color(248, 244, 236, 46);
+
   private static BufferedImage painting;
   private static boolean paintingLoaded;
   private static BufferedImage windowCover;
@@ -253,14 +256,18 @@ public final class XianjingStyle {
   }
 
   /**
-   * Lets the board float on the painting: clears a thin band around the wood (the window's painting
-   * shows there) and draws one hairline where the wood starts. Nothing while the look is off.
+   * Lets the board float on the painting: a breath of mist over the wood, a thin band around it
+   * cleared so the window's painting shows there, and one hairline where the wood starts. Nothing
+   * while the look is off.
    */
   static void frameBoard(Graphics2D g, int width, int height) {
     if (!isOn() || width < 120 || height < 120) {
       return;
     }
     int band = boardBand(width, height);
+    // A breath of mist over the wood: orange kaya reads as honey kaya beside the sky.
+    g.setColor(WOOD_MIST);
+    g.fillRect(0, 0, width, height);
     Composite previous = g.getComposite();
     g.setComposite(AlphaComposite.Clear);
     g.fillRect(0, 0, width, band);
