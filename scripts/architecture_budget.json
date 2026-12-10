@@ -3,7 +3,7 @@
   "max_unlisted_file_lines": 2000,
   "max_lines": {
     "src/main/java/featurecat/lizzie/analysis/Leelaz.java": 25466,
-    "src/main/java/featurecat/lizzie/gui/LizzieFrame.java": 18386,
+    "src/main/java/featurecat/lizzie/gui/LizzieFrame.java": 18385,
     "src/main/java/featurecat/lizzie/analysis/EngineManager.java": 15750,
     "src/main/java/featurecat/lizzie/gui/Menu.java": 10876,
     "src/main/java/featurecat/lizzie/gui/MoveListFrame.java": 8313,
@@ -28,7 +28,7 @@
     "src/main/java/featurecat/lizzie/gui/NewHumanSlGameDialog.java": 1652
   },
   "max_static_references": {
-    "Lizzie.config": 6701,
+    "Lizzie.config": 6696,
     "Lizzie.frame": 3181,
     "Lizzie.board": 1899,
     "Lizzie.leelaz": 1043,
