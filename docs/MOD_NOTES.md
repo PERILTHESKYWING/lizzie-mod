@@ -40,6 +40,11 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 ## Where the mod's features live
 
 - Realistic themes: `theme/BundledThemes`, `gui/ThemedStones`, `gui/AreaScaler` (exact downscaling).
+- 仙境 look (View → Appearance, `xianjing-style` in the ui config): `gui/XianjingStyle` (palette, the painting
+  `assets/xianjing/lake-sky.jpg` covered to the whole window so panels and toolbar strips show one picture,
+  `frameBoard` band + wood mist, `overrideTheme` from `Config.readThemeVaule`), `gui/XianjingToggle` (menu switch,
+  turns Apple-style/Morandi off and back). Built on the light classic chrome; every hook returns the caller's own
+  colour while off. Critic rounds preferred the lake painting over a white sea of clouds (too blank under mist).
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).

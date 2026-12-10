@@ -18,6 +18,9 @@ final class XianjingToggle {
     /** Saves config.txt. */
     void save();
 
+    /** Reads the theme again, so the look's colours come in or go back to the theme's. */
+    void reloadTheme();
+
     /** Reads the theme again, resets the look and feel and repaints the window. */
     void restyle();
   }
@@ -38,8 +41,13 @@ final class XianjingToggle {
       }
 
       @Override
-      public void restyle() {
+      public void reloadTheme() {
         config().readThemeVaule(false);
+      }
+
+      @Override
+      public void restyle() {
+        reloadTheme();
         Lizzie.resetLookAndFeel();
         AppleStyleSupport.refreshMainChrome();
         LizzieFrame frame = Lizzie.frame;
@@ -70,7 +78,7 @@ final class XianjingToggle {
           if (apple.isSelected() && host.config().xianjingStyle) {
             host.config().xianjingStyle = false;
             host.config().uiConfig.put(XianjingStyle.CONFIG_KEY, false);
-            host.config().readThemeVaule(false);
+            host.reloadTheme();
             item.setSelected(false);
           }
         });
@@ -79,7 +87,7 @@ final class XianjingToggle {
           if (!classic.isSelected() && host.config().xianjingStyle) {
             host.config().xianjingStyle = false;
             host.config().uiConfig.put(XianjingStyle.CONFIG_KEY, false);
-            host.config().readThemeVaule(false);
+            host.reloadTheme();
             item.setSelected(false);
           }
         });

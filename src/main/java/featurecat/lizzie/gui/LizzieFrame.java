@@ -2603,7 +2603,6 @@ public class LizzieFrame extends JFrame {
       } catch (Exception ex) {
       }
     }
-
   }
 
   void refreshSuggestionTableStyle() {

@@ -36,7 +36,7 @@ public final class XianjingStyle {
   static final Color INK = new Color(31, 49, 71);
 
   /** Secondary text, still above 4.5:1 on the mist. */
-  static final Color INK_SOFT = new Color(72, 90, 113);
+  static final Color INK_SOFT = new Color(56, 72, 94);
 
   /** Toolbar strips and dialog surfaces. */
   static final Color MIST = new Color(247, 250, 253);
