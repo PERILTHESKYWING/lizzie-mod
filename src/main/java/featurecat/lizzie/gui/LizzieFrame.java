@@ -1641,6 +1641,7 @@ public class LizzieFrame extends JFrame {
     basePanel.add(engineStartupStatusButton, Integer.valueOf(12));
     basePanel.add(coachPanel, Integer.valueOf(13));
     basePanel.add(grillMePanel, Integer.valueOf(13));
+    basePanel.add(grillMePanel.popup(), Integer.valueOf(14));
     basePanel.add(openingExplorer, Integer.valueOf(13));
     leftoverDragHandles = new InFrameLeftoverDragHandles(this);
     leftoverDragHandles.install(basePanel);

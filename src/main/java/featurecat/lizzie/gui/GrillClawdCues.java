@@ -44,6 +44,7 @@ final class GrillClawdCues {
   static Mood mood(Moment moment) {
     switch (moment.phase()) {
       case CHECKING:
+      case REPLYING:
         return Mood.THINKING;
       case NO_ENGINE:
         return Mood.WORRIED;

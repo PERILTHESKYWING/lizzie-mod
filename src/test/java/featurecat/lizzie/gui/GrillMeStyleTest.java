@@ -17,29 +17,43 @@ class GrillMeStyleTest {
   }
 
   @Test
-  void thePanelSurfaceIsTheThemeBoardDarkenedSoItChangesWithTheTheme() {
-    BufferedImage light = new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB);
-    BufferedImage dark = new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB);
-    for (int y = 0; y < 40; y++) {
+  void thePaintingShipsAndCoversThePanelKeepingItsBottom() {
+    BufferedImage painting = GrillScenery.painting();
+    assertTrue(painting != null && painting.getWidth() > 300, "the fairyland painting loads");
+
+    BufferedImage source = new BufferedImage(40, 80, BufferedImage.TYPE_INT_RGB);
+    for (int y = 0; y < 80; y++) {
       for (int x = 0; x < 40; x++) {
-        light.setRGB(x, y, (x / 10) % 2 == 0 ? 0xe8c48a : 0xb8894f);
-        dark.setRGB(x, y, 0x3a4a5a);
+        source.setRGB(x, y, y < 40 ? 0x2040ff : 0x20c040);
       }
     }
+    BufferedImage wide = GrillScenery.cover(source, 360, 300);
+    assertEquals(360, wide.getWidth());
+    assertEquals(300, wide.getHeight());
+    assertEquals(0x20c040, wide.getRGB(180, 299) & 0xffffff, "the bottom stays in view");
+    BufferedImage tall = GrillScenery.cover(source, 360, 1000);
+    assertEquals(0x20c040, tall.getRGB(5, 990) & 0xffffff, "covers the full width");
+  }
 
-    BufferedImage wood = GrillMeStyle.surface(light, 360, 600);
-    BufferedImage slate = GrillMeStyle.surface(dark, 360, 600);
+  @Test
+  void theTextReadsOverTheSkyOfThePainting() {
+    BufferedImage panel = GrillScenery.cover(360, 960);
+    double darkest = 1;
+    for (int y = 20; y < 400; y += 10) {
+      for (int x = 0; x < 360; x += 10) {
+        darkest = Math.min(darkest, luminance(new Color(panel.getRGB(x, y))));
+      }
+    }
+    double contrast = (darkest + 0.05) / (luminance(GrillMeStyle.TEXT) + 0.05);
+    assertTrue(contrast >= 4.5, "the header text keeps 4.5:1 over the sky: " + contrast);
+  }
 
-    assertEquals(360, wood.getWidth());
-    assertEquals(600, wood.getHeight());
-    assertTrue(wood.getRGB(10, 300) != wood.getRGB(100, 300), "the grain shows through");
-    assertTrue(wood.getRGB(10, 300) != slate.getRGB(10, 300), "another theme, another surface");
-    Color sample = new Color(wood.getRGB(10, 300));
-    int distance =
-        Math.abs(sample.getRed() - GrillMeStyle.BACKGROUND.getRed())
-            + Math.abs(sample.getGreen() - GrillMeStyle.BACKGROUND.getGreen())
-            + Math.abs(sample.getBlue() - GrillMeStyle.BACKGROUND.getBlue());
-    assertTrue(distance < 120, "stays dark enough for the text: " + sample);
+  private static double luminance(Color color) {
+    double[] c = {color.getRed() / 255.0, color.getGreen() / 255.0, color.getBlue() / 255.0};
+    for (int i = 0; i < 3; i++) {
+      c[i] = c[i] <= 0.03928 ? c[i] / 12.92 : Math.pow((c[i] + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   }
 
   @Test

@@ -6,6 +6,8 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * What Grill Me marks on the main board: the blunder played in the game (a red cross), the area of
@@ -14,6 +16,8 @@ import java.awt.RenderingHints;
  * stones.
  */
 final class GrillBoardMarks implements BoardMarks {
+  private volatile int[] grid;
+
   static final Color GAME_MOVE = new Color(0xff, 0x6b, 0x5e);
   static final Color AI_MOVE = new Color(0x3d, 0xbe, 0xaa);
   private static final Color AREA_EDGE = new Color(61, 190, 170, 190);
@@ -23,6 +27,8 @@ final class GrillBoardMarks implements BoardMarks {
   private int[] answer;
   private Color answerColor;
   private int[] best;
+  private List<int[]> sequence;
+  private boolean sequenceBlackFirst;
   private int version;
 
   void showGameMove(int[] point) {
@@ -46,11 +52,37 @@ final class GrillBoardMarks implements BoardMarks {
     version++;
   }
 
+  /**
+   * Numbers the stones of a line played out on the board, the first one played by Black when {@code
+   * blackFirst}; null takes the numbers away.
+   */
+  void showSequence(List<int[]> points, boolean blackFirst) {
+    if (points == null && sequence == null) {
+      return;
+    }
+    List<int[]> copy = null;
+    if (points != null) {
+      copy = new ArrayList<>();
+      for (int[] point : points) {
+        copy.add(copy(point));
+      }
+    }
+    sequence = copy;
+    sequenceBlackFirst = blackFirst;
+    version++;
+  }
+
+  /** The numbered stones of the follow-up, or an empty list. */
+  List<int[]> sequence() {
+    return sequence == null ? List.of() : List.copyOf(sequence);
+  }
+
   /** Back to a fresh try: only the game's move stays marked. */
   void clearAnswer() {
     answer = null;
     best = null;
     area = null;
+    sequence = null;
     version++;
   }
 
@@ -60,7 +92,7 @@ final class GrillBoardMarks implements BoardMarks {
   }
 
   boolean isEmpty() {
-    return gameMove == null && area == null && answer == null && best == null;
+    return gameMove == null && area == null && answer == null && best == null && sequence == null;
   }
 
   int[] gameMove() {
@@ -91,8 +123,32 @@ final class GrillBoardMarks implements BoardMarks {
     return a != null && b != null && a[0] == b[0] && a[1] == b[1];
   }
 
+  /** Whether the follow-up numbers a stone on {@code point}, which then shows no other mark. */
+  private boolean numbered(int[] point) {
+    if (sequence == null || point == null) {
+      return false;
+    }
+    for (int[] stone : sequence) {
+      if (same(stone, point)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Where the board's grid was when the marks were last painted: {left, top, square} in the board
+   * panel's device pixels, or null before the first paint. Clawd's scenes find points with it.
+   */
+  int[] grid() {
+    return grid;
+  }
+
   @Override
   public void paint(Graphics2D graphics, int left, int top, int squareWidth, int squareHeight) {
+    if (squareWidth > 0) {
+      grid = new int[] {left, top, squareWidth};
+    }
     if (isEmpty() || squareWidth <= 0 || squareHeight <= 0) {
       return;
     }
@@ -119,14 +175,14 @@ final class GrillBoardMarks implements BoardMarks {
                 0f));
         g.drawRoundRect(x0, y0, width, height, arc, arc);
       }
-      if (gameMove != null && !same(gameMove, answer)) {
+      if (gameMove != null && !same(gameMove, answer) && !numbered(gameMove)) {
         paintCross(
             g, left + gameMove[0] * squareWidth, top + gameMove[1] * squareHeight, squareWidth);
       }
-      if (best != null && !same(best, answer)) {
+      if (best != null && !same(best, answer) && !numbered(best)) {
         paintAiMove(g, left + best[0] * squareWidth, top + best[1] * squareHeight, squareWidth);
       }
-      if (answer != null && answerColor != null) {
+      if (answer != null && answerColor != null && !numbered(answer)) {
         int cx = left + answer[0] * squareWidth;
         int cy = top + answer[1] * squareHeight;
         if (same(gameMove, answer)) {
@@ -141,9 +197,49 @@ final class GrillBoardMarks implements BoardMarks {
           g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
         }
       }
+      if (sequence != null) {
+        for (int i = 0; i < sequence.size(); i++) {
+          int[] stone = sequence.get(i);
+          boolean black = (i % 2 == 0) == sequenceBlackFirst;
+          paintNumber(
+              g,
+              left + stone[0] * squareWidth,
+              top + stone[1] * squareHeight,
+              squareWidth,
+              i + 1,
+              black,
+              i == sequence.size() - 1);
+        }
+      }
     } finally {
       g.dispose();
     }
+  }
+
+  /** A move number on a stone of the follow-up, in the colour that reads on that stone. */
+  private static void paintNumber(
+      Graphics2D g,
+      int cx,
+      int cy,
+      int squareWidth,
+      int number,
+      boolean blackStone,
+      boolean latest) {
+    String text = Integer.toString(number);
+    if (latest) {
+      // The board marks the last move on this stone; a disc of the stone's colour covers it.
+      int radius = Math.max(4, squareWidth * 36 / 100);
+      g.setColor(blackStone ? new Color(0x1c, 0x1c, 0x1e) : new Color(0xf2, 0xf2, 0xee));
+      g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+    }
+    int size = Math.max(9, squareWidth * (text.length() > 1 ? 40 : 48) / 100);
+    g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
+    FontMetrics metrics = g.getFontMetrics();
+    g.setColor(blackStone ? new Color(0xf6, 0xee, 0xe1) : new Color(0x2a, 0x22, 0x1c));
+    g.drawString(
+        text,
+        cx - metrics.stringWidth(text) / 2,
+        cy + (metrics.getAscent() - metrics.getDescent()) / 2);
   }
 
   /** A cross where the game's blunder was played, readable on wood, stones and dark themes. */

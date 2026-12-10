@@ -90,11 +90,35 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Grill Me (training on the game's own blunders): scoring, picking and round state in `training/Grill*`
   (pure, tested); the round on the board in `gui/GrillMeController` behind `GrillMeHost`
   (`LiveGrillMeHost` for the app); `gui/GrillMePanel` docks right like the AI Coach
-  (`DockedSidePanels`), drawn on the theme's board image under a dark tint (`GrillMeStyle.surface`);
-  Clawd's moods and reactions there come from `gui/GrillClawdCues` through `CoachClawd.show`.
+  (`DockedSidePanels`); Clawd's moods and reactions there come from `gui/GrillClawdCues` through `CoachClawd.show`.
   Toolbars saved before it existed do not show its button; the link under the
   blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
   plus critic agents, against the taste rules (no gradients, glows or pulses).
+  The panel (once on the theme's wood under a dark tint) is set on a painted backdrop (`GrillScenery`,
+  `assets/grill-me/fairyland.jpg`, made with the Dop hub's image generator from XIAO's 仙境
+  references: sky, clouds, waterfalls, a river, white and blue) with white cards, Fredoka (OFL,
+  `fonts/`, via `GrillMeStyle.font`) and drawn icons only (XIAO: emoji icons look AI-made; no small
+  words). Settings live in `GrillMeSettings` (`grill-me-hints` off by default, `grill-me-clawd`
+  apart from the coach's `ai-coach-clawd`, `grill-me-popups`, `grill-me-roast`). The pop-up is
+  `GrillPopup`: a cloud card in the layered pane at layer 14 that never takes the mouse; its lines
+  are in `GrillQuips` (keys `GrillMe.quips.*`, `|`-separated). With Clawd on, it covers the board
+  and plays a `ClawdScene` (pure timelines: SLASH, PEEK_UP, PEEK_SIDE, KNOCK, PLAY_STONE; props
+  such as the pixel sword in `ClawdProps`), repainting only what changes; the header Clawd hides
+  meanwhile. XIAO asked for these "fourth wall" scenes instead of a title, flame and signs in the
+  header (2026-12-10). A PLAY_STONE request plays as one of five ways (`ClawdStoneScenes`: toss,
+  PLACE_BY_HAND from across the board, CATAPULT from the far bottom corner, CLOUD_DROP, DUNK),
+  picked by `GrillPopup` among the ones whose `fits` holds for the point, never the last one
+  (`playing()` is the way chosen; `content().scene()` stays PLAY_STONE). All land at
+  `ClawdScene.LAND`; catapult, cloud and reaching arm are cell art in `ClawdRigs`. XIAO
+  (2026-12-10): one stone animation gets boring, and each must make sense for the point.
+  Points on the board come from the grid `GrillBoardMarks.paint` last saw. See
+  follow-up plays the best move's PV as numbered stones (`GrillMeController.followUp`). Fights
+  (`training/GrillFight`, no model of its own): a move belongs to the fight when it is within 2
+  lines of its `Area` (points played plus every group they touch) or is a trip away that the
+  engine's line answers on the spot and then comes back (ko threats); it goes on only while every
+  well-searched move elsewhere loses 3% (1.5 points when decided). XIAO (2026-12-10): a far tenuki
+  can belong to the fight, so judge connection, not distance; 4 moves was too few, play the whole
+  variation out (now 12).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
