@@ -144,7 +144,7 @@ public class VariationTree {
               RING_DIAM);
         }
         Color blunderColor = Lizzie.frame.getBlunderNodeColor(cur);
-        g.setColor(blunderColor);
+        g.setColor(XianjingStyle.node(blunderColor));
         g.fillOval(curposx + diff, posy + diff, diam, diam);
         if (!startNode.isCurTrunk()) {
           g.setColor(new Color(0, 0, 0, 39));
@@ -245,7 +245,7 @@ public class VariationTree {
               RING_DIAM);
         }
         Color blunderColor = Lizzie.frame.getBlunderNodeColor(cur);
-        g.setColor(blunderColor);
+        g.setColor(XianjingStyle.node(blunderColor));
         g.fillOval(curposx + diff, posy + diff, diam, diam);
         if (!cur.isCurTrunk()) {
           g.setColor(new Color(0, 0, 0, 39));

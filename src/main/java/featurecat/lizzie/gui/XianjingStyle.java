@@ -106,6 +106,11 @@ public final class XianjingStyle {
 
   static final Color BAR_WHITE = new Color(250, 252, 255);
 
+  /** The darkest the mist under the variation tree gets: {@link #VEIL} over black. */
+  static final Color NODE_PANE = new Color(225, 228, 232);
+
+  static final double NODE_CONTRAST = 3.0;
+
   /** Laid over the wood so the board sits in the same light as the painting. */
   static final Color WOOD_MIST = new Color(248, 244, 236, 46);
 
@@ -188,6 +193,49 @@ public final class XianjingStyle {
   static Color change(boolean gain, Color fallback) {
     if (!isOn()) return fallback;
     return gain ? new Color(22, 92, 58) : SEAL;
+  }
+
+  /**
+   * A variation-tree node colour with its own hue, made just deep enough to read on the mist (3:1,
+   * the WCAG minimum for graphics), or {@code colour} itself while the look is off. The node
+   * colours were chosen for a dark pane: bright green, yellow and white dots vanished on the light
+   * one.
+   */
+  static Color node(Color colour) {
+    if (!isOn() || contrast(colour, NODE_PANE) >= NODE_CONTRAST) return colour;
+    float low = 0f;
+    float high = 1f;
+    for (int i = 0; i < 12; i++) {
+      float mid = (low + high) / 2;
+      if (contrast(scaled(colour, mid), NODE_PANE) >= NODE_CONTRAST) low = mid;
+      else high = mid;
+    }
+    return scaled(colour, low);
+  }
+
+  private static Color scaled(Color colour, float factor) {
+    return new Color(
+        Math.round(colour.getRed() * factor),
+        Math.round(colour.getGreen() * factor),
+        Math.round(colour.getBlue() * factor),
+        colour.getAlpha());
+  }
+
+  static double contrast(Color a, Color b) {
+    double la = luminance(a);
+    double lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  private static double luminance(Color c) {
+    return 0.2126 * channel(c.getRed())
+        + 0.7152 * channel(c.getGreen())
+        + 0.0722 * channel(c.getBlue());
+  }
+
+  private static double channel(int value) {
+    double v = value / 255.0;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   }
 
   /**

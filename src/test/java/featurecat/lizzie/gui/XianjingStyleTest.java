@@ -142,6 +142,33 @@ class XianjingStyleTest {
     assertEquals(2.5f, XianjingStyle.curveWidth(2.5f));
   }
 
+  @Test
+  void treeNodeColoursKeepTheirHueButReadOnTheMist() {
+    Color[] nodes = {
+      Color.WHITE,
+      new Color(0, 220, 0),
+      new Color(180, 180, 0),
+      new Color(140, 202, 34),
+      new Color(0, 210, 210),
+      new Color(200, 140, 50),
+      new Color(208, 16, 19)
+    };
+    Color pane = over(XianjingStyle.VEIL, Color.BLACK);
+    for (Color node : nodes) {
+      config.xianjingStyle = false;
+      assertEquals(node, XianjingStyle.node(node));
+      config.xianjingStyle = true;
+      Color shown = XianjingStyle.node(node);
+      assertTrue(contrast(shown, pane) >= 3, node + " shown as " + shown);
+      assertTrue(contrast(shown, pane) < 3.3 || shown.equals(node), "only as deep as needed");
+      float[] before = Color.RGBtoHSB(node.getRed(), node.getGreen(), node.getBlue(), null);
+      float[] after = Color.RGBtoHSB(shown.getRed(), shown.getGreen(), shown.getBlue(), null);
+      assertEquals(before[0], after[0], 0.02f, "hue of " + node);
+    }
+    Color red = new Color(208, 16, 19);
+    assertEquals(red, XianjingStyle.node(red), "deep enough already");
+  }
+
   private static int spread(Color veil, Color under) {
     Color light = over(veil, Color.WHITE);
     Color dark = over(veil, under);
