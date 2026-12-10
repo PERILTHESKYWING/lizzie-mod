@@ -106,6 +106,7 @@ public class BoardRenderer {
   private BufferedImage unImportantSuggBufferA;
   private BufferedImage unImportantSuggBufferB;
   private boolean unImportantCleared = false;
+  private final BlankLayers unimportantLayers = new BlankLayers();
   private BufferedImage kataEstimateImage = emptyImage;
   private final OwnershipOverlayCache ownershipOverlay = new OwnershipOverlayCache();
 
@@ -192,7 +193,6 @@ public class BoardRenderer {
   private String nextBlunderScore;
 
   public void setOrder(int index) {
-    // TODO Auto-generated method stub
     boardIndex = index;
   }
 
@@ -1862,9 +1862,7 @@ public class BoardRenderer {
   }
 
   private void renderImagesUnimportant(Graphics2D g) {
-    if (!branchOpt.isPresent()) {
-      g.drawImage(unImportantSugg, x, y, null);
-    }
+    if (!branchOpt.isPresent()) unimportantLayers.draw(g, unImportantSugg, x, y);
   }
 
   /** Draw move numbers and/or mark the last played move */
@@ -2070,7 +2068,6 @@ public class BoardRenderer {
   }
 
   private void drawPvVisits(Graphics2D g, int stoneX, int stoneY, int pvVisits, int mvNum) {
-    // TODO Auto-generated method stub
     g.setColor(Color.ORANGE);
     if (pvVisits >= 1000)
       g.fillRect(
@@ -2105,7 +2102,6 @@ public class BoardRenderer {
 
   private void drawLastMovePvVisits(
       Graphics2D g, int stoneX, int stoneY, int pvVisits, int moveNum) {
-    // TODO Auto-generated method stub
     g.setColor(Color.ORANGE);
     if (pvVisits >= 1000)
       g.fillRect(
@@ -3102,6 +3098,7 @@ public class BoardRenderer {
           Color color =
               new Color(hsbColor.getRed(), hsbColor.getGreen(), hsbColor.getBlue(), (int) alpha);
           if (!branchOpt.isPresent()) {
+            unimportantLayers.markPainted(newUnImportantSugg);
             g.setColor(color);
             fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
             float alphaCircle = 48 + 48 * alphaRatio;
@@ -3127,10 +3124,7 @@ public class BoardRenderer {
         unImportantSuggBufferB = buffer;
       }
     } else {
-      Graphics2D graphics = buffer.createGraphics();
-      graphics.setComposite(AlphaComposite.Clear);
-      graphics.fillRect(0, 0, boardWidth, boardHeight);
-      graphics.dispose();
+      unimportantLayers.clear(buffer);
     }
     return buffer;
   }
