@@ -19,16 +19,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The optional 仙境 (celestial realm) look: a painted sea of clouds behind the window, misty white
- * panels with ink-blue text, and one calm azure for what can be pressed. It is built on the light
- * (classic) chrome, so everything that works there works here. While it is off every method hands
- * back the colour its caller already used, so the other looks stay exactly as they were.
+ * The optional 仙境 (celestial realm) look: a painted lake under a blue sky, misty peaks and pines
+ * behind the window, misty white panels with ink-blue text, and one calm azure for what can be
+ * pressed. It is built on the light (classic) chrome, so everything that works there works here.
+ * While it is off every method hands back the colour its caller already used, so the other looks
+ * stay exactly as they were.
  */
 public final class XianjingStyle {
   /** The switch in the ui section of config.txt. */
   public static final String CONFIG_KEY = "xianjing-style";
 
-  static final String BACKDROP = "/assets/xianjing/cloud-sea.jpg";
+  static final String BACKDROP = "/assets/xianjing/lake-sky.jpg";
   private static final Logger LOG = LoggerFactory.getLogger(XianjingStyle.class);
 
   /** Main text: ink with a little blue in it, never pure black on the mist. */
@@ -69,16 +70,16 @@ public final class XianjingStyle {
   static final Color GRID = new Color(31, 49, 71, 58);
 
   /** The graph's own card over the painting. */
-  static final Color GRAPH = new Color(249, 251, 254, 212);
+  static final Color GRAPH = new Color(243, 248, 255, 212);
 
   /** Laid over the painting under every side panel, so text sits on calm mist. */
-  static final Color VEIL = new Color(249, 251, 254, 208);
+  static final Color VEIL = new Color(243, 248, 255, 208);
 
   /** Small labels over the board area need a nearly solid card. */
   static final Color LABEL_VEIL = new Color(249, 251, 254, 228);
 
   /** The toolbar strips: the painting shows through this much mist. */
-  static final Color STRIP_VEIL = new Color(247, 250, 253, 206);
+  static final Color STRIP_VEIL = new Color(247, 250, 253, 172);
 
   /** The win-rate bar: Black's share in slate ink, White's in mist. */
   static final Color BAR_BLACK = new Color(44, 58, 78);
@@ -162,7 +163,7 @@ public final class XianjingStyle {
     }
     config.usePureBackground = false;
     config.commentFontColor = INK;
-    config.commentBackgroundColor = new Color(249, 251, 254, 206);
+    config.commentBackgroundColor = new Color(243, 248, 255, 206);
     config.winrateLineColor = AZURE;
     config.scoreMeanLineColor = GOLD;
     config.winrateMissLineColor = new Color(120, 150, 186);

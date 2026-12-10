@@ -1601,7 +1601,7 @@ public class WinrateGraph {
     if (width >= 150) {
       gBackground.setFont(
           new Font(Config.sysDefaultFontName, Font.PLAIN, largeEnough ? Utils.zoomOut(11) : 11));
-      gBackground.setColor(XianjingStyle.softText(new Color(200, 200, 200)));
+      gBackground.setColor(XianjingStyle.text(new Color(200, 200, 200)));
       if (numMoves <= 63) {
         for (int i = 1; i <= (numMoves / 10); i++)
           if (numMoves - i * 10 > 3)

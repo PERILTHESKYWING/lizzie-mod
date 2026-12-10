@@ -31,12 +31,12 @@ final class CandidateTableStyle {
   private CandidateTableStyle() {}
 
   // The same table on mist for the 仙境 look (XianjingStyle).
-  private static final Color MIST_SURFACE = new Color(250, 252, 255);
-  private static final Color MIST_SURFACE_ALT = new Color(243, 247, 252);
-  private static final Color MIST_HEADER = new Color(233, 240, 248);
-  private static final Color MIST_BORDER = new Color(212, 223, 236);
+  private static final Color MIST_SURFACE = new Color(236, 241, 247);
+  private static final Color MIST_SURFACE_ALT = new Color(230, 237, 245);
+  private static final Color MIST_HEADER = new Color(222, 231, 242);
+  private static final Color MIST_BORDER = new Color(200, 213, 229);
   private static final Color MIST_SELECTED = new Color(58, 108, 162, 34);
-  private static final Color MIST_TRACK = new Color(225, 233, 243);
+  private static final Color MIST_TRACK = new Color(214, 225, 238);
   private static final Color MIST_SHARE = new Color(126, 162, 199);
   private static final Color MIST_WINRATE = new Color(84, 128, 180);
 

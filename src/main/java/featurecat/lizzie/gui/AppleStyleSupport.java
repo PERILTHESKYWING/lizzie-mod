@@ -550,8 +550,8 @@ public final class AppleStyleSupport {
     if (XianjingStyle.isOn()) {
       if (ROLE_PRIMARY.equals(role)) {
         return pressed
-            ? XianjingStyle.SKY_DEEP
-            : hover ? new Color(211, 227, 245) : XianjingStyle.SKY;
+            ? new Color(190, 213, 238)
+            : hover ? XianjingStyle.SKY_DEEP : new Color(212, 229, 247);
       }
       if (ROLE_DANGER.equals(role)) {
         return pressed
@@ -592,7 +592,7 @@ public final class AppleStyleSupport {
   private static Color buttonBorderColor(AbstractButton button) {
     String role = buttonRole(button);
     if (ROLE_PRIMARY.equals(role)) {
-      return accentBorderColor();
+      return XianjingStyle.isOn() ? new Color(58, 108, 162, 140) : accentBorderColor();
     }
     if (ROLE_DANGER.equals(role)) {
       if (XianjingStyle.isOn()) return new Color(172, 72, 56, 110);
