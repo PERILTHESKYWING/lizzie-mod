@@ -54,13 +54,8 @@ final class XianjingToggle {
 
   /** Adds the switch under {@code apple} and {@code classic}, which it keeps consistent. */
   static AbstractButton install(
-      JMenu menu,
-      ResourceBundle bundle,
-      AbstractButton apple,
-      AbstractButton classic,
-      Host host) {
-    JFontCheckBoxMenuItem item =
-        new JFontCheckBoxMenuItem(bundle.getString("Menu.xianjingStyle"));
+      JMenu menu, ResourceBundle bundle, AbstractButton apple, AbstractButton classic, Host host) {
+    JFontCheckBoxMenuItem item = new JFontCheckBoxMenuItem(bundle.getString("Menu.xianjingStyle"));
     item.setSelected(host.config().xianjingStyle);
     item.addActionListener(
         e -> {

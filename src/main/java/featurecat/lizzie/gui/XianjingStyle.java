@@ -63,10 +63,10 @@ public final class XianjingStyle {
   static final Color GRID = new Color(31, 49, 71, 58);
 
   /** The graph's own card over the painting. */
-  static final Color GRAPH = new Color(249, 251, 254, 214);
+  static final Color GRAPH = new Color(249, 251, 254, 196);
 
   /** Laid over the painting under every side panel, so text sits on calm mist. */
-  static final Color VEIL = new Color(249, 251, 254, 200);
+  static final Color VEIL = new Color(249, 251, 254, 172);
 
   /** Small labels over the board area need a nearly solid card. */
   static final Color LABEL_VEIL = new Color(249, 251, 254, 228);
@@ -146,7 +146,7 @@ public final class XianjingStyle {
     }
     config.usePureBackground = false;
     config.commentFontColor = INK;
-    config.commentBackgroundColor = new Color(249, 251, 254, 214);
+    config.commentBackgroundColor = new Color(249, 251, 254, 176);
     config.winrateLineColor = AZURE;
     config.scoreMeanLineColor = GOLD;
     config.winrateMissLineColor = new Color(120, 150, 186);

@@ -519,7 +519,10 @@ public final class AppleStyleSupport {
   private static Color buttonTextColor(AbstractButton button) {
     String role = buttonRole(button);
     if (ROLE_PRIMARY.equals(role) || ROLE_DANGER.equals(role)) {
-      if (XianjingStyle.isOn()) return Color.WHITE;
+      if (XianjingStyle.isOn()) {
+        // Primary is a pale sky key with deep azure text; only danger is a filled seal.
+        return ROLE_PRIMARY.equals(role) ? XianjingStyle.AZURE_DEEP : Color.WHITE;
+      }
       // Classic mode uses flat light fills instead of saturated accent colors,
       // so black text reads better than white.
       if (isClassicEnabled() && !isAppleStyleEnabled()) {
@@ -538,8 +541,8 @@ public final class AppleStyleSupport {
     if (XianjingStyle.isOn()) {
       if (ROLE_PRIMARY.equals(role)) {
         return pressed
-            ? XianjingStyle.AZURE_DEEP.darker()
-            : hover ? XianjingStyle.AZURE_DEEP : XianjingStyle.AZURE;
+            ? XianjingStyle.SKY_DEEP
+            : hover ? new Color(211, 227, 245) : XianjingStyle.SKY;
       }
       if (ROLE_DANGER.equals(role)) {
         return pressed || hover ? XianjingStyle.SEAL.darker() : XianjingStyle.SEAL;
