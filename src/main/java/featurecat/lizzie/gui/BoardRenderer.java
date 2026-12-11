@@ -3568,15 +3568,13 @@ public class BoardRenderer {
 
       if (Lizzie.config.theme.isUsingCustomBoardImage()) {
         drawCoverTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight, true);
+        // A light readability overlay helps user-supplied photos behave like a usable board
+        // texture.
+        g.setColor(new Color(0, 0, 0, 50));
+        g.fillRect(0, 0, boardWidth, boardHeight);
       } else {
         drawTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight, true);
         ThemedStones.paintBoardFalloff(g, boardWidth, boardHeight, themedStones().falloff());
-      }
-
-      // A light readability overlay helps user-supplied photos behave like a usable board texture.
-      if (Lizzie.config.theme.isUsingCustomBoardImage()) {
-        g.setColor(new Color(0, 0, 0, 50));
-        g.fillRect(0, 0, boardWidth, boardHeight);
       }
 
       if (Lizzie.config.showBoardLightGradient) {
