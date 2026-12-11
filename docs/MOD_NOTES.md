@@ -55,6 +55,15 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   missing nodes; saves on game switch, quick-analysis completion and exit). The namespace uses the
   game's own rules and the rule settings, not the rules KataGo reports: with a game opened at
   start-up that report sometimes never comes (the startup rules query gets superseded).
+- Continue analysis: `analysis/ContinueAnalysisPlan` (main-line positions with no result or under half
+  the median visits; depth = median, 500..1,000,000) run as a whole-game deep analysis session on
+  just those positions (`WholeGameAnalysisPlan.forPositions` still guards the whole main line);
+  `gui/ContinueAnalysisAction`, dialog continue mode in `WholeGameAnalysisDialog`. Alt+B, toolbar,
+  Analyze menu. `rules/InsertedMoveAnalysis` gives the nodes that `LizzieFrame.insertMove` replays
+  their analysis back (stale = `isChanged` where the position or prisoners changed; nothing but the
+  comment where the side to move flipped), so Continue analysis only has the inserted moves left.
+  The stale mark is saved as a `stale=1` header token in `LZ`/`LZ2` (`SgfAnalysisPayloadWriter`).
+  Chinese name is 补全分析/補全分析: 继续分析 was already the live-analysis button and Resume.
 - Graph and candidate visuals: `gui/CandidateGlow` (glow on each candidate's disc in its own hue,
   strength by visit share, best move full; halo clipped off neighbouring stones. XIAO rejected a wide
   single-colour policy aura under candidates: keep it on the point), `gui/CandidateLabels` (fewer number rows on small boards), `gui/WinrateGraphMotion`
@@ -134,15 +143,6 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
   `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
-- Continue analysis: `analysis/ContinueAnalysisPlan` (main-line positions with no result or under half
-  the median visits; depth = median, 500..1,000,000) run as a whole-game deep analysis session on
-  just those positions (`WholeGameAnalysisPlan.forPositions` still guards the whole main line);
-  `gui/ContinueAnalysisAction`, dialog continue mode in `WholeGameAnalysisDialog`. Alt+B, toolbar,
-  Analyze menu. `rules/InsertedMoveAnalysis` gives the nodes that `LizzieFrame.insertMove` replays
-  their analysis back (stale = `isChanged` where the position or prisoners changed; nothing but the
-  comment where the side to move flipped), so Continue analysis only has the inserted moves left.
-  The stale mark is saved as a `stale=1` header token in `LZ`/`LZ2` (`SgfAnalysisPayloadWriter`).
-  Chinese name is 补全分析/補全分析: 继续分析 was already the live-analysis button and Resume.
 - Edit undo: `rules/EditUndoHistory` (stacks of whole-game SGF + position path, 100 steps / 48M chars),
   used by `Board.saveListForEdit/cleanedit/reedit`; `gui/EditUndoAction` for the menus, the toolbar
   Undo button and Ctrl+Z / Ctrl+Y. Delete branch refuses the main line (`Board.deleteBranch`).
