@@ -13,6 +13,7 @@ import featurecat.lizzie.analysis.KataGoRules;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.RulePreset;
 import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Field;
@@ -180,6 +181,21 @@ class RulesQuickSwitchTest {
   }
 
   @Test
+  void newDefaultRulesMarkTheAnalysisOfAGameWithoutRulesStaleOnlyWhenTheyDiffer() throws Exception {
+    try (Fixture fixture = new Fixture()) {
+      BoardData root = Lizzie.board.getHistory().getStart().getData();
+      root.setPlayouts(500);
+      fixture.engine.recentRulesLine = RulePreset.CHINESE.rules().toGtpArgument();
+
+      fixture.makeDefault(RulePreset.CHINESE);
+      assertFalse(root.isChanged, "the same rules: the analysis still holds");
+
+      fixture.makeDefault(RulePreset.JAPANESE);
+      assertTrue(root.isChanged, "analysed under Chinese rules, now Japanese: redo it");
+    }
+  }
+
+  @Test
   void theDefaultMenuLeavesAGameWithItsOwnRulesAlone() throws Exception {
     try (Fixture fixture = new Fixture()) {
       Lizzie.board.getHistory().publishExternalRules("japanese");
@@ -312,6 +328,7 @@ class RulesQuickSwitchTest {
           engines,
           game(),
           () -> Lizzie.board.getHistory(),
+          () -> Lizzie.board.clearBestMovesAfter(Lizzie.board.getHistory().getStart()),
           Lizzie.config,
           new ManualRulesSelection(Lizzie.config, () -> Lizzie.board, () -> null),
           Lizzie.resourceBundle,
