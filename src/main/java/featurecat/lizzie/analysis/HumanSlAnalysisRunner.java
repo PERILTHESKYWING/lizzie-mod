@@ -193,11 +193,13 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     ProcessBuilder processBuilder = new ProcessBuilder(launchCommands);
     CommandLaunchHelper.configureProcessBuilder(processBuilder, launchSpec);
     KataGoRuntimeHelper.configureBundledProcessBuilder(processBuilder, launchExecutable);
+    var networkStarted = UnpackedNetworkCache.shared().apply(processBuilder);
     processBuilder.redirectErrorStream(true);
     clearStartupDiagnostics();
     reportStartupStage(StartupStage.STARTING, "");
     try {
       Process launchedProcess = processStarter.start(processBuilder);
+      networkStarted.accept(launchedProcess);
       // Publish ownership immediately so every later unchecked failure can terminate this process.
       process = launchedProcess;
       BufferedReader launchedInput =

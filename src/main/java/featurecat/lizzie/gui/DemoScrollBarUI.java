@@ -78,7 +78,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
     // //      }
     //
     //    g2.setPaint(gp);
-    g2.setColor(new Color(0, 0, 0));
+    g2.setColor(XianjingStyle.isOn() ? new Color(226, 235, 245) : new Color(0, 0, 0));
     // 填充Track
 
     g2.fillRect(trackBounds.x, trackBounds.y, trackBounds.width, trackBounds.height);
@@ -104,7 +104,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
 
     // 设置把手颜色
 
-    g.setColor(new Color(230, 230, 250));
+    g.setColor(XianjingStyle.isOn() ? new Color(150, 176, 204) : new Color(230, 230, 250));
 
     // 画一个圆角矩形
 
