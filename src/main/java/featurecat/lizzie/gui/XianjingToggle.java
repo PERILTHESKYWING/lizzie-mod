@@ -129,6 +129,7 @@ final class XianjingToggle {
     config.uiConfig.put(XianjingStyle.CONFIG_KEY, false);
     config.uiConfig.remove(APPLE_BEFORE_KEY);
     config.uiConfig.remove(MORANDI_BEFORE_KEY);
+    XianjingStyle.forgetImages();
     host.reloadTheme();
     host.restyleLater();
   }
@@ -161,6 +162,7 @@ final class XianjingToggle {
       }
       config.uiConfig.remove(APPLE_BEFORE_KEY);
       config.uiConfig.remove(MORANDI_BEFORE_KEY);
+      XianjingStyle.forgetImages();
     }
     host.save();
     host.restyle();

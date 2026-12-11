@@ -256,6 +256,17 @@ class XianjingStyleTest {
   }
 
   @Test
+  void switchingOffLetsGoOfTheWindowSizedPainting() {
+    XianjingToggle.Host host = host(new ArrayList<>());
+    XianjingToggle.set(host, true);
+    BufferedImage cover = XianjingStyle.windowCover(120, 60);
+    assertTrue(cover != null && cover == XianjingStyle.windowCover(120, 60), "kept while on");
+    XianjingToggle.set(host, false);
+    XianjingToggle.set(host, true);
+    assertNotSame(cover, XianjingStyle.windowCover(120, 60));
+  }
+
+  @Test
   void turningAppleStyleOnTurnsTheLookOff() {
     config.isAppleStyle = false;
     config.useMorandiColors = false;
