@@ -1,5 +1,6 @@
 package featurecat.lizzie;
 
+import featurecat.lizzie.analysis.DefaultRules;
 import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.MoveRankEvaluationMode;
 import featurecat.lizzie.analysis.WholeGameAnalysisOptions;
@@ -1913,12 +1914,10 @@ public class Config {
     showBestMovesGraph = uiConfig.optBoolean("show-bestmoves-graph", false);
     showBestMovesList = uiConfig.optBoolean("show-bestmoves-list", true);
     forgetRetiredLizzieyzyCnAccount();
-    // autoCheckVersion = uiConfig.optBoolean("auto-check-version", true);
     autoCheckDate = uiConfig.optString("auto-check-date", "");
-    //  ignoreVersion = uiConfig.optInt("ignore-version", 0);
-    // firstUse = uiConfig.optBoolean("first-time-use", true);
     loadSgfLast = uiConfig.optBoolean("load-sgf-last", false);
     useShortcutKataEstimate = uiConfig.optBoolean("shortcut-kata-estimate", false);
+    DefaultRules.adoptOutOfTheBoxDefault(uiConfig);
     kataRules = uiConfig.optString("kata-rules", "");
     autoLoadKataRules = uiConfig.optBoolean("auto-load-kata-rules", false);
     engineGameMatchRules = uiConfig.optString("engine-game-match-rules", "");

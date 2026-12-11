@@ -3,17 +3,20 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.EngineRulesResult;
+import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.analysis.KataGoRules;
 import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.analysis.RulePreset;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryList;
 import java.io.IOException;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.json.JSONObject;
 
 /**
  * Rules the user picked by hand, applied the way the KataGo rules dialog applies them: saved as the
- * startup rules when asked, the game's imported rules retired, the engine told, and the rules
+ * default rules when asked, the game's imported rules retired, the engine told, and the rules
  * published to the game once the engine reads the same rules back. The rules dialog and the rules
  * caption's menu both go through here.
  */
@@ -29,15 +32,44 @@ final class ManualRulesSelection {
   }
 
   /**
-   * Saves whether KataGo starts with these rules. When the config cannot be written this throws and
-   * changes nothing.
+   * Makes {@code requested} the default rules, with the rule set they are and that rule set's komi
+   * for new games; rules that are no rule set leave the komi of new games alone. Rule sets alike
+   * are told apart by the current game's komi (the komi of new games after a handicap game) and the
+   * rule set picked for it. When the config cannot be written this throws and changes nothing.
+   * Returns the rule set.
    */
-  void saveStartupRules(KataGoRules requested, boolean autoLoad) throws IOException {
-    saveStartupRules(requested, autoLoad, new JSONObject());
+  Optional<RulePreset> saveAsDefault(KataGoRules requested) throws IOException {
+    BoardHistoryList shown = board.get().getHistory();
+    GameInfo game = shown.getGameInfo();
+    double komi =
+        game.getHandicap() > 0 && config.newGameKomi != null ? config.newGameKomi : game.getKomi();
+    Optional<RulePreset> preset =
+        RulePreset.of(
+            requested, komi, RulePreset.recognisedFirst(config, shown.pickedRulePreset()));
+    saveAsDefault(requested, preset);
+    return preset;
+  }
+
+  /** Makes the rule set the default rules and its komi the komi of new games. */
+  void saveAsDefault(RulePreset preset) throws IOException {
+    saveAsDefault(preset.rules(), Optional.of(preset));
+  }
+
+  private void saveAsDefault(KataGoRules rules, Optional<RulePreset> preset) throws IOException {
+    JSONObject alongside =
+        new JSONObject().put(RulePreset.CHOSEN_KEY, preset.map(RulePreset::name).orElse(""));
+    preset.ifPresent(
+        set -> alongside.put("new-game-komi", set.komi()).put("new-engine-game-komi", set.komi()));
+    saveStartupRules(rules, true, alongside);
+    preset.ifPresent(
+        set -> {
+          config.newGameKomi = set.komi();
+          config.newEngineGameKomi = set.komi();
+        });
   }
 
   /** Saves the startup rules and, in the same write, the ui settings in {@code alongside}. */
-  void saveStartupRules(KataGoRules requested, boolean autoLoad, JSONObject alongside)
+  private void saveStartupRules(KataGoRules requested, boolean autoLoad, JSONObject alongside)
       throws IOException {
     JSONObject candidateUi = new JSONObject(config.uiConfig.toString());
     for (String key : alongside.keySet()) {

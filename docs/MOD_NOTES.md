@@ -150,6 +150,17 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
   `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
+- Default rules: `analysis/DefaultRules` (the startup rules `auto-load-kata-rules`/`kata-rules` plus
+  `rule-preset`; Chinese adopted once via `default-rules-adopted`), set from the rules caption's
+  Default rules submenu (`gui/RulesQuickMenu`, `gui/RulesQuickSwitch`) or the rules dialog's "also
+  make these the default" box (`ManualRulesSelection.saveAsDefault`). Games without RU get them from
+  `SessionRulesSynchronizer` (files) and `Board.defaultRulesForNewGame` (new games, only when the
+  engine is told to clear; waits for rules already on their way). The rule set picked for a game
+  (which tells apart Chinese and 2027 draw-to-White, alike at 7.5) is kept on its history
+  (`BoardHistoryList.pickedRulePreset`), not in the config. The startup set goes out from the startup action itself
+  (`Leelaz.confirmKataRulesAfterStartup`): while the lifecycle gate is closed only that action's
+  commands get through, so never move it to a helper thread (that was the Tromp-Taylor bug: KataGo's
+  gtp.cfg says `rules = tromp-taylor`).
 - Edit undo: `rules/EditUndoHistory` (stacks of whole-game SGF + position path, 100 steps / 48M chars),
   used by `Board.saveListForEdit/cleanedit/reedit`; `gui/EditUndoAction` for the menus, the toolbar
   Undo button and Ctrl+Z / Ctrl+Y. Delete branch refuses the main line (`Board.deleteBranch`).

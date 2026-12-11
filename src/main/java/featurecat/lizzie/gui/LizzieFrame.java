@@ -9029,13 +9029,14 @@ public class LizzieFrame extends JFrame {
     }
     Leelaz leela = null;
     EngineGameSnapshot snapshot = EngineGamePresentation.current();
+    BoardHistoryList shown = Lizzie.board.getHistory();
     if (!usingSpecificRues && snapshot.playingGenmove())
-      leela =
-          EngineGamePresentation.sideToMoveEngine(
-              snapshot, Lizzie.board.getHistory().isBlacksTurn());
+      leela = EngineGamePresentation.sideToMoveEngine(snapshot, shown.isBlacksTurn());
     else if (!usingSpecificRues) leela = Lizzie.leelaz;
     if (!usingSpecificRues && leela != null && leela.isKatago && !EngineManager.isEmpty) {
-      String captionKey = RulePreset.captionKey(leela.recentRulesLine, komi, Lizzie.config);
+      String captionKey =
+          RulePreset.captionKey(
+              leela.recentRulesLine, komi, Lizzie.config, shown.pickedRulePreset());
       if (captionKey != null) {
         moveOrRules = Lizzie.resourceBundle.getString(captionKey);
         usingSpecificRues = true;
@@ -14086,7 +14087,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void testFilter(Integer txtFieldIntValue) {
-    // TODO Auto-generated method stub
     filter20 = new GaussianFilter(txtFieldIntValue);
     redrawBackgroundAnyway = true;
     redrawTree = true;

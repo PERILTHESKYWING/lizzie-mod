@@ -5827,6 +5827,38 @@ class EngineManagerInitialStartupSynchronizationTest {
   }
 
   @Test
+  void startupDefaultRulesCrossTheQueueGateBeforeTheCommandListArrives() throws Exception {
+    // KataGo says its name before its command list is read. The default rules used to wait for the
+    // list on a helper thread, which the closed lifecycle gate turned away, so KataGo kept the
+    // rules of its own config (Tromp-Taylor in KataGo's gtp.cfg).
+    try (StartupTestEnvironment env = StartupTestEnvironment.open()) {
+      BootstrapReceiptLeelaz engine = new BootstrapReceiptLeelaz();
+      installRestartBootstrapBinding(engine, engine.transport);
+      env.publish(engine, boardWithHistory(emptyRootHistory(0)));
+      Lizzie.engineManager = new EngineManager(new ArrayList<>(List.of(engine)));
+      EngineManager.currentEngineNo = 0;
+      Lizzie.setPrimaryEngine(engine);
+      engine.bindCurrentPrimaryEngineGeneration();
+      engine.started = true;
+      engine.isLoaded = false;
+      engine.isCheckingName = true;
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = "chinese";
+
+      invokeParseLine(engine, "= KataGo");
+
+      assertTrue(engine.startupPostActionCompleted.await(2, TimeUnit.SECONDS));
+      assertTrue(
+          engine.transport.commands().stream()
+              .anyMatch(command -> command.startsWith("kata-set-rules ")),
+          engine.transport.commands().toString());
+      assertTrue(
+          awaitCondition(() -> engine.transport.commands().contains("kata-get-rules"), 2_000L),
+          "the read-back after the set crosses the gate too: " + engine.transport.commands());
+    }
+  }
+
+  @Test
   void staleRestartBootstrapReceiptAfterDequeueSettlesAndRetiresCount() throws Exception {
     try (StartupTestEnvironment env = StartupTestEnvironment.open()) {
       BootstrapReceiptLeelaz engine = new BootstrapReceiptLeelaz();
@@ -6054,6 +6086,8 @@ class EngineManagerInitialStartupSynchronizationTest {
         engine.releaseCancellationBeforeQueueRemoval.countDown();
         watchdog.join(2_000L);
         assertFalse(watchdog.isAlive());
+        // The cancelled command stops the startup action: it queues nothing after it.
+        assertTrue(engine.startupPostActionCompleted.await(2, TimeUnit.SECONDS));
         invokeTrySendCommandFromQueue(engine);
 
         assertEquals(3, ((Number) getLeelazField(engine, "cmdNumber")).intValue());

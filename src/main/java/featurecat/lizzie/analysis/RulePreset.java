@@ -16,8 +16,8 @@ import java.util.Optional;
  * draw either for White, which counts exactly like komi 7.5, or for the player who passed first,
  * which is KataGo's button rule with komi 7.
  *
- * <p>The rule set picked last becomes the rules new games start with: KataGo's startup rules and
- * the komi of new games, for as long as the startup rules stay that rule set's rules.
+ * <p>The default rule set is the rules new games start with: KataGo's startup rules and the komi of
+ * new games, for as long as the startup rules stay that rule set's rules.
  */
 public enum RulePreset {
   CHINESE_2027(
@@ -42,7 +42,7 @@ public enum RulePreset {
   TROMP_TAYLOR("tromp-taylor", 7.5, "RulesQuickMenu.trompTaylor", null, false),
   GOE("goe", 7.5, "RulesQuickMenu.goe", null, false);
 
-  /** uiConfig key of the rule set picked last from the rules caption. */
+  /** uiConfig key of the default rule set, picked from the rules caption's Default rules menu. */
   public static final String CHOSEN_KEY = "rule-preset";
 
   private final KataGoRules rules;
@@ -114,16 +114,34 @@ public enum RulePreset {
    * null when the line holds no rules.
    */
   public static String captionKey(String rulesLine, double komi, Config config) {
+    return captionKey(rulesLine, komi, config, "");
+  }
+
+  /** The caption's key for a game that {@code picked} a rule set (its name, or ""). */
+  public static String captionKey(String rulesLine, double komi, Config config, String picked) {
     KataGoRules rules = KataGoRules.parse(rulesLine).orElse(null);
     if (rules == null) {
       return null;
     }
-    return of(rules, komi, chosen(config))
+    return of(rules, komi, recognisedFirst(config, picked))
         .map(RulePreset::captionKey)
         .orElse(rules.summary().labelKey());
   }
 
-  /** The rule set picked last, while KataGo still starts with its rules. */
+  /**
+   * The rule set to recognise when rule sets count alike: the one {@code picked} for the game (a
+   * {@code RulePreset} name, or ""), else the default one.
+   */
+  public static Optional<RulePreset> recognisedFirst(Config config, String picked) {
+    for (RulePreset preset : values()) {
+      if (preset.name().equals(picked)) {
+        return Optional.of(preset);
+      }
+    }
+    return chosen(config);
+  }
+
+  /** The default rule set, while KataGo still starts with its rules. */
   public static Optional<RulePreset> chosen(Config config) {
     if (config == null || config.uiConfig == null || !config.autoLoadKataRules) {
       return Optional.empty();

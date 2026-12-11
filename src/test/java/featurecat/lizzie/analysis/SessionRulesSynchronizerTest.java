@@ -5,11 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.ConfigTestHelper;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -168,6 +172,96 @@ class SessionRulesSynchronizerTest {
     assertTrue(
         SessionRulesSynchronizer.permitsOrdinaryAnalysis(
             target, history, primary, mirror, primary));
+  }
+
+  @Test
+  void aGameThatNamesNoRulesGetsTheDefaultRulesOnce() throws Exception {
+    Config previousConfig = Lizzie.config;
+    try {
+      Lizzie.config = defaultRulesConfig("chinese");
+      BoardHistoryList.SessionRulesTarget none =
+          new BoardHistoryList(BoardData.empty(9, 9)).captureSessionRules();
+      Leelaz engine = confirmedEngine("japanese");
+      List<KataGoRules> applied = recordApplies(engine, null);
+
+      assertTrue(SessionRulesSynchronizer.synchronize(none, engine).satisfied());
+      assertTrue(SessionRulesSynchronizer.synchronize(none, engine).satisfied());
+
+      assertEquals(1, applied.size(), "an engine that has the default rules is left alone");
+      assertTrue(applied.get(0).semanticallyEquals(KataGoRules.parse("chinese").orElseThrow()));
+      assertTrue(
+          engine
+              .engineRulesResult()
+              .observed()
+              .semanticallyEquals(KataGoRules.parse("chinese").orElseThrow()));
+    } finally {
+      Lizzie.config = previousConfig;
+    }
+  }
+
+  @Test
+  void aGameThatNamesNoRulesIsAnalysedEvenWhenTheEngineTurnsTheDefaultDown() throws Exception {
+    Config previousConfig = Lizzie.config;
+    try {
+      Lizzie.config = defaultRulesConfig("chinese");
+      BoardHistoryList.SessionRulesTarget none =
+          new BoardHistoryList(BoardData.empty(9, 9)).captureSessionRules();
+      Leelaz engine = confirmedEngine("japanese");
+      List<KataGoRules> applied = recordApplies(engine, "japanese");
+
+      SessionRulesSynchronizer.Result result = SessionRulesSynchronizer.synchronize(none, engine);
+
+      assertTrue(result.satisfied());
+      assertEquals(1, applied.size());
+    } finally {
+      Lizzie.config = previousConfig;
+    }
+  }
+
+  @Test
+  void withoutDefaultRulesAGameThatNamesNoneKeepsTheEnginesRules() throws Exception {
+    Config previousConfig = Lizzie.config;
+    try {
+      Lizzie.config = defaultRulesConfig("chinese");
+      Lizzie.config.autoLoadKataRules = false;
+      BoardHistoryList.SessionRulesTarget none =
+          new BoardHistoryList(BoardData.empty(9, 9)).captureSessionRules();
+      Leelaz engine = confirmedEngine("japanese");
+      List<KataGoRules> applied = recordApplies(engine, null);
+
+      assertTrue(SessionRulesSynchronizer.synchronize(none, engine).satisfied());
+
+      assertTrue(applied.isEmpty());
+    } finally {
+      Lizzie.config = previousConfig;
+    }
+  }
+
+  private static Config defaultRulesConfig(String rules) throws IOException {
+    Config config = ConfigTestHelper.createForTests(Files.createTempDirectory("default-rules"));
+    config.autoLoadKataRules = true;
+    config.kataRules = rules;
+    return config;
+  }
+
+  /** Records each rules set; the engine then reads back {@code readBack}, or the rules it got. */
+  private static List<KataGoRules> recordApplies(Leelaz engine, String readBack) {
+    List<KataGoRules> applied = new CopyOnWriteArrayList<>();
+    engine.installMatchRulesTestHook(
+        new MatchRulesTestHook() {
+          @Override
+          public void query(Leelaz current) {
+            throw new AssertionError("a default rules set does not query first");
+          }
+
+          @Override
+          public void apply(Leelaz current, KataGoRules requested) {
+            applied.add(requested);
+            current.confirmEngineRulesForTest(
+                readBack == null ? requested : KataGoRules.parse(readBack).orElseThrow());
+          }
+        });
+    return applied;
   }
 
   private static Leelaz confirmedEngine(String rules) throws Exception {

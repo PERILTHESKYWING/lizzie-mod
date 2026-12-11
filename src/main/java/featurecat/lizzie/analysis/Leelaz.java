@@ -1232,8 +1232,6 @@ public class Leelaz {
     // board = new Board();
     bestMoves = List.of();
     currentTotalPlayouts = 0;
-    // bestMovesTemp = new ArrayList<>();
-    //	listeners = new CopyOnWriteArrayList<>();
 
     isPondering = false;
     startPonderTime = System.currentTimeMillis();
@@ -24327,49 +24325,23 @@ public class Leelaz {
   }
 
   void confirmKataRulesAfterStartup(boolean isolated) {
-    confirmKataRulesAfterStartup(
-        isolated, engineStartupSynchronizationTimeoutMillis(), TimeUnit.SECONDS.toMillis(30));
+    confirmKataRulesAfterStartup(isolated, TimeUnit.SECONDS.toMillis(30));
   }
 
-  void confirmKataRulesAfterStartup(
-      boolean isolated, long capabilityWaitMillis, long commandTimeoutMillis) {
+  /**
+   * Sets the startup rules, or asks KataGo for its own, from the startup action itself: only its
+   * commands get through while the engine is still starting (a helper thread that waited for the
+   * command list was turned away, so KataGo kept its config's rules). The command list may still be
+   * on its way; a KataGo engine is then taken to know the rules commands, and one that does not
+   * answers with an error, which fails the operation.
+   */
+  void confirmKataRulesAfterStartup(boolean isolated, long commandTimeoutMillis) {
+    boolean listKnown = endGetCommandList;
+    boolean canSet = !listKnown || commandLists.contains("kata-set-rules");
+    boolean canQuery = !listKnown || commandLists.contains("kata-get-rules");
+    KataGoRules requested = canSet ? DefaultRules.of(Lizzie.config).orElse(null) : null;
     EngineRulesOperation operation =
-        beginEngineRulesOperation(isolated, requestedStartupRules(), lastObservedRules(), false);
-    if (endGetCommandList) {
-      finishKataRulesAfterStartup(operation, commandTimeoutMillis);
-      return;
-    }
-    Thread waiter =
-        new Thread(
-            () -> {
-              boolean ready = waitForCommandList(capabilityWaitMillis);
-              synchronized (engineRulesLock) {
-                if (!isCurrentEngineRulesOperationLocked(operation)) {
-                  return;
-                }
-              }
-              if (!ready) {
-                failEngineRules(
-                    operation,
-                    EngineRulesResult.Status.CAPABILITY_FAILED,
-                    started && !isDownWithError
-                        ? EngineRulesResult.Reason.LIST_COMMANDS_TIMEOUT
-                        : EngineRulesResult.Reason.LIST_COMMANDS_FAILED);
-                return;
-              }
-              finishKataRulesAfterStartup(operation, commandTimeoutMillis);
-            },
-            "lizzie-engine-rules-startup");
-    waiter.setDaemon(true);
-    waiter.start();
-  }
-
-  private void finishKataRulesAfterStartup(
-      EngineRulesOperation operation, long commandTimeoutMillis) {
-    boolean canSet = commandLists.contains("kata-set-rules");
-    boolean canQuery = commandLists.contains("kata-get-rules");
-    boolean autoLoad = Lizzie.config != null && Lizzie.config.autoLoadKataRules;
-    KataGoRules requested = autoLoad && canSet ? requestedStartupRules() : null;
+        beginEngineRulesOperation(isolated, requested, lastObservedRules(), false);
     synchronized (engineRulesLock) {
       if (!isCurrentEngineRulesOperationLocked(operation)) {
         return;
@@ -24381,24 +24353,13 @@ public class Leelaz {
               .withCommandIds(current.setCommandId(), current.queryCommandId());
       publishEngineRulesResultLocked(operation, pending);
     }
-    if (autoLoad && canSet && requested != null) {
-      synchronized (engineRulesLock) {
-        if (isCurrentEngineRulesOperationLocked(operation)) {
-          operation.awaitingSet = true;
-        }
-      }
+    // beginEngineRulesOperation already marks the operation as awaiting a set when it has rules.
+    if (requested != null || canQuery) {
       scheduleEngineRulesTimeout(operation, commandTimeoutMillis);
-      sendEngineRulesCommand(operation, "kata-set-rules " + requested.toGtpArgument(), true);
-      return;
-    }
-    if (canQuery) {
-      synchronized (engineRulesLock) {
-        if (isCurrentEngineRulesOperationLocked(operation)) {
-          operation.awaitingSet = false;
-        }
-      }
-      scheduleEngineRulesTimeout(operation, commandTimeoutMillis);
-      sendEngineRulesCommand(operation, "kata-get-rules", false);
+      sendEngineRulesCommand(
+          operation,
+          requested != null ? "kata-set-rules " + requested.toGtpArgument() : "kata-get-rules",
+          requested != null);
       return;
     }
     unconfirmEngineRules(operation, EngineRulesResult.Reason.QUERY_UNSUPPORTED);
@@ -24411,15 +24372,6 @@ public class Leelaz {
   private KataGoRules lastObservedRules() {
     EngineRulesResult current = engineRulesResult;
     return current == null ? null : current.observed();
-  }
-
-  private KataGoRules requestedStartupRules() {
-    if (Lizzie.config == null
-        || Lizzie.config.kataRules == null
-        || Lizzie.config.kataRules.isEmpty()) {
-      return null;
-    }
-    return KataGoRules.parse(Lizzie.config.kataRules).orElse(null);
   }
 
   private ReaderStreamBinding captureEngineRulesStartupBinding() {
@@ -24550,8 +24502,9 @@ public class Leelaz {
           operation,
           setCommand ? EngineRulesResult.Status.SET_FAILED : EngineRulesResult.Status.QUERY_FAILED,
           EngineRulesResult.Reason.SEND_FAILED);
-      if (sendFailure instanceof Error) {
-        throw (Error) sendFailure;
+      // Like any other startup command, one that cannot be sent stops the startup action.
+      if (sendFailure instanceof Error || startupPostActionCommandContext.get() != null) {
+        throw sendFailure;
       }
       return false;
     }
@@ -24677,8 +24630,11 @@ public class Leelaz {
         if (!isCurrentEngineRulesOperationLocked(operation)) {
           return;
         }
-        EngineRulesResult current = engineRulesResult;
-        queryRequired = current.canQuery();
+        // A set sent before the command list arrived assumed kata-get-rules; KataGo answers in
+        // order, so the list is known now.
+        queryRequired =
+            engineRulesResult.canQuery()
+                && (!endGetCommandList || commandLists.contains("kata-get-rules"));
         operation.awaitingSet = false;
       }
       if (queryRequired) {

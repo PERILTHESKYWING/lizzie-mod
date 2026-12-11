@@ -15,6 +15,7 @@ import featurecat.lizzie.analysis.EngineRulesResult;
 import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.analysis.KataGoRules;
 import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.analysis.RulePreset;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryList;
 import java.awt.Color;
@@ -196,7 +197,7 @@ class SetKataRulesWindowTest {
           () -> {
             assertTrue(dialog.statusText().contains("Confirming engine rules"));
             assertTrue(
-                dialog.chkbxAutoLoadRules.getText().contains("startup default"),
+                dialog.chkbxAutoLoadRules.getText().contains("default rules"),
                 dialog.chkbxAutoLoadRules.getText());
           });
 
@@ -322,6 +323,10 @@ class SetKataRulesWindowTest {
           KataGoRules.parse(saved.getString("kata-rules"))
               .orElseThrow()
               .semanticallyEquals(KataGoRules.parse(JAPANESE).orElseThrow()));
+      // The default names its rule set and that rule set's komi for new games.
+      assertEquals("JAPANESE", saved.getString(RulePreset.CHOSEN_KEY));
+      assertEquals(6.5, saved.getDouble("new-game-komi"));
+      assertEquals(6.5f, fixture.engine.orikomi);
       int setId = commandIdFor(fixture.output.toString(), "kata-set-rules");
       dispatch(fixture.engine, "=" + setId);
       int readbackId = commandIdFor(fixture.output.toString(), "kata-get-rules");
@@ -335,6 +340,39 @@ class SetKataRulesWindowTest {
       assertTrue(readOnEdt(dialog::getRules));
       assertEquals(original.revision() + 1L, history.captureSessionRules().revision());
       assertFalse(readOnEdt(dialog::isVisible), "Successful confirmation must close the editor");
+      closeDialog(dialog);
+    }
+  }
+
+  @Test
+  void rulesSetForTheGameLeaveTheDefaultRulesAlone() throws Exception {
+    assumeFalse(GraphicsEnvironment.isHeadless());
+    try (Fixture fixture = Fixture.ordinary()) {
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = CHINESE;
+      Lizzie.config.uiConfig.put("auto-load-kata-rules", true).put("kata-rules", CHINESE);
+      SetKataRules dialog = readOnEdt(() -> new SetKataRules(fixture.engine));
+      SwingUtilities.invokeAndWait(() -> dialog.setVisible(true));
+      int queryId = commandIdFor(fixture.output.toString(), "kata-get-rules");
+      dispatch(fixture.engine, "=" + queryId + " " + CHINESE);
+      awaitConfirmedReadback(dialog);
+      runOnEdt(
+          () -> {
+            assertFalse(
+                dialog.chkbxAutoLoadRules.isSelected(),
+                "rules set here are for this game unless asked to be the default too");
+            dialog.editor.rdoTerritory.setSelected(true);
+            dialog.editor.rdoSeKiTax.setSelected(true);
+            dialog.editor.rdoNoHandicapKomi.setSelected(true);
+            dialog.editor.rdoSimpleKo.setSelected(true);
+            dialog.editor.rdoNoSuicide.setSelected(true);
+          });
+      clickApply(dialog);
+
+      assertTrue(fixture.output.toString().contains("kata-set-rules"));
+      assertTrue(Lizzie.config.autoLoadKataRules);
+      assertEquals(CHINESE, Lizzie.config.kataRules);
+      assertFalse(Files.exists(Path.of(Lizzie.config.getConfigFilePath())));
       closeDialog(dialog);
     }
   }
