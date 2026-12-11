@@ -85,6 +85,62 @@ class EngineLaunchPrewarmTest {
   }
 
   @Test
+  void bothStartsGoThroughTheLaunchHookButTheSettingsLaunchIsWhatIsRemembered() throws Exception {
+    List<Process> owned = new ArrayList<>();
+    EngineLaunchPrewarm first = withLaunchHook(owned);
+    List<List<String>> captured = new ArrayList<>();
+    first.startOrAdopt(SOURCE, launch("8"), true, b -> captured.add(List.copyOf(b.command())));
+    assertEquals("copy.bin", started.get(0).command.get(started.get(0).command.size() - 1));
+    assertEquals(List.of(started.get(0).command), captured, "diagnostics see the real launch");
+    assertEquals(List.of(started.get(0)), owned);
+    assertEquals(launch("8").command(), first.load().get(SOURCE).command());
+
+    assertTrue(first.prewarmNow(SOURCE));
+    FakeProcess early = started.get(1);
+    assertEquals(started.get(0).command, early.command, "pre-started with the hook too");
+    assertEquals(1, owned.size(), "not reported before the engine takes it over");
+    ProcessBuilder adopting = launch("8");
+    assertSame(early, first.startOrAdopt(SOURCE, adopting, true, b -> captured.add(b.command())));
+    assertEquals(early.command, adopting.command(), "the taken-over launch is what ran");
+    assertEquals(early.command, captured.get(1));
+    assertEquals(List.of(started.get(0), early), owned);
+    assertEquals(2, started.size());
+  }
+
+  @Test
+  void aMatchingPreStartedEngineThatEndedByItselfIsReportedBeforeTheNextStart() throws Exception {
+    List<Process> owned = new ArrayList<>();
+    EngineLaunchPrewarm prewarm = withLaunchHook(owned);
+    prewarm.startOrAdopt(SOURCE, launch("8"), true);
+    assertTrue(prewarm.prewarmNow(SOURCE));
+    FakeProcess early = started.get(1);
+    early.alive = false; // for example KataGo could not open its network
+    Process actual = prewarm.startOrAdopt(SOURCE, launch("8"), true);
+    assertNotSame(early, actual);
+    assertEquals(List.of(started.get(0), early, actual), owned, "the dead one first");
+  }
+
+  private EngineLaunchPrewarm withLaunchHook(List<Process> owned) {
+    return new EngineLaunchPrewarm(
+        dir.resolve(EngineLaunchPrewarm.FILE_NAME),
+        BASE_ENV,
+        builder -> {
+          FakeProcess p = new FakeProcess(builder.command());
+          started.add(p);
+          return p;
+        },
+        (delay, action) -> scheduled.add(action),
+        false,
+        builder -> {
+          List<String> command = new ArrayList<>(builder.command());
+          command.add("-model");
+          command.add("copy.bin");
+          builder.command(command);
+          return owned::add;
+        });
+  }
+
+  @Test
   void aChangedLaunchEndsThePreStartedEngineBeforeStartingTheNewOne() throws Exception {
     prewarm().startOrAdopt(SOURCE, launch("8"), true);
     EngineLaunchPrewarm nextStart = prewarm();

@@ -73,6 +73,18 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Start-up: `analysis/EngineLaunchPrewarm` replays the autoload engine's previous launch (stored
   in `<workdir>/engine-launch.json`) from `Lizzie.main`; `Leelaz` adopts it at `startOrAdopt` only
   when argv, folder and env delta are identical.
+- Unzipped networks: `analysis/UnpackedNetworkCache` (hooked into `EngineLaunchPrewarm` for both the
+  pre-start and the normal start, and into `AnalysisEngine` and `HumanSlAnalysisRunner`) swaps
+  `-model`/`-human-model` `.bin.gz` for a copy in `<workdir>/network-cache` whose length and CRC-32
+  match the gzip trailer (about 0.6 s faster per b18 start on Eigen). The prewarm store keeps the
+  settings argv, not the swapped one. Only CUDA, OpenCL and Eigen (read from `katago version`, run
+  outside the cache lock with output to a file): TensorRT checks its plan cache against the SHA-256
+  of the network file. Copy paths are ASCII (Windows ANSI argv) and relative only when the engine
+  folder is its own real path; through a link they are absolute (Linux/macOS resolve `..` from the
+  link target, Windows from the link path). Wrapper launchers (`CommandLaunchHelper.isIndirectLauncher`)
+  are skipped. `apply` returns a callback for the started process: a non-zero exit within 10 s
+  turns copies off for that program for the session. `startOrAdopt` hands the diagnostics capture
+  the launch as really started (the adopted pre-start's swapped argv included).
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
   `update/StartupClassCache` (run after it, same thread) dumps the runtime's base CDS archives
   (jlink runtime ships none, so `-XX:+AutoCreateSharedArchive` needs them; ZGC maps
