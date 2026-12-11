@@ -43,7 +43,7 @@ final class WinrateGraphFrame {
     Font previousFont = g.getFont();
     Color previousColor = g.getColor();
     g.setFont(font);
-    g.setColor(SCALE);
+    g.setColor(XianjingStyle.text(SCALE));
     FontMetrics metrics = g.getFontMetrics();
     int x = plotX + SCALE_INSET;
     g.drawString("100", x, plotY + metrics.getAscent());
@@ -76,7 +76,7 @@ final class WinrateGraphFrame {
       g.setColor(colors.get(i));
       g.drawLine(x, lineY, x + swatch, lineY);
       x += swatch + 4;
-      g.setColor(TEXT);
+      g.setColor(XianjingStyle.text(TEXT));
       g.drawString(labels.get(i), x, baseline);
       x += metrics.stringWidth(labels.get(i)) + 12;
     }
