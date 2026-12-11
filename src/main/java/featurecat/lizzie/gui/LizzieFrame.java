@@ -8550,7 +8550,7 @@ public class LizzieFrame extends JFrame {
                         + Lizzie.frame.byoTimes
                         + ")")
                     : "");
-        g.setColor(Color.WHITE);
+        g.setColor(XianjingStyle.text(Color.WHITE));
         drawString(
             g, posX, posY + height / 2, uiFont, Font.PLAIN, byoString, height, width, 0, true);
       }

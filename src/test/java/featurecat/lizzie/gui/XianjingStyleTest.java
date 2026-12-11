@@ -225,31 +225,58 @@ class XianjingStyleTest {
     assertFalse(config.useMorandiColors);
     assertTrue(config.uiConfig.getBoolean(XianjingStyle.CONFIG_KEY));
     assertFalse(config.uiConfig.getBoolean("is-apple-style"));
-    assertEquals(List.of("save", "restyle"), calls);
+    assertEquals(List.of("save", "restyle", "later"), calls);
 
     calls.clear();
     XianjingToggle.set(host, false);
     assertFalse(config.xianjingStyle);
     assertFalse(config.uiConfig.getBoolean(XianjingStyle.CONFIG_KEY));
-    assertEquals(List.of("save", "restyle"), calls);
+    assertEquals(List.of("save", "restyle", "later"), calls);
+  }
+
+  @Test
+  void switchingOffBringsBackTheLookItWasTurnedOnFrom() {
+    config.isAppleStyle = true;
+    config.useMorandiColors = true;
+    XianjingToggle.Host host = host(new ArrayList<>());
+    XianjingToggle.set(host, true);
+    XianjingToggle.set(host, false);
+    assertTrue(config.isAppleStyle, "Apple style is back");
+    assertTrue(config.useMorandiColors, "Morandi colours are back");
+    assertTrue(config.uiConfig.getBoolean("is-apple-style"));
+    assertTrue(config.uiConfig.getBoolean("use-morandi-colors"));
+    assertFalse(config.uiConfig.has(XianjingToggle.APPLE_BEFORE_KEY));
+
+    config.isAppleStyle = false;
+    config.useMorandiColors = false;
+    XianjingToggle.set(host, true);
+    XianjingToggle.set(host, false);
+    assertFalse(config.isAppleStyle, "the classic look stays classic");
+    assertFalse(config.useMorandiColors);
   }
 
   @Test
   void turningAppleStyleOnTurnsTheLookOff() {
-    config.xianjingStyle = true;
+    config.isAppleStyle = false;
+    config.useMorandiColors = false;
+    List<String> calls = new ArrayList<>();
+    XianjingToggle.set(host(calls), true);
     JCheckBoxMenuItem apple = new JCheckBoxMenuItem("apple");
     JCheckBoxMenuItem classic = new JCheckBoxMenuItem("classic", true);
     JMenu menu = new JMenu("appearance");
     ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
     javax.swing.AbstractButton item =
-        XianjingToggle.install(menu, bundle, apple, classic, host(new ArrayList<>()));
+        XianjingToggle.install(menu, bundle, apple, classic, host(calls));
     assertTrue(item.isSelected());
+    calls.clear();
     apple.setSelected(true);
     for (java.awt.event.ActionListener listener : apple.getActionListeners()) {
       listener.actionPerformed(new java.awt.event.ActionEvent(apple, 0, "click"));
     }
     assertFalse(config.xianjingStyle);
     assertFalse(item.isSelected());
+    assertEquals(List.of("reload", "later"), calls, "comments and tree get their colours back");
+    assertFalse(config.uiConfig.has(XianjingToggle.APPLE_BEFORE_KEY), "the new look wins");
   }
 
   private XianjingToggle.Host host(List<String> calls) {
@@ -272,6 +299,11 @@ class XianjingStyleTest {
       @Override
       public void restyle() {
         calls.add("restyle");
+      }
+
+      @Override
+      public void restyleLater() {
+        calls.add("later");
       }
     };
   }

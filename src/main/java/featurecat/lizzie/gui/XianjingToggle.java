@@ -5,12 +5,19 @@ import featurecat.lizzie.Lizzie;
 import java.util.ResourceBundle;
 import javax.swing.AbstractButton;
 import javax.swing.JMenu;
+import javax.swing.SwingUtilities;
 
 /**
  * View → Appearance → the 仙境 look. Turning it on moves to the light chrome it is built on (so the
- * Apple-style and Morandi switches go off); turning one of those on turns it off again.
+ * Apple-style and Morandi switches go off, and come back when it is turned off again); turning one
+ * of those on turns it off.
  */
 final class XianjingToggle {
+  /** uiConfig keys keeping the Apple-style and Morandi switches as they were before the look. */
+  static final String APPLE_BEFORE_KEY = "xianjing-apple-style-before";
+
+  static final String MORANDI_BEFORE_KEY = "xianjing-morandi-before";
+
   /** What the switch needs from the app; the live one is {@link #live}. */
   interface Host {
     Config config();
@@ -23,6 +30,13 @@ final class XianjingToggle {
 
     /** Reads the theme again, resets the look and feel and repaints the window. */
     void restyle();
+
+    /**
+     * Once the window has been restyled, gives the comment pane the theme's colours again (it only
+     * takes them when it is made, so it would keep the old look's text colour) and redraws the
+     * variation tree, whose moves are kept drawn in the old look's colours until it changes.
+     */
+    void restyleLater();
   }
 
   private XianjingToggle() {}
@@ -50,14 +64,31 @@ final class XianjingToggle {
         reloadTheme();
         Lizzie.resetLookAndFeel();
         AppleStyleSupport.refreshMainChrome();
-        LizzieFrame frame = Lizzie.frame;
+        LizzieFrame frame = frame();
         if (frame != null) frame.refreshPanelColors();
         if (LizzieFrame.toolbar != null) {
           LizzieFrame.toolbar.refreshComponentStyles();
           LizzieFrame.toolbar.repaint();
         }
       }
+
+      @Override
+      public void restyleLater() {
+        // Later, so it comes after the Apple-style or classic switch has restyled the window.
+        SwingUtilities.invokeLater(
+            () -> {
+              LizzieFrame frame = frame();
+              if (frame == null) return;
+              frame.resetCommentComponent();
+              frame.redrawTree = true;
+              frame.refresh();
+            });
+      }
     };
+  }
+
+  private static LizzieFrame frame() {
+    return Lizzie.frame;
   }
 
   /** Adds the switch under {@code apple} and {@code classic}, which it keeps consistent. */
@@ -76,18 +107,14 @@ final class XianjingToggle {
     apple.addActionListener(
         e -> {
           if (apple.isSelected() && host.config().xianjingStyle) {
-            host.config().xianjingStyle = false;
-            host.config().uiConfig.put(XianjingStyle.CONFIG_KEY, false);
-            host.reloadTheme();
+            turnOffForAnotherLook(host);
             item.setSelected(false);
           }
         });
     classic.addActionListener(
         e -> {
           if (!classic.isSelected() && host.config().xianjingStyle) {
-            host.config().xianjingStyle = false;
-            host.config().uiConfig.put(XianjingStyle.CONFIG_KEY, false);
-            host.reloadTheme();
+            turnOffForAnotherLook(host);
             item.setSelected(false);
           }
         });
@@ -95,9 +122,27 @@ final class XianjingToggle {
     return item;
   }
 
-  /** Switches the look and everything it depends on, then saves and restyles. */
+  /** The Apple-style or Morandi switch was turned on: that switch restyles the window itself. */
+  private static void turnOffForAnotherLook(Host host) {
+    Config config = host.config();
+    config.xianjingStyle = false;
+    config.uiConfig.put(XianjingStyle.CONFIG_KEY, false);
+    config.uiConfig.remove(APPLE_BEFORE_KEY);
+    config.uiConfig.remove(MORANDI_BEFORE_KEY);
+    host.reloadTheme();
+    host.restyleLater();
+  }
+
+  /**
+   * Switches the look and everything it depends on, then saves and restyles. Turning it off brings
+   * back the Apple-style and Morandi switches as they were when it was turned on.
+   */
   static void set(Host host, boolean on) {
     Config config = host.config();
+    if (on && !config.xianjingStyle) {
+      config.uiConfig.put(APPLE_BEFORE_KEY, config.isAppleStyle);
+      config.uiConfig.put(MORANDI_BEFORE_KEY, config.useMorandiColors);
+    }
     config.xianjingStyle = on;
     config.uiConfig.put(XianjingStyle.CONFIG_KEY, on);
     if (on) {
@@ -105,8 +150,20 @@ final class XianjingToggle {
       config.uiConfig.put("is-apple-style", false);
       config.useMorandiColors = false;
       config.uiConfig.put("use-morandi-colors", false);
+    } else {
+      if (config.uiConfig.has(APPLE_BEFORE_KEY)) {
+        config.isAppleStyle = config.uiConfig.optBoolean(APPLE_BEFORE_KEY, false);
+        config.uiConfig.put("is-apple-style", config.isAppleStyle);
+      }
+      if (config.uiConfig.has(MORANDI_BEFORE_KEY)) {
+        config.useMorandiColors = config.uiConfig.optBoolean(MORANDI_BEFORE_KEY, false);
+        config.uiConfig.put("use-morandi-colors", config.useMorandiColors);
+      }
+      config.uiConfig.remove(APPLE_BEFORE_KEY);
+      config.uiConfig.remove(MORANDI_BEFORE_KEY);
     }
     host.save();
     host.restyle();
+    host.restyleLater();
   }
 }
