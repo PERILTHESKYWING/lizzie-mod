@@ -70,7 +70,7 @@ class ReanalyzeGameButtonTest {
   @Test
   void analysingAgainAnywayRedoesEveryAnalysedMove() {
     List<BoardHistoryNode> game = game(4);
-    for (BoardHistoryNode node : game.subList(1, game.size())) analyse(node, 500);
+    for (BoardHistoryNode node : game) analyse(node, 500);
 
     ReanalyzeGameButton.run(game.get(0), started::incrementAndGet, ask(true));
 
@@ -79,6 +79,7 @@ class ReanalyzeGameButtonTest {
       assertTrue(node.getData().isChanged, "every move is sent again");
     }
     assertEquals(4, ReanalysisPlan.movesToRedo(game.get(0)));
+    assertFalse(game.get(0).getData().isChanged, "the root is never sent: it would stay stale");
   }
 
   @Test

@@ -40,7 +40,7 @@ final class ReanalyzeGameButton {
         question ->
             JOptionPane.showConfirmDialog(
                     frame,
-                    question,
+                    wrapped(question),
                     Lizzie.resourceBundle.getString("Menu.reanalyzeBtn"),
                     JOptionPane.YES_NO_OPTION)
                 == JOptionPane.YES_OPTION);
@@ -56,12 +56,14 @@ final class ReanalyzeGameButton {
         && WholeGameAnalysisPlan.countMainlineMoves(root) > 0
         && ReanalysisPlan.movesToRedo(root) == 0) {
       if (!analyseAnyway.test(Lizzie.resourceBundle.getString("Menu.reanalyzeNothing"))) return;
-      for (BoardHistoryNode node = root; node != null; node = node.next().orElse(null)) {
-        if (node.getData() != null && node.getData().getPlayouts() > 0) {
-          node.getData().isChanged = true;
-        }
-      }
+      ReanalysisPlan.markAllToRedo(root);
     }
     reanalyse.run();
+  }
+
+  /** The question as a block a few hundred pixels wide instead of one line across the screen. */
+  static String wrapped(String text) {
+    String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    return "<html><div style='width:360px'>" + escaped + "</div></html>";
   }
 }
