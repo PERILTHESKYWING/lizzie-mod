@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
  */
 class BoardRendererKoreanNameTest {
   private static boolean matches(String name) {
-    return BoardRenderer.KOREAN_NAME_PATTERN.matcher(name).matches();
+    return BoardNamePlate.KOREAN_NAME_PATTERN.matcher(name).matches();
   }
 
   @Test

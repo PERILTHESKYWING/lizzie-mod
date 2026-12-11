@@ -137,5 +137,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Edit undo: `rules/EditUndoHistory` (stacks of whole-game SGF + position path, 100 steps / 48M chars),
   used by `Board.saveListForEdit/cleanedit/reedit`; `gui/EditUndoAction` for the menus, the toolbar
   Undo button and Ctrl+Z / Ctrl+Y. Delete branch refuses the main line (`Board.deleteBranch`).
+- Fonts by name: Java draws boxes for characters a named face (Segoe UI, Inter...) lacks; only
+  logical fonts (Dialog...) fall back. `util/FallbackFonts.of` gives the named face with the
+  system's fallback (what `AppleStyleSupport.workspaceFont` and the board names use). Build a
+  font from a name with it, not `new Font(...)`, where users' text (names, comments) is shown.
 - Toolbar buttons added to the defaults later go in `TopHeaderPanel.LATER_DEFAULT_KEYS`: a toolbar
   choice saved before them shows each once (`offered` in `top-toolbar.json`).

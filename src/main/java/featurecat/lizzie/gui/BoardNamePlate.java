@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.util.FallbackFonts;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -9,6 +10,7 @@ import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.font.TextLayout;
 import java.awt.geom.AffineTransform;
+import java.util.regex.Pattern;
 
 /**
  * The players' names under the board, drawn the way LizzieYzy always drew them: two overlapping
@@ -21,7 +23,22 @@ import java.awt.geom.AffineTransform;
 final class BoardNamePlate {
   private static final String ELLIPSIS = "…";
 
+  // Compiled once: font() runs for both players on every repaint.
+  static final Pattern KOREAN_NAME_PATTERN =
+      Pattern.compile(
+          "^[\\u1100-\\u11ff\\uac00-\\ud7af\\u3130-\\u318F\\u3200-\\u32FF\\uA960-\\uA97F\\uD7B0-\\uD7FF\\uFF00-\\uFFEF\\w\\s]+$");
+
   private BoardNamePlate() {}
+
+  /**
+   * The font for one player's name: Malgun Gothic for Korean (and, as always, plain ASCII) names,
+   * otherwise the UI font. Either way it falls back to the system's fonts for characters the face
+   * lacks, so a Chinese name never turns into boxes when the UI font is a Latin-only face.
+   */
+  static Font font(String name, String uiFontName, int size) {
+    boolean korean = KOREAN_NAME_PATTERN.matcher(name).matches();
+    return FallbackFonts.of(korean ? "Malgun Gothic" : uiFontName, Font.PLAIN, size);
+  }
 
   /** The two stones between the names; the side to move is drawn on top. */
   static void paintStones(
