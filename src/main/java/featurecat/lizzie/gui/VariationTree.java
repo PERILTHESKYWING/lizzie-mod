@@ -53,7 +53,7 @@ public class VariationTree {
       boolean calc) {
     Optional<BoardHistoryNode> node = Optional.empty();
     if (!calc) {
-      if (startNode.isCurTrunk()) g.setColor(Color.WHITE);
+      if (startNode.isCurTrunk()) g.setColor(XianjingStyle.text(Color.WHITE));
       // else g.setColor(Lizzie.config.varPanelColor);
       else g.setColor(new Color(103, 103, 103));
     }
@@ -144,9 +144,9 @@ public class VariationTree {
               RING_DIAM);
         }
         Color blunderColor = Lizzie.frame.getBlunderNodeColor(cur);
-        g.setColor(blunderColor);
+        g.setColor(XianjingStyle.node(blunderColor));
         g.fillOval(curposx + diff, posy + diff, diam, diam);
-        if (curcolor != Color.WHITE) {
+        if (!startNode.isCurTrunk()) {
           g.setColor(new Color(0, 0, 0, 39));
           if (showComm)
             g.fillOval(
@@ -158,7 +158,7 @@ public class VariationTree {
         }
         if (Lizzie.config.showVarMove) {
           g.setFont(new Font(Lizzie.config.uiFontName, Font.PLAIN, isLargeScaled ? 12 : 9));
-          g.setColor(Color.WHITE);
+          g.setColor(XianjingStyle.text(Color.WHITE));
           int moveNum = cur.getData().moveMNNumber;
           if (moveNum < 0) {
             BoardHistoryNode nodeP = cur;
@@ -217,7 +217,7 @@ public class VariationTree {
     while (cur.next(true).isPresent()) {
       posy += YSPACING;
       cur = cur.next(true).get();
-      if (cur.isCurTrunk()) curcolor = Color.WHITE;
+      if (cur.isCurTrunk()) curcolor = XianjingStyle.text(Color.WHITE);
       else curcolor = new Color(103, 103, 103);
       if (cur.isEndDummay()) {
         continue;
@@ -245,9 +245,9 @@ public class VariationTree {
               RING_DIAM);
         }
         Color blunderColor = Lizzie.frame.getBlunderNodeColor(cur);
-        g.setColor(blunderColor);
+        g.setColor(XianjingStyle.node(blunderColor));
         g.fillOval(curposx + diff, posy + diff, diam, diam);
-        if (curcolor != Color.WHITE) {
+        if (!cur.isCurTrunk()) {
           g.setColor(new Color(0, 0, 0, 39));
           if (showComm)
             g.fillOval(
@@ -284,7 +284,7 @@ public class VariationTree {
             posy - YSPACING + dotoffset + (diff > 0 ? dotoffset + 1 : dotoffsety) + 1);
         if (Lizzie.config.showVarMove) {
           g.setFont(new Font(Lizzie.config.uiFontName, Font.PLAIN, isLargeScaled ? 12 : 9));
-          g.setColor(Color.WHITE);
+          g.setColor(XianjingStyle.text(Color.WHITE));
           int moveNum = lane == 0 ? cur.getData().moveNumber : cur.getData().moveMNNumber;
           if (moveNum < 0) {
             BoardHistoryNode nodeP = cur;
