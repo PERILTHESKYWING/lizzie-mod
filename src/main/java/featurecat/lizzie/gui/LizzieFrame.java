@@ -1594,14 +1594,17 @@ public class LizzieFrame extends JFrame {
           protected void paintComponent(Graphics graphics) {
             Graphics2D g2 = (Graphics2D) graphics.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Color background =
-                isEnabled() ? new Color(91, 65, 25, 238) : new Color(34, 48, 64, 232);
-            if (getModel().isRollover() && isEnabled()) {
-              background = new Color(112, 78, 27, 242);
+            Color background = XianjingStyle.notice(isEnabled(), getModel().isRollover());
+            if (background == null) {
+              background = isEnabled() ? new Color(91, 65, 25, 238) : new Color(34, 48, 64, 232);
+              if (getModel().isRollover() && isEnabled()) background = new Color(112, 78, 27, 242);
             }
             g2.setColor(background);
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
-            g2.setColor(isEnabled() ? new Color(224, 177, 83) : new Color(116, 145, 174));
+            g2.setColor(
+                XianjingStyle.isOn()
+                    ? XianjingStyle.AZURE
+                    : isEnabled() ? new Color(224, 177, 83) : new Color(116, 145, 174));
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
             if (isFocusOwner()) {
               g2.setColor(new Color(255, 216, 132));
@@ -2022,7 +2025,6 @@ public class LizzieFrame extends JFrame {
     table.setRowHeight(Config.menuHeight - 4);
     table.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
 
-    //    table.getTableHeader().setBackground(new Color(51, 102, 255));
     ////    ((DefaultTableCellRenderer) table.getTableHeader().getDefaultRenderer())
     ////        .setHorizontalAlignment(JLabel.CENTER);
 
@@ -2603,8 +2605,6 @@ public class LizzieFrame extends JFrame {
       } catch (Exception ex) {
       }
     }
-    //  onlineDialog = new OnlineDialog();
-
   }
 
   void refreshSuggestionTableStyle() {
@@ -2613,21 +2613,21 @@ public class LizzieFrame extends JFrame {
       return;
     }
     if (listTable == null || listScrollpane == null) return;
-    Color surface = CandidateTableStyle.SURFACE;
+    Color surface = CandidateTableStyle.surface();
     listTable.setBackground(surface);
-    listTable.setForeground(CandidateTableStyle.TEXT);
-    listTable.setGridColor(CandidateTableStyle.BORDER);
+    listTable.setForeground(CandidateTableStyle.text());
+    listTable.setGridColor(CandidateTableStyle.border());
     listTable.setFont(AppleStyleSupport.workspaceFont(Font.PLAIN, Config.frameFontSize));
     listScrollpane.getViewport().setBackground(surface);
     listScrollpane.setBackground(surface);
-    listScrollpane.setBorder(BorderFactory.createLineBorder(CandidateTableStyle.BORDER));
+    listScrollpane.setBorder(BorderFactory.createLineBorder(CandidateTableStyle.border()));
     for (int i = 0; i < listTable.getColumnCount(); i++) {
       TableCellRenderer renderer = listTable.getColumnModel().getColumn(i).getHeaderRenderer();
       if (renderer instanceof DefaultTableCellRenderer) {
         DefaultTableCellRenderer header = (DefaultTableCellRenderer) renderer;
-        header.setBackground(CandidateTableStyle.HEADER);
-        header.setForeground(CandidateTableStyle.HEADER_TEXT);
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, CandidateTableStyle.BORDER));
+        header.setBackground(CandidateTableStyle.header());
+        header.setForeground(CandidateTableStyle.headerText());
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, CandidateTableStyle.border()));
       }
     }
     ((SuggestionTableScrollPane) listScrollpane)
@@ -3366,7 +3366,6 @@ public class LizzieFrame extends JFrame {
           Lizzie.frame.getHeight());
       reSetLoc();
     }
-    // Lizzie.frame.redrawBackgroundAnyway=true;
     Lizzie.frame.refresh();
   }
 
@@ -3375,7 +3374,6 @@ public class LizzieFrame extends JFrame {
     boardRenderer = new BoardRenderer(false);
     boolean windowIsMaximized = Lizzie.frame.getExtendedState() == JFrame.MAXIMIZED_BOTH;
     Lizzie.config.toggleExtraMode(0);
-    //   mode = 0;
     Lizzie.config.showStatus = Lizzie.config.uiConfig.getBoolean("show-status");
     if (!Lizzie.config.showSubBoard) Lizzie.config.toggleShowSubBoard();
     if (!Lizzie.config.showListPane) Lizzie.config.toggleShowListPane();
@@ -7996,7 +7994,8 @@ public class LizzieFrame extends JFrame {
     cachedBackgroundHeight = cachedBackground.getHeight();
     Graphics2D g = cachedBackground.createGraphics();
 
-    BufferedImage wallpaper = boardRenderer.getWallpaper();
+    BufferedImage wallpaper =
+        XianjingStyle.wallpaper(boardRenderer.getWallpaper(), mainPanel, width, height);
     int drawWidth = max(wallpaper.getWidth(), mainPanel.getWidth());
     int drawHeight = max(wallpaper.getHeight(), mainPanel.getHeight());
     // Support seamless texture
@@ -8148,11 +8147,11 @@ public class LizzieFrame extends JFrame {
         mainPanel.getHeight() - Math.max(0, mainPanel.getInsets().bottom) - height - 4;
     int drawY = Math.max(0, Math.min(y, Math.max(0, bottomLimit)));
 
-    g.setColor(new Color(0, 0, 0, 130));
+    g.setColor(XianjingStyle.labelVeil(new Color(0, 0, 0, 130)));
     g.fillRect(drawX, drawY, width, height);
     g.drawRect(drawX, drawY, width, height);
 
-    g.setColor(Color.white);
+    g.setColor(XianjingStyle.text(Color.white));
     g.setFont(font);
     int baseline = drawY + (height - fm.getHeight()) / 2 + fm.getAscent();
     g.drawString(text, drawX + (width - stringWidth) / 2, baseline);
@@ -8271,11 +8270,11 @@ public class LizzieFrame extends JFrame {
         mainPanel.getHeight() - Math.max(0, mainPanel.getInsets().bottom) - height - 4;
     int y = Math.max(0, Math.min(requestedY, Math.max(0, bottomLimit)));
 
-    graphics.setColor(new Color(0, 0, 0, 130));
+    graphics.setColor(XianjingStyle.labelVeil(new Color(0, 0, 0, 130)));
     graphics.fillRect(x, y, width, height);
     graphics.drawRect(x, y, width, height);
 
-    graphics.setColor(Color.white);
+    graphics.setColor(XianjingStyle.text(Color.white));
     graphics.setFont(font);
     int baseline = y + (height - metrics.getHeight()) / 2 + metrics.getAscent();
     graphics.drawString(text, x + (width - stringWidth) / 2, baseline);
@@ -8308,11 +8307,11 @@ public class LizzieFrame extends JFrame {
     int x = Math.max(0, Math.min(requestedX, mainPanel.getWidth() - width));
     int y = Math.max(0, bounds[0]);
 
-    graphics.setColor(new Color(0, 0, 0, 130));
+    graphics.setColor(XianjingStyle.labelVeil(new Color(0, 0, 0, 130)));
     graphics.fillRect(x, y, width, lineHeight);
     graphics.drawRect(x, y, width, lineHeight);
     graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    graphics.setColor(Color.WHITE);
+    graphics.setColor(XianjingStyle.text(Color.WHITE));
     graphics.setFont(font);
     int baseline = y + (lineHeight - metrics.getHeight()) / 2 + metrics.getAscent();
     graphics.drawString(text, x + (width - stringWidth) / 2, baseline);
@@ -8525,7 +8524,7 @@ public class LizzieFrame extends JFrame {
     if (width < 10 || height < 5) return;
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     if (isInPlayMode()) {
-      g.setColor(new Color(0, 0, 0, 130));
+      g.setColor(XianjingStyle.veil(new Color(0, 0, 0, 130)));
       g.fillRect(posX, posY, width, height);
       int strokeRadius = 1;
       g.setStroke(new BasicStroke(strokeRadius == 1 ? strokeRadius : 2 * strokeRadius));
@@ -8611,7 +8610,7 @@ public class LizzieFrame extends JFrame {
     whiteWR = 100 - blackWR;
 
     // Background rectangle
-    g.setColor(new Color(0, 0, 0, 130));
+    g.setColor(XianjingStyle.veil(new Color(0, 0, 0, 130)));
     g.fillRect(posX, posY, width, height);
 
     // border. does not include bottom edge
@@ -8627,7 +8626,7 @@ public class LizzieFrame extends JFrame {
 
     // Title
     strokeRadius = 2;
-    g.setColor(Color.WHITE);
+    g.setColor(XianjingStyle.text(Color.WHITE));
     // Last move
     // validLastWinrate && validWinrate
     //   if (true) {
@@ -8692,11 +8691,11 @@ public class LizzieFrame extends JFrame {
       int barHeight = height / 3;
 
       // Draw winrate bars: warm white, Black at least 2 px, outlined so Black shows on the panel
-      g.setColor(new Color(0xEF, 0xEB, 0xE3));
+      g.setColor(XianjingStyle.isOn() ? XianjingStyle.BAR_WHITE : new Color(0xEF, 0xEB, 0xE3));
       g.fillRect(barPosxW, barPosY, barWidthW, barHeight);
-      g.setColor(Color.BLACK);
+      g.setColor(XianjingStyle.isOn() ? XianjingStyle.BAR_BLACK : Color.BLACK);
       g.fillRect(barPosxB, barPosY, blackWR > 0 ? Math.max(2, barWidthB) : 0, barHeight);
-      g.setColor(new Color(0xC9, 0xC3, 0xB8));
+      g.setColor(XianjingStyle.hairline(new Color(0xC9, 0xC3, 0xB8)));
       g.drawRect(barPosxB, barPosY, maxBarwidth - 1, barHeight - 1);
       // Draw change of winrate bars
       if (validWinrate && validLastWinrate) {
@@ -8751,7 +8750,7 @@ public class LizzieFrame extends JFrame {
       g.setFont(FittedFont.withKerning(g.getFont()));
 
       int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
-      g.setColor(Color.WHITE);
+      g.setColor(XianjingStyle.text(Color.WHITE));
       String winStringB =
           Lizzie.resourceBundle.getString("Menu.Black")
               + String.format(Locale.ENGLISH, " %.1f%%", blackWR);
@@ -8835,18 +8834,12 @@ public class LizzieFrame extends JFrame {
   }
 
   static Rectangle matchRulesCaptionHitBox(
-      int posX,
-      int posY,
-      int width,
-      int height,
-      boolean isSmallCap,
-      int stringWidth,
-      int ascent,
-      int descent) {
-    int strokeRadius = 1;
-    int textX = posX - strokeRadius + width / 2 - stringWidth / 2;
-    int baseline = isSmallCap ? posY + height * 5 / 16 : posY + height * 3 / 10;
-    return new Rectangle(textX, baseline - ascent, stringWidth, ascent + descent);
+      int textX, int baseline, int stringWidth, FontMetrics metrics) {
+    return new Rectangle(
+        textX,
+        baseline - metrics.getAscent(),
+        stringWidth,
+        metrics.getAscent() + metrics.getDescent());
   }
 
   public boolean tryInspectMatchRulesAt(int x, int y) {
@@ -8905,7 +8898,7 @@ public class LizzieFrame extends JFrame {
   private void drawCaptured(
       Graphics2D g, int posX, int posY, int width, int height, boolean isSmallCap) {
     if (width < 5 || height < 5) return;
-    g.setColor(new Color(0, 0, 0, 130));
+    g.setColor(XianjingStyle.veil(new Color(0, 0, 0, 130)));
     g.fillRect(posX, posY, width, height);
     int strokeRadius = 1;
     g.setStroke(new BasicStroke(strokeRadius));
@@ -8920,18 +8913,27 @@ public class LizzieFrame extends JFrame {
     g.setColor(Color.black);
     g.fillOval(posX + width / 4 - bdiam / 2, posY + (diam - bdiam) / 2, bdiam, bdiam);
     g.setColor(Color.WHITE);
-    g.fillOval(posX + width * 3 / 4 - wdiam / 2, posY + (diam - wdiam) / 2, wdiam, wdiam);
+    XianjingStyle.whiteDisc(g, posX + width * 3 / 4 - wdiam / 2, posY + (diam - wdiam) / 2, wdiam);
     // The engine status dot stays where it was, followed by the side to move when there is room.
+    // In the full panel the two sit under the move number instead, centred with it on the stones.
+    Font turnFont = uiFont.deriveFont(Font.PLAIN, Math.max(11f, height * 0.13f));
+    InfoPanelText.MiddleLines middle =
+        InfoPanelText.MiddleLines.centredOn(
+            posY,
+            diam,
+            g.getFontMetrics(uiFont.deriveFont(Font.PLAIN, (int) Math.max(11f, height * 0.18f))),
+            g.getFontMetrics(turnFont));
     InfoPanelText.drawStatusAndTurn(
         g,
-        uiFont.deriveFont(Font.PLAIN, Math.max(11f, height * 0.13f)),
+        turnFont,
         posX - strokeRadius + width / 2,
-        posY + height * 7 / 26 + diam / 2,
+        isSmallCap ? posY + height * 7 / 26 + diam / 2 : middle.turnCenterY(),
         Math.min(10, height / 4),
         Lizzie.leelaz != null && Lizzie.leelaz.isPondering(),
-        isSmallCap ? null : InfoPanelText.turn(Lizzie.resourceBundle, blackToPlay));
+        isSmallCap ? null : middle.fitting(InfoPanelText.turn(Lizzie.resourceBundle, blackToPlay)),
+        width / 2 - Math.max(bdiam, wdiam) - 4);
 
-    g.setColor(Color.WHITE);
+    g.setColor(XianjingStyle.text(Color.WHITE));
     int analyzedBlack = 0;
     int analyzedWhite = 0;
     double blackValue = 0;
@@ -8979,7 +8981,7 @@ public class LizzieFrame extends JFrame {
             InfoPanelText.captures(
                 Lizzie.resourceBundle, black ? data.blackCaptures : data.whiteCaptures),
             height / 6,
-            width * 3 / 10,
+            width * 6 / 25,
             0);
       if (analyzed > 0)
         drawStringMid(
@@ -9015,7 +9017,7 @@ public class LizzieFrame extends JFrame {
         width * 2 / 10,
         0);
     g.setFont(panelFont);
-    g.setColor(Color.WHITE);
+    g.setColor(XianjingStyle.text(Color.WHITE));
 
     // Move or rules
     String moveOrRules = "";
@@ -9043,31 +9045,18 @@ public class LizzieFrame extends JFrame {
       g.setFont(InfoPanelText.captionFont(g, panelFont, moveOrRules, width, bdiam + wdiam));
       int mw = g.getFontMetrics().stringWidth(moveOrRules);
       int textX = posX - strokeRadius + width / 2 - mw / 2;
-      int textY = isSmallCap ? posY + height * 5 / 16 : posY + height * 3 / 10;
+      int textY = isSmallCap ? posY + height * 5 / 16 : middle.captionBaseline();
       g.drawString(moveOrRules, textX, textY);
-      matchRulesCaptionBounds =
-          matchRulesCaptionHitBox(
-              posX,
-              posY,
-              width,
-              height,
-              isSmallCap,
-              mw,
-              g.getFontMetrics().getAscent(),
-              g.getFontMetrics().getDescent());
+      matchRulesCaptionBounds = matchRulesCaptionHitBox(textX, textY, mw, g.getFontMetrics());
     } else {
       matchRulesCaptionBounds = null;
     }
     if (!shouldDrawMoveNumberDown()) {
       moveOrRules =
           String.valueOf(Lizzie.board.getHistory().getCurrentHistoryNode().getData().moveNumber);
-      if (isSmallCap) {
-        int mw = g.getFontMetrics().stringWidth(moveOrRules);
-        g.drawString(moveOrRules, posX - strokeRadius + width / 2 - mw / 2, posY + height * 5 / 16);
-      } else {
-        int mw = g.getFontMetrics().stringWidth(moveOrRules);
-        g.drawString(moveOrRules, posX - strokeRadius + width / 2 - mw / 2, posY + height * 3 / 10);
-      }
+      int mw = g.getFontMetrics().stringWidth(moveOrRules);
+      int textY = isSmallCap ? posY + height * 5 / 16 : middle.captionBaseline();
+      g.drawString(moveOrRules, posX - strokeRadius + width / 2 - mw / 2, textY);
     }
   }
 
@@ -13301,7 +13290,7 @@ public class LizzieFrame extends JFrame {
   }
 
   private void createVarTreeImage(int vx, int vy, int vw, int vh, Graphics2D g) {
-    g.setColor(new Color(0, 0, 0, 130));
+    g.setColor(XianjingStyle.veil(new Color(0, 0, 0, 130)));
     g.fillRect(vx, vy, vw, vh);
     if (!Lizzie.config.showVariationGraph) return;
     if (shouldShowSimpleVariation()) {
@@ -14540,11 +14529,11 @@ public class LizzieFrame extends JFrame {
     @Override
     public void paintComponent(Graphics g) {
       // Dark like the sidebar; the played move keeps its colour by how far it falls short.
-      Color text = isChanged ? CandidateTableStyle.CHANGED_TEXT : CandidateTableStyle.TEXT;
+      Color text = isChanged ? CandidateTableStyle.changedText() : CandidateTableStyle.text();
       Color background = CandidateTableStyle.rowBackground(row);
       if (isSelect) {
-        if (!isChanged) text = CandidateTableStyle.SELECTED_TEXT;
-        background = CandidateTableStyle.SELECTED;
+        if (!isChanged) text = CandidateTableStyle.selectedText();
+        background = CandidateTableStyle.selected();
       }
       if (isNextMove)
         background =

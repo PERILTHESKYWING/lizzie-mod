@@ -473,14 +473,13 @@ public class AnalysisEngine {
       ProcessBuilder processBuilder = new ProcessBuilder(launchCommands);
       CommandLaunchHelper.configureProcessBuilder(processBuilder, launchSpec);
       KataGoRuntimeHelper.configureBundledProcessBuilder(processBuilder, engineExecutable);
-      // KataGo can write diagnostic fragments while another thread emits a JSON result.
-      // Merging these pipes can prefix/corrupt a response and leave the curve waiting forever.
+      var networkStarted = UnpackedNetworkCache.shared().apply(processBuilder);
+      // Merged pipes let KataGo diagnostics corrupt a JSON result and stall the curve forever.
       processBuilder.redirectErrorStream(false);
-      if (startupDiagnosticAttempt != null) {
-        startupDiagnosticAttempt.capture(processBuilder);
-      }
+      if (startupDiagnosticAttempt != null) startupDiagnosticAttempt.capture(processBuilder);
       try {
         process = processBuilder.start();
+        networkStarted.accept(process);
         if (startupDiagnosticAttempt != null) {
           startupDiagnosticAttempt.attachProcess(process);
         }

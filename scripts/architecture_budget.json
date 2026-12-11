@@ -3,7 +3,7 @@
   "max_unlisted_file_lines": 2000,
   "max_lines": {
     "src/main/java/featurecat/lizzie/analysis/Leelaz.java": 25466,
-    "src/main/java/featurecat/lizzie/gui/LizzieFrame.java": 18379,
+    "src/main/java/featurecat/lizzie/gui/LizzieFrame.java": 18376,
     "src/main/java/featurecat/lizzie/analysis/EngineManager.java": 15750,
     "src/main/java/featurecat/lizzie/gui/Menu.java": 10876,
     "src/main/java/featurecat/lizzie/gui/MoveListFrame.java": 8313,
@@ -13,12 +13,12 @@
     "src/main/java/featurecat/lizzie/analysis/ReadBoard.java": 6957,
     "src/main/java/featurecat/lizzie/gui/ConfigDialog2.java": 6877,
     "src/main/java/featurecat/lizzie/gui/BottomToolbar.java": 5220,
-    "src/main/java/featurecat/lizzie/rules/SGFParser.java": 5015,
-    "src/main/java/featurecat/lizzie/gui/BoardRenderer.java": 4625,
+    "src/main/java/featurecat/lizzie/rules/SGFParser.java": 5018,
+    "src/main/java/featurecat/lizzie/gui/BoardRenderer.java": 4619,
     "src/main/java/featurecat/lizzie/gui/OnlineDialog.java": 4552,
     "src/main/java/featurecat/lizzie/util/KataGoAutoSetupHelper.java": 3995,
     "src/main/java/featurecat/lizzie/Config.java": 4030,
-    "src/main/java/featurecat/lizzie/analysis/AnalysisEngine.java": 3258,
+    "src/main/java/featurecat/lizzie/analysis/AnalysisEngine.java": 3257,
     "src/main/java/featurecat/lizzie/gui/WinrateGraph.java": 3189,
     "src/main/java/featurecat/lizzie/gui/FloatBoardRenderer.java": 2998,
     "src/main/java/featurecat/lizzie/gui/RemoteComputeDialog.java": 3021,
@@ -30,7 +30,7 @@
   "max_static_references": {
     "Lizzie.config": 6701,
     "Lizzie.frame": 3181,
-    "Lizzie.board": 1888,
+    "Lizzie.board": 1899,
     "Lizzie.leelaz": 1043,
     "Lizzie.leelaz2": 115,
     "Lizzie.engineManager": 148

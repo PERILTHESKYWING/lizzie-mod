@@ -22,9 +22,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 
 ## Budgets and rules in practice
 
-- `scripts/check_architecture_budget.py` counts lines and `Lizzie.config/frame/board` references in
-  **code only** (comments do not count). Offset new lines in hot spots by deleting commented-out dead
-  code; offset references by passing dependencies in or folding repeated lookups into a local.
+- `scripts/check_architecture_budget.py` counts **every line** of a budgeted file (comments and blank
+  lines too), but `Lizzie.config/frame/board` references in **code only**. Offset new lines in hot
+  spots by deleting commented-out dead code or `// TODO Auto-generated method stub` lines; offset
+  references by passing dependencies in or folding repeated lookups into a local.
 - Run `--tighten` after shrinking a file and commit the lower budget.
 - New user-visible strings go into all 8 bundles at the same position, translated.
 
@@ -40,6 +41,11 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 ## Where the mod's features live
 
 - Realistic themes: `theme/BundledThemes`, `gui/ThemedStones`, `gui/AreaScaler` (exact downscaling).
+- 仙境 look (View → Appearance, `xianjing-style` in the ui config): `gui/XianjingStyle` (palette, the painting
+  `assets/xianjing/lake-sky.jpg` covered to the whole window so panels and toolbar strips show one picture,
+  `frameBoard` band + wood mist, `overrideTheme` from `Config.readThemeVaule`), `gui/XianjingToggle` (menu switch,
+  turns Apple-style/Morandi off and back). Built on the light classic chrome; every hook returns the caller's own
+  colour while off. Critic rounds preferred the lake painting over a white sea of clouds (too blank under mist).
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
@@ -68,6 +74,18 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Start-up: `analysis/EngineLaunchPrewarm` replays the autoload engine's previous launch (stored
   in `<workdir>/engine-launch.json`) from `Lizzie.main`; `Leelaz` adopts it at `startOrAdopt` only
   when argv, folder and env delta are identical.
+- Unzipped networks: `analysis/UnpackedNetworkCache` (hooked into `EngineLaunchPrewarm` for both the
+  pre-start and the normal start, and into `AnalysisEngine` and `HumanSlAnalysisRunner`) swaps
+  `-model`/`-human-model` `.bin.gz` for a copy in `<workdir>/network-cache` whose length and CRC-32
+  match the gzip trailer (about 0.6 s faster per b18 start on Eigen). The prewarm store keeps the
+  settings argv, not the swapped one. Only CUDA, OpenCL and Eigen (read from `katago version`, run
+  outside the cache lock with output to a file): TensorRT checks its plan cache against the SHA-256
+  of the network file. Copy paths are ASCII (Windows ANSI argv) and relative only when the engine
+  folder is its own real path; through a link they are absolute (Linux/macOS resolve `..` from the
+  link target, Windows from the link path). Wrapper launchers (`CommandLaunchHelper.isIndirectLauncher`)
+  are skipped. `apply` returns a callback for the started process: a non-zero exit within 10 s
+  turns copies off for that program for the session. `startOrAdopt` hands the diagnostics capture
+  the launch as really started (the adopted pre-start's swapped argv included).
 - Windows JVM: `update/LowPauseGc` adds generational ZGC to the launcher config once.
   `update/StartupClassCache` (run after it, same thread) dumps the runtime's base CDS archives
   (jlink runtime ships none, so `-XX:+AutoCreateSharedArchive` needs them; ZGC maps

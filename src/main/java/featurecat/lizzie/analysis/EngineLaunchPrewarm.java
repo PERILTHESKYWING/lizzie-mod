@@ -17,6 +17,8 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -120,7 +122,8 @@ public final class EngineLaunchPrewarm {
 
   /**
    * Turns remembering and pre-starting on for this app session, with the launches kept in {@code
-   * workDirectory}. Called once by start-up; until then engines just start.
+   * workDirectory}, and starts engines with unzipped network copies ({@link UnpackedNetworkCache}).
+   * Called once by start-up; until then engines just start.
    */
   public static synchronized EngineLaunchPrewarm install(Path workDirectory) {
     if (shared.store == null && workDirectory != null) {
@@ -131,7 +134,8 @@ public final class EngineLaunchPrewarm {
               ProcessBuilder::start,
               (delay, action) ->
                   CompletableFuture.delayedExecutor(delay, TimeUnit.MILLISECONDS).execute(action),
-              true);
+              true,
+              UnpackedNetworkCache.install(workDirectory)::apply);
     }
     return shared;
   }
@@ -140,9 +144,12 @@ public final class EngineLaunchPrewarm {
   private final Map<String, String> baseEnv;
   private final Starter starter;
   private final Scheduler scheduler;
+  private final Function<ProcessBuilder, Consumer<Process>> beforeStart;
   private String prewarmedSource;
   private LaunchSpec prewarmedSpec;
   private Process prewarmed;
+  private List<String> prewarmedCommand;
+  private Consumer<Process> prewarmedStarted;
 
   EngineLaunchPrewarm(
       Path store,
@@ -150,10 +157,26 @@ public final class EngineLaunchPrewarm {
       Starter starter,
       Scheduler scheduler,
       boolean endOnExit) {
+    this(store, baseEnv, starter, scheduler, endOnExit, builder -> process -> {});
+  }
+
+  /**
+   * {@code beforeStart} may change a launch just before its process starts (pre-started or not) and
+   * returns what is told about the process once the engine owns it, or when a matching pre-started
+   * one ended by itself first. Launches are remembered and matched as the settings produced them.
+   */
+  EngineLaunchPrewarm(
+      Path store,
+      Map<String, String> baseEnv,
+      Starter starter,
+      Scheduler scheduler,
+      boolean endOnExit,
+      Function<ProcessBuilder, Consumer<Process>> beforeStart) {
     this.store = store;
     this.baseEnv = baseEnv;
     this.starter = starter;
     this.scheduler = scheduler;
+    this.beforeStart = beforeStart;
     if (endOnExit) {
       Runtime.getRuntime()
           .addShutdownHook(new Thread(() -> discard("app exit"), "engine-prewarm-exit"));
@@ -190,10 +213,14 @@ public final class EngineLaunchPrewarm {
     Path program = Path.of(spec.command.get(0));
     if (program.isAbsolute() && !Files.isRegularFile(program)) return false;
     try {
-      Process process = starter.start(spec.toBuilder());
+      ProcessBuilder builder = spec.toBuilder();
+      Consumer<Process> started = beforeStart.apply(builder);
+      Process process = starter.start(builder);
       prewarmed = process;
       prewarmedSource = source;
       prewarmedSpec = spec;
+      prewarmedCommand = List.copyOf(builder.command());
+      prewarmedStarted = started;
       LOG.info("engine prewarm started");
       scheduler.schedule(EXPIRE_MILLIS, () -> expire(process));
       return true;
@@ -203,30 +230,46 @@ public final class EngineLaunchPrewarm {
     }
   }
 
+  public Process startOrAdopt(String source, ProcessBuilder builder, boolean remember)
+      throws IOException {
+    return startOrAdopt(source, builder, remember, launch -> {});
+  }
+
   /**
    * Starts {@code builder}, or takes over the pre-started process when it is the same launch and
    * still running. A pre-started process for this command that does not match is ended first, so
    * two engines never load at the same time. When {@code remember} is true the launch is stored for
-   * the next start.
+   * the next start. {@code capture} sees the launch as it really starts (or started, when taken
+   * over), just before the process is created.
    */
-  public Process startOrAdopt(String source, ProcessBuilder builder, boolean remember)
+  public Process startOrAdopt(
+      String source, ProcessBuilder builder, boolean remember, Consumer<ProcessBuilder> capture)
       throws IOException {
     LaunchSpec spec = LaunchSpec.of(builder, baseEnv);
     Process adopted = null;
+    Consumer<Process> started = null;
     synchronized (this) {
       if (prewarmed != null && Objects.equals(prewarmedSource, source)) {
         if (spec.equals(prewarmedSpec) && prewarmed.isAlive()) {
           adopted = prewarmed;
+          started = prewarmedStarted;
+          builder.command(prewarmedCommand);
           LOG.info("engine prewarm adopted");
         } else {
+          if (spec.equals(prewarmedSpec)) prewarmedStarted.accept(prewarmed); // ended by itself
           endProcess(prewarmed, "launch changed");
         }
         prewarmed = null;
         prewarmedSource = null;
         prewarmedSpec = null;
+        prewarmedCommand = null;
+        prewarmedStarted = null;
       }
     }
+    if (adopted == null) started = beforeStart.apply(builder);
+    capture.accept(builder);
     Process process = adopted != null ? adopted : starter.start(builder);
+    started.accept(process);
     if (remember && eligible(source)) remember(source, spec);
     return process;
   }
@@ -241,6 +284,8 @@ public final class EngineLaunchPrewarm {
     prewarmed = null;
     prewarmedSource = null;
     prewarmedSpec = null;
+    prewarmedCommand = null;
+    prewarmedStarted = null;
   }
 
   private static void endProcess(Process process, String reason) {

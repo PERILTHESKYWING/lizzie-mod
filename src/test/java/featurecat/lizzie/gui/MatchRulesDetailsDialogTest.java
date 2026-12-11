@@ -12,8 +12,11 @@ import featurecat.lizzie.enginegame.EngineParticipantIdentity;
 import featurecat.lizzie.enginegame.MatchRulesAdmission;
 import featurecat.lizzie.enginegame.MatchRulesSnapshot;
 import featurecat.lizzie.enginegame.MatchRulesTexts;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.ResourceBundle;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
@@ -39,9 +42,15 @@ class MatchRulesDetailsDialogTest {
 
   @Test
   void captionHitBoxCoversDrawnString() {
-    Rectangle box = LizzieFrame.matchRulesCaptionHitBox(10, 20, 200, 80, true, 40, 12, 4);
-    assertTrue(box.contains(10 + 200 / 2, 20 + 80 * 5 / 16 - 4));
+    FontMetrics metrics =
+        new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
+            .createGraphics()
+            .getFontMetrics(new Font(Font.SANS_SERIF, Font.PLAIN, 16));
+    Rectangle box = LizzieFrame.matchRulesCaptionHitBox(90, 45, 40, metrics);
+    assertTrue(box.contains(110, 45 - 4), "the caption's letters");
+    assertTrue(box.contains(91, 45 + metrics.getDescent() - 1), "its descenders");
     assertFalse(box.contains(10, 20));
+    assertFalse(box.contains(135, 40), "past its end");
   }
 
   @Test

@@ -638,7 +638,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.setShowNextMoves(true, false);
           }
         });
@@ -650,7 +649,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.setShowNextMoves(true, true);
           }
         });
@@ -748,6 +746,12 @@ public class Menu extends JMenuBar {
           Utils.showMsgNoModal(resourceBundle.getString("Menu.restartRequiredForIcons"));
         });
     appearanceMenu.add(toggleClassicColors);
+    XianjingToggle.install(
+        appearanceMenu,
+        resourceBundle,
+        toggleAppleStyle,
+        toggleClassicColors,
+        XianjingToggle.live(this::persistUiSettings));
 
     appearanceMenu.addSeparator();
 
@@ -771,7 +775,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.setMoveNumber(0);
           }
         });
@@ -783,7 +786,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.setMoveNumber(1);
           }
         });
@@ -795,7 +797,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.setMoveNumber(5);
           }
         });
@@ -807,7 +808,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.setMoveNumber(10);
           }
         });
@@ -10679,7 +10679,7 @@ public class Menu extends JMenuBar {
   @Override
   public void paintComponent(Graphics g) {
     super.paintComponent(g);
-    AppleStyleSupport.paintToolbarSurface((Graphics2D) g, getWidth(), getHeight(), true);
+    AppleStyleSupport.paintToolbarSurface((Graphics2D) g, this, true);
   }
 
   public void clearInsert() {
