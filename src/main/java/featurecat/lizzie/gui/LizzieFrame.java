@@ -2072,7 +2072,7 @@ public class LizzieFrame extends JFrame {
     return Lizzie.board.getHistory().getCurrentHistoryNode();
   }
 
-  private WholeGameAnalysisResultView wholeGameAnalysisResultView() {
+  WholeGameAnalysisResultView wholeGameAnalysisResultView() {
     if (wholeGameAnalysisResultView == null) {
       wholeGameAnalysisResultView = new WholeGameAnalysisResultView();
     }

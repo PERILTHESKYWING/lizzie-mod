@@ -1,0 +1,138 @@
+package featurecat.lizzie.gui;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import featurecat.lizzie.Config;
+import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.MoveData;
+import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryList;
+import featurecat.lizzie.rules.BoardHistoryNode;
+import java.lang.reflect.Field;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Grill Me's hints switch on the real main-window host. */
+class LiveGrillMeHostTest {
+  private static final int BOARD_SIZE = 3;
+
+  private Config previousConfig;
+  private Board previousBoard;
+  private Config config;
+  private Board board;
+  private BoardHistoryNode root;
+  private LizzieFrame frame;
+  private LiveGrillMeHost host;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    previousConfig = Lizzie.config;
+    previousBoard = Lizzie.board;
+    config = allocate(Config.class);
+    board = allocate(Board.class);
+    board.setHistory(new BoardHistoryList(analysedPosition()));
+    root = board.getHistory().getStart();
+    Lizzie.config = config;
+    Lizzie.board = board;
+    frame = allocate(QuietFrame.class);
+    host = new LiveGrillMeHost(frame, () -> board, () -> null, () -> config);
+  }
+
+  @AfterEach
+  void tearDown() {
+    Lizzie.config = previousConfig;
+    Lizzie.board = previousBoard;
+  }
+
+  @Test
+  void analysedGameShowsNoCandidatesUntilHintsAreAskedFor() {
+    config.showBlackCandidates = false;
+    config.showWhiteCandidates = false;
+    frame.wholeGameAnalysisResultView().activate(root);
+    assertTrue(
+        frame.shouldShowCandidatesFor(root),
+        "a whole-game analysis shows its candidates even with the switches off");
+
+    host.hideAnalysis();
+    host.showHints(false);
+    assertFalse(frame.shouldShowCandidatesFor(root), "Grill Me without hints");
+    assertFalse(frame.shouldShowBestMovesFor(root));
+    assertFalse(frame.shouldShowSuggestionWinrateFor(root));
+    assertFalse(frame.isWholeGameMoveEvaluationVisibleFor(root));
+
+    host.showHints(true);
+    assertTrue(frame.shouldShowCandidatesFor(root), "Show AI hints gives them back");
+
+    host.showHints(false);
+    assertFalse(frame.shouldShowCandidatesFor(root));
+
+    host.restoreAnalysis();
+    assertTrue(frame.shouldShowCandidatesFor(root), "closing Grill Me gives them back");
+  }
+
+  @Test
+  void switchesTurnedOnDuringTheRoundStillShowNothingWithoutHints() {
+    config.showBlackCandidates = true;
+    config.showWhiteCandidates = true;
+
+    host.hideAnalysis();
+    host.showHints(false);
+    // the delayed "show candidates" option turns the switches back on after each move
+    config.showBlackCandidates = true;
+    config.showWhiteCandidates = true;
+    assertFalse(frame.shouldShowCandidatesFor(root));
+
+    host.restoreAnalysis();
+    assertTrue(frame.shouldShowCandidatesFor(root));
+  }
+
+  private static BoardData analysedPosition() {
+    BoardData data = BoardData.empty(BOARD_SIZE, BOARD_SIZE);
+    data.setPlayouts(500);
+    MoveData move = new MoveData();
+    move.coordinate = "A1";
+    move.playouts = 500;
+    move.variation = List.of("A1");
+    data.bestMoves.add(move);
+    return data;
+  }
+
+  /** A main window that paints and lays out nothing. */
+  private static final class QuietFrame extends LizzieFrame {
+    private QuietFrame() {
+      super();
+    }
+
+    @Override
+    public void clearKataEstimate() {}
+
+    @Override
+    public void setHideListScrollpane(boolean visible) {}
+
+    @Override
+    public void setVarTreeVisible(boolean visible) {}
+
+    @Override
+    public void hideCommentPanel() {}
+
+    @Override
+    public void setCommentPaneContent() {}
+
+    @Override
+    public void refreshContainer() {}
+
+    @Override
+    public void refresh() {}
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> T allocate(Class<T> type) throws Exception {
+    Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+    field.setAccessible(true);
+    return (T) ((sun.misc.Unsafe) field.get(null)).allocateInstance(type);
+  }
+}

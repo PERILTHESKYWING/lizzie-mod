@@ -33,6 +33,27 @@ class WholeGameAnalysisResultViewTest {
   }
 
   @Test
+  void heldViewShowsNoSuggestionsAndForcesNoMarkUntilReleased() {
+    BoardHistoryNode root = analyzedNode(500);
+    BoardHistoryNode move = root.add(new BoardHistoryNode(moveData(Stone.BLACK, 1, 500)));
+    WholeGameAnalysisResultView view = new WholeGameAnalysisResultView();
+    view.activate(root);
+
+    view.hold(true);
+    assertFalse(view.shouldShowSuggestions(root, root, false));
+    assertFalse(view.shouldShowSuggestions(root, root, true));
+    assertFalse(view.shouldShowSuggestionWinrate(root, root, true));
+    assertFalse(view.shouldShowSuggestionPlayouts(root, root, true));
+    assertFalse(view.hasVisibleMoveEvaluation(root, move));
+    assertEquals(-1, view.effectiveMoveRankLimit(root, move, -1));
+
+    view.hold(false);
+    assertTrue(view.shouldShowSuggestions(root, root, false));
+    assertTrue(view.hasVisibleMoveEvaluation(root, move));
+    assertEquals(1, view.effectiveMoveRankLimit(root, move, -1));
+  }
+
+  @Test
   void emptyCachedPayloadDoesNotForceSuggestions() {
     BoardHistoryNode root = new BoardHistoryNode(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
     WholeGameAnalysisResultView view = new WholeGameAnalysisResultView();
