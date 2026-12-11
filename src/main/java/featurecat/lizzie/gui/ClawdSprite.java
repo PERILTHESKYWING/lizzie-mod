@@ -28,6 +28,9 @@ final class ClawdSprite {
   static final Color DROP = new Color(0x8c, 0xc3, 0xff);
   static final Color SPARKLE = new Color(0xff, 0xe0, 0x8a);
   static final Color BULB_BASE = new Color(0x8b, 0x95, 0x91);
+  static final Color INK = new Color(0x50, 0x56, 0x60);
+  static final Color GOLD = new Color(0xbe, 0x8c, 0x28);
+  static final Color DROP_DEEP = new Color(0x46, 0x8c, 0xdc);
   private static final Color[] CONFETTI = {
     new Color(0x5f, 0xd3, 0xa5),
     new Color(0xf2, 0xc1, 0x4e),
@@ -47,7 +50,11 @@ final class ClawdSprite {
     /** Flung out sideways, as in a fright. */
     OUT(new int[][] {{-1, 3, 3, 2}}),
     /** Held out long and level with the eyes, pointing away from the body. */
-    POINT(new int[][] {{-3, 3, 5, 2}});
+    POINT(new int[][] {{-3, 3, 5, 2}}),
+    /** Bent up at the elbow, the hand beside the head: holding a cup or a stone up. */
+    LIFT(new int[][] {{0, 4, 2, 2}, {-1, 2, 2, 2}}),
+    /** Raised in a slow arc, the hand turned in over the head: holding the sky in tai chi. */
+    REACH(new int[][] {{0, 3, 2, 1}, {0, 0, 1, 3}, {1, -1, 1, 1}});
 
     final int[][] cells;
 
@@ -70,7 +77,10 @@ final class ClawdSprite {
     CLOSED(false, new int[][] {{4, 3, 1, 1}}),
     /** Curved shut, ^ ^. */
     HAPPY(false, new int[][] {{3, 3, 1, 1}, {4, 2, 1, 1}, {5, 3, 1, 1}}),
-    WIDE(false, new int[][] {{4, 1, 1, 3}});
+    WIDE(false, new int[][] {{4, 1, 1, 3}}),
+    UP_RIGHT(true, new int[][] {{5, 1, 1, 2}}),
+    DOWN_LEFT(true, new int[][] {{3, 3, 1, 2}}),
+    DOWN_RIGHT(true, new int[][] {{5, 3, 1, 2}});
 
     final boolean glance;
     final int[][] cells;
@@ -96,7 +106,14 @@ final class ClawdSprite {
     DROP(ClawdSprite.DROP, new String[] {".#", "##", "##"}),
     /** A light bulb; {@code +} marks its grey base. */
     BULB(CoachPanel.WARNING, new String[] {".##.", "####", "####", ".++."}),
-    CONFETTI(null, null);
+    CONFETTI(null, null),
+    /** Darker and bolder signs for a light toolbar strip (Clawd's perch in the main window). */
+    BANG_BOLD(null, new String[] {"##", "##", "##", "..", "##"}),
+    DOTS_INK(ClawdSprite.INK, new String[] {"#.#.#"}),
+    Z_INK(ClawdSprite.INK, new String[] {"###", ".#.", "###"}),
+    SPARKLE_GOLD(ClawdSprite.GOLD, new String[] {".#.", "#.#", ".#."}),
+    SPARKLE_GOLD_SMALL(ClawdSprite.GOLD, new String[] {"#"}),
+    DROP_DEEP(ClawdSprite.DROP_DEEP, new String[] {".#", "##", "##"});
 
     /** The colour, or null when the pose picks it. */
     final Color color;
@@ -109,7 +126,7 @@ final class ClawdSprite {
     }
 
     boolean dots() {
-      return this == DOTS_1 || this == DOTS_2 || this == DOTS_3;
+      return this == DOTS_1 || this == DOTS_2 || this == DOTS_3 || this == DOTS_INK;
     }
   }
 
@@ -187,17 +204,16 @@ final class ClawdSprite {
   static void paint(Graphics2D graphics, int x, int floor, int unit, Pose pose) {
     Graphics2D g = (Graphics2D) graphics.create();
     try {
-      AffineTransform logical = g.getTransform();
-      double scale = Math.max(0.5, logical.getScaleX());
-      Point2D corner = logical.transform(new Point2D.Double(x, floor), null);
+      Origin o = origin(g, x, floor, unit, pose);
+      double scale = o.scale();
       g.setTransform(new AffineTransform());
       g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-      int cell = Math.max(1, (int) Math.round(unit * scale));
-      int restLeft = (int) Math.round(corner.getX());
-      int left = restLeft + (int) Math.round(pose.shift() * scale);
-      int floorY = (int) Math.round(corner.getY());
+      int cell = o.cell();
+      int restLeft = o.restLeft();
+      int left = o.left();
+      int floorY = o.floor();
       int restTop = floorY - ROWS * cell;
-      int top = restTop - (int) Math.round(pose.lift() * scale);
+      int top = o.top();
       g.clipRect(restLeft - 12 * cell, floorY - 40 * cell, (COLUMNS + 24) * cell, 40 * cell);
       drawMark(g, pose, left, top, restLeft, restTop, cell, scale);
       Cells body = new Cells(g, left, top, cell);
@@ -230,6 +246,26 @@ final class ClawdSprite {
   }
 
   /**
+   * Where {@code pose} lands in device pixels when drawn at {@code x} and {@code floor}: the left
+   * and top of its grid, the resting left, the floor and the size of one cell. Things Clawd holds
+   * are drawn in the same cells.
+   */
+  static Origin origin(Graphics2D g, int x, int floor, int unit, Pose pose) {
+    AffineTransform logical = g.getTransform();
+    double scale = Math.max(0.5, logical.getScaleX());
+    Point2D corner = logical.transform(new Point2D.Double(x, floor), null);
+    int cell = Math.max(1, (int) Math.round(unit * scale));
+    int restLeft = (int) Math.round(corner.getX());
+    int floorY = (int) Math.round(corner.getY());
+    int left = restLeft + (int) Math.round(pose.shift() * scale);
+    int top = floorY - ROWS * cell - (int) Math.round(pose.lift() * scale);
+    return new Origin(left, top, restLeft, floorY, cell, scale);
+  }
+
+  /** A pose's place in device pixels; see {@link #origin}. */
+  record Origin(int left, int top, int restLeft, int floor, int cell, double scale) {}
+
+  /**
    * The sign sits beside the head on the side of the board, clear of a raised arm, and floats up
    * when it rises; thought dots sit above the head, a sweat drop on its far top corner.
    */
@@ -258,7 +294,7 @@ final class ClawdSprite {
     if (mark.dots()) {
       markLeft = left + 6 * cell;
       markTop = top - 2 * cell;
-    } else if (mark == Mark.DROP) {
+    } else if (mark == Mark.DROP || mark == Mark.DROP_DEEP) {
       markLeft = left + (COLUMNS - 1) * cell;
       markTop = top - cell - rise;
     }

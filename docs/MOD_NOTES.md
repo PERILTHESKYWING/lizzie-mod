@@ -93,6 +93,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - AI Coach buddy Clawd: `gui/ClawdSprite` (pixel art, poses), `gui/ClawdMotion` (moods and reactions
   as pure timelines), `gui/CoachClawd` (component: one single-shot timer that wakes only when the pose
   changes), `gui/ClawdSetting` (`ai-coach-clawd` in the ui config; switch in the coach setup).
+- Clawd on the main window's toolbar (`perch-clawd` in the ui config; View → Appearance switch, right-click hides):
+  `gui/ClawdPerch` (component on basePanel layer 5, one single-shot timer, judges a single forward step after 350 ms of
+  no stepping, waits up to 2.5 s for analysis, big reactions at most one per 3 s), `gui/PerchWatch` (pure: blunder >= 15
+  points, only move >= 10 points ahead, capture >= 3 stones, pass, game end), `gui/PerchMotion` (every act as a pure
+  timeline; pastimes after 20 s idle, one per 40-90 s; dozes after 4 min), `gui/ClawdKit` (props drawn as char grids),
+  `gui/PerchSpace` (rightmost free stretch among the strips' controls). Critic rounds: the seal is cut with 上 (a frame
+  read as a target), and the cloud is only drawn once he stands on it (cut off by the floor it read as a dotted outline).
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
 - Fox live uses Fox's own anonymous share-page protocol (`wss://wss.foxwq.com`). The live-game list

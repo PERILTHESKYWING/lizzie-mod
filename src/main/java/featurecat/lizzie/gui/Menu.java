@@ -767,6 +767,7 @@ public class Menu extends JMenuBar {
         new JFontMenuItem(resourceBundle.getString("Menu.clearCustomBoardBackground"));
     clearCustomBoard.addActionListener(e -> clearCustomImage(Theme.CUSTOM_BOARD_IMAGE_KEY, true));
     appearanceMenu.add(clearCustomBoard);
+    ClawdPerch.addMenuItem(appearanceMenu, resourceBundle, this);
 
     viewMenu.add(appearanceMenu);
     viewMenu.addSeparator();
@@ -888,7 +889,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             // TODO Auto-generated method stub
             Lizzie.config.newMoveNumberInBranch = false;
             // Lizzie.frame.refresh();
