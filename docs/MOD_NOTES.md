@@ -121,7 +121,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   Default rules submenu (`gui/RulesQuickMenu`, `gui/RulesQuickSwitch`) or the rules dialog's "also
   make these the default" box (`ManualRulesSelection.saveAsDefault`). Games without RU get them from
   `SessionRulesSynchronizer` (files) and `Board.defaultRulesForNewGame` (new games, only when the
-  engine is told to clear). The startup set goes out from the startup action itself
+  engine is told to clear; waits for rules already on their way). The rule set picked for a game
+  (which tells apart Chinese and 2027 draw-to-White, alike at 7.5) is kept on its history
+  (`BoardHistoryList.pickedRulePreset`), not in the config. The startup set goes out from the startup action itself
   (`Leelaz.confirmKataRulesAfterStartup`): while the lifecycle gate is closed only that action's
   commands get through, so never move it to a helper thread (that was the Tromp-Taylor bug: KataGo's
   gtp.cfg says `rules = tromp-taylor`).

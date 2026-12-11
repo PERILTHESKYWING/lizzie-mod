@@ -3373,7 +3373,6 @@ public class LizzieFrame extends JFrame {
     boardRenderer = new BoardRenderer(false);
     boolean windowIsMaximized = Lizzie.frame.getExtendedState() == JFrame.MAXIMIZED_BOTH;
     Lizzie.config.toggleExtraMode(0);
-    //   mode = 0;
     Lizzie.config.showStatus = Lizzie.config.uiConfig.getBoolean("show-status");
     if (!Lizzie.config.showSubBoard) Lizzie.config.toggleShowSubBoard();
     if (!Lizzie.config.showListPane) Lizzie.config.toggleShowListPane();
@@ -9027,13 +9026,14 @@ public class LizzieFrame extends JFrame {
     }
     Leelaz leela = null;
     EngineGameSnapshot snapshot = EngineGamePresentation.current();
+    BoardHistoryList shown = Lizzie.board.getHistory();
     if (!usingSpecificRues && snapshot.playingGenmove())
-      leela =
-          EngineGamePresentation.sideToMoveEngine(
-              snapshot, Lizzie.board.getHistory().isBlacksTurn());
+      leela = EngineGamePresentation.sideToMoveEngine(snapshot, shown.isBlacksTurn());
     else if (!usingSpecificRues) leela = Lizzie.leelaz;
     if (!usingSpecificRues && leela != null && leela.isKatago && !EngineManager.isEmpty) {
-      String captionKey = RulePreset.captionKey(leela.recentRulesLine, komi, Lizzie.config);
+      String captionKey =
+          RulePreset.captionKey(
+              leela.recentRulesLine, komi, Lizzie.config, shown.pickedRulePreset());
       if (captionKey != null) {
         moveOrRules = Lizzie.resourceBundle.getString(captionKey);
         usingSpecificRues = true;

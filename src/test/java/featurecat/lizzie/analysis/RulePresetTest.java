@@ -95,6 +95,10 @@ class RulePresetTest {
         KataGoRules.Summary.JAPANESE.labelKey(), RulePreset.captionKey("= japanese", 7.0, config));
     assertNull(RulePreset.captionKey("", 7.5, config));
 
+    assertEquals(
+        "LizzieFrame.currentRules.chinese2027DrawToWhite",
+        RulePreset.captionKey(chinese, 7.5, config, "CHINESE_2027_DRAW_TO_WHITE"),
+        "the rule set picked for the game tells apart rule sets alike");
     choose(config, RulePreset.CHINESE_2027_DRAW_TO_WHITE);
     assertEquals(
         "LizzieFrame.currentRules.chinese2027DrawToWhite",

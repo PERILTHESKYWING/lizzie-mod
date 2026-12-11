@@ -279,10 +279,7 @@ public class SetKataRules extends JDialog {
         new ManualRulesSelection(Lizzie.config, () -> Lizzie.board, () -> Lizzie.frame);
     try {
       if (chkbxAutoLoadRules.isSelected()) {
-        double komi = Lizzie.board.getHistory().getGameInfo().getKomi();
-        selection
-            .saveAsDefault(requested, komi)
-            .ifPresent(set -> engine.orikomi = (float) set.komi());
+        selection.saveAsDefault(requested).ifPresent(set -> engine.orikomi = (float) set.komi());
       }
     } catch (IOException failure) {
       Utils.showMsg(resourceBundle.getString("Lizzie.save.error") + failure.getLocalizedMessage());

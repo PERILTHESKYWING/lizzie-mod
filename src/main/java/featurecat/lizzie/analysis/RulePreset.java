@@ -45,9 +45,6 @@ public enum RulePreset {
   /** uiConfig key of the default rule set, picked from the rules caption's Default rules menu. */
   public static final String CHOSEN_KEY = "rule-preset";
 
-  /** uiConfig key of the rule set picked last for a game, which tells apart rule sets alike. */
-  public static final String PICKED_KEY = "rule-preset-picked";
-
   private final KataGoRules rules;
   private final KataGoRules.Summary summary;
   private final double komi;
@@ -117,24 +114,27 @@ public enum RulePreset {
    * null when the line holds no rules.
    */
   public static String captionKey(String rulesLine, double komi, Config config) {
+    return captionKey(rulesLine, komi, config, "");
+  }
+
+  /** The caption's key for a game that {@code picked} a rule set (its name, or ""). */
+  public static String captionKey(String rulesLine, double komi, Config config, String picked) {
     KataGoRules rules = KataGoRules.parse(rulesLine).orElse(null);
     if (rules == null) {
       return null;
     }
-    return of(rules, komi, recognisedFirst(config))
+    return of(rules, komi, recognisedFirst(config, picked))
         .map(RulePreset::captionKey)
         .orElse(rules.summary().labelKey());
   }
 
   /**
-   * The rule set to recognise when rule sets count alike: the one picked last for a game, else the
-   * default one.
+   * The rule set to recognise when rule sets count alike: the one {@code picked} for the game (a
+   * {@code RulePreset} name, or ""), else the default one.
    */
-  public static Optional<RulePreset> recognisedFirst(Config config) {
-    String name =
-        config == null || config.uiConfig == null ? "" : config.uiConfig.optString(PICKED_KEY, "");
+  public static Optional<RulePreset> recognisedFirst(Config config, String picked) {
     for (RulePreset preset : values()) {
-      if (preset.name().equals(name)) {
+      if (preset.name().equals(picked)) {
         return Optional.of(preset);
       }
     }

@@ -6086,6 +6086,8 @@ class EngineManagerInitialStartupSynchronizationTest {
         engine.releaseCancellationBeforeQueueRemoval.countDown();
         watchdog.join(2_000L);
         assertFalse(watchdog.isAlive());
+        // The cancelled command stops the startup action: it queues nothing after it.
+        assertTrue(engine.startupPostActionCompleted.await(2, TimeUnit.SECONDS));
         invokeTrySendCommandFromQueue(engine);
 
         assertEquals(3, ((Number) getLeelazField(engine, "cmdNumber")).intValue());

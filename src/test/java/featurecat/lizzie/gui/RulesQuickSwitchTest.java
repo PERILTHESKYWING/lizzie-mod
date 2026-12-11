@@ -136,7 +136,14 @@ class RulesQuickSwitchTest {
       for (Leelaz engine : fixture.engines) {
         assertEquals(7.5f, engine.orikomi, "a cleared board still gets the default komi");
       }
-      assertEquals(Optional.of(RulePreset.JAPANESE), RulePreset.recognisedFirst(Lizzie.config));
+      assertEquals("JAPANESE", Lizzie.board.getHistory().pickedRulePreset(), "kept with the game");
+      assertEquals(
+          Optional.of(RulePreset.CHINESE),
+          RulePreset.recognisedFirst(
+              Lizzie.config,
+              new BoardHistoryList(featurecat.lizzie.rules.BoardData.empty(19, 19))
+                  .pickedRulePreset()),
+          "a new game is recognised by the default");
     }
   }
 
@@ -185,22 +192,39 @@ class RulesQuickSwitchTest {
   }
 
   @Test
-  void theDefaultIsNamedByItsCaptionOthersOrTheEngine() throws Exception {
+  void theDefaultIsNamedByItsRuleSetItsRulesOrTheEngine() throws Exception {
     try (Fixture fixture = new Fixture()) {
       ResourceBundle strings = Lizzie.resourceBundle;
       Lizzie.config.autoLoadKataRules = false;
+      assertEquals(Optional.empty(), RulesQuickSwitch.defaultPreset(Lizzie.config));
       assertEquals(
           strings.getString("RulesQuickMenu.defaultRulesEngine"),
           RulesQuickSwitch.defaultName(strings, Lizzie.config, Optional.empty()));
       Lizzie.config.autoLoadKataRules = true;
       Lizzie.config.kataRules = "aga";
       assertEquals(
-          strings.getString("LizzieFrame.currentRules.others"),
+          strings.getString(KataGoRules.parse("aga").orElseThrow().summary().labelKey()),
           RulesQuickSwitch.defaultName(strings, Lizzie.config, Optional.empty()));
       assertEquals(
           strings.getString("LizzieFrame.currentRules.chinese2027"),
           RulesQuickSwitch.defaultName(
               strings, Lizzie.config, Optional.of(RulePreset.CHINESE_2027)));
+    }
+  }
+
+  @Test
+  void defaultRulesSavedWithoutTheirRuleSetAreStillNamedAndTicked() throws Exception {
+    try (Fixture fixture = new Fixture()) {
+      // The rules dialog used to save the startup rules without saying which rule set they are.
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = "japanese";
+      Lizzie.config.uiConfig.put(RulePreset.CHOSEN_KEY, RulePreset.CHINESE.name());
+      Lizzie.config.newGameKomi = 7.5;
+
+      assertEquals(Optional.of(RulePreset.JAPANESE), RulesQuickSwitch.defaultPreset(Lizzie.config));
+      Lizzie.config.kataRules = "chinese";
+      Lizzie.config.uiConfig.remove(RulePreset.CHOSEN_KEY);
+      assertEquals(Optional.of(RulePreset.CHINESE), RulesQuickSwitch.defaultPreset(Lizzie.config));
     }
   }
 

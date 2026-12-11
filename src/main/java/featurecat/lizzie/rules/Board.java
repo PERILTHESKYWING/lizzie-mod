@@ -5460,12 +5460,10 @@ public class Board {
 
   /** A new game names no rules, so it gets the default rules; a file being opened has its own. */
   private Runnable defaultRulesForNewGame(Leelaz engine) {
-    BoardHistoryList newGame = history;
     KataGoRules defaults = DefaultRules.of(Lizzie.config).orElse(null);
     return isLoadingFile || defaults == null || Lizzie.frame.isContributing
         ? null
-        : DefaultRules.laterForNewGame(
-            engine, defaults, newGame, () -> history == newGame && !isLoadingFile);
+        : DefaultRules.laterForNewGame(engine, defaults, () -> history, () -> isLoadingFile);
   }
 
   private Runnable urlSgfStopSyncAction() {
@@ -6477,15 +6475,6 @@ public class Board {
     bestHeatMoveY = -1;
   }
 
-  //  public int getAllExtraStones(BoardHistoryNode node) {
-  //    int extraStones = node.extraStones == null ? 0 : node.extraStones.size();
-  //    while (node.previous().isPresent()) {
-  //      node = node.previous().get();
-  //      extraStones += node.extraStones == null ? 0 : node.extraStones.size();
-  //    }
-  //    return extraStones;
-  //  }
-
   public void exchangeBlackWhite() {
     replayTransformed(Lizzie.board.getAllMovelist(6));
   }
@@ -6494,14 +6483,13 @@ public class Board {
   private void replayTransformed(AllMovelist listHead) {
     BoardHistoryList old = Lizzie.board.getHistory();
     double komi = old.getGameInfo().getKomi();
-    BoardHistoryList.SessionRulesTarget rules = old.captureSessionRules();
     int startMoveNumber = 0;
     if (hasStartStone) startMoveNumber += startStonelist.size();
     File tempfile = LizzieFrame.curFile;
     String playerTitle = Lizzie.frame.playerTitle;
     Lizzie.board.clear(false);
     Lizzie.board.playAllMovelist(listHead, startMoveNumber);
-    Lizzie.board.getHistory().restoreSessionRulesTarget(rules);
+    Lizzie.board.getHistory().adoptSessionRulesFrom(old);
     setKomi(komi);
     if (tempfile != null) {
       LizzieFrame.curFile = tempfile;

@@ -5,6 +5,7 @@ import featurecat.lizzie.rules.BoardHistoryList;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import org.json.JSONObject;
 
@@ -85,17 +86,23 @@ public final class DefaultRules {
 
   /**
    * Returns the step that gives a new game the default rules on the event thread, once the caller
-   * that cleared the board is done: a game that is only being turned or recoloured gets its own
-   * rules back first, and then is left alone. {@code stillShown} says the game is still on the
-   * board and no file is being opened.
+   * that cleared the board is done: a game that is only being rotated or recoloured gets its own
+   * rules back first, and is then left alone. It applies to whichever game is {@code shown} by then
+   * (an AI Coach handicap game replaces the cleared one), as long as that game names no rules and
+   * no file is {@code loading}.
    */
   public static Runnable laterForNewGame(
-      Leelaz engine, KataGoRules defaults, BoardHistoryList game, BooleanSupplier stillShown) {
+      Leelaz engine,
+      KataGoRules defaults,
+      Supplier<BoardHistoryList> shown,
+      BooleanSupplier loading) {
     BooleanSupplier stillWithoutRules =
-        () ->
-            stillShown.getAsBoolean()
-                && game.captureSessionRules().kind()
-                    == BoardHistoryList.SessionRulesKind.UNSPECIFIED;
+        () -> {
+          BoardHistoryList game = shown.get();
+          return !loading.getAsBoolean()
+              && game != null
+              && game.captureSessionRules().kind() == BoardHistoryList.SessionRulesKind.UNSPECIFIED;
+        };
     return () ->
         SwingUtilities.invokeLater(
             () -> {
@@ -134,8 +141,28 @@ public final class DefaultRules {
         || !engine.isKatago
         || !engine.isLoaded()
         || !engine.isRulesCapabilityDiscoveryComplete()
-        || engine.isRulesMutationOccupied()
-        || !engineNeeds(engine.engineRulesResult(), defaults)) {
+        || engine.isRulesMutationOccupied()) {
+      return;
+    }
+    EngineRulesResult current = engine.engineRulesResult();
+    Leelaz.EngineRulesOperation inFlight = engine.engineRulesOperation();
+    if (current != null
+        && current.status() == EngineRulesResult.Status.PENDING
+        && inFlight != null
+        && !defaults.semanticallyEquals(current.requested())) {
+      // Other rules are on their way (a file's, or rules picked for the game just left): look again
+      // once the engine has answered them.
+      inFlight.onComplete(
+          result ->
+              onEventThread.accept(
+                  () -> {
+                    if (stillCurrent.getAsBoolean()) {
+                      applyTo(engine, defaults, stillCurrent, onEventThread);
+                    }
+                  }));
+      return;
+    }
+    if (!engineNeeds(current, defaults)) {
       return;
     }
     engine

@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.EngineRulesResult;
+import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.analysis.KataGoRules;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.RulePreset;
@@ -31,13 +32,20 @@ final class ManualRulesSelection {
   }
 
   /**
-   * Makes {@code requested} the default rules, with the rule set they are at {@code komi} and that
-   * rule set's komi for new games; rules that are no rule set leave the komi of new games alone.
-   * When the config cannot be written this throws and changes nothing. Returns the rule set.
+   * Makes {@code requested} the default rules, with the rule set they are and that rule set's komi
+   * for new games; rules that are no rule set leave the komi of new games alone. Rule sets alike
+   * are told apart by the current game's komi (the komi of new games after a handicap game) and the
+   * rule set picked for it. When the config cannot be written this throws and changes nothing.
+   * Returns the rule set.
    */
-  Optional<RulePreset> saveAsDefault(KataGoRules requested, double komi) throws IOException {
+  Optional<RulePreset> saveAsDefault(KataGoRules requested) throws IOException {
+    BoardHistoryList shown = board.get().getHistory();
+    GameInfo game = shown.getGameInfo();
+    double komi =
+        game.getHandicap() > 0 && config.newGameKomi != null ? config.newGameKomi : game.getKomi();
     Optional<RulePreset> preset =
-        RulePreset.of(requested, komi, RulePreset.recognisedFirst(config));
+        RulePreset.of(
+            requested, komi, RulePreset.recognisedFirst(config, shown.pickedRulePreset()));
     saveAsDefault(requested, preset);
     return preset;
   }
