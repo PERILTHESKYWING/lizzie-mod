@@ -62,7 +62,7 @@ final class InfoPanelText {
     g.fillOval(left, centerY - dot / 2, dot, dot);
     if (turn == null) return;
     g.setFont(kerned);
-    g.setColor(SECONDARY_TEXT);
+    g.setColor(XianjingStyle.softText(SECONDARY_TEXT));
     int baseline = centerY + (metrics.getAscent() - metrics.getDescent()) / 2;
     g.drawString(turn, left + dot + gap, baseline);
   }
