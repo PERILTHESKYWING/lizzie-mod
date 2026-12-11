@@ -712,7 +712,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
             if (e.isShiftDown()) {
               Lizzie.frame.openWholeGameDeepAnalysis();
             } else {
-              Lizzie.frame.flashAnalyzeGame(true, false);
+              ReanalyzeGameButton.run(Lizzie.frame);
             }
           } else {
             Lizzie.frame.moveToMainTrunk();

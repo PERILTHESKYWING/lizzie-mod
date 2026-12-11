@@ -3447,7 +3447,7 @@ public class Menu extends JMenuBar {
 
     final JFontMenuItem flashAnalyzeAllGame =
         AutoAnalyzeMenu.wholeGameLightningItem(
-            resourceBundle, () -> Lizzie.frame.flashAnalyzeGame(true, false));
+            resourceBundle, () -> ReanalyzeGameButton.run(Lizzie.frame));
     analyzeMenu.add(flashAnalyzeAllGame);
 
     final JFontMenuItem flashAnalyzePartGame =

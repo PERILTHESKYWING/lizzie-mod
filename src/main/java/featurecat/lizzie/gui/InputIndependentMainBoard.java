@@ -465,7 +465,7 @@ public class InputIndependentMainBoard implements KeyListener {
             if (e.isShiftDown()) {
               Lizzie.frame.openWholeGameDeepAnalysis();
             } else {
-              Lizzie.frame.flashAnalyzeGame(true, false);
+              ReanalyzeGameButton.run(Lizzie.frame);
             }
           } else {
             Lizzie.frame.moveToMainTrunk();
