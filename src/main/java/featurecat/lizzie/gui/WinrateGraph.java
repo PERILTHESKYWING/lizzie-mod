@@ -2730,13 +2730,13 @@ public class WinrateGraph {
   }
 
   private int minPositiveGraphColumnSpacing(List<GraphPoint> points) {
-    int[] xs = points.stream().mapToInt(p -> p.x).distinct().sorted().toArray();
+    int[] xs = new int[points.size()]; // runs on every graph frame: no stream, no boxing
+    for (int i = 0; i < xs.length; i++) xs[i] = points.get(i).x;
+    Arrays.sort(xs); // equal neighbours are skipped below, as distinct() did
     int minSpacing = Integer.MAX_VALUE;
     for (int i = 1; i < xs.length; i++) {
       int spacing = xs[i] - xs[i - 1];
-      if (spacing > 0 && spacing < minSpacing) {
-        minSpacing = spacing;
-      }
+      if (spacing > 0 && spacing < minSpacing) minSpacing = spacing;
     }
     return minSpacing;
   }
