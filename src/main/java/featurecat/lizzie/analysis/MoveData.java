@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Holds the data from Leelaz's pondering mode */
-public class MoveData {
+public class MoveData implements Cloneable {
   public String coordinate;
   public int playouts;
 
@@ -98,6 +98,15 @@ public class MoveData {
   public List<Double> movesEstimateArray;
 
   public MoveData() {}
+
+  /** A copy whose lists are still shared: replace a list rather than change it. */
+  public MoveData shallowCopy() {
+    try {
+      return (MoveData) super.clone();
+    } catch (CloneNotSupportedException e) {
+      throw new AssertionError(e);
+    }
+  }
 
   /**
    * Parses a leelaz ponder output line. For example:

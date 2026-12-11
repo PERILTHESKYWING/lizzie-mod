@@ -1096,7 +1096,7 @@ public class BoardData {
     clearSecondaryAnalysisPayloadState();
   }
 
-  private void clearPrimaryAnalysisPayloadState() {
+  void clearPrimaryAnalysisPayloadState() {
     engineName = "";
     winrate = 50;
     setPlayouts(0);
@@ -1116,7 +1116,7 @@ public class BoardData {
     wrnKnown = false;
   }
 
-  private void clearSecondaryAnalysisPayloadState() {
+  void clearSecondaryAnalysisPayloadState() {
     engineName2 = "";
     winrate2 = 50;
     setPlayouts2(0);

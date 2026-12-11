@@ -15,6 +15,7 @@ import featurecat.lizzie.analysis.AnalysisEngine;
 import featurecat.lizzie.analysis.AnalysisResourceCoordinator;
 import featurecat.lizzie.analysis.AutomaticQuickAnalysisTask;
 import featurecat.lizzie.analysis.CaptureTsumeGo;
+import featurecat.lizzie.analysis.ContinueAnalysisPlan;
 import featurecat.lizzie.analysis.ContributeEngine;
 import featurecat.lizzie.analysis.EngineFollowController;
 import featurecat.lizzie.analysis.EngineManager;
@@ -47,6 +48,7 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.EngineCountDown;
 import featurecat.lizzie.rules.GIBParser;
 import featurecat.lizzie.rules.GroupInfo;
+import featurecat.lizzie.rules.InsertedMoveAnalysis;
 import featurecat.lizzie.rules.MoveLinkedList;
 import featurecat.lizzie.rules.Movelist;
 import featurecat.lizzie.rules.NodeInfo;
@@ -3162,7 +3164,7 @@ public class LizzieFrame extends JFrame {
 
   public void extraMode(ExtraMode currentMode, ExtraMode previousMode) {
     setMinimumSize(new Dimension(520, 400));
-    boolean windowIsMaximized = Lizzie.frame.getExtendedState() == JFrame.MAXIMIZED_BOTH;
+    boolean windowIsMaximized = getExtendedState() == JFrame.MAXIMIZED_BOTH;
     boardRenderer = new BoardRenderer(false);
     subBoardXmouse = 0;
     subBoardYmouse = 0;
@@ -7475,8 +7477,6 @@ public class LizzieFrame extends JFrame {
                 grh += caph;
               }
               drawWinratePane(grx, gry, grw, grh);
-              //  winrateGraph.draw(g, grx, gry, grw, grh);
-              //  }
             } else if (isLargeSubboard) {
               setListScrollpane(grx, gry, grw, grh);
             }
@@ -13584,23 +13584,6 @@ public class LizzieFrame extends JFrame {
     thread.start();
   }
 
-  //  public void handleAfterDrawGobanBottom() {
-  //    if (Lizzie.board.getHistory().getGameInfo().getPlayerWhite().equals("")
-  //        && Lizzie.board.getHistory().getGameInfo().getPlayerBlack().equals("")) {
-  //      boardRenderer.changedName = true;
-  //    //  boardRenderer.emptyName = true;
-  //    }
-  //    refresh();
-  //  }
-  //
-  //  public void handleAfterDrawGobanBottomSub() {
-  //    if (Lizzie.board.getHistory().getGameInfo().getPlayerWhite().equals("")
-  //        && Lizzie.board.getHistory().getGameInfo().getPlayerBlack().equals("")) {
-  //      boardRenderer2.changedName = true;
-  //    //  boardRenderer2.emptyName = true;
-  //    }
-  //  }
-
   public void clearKataEstimate() {
     boardRenderer.removeKataEstimateImage();
     if (Lizzie.config.showSubBoard) subBoardRenderer.removeKataEstimateImage();
@@ -15856,8 +15839,13 @@ public class LizzieFrame extends JFrame {
   }
 
   public void openWholeGameDeepAnalysis() {
+    openWholeGameDeepAnalysis(null);
+  }
+
+  /** Opens deep analysis; {@code setup} (Continue analysis) gets a newly opened dialog. */
+  void openWholeGameDeepAnalysis(Consumer<WholeGameAnalysisDialog> setup) {
     if (!SwingUtilities.isEventDispatchThread()) {
-      SwingUtilities.invokeLater(this::openWholeGameDeepAnalysis);
+      SwingUtilities.invokeLater(() -> openWholeGameDeepAnalysis(setup));
       return;
     }
     if (wholeGameAnalysisSession != null && wholeGameAnalysisSession.isTerminal()) {
@@ -15866,9 +15854,11 @@ public class LizzieFrame extends JFrame {
       return;
     }
     if ((wholeGameAnalysisSession != null && !wholeGameAnalysisSession.isTerminal())
-        || (wholeGameAnalysisSession == null
+        || (setup == null
+            && wholeGameAnalysisSession == null
             && wholeGameAnalysisDialog != null
-            && wholeGameAnalysisDialog.isDisplayable())) {
+            && wholeGameAnalysisDialog.isDisplayable()
+            && !wholeGameAnalysisDialog.isContinueMode())) {
       if (wholeGameAnalysisDialog != null) {
         wholeGameAnalysisDialog.showOnScreen();
       }
@@ -15889,6 +15879,7 @@ public class LizzieFrame extends JFrame {
     wholeGameAnalysisDialog = dialog;
     wholeGameAnalysisSession = null;
     dialog.showOnScreen();
+    if (setup != null) setup.accept(dialog);
   }
 
   boolean startWholeGameDeepAnalysis(
@@ -15922,11 +15913,12 @@ public class LizzieFrame extends JFrame {
       analysisEngine.normalQuit();
       analysisEngine = null;
     }
+    BoardHistoryNode root = Lizzie.board.getHistory().getStart();
     WholeGameAnalysisPlan plan =
-        WholeGameAnalysisPlan.create(
-            Lizzie.board.getHistory().getStart(),
-            WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS,
-            options);
+        dialog.isContinueMode()
+            ? ContinueAnalysisPlan.of(root, 0).wholeGamePlan(root, options.deepVisits())
+            : WholeGameAnalysisPlan.create(
+                root, WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS, options);
     if (plan.moveCount() == 0) {
       Utils.showMsg(Lizzie.resourceBundle.getString("WholeGameAnalysis.noGame"));
       return false;
@@ -15936,10 +15928,11 @@ public class LizzieFrame extends JFrame {
     dialog.setSession(session);
     cancelAutomaticQuickAnalysis(AutomaticQuickAnalysisTask.CancelReason.MANUAL_AUTO);
     quickAnalysisAdapter().invalidateStartup();
-    activateWholeGameAnalysisResultView(Lizzie.board.getHistory().getStart());
+    activateWholeGameAnalysisResultView(root);
     session.start();
     try {
-      Lizzie.config.saveWholeGameAnalysisDeepVisits(options.deepVisits());
+      if (!dialog.isContinueMode())
+        Lizzie.config.saveWholeGameAnalysisDeepVisits(options.deepVisits());
     } catch (IOException saveFailure) {
       saveFailure.printStackTrace();
       Utils.showMsgNoModalForTime(
@@ -16052,6 +16045,7 @@ public class LizzieFrame extends JFrame {
     boolean reopen = reopenWholeGameAnalysisAfterHandoff;
     reopenWholeGameAnalysisAfterHandoff = false;
     boolean complete = session.state() == WholeGameAnalysisSession.State.COMPLETE;
+    String doneKey = WholeGameAnalysisDialog.doneKey(wholeGameAnalysisDialog);
     if (analysisEngine == completedEngine) {
       analysisEngine = null;
     }
@@ -16069,7 +16063,7 @@ public class LizzieFrame extends JFrame {
       }
     }
     if (complete) {
-      showWholeGameAnalysisCompleteNotice();
+      showWholeGameAnalysisCompleteNotice(doneKey);
       setMainPanelFocus();
     }
     if (reopen) {
@@ -16077,9 +16071,8 @@ public class LizzieFrame extends JFrame {
     }
   }
 
-  protected void showWholeGameAnalysisCompleteNotice() {
-    Utils.showMsgNoModalForTime(
-        Lizzie.resourceBundle.getString("WholeGameAnalysis.resultsShown"), 5);
+  protected void showWholeGameAnalysisCompleteNotice(String key) {
+    Utils.showMsgNoModalForTime(Lizzie.resourceBundle.getString(key), 5);
   }
 
   private boolean isWholeGameAnalysisConflict(boolean ownsOrdinaryBatch, boolean ownsFlashBatch) {
@@ -17002,18 +16995,19 @@ public class LizzieFrame extends JFrame {
   }
 
   public void insertMove(int[] coords, boolean isBlack) {
-    GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
+    Board board = Lizzie.board;
+    GameInfo gameInfo = board.getHistory().getGameInfo();
     boolean oriPlaySound = Lizzie.config.playSound;
     Lizzie.config.playSound = false;
-    Lizzie.board.saveListForEdit();
-    MoveLinkedList listHead =
-        Lizzie.board.getMoveLinkedListAfter(Lizzie.board.getHistory().getCurrentHistoryNode());
+    board.saveListForEdit();
+    BoardHistoryNode current = board.getHistory().getCurrentHistoryNode();
+    MoveLinkedList listHead = board.getMoveLinkedListAfter(current);
     if (listHead == null) {
-      Lizzie.board.place(coords[0], coords[1], isBlack ? Stone.BLACK : Stone.WHITE);
+      board.place(coords[0], coords[1], isBlack ? Stone.BLACK : Stone.WHITE);
     } else {
-      if (Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent())
-        Lizzie.board.deleteMoveNoHint();
-      else Lizzie.board.deleteMoveNoHintAfter();
+      InsertedMoveAnalysis keptAnalysis = InsertedMoveAnalysis.capture(current);
+      if (current.previous().isPresent()) board.deleteMoveNoHint();
+      else board.deleteMoveNoHintAfter();
 
       MoveLinkedList move = new MoveLinkedList();
       move.x = coords[0];
@@ -17024,16 +17018,15 @@ public class LizzieFrame extends JFrame {
         sub.previous = Optional.of(move);
       }
       move.previous = Optional.of(listHead);
-      ;
       listHead.variations = new ArrayList<MoveLinkedList>();
       listHead.variations.add(move);
 
-      Lizzie.board.placeLinkedList(listHead, null, false, -1);
-      // 返回原点
-      Lizzie.board.gotoAnyMoveByCoords(coords);
+      board.placeLinkedList(listHead, null, true, keptAnalysis.branchIndex());
+      if (keptAnalysis.restoreAfterInsert(coords, isBlack) > 0) board.setMovelistAll();
+      board.gotoAnyMoveByCoords(coords);
     }
     Lizzie.config.playSound = oriPlaySound;
-    Lizzie.board.getHistory().setGameInfo(gameInfo);
+    board.getHistory().setGameInfo(gameInfo);
   }
 
   public void startTemporaryBoard() {

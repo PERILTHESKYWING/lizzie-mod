@@ -12,6 +12,7 @@ import javax.swing.KeyStroke;
 final class AutoAnalyzeMenu {
   static final String ACTION_PROPERTY = "lizzie.autoAnalyzeAction";
   static final String WHOLE_GAME_ACTION = "whole-game-deep-analysis";
+  static final String CONTINUE_ACTION = "continue-analysis";
 
   private AutoAnalyzeMenu() {}
 
@@ -23,6 +24,7 @@ final class AutoAnalyzeMenu {
     JPopupMenu popup = new JPopupMenu();
 
     popup.add(wholeGameDeepAnalysisItem(resources, wholeGameAction));
+    popup.add(continueAnalysisItem(resources, ContinueAnalysisAction::runForApp));
     popup.add(
         item(resources, "Menu.autoAnalyze", "auto-analysis", AutoAnalyzeMenu::openAutoAnalyze));
 
@@ -70,6 +72,13 @@ final class AutoAnalyzeMenu {
         KeyStroke.getKeyStroke(
             KeyEvent.VK_B, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
     return wholeGame;
+  }
+
+  /** Continue analysis: only the moves without results (see {@link ContinueAnalysisAction}). */
+  static JFontMenuItem continueAnalysisItem(ResourceBundle resources, Runnable action) {
+    JFontMenuItem item = item(resources, "Menu.continueAnalysis", CONTINUE_ACTION, action);
+    item.setToolTipText(resources.getString("TopBar.continueAnalysis.tip"));
+    return item;
   }
 
   static JFontMenuItem wholeGameLightningItem(
