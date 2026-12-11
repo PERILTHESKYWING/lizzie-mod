@@ -294,6 +294,18 @@ public final class XianjingStyle {
     return covered;
   }
 
+  /**
+   * Lets go of the painting and its window-sized copies (tens of megabytes on a large screen) once
+   * the look is off; they are made again when it is turned back on.
+   */
+  static synchronized void forgetImages() {
+    painting = null;
+    paintingLoaded = false;
+    windowCover = null;
+    covered = null;
+    coveredAt = null;
+  }
+
   /** The painting scaled to cover a window of this size; null when it cannot be read. */
   static synchronized BufferedImage windowCover(int width, int height) {
     if (windowCover != null
