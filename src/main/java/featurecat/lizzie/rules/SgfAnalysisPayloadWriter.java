@@ -8,7 +8,7 @@ final class SgfAnalysisPayloadWriter {
   private SgfAnalysisPayloadWriter() {}
 
   static String format(BoardData data, boolean secondary, String winrate, String playouts) {
-    String engineName = secondary ? data.engineName2 : data.engineName;
+    String engineName = SgfAnalysisHeader.name(secondary ? data.engineName2 : data.engineName);
     boolean kataData = secondary ? data.isKataData2 : data.isKataData;
     int headerSlots = secondary ? data.analysisHeaderSlots2 : data.analysisHeaderSlots;
     int rootVisits = secondary ? data.rootVisits2 : data.rootVisits;

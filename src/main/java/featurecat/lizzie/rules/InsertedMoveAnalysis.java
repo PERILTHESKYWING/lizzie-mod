@@ -12,11 +12,11 @@ import java.util.Optional;
  * as a new node, which used to throw their analysis and comments away, so one forgotten exchange
  * meant analysing the whole game again. The replayed nodes get them back: unchanged where the
  * position is the same, and marked stale ({@link BoardData#isChanged}) where the inserted stone
- * changed it. Stale results are redone by Re-analyse, replaced by live analysis, never stored in
- * the analysis cache, and kept by Continue analysis. Candidates on a point the inserted stones now
- * hold are dropped, and lines are cut before such a point. A node whose side to move changed (a
- * stone of the same colour inserted after it) keeps only its comment: its candidates were the other
- * player's.
+ * changed it. Stale results are shown until they are redone (by Continue analysis, Re-analyse or
+ * live analysis) and are never stored in the analysis cache. Candidates on a point the inserted
+ * stones now hold are dropped, and lines are cut before such a point. A node whose side to move
+ * changed (a stone of the same colour inserted after it) keeps only its comment: its candidates
+ * were the other player's.
  */
 public final class InsertedMoveAnalysis {
   private final BoardHistoryNode before;

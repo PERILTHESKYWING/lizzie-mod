@@ -20,7 +20,7 @@ final class FlashAnalyzeMenu {
   static JPopupMenu create(ResourceBundle resources) {
     return create(
         resources,
-        () -> Lizzie.frame.flashAnalyzeGame(true, false),
+        () -> ReanalyzeGameButton.run(Lizzie.frame),
         () -> Lizzie.frame.flashAnalyzePart(),
         () -> Lizzie.frame.flashAnalyzeGame(false, true),
         () -> Lizzie.frame.flashAnalyzeSettings());
