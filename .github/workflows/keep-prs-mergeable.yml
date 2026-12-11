@@ -6,14 +6,16 @@ name: Keep PRs mergeable
 # 2. merge main into open PRs from this repository that need it: ready PRs whenever main moved
 #    past them, drafts only when they conflict. Conflicts in files where both sides only add lines
 #    are resolved automatically; anything else gets the merge-conflict label and one comment.
-# When a PR is marked ready for review, step 2 runs for that PR at once.
+# When a PR is marked ready for review, step 2 runs for that PR at once. That trigger is
+# pull_request_target (plain pull_request does not run while a PR conflicts): it runs this file as
+# it is on main, checks out main and never runs code from the PR, and fork PRs are skipped.
 # See scripts/keep_prs_mergeable.py and docs/MOD_NOTES.md ("Pull requests").
 
 on:
   push:
     branches:
       - main
-  pull_request:
+  pull_request_target:
     types: [ready_for_review]
   schedule:
     - cron: '23 */3 * * *'
@@ -26,12 +28,12 @@ permissions:
   actions: write
 
 concurrency:
-  group: keep-prs-mergeable-${{ github.event_name }}
+  group: keep-prs-mergeable-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: false
 
 jobs:
   tidy-main:
-    if: github.repository != 'wimi321/lizzieyzy-next' && github.event_name != 'pull_request'
+    if: github.repository != 'wimi321/lizzieyzy-next' && github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -59,12 +61,15 @@ jobs:
 
   update-prs:
     needs: tidy-main
-    if: always() && github.repository != 'wimi321/lizzieyzy-next' && (needs.tidy-main.result == 'success' || needs.tidy-main.result == 'skipped')
+    # Runs even when tidying main failed: PRs should not stop being updated because of it.
+    if: ${{ !cancelled() && github.repository != 'wimi321/lizzieyzy-next' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Optional: a token with contents + workflows write (secret PR_SYNC_TOKEN) lets merges that
-      # carry workflow changes through, and its pushes start CI by themselves.
+      # Optional secret PR_SYNC_TOKEN: a fine-grained token for this repository only, with
+      # Contents and Workflows write. It lets merges that carry workflow changes through, and its
+      # pushes start CI by themselves. Anyone who can push a branch here could read it through a
+      # pull_request workflow, so give it nothing more.
       GH_TOKEN: ${{ github.token }}
       HAS_PR_SYNC_TOKEN: ${{ secrets.PR_SYNC_TOKEN != '' }}
       REPO: ${{ github.repository }}

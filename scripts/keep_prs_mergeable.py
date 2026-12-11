@@ -16,12 +16,15 @@ lowered the numbers it improved) and the feature list in docs/MOD_NOTES.md. So:
 ``update-prs``: for every open PR from this repository into main that main has moved past:
   * merges main into the branch: always for PRs that are ready for review, and for drafts only
     when they conflict (drafts are still being worked on);
-  * resolves conflicts in files where both sides only add lines (CHANGELOG.md, changelog.d,
-    docs/MOD_NOTES.md, CLAUDE.md, translation bundles) by keeping both sides, and keeps main's
-    budget numbers unless the branch raised one;
+  * resolves conflicts in CHANGELOG.md, changelog.d, docs/MOD_NOTES.md, CLAUDE.md and the
+    translation bundles by keeping both sides, but only where both sides just added lines (a
+    conflict over lines that were already there needs a person), and keeps main's budget numbers
+    unless the branch raised one;
   * pushes the merge, starts CI on the branch (pushes made with the workflow token start no
     workflows) and removes the merge-conflict label;
-  * anything it cannot resolve: labels the PR merge-conflict and comments once with the files.
+  * anything it cannot resolve: labels the PR merge-conflict and comments once with the files;
+  * a PR that merges cleanly but would take in workflow changes from main (which the workflow
+    token may not push) is left as it is: GitHub can still merge it.
 
 Usage:
   python3 scripts/keep_prs_mergeable.py tidy-main
@@ -64,13 +67,15 @@ def fragment_paths(root: Path) -> list[Path]:
     folder = root / FRAGMENTS
     if not folder.is_dir():
         return []
-    return [p for p in folder.glob("*.md") if p.name != FRAGMENT_README]
+    # Recursive: a fragment named after the whole branch ("claude/...") lands in a subfolder.
+    return [p for p in folder.rglob("*") if p.is_file() and p != folder / FRAGMENT_README]
 
 
 def added_at(path: Path, root: Path) -> int:
-    """Commit time of the commit that added the file (0 when git does not know it)."""
+    """Time the file reached main: the first-parent commit (usually the PR merge) that added it."""
     out = subprocess.run(
-        ["git", "log", "--diff-filter=A", "--format=%ct", "-1", "--", str(path.relative_to(root))],
+        ["git", "log", "--first-parent", "--diff-filter=A", "--format=%ct", "-1", "--",
+         str(path.relative_to(root))],
         cwd=root,
         capture_output=True,
         text=True,
@@ -93,7 +98,8 @@ def fold_entries(changelog: str, entries: list[str]) -> str:
     at = heading + 1
     while at < len(lines) and not lines[at].strip():
         at += 1
-    lines[heading + 1 : at] = ["\n", block]
+    tail = ["\n"] if at < len(lines) and lines[at].startswith("#") else []
+    lines[heading + 1 : at] = ["\n", block, *tail]
     return "".join(lines)
 
 
@@ -104,13 +110,20 @@ def fold_changelog(root: Path) -> list[str]:
         return []
     # Newest first, like hand-written entries: later merges go above earlier ones.
     paths.sort(key=lambda p: (added_at(p, root), p.name), reverse=True)
-    entries = [p.read_text(encoding="utf-8") for p in paths]
-    entries = [e for e in entries if e.strip()]
     changelog = root / CHANGELOG
     text = changelog.read_text(encoding="utf-8")
+    entries = []
+    for p in paths:
+        # A reused branch name can bring back an entry that was folded before: keep each once.
+        for bullet in re.split(r"(?m)^(?=- )", p.read_text(encoding="utf-8").strip("\n")):
+            if bullet.strip() and bullet.strip() not in text and bullet not in entries:
+                entries.append(bullet)
     changelog.write_text(fold_entries(text, entries), encoding="utf-8", newline="")
     for p in paths:
         p.unlink()
+    for folder in sorted((root / FRAGMENTS).rglob("*"), reverse=True):
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
     return [str(p.relative_to(root)) for p in paths]
 
 
@@ -150,6 +163,27 @@ def auto_resolvable(path: str) -> bool:
     )
 
 
+DIFF3 = re.compile(
+    r"^<<<<<<< [^\n]*\n(.*?)^\|{7}[^\n]*\n(.*?)^={7}\n(.*?)^>>>>>>> [^\n]*\n", re.S | re.M
+)
+
+
+def two_way(path: str, text: str) -> str | None:
+    """diff3 conflict blocks as plain ours/theirs blocks, or None when a block changed lines that
+    were already there (both sides edited, not only added): those need a person. The budget file is
+    merged as JSON either way."""
+    edited = False
+
+    def strip_base(m):
+        nonlocal edited
+        if m.group(2) and path != BUDGET:
+            edited = True
+        return f"<<<<<<< ours\n{m.group(1)}=======\n{m.group(3)}>>>>>>> theirs\n"
+
+    out = DIFF3.sub(strip_base, text)
+    return None if edited else out
+
+
 def floor_budgets(branch, main):
     """Branch budgets never below main's: PRs do not tighten (main is tightened after each merge,
     and a PR's lower number fails other PRs once merged), but a deliberate raise is kept."""
@@ -181,7 +215,7 @@ def apply_budget_floor(main_ref: str) -> bool:
 
 @dataclass
 class Outcome:
-    status: str  # up-to-date | skipped | merged | conflict | workflows | push-failed
+    status: str  # up-to-date | skipped | merged | behind | conflict | workflows | push-failed
     files: list[str] = field(default_factory=list)
     resolved: list[str] = field(default_factory=list)
 
@@ -192,10 +226,12 @@ def merge_main_into(branch_ref: str, main_ref: str, draft: bool, branch_name: st
         return Outcome("up-to-date")
     git("checkout", "-q", "--detach", branch_ref)
     message = f"Merge main into {branch_name}"
-    result = git("merge", "--no-ff", "--no-edit", "-m", message, main_ref, check=False)
+    result = git("-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "--no-edit", "-m", message,
+                 main_ref, check=False)
     resolved: list[str] = []
     if result.returncode != 0:
-        conflicted = git("diff", "--name-only", "--diff-filter=U").stdout.split()
+        listed = git("diff", "--name-only", "-z", "--diff-filter=U").stdout
+        conflicted = [p for p in listed.split("\0") if p]
         stuck = [p for p in conflicted if not auto_resolvable(p)]
         if not conflicted or stuck:
             git("merge", "--abort", check=False)
@@ -203,7 +239,9 @@ def merge_main_into(branch_ref: str, main_ref: str, draft: bool, branch_name: st
         for path in conflicted:
             try:
                 with open(path, encoding="utf-8") as f:
-                    text = sync_upstream.resolve_text(path, f.read())
+                    text = two_way(path, f.read())
+                if text is not None:
+                    text = sync_upstream.resolve_text(path, text)
             except (OSError, ValueError):
                 text = None
             if text is None or "<<<<<<<" in text:
@@ -225,7 +263,7 @@ def merge_main_into(branch_ref: str, main_ref: str, draft: bool, branch_name: st
 
 
 def changed_workflows(old: str, new: str) -> list[str]:
-    names = git("diff", "--name-only", old, new).stdout.split()
+    names = git("diff", "--name-only", "--no-renames", "-z", old, new).stdout.split("\0")
     return [p for p in names if p.startswith(".github/workflows/")]
 
 
@@ -294,49 +332,64 @@ def conflict_comment(files: list[str], workflows: bool) -> str:
     return f"{MARKER}\n{reason}\n\nThe `{LABEL}` label goes away by itself once the branch merges cleanly."
 
 
+def update_one(gh, repo: str, pr: dict, dry_run: bool, start_ci: bool, push_workflows: bool) -> str:
+    number, branch = pr["number"], pr["head"]["ref"]
+    if (pr["head"].get("repo") or {}).get("full_name") != repo:
+        return f"#{number}: from a fork, skipped"
+    fetched = git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
+                  check=False)
+    if fetched.returncode != 0:
+        return f"#{number}: branch {branch} could not be fetched"
+    labels = {l["name"] for l in pr.get("labels", [])}
+    old = git("rev-parse", f"origin/{branch}").stdout.strip()
+    outcome = merge_main_into(f"origin/{branch}", "origin/main", pr.get("draft", False), branch)
+    if outcome.status == "merged" and not push_workflows:
+        workflows = changed_workflows(old, "HEAD")
+        if workflows and outcome.resolved:
+            # GitHub sees a conflict, and this token may not push the resolution.
+            outcome = Outcome("workflows", workflows)
+        elif workflows:
+            # Merges cleanly as it is; only bringing it up to date is not allowed. Leave it.
+            outcome = Outcome("behind", ["main changed workflows: " + ", ".join(workflows)])
+    if outcome.status == "merged" and not dry_run:
+        # The lease refuses if the branch moved or was deleted since it was fetched.
+        pushed = git("push", "-q", f"--force-with-lease=refs/heads/{branch}:{old}", "origin",
+                     f"HEAD:refs/heads/{branch}", check=False)
+        if pushed.returncode != 0:
+            lines = pushed.stderr.strip().splitlines()
+            outcome = Outcome("push-failed", lines[-1:] or ["push refused"])
+    if outcome.status in ("conflict", "workflows"):
+        if not dry_run and LABEL not in labels:
+            # Comment first: without the label the next run comments again rather than never.
+            gh.comment(number, conflict_comment(outcome.files, outcome.status == "workflows"))
+            gh.add_label(number)
+    elif outcome.status in ("merged", "up-to-date", "skipped", "behind") and LABEL in labels:
+        if not dry_run:
+            gh.remove_label(number)
+    if outcome.status == "merged" and start_ci and not dry_run:
+        gh.start_ci(branch)
+    detail = ", ".join(outcome.files or outcome.resolved)
+    return f"#{number} ({branch}): {outcome.status}" + (f" [{detail}]" if detail else "")
+
+
 def update_prs(gh, repo: str, only: int | None, dry_run: bool, start_ci: bool,
-               push_workflows: bool) -> list[str]:
-    report = []
+               push_workflows: bool) -> tuple[list[str], bool]:
+    """Updates every open PR into main; returns the report and whether every PR went through."""
+    report, ok = [], True
     git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
     prs = [gh.pr(only)] if only else gh.open_prs()
     for pr in prs:
-        number, branch = pr["number"], pr["head"]["ref"]
         if pr.get("state") != "open" or pr["base"]["ref"] != "main":
             continue
-        if (pr["head"].get("repo") or {}).get("full_name") != repo:
-            report.append(f"#{number}: from a fork, skipped")
-            continue
-        fetched = git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
-                      check=False)
-        if fetched.returncode != 0:
-            report.append(f"#{number}: branch {branch} could not be fetched")
-            continue
-        labels = {l["name"] for l in pr.get("labels", [])}
-        old = git("rev-parse", f"origin/{branch}").stdout.strip()
-        outcome = merge_main_into(f"origin/{branch}", "origin/main", pr.get("draft", False), branch)
-        if outcome.status == "merged" and not push_workflows:
-            workflows = changed_workflows(old, "HEAD")
-            if workflows:
-                outcome = Outcome("workflows", workflows)
-        if outcome.status == "merged" and not dry_run:
-            pushed = git("push", "-q", "origin", f"HEAD:refs/heads/{branch}", check=False)
-            if pushed.returncode != 0:
-                # Usually someone pushed meanwhile (not a fast-forward any more); the next run
-                # looks again.
-                lines = pushed.stderr.strip().splitlines()
-                outcome = Outcome("push-failed", lines[-1:] or ["push refused"])
-        if outcome.status in ("conflict", "workflows"):
-            if not dry_run and LABEL not in labels:
-                gh.add_label(number)
-                gh.comment(number, conflict_comment(outcome.files, outcome.status == "workflows"))
-        elif outcome.status in ("merged", "up-to-date", "skipped") and LABEL in labels and not dry_run:
-            gh.remove_label(number)
-        if outcome.status == "merged" and start_ci and not dry_run:
-            gh.start_ci(branch)
-        detail = ", ".join(outcome.files or outcome.resolved)
-        report.append(f"#{number} ({branch}): {outcome.status}" + (f" [{detail}]" if detail else ""))
+        try:
+            report.append(update_one(gh, repo, pr, dry_run, start_ci, push_workflows))
+        except Exception as error:  # one broken PR or API hiccup must not stop the others
+            ok = False
+            report.append(f"#{pr['number']}: error: {error}")
+            git("merge", "--abort", check=False)
+            git("reset", "-q", "--hard", check=False)
         git("checkout", "-q", "--detach", "origin/main")
-    return report
+    return report, ok
 
 
 # ---------------------------------------------------------------------------------------------
@@ -356,15 +409,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "tidy-main":
         tidy_main(Path.cwd())
         return 0
-    report = update_prs(GitHub(args.repo), args.repo, args.pr, args.dry_run,
-                        start_ci=not args.no_start_ci, push_workflows=args.no_start_ci)
+    report, ok = update_prs(GitHub(args.repo), args.repo, args.pr, args.dry_run,
+                            start_ci=not args.no_start_ci, push_workflows=args.no_start_ci)
     text = "\n".join(f"- {line}" for line in report) or "- no open pull requests into main"
     print(text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
             f.write("### Open pull requests\n\n" + text + "\n")
-    return 0
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

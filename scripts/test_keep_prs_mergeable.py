@@ -44,6 +44,10 @@ class FoldTest(unittest.TestCase):
     def test_no_entries_leave_the_changelog_alone(self):
         self.assertEqual("x\n", kpm.fold_entries("x\n", []))
 
+    def test_an_empty_unreleased_keeps_a_blank_line_before_the_next_heading(self):
+        out = kpm.fold_entries("## Unreleased\n\n## 1.0\n", ["- new\n"])
+        self.assertEqual("## Unreleased\n\n- new\n\n## 1.0\n", out)
+
 
 class BudgetFloorTest(unittest.TestCase):
     def test_a_branch_keeps_its_raises_but_not_its_tightenings(self):
@@ -126,6 +130,18 @@ class TidyMainTest(RepoTest):
         self.assertEqual("", git(self.work, "status", "--porcelain"), "everything is committed")
         self.assertFalse(kpm.tidy_main(self.work), "a second run finds nothing to do")
 
+    def test_reused_or_nested_fragments_are_folded_once(self):
+        self.commit_on("main", {"changelog.d/claude/topic.md": "- nested fix\n"}, "nested")
+        self.commit_on("main", {"changelog.d/again.md": "- base entry\n- brand new\n"}, "again")
+        git(self.work, "pull", "-q", "origin", "main")
+        os.chdir(self.work)
+        self.assertTrue(kpm.tidy_main(self.work))
+        changelog = (self.work / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertEqual(1, changelog.count("- base entry"), "an entry already there is not repeated")
+        self.assertIn("- brand new\n", changelog)
+        self.assertIn("- nested fix\n", changelog)
+        self.assertFalse((self.work / "changelog.d" / "claude").exists())
+
 
 class FakeGitHub:
     def __init__(self, prs):
@@ -166,7 +182,9 @@ class UpdatePrsTest(RepoTest):
     def run_update(self, prs, **kw):
         gh = FakeGitHub(prs)
         os.chdir(self.work)
-        report = kpm.update_prs(gh, "me/mod", None, False, start_ci=True, push_workflows=False, **kw)
+        report, ok = kpm.update_prs(gh, "me/mod", None, False, start_ci=True, push_workflows=False,
+                                    **kw)
+        self.ok = ok
         return gh, report
 
     def test_adjacent_changelog_and_notes_lines_merge_and_ci_starts(self):
@@ -238,14 +256,74 @@ class UpdatePrsTest(RepoTest):
         merged = json.loads(self.read_origin("ready", "scripts/architecture_budget.json"))
         self.assertEqual(BUDGET, merged, "the branch now carries main's numbers")
 
-    def test_workflow_changes_on_main_are_left_to_a_person(self):
+    def test_budget_conflicts_resolve_to_main_numbers(self):
+        def budget(n):
+            b = json.loads(json.dumps(BUDGET))
+            b["max_lines"]["src/main/java/featurecat/lizzie/A.java"] = n
+            return {"scripts/architecture_budget.json": json.dumps(b, indent=2) + "\n"}
+
+        self.commit_on("draft", budget(1), "tightened in the PR")
+        self.commit_on("main", budget(2), "tightened on main")
+        gh, report = self.run_update([pr(10, "draft", draft=True)])
+        self.assertIn("merged", report[0])
+        merged = json.loads(self.read_origin("draft", "scripts/architecture_budget.json"))
+        self.assertEqual(2, merged["max_lines"]["src/main/java/featurecat/lizzie/A.java"])
+
+    def test_a_clean_pr_behind_workflow_changes_is_left_alone_without_a_label(self):
+        # The workflow token may not push workflow files, but GitHub can merge this PR as it is.
         self.commit_on("ready", {"ready.txt": "r\n"}, "ready")
         before = git(self.origin, "rev-parse", "ready")
         self.commit_on("main", {".github/workflows/ci.yml": "name: ci\n"}, "workflow")
         gh, report = self.run_update([pr(4, "ready")])
+        self.assertIn("behind", report[0])
+        self.assertEqual(before, git(self.origin, "rev-parse", "ready"))
+        self.assertEqual([], gh.calls)
+
+    def test_a_conflict_that_needs_workflow_changes_pushed_is_left_to_a_person(self):
+        self.commit_on(
+            "ready",
+            {"CHANGELOG.md": "# Changelog\n\n## Unreleased\n\n- pr entry\n- base entry\n"},
+            "ready",
+        )
+        before = git(self.origin, "rev-parse", "ready")
+        self.commit_on(
+            "main",
+            {
+                ".github/workflows/ci.yml": "name: ci\n",
+                "CHANGELOG.md": "# Changelog\n\n## Unreleased\n\n- main entry\n- base entry\n",
+            },
+            "workflow",
+        )
+        gh, report = self.run_update([pr(4, "ready")])
         self.assertIn("workflows", report[0])
         self.assertEqual(before, git(self.origin, "rev-parse", "ready"))
-        self.assertIn(("label", 4), gh.calls)
+        self.assertEqual(["comment", "label"], [c[0] for c in gh.calls])
+
+    def test_both_sides_editing_the_same_note_is_not_merged_by_keeping_both(self):
+        self.commit_on("ready", {"docs/MOD_NOTES.md": "# Notes\n\n- base note, pr wording\n"}, "pr")
+        self.commit_on("main", {"docs/MOD_NOTES.md": "# Notes\n\n- base note, main wording\n"}, "m")
+        gh, report = self.run_update([pr(9, "ready")])
+        self.assertIn("conflict", report[0])
+        self.assertIn("docs/MOD_NOTES.md", report[0])
+        self.assertIn(("label", 9), gh.calls)
+
+    def test_one_failing_pr_does_not_stop_the_others(self):
+        self.commit_on("bad", {"Main.java": "bad()\n"}, "bad")
+        self.commit_on("good", {"good.txt": "g\n"}, "good")
+        self.commit_on("main", {"Main.java": "main()\n"}, "main moved")
+
+        class Flaky(FakeGitHub):
+            def comment(self, number, body):
+                raise RuntimeError("HTTP 502")
+
+        gh = Flaky([pr(1, "bad"), pr(2, "good")])
+        os.chdir(self.work)
+        report, ok = kpm.update_prs(gh, "me/mod", None, False, start_ci=True, push_workflows=False)
+        self.assertFalse(ok)
+        self.assertIn("error", report[0])
+        self.assertIn("merged", report[1])
+        self.assertNotIn(("label", 1), gh.calls, "no label without the comment")
+        self.assertEqual("", git(self.work, "status", "--porcelain"))
 
     def test_up_to_date_and_fork_prs_are_not_touched(self):
         self.commit_on("ready", {"ready.txt": "r\n"}, "ready")
