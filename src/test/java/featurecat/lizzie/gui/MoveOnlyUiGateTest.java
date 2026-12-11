@@ -894,16 +894,18 @@ class MoveOnlyUiGateTest {
       TrackingLizzieFrame frame = configuredFrame();
       Lizzie.frame = frame;
 
-      javax.swing.SwingUtilities.invokeAndWait(frame::refreshAfterMove);
+      HeldRefresh held =
+          runAndHoldRefreshTimer(frame, frame::refreshAfterMove, "deferredMoveUiRefreshTimer");
 
       assertTrue((boolean) getField(LizzieFrame.class, frame, "redrawBoardSurfacesOnly"));
       assertEquals(
           0,
-          frame.fullRefreshes,
+          held.refreshesDuringInput(),
           "comments and layout work must not run in the move's input event.");
+      assertTrue(held.wasScheduled(), "secondary move UI is scheduled for after the input event");
+      assertEquals(180, held.timer().getInitialDelay());
 
-      Thread.sleep(260L);
-      javax.swing.SwingUtilities.invokeAndWait(() -> {});
+      held.fire();
       assertEquals(1, frame.fullRefreshes, "secondary move UI should still refresh after input.");
     } finally {
       env.close();
@@ -917,22 +919,21 @@ class MoveOnlyUiGateTest {
       TrackingLizzieFrame frame = configuredFrame();
       Lizzie.frame = frame;
 
-      javax.swing.SwingUtilities.invokeAndWait(
-          () -> {
-            frame.refreshAfterNavigation();
-            frame.refreshAfterNavigation();
-          });
+      HeldRefresh held =
+          runAndHoldRefreshTimer(
+              frame,
+              () -> {
+                frame.refreshAfterNavigation();
+                frame.refreshAfterNavigation();
+              },
+              "navigationRefreshTimer");
 
       assertTrue((boolean) getField(LizzieFrame.class, frame, "redrawBoardSurfacesOnly"));
       assertTrue((boolean) getField(LizzieFrame.class, frame, "redrawWinratePaneOnly"));
-      assertEquals(0, frame.fullRefreshes, "no full refresh inside the navigation step");
-      javax.swing.Timer timer =
-          (javax.swing.Timer) getField(LizzieFrame.class, frame, "navigationRefreshTimer");
-      assertTrue(timer.isRunning(), "the rest of the window follows shortly");
-      assertEquals(100, timer.getInitialDelay());
-      timer.stop();
-      javax.swing.SwingUtilities.invokeAndWait(
-          () -> timer.getActionListeners()[0].actionPerformed(null));
+      assertEquals(0, held.refreshesDuringInput(), "no full refresh inside the navigation step");
+      assertTrue(held.wasScheduled(), "the rest of the window follows shortly");
+      assertEquals(100, held.timer().getInitialDelay());
+      held.fire();
       assertEquals(1, frame.fullRefreshes, "one full refresh for the burst of steps");
     } finally {
       env.close();
@@ -1731,6 +1732,40 @@ class MoveOnlyUiGateTest {
     Field field = owner.getDeclaredField(name);
     field.setAccessible(true);
     field.set(target, value);
+  }
+
+  /**
+   * Runs {@code input} on the event thread and stops the frame's refresh timer in the same event.
+   * Swing timers fire on the event thread, so the timer cannot fire on its own however slow the
+   * machine is; the test fires it by hand instead of waiting on the wall clock.
+   */
+  private static HeldRefresh runAndHoldRefreshTimer(
+      TrackingLizzieFrame frame, Runnable input, String timerField) throws Exception {
+    Field field = LizzieFrame.class.getDeclaredField(timerField);
+    field.setAccessible(true);
+    HeldRefresh[] held = new HeldRefresh[1];
+    SwingUtilities.invokeAndWait(
+        () -> {
+          input.run();
+          int refreshes = frame.fullRefreshes;
+          javax.swing.Timer timer;
+          try {
+            timer = (javax.swing.Timer) field.get(frame);
+          } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+          }
+          boolean scheduled = timer != null && timer.isRunning();
+          if (timer != null) timer.stop();
+          held[0] = new HeldRefresh(timer, scheduled, refreshes);
+        });
+    return held[0];
+  }
+
+  private record HeldRefresh(
+      javax.swing.Timer timer, boolean wasScheduled, int refreshesDuringInput) {
+    void fire() throws Exception {
+      SwingUtilities.invokeAndWait(() -> timer.getActionListeners()[0].actionPerformed(null));
+    }
   }
 
   private static Object getField(Class<?> owner, Object target, String name) throws Exception {
