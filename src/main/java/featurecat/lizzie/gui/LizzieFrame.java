@@ -14106,7 +14106,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void testFilter(Integer txtFieldIntValue) {
-    // TODO Auto-generated method stub
     filter20 = new GaussianFilter(txtFieldIntValue);
     redrawBackgroundAnyway = true;
     redrawTree = true;
