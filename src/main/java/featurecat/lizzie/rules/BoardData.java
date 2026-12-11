@@ -3,6 +3,7 @@ package featurecat.lizzie.rules;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.MoveData;
+import featurecat.lizzie.analysis.WholeGameAnalysisPlan;
 import featurecat.lizzie.logging.EngineObservation;
 import java.util.*;
 
@@ -1069,6 +1070,19 @@ public class BoardData {
   }
 
   /**
+   * {@link #hasCompletePrimaryAnalysis} for a result that is still current: not made before the
+   * position, komi or rules changed ({@link #isChanged}). Whole-game and Continue analysis redo
+   * stale results however deep they are, in their deep pass. Their quick first pass (at most {@link
+   * WholeGameAnalysisPlan#DEFAULT_BASELINE_VISITS} visits) leaves a stale result alone: replacing
+   * it with a fresh shallow one would hide that it still needs the deep pass if the analysis is
+   * stopped before it gets there.
+   */
+  public boolean hasFreshPrimaryAnalysis(int targetVisits, boolean ownershipRequested) {
+    return (!isChanged || targetVisits <= WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS)
+        && hasCompletePrimaryAnalysis(targetVisits, ownershipRequested);
+  }
+
+  /**
    * Returns whether the primary payload is complete enough to be displayed as a whole-game result.
    *
    * <p>Supported Go positions always have pass available, so an empty candidate list is treated as
@@ -1076,15 +1090,6 @@ public class BoardData {
    * and GTP adapters do not expose a reliable terminal-position marker that would justify accepting
    * an empty list.
    */
-  /**
-   * {@link #hasCompletePrimaryAnalysis} for a result that is still current: not made before the
-   * position, komi or rules changed ({@link #isChanged}). Whole-game and Continue analysis redo
-   * stale results however deep they are.
-   */
-  public boolean hasFreshPrimaryAnalysis(int targetVisits, boolean ownershipRequested) {
-    return !isChanged && hasCompletePrimaryAnalysis(targetVisits, ownershipRequested);
-  }
-
   public boolean hasCompletePrimaryAnalysis(int targetVisits, boolean ownershipRequested) {
     MoveData firstMove = bestMoves == null || bestMoves.isEmpty() ? null : bestMoves.get(0);
     return getPlayouts() >= Math.max(1, targetVisits)

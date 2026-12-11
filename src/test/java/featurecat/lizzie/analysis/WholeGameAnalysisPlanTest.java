@@ -129,14 +129,16 @@ class WholeGameAnalysisPlanTest {
   }
 
   @Test
-  void staleResultsAreRedoneHoweverDeepTheyAre() {
+  void staleResultsAreRedoneHoweverDeepTheyAreInTheDeepPassOnly() {
     BoardData rootData = BoardData.empty(BOARD_SIZE, BOARD_SIZE);
     installCompleteAnalysis(rootData, 5000, false);
     rootData.isChanged = true; // made before a move was inserted, or before a komi change
     BoardHistoryNode root = new BoardHistoryNode(rootData);
     WholeGameAnalysisPlan plan = WholeGameAnalysisPlan.create(root, 32, 500);
 
-    assertEquals(List.of(root), plan.positionsMissingAnalysis(32, false));
+    // A fresh 32-visit result would hide, after a stop, that it still needs the deep pass.
+    assertTrue(plan.positionsMissingAnalysis(32, false).isEmpty(), "the quick pass keeps it");
+    assertTrue(WholeGameAnalysisPlan.collectRequestNodes(List.of(root), 32, false).isEmpty());
     assertEquals(List.of(root), plan.positionsMissingAnalysis(500, false));
     assertEquals(
         List.of(root), WholeGameAnalysisPlan.collectRequestNodes(List.of(root), 500, false));

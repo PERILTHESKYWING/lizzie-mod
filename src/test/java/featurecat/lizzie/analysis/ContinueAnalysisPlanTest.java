@@ -47,6 +47,23 @@ class ContinueAnalysisPlanTest {
   }
 
   @Test
+  void aContinueStoppedAfterItsQuickPassStillFindsEveryMoveAfterTheChange() {
+    List<BoardHistoryNode> game = game(10);
+    for (BoardHistoryNode node : game) analyse(node, 500);
+    game.get(2).getData().clearAnalysisPayloadState(); // the inserted move
+    for (BoardHistoryNode node : game.subList(3, game.size())) node.getData().isChanged = true;
+    BoardHistoryNode root = game.get(0);
+    ContinueAnalysisPlan picked = ContinueAnalysisPlan.of(root, 500);
+    WholeGameAnalysisPlan session = picked.wholeGamePlan(root, picked.visits());
+
+    // The quick pass, then a stop before the deep pass.
+    for (BoardHistoryNode node : session.positionsMissingAnalysis(32, false)) analyse(node, 32);
+
+    assertEquals(picked.positions(), ContinueAnalysisPlan.of(root, 500).positions());
+    assertEquals(500, ContinueAnalysisPlan.of(root, 500).visits());
+  }
+
+  @Test
   void anUnanalysedGameIsAnalysedWholeAtTheFallbackDepthWithinTheAllowedRange() {
     List<BoardHistoryNode> game = game(3);
 

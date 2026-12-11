@@ -98,8 +98,14 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   their analysis back (stale = `isChanged` where the position or prisoners changed; nothing but the
   comment where the side to move flipped). XIAO (2026-12-11): Continue must redo everything from
   the change onward, so stale results count as missing there and in whole-game analysis
-  (`BoardData.hasFreshPrimaryAnalysis`); only the moves before the change keep their results.
+  (`BoardData.hasFreshPrimaryAnalysis`, deep pass only: the 32-visit quick pass leaves stale results so
+  a stopped run still knows what is left); only the moves before the change keep their results.
   The stale mark is saved as a `stale=1` header token in `LZ`/`LZ2` (`SgfAnalysisPayloadWriter`).
+  `LZ` header names are written without spaces (`rules/SgfAnalysisHeader`): "Whole-game deep
+  analysis" in a header made every move reopen at 50% with PDA 1.5 (graph flat, live analysis
+  replacing the results); old files are joined back on reading. Re-analyse only redoes stale or
+  short moves and says so when there are none (`analysis/ReanalysisPlan`). Running analysis stops on
+  a change of the rules in use only (`analysis/AnalysisRulesSignature`), not of any rule setting.
   Chinese name is 补全分析/補全分析: 继续分析 was already the live-analysis button and Resume.
 - Graph and candidate visuals: `gui/CandidateGlow` (glow on each candidate's disc in its own hue,
   strength by visit share, best move full; halo clipped off neighbouring stones. XIAO rejected a wide
