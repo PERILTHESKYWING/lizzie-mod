@@ -149,6 +149,7 @@ final class LiveGrillMeHost implements GrillMeHost {
       return;
     }
     hidden = true;
+    frame.wholeGameAnalysisResultView().hold(true); // an analysed game shows candidates otherwise
     blackCandidates = settings.showBlackCandidates;
     whiteCandidates = settings.showWhiteCandidates;
     nextMoves = settings.showNextMoves;
@@ -180,6 +181,7 @@ final class LiveGrillMeHost implements GrillMeHost {
     settings.showWhiteCandidates = shown && whiteCandidates;
     settings.showWinrateGraph = shown && winrateGraph;
     settings.showTitleWr = shown && titleWinrate;
+    frame.wholeGameAnalysisResultView().hold(!shown);
     frame.refreshContainer();
   }
 
@@ -195,6 +197,7 @@ final class LiveGrillMeHost implements GrillMeHost {
       return;
     }
     hidden = false;
+    frame.wholeGameAnalysisResultView().hold(false);
     settings.showBlackCandidates = blackCandidates;
     settings.showWhiteCandidates = whiteCandidates;
     settings.showNextMoves = nextMoves;
