@@ -15,9 +15,35 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 
 - Branch from `origin/main`, open a **draft** PR, wait until every check has finished, then mark it
   ready (`POST /repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`).
+- **Right before marking ready, merge `origin/main` into the branch** (`git fetch origin main && git
+  merge origin/main`), push, and let CI finish again if anything came in. Conflicts are cheapest
+  while you still know the change.
 - **Never stack PRs** (base = another PR's branch): if the lower one merges first, merging the upper
   one lands in a dead branch instead of `main` (this happened with the Fox PR).
-- Two PRs that both add a `CHANGELOG.md` entry conflict; merge `main` into the later one and keep both.
+- **Do not edit `CHANGELOG.md` in a PR** (this overrides AGENTS.md here): add the entry as a new file
+  `changelog.d/<branch name after claude/>.md` (see `changelog.d/README.md`). Almost every PR used to
+  add a line at the top of `## Unreleased`, so every merge made the other open PRs conflict.
+- **Do not edit `scripts/architecture_budget.json` in a PR and do not run `--tighten`** (this
+  overrides AGENTS.md here). A PR only has to fit main's numbers. Two PRs that each tightened made
+  each other conflict, and once merged a PR's lower number failed the next PR (main went red that
+  way on 2026-12-11). Raise a number only on purpose, with the reason in the PR description.
+- `.github/workflows/keep-prs-mergeable.yml` (`scripts/keep_prs_mergeable.py`) runs after every push
+  to `main`, every 3 hours and when a PR is marked ready. It folds `changelog.d` into `CHANGELOG.md`
+  and tightens the budgets on `main`, then merges `main` into open PRs: ready ones whenever `main`
+  moved past them, drafts only when they conflict. It resolves conflicts in files where both sides
+  only add lines (CHANGELOG, `changelog.d`, this file, `CLAUDE.md`, translation bundles) by keeping
+  both, keeps main's budget numbers unless the branch raised one, pushes `Merge main into <branch>`
+  and starts CI on the branch. So **fetch and merge your branch before pushing** (never force-push
+  over that commit). A `merge-conflict` label with a bot comment means it could not resolve the
+  conflict (code, or `main` brought workflow changes the workflow token may not push): merge
+  `origin/main` and fix it by hand; the label clears itself. An optional `PR_SYNC_TOKEN` secret
+  (contents + workflows write) lets it push workflow changes too, and its pushes start CI directly.
+- Conflict hotspots, files most PRs touch (of 54 PR merges from 2026-11-20 to 2026-12-11):
+  CHANGELOG 49, budget file 25, each translation bundle 19, this file 18, `LizzieFrame` 15, `Menu`
+  11, `BoardRenderer` 9, `Lizzie` 7, `TopHeaderPanel` 6, `Utils` 6. In them: put new code in a new
+  class and call it with one line; add translation keys and notes here next to related ones, not
+  at the end of the file where every other PR appends; never reformat or reorder lines you did not
+  change. Conflicts cannot be made impossible (two PRs can change the same line), only rare.
 - CI sometimes fails on Maven Central `429 Too Many Requests` before any test runs: re-run the job.
 
 ## Budgets and rules in practice
@@ -26,7 +52,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   lines too), but `Lizzie.config/frame/board` references in **code only**. Offset new lines in hot
   spots by deleting commented-out dead code or `// TODO Auto-generated method stub` lines; offset
   references by passing dependencies in or folding repeated lookups into a local.
-- Run `--tighten` after shrinking a file and commit the lower budget.
+- Main's budgets are tightened automatically after each merge, so they equal the current counts: a
+  PR cannot grow a budgeted file at all, only offset (see above).
 - New user-visible strings go into all 8 bundles at the same position, translated.
 
 ## Local testing in a cloud container

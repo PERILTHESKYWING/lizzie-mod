@@ -5,6 +5,8 @@ on:
     branches:
       - main
   pull_request:
+  # Lets keep-prs-mergeable.yml start CI on a PR branch it updated (its pushes start no workflow).
+  workflow_dispatch:
 
 permissions:
   contents: read
