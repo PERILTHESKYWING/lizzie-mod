@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.analysis.AutomaticQuickAnalysisTask;
 import featurecat.lizzie.gui.PerchMotion.Act;
 import featurecat.lizzie.gui.PerchMotion.Clip;
 import featurecat.lizzie.gui.PerchMotion.Frame;
@@ -88,6 +89,13 @@ final class ClawdPerch extends JComponent {
   private Object root;
   private BoardHistoryNode seen;
   private BoardHistoryNode settled;
+
+  /** Whether {@link #settled} had no next move while the board showed it. */
+  private boolean settledWasTip;
+
+  /** The first move played on past the end of a record that has its result; see PerchWatch. */
+  private BoardHistoryNode playedOn;
+
   private BoardHistoryNode pending;
   private long pendingSince;
   private long lastActivity;
@@ -187,13 +195,14 @@ final class ClawdPerch extends JComponent {
 
   /**
    * Adds the switch for the perch to {@code menu}; it finds the perch of the window the menu
-   * belongs to when it opens.
+   * belongs to when it opens. The menu bar ({@code owner}) is not in the window when the menus open
+   * from the window's own menu strip, so the menu's popup chain is followed first.
    */
   static void addMenuItem(JMenu menu, ResourceBundle bundle, JComponent owner) {
     JFontCheckBoxMenuItem item = new JFontCheckBoxMenuItem(bundle.getString("Menu.perchClawd"));
     item.addActionListener(
         e -> {
-          ClawdPerch perch = of(owner);
+          ClawdPerch perch = ofAny(menu, owner);
           if (perch != null) {
             perch.setShown(item.isSelected());
           }
@@ -202,7 +211,7 @@ final class ClawdPerch extends JComponent {
         new MenuListener() {
           @Override
           public void menuSelected(MenuEvent e) {
-            ClawdPerch perch = of(owner);
+            ClawdPerch perch = ofAny(menu, owner);
             item.setEnabled(perch != null);
             item.setSelected(perch != null && perch.isOn());
           }
@@ -216,11 +225,32 @@ final class ClawdPerch extends JComponent {
     menu.add(item);
   }
 
-  /** The perch of the window {@code component} is in, or null. */
+  /** The perch of the window the first of {@code components} that has one is in, or null. */
+  static ClawdPerch ofAny(Component... components) {
+    for (Component component : components) {
+      ClawdPerch perch = of(component);
+      if (perch != null) {
+        return perch;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The perch of the window {@code component} is in, or null. A popup menu leads to the component
+   * that showed it (a heavyweight popup has a root pane of its own, without a perch).
+   */
   static ClawdPerch of(Component component) {
-    JRootPane rootPane = component == null ? null : SwingUtilities.getRootPane(component);
-    Object perch = rootPane == null ? null : rootPane.getClientProperty(ClawdPerch.class);
-    return perch instanceof ClawdPerch ? (ClawdPerch) perch : null;
+    for (Component at = component; at != null; ) {
+      if (at instanceof JRootPane) {
+        Object perch = ((JRootPane) at).getClientProperty(ClawdPerch.class);
+        if (perch instanceof ClawdPerch) {
+          return (ClawdPerch) perch;
+        }
+      }
+      at = at instanceof JPopupMenu ? ((JPopupMenu) at).getInvoker() : at.getParent();
+    }
+    return null;
   }
 
   @Override
@@ -288,10 +318,15 @@ final class ClawdPerch extends JComponent {
       root = start;
       seen = node;
       settled = node;
+      settledWasTip = node.next().isEmpty();
+      playedOn = null;
       pending = null;
       activity();
       play(Act.ARRIVE, null);
       return;
+    }
+    if (node == settled) {
+      settledWasTip = node.next().isEmpty(); // a record may still be loading into this game
     }
     if (node != seen) {
       seen = node;
@@ -302,9 +337,9 @@ final class ClawdPerch extends JComponent {
     }
   }
 
-  /** The whole game has been analysed. */
-  void analysed() {
-    if (isVisible() && isOn()) {
+  /** Quick analysis of the game ended: the seal only when it ended with every move analysed. */
+  void analysed(AutomaticQuickAnalysisTask.EndReason reason) {
+    if (reason == AutomaticQuickAnalysisTask.EndReason.COMPLETED && isVisible() && isOn()) {
       activity();
       play(Act.ANALYSED, null);
     }
@@ -314,10 +349,15 @@ final class ClawdPerch extends JComponent {
   void settled() {
     BoardHistoryNode node = seen;
     BoardHistoryNode before = settled;
+    boolean beforeWasTip = settledWasTip;
     settled = node;
+    settledWasTip = node != null && node.next().isEmpty();
     pending = null;
     if (node == null || before == null || node.previous().orElse(null) != before) {
       return;
+    }
+    if (beforeWasTip && playedOn == null && !result(history.get()).isBlank()) {
+      playedOn = node; // played on from the end of a finished game: no longer its end
     }
     pending = node;
     pendingSince = clock.getAsLong();
@@ -331,8 +371,7 @@ final class ClawdPerch extends JComponent {
       pending = null;
       return;
     }
-    String result = game.getGameInfo() == null ? "" : game.getGameInfo().getResult();
-    PerchWatch.Facts facts = PerchWatch.facts(node, result);
+    PerchWatch.Facts facts = PerchWatch.facts(node, result(game), playedOn);
     if (facts == null) {
       pending = null;
       return;
@@ -350,6 +389,12 @@ final class ClawdPerch extends JComponent {
     pending = null;
     retry.stop();
     react(event, facts);
+  }
+
+  private static String result(BoardHistoryList game) {
+    String result =
+        game == null || game.getGameInfo() == null ? "" : game.getGameInfo().getResult();
+    return result == null ? "" : result;
   }
 
   void react(PerchWatch.Event event, PerchWatch.Facts facts) {
@@ -464,7 +509,7 @@ final class ClawdPerch extends JComponent {
     long now = clock.getAsLong();
     long t = now - clipStart;
     if (act != null && clip.done(t)) {
-      x = clip.endX();
+      x = clamp(clip.endX());
       if (act.pastime()) {
         nextPastime = now + PASTIME_GAP + random.nextInt(50_000);
       }
@@ -545,8 +590,11 @@ final class ClawdPerch extends JComponent {
       int fromRight = getWidth() - standing();
       setBounds(free);
       if (x >= 0) {
+        int was = standing();
         x = clamp(getWidth() - fromRight);
-        if (act == null && clip != null) {
+        if (act != null && clip != null) {
+          clip = clip.shifted(x - was); // the act plays on at his new place
+        } else if (clip != null) {
           clip = sleeping ? PerchMotion.sleep(x) : PerchMotion.rest(x);
           clipStart = clock.getAsLong();
         }

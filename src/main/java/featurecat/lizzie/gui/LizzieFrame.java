@@ -17599,7 +17599,7 @@ public class LizzieFrame extends JFrame {
               public void completed(AutomaticQuickAnalysisTask.Settlement settlement) {
                 if (automaticQuickAnalysisRoot != root || currentHistoryRoot() != root) return;
                 if (analysisCache != null) analysisCache.saveCurrent();
-                if (clawdPerch != null) clawdPerch.analysed();
+                if (clawdPerch != null) clawdPerch.analysed(settlement.reason());
                 refreshCompletedSilentAnalysisProgress();
                 if (settlement.restore().permitsForegroundAnalysis()) {
                   resumeForegroundAnalysisForCurrentPosition(settlement.positionAlreadyConfirmed());

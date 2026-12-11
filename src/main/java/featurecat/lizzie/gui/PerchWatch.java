@@ -22,6 +22,13 @@ final class PerchWatch {
   /** How many stones one move must take for Clawd to hold one up. */
   static final int CAPTURE_STONES = 3;
 
+  /**
+   * The visits a position needs before its win rate is compared with the other position's: this
+   * many, or half the other's when that is fewer. The first few visits of a new position swing too
+   * much to call a blunder.
+   */
+  static final int JUDGE_VISITS = 100;
+
   enum Event {
     GAME_END,
     PASS,
@@ -66,8 +73,10 @@ final class PerchWatch {
    * setup step).
    *
    * @param result the game's result as the record gives it, such as {@code B+R}; empty when none
+   * @param playedOn the first move played on past the end of the record after it had its result, or
+   *     null: it and the moves after it are not the end of the game, though they end the line
    */
-  static Facts facts(BoardHistoryNode node, String result) {
+  static Facts facts(BoardHistoryNode node, String result, BoardHistoryNode playedOn) {
     if (node == null || node.previous().isEmpty()) {
       return null;
     }
@@ -85,12 +94,13 @@ final class PerchWatch {
     double loss = Double.NaN;
     if (analysed(prior)) {
       before = prior.winrate;
-      if (analysed(data)) {
+      if (analysed(data) && deepEnough(data, prior) && deepEnough(prior, data)) {
         loss = before - (100 - data.winrate);
       }
     }
     boolean onlyMove = !data.isPassNode() && onlyMove(prior, data, before);
-    boolean last = node.next().isEmpty() && result != null && !result.isBlank();
+    boolean last =
+        node.next().isEmpty() && result != null && !result.isBlank() && !atOrAfter(node, playedOn);
     return new Facts(
         data.isPassNode(),
         Math.max(0, captured),
@@ -138,8 +148,25 @@ final class PerchWatch {
     return null;
   }
 
+  /** Whether {@code node} is {@code from} or a move after it. */
+  static boolean atOrAfter(BoardHistoryNode node, BoardHistoryNode from) {
+    if (from == null) {
+      return false;
+    }
+    for (BoardHistoryNode at = node; at != null; at = at.previous().orElse(null)) {
+      if (at == from) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private static boolean analysed(BoardData data) {
     return data.getPlayouts() > 0 && Double.isFinite(data.winrate);
+  }
+
+  private static boolean deepEnough(BoardData data, BoardData other) {
+    return data.getPlayouts() >= Math.min(JUDGE_VISITS, other.getPlayouts() / 2);
   }
 
   /**
