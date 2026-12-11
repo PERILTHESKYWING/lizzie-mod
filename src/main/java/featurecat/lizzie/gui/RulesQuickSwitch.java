@@ -1,30 +1,35 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.analysis.DefaultRules;
 import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.analysis.KataGoRules;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.RulePreset;
 import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardHistoryList;
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
-import org.json.JSONObject;
 
 /**
- * Switches the rules and the komi together from the rules caption's menu. The komi goes to the
- * engine before the rules, so the game that is re-sent once the engine confirms the rules already
- * has it; in a handicap game the komi is left alone. The choice also becomes the rules new games
- * start with: KataGo's startup rules, the komi a cleared board gets on every engine, and the komi
- * the new-game dialogs offer.
+ * Switches the current game's rules and komi together from the rules caption's menu, and sets the
+ * default rules from its submenu. The komi goes to the engine before the rules, so the game that is
+ * re-sent once the engine confirms the rules already has it; in a handicap game the komi is left
+ * alone. Rules picked for the current game stay with it; new games and files that name no rules get
+ * the default rules, which are KataGo's startup rules, and their komi, which a cleared board gets
+ * on every engine and the new-game dialogs offer.
  */
 final class RulesQuickSwitch implements RulesQuickMenu.Actions {
   private final Leelaz engine;
   private final Iterable<Leelaz> engines;
   private final GameInfo game;
+  private final Supplier<BoardHistoryList> history;
   private final Config config;
   private final ManualRulesSelection selection;
   private final ResourceBundle strings;
@@ -35,6 +40,7 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
       Leelaz engine,
       Iterable<Leelaz> engines,
       GameInfo game,
+      Supplier<BoardHistoryList> history,
       Config config,
       ManualRulesSelection selection,
       ResourceBundle strings,
@@ -43,6 +49,7 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
     this.engine = engine;
     this.engines = engines == null ? List.of() : engines;
     this.game = game;
+    this.history = history;
     this.config = config;
     this.selection = selection;
     this.strings = strings;
@@ -65,17 +72,49 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
             engine,
             engines,
             game,
+            board::getHistory,
             config,
             new ManualRulesSelection(config, () -> board, () -> frame),
             strings,
             showMessage,
             frame::setRules);
     KataGoRules current = KataGoRules.parse(engine.recentRulesLine).orElse(null);
+    Optional<RulePreset> defaultPreset = defaultPreset(config);
+    String picked = board.getHistory().pickedRulePreset();
     return RulesQuickMenu.build(
         strings,
-        RulePreset.of(current, game.getKomi(), RulePreset.chosen(config)),
+        RulePreset.of(current, game.getKomi(), RulePreset.recognisedFirst(config, picked)),
+        defaultPreset,
+        defaultName(strings, config, defaultPreset),
         game.getHandicap() > 0,
         actions);
+  }
+
+  /**
+   * The default rule set: the one chosen in the Default rules menu, else the one the default rules
+   * and the komi of new games are (rules saved by the rules dialog before it said which).
+   */
+  static Optional<RulePreset> defaultPreset(Config config) {
+    Optional<RulePreset> chosen = RulePreset.chosen(config);
+    if (chosen.isPresent()) {
+      return chosen;
+    }
+    double komi = config.newGameKomi == null ? 7.5 : config.newGameKomi;
+    return DefaultRules.of(config).flatMap(rules -> RulePreset.of(rules, komi, Optional.empty()));
+  }
+
+  /**
+   * The default rules' short name: a rule set's caption, the rules' family, or the engine's own.
+   */
+  static String defaultName(
+      ResourceBundle strings, Config config, Optional<RulePreset> defaultPreset) {
+    if (defaultPreset.isPresent()) {
+      return strings.getString(defaultPreset.get().captionKey());
+    }
+    return strings.getString(
+        DefaultRules.of(config)
+            .map(rules -> rules.summary().labelKey())
+            .orElse("RulesQuickMenu.defaultRulesEngine"));
   }
 
   @Override
@@ -84,16 +123,8 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
       showMessage.accept(strings.getString("AnalysisSettings.reuseStatus.existing_lease"));
       return;
     }
-    try {
-      rememberForNewGames(preset);
-    } catch (IOException failure) {
-      showMessage.accept(strings.getString("Lizzie.save.error") + failure.getLocalizedMessage());
-      return;
-    }
-    engine.orikomi = (float) preset.komi();
-    for (Leelaz other : engines) {
-      if (other != null) other.orikomi = engine.orikomi;
-    }
+    BoardHistoryList shown = history.get();
+    if (shown != null) shown.pickRulePreset(preset.name());
     if (game.getHandicap() <= 0 && game.getKomi() != preset.komi()) {
       engine.komi(preset.komi());
       game.changeKomi();
@@ -108,19 +139,28 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
   }
 
   @Override
-  public void openRulesDialog() {
-    openRulesDialog.run();
+  public void makeDefault(RulePreset preset) {
+    try {
+      selection.saveAsDefault(preset);
+    } catch (IOException failure) {
+      showMessage.accept(strings.getString("Lizzie.save.error") + failure.getLocalizedMessage());
+      return;
+    }
+    engine.orikomi = (float) preset.komi();
+    for (Leelaz other : engines) {
+      if (other != null) other.orikomi = engine.orikomi;
+    }
+    BoardHistoryList shown = history.get();
+    if (shown != null
+        && shown.captureSessionRules().kind() == BoardHistoryList.SessionRulesKind.UNSPECIFIED) {
+      shown.pickRulePreset(""); // a game without rules of its own is shown with the default
+      DefaultRules.applyToGameWithoutRules(
+          engine, preset.rules(), () -> history.get() == shown, SwingUtilities::invokeLater);
+    }
   }
 
-  /** Saves the preset as KataGo's startup rules and its komi as the komi of new games. */
-  private void rememberForNewGames(RulePreset preset) throws IOException {
-    JSONObject newGames =
-        new JSONObject()
-            .put(RulePreset.CHOSEN_KEY, preset.name())
-            .put("new-game-komi", preset.komi())
-            .put("new-engine-game-komi", preset.komi());
-    selection.saveStartupRules(preset.rules(), true, newGames);
-    config.newGameKomi = preset.komi();
-    config.newEngineGameKomi = preset.komi();
+  @Override
+  public void openRulesDialog() {
+    openRulesDialog.run();
   }
 }

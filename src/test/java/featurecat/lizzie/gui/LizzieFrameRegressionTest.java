@@ -4087,7 +4087,7 @@ class LizzieFrameRegressionTest {
     public void refresh() {}
 
     @Override
-    protected void showWholeGameAnalysisCompleteNotice() {}
+    protected void showWholeGameAnalysisCompleteNotice(String key) {}
 
     @Override
     protected void disposeWholeGameAnalysisDialog(WholeGameAnalysisDialog dialog) {

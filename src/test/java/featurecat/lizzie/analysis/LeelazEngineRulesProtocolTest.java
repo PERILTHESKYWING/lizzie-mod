@@ -512,7 +512,7 @@ class LeelazEngineRulesProtocolTest {
       fixture.engine.commandLists.add("kata-set-rules");
       Lizzie.config.autoLoadKataRules = true;
       Lizzie.config.kataRules = CHINESE;
-      fixture.engine.confirmKataRulesAfterStartup(false, 50L, TimeUnit.SECONDS.toMillis(2));
+      fixture.engine.confirmKataRulesAfterStartup(false, TimeUnit.SECONDS.toMillis(2));
       assertTrue(fixture.output.toString().contains("kata-set-rules"));
       int setId = commandIdFor(fixture.output.toString(), "kata-set-rules");
       fixture.engine.dispatchReaderLineForTest("=" + setId);
@@ -530,7 +530,7 @@ class LeelazEngineRulesProtocolTest {
       fixture.engine.commandLists.add("kata-get-rules");
       Lizzie.config.autoLoadKataRules = true;
       Lizzie.config.kataRules = CHINESE;
-      fixture.engine.confirmKataRulesAfterStartup(false, 50L, TimeUnit.SECONDS.toMillis(2));
+      fixture.engine.confirmKataRulesAfterStartup(false, TimeUnit.SECONDS.toMillis(2));
       assertFalse(fixture.output.toString().contains("kata-set-rules"));
       int queryId = commandIdFor(fixture.output.toString(), "kata-get-rules");
       fixture.engine.dispatchReaderLineForTest("=" + queryId + " " + CHINESE);
@@ -545,7 +545,7 @@ class LeelazEngineRulesProtocolTest {
       Lizzie.config.autoLoadKataRules = true;
       Lizzie.config.kataRules = CHINESE;
       Leelaz isolated = fixture.secondEngine();
-      isolated.confirmKataRulesAfterStartup(true, 50L, TimeUnit.SECONDS.toMillis(2));
+      isolated.confirmKataRulesAfterStartup(true, TimeUnit.SECONDS.toMillis(2));
       int setId = commandIdFor(fixture.secondOutput.toString(), "kata-set-rules");
       isolated.dispatchReaderLineForTest("=" + setId);
       int queryId = commandIdFor(fixture.secondOutput.toString(), "kata-get-rules");
@@ -561,7 +561,7 @@ class LeelazEngineRulesProtocolTest {
     try (Fixture fixture = Fixture.ordinary()) {
       Lizzie.config.autoLoadKataRules = true;
       Lizzie.config.kataRules = "not-a-rules-value";
-      fixture.engine.confirmKataRulesAfterStartup(false, 50L, TimeUnit.SECONDS.toMillis(2));
+      fixture.engine.confirmKataRulesAfterStartup(false, TimeUnit.SECONDS.toMillis(2));
       assertFalse(fixture.output.toString().contains("kata-set-rules"));
       int queryId = commandIdFor(fixture.output.toString(), "kata-get-rules");
       fixture.engine.dispatchReaderLineForTest("=" + queryId + " " + CHINESE);
@@ -570,24 +570,73 @@ class LeelazEngineRulesProtocolTest {
   }
 
   @Test
-  void startupConfirmationDoesNotBlockCallerBeforeCommandListCompletes() throws Exception {
+  void startupRulesGoOutFromTheStartupActionBeforeTheCommandListArrives() throws Exception {
+    // The startup action runs once KataGo has said its name, usually before its command list is
+    // read. Only the startup action's own commands get through while the engine starts, so the
+    // rules must go out from it, not from a helper thread that waits for the list.
     try (Fixture fixture = Fixture.ordinary()) {
       Field ready = Leelaz.class.getDeclaredField("endGetCommandList");
       ready.setAccessible(true);
       ready.setBoolean(fixture.engine, false);
-      long startedAt = System.nanoTime();
-      fixture.engine.confirmKataRulesAfterStartup(
-          false, TimeUnit.SECONDS.toMillis(2), TimeUnit.SECONDS.toMillis(2));
-      assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt) < 500L);
-      assertFalse(fixture.output.toString().contains("kata-get-rules"));
-      assertEquals(EngineRulesResult.Status.PENDING, fixture.engine.engineRulesResult().status());
+      fixture.engine.commandLists.clear();
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = CHINESE;
+
+      fixture.engine.confirmKataRulesAfterStartup(false, TimeUnit.SECONDS.toMillis(2));
+
+      int setId = commandIdFor(fixture.output.toString(), "kata-set-rules");
+      fixture.engine.commandLists.addAll(List.of("kata-set-rules", "kata-get-rules"));
       ready.setBoolean(fixture.engine, true);
-      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-      while (System.nanoTime() < deadline
-          && !fixture.output.toString().contains("kata-get-rules")) {
-        Thread.sleep(20L);
-      }
-      assertTrue(fixture.output.toString().contains("kata-get-rules"));
+      fixture.engine.dispatchReaderLineForTest("=" + setId);
+      int queryId = commandIdFor(fixture.output.toString(), "kata-get-rules");
+      fixture.engine.dispatchReaderLineForTest("=" + queryId + " " + CHINESE);
+      assertTrue(fixture.engine.engineRulesResult().isConfirmed());
+      assertTrue(
+          fixture
+              .engine
+              .engineRulesResult()
+              .observed()
+              .semanticallyEquals(KataGoRules.parse(CHINESE).orElseThrow()));
+    }
+  }
+
+  @Test
+  void startupQueryGoesOutBeforeTheCommandListArrivesWithoutDefaultRules() throws Exception {
+    try (Fixture fixture = Fixture.ordinary()) {
+      Field ready = Leelaz.class.getDeclaredField("endGetCommandList");
+      ready.setAccessible(true);
+      ready.setBoolean(fixture.engine, false);
+      Lizzie.config.autoLoadKataRules = false;
+
+      fixture.engine.confirmKataRulesAfterStartup(false, TimeUnit.SECONDS.toMillis(2));
+
+      assertFalse(fixture.output.toString().contains("kata-set-rules"));
+      int queryId = commandIdFor(fixture.output.toString(), "kata-get-rules");
+      ready.setBoolean(fixture.engine, true);
+      fixture.engine.dispatchReaderLineForTest("=" + queryId + " " + CHINESE);
+      assertTrue(fixture.engine.engineRulesResult().isConfirmed());
+    }
+  }
+
+  @Test
+  void aStartupSetSentBeforeTheListSkipsTheQueryTheListTurnsOutNotToHave() throws Exception {
+    try (Fixture fixture = Fixture.ordinary()) {
+      Field ready = Leelaz.class.getDeclaredField("endGetCommandList");
+      ready.setAccessible(true);
+      ready.setBoolean(fixture.engine, false);
+      fixture.engine.commandLists.clear();
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = CHINESE;
+
+      fixture.engine.confirmKataRulesAfterStartup(false, TimeUnit.SECONDS.toMillis(2));
+      int setId = commandIdFor(fixture.output.toString(), "kata-set-rules");
+      fixture.engine.commandLists.add("kata-set-rules");
+      ready.setBoolean(fixture.engine, true);
+      fixture.engine.dispatchReaderLineForTest("=" + setId);
+
+      assertFalse(fixture.output.toString().contains("kata-get-rules"));
+      assertEquals(
+          EngineRulesResult.Reason.QUERY_UNSUPPORTED, fixture.engine.engineRulesResult().reason());
     }
   }
 

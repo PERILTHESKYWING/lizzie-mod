@@ -75,7 +75,7 @@ class RulesQuickSwitchTest {
       assertFalse(commands.contains(" komi "), commands);
       assertTrue(commands.contains(" kata-set-rules "), commands);
       assertEquals(0.5, game.getKomi());
-      assertEquals(7.0f, fixture.engine.orikomi, "new games still start with the komi");
+      assertEquals(7.5f, fixture.engine.orikomi, "new games keep the default komi");
     }
   }
 
@@ -118,13 +118,44 @@ class RulesQuickSwitchTest {
   }
 
   @Test
-  void theChoiceBecomesTheRulesNewGamesStartWith() throws Exception {
+  void rulesPickedForTheGameLeaveTheDefaultAlone() throws Exception {
+    try (Fixture fixture = new Fixture()) {
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = RulePreset.CHINESE.rules().toGtpArgument();
+      Lizzie.config.uiConfig.put(RulePreset.CHOSEN_KEY, RulePreset.CHINESE.name());
+      Lizzie.config.newGameKomi = 7.5;
+
+      fixture.apply(RulePreset.JAPANESE);
+
+      assertTrue(
+          KataGoRules.parse(Lizzie.config.kataRules)
+              .orElseThrow()
+              .semanticallyEquals(RulePreset.CHINESE.rules()));
+      assertEquals(Optional.of(RulePreset.CHINESE), RulePreset.chosen(Lizzie.config));
+      assertEquals(7.5, Lizzie.config.newGameKomi);
+      for (Leelaz engine : fixture.engines) {
+        assertEquals(7.5f, engine.orikomi, "a cleared board still gets the default komi");
+      }
+      assertEquals("JAPANESE", Lizzie.board.getHistory().pickedRulePreset(), "kept with the game");
+      assertEquals(
+          Optional.of(RulePreset.CHINESE),
+          RulePreset.recognisedFirst(
+              Lizzie.config,
+              new BoardHistoryList(featurecat.lizzie.rules.BoardData.empty(19, 19))
+                  .pickedRulePreset()),
+          "a new game is recognised by the default");
+    }
+  }
+
+  @Test
+  void theDefaultMenuMakesTheRulesTheDefaultAndAGameWithoutRulesGetsThem() throws Exception {
     try (Fixture fixture = new Fixture()) {
       Lizzie.config.autoLoadKataRules = false;
       Lizzie.config.newGameKomi = 7.5;
       Lizzie.config.newEngineGameKomi = 7.5;
+      BoardHistoryList history = Lizzie.board.getHistory();
 
-      fixture.apply(RulePreset.CHINESE_2027);
+      fixture.makeDefault(RulePreset.CHINESE_2027);
 
       KataGoRules chinese = RulePreset.CHINESE_2027.rules();
       assertTrue(Lizzie.config.autoLoadKataRules);
@@ -132,19 +163,68 @@ class RulesQuickSwitchTest {
           KataGoRules.parse(Lizzie.config.kataRules).orElseThrow().semanticallyEquals(chinese));
       JSONObject saved = Lizzie.config.uiConfig;
       assertTrue(saved.getBoolean("auto-load-kata-rules"));
-      assertTrue(
-          KataGoRules.parse(saved.getString("kata-rules"))
-              .orElseThrow()
-              .semanticallyEquals(chinese));
       assertEquals("CHINESE_2027", saved.getString(RulePreset.CHOSEN_KEY));
       assertEquals(7.0, saved.getDouble("new-game-komi"));
       assertEquals(7.0, saved.getDouble("new-engine-game-komi"));
       assertEquals(7.0, Lizzie.config.newGameKomi);
-      assertEquals(7.0, Lizzie.config.newEngineGameKomi);
       assertEquals(Optional.of(RulePreset.CHINESE_2027), RulePreset.chosen(Lizzie.config));
       for (Leelaz engine : fixture.engines) {
         assertEquals(7.0f, engine.orikomi, "a cleared board on any engine gets the komi");
       }
+      assertEquals(
+          BoardHistoryList.SessionRulesKind.UNSPECIFIED,
+          history.captureSessionRules().kind(),
+          "the game still names no rules of its own");
+      await(() -> fixture.output.toString().contains(" kata-set-rules ")); // the engine is told
+    }
+  }
+
+  @Test
+  void theDefaultMenuLeavesAGameWithItsOwnRulesAlone() throws Exception {
+    try (Fixture fixture = new Fixture()) {
+      Lizzie.board.getHistory().publishExternalRules("japanese");
+
+      fixture.makeDefault(RulePreset.CHINESE);
+
+      assertTrue(Lizzie.config.autoLoadKataRules);
+      assertFalse(fixture.output.toString().contains(" kata-set-rules "));
+    }
+  }
+
+  @Test
+  void theDefaultIsNamedByItsRuleSetItsRulesOrTheEngine() throws Exception {
+    try (Fixture fixture = new Fixture()) {
+      ResourceBundle strings = Lizzie.resourceBundle;
+      Lizzie.config.autoLoadKataRules = false;
+      assertEquals(Optional.empty(), RulesQuickSwitch.defaultPreset(Lizzie.config));
+      assertEquals(
+          strings.getString("RulesQuickMenu.defaultRulesEngine"),
+          RulesQuickSwitch.defaultName(strings, Lizzie.config, Optional.empty()));
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = "aga";
+      assertEquals(
+          strings.getString(KataGoRules.parse("aga").orElseThrow().summary().labelKey()),
+          RulesQuickSwitch.defaultName(strings, Lizzie.config, Optional.empty()));
+      assertEquals(
+          strings.getString("LizzieFrame.currentRules.chinese2027"),
+          RulesQuickSwitch.defaultName(
+              strings, Lizzie.config, Optional.of(RulePreset.CHINESE_2027)));
+    }
+  }
+
+  @Test
+  void defaultRulesSavedWithoutTheirRuleSetAreStillNamedAndTicked() throws Exception {
+    try (Fixture fixture = new Fixture()) {
+      // The rules dialog used to save the startup rules without saying which rule set they are.
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = "japanese";
+      Lizzie.config.uiConfig.put(RulePreset.CHOSEN_KEY, RulePreset.CHINESE.name());
+      Lizzie.config.newGameKomi = 7.5;
+
+      assertEquals(Optional.of(RulePreset.JAPANESE), RulesQuickSwitch.defaultPreset(Lizzie.config));
+      Lizzie.config.kataRules = "chinese";
+      Lizzie.config.uiConfig.remove(RulePreset.CHOSEN_KEY);
+      assertEquals(Optional.of(RulePreset.CHINESE), RulesQuickSwitch.defaultPreset(Lizzie.config));
     }
   }
 
@@ -215,19 +295,28 @@ class RulesQuickSwitchTest {
     }
 
     void apply(RulePreset preset) throws Exception {
-      RulesQuickSwitch actions =
-          new RulesQuickSwitch(
-              engine,
-              engines,
-              game(),
-              Lizzie.config,
-              new ManualRulesSelection(Lizzie.config, () -> Lizzie.board, () -> null),
-              Lizzie.resourceBundle,
-              messages::add,
-              () -> {});
+      RulesQuickSwitch actions = actions();
       SwingUtilities.invokeAndWait(() -> actions.apply(preset));
       // The engine writes the rules command from its own thread, after apply() returns.
       await(() -> output.toString().contains(" kata-set-rules "));
+    }
+
+    void makeDefault(RulePreset preset) throws Exception {
+      RulesQuickSwitch actions = actions();
+      SwingUtilities.invokeAndWait(() -> actions.makeDefault(preset));
+    }
+
+    private RulesQuickSwitch actions() {
+      return new RulesQuickSwitch(
+          engine,
+          engines,
+          game(),
+          () -> Lizzie.board.getHistory(),
+          Lizzie.config,
+          new ManualRulesSelection(Lizzie.config, () -> Lizzie.board, () -> null),
+          Lizzie.resourceBundle,
+          messages::add,
+          () -> {});
     }
 
     /** Acknowledges the rules command and reads {@code rules} back as the engine's rules. */

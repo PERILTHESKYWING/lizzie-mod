@@ -82,6 +82,15 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   missing nodes; saves on game switch, quick-analysis completion and exit). The namespace uses the
   game's own rules and the rule settings, not the rules KataGo reports: with a game opened at
   start-up that report sometimes never comes (the startup rules query gets superseded).
+- Continue analysis: `analysis/ContinueAnalysisPlan` (main-line positions with no result or under half
+  the median visits; depth = median, 500..1,000,000) run as a whole-game deep analysis session on
+  just those positions (`WholeGameAnalysisPlan.forPositions` still guards the whole main line);
+  `gui/ContinueAnalysisAction`, dialog continue mode in `WholeGameAnalysisDialog`. Alt+B, toolbar,
+  Analyze menu. `rules/InsertedMoveAnalysis` gives the nodes that `LizzieFrame.insertMove` replays
+  their analysis back (stale = `isChanged` where the position or prisoners changed; nothing but the
+  comment where the side to move flipped), so Continue analysis only has the inserted moves left.
+  The stale mark is saved as a `stale=1` header token in `LZ`/`LZ2` (`SgfAnalysisPayloadWriter`).
+  Chinese name is 补全分析/補全分析: 继续分析 was already the live-analysis button and Resume.
 - Graph and candidate visuals: `gui/CandidateGlow` (glow on each candidate's disc in its own hue,
   strength by visit share, best move full; halo clipped off neighbouring stones. XIAO rejected a wide
   single-colour policy aura under candidates: keep it on the point), `gui/CandidateLabels` (fewer number rows on small boards), `gui/WinrateGraphMotion`
@@ -120,6 +129,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - AI Coach buddy Clawd: `gui/ClawdSprite` (pixel art, poses), `gui/ClawdMotion` (moods and reactions
   as pure timelines), `gui/CoachClawd` (component: one single-shot timer that wakes only when the pose
   changes), `gui/ClawdSetting` (`ai-coach-clawd` in the ui config; switch in the coach setup).
+- Clawd on the main window's toolbar (`perch-clawd` in the ui config; View → Appearance switch, right-click hides):
+  `gui/ClawdPerch` (component on basePanel layer 5, one single-shot timer, judges a single forward step after 350 ms of
+  no stepping, waits up to 2.5 s for analysis, big reactions at most one per 3 s), `gui/PerchWatch` (pure: blunder >= 15
+  points, only move >= 10 points ahead, capture >= 3 stones, pass, game end), `gui/PerchMotion` (every act as a pure
+  timeline; pastimes after 20 s idle, one per 40-90 s; dozes after 4 min), `gui/ClawdKit` (props drawn as char grids),
+  `gui/PerchSpace` (rightmost free stretch among the strips' controls). Critic rounds: the seal is cut with 上 (a frame
+  read as a target), and the cloud is only drawn once he stands on it (cut off by the floor it read as a dotted outline).
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
 - Fox live uses Fox's own anonymous share-page protocol (`wss://wss.foxwq.com`). The live-game list
@@ -161,8 +177,23 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
   `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
+- Default rules: `analysis/DefaultRules` (the startup rules `auto-load-kata-rules`/`kata-rules` plus
+  `rule-preset`; Chinese adopted once via `default-rules-adopted`), set from the rules caption's
+  Default rules submenu (`gui/RulesQuickMenu`, `gui/RulesQuickSwitch`) or the rules dialog's "also
+  make these the default" box (`ManualRulesSelection.saveAsDefault`). Games without RU get them from
+  `SessionRulesSynchronizer` (files) and `Board.defaultRulesForNewGame` (new games, only when the
+  engine is told to clear; waits for rules already on their way). The rule set picked for a game
+  (which tells apart Chinese and 2027 draw-to-White, alike at 7.5) is kept on its history
+  (`BoardHistoryList.pickedRulePreset`), not in the config. The startup set goes out from the startup action itself
+  (`Leelaz.confirmKataRulesAfterStartup`): while the lifecycle gate is closed only that action's
+  commands get through, so never move it to a helper thread (that was the Tromp-Taylor bug: KataGo's
+  gtp.cfg says `rules = tromp-taylor`).
 - Edit undo: `rules/EditUndoHistory` (stacks of whole-game SGF + position path, 100 steps / 48M chars),
   used by `Board.saveListForEdit/cleanedit/reedit`; `gui/EditUndoAction` for the menus, the toolbar
   Undo button and Ctrl+Z / Ctrl+Y. Delete branch refuses the main line (`Board.deleteBranch`).
+- Fonts by name: Java draws boxes for characters a named face (Segoe UI, Inter...) lacks; only
+  logical fonts (Dialog...) fall back. `util/FallbackFonts.of` gives the named face with the
+  system's fallback (what `AppleStyleSupport.workspaceFont` and the board names use). Build a
+  font from a name with it, not `new Font(...)`, where users' text (names, comments) is shown.
 - Toolbar buttons added to the defaults later go in `TopHeaderPanel.LATER_DEFAULT_KEYS`: a toolbar
   choice saved before them shows each once (`offered` in `top-toolbar.json`).

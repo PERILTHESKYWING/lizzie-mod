@@ -459,7 +459,7 @@ public class InputIndependentMainBoard implements KeyListener {
 
       case VK_B:
         if (e.isAltDown()) {
-          // Alt+B shared to the retired lizzieyzy.cn service; it stays unbound.
+          ContinueAnalysisAction.runForApp();
         } else {
           if (e.isControlDown()) {
             if (e.isShiftDown()) {

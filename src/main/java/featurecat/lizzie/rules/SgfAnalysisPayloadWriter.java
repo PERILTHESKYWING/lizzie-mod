@@ -19,14 +19,19 @@ final class SgfAnalysisPayloadWriter {
     boolean wrnKnown = secondary ? data.wrnKnown2 : data.wrnKnown;
     String bestMoves = secondary ? data.bestMovesToString2() : data.bestMovesToString();
     List<Double> ownership = secondary ? data.estimateArray2 : data.estimateArray;
+    // Stale analysis (made before the position changed) stays stale after a reload. The mark
+    // needs all six header slots, so data without score slots (Leela Zero) does not keep it.
+    boolean stale =
+        (secondary ? data.isChanged2 : data.isChanged) && (kataData || rootVisits >= 0 || wrnKnown);
     StringBuilder payload = new StringBuilder();
     payload.append(engineName).append(" ").append(winrate).append(" ").append(playouts);
     if (kataData || rootVisits >= 0 || wrnKnown) {
-      boolean explicitSlots = rootVisits < 0 && !wrnKnown && headerSlots > 0;
+      boolean explicitSlots = rootVisits < 0 && !wrnKnown && !stale && headerSlots > 0;
       boolean includeScoreStdev = !explicitSlots || headerSlots >= 5;
       boolean includePda =
           rootVisits >= 0
               || wrnKnown
+              || stale
               || (explicitSlots ? headerSlots >= 6 : Double.compare(pda, 0) != 0);
       payload.append(" ").append(scoreMean);
       if (includeScoreStdev) payload.append(" ").append(scoreStdev);
@@ -34,6 +39,7 @@ final class SgfAnalysisPayloadWriter {
     }
     if (rootVisits >= 0) payload.append(" rootVisits=").append(rootVisits);
     if (wrnKnown) payload.append(" wrn=").append(wrn);
+    if (stale) payload.append(" stale=1");
     boolean hasMoves = !Utils.isBlank(bestMoves);
     boolean hasOwnership = ownership != null && !ownership.isEmpty();
     if (hasMoves || hasOwnership) {

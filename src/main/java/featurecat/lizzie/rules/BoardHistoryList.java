@@ -86,6 +86,7 @@ public class BoardHistoryList {
   private Object analysisOverrideMirror;
   private long analysisOverridePrimaryGeneration = -1L;
   private long manualRulesIntentGeneration;
+  private volatile String pickedRulePreset = "";
 
   /**
    * Initialize a new board history list, whose first node is data
@@ -118,6 +119,38 @@ public class BoardHistoryList {
     sessionRulesTarget = Objects.requireNonNull(target, "target");
     manualRulesIntentGeneration++;
     clearAnalysisOverride();
+  }
+
+  /**
+   * Takes over {@code source}'s rules target, the decision to analyse with the current rules that
+   * goes with it, and the rule set picked for it: the same game replayed rotated or recoloured.
+   */
+  public void adoptSessionRulesFrom(BoardHistoryList source) {
+    SessionRulesTarget target;
+    Object primary;
+    Object mirror;
+    long primaryGeneration;
+    synchronized (source) {
+      target = source.sessionRulesTarget;
+      boolean override = source.analysisOverrideTarget == target;
+      primary = override ? source.analysisOverridePrimary : null;
+      mirror = override ? source.analysisOverrideMirror : null;
+      primaryGeneration = override ? source.analysisOverridePrimaryGeneration : -1L;
+    }
+    restoreSessionRulesTarget(target);
+    if (primary != null) {
+      authorizeAnalysisWithCurrentRules(target, primary, primaryGeneration, mirror);
+    }
+    pickedRulePreset = source.pickedRulePreset;
+  }
+
+  /** The name of the rule set picked for this game, or "" when none was (a {@code RulePreset}). */
+  public String pickedRulePreset() {
+    return pickedRulePreset;
+  }
+
+  public void pickRulePreset(String name) {
+    pickedRulePreset = name == null ? "" : name;
   }
 
   public synchronized void authorizeAnalysisWithCurrentRules(

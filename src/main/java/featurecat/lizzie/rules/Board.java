@@ -4,10 +4,12 @@ import static java.lang.Math.min;
 import static java.util.Collections.singletonList;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.DefaultRules;
 import featurecat.lizzie.analysis.EngineFollowController;
 import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.ExactSnapshotEngineRestore;
 import featurecat.lizzie.analysis.GameInfo;
+import featurecat.lizzie.analysis.KataGoRules;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.MoveData;
 import featurecat.lizzie.analysis.ReadBoard;
@@ -556,25 +558,6 @@ public class Board {
     Optional<int[]> coords = asCoordinates(name);
     if (coords.isPresent()) return coords.get();
     else return LizzieFrame.outOfBoundCoordinate;
-    //    if (boardWidth > 25 || boardHeight > 25) {
-    //      int coords[] = new int[2];
-    //
-    //      int x = Integer.parseInt(name.replaceAll("\\(|\\)", "").split(",")[0]);
-    //      int y = Integer.parseInt(name.replaceAll("\\(|\\)", "").split(",")[1]);
-    //      coords[0] = x;
-    //      coords[1] = y;
-    //      return coords; // boardHeight - y - 1);
-    //    } else {
-    //      char i = name.charAt(0);
-    //      int x;
-    //      if (i > 73) x = i - 66;
-    //      else x = i - 65;
-    //      int y = boardHeight - Integer.parseInt(name.substring(1));
-    //      int coords[] = new int[2];
-    //      coords[0] = x;
-    //      coords[1] = y;
-    //      return coords;
-    //    }
   }
 
   /**
@@ -5395,17 +5378,6 @@ public class Board {
   }
 
   /** Clears all history and starts over from empty board. */
-
-  //  public void clearforpk() {
-  //	    Lizzie.frame.winrateGraph.maxcoreMean = 15;
-  //	    hasStartStone = false;
-  //	    startStonelist = new ArrayList<Movelist>();
-  //	    Lizzie.frame.resetTitle();
-  //	    isKataBoard = false;
-  //	    movelistwr.clear();
-  //	    Lizzie.frame.boardRenderer.removecountblock();
-  //	    initializeForPk();
-  //	  }
   public void clear(boolean isEngineGame) {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     EngineForwardingPlan forwarding;
@@ -5450,8 +5422,9 @@ public class Board {
    */
   private EngineForwardingPlan clearBoardState(boolean isEngineGame) {
     LizzieFrame.winrateGraph.resetMaxScoreLead();
-    if (Lizzie.frame.readBoard != null) {
-      Lizzie.frame.readBoard.firstSync = true;
+    ReadBoard readBoard = Lizzie.frame.readBoard;
+    if (readBoard != null) {
+      readBoard.firstSync = true;
     }
     double komi = history.getGameInfo().getKomi();
     isPkBoardKataB = false;
@@ -5465,24 +5438,32 @@ public class Board {
     if (!isEngineGame) {
       cleanedittemp();
       isPkBoard = false;
-      if (Lizzie.frame.readBoard != null
-          && Lizzie.frame.readBoard.process != null
-          && Lizzie.frame.readBoard.process.isAlive()) {
+      Leelaz engine = Lizzie.leelaz;
+      if (readBoard != null && readBoard.process != null && readBoard.process.isAlive()) {
         Lizzie.board.getHistory().getGameInfo().resetAllNoKomi();
       } else {
-        if (Lizzie.leelaz != null) komi = Lizzie.leelaz.orikomi;
+        if (engine != null) komi = engine.orikomi;
         Lizzie.board.getHistory().getGameInfo().resetAllNoKomi();
       }
-      if (Lizzie.leelaz == null) history.getGameInfo().setKomi(komi);
+      if (engine == null) history.getGameInfo().setKomi(komi);
       return EngineForwardingPlan.clearEngine(komi)
           .defer(this::notifyReadBoardHistoryOverwritten)
           .defer(() -> Lizzie.frame.clearKataEstimate())
-          .defer(urlSgfStopSyncAction());
+          .defer(urlSgfStopSyncAction())
+          .afterEngineClear(defaultRulesForNewGame(engine));
     }
     Lizzie.board.getHistory().getGameInfo().setKomi(komi);
     return EngineForwardingPlan.none()
         .defer(this::notifyReadBoardHistoryOverwritten)
         .defer(() -> Lizzie.frame.clearKataEstimate());
+  }
+
+  /** A new game names no rules, so it gets the default rules; a file being opened has its own. */
+  private Runnable defaultRulesForNewGame(Leelaz engine) {
+    KataGoRules defaults = DefaultRules.of(Lizzie.config).orElse(null);
+    return isLoadingFile || defaults == null || Lizzie.frame.isContributing
+        ? null
+        : DefaultRules.laterForNewGame(engine, defaults, () -> history, () -> isLoadingFile);
   }
 
   private Runnable urlSgfStopSyncAction() {
@@ -5504,6 +5485,7 @@ public class Board {
    */
   private static final class EngineForwardingPlan {
     private final List<Runnable> deferredActions = new ArrayList<>();
+    private Runnable afterEngineClear;
     private String komiCommand;
     private double komi;
     private boolean applyKomiSideEffects;
@@ -5558,6 +5540,12 @@ public class Board {
       return this;
     }
 
+    /** Runs only when the engine is told to clear the board too. */
+    private EngineForwardingPlan afterEngineClear(Runnable action) {
+      afterEngineClear = action;
+      return this;
+    }
+
     private EngineForwardingPlan withEngineResize(int width, int height) {
       resizeWidth = width;
       resizeHeight = height;
@@ -5577,6 +5565,7 @@ public class Board {
           && (Lizzie.board == null || !Lizzie.board.isCollectingReadBoardSync())) {
         if (capturedIntent != null) {
           Lizzie.leelaz.submitOrdinaryLiveBoardForwarding(capturedIntent);
+          if (afterEngineClear != null) afterEngineClear.run();
         }
         if (resizeIntent != null) {
           Lizzie.leelaz.submitOrdinaryLiveBoardForwarding(resizeIntent);
@@ -6486,27 +6475,21 @@ public class Board {
     bestHeatMoveY = -1;
   }
 
-  //  public int getAllExtraStones(BoardHistoryNode node) {
-  //    int extraStones = node.extraStones == null ? 0 : node.extraStones.size();
-  //    while (node.previous().isPresent()) {
-  //      node = node.previous().get();
-  //      extraStones += node.extraStones == null ? 0 : node.extraStones.size();
-  //    }
-  //    return extraStones;
-  //  }
-
   public void exchangeBlackWhite() {
-    AllMovelist listHead = Lizzie.board.getAllMovelist(6);
-    double komi = Lizzie.board.getHistory().getGameInfo().getKomi();
+    replayTransformed(Lizzie.board.getAllMovelist(6));
+  }
+
+  /** Replays the game turned or recoloured, keeping its file, players, komi and rules. */
+  private void replayTransformed(AllMovelist listHead) {
+    BoardHistoryList old = Lizzie.board.getHistory();
+    double komi = old.getGameInfo().getKomi();
     int startMoveNumber = 0;
     if (hasStartStone) startMoveNumber += startStonelist.size();
-    File tempfile = null;
+    File tempfile = LizzieFrame.curFile;
     String playerTitle = Lizzie.frame.playerTitle;
-    if (LizzieFrame.curFile != null) {
-      tempfile = LizzieFrame.curFile;
-    }
     Lizzie.board.clear(false);
     Lizzie.board.playAllMovelist(listHead, startMoveNumber);
+    Lizzie.board.getHistory().adoptSessionRulesFrom(old);
     setKomi(komi);
     if (tempfile != null) {
       LizzieFrame.curFile = tempfile;
@@ -6526,24 +6509,7 @@ public class Board {
       Utils.showMsg(Lizzie.resourceBundle.getString("SpinAndMirror.inGameError"));
       return;
     }
-    AllMovelist listHead = Lizzie.board.getAllMovelist(type);
-    double komi = Lizzie.board.getHistory().getGameInfo().getKomi();
-    int startMoveNumber = 0;
-    if (hasStartStone) startMoveNumber += startStonelist.size();
-    File tempfile = null;
-    String playerTitle = Lizzie.frame.playerTitle;
-    if (LizzieFrame.curFile != null) {
-      tempfile = LizzieFrame.curFile;
-    }
-    Lizzie.board.clear(false);
-    Lizzie.board.playAllMovelist(listHead, startMoveNumber);
-    setKomi(komi);
-    if (tempfile != null) {
-      LizzieFrame.curFile = tempfile;
-      LizzieFrame.fileNameTitle = LizzieFrame.curFile.getName();
-    }
-    Lizzie.frame.playerTitle = playerTitle;
-    Lizzie.frame.refresh();
+    replayTransformed(Lizzie.board.getAllMovelist(type));
   }
 
   public void gotoAnyMoveByCoords(int[] coords) {

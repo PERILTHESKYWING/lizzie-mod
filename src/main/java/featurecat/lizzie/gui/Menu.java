@@ -376,7 +376,6 @@ public class Menu extends JMenuBar {
 
     final JFontMenuItem saveWinrate =
         new JFontMenuItem(resourceBundle.getString("Menu.saveWinrate")); // ();
-    // saveWinrate.setText("保存胜率图(Shift+S)");
     saveWinrate.addActionListener(
         new ActionListener() {
 
@@ -390,7 +389,6 @@ public class Menu extends JMenuBar {
 
     final JFontMenuItem saveAndLoad =
         new JFontMenuItem(resourceBundle.getString("Menu.saveAndLoad")); // ();
-    // autoSave.setText("存档与读档");
     saveAndLoad.addActionListener(
         new ActionListener() {
 
@@ -767,6 +765,7 @@ public class Menu extends JMenuBar {
         new JFontMenuItem(resourceBundle.getString("Menu.clearCustomBoardBackground"));
     clearCustomBoard.addActionListener(e -> clearCustomImage(Theme.CUSTOM_BOARD_IMAGE_KEY, true));
     appearanceMenu.add(clearCustomBoard);
+    ClawdPerch.addMenuItem(appearanceMenu, resourceBundle, this);
 
     viewMenu.add(appearanceMenu);
     viewMenu.addSeparator();
@@ -888,7 +887,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             // TODO Auto-generated method stub
             Lizzie.config.newMoveNumberInBranch = false;
             // Lizzie.frame.refresh();
@@ -3443,6 +3441,8 @@ public class Menu extends JMenuBar {
         AutoAnalyzeMenu.wholeGameDeepAnalysisItem(
             resourceBundle, () -> Lizzie.frame.openWholeGameDeepAnalysis());
     analyzeMenu.add(wholeGameDeepAnalysis);
+    analyzeMenu.add(
+        AutoAnalyzeMenu.continueAnalysisItem(resourceBundle, ContinueAnalysisAction::runForApp));
     analyzeMenu.addSeparator();
 
     final JFontMenuItem flashAnalyzeAllGame =
