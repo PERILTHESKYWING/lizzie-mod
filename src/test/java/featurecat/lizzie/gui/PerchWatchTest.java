@@ -32,7 +32,8 @@ class PerchWatchTest {
 
   @Test
   void positionsWithoutAnalysisAreNotJudged() {
-    Facts facts = PerchWatch.facts(node(position(true, 60, 0), move(false, 95, 100, 0, 0)), "");
+    Facts facts =
+        PerchWatch.facts(node(position(true, 60, 0), move(false, 95, 100, 0, 0)), "", null);
     assertFalse(facts.judged());
     assertEquals(Event.MOVE, PerchWatch.judge(facts));
   }
@@ -63,16 +64,42 @@ class PerchWatchTest {
         BoardData.pass(stones(), Stone.BLACK, false, new Zobrist(), 1, new int[361], 0, 0, 50, 100);
     assertEquals(Event.PASS, judge(position(true, 50, 100), pass));
     BoardHistoryNode last = node(position(true, 50, 100), move(false, 50, 100, 0, 0));
-    Facts facts = PerchWatch.facts(last, "W+R");
+    Facts facts = PerchWatch.facts(last, "W+R", null);
     assertEquals(Event.GAME_END, PerchWatch.judge(facts));
     assertEquals(Boolean.FALSE, facts.blackWon());
-    assertEquals(Event.MOVE, PerchWatch.judge(PerchWatch.facts(last, "")));
+    assertEquals(Event.MOVE, PerchWatch.judge(PerchWatch.facts(last, "", null)));
+  }
+
+  @Test
+  void aMovePlayedOnPastTheEndOfAFinishedGameIsNotItsEnd() {
+    BoardHistoryNode end = node(position(true, 50, 100), move(false, 50, 100, 0, 0));
+    BoardHistoryNode playedOn = end.add(new BoardHistoryNode(move(true, 50, 100, 0, 0)));
+    BoardHistoryNode next = playedOn.add(new BoardHistoryNode(move(false, 50, 100, 0, 0)));
+    assertEquals(Event.MOVE, PerchWatch.judge(PerchWatch.facts(playedOn, "W+R", playedOn)));
+    assertEquals(Event.MOVE, PerchWatch.judge(PerchWatch.facts(next, "W+R", playedOn)));
+    assertEquals(Event.GAME_END, PerchWatch.judge(PerchWatch.facts(next, "W+R", null)));
+  }
+
+  @Test
+  void theFirstFewVisitsOfANewPositionAreNotJudged() {
+    // Black at 60 % plays; after 30 visits White looks at 85 %: too early to call a blunder.
+    Facts early =
+        PerchWatch.facts(node(position(true, 60, 4000), move(false, 85, 30, 0, 0)), "", null);
+    assertFalse(early.judged());
+    assertEquals(Event.MOVE, PerchWatch.judge(early));
+    assertEquals(Event.BLUNDER, judge(position(true, 60, 4000), move(false, 85, 100, 0, 0)));
+    // A shallow position before the move is no yardstick for a deep one after it.
+    assertFalse(
+        PerchWatch.facts(node(position(true, 60, 20), move(false, 85, 4000, 0, 0)), "", null)
+            .judged());
+    // Both shallow alike: judged as they are.
+    assertEquals(Event.BLUNDER, judge(position(true, 60, 40), move(false, 85, 30, 0, 0)));
   }
 
   @Test
   void noMoveLedToTheStart() {
-    assertNull(PerchWatch.facts(new BoardHistoryNode(position(true, 50, 100)), ""));
-    assertNull(PerchWatch.facts(null, ""));
+    assertNull(PerchWatch.facts(new BoardHistoryNode(position(true, 50, 100)), "", null));
+    assertNull(PerchWatch.facts(null, "", null));
   }
 
   @Test
@@ -96,7 +123,7 @@ class PerchWatchTest {
   }
 
   private static Event judge(BoardData before, BoardData after) {
-    return PerchWatch.judge(PerchWatch.facts(node(before, after), ""));
+    return PerchWatch.judge(PerchWatch.facts(node(before, after), "", null));
   }
 
   private static BoardHistoryNode node(BoardData before, BoardData after) {

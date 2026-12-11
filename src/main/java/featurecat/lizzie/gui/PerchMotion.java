@@ -315,16 +315,27 @@ final class PerchMotion {
   static final class Clip {
     private final Step[] steps;
     private final boolean loop;
+    private final int shift;
     final long total;
 
     private Clip(Step[] steps, boolean loop) {
+      this(steps, loop, 0);
+    }
+
+    private Clip(Step[] steps, boolean loop, int shift) {
       this.steps = steps;
       this.loop = loop;
+      this.shift = shift;
       long sum = 0;
       for (Step step : steps) {
         sum += step.ms;
       }
       this.total = sum;
+    }
+
+    /** The same clip played {@code dx} logical pixels further right (the perch was resized). */
+    Clip shifted(int dx) {
+      return dx == 0 ? this : new Clip(steps, loop, shift + dx);
     }
 
     boolean loops() {
@@ -337,6 +348,13 @@ final class PerchMotion {
     }
 
     Frame at(long t) {
+      Frame frame = unshifted(t);
+      return shift == 0
+          ? frame
+          : new Frame(frame.pose(), frame.kit(), frame.rise(), frame.x() + shift);
+    }
+
+    private Frame unshifted(long t) {
       long time = Math.max(0, t);
       time = loop ? time % total : Math.min(time, total);
       long start = 0;
@@ -369,7 +387,7 @@ final class PerchMotion {
 
     /** Where Clawd stands when the clip ends. */
     int endX() {
-      return steps[steps.length - 1].xTo;
+      return steps[steps.length - 1].xTo + shift;
     }
   }
 
