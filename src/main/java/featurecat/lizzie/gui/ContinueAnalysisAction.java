@@ -9,8 +9,9 @@ import javax.swing.SwingUtilities;
 
 /**
  * Continue analysis (Alt+B, the toolbar and the Analysis menus): analyses only the moves that have
- * no result yet, such as moves inserted after the game was analysed, to the depth of the rest of
- * the game, keeping every result already there. It runs as the deep analysis does, in its window.
+ * no result yet or a result made before the game changed, such as every move from an inserted move
+ * onward, to the depth of the rest of the game, keeping the up-to-date results (the moves before
+ * the change). It runs as the deep analysis does, in its window.
  */
 final class ContinueAnalysisAction {
   private ContinueAnalysisAction() {}

@@ -7,10 +7,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * What Continue analysis works on: the main-line positions that have no result yet, or far fewer
- * visits than the rest of the game, such as moves added after the game was analysed. They are
- * analysed to the depth the rest of the game already has (the median of its visits), so the new
- * moves read like the others. Results already there, even stale ones, are kept.
+ * What Continue analysis works on: the main-line positions that have no result yet, a result made
+ * before the game changed (stale, {@link BoardData#isChanged}: every move after an inserted one, or
+ * every move after a komi or rule change), or far fewer visits than the rest of the game. They are
+ * analysed to the depth the rest of the game already has (the median of its visits), so they read
+ * like the others. Up-to-date results, such as the moves before an inserted one, are kept.
  */
 public final class ContinueAnalysisPlan {
   private final List<BoardHistoryNode> positions;
@@ -40,9 +41,9 @@ public final class ContinueAnalysisPlan {
     return new ContinueAnalysisPlan(work, clamp(typical > 0 ? typical : fallbackVisits));
   }
 
-  /** No result yet, or less than half the visits the rest of the game typically has. */
+  /** No result yet, a stale one, or less than half the visits the rest of the game has. */
   static boolean needsAnalysis(BoardData data, int typicalVisits) {
-    if (data == null || !data.hasDisplayablePrimaryAnalysis()) return true;
+    if (data == null || data.isChanged || !data.hasDisplayablePrimaryAnalysis()) return true;
     return (long) data.getPlayouts() * 2 < typicalVisits;
   }
 

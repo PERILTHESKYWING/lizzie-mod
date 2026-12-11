@@ -129,6 +129,23 @@ class WholeGameAnalysisPlanTest {
   }
 
   @Test
+  void staleResultsAreRedoneHoweverDeepTheyAre() {
+    BoardData rootData = BoardData.empty(BOARD_SIZE, BOARD_SIZE);
+    installCompleteAnalysis(rootData, 5000, false);
+    rootData.isChanged = true; // made before a move was inserted, or before a komi change
+    BoardHistoryNode root = new BoardHistoryNode(rootData);
+    WholeGameAnalysisPlan plan = WholeGameAnalysisPlan.create(root, 32, 500);
+
+    assertEquals(List.of(root), plan.positionsMissingAnalysis(32, false));
+    assertEquals(List.of(root), plan.positionsMissingAnalysis(500, false));
+    assertEquals(
+        List.of(root), WholeGameAnalysisPlan.collectRequestNodes(List.of(root), 500, false));
+
+    rootData.isChanged = false;
+    assertTrue(plan.positionsMissingAnalysis(500, false).isEmpty());
+  }
+
+  @Test
   void requestedOwnershipIsPartOfTheCompletionContract() {
     BoardData rootData = BoardData.empty(BOARD_SIZE, BOARD_SIZE);
     installCompleteAnalysis(rootData, 500, false);

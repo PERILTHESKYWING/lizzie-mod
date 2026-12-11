@@ -33,16 +33,16 @@ class ContinueAnalysisPlanTest {
   }
 
   @Test
-  void shallowResultsAreDeepenedButStaleOrSlightlyShallowerOnesAreKept() {
+  void shallowAndStaleResultsAreRedoneButSlightlyShallowerOnesAreKept() {
     List<BoardHistoryNode> game = game(5);
     for (BoardHistoryNode node : game) analyse(node, 2000);
     analyse(game.get(1), 120); // glanced at with the live engine
     analyse(game.get(2), 1500); // a little shallower: kept
-    game.get(4).getData().isChanged = true; // carried over a move inserted earlier: kept
+    game.get(4).getData().isChanged = true; // analysed before a move was inserted: redone
 
     ContinueAnalysisPlan plan = ContinueAnalysisPlan.of(game.get(0), 500);
 
-    assertEquals(List.of(game.get(1)), plan.positions());
+    assertEquals(List.of(game.get(1), game.get(4)), plan.positions());
     assertEquals(2000, plan.visits());
   }
 

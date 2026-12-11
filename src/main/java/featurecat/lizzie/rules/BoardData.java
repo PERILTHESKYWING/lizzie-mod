@@ -1076,6 +1076,15 @@ public class BoardData {
    * and GTP adapters do not expose a reliable terminal-position marker that would justify accepting
    * an empty list.
    */
+  /**
+   * {@link #hasCompletePrimaryAnalysis} for a result that is still current: not made before the
+   * position, komi or rules changed ({@link #isChanged}). Whole-game and Continue analysis redo
+   * stale results however deep they are.
+   */
+  public boolean hasFreshPrimaryAnalysis(int targetVisits, boolean ownershipRequested) {
+    return !isChanged && hasCompletePrimaryAnalysis(targetVisits, ownershipRequested);
+  }
+
   public boolean hasCompletePrimaryAnalysis(int targetVisits, boolean ownershipRequested) {
     MoveData firstMove = bestMoves == null || bestMoves.isEmpty() ? null : bestMoves.get(0);
     return getPlayouts() >= Math.max(1, targetVisits)
