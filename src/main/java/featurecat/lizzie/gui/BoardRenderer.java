@@ -3523,7 +3523,6 @@ public class BoardRenderer {
 
   private void drawNextMoveBlunder(
       Graphics2D g, Color color, int moveX, int moveY, double winrate, boolean isGoodMove) {
-    // TODO Auto-generated method stub
     fillCircle(g, moveX, moveY, stoneRadius + 1);
     g.setStroke(new BasicStroke(Math.max(stoneRadius / 7f, 2f)));
     g.setColor(color);
