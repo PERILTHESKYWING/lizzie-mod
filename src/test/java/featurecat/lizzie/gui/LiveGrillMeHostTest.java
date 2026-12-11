@@ -10,6 +10,7 @@ import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.Zobrist;
 import java.lang.reflect.Field;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -18,8 +19,10 @@ import org.junit.jupiter.api.Test;
 
 /** Grill Me's hints switch on the real main-window host. */
 class LiveGrillMeHostTest {
-  private static final int BOARD_SIZE = 3;
+  private static final int BOARD_SIZE = 19;
 
+  private int previousBoardWidth;
+  private int previousBoardHeight;
   private Config previousConfig;
   private Board previousBoard;
   private Config config;
@@ -30,6 +33,8 @@ class LiveGrillMeHostTest {
 
   @BeforeEach
   void setUp() throws Exception {
+    previousBoardWidth = Board.boardWidth;
+    previousBoardHeight = Board.boardHeight;
     previousConfig = Lizzie.config;
     previousBoard = Lizzie.board;
     config = allocate(Config.class);
@@ -46,6 +51,12 @@ class LiveGrillMeHostTest {
   void tearDown() {
     Lizzie.config = previousConfig;
     Lizzie.board = previousBoard;
+    // setHistory sizes the static board (and the Zobrist tables) to the history's board
+    if (Board.boardWidth != previousBoardWidth || Board.boardHeight != previousBoardHeight) {
+      Board.boardWidth = previousBoardWidth;
+      Board.boardHeight = previousBoardHeight;
+      Zobrist.init();
+    }
   }
 
   @Test
