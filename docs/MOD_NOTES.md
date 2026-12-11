@@ -22,9 +22,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 
 ## Budgets and rules in practice
 
-- `scripts/check_architecture_budget.py` counts lines and `Lizzie.config/frame/board` references in
-  **code only** (comments do not count). Offset new lines in hot spots by deleting commented-out dead
-  code; offset references by passing dependencies in or folding repeated lookups into a local.
+- `scripts/check_architecture_budget.py` counts **every line** of a budgeted file (comments and blank
+  lines too), but `Lizzie.config/frame/board` references in **code only**. Offset new lines in hot
+  spots by deleting commented-out dead code or `// TODO Auto-generated method stub` lines; offset
+  references by passing dependencies in or folding repeated lookups into a local.
 - Run `--tighten` after shrinking a file and commit the lower budget.
 - New user-visible strings go into all 8 bundles at the same position, translated.
 

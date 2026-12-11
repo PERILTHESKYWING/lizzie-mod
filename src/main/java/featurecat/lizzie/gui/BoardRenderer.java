@@ -106,6 +106,7 @@ public class BoardRenderer {
   private BufferedImage unImportantSuggBufferA;
   private BufferedImage unImportantSuggBufferB;
   private boolean unImportantCleared = false;
+  private final BlankLayers unimportantLayers = new BlankLayers();
   private BufferedImage kataEstimateImage = emptyImage;
   private final OwnershipOverlayCache ownershipOverlay = new OwnershipOverlayCache();
 
@@ -1861,9 +1862,7 @@ public class BoardRenderer {
   }
 
   private void renderImagesUnimportant(Graphics2D g) {
-    if (!branchOpt.isPresent()) {
-      g.drawImage(unImportantSugg, x, y, null);
-    }
+    if (!branchOpt.isPresent()) unimportantLayers.draw(g, unImportantSugg, x, y);
   }
 
   /** Draw move numbers and/or mark the last played move */
@@ -2069,7 +2068,6 @@ public class BoardRenderer {
   }
 
   private void drawPvVisits(Graphics2D g, int stoneX, int stoneY, int pvVisits, int mvNum) {
-    // TODO Auto-generated method stub
     g.setColor(Color.ORANGE);
     if (pvVisits >= 1000)
       g.fillRect(
@@ -2104,7 +2102,6 @@ public class BoardRenderer {
 
   private void drawLastMovePvVisits(
       Graphics2D g, int stoneX, int stoneY, int pvVisits, int moveNum) {
-    // TODO Auto-generated method stub
     g.setColor(Color.ORANGE);
     if (pvVisits >= 1000)
       g.fillRect(
@@ -3096,7 +3093,6 @@ public class BoardRenderer {
           float alpha;
           float alphaRatio = max(0, (float) log(percentPlayouts) / alphaFactor + 1);
           alpha = minAlpha + (maxAlpha - minAlpha) * alphaRatio;
-
           Color hsbColor = Color.getHSBColor(hue, saturation, brightness);
           Color color =
               new Color(hsbColor.getRed(), hsbColor.getGreen(), hsbColor.getBlue(), (int) alpha);
@@ -3106,6 +3102,8 @@ public class BoardRenderer {
             float alphaCircle = 48 + 48 * alphaRatio;
             g.setColor(new Color(0, 0, 0, (int) alphaCircle));
             drawCircle(g, suggestionX, suggestionY, stoneRadius + 1, 26.5f);
+            // Any draw into this layer is followed by this (after, as the engine thread may clear).
+            unimportantLayers.markPainted(newUnImportantSugg);
           }
         }
       }
@@ -3126,10 +3124,7 @@ public class BoardRenderer {
         unImportantSuggBufferB = buffer;
       }
     } else {
-      Graphics2D graphics = buffer.createGraphics();
-      graphics.setComposite(AlphaComposite.Clear);
-      graphics.fillRect(0, 0, boardWidth, boardHeight);
-      graphics.dispose();
+      unimportantLayers.clear(buffer);
     }
     return buffer;
   }
