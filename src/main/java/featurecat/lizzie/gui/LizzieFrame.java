@@ -8835,18 +8835,12 @@ public class LizzieFrame extends JFrame {
   }
 
   static Rectangle matchRulesCaptionHitBox(
-      int posX,
-      int posY,
-      int width,
-      int height,
-      boolean isSmallCap,
-      int stringWidth,
-      int ascent,
-      int descent) {
-    int strokeRadius = 1;
-    int textX = posX - strokeRadius + width / 2 - stringWidth / 2;
-    int baseline = isSmallCap ? posY + height * 5 / 16 : posY + height * 3 / 10;
-    return new Rectangle(textX, baseline - ascent, stringWidth, ascent + descent);
+      int textX, int baseline, int stringWidth, FontMetrics metrics) {
+    return new Rectangle(
+        textX,
+        baseline - metrics.getAscent(),
+        stringWidth,
+        metrics.getAscent() + metrics.getDescent());
   }
 
   public boolean tryInspectMatchRulesAt(int x, int y) {
@@ -8922,14 +8916,23 @@ public class LizzieFrame extends JFrame {
     g.setColor(Color.WHITE);
     g.fillOval(posX + width * 3 / 4 - wdiam / 2, posY + (diam - wdiam) / 2, wdiam, wdiam);
     // The engine status dot stays where it was, followed by the side to move when there is room.
+    // In the full panel the two sit under the move number instead, centred with it on the stones.
+    Font turnFont = uiFont.deriveFont(Font.PLAIN, Math.max(11f, height * 0.13f));
+    InfoPanelText.MiddleLines middle =
+        InfoPanelText.MiddleLines.centredOn(
+            posY,
+            diam,
+            g.getFontMetrics(uiFont.deriveFont(Font.PLAIN, (int) Math.max(11f, height * 0.18f))),
+            g.getFontMetrics(turnFont));
     InfoPanelText.drawStatusAndTurn(
         g,
-        uiFont.deriveFont(Font.PLAIN, Math.max(11f, height * 0.13f)),
+        turnFont,
         posX - strokeRadius + width / 2,
-        posY + height * 7 / 26 + diam / 2,
+        isSmallCap ? posY + height * 7 / 26 + diam / 2 : middle.turnCenterY(),
         Math.min(10, height / 4),
         Lizzie.leelaz != null && Lizzie.leelaz.isPondering(),
-        isSmallCap ? null : InfoPanelText.turn(Lizzie.resourceBundle, blackToPlay));
+        isSmallCap ? null : middle.fitting(InfoPanelText.turn(Lizzie.resourceBundle, blackToPlay)),
+        width / 2 - Math.max(bdiam, wdiam) - 4);
 
     g.setColor(Color.WHITE);
     int analyzedBlack = 0;
@@ -8979,7 +8982,7 @@ public class LizzieFrame extends JFrame {
             InfoPanelText.captures(
                 Lizzie.resourceBundle, black ? data.blackCaptures : data.whiteCaptures),
             height / 6,
-            width * 3 / 10,
+            width * 6 / 25,
             0);
       if (analyzed > 0)
         drawStringMid(
@@ -9043,31 +9046,18 @@ public class LizzieFrame extends JFrame {
       g.setFont(InfoPanelText.captionFont(g, panelFont, moveOrRules, width, bdiam + wdiam));
       int mw = g.getFontMetrics().stringWidth(moveOrRules);
       int textX = posX - strokeRadius + width / 2 - mw / 2;
-      int textY = isSmallCap ? posY + height * 5 / 16 : posY + height * 3 / 10;
+      int textY = isSmallCap ? posY + height * 5 / 16 : middle.captionBaseline();
       g.drawString(moveOrRules, textX, textY);
-      matchRulesCaptionBounds =
-          matchRulesCaptionHitBox(
-              posX,
-              posY,
-              width,
-              height,
-              isSmallCap,
-              mw,
-              g.getFontMetrics().getAscent(),
-              g.getFontMetrics().getDescent());
+      matchRulesCaptionBounds = matchRulesCaptionHitBox(textX, textY, mw, g.getFontMetrics());
     } else {
       matchRulesCaptionBounds = null;
     }
     if (!shouldDrawMoveNumberDown()) {
       moveOrRules =
           String.valueOf(Lizzie.board.getHistory().getCurrentHistoryNode().getData().moveNumber);
-      if (isSmallCap) {
-        int mw = g.getFontMetrics().stringWidth(moveOrRules);
-        g.drawString(moveOrRules, posX - strokeRadius + width / 2 - mw / 2, posY + height * 5 / 16);
-      } else {
-        int mw = g.getFontMetrics().stringWidth(moveOrRules);
-        g.drawString(moveOrRules, posX - strokeRadius + width / 2 - mw / 2, posY + height * 3 / 10);
-      }
+      int mw = g.getFontMetrics().stringWidth(moveOrRules);
+      int textY = isSmallCap ? posY + height * 5 / 16 : middle.captionBaseline();
+      g.drawString(moveOrRules, posX - strokeRadius + width / 2 - mw / 2, textY);
     }
   }
 
