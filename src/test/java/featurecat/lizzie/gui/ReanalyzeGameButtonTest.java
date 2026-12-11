@@ -1,11 +1,13 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.MoveData;
+import featurecat.lizzie.analysis.ReanalysisPlan;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
@@ -17,11 +19,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Re-analyse says so when every move is already analysed instead of doing nothing. */
+/** Re-analyse asks when every move is already analysed instead of doing nothing. */
 class ReanalyzeGameButtonTest {
   private static final int BOARD_SIZE = 3;
   private static final int BOARD_AREA = BOARD_SIZE * BOARD_SIZE;
@@ -30,7 +33,7 @@ class ReanalyzeGameButtonTest {
   private ResourceBundle previousBundle;
   private LizzieFrame previousFrame;
   private final AtomicInteger started = new AtomicInteger();
-  private final List<String> told = new ArrayList<>();
+  private final List<String> asked = new ArrayList<>();
 
   @BeforeEach
   void setUp() throws Exception {
@@ -52,37 +55,61 @@ class ReanalyzeGameButtonTest {
   }
 
   @Test
-  void aFullyAnalysedGameGetsAnAnswerInsteadOfAnEmptyRequest() {
+  void aFullyAnalysedGameAsksInsteadOfSendingAnEmptyRequest() {
     List<BoardHistoryNode> game = game(4);
     for (BoardHistoryNode node : game.subList(1, game.size())) analyse(node, 500);
 
-    ReanalyzeGameButton.run(game.get(0), started::incrementAndGet, told::add);
+    ReanalyzeGameButton.run(game.get(0), started::incrementAndGet, ask(false));
 
     assertEquals(0, started.get());
-    assertEquals(1, told.size());
-    assertTrue(told.get(0).contains("at least 301 visits"), told.get(0));
+    assertEquals(1, asked.size());
+    assertTrue(asked.get(0).contains("Analyse the whole game again anyway?"), asked.get(0));
+    assertFalse(game.get(2).getData().isChanged, "no: nothing changes");
   }
 
   @Test
-  void staleOrShallowMovesStartTheAnalysis() {
+  void analysingAgainAnywayRedoesEveryAnalysedMove() {
+    List<BoardHistoryNode> game = game(4);
+    for (BoardHistoryNode node : game.subList(1, game.size())) analyse(node, 500);
+
+    ReanalyzeGameButton.run(game.get(0), started::incrementAndGet, ask(true));
+
+    assertEquals(1, started.get());
+    for (BoardHistoryNode node : game.subList(1, game.size())) {
+      assertTrue(node.getData().isChanged, "every move is sent again");
+    }
+    assertEquals(4, ReanalysisPlan.movesToRedo(game.get(0)));
+  }
+
+  @Test
+  void staleOrShallowMovesStartTheAnalysisWithoutAsking() {
     List<BoardHistoryNode> game = game(4);
     for (BoardHistoryNode node : game.subList(1, game.size())) analyse(node, 500);
     game.get(3).getData().isChanged = true;
 
-    ReanalyzeGameButton.run(game.get(0), started::incrementAndGet, told::add);
+    ReanalyzeGameButton.run(game.get(0), started::incrementAndGet, ask(false));
     game.get(3).getData().isChanged = false;
     analyse(game.get(2), 120);
-    ReanalyzeGameButton.run(game.get(0), started::incrementAndGet, told::add);
+    ReanalyzeGameButton.run(game.get(0), started::incrementAndGet, ask(false));
 
     assertEquals(2, started.get());
-    assertEquals(List.of(), told);
+    assertEquals(List.of(), asked);
   }
 
   @Test
-  void withoutAGameTheAnalysisDecidesWhatToSay() {
-    ReanalyzeGameButton.run(null, started::incrementAndGet, told::add);
+  void anEmptyBoardOrNoGameIsLeftToTheAnalysisItself() {
+    ReanalyzeGameButton.run(game(0).get(0), started::incrementAndGet, ask(false));
+    ReanalyzeGameButton.run(null, started::incrementAndGet, ask(false));
 
-    assertEquals(1, started.get());
+    assertEquals(2, started.get());
+    assertEquals(List.of(), asked);
+  }
+
+  private Predicate<String> ask(boolean answer) {
+    return question -> {
+      asked.add(question);
+      return answer;
+    };
   }
 
   private static List<BoardHistoryNode> game(int moves) {

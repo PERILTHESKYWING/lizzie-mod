@@ -104,7 +104,7 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `LZ` header names are written without spaces (`rules/SgfAnalysisHeader`): "Whole-game deep
   analysis" in a header made every move reopen at 50% with PDA 1.5 (graph flat, live analysis
   replacing the results); old files are joined back on reading. Re-analyse only redoes stale or
-  short moves and says so when there are none (`analysis/ReanalysisPlan`). Running analysis stops on
+  short moves; with none it asks, and yes marks the main line stale (`analysis/ReanalysisPlan`). Running analysis stops on
   a change of the rules in use only (`analysis/AnalysisRulesSignature`), not of any rule setting.
   Chinese name is 补全分析/補全分析: 继续分析 was already the live-analysis button and Resume.
 - Graph and candidate visuals: `gui/CandidateGlow` (glow on each candidate's disc in its own hue,

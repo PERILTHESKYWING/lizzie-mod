@@ -15,14 +15,20 @@ final class SgfAnalysisHeader {
 
   private SgfAnalysisHeader() {}
 
-  /** The engine name as written into the header: without spaces, as the comment shows it. */
+  /**
+   * The engine name as written into the header: without spaces, and never empty, so that the
+   * winrate stays in the second slot.
+   */
   static String name(String engineName) {
-    return engineName == null ? "" : engineName.replaceAll("\\s+", "");
+    String name = engineName == null ? "" : engineName.replaceAll("\\s+", "");
+    return name.isEmpty() ? "-" : name;
   }
 
   /**
    * The header's slots, with an engine name that was written with spaces joined back into the first
-   * slot. A name is only joined when the winrate and playouts follow it.
+   * slot. A name is only joined when the winrate and playouts follow it. This is a heuristic for
+   * files written before names lost their spaces: a name whose last word is a number ("Zen 7")
+   * still reads as before.
    */
   static String[] tokens(String headerLine) {
     String[] tokens = headerLine == null ? new String[0] : headerLine.trim().split("\\s+");

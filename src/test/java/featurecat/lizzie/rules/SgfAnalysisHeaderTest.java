@@ -30,6 +30,8 @@ class SgfAnalysisHeaderTest {
     assertArrayEquals(
         new String[] {"broken", "header", "here"}, SgfAnalysisHeader.tokens("broken header here"));
     assertEquals("Whole-gamedeepanalysis", SgfAnalysisHeader.name("Whole-game deep analysis"));
+    assertEquals("-", SgfAnalysisHeader.name(" "), "an empty name would shift the winrate");
+    assertEquals("-", SgfAnalysisHeader.name(null));
   }
 
   @Test
@@ -45,6 +47,24 @@ class SgfAnalysisHeaderTest {
       assertEquals(0.0, deep.pda, 1e-9, "a wrong PDA let live analysis overwrite the result");
       assertEquals("E5", deep.bestMoves.get(0).coordinate);
       assertEquals("Whole-gamedeepanalysis", deep.engineName);
+    }
+  }
+
+  @Test
+  void theSecondEngineAndTheAnalysisCacheReadSpacedNamesToo() throws Exception {
+    try (var ignored = RulesLayerTestHarness.open(5)) {
+      String payload =
+          "Whole-game deep analysis 45.0 500 1.5 10.0 0.0 rootVisits=500\n"
+              + "move E5 visits 250 winrate 5500 prior 3000 scoreMean 1.50 order 0 pv E5 D4";
+      BoardData cached = BoardData.empty(5, 5);
+      AnalysisPayloads.applyPrimary(cached, payload);
+      BoardData second = BoardData.empty(5, 5);
+      SGFParser.applyAnalysisTagOnDetachedHistory(second, "LZ2", payload);
+
+      assertEquals(55.0, cached.winrate, 1e-9);
+      assertEquals(0.0, cached.pda, 1e-9);
+      assertEquals(500, second.getPlayouts2());
+      assertEquals(0.0, second.pda2, 1e-9);
     }
   }
 

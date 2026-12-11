@@ -2,10 +2,7 @@ package featurecat.lizzie.analysis;
 
 import featurecat.lizzie.Config;
 import java.util.Locale;
-import java.util.Map;
 import java.util.TreeMap;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /**
  * The rules analysis requests are sent with, as text that is the same whenever the rules are. A
@@ -16,7 +13,8 @@ import org.json.JSONObject;
  * rules and the analysis rule settings), so settings that did not change the rules in use stopped
  * analysis half way: KataGo's first rules report (the same rules the request already used), or
  * making other rules the default for new games while a game with its own rules was analysed. Now it
- * follows the same choice as the request ({@code AnalysisEngine#resolveLocalAnalysisRules}).
+ * follows the same choice as the request ({@code AnalysisEngine#resolveLocalAnalysisRules}), and
+ * compares rules as {@link KataGoRules}.
  */
 final class AnalysisRulesSignature {
   private static final String TROMP_TAYLOR = "tromp-taylor";
@@ -28,34 +26,19 @@ final class AnalysisRulesSignature {
     if (!config.analysisUseCurrentRules) return canonical(config.analysisSpecificRules);
     if (hasText(config.currentKataGoRules)) return canonical(config.currentKataGoRules);
     if (config.autoLoadKataRules && hasText(config.kataRules)) return canonical(config.kataRules);
-    return TROMP_TAYLOR;
+    return canonical(TROMP_TAYLOR);
   }
 
-  /** Rules text as KataGo would read it: JSON with its keys in order, or a lower-case name. */
+  /**
+   * The rules a text names, so that a name ("tromp-taylor", "chinese") and KataGo's JSON for the
+   * same rules, in any key order, read the same; text that is no rules stays as it is.
+   */
   static String canonical(String rules) {
     String text = rules == null ? "" : rules.trim();
-    if (text.startsWith("=")) text = text.substring(1).trim();
-    if (text.isEmpty()) return TROMP_TAYLOR;
-    if (!text.startsWith("{")) return text.toLowerCase(Locale.ROOT);
-    try {
-      return sorted(new JSONObject(text).toMap()).toString();
-    } catch (JSONException notJson) {
-      return text;
-    }
-  }
-
-  private static Map<String, Object> sorted(Map<String, Object> map) {
-    Map<String, Object> sorted = new TreeMap<>();
-    for (Map.Entry<String, Object> entry : map.entrySet()) {
-      Object value = entry.getValue();
-      if (value instanceof Map<?, ?> nested) {
-        @SuppressWarnings("unchecked")
-        Map<String, Object> inner = (Map<String, Object>) nested;
-        value = sorted(inner);
-      }
-      sorted.put(entry.getKey(), value);
-    }
-    return sorted;
+    if (!hasText(text)) text = TROMP_TAYLOR;
+    return KataGoRules.parse(text)
+        .map(parsed -> new TreeMap<>(parsed.toJson().toMap()).toString())
+        .orElse(text.toLowerCase(Locale.ROOT));
   }
 
   private static boolean hasText(String text) {

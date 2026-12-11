@@ -64,13 +64,29 @@ class AnalysisRulesSignatureTest {
   }
 
   @Test
+  void withoutStartupRulesKataGosReportOfTrompTaylorChangesNothing() throws Exception {
+    Config config = config();
+    config.autoLoadKataRules = false;
+    String sent = AnalysisRulesSignature.of(config); // the request went out as "tromp-taylor"
+
+    config.currentKataGoRules =
+        "= {\"hasButton\": false, \"ko\": \"POSITIONAL\", \"scoring\": \"AREA\","
+            + " \"suicide\": true, \"tax\": \"NONE\", \"whiteHandicapBonus\": \"0\","
+            + " \"friendlyPassOk\": false}";
+
+    assertEquals(sent, AnalysisRulesSignature.of(config));
+  }
+
+  @Test
   void rulesTextIsComparedAsRulesNotAsText() {
+    String chinese = AnalysisRulesSignature.canonical(CHINESE);
+    assertEquals(chinese, AnalysisRulesSignature.canonical(CHINESE_REPORTED));
+    assertEquals(chinese, AnalysisRulesSignature.canonical("Chinese"));
     assertEquals(
-        AnalysisRulesSignature.canonical(CHINESE),
-        AnalysisRulesSignature.canonical(CHINESE_REPORTED));
-    assertEquals("tromp-taylor", AnalysisRulesSignature.canonical(null));
-    assertEquals("tromp-taylor", AnalysisRulesSignature.canonical(" = "));
-    assertEquals("chinese", AnalysisRulesSignature.canonical("Chinese"));
+        AnalysisRulesSignature.canonical("tromp-taylor"), AnalysisRulesSignature.canonical(null));
+    assertEquals(
+        AnalysisRulesSignature.canonical("tromp-taylor"), AnalysisRulesSignature.canonical(" = "));
+    assertEquals("not rules", AnalysisRulesSignature.canonical("Not Rules"));
   }
 
   private static Config config() throws Exception {

@@ -1,13 +1,12 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
-import featurecat.lizzie.analysis.AnalysisEngine;
 import featurecat.lizzie.analysis.ReanalysisPlan;
+import featurecat.lizzie.analysis.WholeGameAnalysisPlan;
 import featurecat.lizzie.rules.BoardHistoryNode;
-import featurecat.lizzie.util.Utils;
-import java.text.MessageFormat;
 import java.util.ResourceBundle;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 /**
@@ -38,20 +37,30 @@ final class ReanalyzeGameButton {
     run(
         frame.isWholeGameAnalysisStartingOrRunning() ? null : frame.currentHistoryRoot(),
         () -> frame.flashAnalyzeGame(true, false),
-        Utils::showMsg);
+        question ->
+            JOptionPane.showConfirmDialog(
+                    frame,
+                    question,
+                    Lizzie.resourceBundle.getString("Menu.reanalyzeBtn"),
+                    JOptionPane.YES_NO_OPTION)
+                == JOptionPane.YES_OPTION);
   }
 
   /**
-   * Starts the analysis, or says that there is nothing to redo. Without this the request went out
-   * empty and nothing at all happened, which looked like a broken button.
+   * Starts the analysis. When no move is stale or short of the lightning visits it would send
+   * nothing, which looked like a broken button: it asks instead, and on yes marks the main line
+   * stale so that every move is analysed again (after a network change, say).
    */
-  static void run(BoardHistoryNode root, Runnable reanalyse, Consumer<String> tell) {
-    if (root != null && ReanalysisPlan.movesToRedo(root) == 0) {
-      tell.accept(
-          MessageFormat.format(
-              Lizzie.resourceBundle.getString("Menu.reanalyzeNothing"),
-              String.valueOf(AnalysisEngine.targetAnalysisVisits())));
-      return;
+  static void run(BoardHistoryNode root, Runnable reanalyse, Predicate<String> analyseAnyway) {
+    if (root != null
+        && WholeGameAnalysisPlan.countMainlineMoves(root) > 0
+        && ReanalysisPlan.movesToRedo(root) == 0) {
+      if (!analyseAnyway.test(Lizzie.resourceBundle.getString("Menu.reanalyzeNothing"))) return;
+      for (BoardHistoryNode node = root; node != null; node = node.next().orElse(null)) {
+        if (node.getData() != null && node.getData().getPlayouts() > 0) {
+          node.getData().isChanged = true;
+        }
+      }
     }
     reanalyse.run();
   }
