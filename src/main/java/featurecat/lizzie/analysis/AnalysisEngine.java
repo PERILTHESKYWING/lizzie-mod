@@ -2767,19 +2767,7 @@ public class AnalysisEngine {
   }
 
   static String currentAnalysisRulesSignature() {
-    Config config = Lizzie.config;
-    if (config == null) {
-      return "";
-    }
-    return config.analysisUseCurrentRules
-        + "\u001f"
-        + String.valueOf(config.analysisSpecificRules)
-        + "\u001f"
-        + String.valueOf(config.currentKataGoRules)
-        + "\u001f"
-        + config.autoLoadKataRules
-        + "\u001f"
-        + String.valueOf(config.kataRules);
+    return AnalysisRulesSignature.of(Lizzie.config);
   }
 
   private ArrayDeque<RemoteGtpAnalyzeJob> remoteGtpQueue() {

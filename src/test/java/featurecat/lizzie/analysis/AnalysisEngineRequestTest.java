@@ -2992,6 +2992,32 @@ class AnalysisEngineRequestTest {
   }
 
   @Test
+  void wholeGameResponseIsKeptWhenKataGoReportsTheRulesItWasSentWith() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      Lizzie.config.analysisUseCurrentRules = true;
+      Lizzie.config.currentKataGoRules = "";
+      Lizzie.config.autoLoadKataRules = true;
+      Lizzie.config.kataRules = "{\"scoring\":\"AREA\",\"ko\":\"SIMPLE\",\"tax\":\"NONE\"}";
+      BoardData rootData = BoardData.empty(BOARD_SIZE, BOARD_SIZE);
+      BoardHistoryList history = new BoardHistoryList(rootData);
+      boardWithHistory(history);
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      AtomicInteger failures = new AtomicInteger();
+      engine.setFailureCallback(restore -> failures.incrementAndGet());
+
+      assertEquals(1, engine.startWholeGameRequest(List.of(history.getStart()), 500, false));
+      // The engine's first rules report: the same rules, written its own way.
+      Lizzie.config.currentKataGoRules =
+          "= {\"tax\": \"NONE\", \"ko\": \"SIMPLE\", \"scoring\": \"AREA\"}";
+      engine.parseResult(analysisResult(1, 500, 70.0));
+      javax.swing.SwingUtilities.invokeAndWait(() -> {});
+
+      assertEquals(0, failures.get());
+      assertTrue(rootData.hasCompletePrimaryAnalysis(500, false));
+    }
+  }
+
+  @Test
   void wholeGameResponseIsRejectedWhenARequestedPositionMutatesInPlace() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       BoardData rootData = BoardData.empty(BOARD_SIZE, BOARD_SIZE);
