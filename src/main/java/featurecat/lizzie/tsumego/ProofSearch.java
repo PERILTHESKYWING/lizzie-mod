@@ -38,6 +38,7 @@ final class ProofSearch {
   private final long maxNodes;
   private final long[] keySalt;
   private final boolean[] relevant;
+  private final java.util.function.BooleanSupplier stop;
   private long nodes;
   private boolean aborted;
   private long[] path = new long[256];
@@ -46,6 +47,16 @@ final class ProofSearch {
 
   ProofSearch(
       SearchBoard board, TranspositionTable table, boolean sekiCountsForAttacker, long maxNodes) {
+    this(board, table, sekiCountsForAttacker, maxNodes, () -> false);
+  }
+
+  ProofSearch(
+      SearchBoard board,
+      TranspositionTable table,
+      boolean sekiCountsForAttacker,
+      long maxNodes,
+      java.util.function.BooleanSupplier stop) {
+    this.stop = stop;
     this.board = board;
     this.table = table;
     this.sekiCountsForAttacker = sekiCountsForAttacker;
@@ -151,6 +162,7 @@ final class ProofSearch {
 
     /** Known value for terminal children: 1 attacker wins, -1 defender wins, 0 unknown. */
     int[] fixed = new int[400];
+
     int[] score = new int[400];
     int[] initPn = new int[400];
     int[] initDn = new int[400];
@@ -307,7 +319,7 @@ final class ProofSearch {
       if (pn >= thPn || dn >= thDn || aborted) {
         break;
       }
-      if (nodes >= maxNodes) {
+      if (nodes >= maxNodes || ((nodes & 1023) == 0 && stop.getAsBoolean())) {
         aborted = true;
         break;
       }
@@ -480,8 +492,8 @@ final class ProofSearch {
    * least search, the loser the proven reply that took the most search to refute (its toughest
    * resistance). Stops at the end of the proof or after {@code maxPlies}. The board is restored.
    */
-  java.util.List<Integer> mainLine(State root, int maxPlies) {
-    java.util.List<Integer> line = new java.util.ArrayList<>();
+  java.util.List<int[]> mainLine(State root, int maxPlies) {
+    java.util.List<int[]> line = new java.util.ArrayList<>();
     State s = root;
     int applied = 0;
     java.util.List<Children> used = new java.util.ArrayList<>();
@@ -523,7 +535,7 @@ final class ProofSearch {
       if (pick < 0) {
         break;
       }
-      line.add(ch.move[pick]);
+      line.add(new int[] {ch.move[pick], ch.threat[pick] ? 1 : 0});
       if (ch.fixed[pick] != 0 && ch.move[pick] == PASS && s.afterPass) {
         break;
       }

@@ -5,8 +5,9 @@ import java.util.List;
 
 /**
  * A solved problem: the best outcome for the side to move, the first moves that reach it (the
- * correct answers), the ones proven worse, the ones the budget did not settle, and a main line
- * (null entries are passes). Points are {x, y}.
+ * correct answers), the ones proven worse, the ones the budget did not settle, and a main line.
+ * Points are {x, y}. Main-line entries are {x, y, threat} where threat is 1 when the move retakes a
+ * ko right after a ko threat was played and answered elsewhere; null entries are passes.
  */
 public final class TsumegoSolution {
   private final TsumegoOutcome best;

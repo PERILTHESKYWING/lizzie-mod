@@ -61,6 +61,23 @@ class TsumegoSolverTest {
   }
 
   /**
+   * The same ko right after Black took it. Black to play just connects; White to play retakes
+   * first, so Black then needs one ko threat more than White. Every tempo the attacker is behind in
+   * a ko (an approach move, 缓气) costs one threat the same way.
+   */
+  @Test
+  void koTheDefenderTakesFirstNeedsOneThreatMore() {
+    TsumegoPosition afterTake = TsumegoPosition.parse(B, ".OX.X#", "OOOXX#", "XXXXX#", "######");
+    assertEquals(TsumegoOutcome.Kind.CLEAN_KILL, solver().evaluate(afterTake, B).kind());
+    TsumegoOutcome whiteFirst = solver().evaluate(afterTake, W);
+    assertEquals(TsumegoOutcome.Kind.KO, whiteFirst.kind());
+    assertEquals(1, whiteFirst.killThreats());
+    TsumegoOutcome blackFirst = solver().evaluate(directKo(), B);
+    assertTrue(
+        blackFirst.compareForAttacker(whiteFirst) < 0, blackFirst + " should beat " + whiteFirst);
+  }
+
+  /**
    * Two black stones inside a straight four share White's only liberties. Black filling one lets
    * White capture three stones and the straight three left behind dies at its vital point.
    */
@@ -96,6 +113,6 @@ class TsumegoSolverTest {
   @Test
   void mainLineStartsWithTheCorrectMove() {
     TsumegoSolution s = solver().solve(straightThree(), B);
-    assertArrayEquals(new int[] {1, 0}, s.mainLine().get(0));
+    assertArrayEquals(new int[] {1, 0, 0}, s.mainLine().get(0));
   }
 }

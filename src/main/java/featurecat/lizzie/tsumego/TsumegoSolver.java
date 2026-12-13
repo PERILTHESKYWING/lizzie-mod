@@ -160,13 +160,19 @@ public final class TsumegoSolver {
     boolean seki = best.killThreats() == TsumegoOutcome.NEVER;
     int s = seki ? best.sekiThreats() : best.killThreats();
     int[] counts = counters(s);
-    ProofSearch search = new ProofSearch(board, table, seki, nodesPerSearch);
+    if (best.kind() == TsumegoOutcome.Kind.KO || best.kind() == TsumegoOutcome.Kind.KO_FOR_SEKI) {
+      // Give both sides one more threat at the same balance, so the line shows the ko being
+      // fought (a retake after a threat) instead of a side that simply has none.
+      counts = new int[] {counts[0] + 1, counts[1] + 1};
+    }
+    ProofSearch search = new ProofSearch(board, table, seki, nodesPerSearch, cancelled);
     ProofSearch.State root = new ProofSearch.State(toMove, counts[0], counts[1], false);
     search.prove(toMove, counts[0], counts[1], false);
     nodesUsed += search.nodes();
     List<int[]> line = new ArrayList<>();
-    for (int move : search.mainLine(root, 60)) {
-      line.add(move == ProofSearch.PASS ? null : new int[] {board.x(move), board.y(move)});
+    for (int[] step : search.mainLine(root, 60)) {
+      int move = step[0];
+      line.add(move == ProofSearch.PASS ? null : new int[] {board.x(move), board.y(move), step[1]});
     }
     return line;
   }
@@ -208,7 +214,8 @@ public final class TsumegoSolver {
         return null;
       }
       int[] c = counters(s);
-      ProofSearch search = new ProofSearch(board, table, sekiCountsForAttacker, nodesPerSearch);
+      ProofSearch search =
+          new ProofSearch(board, table, sekiCountsForAttacker, nodesPerSearch, cancelled);
       ProofSearch.Verdict v = search.prove(toMove, c[0], c[1], false);
       nodesUsed += search.nodes();
       if (v == ProofSearch.Verdict.UNKNOWN) {

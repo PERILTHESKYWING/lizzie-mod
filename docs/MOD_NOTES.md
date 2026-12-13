@@ -189,6 +189,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   well-searched move elsewhere loses 3% (1.5 points when decided). XIAO (2026-12-10): a far tenuki
   can belong to the fight, so judge connection, not distance; 4 moves was too few, play the whole
   variation out (now 12).
+- Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
+  where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
+  `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko
+  threat balance -3..+3: clean kill, ko with threats needed, seki, life), `TsumegoReport` (wording). Started from the
+  tsumego frame's Solve button (`gui/TsumegoSolveDialog`, 30 s limit, main line as a branch). XIAO (2026-12-13): the old
+  frame analysis adds fixed ko threats, so it scored approach kos (缓气劫) like clean kills; this replaces it once the
+  KataGo-guided search for open shapes lands. Big open shapes (15+ empty points) often stay unproven by df-pn alone.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
