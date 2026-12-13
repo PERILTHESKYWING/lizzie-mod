@@ -1100,7 +1100,7 @@ public class WinrateGraph {
           Font f =
               new Font(Config.sysDefaultFontName, Font.BOLD, largeEnough ? Utils.zoomOut(12) : 12);
           g.setFont(f);
-          g.setColor(Color.WHITE);
+          g.setColor(XianjingStyle.text(Color.WHITE));
           int moveNum = node.getData().moveNumber;
           if (wr < 3) {
             int fontHeight = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
