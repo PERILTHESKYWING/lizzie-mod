@@ -196,6 +196,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   tsumego frame's Solve button (`gui/TsumegoSolveDialog`, 30 s limit, main line as a branch). XIAO (2026-12-13): the old
   frame analysis adds fixed ko threats, so it scored approach kos (缓气劫) like clean kills; this replaces it once the
   KataGo-guided search for open shapes lands. Big open shapes (15+ empty points) often stay unproven by df-pn alone.
+  `TsumegoReferenceTest` checks the search against plain minimax on random small corners: keep it passing when adding
+  pruning (a looser own-eye rule once skipped false eyes and connecting moves, giving false life).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

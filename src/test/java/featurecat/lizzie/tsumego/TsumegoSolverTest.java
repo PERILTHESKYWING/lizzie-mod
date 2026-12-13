@@ -78,6 +78,27 @@ class TsumegoSolverTest {
   }
 
   /**
+   * Black's 2-0 stone is cut off from the wall. Filling 3-0 looks like filling Black's own eye (all
+   * neighbours are black, the wall or the edge) but it connects the stone to the wall, and then
+   * White has no room for two eyes. Skipping it as an eye made White look alive.
+   */
+  @Test
+  void connectingToTheWallIsNotSkippedAsAnEye() {
+    TsumegoPosition p = TsumegoPosition.parse(B, ".OX.#", "OO.X#", "...X#", "#####");
+    assertEquals(TsumegoOutcome.Kind.CLEAN_KILL, solver().evaluate(p, W).kind());
+  }
+
+  /**
+   * After White 1-1 captures, the black stone at 0-1 and the one at 1-2 (alive on the wall) meet
+   * only through 0-2, which looked like Black's own eye. Black must be able to fill it.
+   */
+  @Test
+  void connectingTwoOwnBlocksIsNotSkippedAsAnEye() {
+    TsumegoPosition p = TsumegoPosition.parse(B, ".OXO#", "..XO#", "..OO#", "#####");
+    assertEquals(TsumegoOutcome.Kind.CLEAN_KILL, solver().evaluate(p, W).kind());
+  }
+
+  /**
    * Two black stones inside a straight four share White's only liberties. Black filling one lets
    * White capture three stones and the straight three left behind dies at its vital point.
    */

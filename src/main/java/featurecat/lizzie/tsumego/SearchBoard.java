@@ -422,18 +422,97 @@ final class SearchBoard {
   }
 
   /**
-   * True when {@code p} is an empty point whose every neighbour is {@code color} (the wall counts
-   * as the attacker's): filling it can only hurt that side.
+   * True when filling the empty point {@code p} can only hurt {@code color}, so the search may skip
+   * it: every neighbour is that colour (the wall counts as the attacker's), the neighbouring stones
+   * are one block (or blocks that can never be captured), and that block is not in atari.
+   *
+   * <p>Anything less is not an eye for search purposes. A point between two of one's own blocks
+   * connects them, a point next to the wall connects a weak attacker block to it, and a point that
+   * is the last liberty of a block is where the opponent captures: in each of these cases filling
+   * it may be the only move.
    */
   boolean isOwnEyeLike(int p, byte color) {
+    boolean wall = false;
+    int own = 0;
     for (int d : dirs) {
       byte c = cell[p + d];
-      if (c == OFF || c == color || (c == WALL && color == attacker)) {
+      if (c == OFF) {
         continue;
       }
+      if (c == WALL && color == attacker) {
+        wall = true;
+        continue;
+      }
+      if (c != color) {
+        return false;
+      }
+      eyeNeighbours[own++] = p + d;
+    }
+    if (own == 0) {
+      return true;
+    }
+    int gen = markBlock(eyeNeighbours[0]);
+    boolean oneBlock = true;
+    for (int i = 1; i < own; i++) {
+      oneBlock &= mark[eyeNeighbours[i]] == gen;
+    }
+    if (oneBlock && !wall) {
+      return liberties(eyeNeighbours[0], 2) >= 2;
+    }
+    if (color != attacker) {
       return false;
     }
+    for (int i = 0; i < own; i++) {
+      if (!blockAnchored(eyeNeighbours[i])) {
+        return false;
+      }
+    }
     return true;
+  }
+
+  private final int[] eyeNeighbours = new int[4];
+
+  /** Marks the block at {@code p} with a fresh generation and returns it. */
+  private int markBlock(int p) {
+    byte color = cell[p];
+    int gen = nextMark();
+    int top = 0;
+    stack[top++] = p;
+    mark[p] = gen;
+    while (top > 0) {
+      int s = stack[--top];
+      for (int d : dirs) {
+        int q = s + d;
+        if (cell[q] == color && mark[q] != gen) {
+          mark[q] = gen;
+          stack[top++] = q;
+        }
+      }
+    }
+    return gen;
+  }
+
+  /** True when the block at {@code p} holds an anchored stone, so it can never be captured. */
+  private boolean blockAnchored(int p) {
+    byte color = cell[p];
+    int gen = nextMark();
+    int top = 0;
+    stack[top++] = p;
+    mark[p] = gen;
+    while (top > 0) {
+      int s = stack[--top];
+      if (anchored[s]) {
+        return true;
+      }
+      for (int d : dirs) {
+        int q = s + d;
+        if (cell[q] == color && mark[q] != gen) {
+          mark[q] = gen;
+          stack[top++] = q;
+        }
+      }
+    }
+    return false;
   }
 
   private int[] safeMark;
