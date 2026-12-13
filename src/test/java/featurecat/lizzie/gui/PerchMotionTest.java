@@ -28,6 +28,18 @@ class PerchMotionTest {
   }
 
   @Test
+  void aShiftedClipPlaysTheSameActAtTheNewPlace() {
+    Clip stroll = PerchMotion.clip(Act.STROLL, 200, 120, null);
+    Clip moved = stroll.shifted(-50);
+    assertEquals(70, moved.endX(), "ends 50 px left of where it would have");
+    for (long t = 0; t <= stroll.total; t += 20) {
+      assertEquals(stroll.at(t).x() - 50, moved.at(t).x());
+      assertEquals(stroll.at(t).pose(), moved.at(t).pose());
+    }
+    assertEquals(stroll.total, moved.total);
+  }
+
+  @Test
   void theCloudIsNeverShownCutOffByTheFloor() {
     Clip clip = PerchMotion.clip(Act.CLOUD, 100, 100, null);
     boolean floated = false;
