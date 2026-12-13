@@ -92,7 +92,7 @@ public final class TsumegoSolver {
           }
           Boolean reaches = cancelled.getAsBoolean() ? null : reaches(board, other, best);
           board.undo();
-          int[] xy = {x, y};
+          int[] xy = {board.x(p), board.y(p)};
           if (reaches == null) {
             unknown.add(xy);
           } else if (reaches && !failedOutright(best, attackerToMove)) {

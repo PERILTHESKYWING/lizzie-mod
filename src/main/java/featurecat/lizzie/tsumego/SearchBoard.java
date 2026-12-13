@@ -16,9 +16,13 @@ final class SearchBoard {
   static final byte WALL = 3;
   static final byte OFF = 4;
 
+  /** Size of the cropped box; loop over it with {@link #point(int, int)} in box coordinates. */
   final int width;
+
   final int height;
   final int stride;
+  private final int originX;
+  private final int originY;
   final byte attacker;
   final byte defender;
   private final byte[] cell;
@@ -48,9 +52,31 @@ final class SearchBoard {
   private final int[] stack;
   private final int[] captureBuffer;
 
+  /**
+   * Builds the board cropped to the region's bounding box: the search never looks at the rest of
+   * the board, which is all wall. Coordinates given to and returned by {@link #x}/{@link #y} are
+   * those of the whole board.
+   */
   SearchBoard(TsumegoPosition position) {
-    width = position.width();
-    height = position.height();
+    int minX = position.width(), minY = position.height(), maxX = -1, maxY = -1;
+    for (int y = 0; y < position.height(); y++) {
+      for (int x = 0; x < position.width(); x++) {
+        if (position.inRegion(x, y)) {
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y);
+        }
+      }
+    }
+    if (maxX < 0) {
+      minX = minY = 0;
+      maxX = maxY = 0;
+    }
+    originX = minX;
+    originY = minY;
+    width = maxX - minX + 1;
+    height = maxY - minY + 1;
     stride = width + 2;
     attacker = position.attacker();
     defender = (byte) (3 - attacker);
@@ -69,9 +95,28 @@ final class SearchBoard {
       zobrist[i] = seed;
     }
     Arrays.fill(cell, OFF);
-    for (int y = 0; y < height; y++) {
-      for (int x = 0; x < width; x++) {
-        int p = point(x, y);
+    // The ring around the box is the board edge where the box reaches it, wall elsewhere.
+    for (int x = -1; x <= width; x++) {
+      if (minY > 0) {
+        cell[x + 1] = WALL;
+      }
+      if (maxY < position.height() - 1) {
+        cell[(height + 1) * stride + x + 1] = WALL;
+      }
+    }
+    for (int y = -1; y <= height; y++) {
+      if (minX > 0) {
+        cell[(y + 1) * stride] = WALL;
+      }
+      if (maxX < position.width() - 1) {
+        cell[(y + 1) * stride + width + 1] = WALL;
+      }
+    }
+    for (int ly = 0; ly < height; ly++) {
+      for (int lx = 0; lx < width; lx++) {
+        int x = lx + originX;
+        int y = ly + originY;
+        int p = point(lx, ly);
         if (!position.inRegion(x, y)) {
           cell[p] = WALL;
           continue;
@@ -87,10 +132,11 @@ final class SearchBoard {
         }
       }
     }
-    for (int y = 0; y < height; y++) {
-      for (int x = 0; x < width; x++) {
-        int p = point(x, y);
-        if (cell[p] == attacker && (position.isSafe(x, y) || touches(p, WALL))) {
+    for (int ly = 0; ly < height; ly++) {
+      for (int lx = 0; lx < width; lx++) {
+        int p = point(lx, ly);
+        if (cell[p] == attacker
+            && (position.isSafe(lx + originX, ly + originY) || touches(p, WALL))) {
           anchored[p] = true;
         }
       }
@@ -103,16 +149,19 @@ final class SearchBoard {
     return z ^ (z >>> 31);
   }
 
+  /** The point at box coordinates (0..width-1, 0..height-1). */
   int point(int x, int y) {
     return (y + 1) * stride + x + 1;
   }
 
+  /** The whole-board x coordinate of a point. */
   int x(int point) {
-    return point % stride - 1;
+    return point % stride - 1 + originX;
   }
 
+  /** The whole-board y coordinate of a point. */
   int y(int point) {
-    return point / stride - 1;
+    return point / stride - 1 + originY;
   }
 
   int size() {
@@ -483,6 +532,16 @@ final class SearchBoard {
     }
   }
 
+  private int lastEyeCandidates;
+
+  /**
+   * Regions that could be eyes (closed, no living attacker stone, every empty point next to a
+   * defender stone) as counted by the last {@link #defenderUnconditionallyAlive()} call.
+   */
+  int lastEyeCandidates() {
+    return lastEyeCandidates;
+  }
+
   private int[] bensonBlock;
   private int[] bensonRegion;
   private int[] regionStart;
@@ -559,6 +618,7 @@ final class SearchBoard {
       regions++;
     }
     regionStart[regions] = written;
+    lastEyeCandidates = candidates;
     if (candidates < 2) {
       return false;
     }

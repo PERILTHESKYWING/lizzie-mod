@@ -151,6 +151,78 @@ final class ProofSearch {
 
     /** Known value for terminal children: 1 attacker wins, -1 defender wins, 0 unknown. */
     int[] fixed = new int[400];
+    int[] score = new int[400];
+    int[] initPn = new int[400];
+    int[] initDn = new int[400];
+  }
+
+  /** Cheap move-ordering score from the board before the move: contact with the defender. */
+  private int moveScoreBefore(int p, byte me) {
+    int score = 0;
+    byte defender = board.defender;
+    for (int d : board.dirs()) {
+      int q = p + d;
+      byte c = board.at(q);
+      if (c == defender) {
+        score += 2;
+      } else if (c == (byte) (3 - me) && board.liberties(q, 3) <= 2) {
+        score += 3;
+      } else if (c == SearchBoard.EMPTY) {
+        for (int e : board.dirs()) {
+          if (board.at(q + e) == defender) {
+            score++;
+            break;
+          }
+        }
+      }
+    }
+    return score;
+  }
+
+  /** Score from the board after the move: captures are urgent, self-ataris less likely. */
+  private int moveScoreAfter(int p, byte me) {
+    int score = 0;
+    byte other = (byte) (3 - me);
+    for (int d : board.dirs()) {
+      if (board.at(p + d) == other && board.liberties(p + d, 2) == 1) {
+        score += 2;
+      }
+    }
+    int libs = board.liberties(p, 2);
+    if (libs == 1) {
+      score -= 2;
+    }
+    return score;
+  }
+
+  private static void sortByScore(Children ch) {
+    for (int i = 1; i < ch.count; i++) {
+      int m = ch.move[i];
+      boolean t = ch.threat[i];
+      long k = ch.key[i];
+      int f = ch.fixed[i];
+      int sc = ch.score[i];
+      int ip = ch.initPn[i];
+      int id = ch.initDn[i];
+      int j = i - 1;
+      while (j >= 0 && ch.score[j] < sc) {
+        ch.move[j + 1] = ch.move[j];
+        ch.threat[j + 1] = ch.threat[j];
+        ch.key[j + 1] = ch.key[j];
+        ch.fixed[j + 1] = ch.fixed[j];
+        ch.score[j + 1] = ch.score[j];
+        ch.initPn[j + 1] = ch.initPn[j];
+        ch.initDn[j + 1] = ch.initDn[j];
+        j--;
+      }
+      ch.move[j + 1] = m;
+      ch.threat[j + 1] = t;
+      ch.key[j + 1] = k;
+      ch.fixed[j + 1] = f;
+      ch.score[j + 1] = sc;
+      ch.initPn[j + 1] = ip;
+      ch.initDn[j + 1] = id;
+    }
   }
 
   private Children buffer(int depth) {
@@ -188,8 +260,8 @@ final class ProofSearch {
         dnOf[i] = ch.fixed[i] > 0 ? INF : 0;
       } else {
         long e = table.get(ch.key[i]);
-        pnOf[i] = e == TranspositionTable.MISSING ? 1 : TranspositionTable.pn(e);
-        dnOf[i] = e == TranspositionTable.MISSING ? 1 : TranspositionTable.dn(e);
+        pnOf[i] = e == TranspositionTable.MISSING ? ch.initPn[i] : TranspositionTable.pn(e);
+        dnOf[i] = e == TranspositionTable.MISSING ? ch.initDn[i] : TranspositionTable.dn(e);
       }
     }
     int pn = 0;
@@ -328,6 +400,7 @@ final class ProofSearch {
           }
           threat = true;
         }
+        int before = moveScoreBefore(p, me);
         if (!board.play(p, me, threat)) {
           continue;
         }
@@ -346,10 +419,22 @@ final class ProofSearch {
           ch.move[n] = p;
           ch.threat[n] = threat;
           ch.key[n] = key(new State(other, a, d, false));
+          ch.score[n] = before + moveScoreAfter(p, me);
           ch.fixed[n] = board.targetsLeft() == 0 ? 1 : 0;
+          ch.initPn[n] = 1;
+          ch.initDn[n] = 1;
         }
         board.undo();
       }
+    }
+    sortByScore(ch);
+    // df-pn+ style start values: moves further down the ordering look more expensive for the
+    // side choosing among them, so the search tries the likely moves first.
+    boolean attackerChooses = me == board.attacker;
+    for (int i = 0; i < ch.count; i++) {
+      int cost = 1 + i / 3;
+      ch.initPn[i] = attackerChooses ? cost : 1;
+      ch.initDn[i] = attackerChooses ? 1 : cost;
     }
     // A pass by the side that a double pass would hand the win to the other side only loses:
     // the other side passes back. So the attacker never passes when seki is the defender's, and
@@ -362,6 +447,7 @@ final class ProofSearch {
     ensure(ch, n);
     ch.move[n] = PASS;
     ch.threat[n] = false;
+    ch.score[n] = Integer.MIN_VALUE;
     if (s.afterPass) {
       // Two passes in a row end the fight with the targets still on the board.
       ch.fixed[n] = sekiCountsForAttacker ? 1 : -1;
@@ -371,6 +457,8 @@ final class ProofSearch {
       ch.key[n] = key(new State(other, s.attackerThreats, s.defenderThreats, true));
       board.undo();
       ch.fixed[n] = 0;
+      ch.initPn[n] = 1;
+      ch.initDn[n] = 1;
     }
   }
 
@@ -381,6 +469,9 @@ final class ProofSearch {
       ch.threat = Arrays.copyOf(ch.threat, size);
       ch.key = Arrays.copyOf(ch.key, size);
       ch.fixed = Arrays.copyOf(ch.fixed, size);
+      ch.score = Arrays.copyOf(ch.score, size);
+      ch.initPn = Arrays.copyOf(ch.initPn, size);
+      ch.initDn = Arrays.copyOf(ch.initDn, size);
     }
   }
 
