@@ -30,7 +30,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Solves the life-and-death problem on the board with the exact ko-aware solver, in the background,
- * and shows the result. The main line can be added to the game as a new branch.
+ * and shows the result. The main line can be added to the game as a new branch. The dialog is
+ * modal: the board cannot change under a running solve, and only one table is held at a time.
  */
 public final class TsumegoSolveDialog extends JDialog {
   private static final Logger LOG = LoggerFactory.getLogger(TsumegoSolveDialog.class);
@@ -38,8 +39,11 @@ public final class TsumegoSolveDialog extends JDialog {
   /** How long one solve may run before it reports what it has. */
   static final long TIME_LIMIT_NANOS = 30_000_000_000L;
 
-  /** Transposition table of 2 << 20 entries, about 40 MB. */
+  /** Transposition table of 2 << 20 entries, about 42 MB. */
   private static final int TABLE_LOG2 = 20;
+
+  /** Stack for the solver thread: the proof search recurses once per move of a line. */
+  private static final long SOLVER_STACK_BYTES = 64L << 20;
 
   private final Board board;
   private final ResourceBundle bundle;
@@ -51,6 +55,7 @@ public final class TsumegoSolveDialog extends JDialog {
   private final JScrollPane scroll;
   private final Timer ticker;
   private final long started = System.nanoTime();
+  private final BoardHistoryNode start;
   private TsumegoSolution solution;
   private boolean finished;
 
@@ -61,9 +66,11 @@ public final class TsumegoSolveDialog extends JDialog {
       TsumegoPosition position,
       byte toMove,
       String header) {
-    super(owner, bundle.getString("TsumegoSolve.title"));
+    super(owner, bundle.getString("TsumegoSolve.title"), ModalityType.APPLICATION_MODAL);
     this.board = board;
     this.bundle = bundle;
+    this.start = board.getHistory().getCurrentHistoryNode();
+    setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     text.setEditable(false);
     text.setFocusable(false);
     text.setLineWrap(true);
@@ -97,17 +104,28 @@ public final class TsumegoSolveDialog extends JDialog {
             dispose();
           } else {
             stopped.set(true);
+            stop.setEnabled(false);
+            stop.setText(bundle.getString("TsumegoSolve.stopping"));
           }
         });
     addWindowListener(
         new WindowAdapter() {
+          @Override
+          public void windowClosing(WindowEvent e) {
+            stopped.set(true);
+          }
+
           @Override
           public void windowClosed(WindowEvent e) {
             stopped.set(true);
             ticker.stop();
           }
         });
-    showLine.addActionListener(e -> showMainLine(toMove));
+    showLine.addActionListener(
+        e -> {
+          showMainLine(toMove);
+          dispose();
+        });
     ticker.start();
     pack();
     setLocationRelativeTo(owner);
@@ -120,15 +138,16 @@ public final class TsumegoSolveDialog extends JDialog {
    * @param blackToPlay null to keep the side to move of the board
    * @param attacker {@link TsumegoPosition#BLACK}, {@link TsumegoPosition#WHITE}, or {@link
    *     TsumegoPosition#EMPTY} to detect it
+   * @return false, after telling the user, when the board holds no problem to solve
    */
-  public static void open(
+  public static boolean open(
       Window owner, Board board, ResourceBundle bundle, Boolean blackToPlay, byte attacker) {
-    byte[] columns = columns(board.getStones());
     TsumegoPosition position =
-        TsumegoProblems.fromColumns(Board.boardWidth, Board.boardHeight, columns, attacker);
+        TsumegoProblems.fromColumns(
+            Board.boardWidth, Board.boardHeight, columns(board.getStones()), attacker);
     if (position == null) {
       Utils.showMsg(bundle.getString("TsumegoSolve.noStones"));
-      return;
+      return false;
     }
     boolean black = blackToPlay != null ? blackToPlay : board.getHistory().isBlacksTurn();
     byte toMove = black ? TsumegoPosition.BLACK : TsumegoPosition.WHITE;
@@ -138,6 +157,7 @@ public final class TsumegoSolveDialog extends JDialog {
             colourName(bundle, toMove),
             colourName(bundle, position.attacker()));
     new TsumegoSolveDialog(owner, board, bundle, position, toMove, header).setVisible(true);
+    return true;
   }
 
   static byte[] columns(Stone[] stones) {
@@ -158,23 +178,24 @@ public final class TsumegoSolveDialog extends JDialog {
   }
 
   private void solveInBackground(TsumegoPosition position, byte toMove) {
-    Thread worker =
-        new Thread(
-            () -> {
-              TsumegoSolution result;
-              try {
-                TsumegoSolver solver = new TsumegoSolver(Long.MAX_VALUE, TABLE_LOG2);
-                solver.setCancelled(
-                    () -> stopped.get() || System.nanoTime() - started > TIME_LIMIT_NANOS);
-                result = solver.solve(position, toMove);
-              } catch (RuntimeException | OutOfMemoryError e) {
-                LOG.warn("Tsumego solver failed", e);
-                result = null;
-              }
-              TsumegoSolution done = result;
-              SwingUtilities.invokeLater(() -> finish(done, position, toMove));
-            },
-            "tsumego-solver");
+    Runnable solve =
+        () -> {
+          TsumegoSolution result = null;
+          boolean failed = false;
+          try {
+            TsumegoSolver solver = new TsumegoSolver(Long.MAX_VALUE, TABLE_LOG2);
+            solver.setCancelled(
+                () -> stopped.get() || System.nanoTime() - started > TIME_LIMIT_NANOS);
+            result = solver.solve(position, toMove);
+          } catch (RuntimeException | StackOverflowError | OutOfMemoryError e) {
+            LOG.warn("Tsumego solver failed", e);
+            failed = true;
+          }
+          TsumegoSolution done = result;
+          boolean error = failed;
+          SwingUtilities.invokeLater(() -> finish(done, error, position, toMove));
+        };
+    Thread worker = new Thread(null, solve, "tsumego-solver", SOLVER_STACK_BYTES);
     worker.setDaemon(true);
     worker.start();
   }
@@ -186,12 +207,18 @@ public final class TsumegoSolveDialog extends JDialog {
     }
   }
 
-  private void finish(TsumegoSolution result, TsumegoPosition position, byte toMove) {
+  private void finish(
+      TsumegoSolution result, boolean failed, TsumegoPosition position, byte toMove) {
     ticker.stop();
     finished = true;
+    if (!isDisplayable()) {
+      return;
+    }
+    stop.setEnabled(true);
     stop.setText(bundle.getString("TsumegoSolve.close"));
     if (result == null) {
-      headline.setText(bundle.getString("TsumegoSolve.unproven"));
+      text.setText(bundle.getString(failed ? "TsumegoSolve.failed" : "TsumegoSolve.unproven"));
+      fitText();
       return;
     }
     solution = result;
@@ -200,7 +227,7 @@ public final class TsumegoSolveDialog extends JDialog {
     headline.setText(report.headline(result, attackerToMove, colourName(bundle, toMove)));
     StringBuilder b = new StringBuilder();
     double seconds = (System.nanoTime() - started) / 1e9;
-    for (String line : report.details(result, position.height(), seconds)) {
+    for (String line : report.details(result, position.height(), seconds, stopped.get())) {
       b.append(b.length() == 0 ? "" : "\n").append(line);
     }
     text.setText(b.toString());
@@ -225,7 +252,7 @@ public final class TsumegoSolveDialog extends JDialog {
   }
 
   /**
-   * Adds the main line to the game as a new branch from the current position, then steps back to
+   * Adds the main line to the game as a new branch from the solved position, then steps back to
    * where it started. A ko retake that follows a ko threat elsewhere is shown as two passes (the
    * threat and its answer) before the retake.
    */
@@ -234,7 +261,7 @@ public final class TsumegoSolveDialog extends JDialog {
     if (s == null || s.mainLine().isEmpty()) {
       return;
     }
-    BoardHistoryNode start = board.getHistory().getCurrentHistoryNode();
+    board.moveToAnyPosition(start);
     Stone colour = toMove == TsumegoPosition.BLACK ? Stone.BLACK : Stone.WHITE;
     boolean first = true;
     for (int[] move : s.mainLine()) {

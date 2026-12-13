@@ -186,8 +186,10 @@ public class TsumeGoFrame extends JDialog {
                   ? TsumegoPosition.BLACK
                   : rdoWhiteAttack.isSelected() ? TsumegoPosition.WHITE : TsumegoPosition.EMPTY;
           dispose();
-          TsumegoSolveDialog.open(
-              owner, Lizzie.board, Lizzie.resourceBundle, blackToPlay, attacker);
+          if (!TsumegoSolveDialog.open(
+              owner, Lizzie.board, Lizzie.resourceBundle, blackToPlay, attacker)) {
+            setVisible(true);
+          }
         });
     panel.add(btnSolve, 0);
     btnConfirm.addActionListener(

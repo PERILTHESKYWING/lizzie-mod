@@ -39,14 +39,26 @@ public final class TsumegoReport {
       case KO_FOR_SEKI:
         return format("TsumegoSolve.result.koForSeki");
       default:
-        return format("TsumegoSolve.unproven");
+        return format("TsumegoSolve.result.unknown");
     }
   }
 
   /** The lines under the headline: ko threats, correct moves, main line, effort. */
   public List<String> details(TsumegoSolution solution, int boardHeight, double seconds) {
+    return details(solution, boardHeight, seconds, false);
+  }
+
+  /**
+   * The lines under the headline; an unproven result says whether the user stopped it or the time
+   * ran out.
+   */
+  public List<String> details(
+      TsumegoSolution solution, int boardHeight, double seconds, boolean stoppedByUser) {
     List<String> lines = new ArrayList<>();
     TsumegoOutcome best = solution.best();
+    if (!best.complete()) {
+      lines.add(format(stoppedByUser ? "TsumegoSolve.stopped" : "TsumegoSolve.unproven"));
+    }
     TsumegoOutcome.Kind kind = best.kind();
     if (kind == TsumegoOutcome.Kind.KO) {
       lines.add(koLine(best.killThreats()));

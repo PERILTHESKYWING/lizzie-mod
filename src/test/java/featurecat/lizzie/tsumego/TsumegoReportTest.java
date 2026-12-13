@@ -1,6 +1,7 @@
 package featurecat.lizzie.tsumego;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -36,6 +37,20 @@ class TsumegoReportTest {
     assertEquals("First moves that work: B19", lines.get(0));
     assertEquals("The answer is unique.", lines.get(1));
     assertTrue(lines.get(2).startsWith("Main line: B19"), lines.get(2));
+  }
+
+  @Test
+  void stoppedSolveSaysWhyItIsNotProven() throws IOException {
+    TsumegoReport report = new TsumegoReport(english()::getString);
+    TsumegoSolver solver = new TsumegoSolver(2_000_000, 12);
+    solver.setCancelled(() -> true);
+    TsumegoSolution s =
+        solver.solve(TsumegoPosition.parse(B, "...OX#", "OOOOX#", "XXXXX#", "######"), B);
+    assertFalse(s.complete());
+    assertEquals("Not proven", report.headline(s, true, "Black"));
+    assertEquals("Stopped before a proof was found.", report.details(s, 19, 0.1, true).get(0));
+    String timeUp = report.details(s, 19, 30, false).get(0);
+    assertTrue(timeUp.startsWith("Not proven within the time limit"), timeUp);
   }
 
   @Test
