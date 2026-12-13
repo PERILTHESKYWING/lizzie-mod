@@ -90,14 +90,22 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   missing nodes; saves on game switch, quick-analysis completion and exit). The namespace uses the
   game's own rules and the rule settings, not the rules KataGo reports: with a game opened at
   start-up that report sometimes never comes (the startup rules query gets superseded).
-- Continue analysis: `analysis/ContinueAnalysisPlan` (main-line positions with no result or under half
-  the median visits; depth = median, 500..1,000,000) run as a whole-game deep analysis session on
+- Continue analysis: `analysis/ContinueAnalysisPlan` (main-line positions with no result, a stale one
+  or under half the median visits; depth = median, 500..1,000,000) run as a whole-game deep analysis session on
   just those positions (`WholeGameAnalysisPlan.forPositions` still guards the whole main line);
   `gui/ContinueAnalysisAction`, dialog continue mode in `WholeGameAnalysisDialog`. Alt+B, toolbar,
   Analyze menu. `rules/InsertedMoveAnalysis` gives the nodes that `LizzieFrame.insertMove` replays
   their analysis back (stale = `isChanged` where the position or prisoners changed; nothing but the
-  comment where the side to move flipped), so Continue analysis only has the inserted moves left.
+  comment where the side to move flipped). XIAO (2026-12-11): Continue must redo everything from
+  the change onward, so stale results count as missing there and in whole-game analysis
+  (`BoardData.hasFreshPrimaryAnalysis`, deep pass only: the 32-visit quick pass leaves stale results so
+  a stopped run still knows what is left); only the moves before the change keep their results.
   The stale mark is saved as a `stale=1` header token in `LZ`/`LZ2` (`SgfAnalysisPayloadWriter`).
+  `LZ` header names are written without spaces (`rules/SgfAnalysisHeader`): "Whole-game deep
+  analysis" in a header made every move reopen at 50% with PDA 1.5 (graph flat, live analysis
+  replacing the results); old files are joined back on reading. Re-analyse only redoes stale or
+  short moves; with none it asks, and yes marks the main line stale (`analysis/ReanalysisPlan`). Running analysis stops on
+  a change of the rules in use only (`analysis/AnalysisRulesSignature`), not of any rule setting.
   Chinese name is 补全分析/補全分析: 继续分析 was already the live-analysis button and Resume.
 - Graph and candidate visuals: `gui/CandidateGlow` (glow on each candidate's disc in its own hue,
   strength by visit share, best move full; halo clipped off neighbouring stones. XIAO rejected a wide

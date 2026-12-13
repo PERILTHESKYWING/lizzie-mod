@@ -3,6 +3,7 @@ package featurecat.lizzie.rules;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.MoveData;
+import featurecat.lizzie.analysis.WholeGameAnalysisPlan;
 import featurecat.lizzie.logging.EngineObservation;
 import java.util.*;
 
@@ -1066,6 +1067,19 @@ public class BoardData {
   public void tryToClearBestMoves() {
     clearPrimaryAnalysisPayloadState();
     clearSecondaryAnalysisPayloadState();
+  }
+
+  /**
+   * {@link #hasCompletePrimaryAnalysis} for a result that is still current: not made before the
+   * position, komi or rules changed ({@link #isChanged}). Whole-game and Continue analysis redo
+   * stale results however deep they are, in their deep pass. Their quick first pass (at most {@link
+   * WholeGameAnalysisPlan#DEFAULT_BASELINE_VISITS} visits) leaves a stale result alone: replacing
+   * it with a fresh shallow one would hide that it still needs the deep pass if the analysis is
+   * stopped before it gets there.
+   */
+  public boolean hasFreshPrimaryAnalysis(int targetVisits, boolean ownershipRequested) {
+    return (!isChanged || targetVisits <= WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS)
+        && hasCompletePrimaryAnalysis(targetVisits, ownershipRequested);
   }
 
   /**

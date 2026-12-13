@@ -2072,7 +2072,7 @@ public class LizzieFrame extends JFrame {
     return Lizzie.board.getHistory().getCurrentHistoryNode();
   }
 
-  private WholeGameAnalysisResultView wholeGameAnalysisResultView() {
+  WholeGameAnalysisResultView wholeGameAnalysisResultView() {
     if (wholeGameAnalysisResultView == null) {
       wholeGameAnalysisResultView = new WholeGameAnalysisResultView();
     }
@@ -8550,7 +8550,7 @@ public class LizzieFrame extends JFrame {
                         + Lizzie.frame.byoTimes
                         + ")")
                     : "");
-        g.setColor(Color.WHITE);
+        g.setColor(XianjingStyle.text(Color.WHITE));
         drawString(
             g, posX, posY + height / 2, uiFont, Font.PLAIN, byoString, height, width, 0, true);
       }
@@ -15984,11 +15984,11 @@ public class LizzieFrame extends JFrame {
       while (node != null) {
         BoardData data = node.getData();
         if (data == null
-            || !data.hasCompletePrimaryAnalysis(
+            || !data.hasFreshPrimaryAnalysis(
                 WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS, false)) {
           requiredVisits += WholeGameAnalysisPlan.DEFAULT_BASELINE_VISITS;
         }
-        if (data == null || !data.hasCompletePrimaryAnalysis(deepVisits, false)) {
+        if (data == null || !data.hasFreshPrimaryAnalysis(deepVisits, false)) {
           // Analysis requests start a fresh search for this position. Existing shallow visits are
           // useful for deciding whether to skip the position, but are not carried into maxVisits.
           requiredVisits += deepVisits;
@@ -17599,7 +17599,7 @@ public class LizzieFrame extends JFrame {
               public void completed(AutomaticQuickAnalysisTask.Settlement settlement) {
                 if (automaticQuickAnalysisRoot != root || currentHistoryRoot() != root) return;
                 if (analysisCache != null) analysisCache.saveCurrent();
-                if (clawdPerch != null) clawdPerch.analysed();
+                if (clawdPerch != null) clawdPerch.analysed(settlement.reason());
                 refreshCompletedSilentAnalysisProgress();
                 if (settlement.restore().permitsForegroundAnalysis()) {
                   resumeForegroundAnalysisForCurrentPosition(settlement.positionAlreadyConfirmed());

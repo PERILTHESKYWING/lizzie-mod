@@ -30,6 +30,7 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
   private final Iterable<Leelaz> engines;
   private final GameInfo game;
   private final Supplier<BoardHistoryList> history;
+  private final Runnable markAnalysisStale;
   private final Config config;
   private final ManualRulesSelection selection;
   private final ResourceBundle strings;
@@ -41,6 +42,7 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
       Iterable<Leelaz> engines,
       GameInfo game,
       Supplier<BoardHistoryList> history,
+      Runnable markAnalysisStale,
       Config config,
       ManualRulesSelection selection,
       ResourceBundle strings,
@@ -50,6 +52,7 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
     this.engines = engines == null ? List.of() : engines;
     this.game = game;
     this.history = history;
+    this.markAnalysisStale = markAnalysisStale;
     this.config = config;
     this.selection = selection;
     this.strings = strings;
@@ -73,6 +76,7 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
             engines,
             game,
             board::getHistory,
+            () -> board.clearBestMovesAfter(board.getHistory().getStart()),
             config,
             new ManualRulesSelection(config, () -> board, () -> frame),
             strings,
@@ -154,6 +158,9 @@ final class RulesQuickSwitch implements RulesQuickMenu.Actions {
     if (shown != null
         && shown.captureSessionRules().kind() == BoardHistoryList.SessionRulesKind.UNSPECIFIED) {
       shown.pickRulePreset(""); // a game without rules of its own is shown with the default
+      KataGoRules inUse = KataGoRules.parse(engine.recentRulesLine).orElse(null);
+      // Analysed under the rules it had: Re-analyse and Continue analysis redo it under these.
+      if (inUse != null && !inUse.semanticallyEquals(preset.rules())) markAnalysisStale.run();
       DefaultRules.applyToGameWithoutRules(
           engine, preset.rules(), () -> history.get() == shown, SwingUtilities::invokeLater);
     }
