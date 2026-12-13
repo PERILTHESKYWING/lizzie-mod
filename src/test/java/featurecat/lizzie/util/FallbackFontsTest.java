@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.font.FontRenderContext;
+import java.awt.font.TextLayout;
+import java.awt.image.BufferedImage;
 import java.util.Locale;
 import java.util.Optional;
 import javax.swing.plaf.UIResource;
@@ -52,6 +55,26 @@ class FallbackFontsTest {
     assertEquals(
         plain.getLineMetrics("Lee", FRC).getHeight(),
         fallback.getLineMetrics("Lee", FRC).getHeight());
+  }
+
+  @Test
+  void measuringThePlainFaceFirstDoesNotGiveTheFallbackFontItsWidths() {
+    MissingGlyphs.Case c = missing();
+    Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+    try {
+      // The plain face is measured first, as the rest of the window does with its own fonts.
+      Font plain = new Font(c.family(), Font.PLAIN, 23);
+      int boxes = g.getFontMetrics(plain).stringWidth(c.text());
+      Font fallback = FallbackFonts.of(c.family(), Font.PLAIN, 23);
+      float drawn = new TextLayout(c.text(), fallback, g.getFontRenderContext()).getAdvance();
+
+      assertFalse(fallback.equals(plain), "the metrics cache tells them apart");
+      assertEquals(drawn, g.getFontMetrics(fallback).stringWidth(c.text()), 2, "boxes: " + boxes);
+      assertTrue(fallback.equals(FallbackFonts.of(c.family(), Font.PLAIN, 23)));
+      assertFalse(fallback.hasLayoutAttributes(), "drawn on the usual fast path");
+    } finally {
+      g.dispose();
+    }
   }
 
   @Test

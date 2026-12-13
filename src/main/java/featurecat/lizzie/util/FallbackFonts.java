@@ -1,6 +1,8 @@
 package featurecat.lizzie.util;
 
 import java.awt.Font;
+import java.awt.font.TextAttribute;
+import java.util.Map;
 import javax.swing.text.StyleContext;
 
 /**
@@ -17,6 +19,16 @@ public final class FallbackFonts {
   /** Owned by this class so other code's use of the shared default context cannot race with it. */
   private static final StyleContext FONTS = new StyleContext();
 
+  /**
+   * Kerning off, which is the default, so text looks exactly the same. Set explicitly, it makes the
+   * font unequal to the plain named face of the same name, style and size: {@link Font#equals}
+   * ignores which faces a font falls back to, so Java's shared font-metrics cache gave a fallback
+   * font the plain face's widths whenever that face had been measured first, and Chinese names were
+   * measured as boxes (placed over the stones between the names, or cut short).
+   */
+  private static final Map<TextAttribute, Integer> UNLIKE_THE_PLAIN_FACE =
+      Map.of(TextAttribute.KERNING, 0);
+
   private FallbackFonts() {}
 
   /**
@@ -29,6 +41,6 @@ public final class FallbackFonts {
     synchronized (FONTS) {
       font = FONTS.getFont(family, style, size);
     }
-    return font.deriveFont(style, (float) size);
+    return font.deriveFont(style, (float) size).deriveFont(UNLIKE_THE_PLAIN_FACE);
   }
 }

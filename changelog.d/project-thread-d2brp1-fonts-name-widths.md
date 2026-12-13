@@ -1,0 +1,1 @@
+- Chinese player names and other text in the fallback fonts are measured with their real widths again: when the same face had been measured without fallback first, the names were placed over the stones between them or cut short with "…".
