@@ -154,7 +154,7 @@ public final class WholeGameAnalysisPlan {
         if (node != null
             && node.getData() != null
             && !node.getData()
-                .hasCompletePrimaryAnalysis(normalizedTargetVisits, ownershipRequested)) {
+                .hasFreshPrimaryAnalysis(normalizedTargetVisits, ownershipRequested)) {
           uniqueNodes.add(node);
         }
       }
@@ -167,7 +167,7 @@ public final class WholeGameAnalysisPlan {
     List<BoardHistoryNode> pending = new ArrayList<BoardHistoryNode>();
     for (BoardHistoryNode node : work) {
       BoardData data = node.getData();
-      if (data == null || !data.hasCompletePrimaryAnalysis(targetVisits, ownershipRequested)) {
+      if (data == null || !data.hasFreshPrimaryAnalysis(targetVisits, ownershipRequested)) {
         pending.add(node);
       }
     }

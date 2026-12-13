@@ -11,7 +11,7 @@ final class TopBarActions {
   private TopBarActions() {}
 
   static void addTo(TopHeaderPanel bar, ResourceBundle bundle, LizzieFrame frame) {
-    bar.add(ReanalyzeGameButton.create(bundle, () -> frame.flashAnalyzeGame(true, false)));
+    bar.add(ReanalyzeGameButton.create(bundle, () -> ReanalyzeGameButton.run(frame)));
     bar.add(button(bundle, "TopBar.continueAnalysis", () -> ContinueAnalysisAction.run(frame)));
     bar.add(button(bundle, "GrillMe.button", () -> openGrillMe(frame)));
     bar.add(button(bundle, "TopBar.undoDelete", EditUndoAction::undoForApp));

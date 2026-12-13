@@ -33,17 +33,34 @@ class ContinueAnalysisPlanTest {
   }
 
   @Test
-  void shallowResultsAreDeepenedButStaleOrSlightlyShallowerOnesAreKept() {
+  void shallowAndStaleResultsAreRedoneButSlightlyShallowerOnesAreKept() {
     List<BoardHistoryNode> game = game(5);
     for (BoardHistoryNode node : game) analyse(node, 2000);
     analyse(game.get(1), 120); // glanced at with the live engine
     analyse(game.get(2), 1500); // a little shallower: kept
-    game.get(4).getData().isChanged = true; // carried over a move inserted earlier: kept
+    game.get(4).getData().isChanged = true; // analysed before a move was inserted: redone
 
     ContinueAnalysisPlan plan = ContinueAnalysisPlan.of(game.get(0), 500);
 
-    assertEquals(List.of(game.get(1)), plan.positions());
+    assertEquals(List.of(game.get(1), game.get(4)), plan.positions());
     assertEquals(2000, plan.visits());
+  }
+
+  @Test
+  void aContinueStoppedAfterItsQuickPassStillFindsEveryMoveAfterTheChange() {
+    List<BoardHistoryNode> game = game(10);
+    for (BoardHistoryNode node : game) analyse(node, 500);
+    game.get(2).getData().clearAnalysisPayloadState(); // the inserted move
+    for (BoardHistoryNode node : game.subList(3, game.size())) node.getData().isChanged = true;
+    BoardHistoryNode root = game.get(0);
+    ContinueAnalysisPlan picked = ContinueAnalysisPlan.of(root, 500);
+    WholeGameAnalysisPlan session = picked.wholeGamePlan(root, picked.visits());
+
+    // The quick pass, then a stop before the deep pass.
+    for (BoardHistoryNode node : session.positionsMissingAnalysis(32, false)) analyse(node, 32);
+
+    assertEquals(picked.positions(), ContinueAnalysisPlan.of(root, 500).positions());
+    assertEquals(500, ContinueAnalysisPlan.of(root, 500).visits());
   }
 
   @Test

@@ -4598,7 +4598,7 @@ public class SGFParser {
       return;
     }
     String[] lines = tagContent.split("\n", 2);
-    String[] line1 = lines[0].trim().split("\\s+");
+    String[] line1 = SgfAnalysisHeader.tokens(lines[0]);
     if (line1.length < 3 || Utils.isBlank(line1[0])) {
       return;
     }
