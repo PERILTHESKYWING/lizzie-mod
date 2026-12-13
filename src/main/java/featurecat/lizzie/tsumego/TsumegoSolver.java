@@ -14,8 +14,8 @@ import java.util.function.BooleanSupplier;
  * reverse, and a binary search in between) and reports the smallest balance that works as a {@link
  * TsumegoOutcome}.
  *
- * <p>Not thread-safe; one solver per thread. Each search stops after {@code nodesPerSearch} nodes and
- * the result is then marked incomplete.
+ * <p>Not thread-safe; one solver per thread. Each search stops after {@code nodesPerSearch} nodes
+ * and the result is then marked incomplete.
  */
 public final class TsumegoSolver {
   private final long nodesPerSearch;
@@ -66,7 +66,9 @@ public final class TsumegoSolver {
     return new TsumegoOutcome(TsumegoOutcome.NEVER, sekiThreats, true);
   }
 
-  /** Solves the problem: its best result for {@code toMove}, the moves that reach it, a main line. */
+  /**
+   * Solves the problem: its best result for {@code toMove}, the moves that reach it, a main line.
+   */
   public TsumegoSolution solve(TsumegoPosition position, byte toMove) {
     table.clear();
     SearchBoard board = new SearchBoard(position);
@@ -114,8 +116,8 @@ public final class TsumegoSolver {
   }
 
   /**
-   * Whether the position after a first move (with {@code toMove} now to play) is still worth
-   * {@code best} to the player who made that move; null when the search ran out of budget.
+   * Whether the position after a first move (with {@code toMove} now to play) is still worth {@code
+   * best} to the player who made that move; null when the search ran out of budget.
    */
   private Boolean reaches(SearchBoard board, byte toMove, TsumegoOutcome best) {
     boolean moverIsAttacker = toMove != board.attacker;
@@ -170,6 +172,7 @@ public final class TsumegoSolver {
   }
 
   private static final int UNDECIDED = Integer.MIN_VALUE + 1;
+
   /** A threat balance below every searched one: the defender has threats without end. */
   private static final int ALWAYS_BELOW = Integer.MIN_VALUE + 2;
 
@@ -205,8 +208,7 @@ public final class TsumegoSolver {
         return null;
       }
       int[] c = counters(s);
-      ProofSearch search =
-          new ProofSearch(board, table, sekiCountsForAttacker, nodesPerSearch);
+      ProofSearch search = new ProofSearch(board, table, sekiCountsForAttacker, nodesPerSearch);
       ProofSearch.Verdict v = search.prove(toMove, c[0], c[1], false);
       nodesUsed += search.nodes();
       if (v == ProofSearch.Verdict.UNKNOWN) {

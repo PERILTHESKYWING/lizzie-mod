@@ -6,8 +6,8 @@ import java.util.Arrays;
  * A life-and-death problem: the stones, the region where moves may be played, and which colour
  * attacks. Everything outside the region counts as the attacker's living wall. Immutable.
  *
- * <p>Colours are {@link #EMPTY}, {@link #BLACK} and {@link #WHITE}; coordinates are (x, y) with
- * (0, 0) at the top left.
+ * <p>Colours are {@link #EMPTY}, {@link #BLACK} and {@link #WHITE}; coordinates are (x, y) with (0,
+ * 0) at the top left.
  */
 public final class TsumegoPosition {
   public static final byte EMPTY = SearchBoard.EMPTY;
@@ -42,9 +42,8 @@ public final class TsumegoPosition {
   /**
    * Builds a problem from a whole board. The region is the bounding box of all stones, grown by
    * {@code margin} lines on each side where a defender stone reaches the box edge (never past the
-   * board edge); every defender stone is a target, and
-   * attacker stones on the outer edge of the stones' bounding box are safe (they stand for the
-   * attacker's outside strength).
+   * board edge); every defender stone is a target, and attacker stones on the outer edge of the
+   * stones' bounding box are safe (they stand for the attacker's outside strength).
    *
    * @param stones {@code width * height} colours, row by row
    */
@@ -104,9 +103,9 @@ public final class TsumegoPosition {
   }
 
   /**
-   * Parses a diagram, one string per row: {@code X} black, {@code O} white, {@code .} empty,
-   * {@code #} outside the region (the attacker's wall). Black and white stones written as {@code
-   * x}/{@code o} are attacker stones marked safe. All defender stones are targets.
+   * Parses a diagram, one string per row: {@code X} black, {@code O} white, {@code .} empty, {@code
+   * #} outside the region (the attacker's wall). Black and white stones written as {@code x}/{@code
+   * o} are attacker stones marked safe. All defender stones are targets.
    */
   public static TsumegoPosition parse(byte attacker, String... rows) {
     int height = rows.length;

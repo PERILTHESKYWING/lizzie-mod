@@ -11,7 +11,9 @@ final class TranspositionTable {
   private final int[] work;
   private final int mask;
 
-  /** @param log2Buckets the table holds {@code 2 << log2Buckets} entries */
+  /**
+   * @param log2Buckets the table holds {@code 2 << log2Buckets} entries
+   */
   TranspositionTable(int log2Buckets) {
     int buckets = 1 << log2Buckets;
     keys = new long[buckets * 2];

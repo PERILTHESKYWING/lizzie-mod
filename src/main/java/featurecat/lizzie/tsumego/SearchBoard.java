@@ -23,6 +23,7 @@ final class SearchBoard {
   final byte defender;
   private final byte[] cell;
   private final boolean[] anchored;
+
   /** Defender stones the problem is about; the attacker wins once none of them is left. */
   private final boolean[] target;
 
@@ -390,8 +391,8 @@ final class SearchBoard {
   private int safeGeneration;
 
   /**
-   * Marks every attacker stone whose block holds an anchored stone (so the whole block can never
-   * be captured); afterwards {@code isSafeStone(p)} answers for any point.
+   * Marks every attacker stone whose block holds an anchored stone (so the whole block can never be
+   * captured); afterwards {@code isSafeStone(p)} answers for any point.
    */
   private void markSafeBlocks() {
     if (safeMark == null) {
@@ -425,7 +426,9 @@ final class SearchBoard {
   private int[] zoneSize;
   private boolean[] zoneTouchesDefender;
 
-  /** Empty points in zones of fewer than this many points that no defender stone touches are dead. */
+  /**
+   * Empty points in zones of fewer than this many points that no defender stone touches are dead.
+   */
   static final int LIVING_SPACE = 7;
 
   /**
@@ -490,9 +493,9 @@ final class SearchBoard {
   private int[] healthy;
 
   /**
-   * Benson's algorithm for the defender: true when some defender block is unconditionally alive,
-   * so no sequence of attacker moves can capture it. Regions touching the wall or holding an
-   * anchored attacker stone never count as eyes.
+   * Benson's algorithm for the defender: true when some defender block is unconditionally alive, so
+   * no sequence of attacker moves can capture it. Regions touching the wall or holding an anchored
+   * attacker stone never count as eyes.
    */
   boolean defenderUnconditionallyAlive() {
     int size = cell.length;

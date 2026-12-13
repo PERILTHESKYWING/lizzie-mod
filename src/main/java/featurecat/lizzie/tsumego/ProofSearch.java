@@ -12,10 +12,10 @@ import java.util.Arrays;
  * #UNLIMITED} never runs out. Sweeping these counts is what tells a clean kill from a ko and a
  * direct ko from an approach ko (see {@link TsumegoSolver}).
  *
- * <p>The attacker wins once every target stone has been captured. The defender wins once one of
- * its blocks is unconditionally alive (Benson), or when both sides pass in a row: then seki counts
- * as the defender's unless {@code sekiCountsForAttacker} is set, in which case only unconditional
- * life does.
+ * <p>The attacker wins once every target stone has been captured. The defender wins once one of its
+ * blocks is unconditionally alive (Benson), or when both sides pass in a row: then seki counts as
+ * the defender's unless {@code sekiCountsForAttacker} is set, in which case only unconditional life
+ * does.
  *
  * <p>Positional superko is checked along the search path (threat counts are part of the position,
  * since threats change the board outside the region). Results stored in the transposition table
@@ -148,6 +148,7 @@ final class ProofSearch {
     int[] move = new int[400];
     boolean[] threat = new boolean[400];
     long[] key = new long[400];
+
     /** Known value for terminal children: 1 attacker wins, -1 defender wins, 0 unknown. */
     int[] fixed = new int[400];
   }
