@@ -1,0 +1,101 @@
+package featurecat.lizzie.tsumego;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class TsumegoSolverTest {
+  private static final byte B = TsumegoPosition.BLACK;
+  private static final byte W = TsumegoPosition.WHITE;
+
+  private static TsumegoSolver solver() {
+    return new TsumegoSolver(2_000_000, 16);
+  }
+
+  /** White's straight three on the top edge: the middle point decides. */
+  private static TsumegoPosition straightThree() {
+    return TsumegoPosition.parse(B, "...OX#", "OOOOX#", "XXXXX#", "######");
+  }
+
+  @Test
+  void vitalPointKillsStraightThree() {
+    TsumegoSolution s = solver().solve(straightThree(), B);
+    assertEquals(TsumegoOutcome.Kind.CLEAN_KILL, s.best().kind());
+    assertTrue(s.unique(), "only the middle point kills");
+    assertArrayEquals(new int[] {1, 0}, s.correctMoves().get(0));
+  }
+
+  @Test
+  void vitalPointMakesLifeForTheDefender() {
+    TsumegoSolution s = solver().solve(straightThree(), W);
+    assertEquals(TsumegoOutcome.Kind.CLEAN_LIFE, s.best().kind());
+    assertTrue(s.unique());
+    assertArrayEquals(new int[] {1, 0}, s.correctMoves().get(0));
+  }
+
+  /**
+   * White has one eye in the corner and a ko for the second: Black takes the ko at 2-0 and wins it
+   * when it has at least as many threats as White.
+   */
+  private static TsumegoPosition directKo() {
+    return TsumegoPosition.parse(B, ".O.OX#", "OOOXX#", "XXXXX#", "######");
+  }
+
+  @Test
+  void directKoNeedsAsManyThreatsAsTheDefender() {
+    TsumegoSolution s = solver().solve(directKo(), B);
+    assertEquals(TsumegoOutcome.Kind.KO, s.best().kind());
+    assertEquals(0, s.best().killThreats());
+    assertTrue(s.unique());
+    assertArrayEquals(new int[] {2, 0}, s.correctMoves().get(0));
+  }
+
+  @Test
+  void koIsNeverScoredLikeACleanKill() {
+    TsumegoOutcome clean = solver().evaluate(straightThree(), B);
+    TsumegoOutcome ko = solver().evaluate(directKo(), B);
+    assertTrue(clean.compareForAttacker(ko) < 0, clean + " should beat " + ko);
+  }
+
+  /**
+   * Two black stones inside a straight four share White's only liberties. Black filling one lets
+   * White capture three stones and the straight three left behind dies at its vital point.
+   */
+  @Test
+  void sacrificeIntoStraightThreeKills() {
+    TsumegoPosition p = TsumegoPosition.parse(B, ".XX.OX#", "OOOOOX#", "XXXXXX#", "#######");
+    TsumegoSolution s = solver().solve(p, B);
+    assertEquals(TsumegoOutcome.Kind.CLEAN_KILL, s.best().kind());
+    assertEquals(2, s.correctMoves().size(), "either end works");
+  }
+
+  /**
+   * Three black stones inside a straight five share White's only two liberties: filling one gives
+   * White a straight four, so neither side can play there. Seki.
+   */
+  private static TsumegoPosition seki() {
+    return TsumegoPosition.parse(B, ".XXX.OX#", "OOOOOOX#", "XXXXXXX#", "########");
+  }
+
+  @Test
+  void sekiIsNeitherKillNorLife() {
+    assertEquals(TsumegoOutcome.Kind.SEKI, solver().evaluate(seki(), B).kind());
+    assertEquals(TsumegoOutcome.Kind.SEKI, solver().evaluate(seki(), W).kind());
+  }
+
+  @Test
+  void sekiHasNoCorrectStoneForEitherSide() {
+    TsumegoSolution s = solver().solve(seki(), B);
+    assertEquals(List.of(), s.correctMoves());
+    assertEquals(2, s.wrongMoves().size());
+  }
+
+  @Test
+  void mainLineStartsWithTheCorrectMove() {
+    TsumegoSolution s = solver().solve(straightThree(), B);
+    assertArrayEquals(new int[] {1, 0}, s.mainLine().get(0));
+  }
+}
