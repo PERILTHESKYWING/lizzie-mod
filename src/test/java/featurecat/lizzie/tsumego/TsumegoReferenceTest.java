@@ -31,6 +31,142 @@ class TsumegoReferenceTest {
     assertTrue(compared > 2000, "only " + compared + " positions compared");
   }
 
+  /**
+   * {@link TsumegoSolver#solve} shares one table across the first moves and reuses a verdict that
+   * no ko decided for every threat balance. Its best outcome, and the outcome after each move it
+   * calls correct or wrong, must match plain searches at every balance with a fresh table each.
+   */
+  @Test
+  void solveMatchesFreshSearchesAtEveryThreatBalance() {
+    Random random = new Random(21);
+    List<String> mismatches = new ArrayList<>();
+    int checked = 0;
+    int kos = 0;
+    for (int i = 0; i < 300; i++) {
+      String[] rows = koCorner(random, KO_SHAPES[i % KO_SHAPES.length]);
+      if (rows == null) {
+        continue;
+      }
+      TsumegoPosition position = TsumegoPosition.parse(B, rows);
+      for (byte toMove = B; toMove <= W; toMove++) {
+        TsumegoSolution s = new TsumegoSolver(300_000, 14).solve(position, toMove);
+        TsumegoOutcome expected = plainOutcome(position, null, toMove);
+        if (!s.complete() || expected == null) {
+          continue;
+        }
+        String where = String.join("/", rows) + (toMove == B ? " B" : " W");
+        if (!expected.equals(s.best())) {
+          mismatches.add(where + " best " + s.best() + " expected " + expected);
+          continue;
+        }
+        kos += s.best().kind() == TsumegoOutcome.Kind.KO ? 1 : 0;
+        boolean failedOutright =
+            toMove == B
+                ? s.best().kind() == TsumegoOutcome.Kind.CLEAN_LIFE
+                : s.best().kind() == TsumegoOutcome.Kind.CLEAN_KILL;
+        for (int[] m : s.correctMoves()) {
+          TsumegoOutcome after = plainOutcome(position, m, toMove);
+          checked++;
+          if (after != null && !after.equals(s.best())) {
+            mismatches.add(where + " correct " + m[0] + "," + m[1] + " is " + after);
+          }
+        }
+        for (int[] m : s.wrongMoves()) {
+          TsumegoOutcome after = plainOutcome(position, m, toMove);
+          checked++;
+          if (after != null && after.equals(s.best()) && !failedOutright) {
+            mismatches.add(where + " wrong " + m[0] + "," + m[1] + " is " + after);
+          }
+        }
+      }
+    }
+    assertEquals(List.of(), mismatches);
+    assertTrue(checked > 500, "only " + checked + " moves checked");
+    assertTrue(kos > 10, "only " + kos + " ko results");
+  }
+
+  /** Corners with kos (Black attacks); random edits of them give many more. */
+  private static final String[][] KO_SHAPES = {
+    {".O.OX#", "OOOXX#", "XXXXX#", "######"},
+    {".OX.X#", "OOOXX#", "XXXXX#", "######"},
+    {".XXX.OX#", "OOOOOOX#", "XXXXXXX#", "########"},
+    {"..O.OX#", ".OOOXX#", "OOXXX.#", "XX....#", "#######"},
+  };
+
+  /** {@code shape} with one or two random points changed; null when a stone has no liberty. */
+  private static String[] koCorner(Random random, String[] shape) {
+    String[] rows = shape.clone();
+    int edits = 1 + random.nextInt(2);
+    for (int e = 0; e < edits; e++) {
+      int y = random.nextInt(rows.length - 1);
+      StringBuilder row = new StringBuilder(rows[y]);
+      row.setCharAt(random.nextInt(row.length() - 1), ".XO".charAt(random.nextInt(3)));
+      rows[y] = row.toString();
+    }
+    Reference check = new Reference(rows, 0);
+    for (int p = 0; p < check.cells.length; p++) {
+      if ((check.cells[p] == B || check.cells[p] == W) && !check.hasLiberty(p)) {
+        return null;
+      }
+    }
+    return String.join("", rows).contains("O") ? rows : null;
+  }
+
+  /**
+   * The outcome from plain searches at each threat balance, a fresh table every time: of the
+   * position with {@code toMove} to play, or (when {@code move} is set) after {@code toMove} plays
+   * it, the ko ban included. Null when a search ran out of budget.
+   */
+  private static TsumegoOutcome plainOutcome(TsumegoPosition position, int[] move, byte toMove) {
+    Integer kill = plainThreshold(position, move, toMove, false);
+    if (kill == null) {
+      return null;
+    }
+    if (kill != TsumegoOutcome.NEVER) {
+      return new TsumegoOutcome(kill, kill, true);
+    }
+    Integer seki = plainThreshold(position, move, toMove, true);
+    return seki == null ? null : new TsumegoOutcome(TsumegoOutcome.NEVER, seki, true);
+  }
+
+  private static Integer plainThreshold(
+      TsumegoPosition position, int[] move, byte toMove, boolean seki) {
+    int r = TsumegoOutcome.RANGE;
+    Boolean always = plainWins(position, move, toMove, seki, 0, ProofSearch.MANY);
+    if (always == null || always) {
+      return always == null ? null : TsumegoOutcome.ALWAYS;
+    }
+    Boolean ever = plainWins(position, move, toMove, seki, ProofSearch.MANY, 0);
+    if (ever == null || !ever) {
+      return ever == null ? null : TsumegoOutcome.NEVER;
+    }
+    for (int s = -r; s <= r; s++) {
+      Boolean w = plainWins(position, move, toMove, seki, Math.max(s, 0), Math.max(-s, 0));
+      if (w == null) {
+        return null;
+      }
+      if (w) {
+        return s;
+      }
+    }
+    return r + 1;
+  }
+
+  private static Boolean plainWins(
+      TsumegoPosition position, int[] move, byte toMove, boolean seki, int attacker, int defender) {
+    SearchBoard board = new SearchBoard(position);
+    byte side = toMove;
+    if (move != null) {
+      if (!board.play(board.pointAt(move[0], move[1]), toMove, false)) {
+        return null;
+      }
+      side = (byte) (3 - toMove);
+    }
+    ProofSearch search = new ProofSearch(board, new TranspositionTable(14), seki, 300_000);
+    ProofSearch.Verdict v = search.prove(side, attacker, defender, false);
+    return v == ProofSearch.Verdict.UNKNOWN ? null : v == ProofSearch.Verdict.ATTACKER_WINS;
+  }
+
   private static int compare(
       Random random, int width, int height, int count, long referenceLimit, List<String> out) {
     int compared = 0;

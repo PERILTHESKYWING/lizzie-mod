@@ -103,6 +103,76 @@ public final class TsumegoPosition {
   }
 
   /**
+   * Builds a problem whose region is the defender's enclosure: the points its stones reach over
+   * empty points and its own stones, the attacker stones touching those points, and the empty
+   * points next to those attacker stones (so a wall stone can still be captured by filling its
+   * outside liberty). Everything further out is the attacker's wall, so the defender cannot wander
+   * off into the open board. Every defender stone is a target.
+   *
+   * @param stones {@code width * height} colours, row by row
+   */
+  public static TsumegoPosition enclosed(int width, int height, byte[] stones, byte attacker) {
+    byte defender = (byte) (3 - attacker);
+    int n = width * height;
+    boolean[] room = new boolean[n];
+    int[] stack = new int[n];
+    int top = 0;
+    for (int i = 0; i < n; i++) {
+      if (stones[i] == defender) {
+        room[i] = true;
+        stack[top++] = i;
+      }
+    }
+    while (top > 0) {
+      int p = stack[--top];
+      for (int q : neighbours(p, width, height)) {
+        if (q >= 0 && !room[q] && stones[q] != attacker) {
+          room[q] = true;
+          stack[top++] = q;
+        }
+      }
+    }
+    boolean[] region = room.clone();
+    for (int i = 0; i < n; i++) {
+      if (stones[i] != attacker || !touches(room, i, width, height)) {
+        continue;
+      }
+      region[i] = true;
+      for (int q : neighbours(i, width, height)) {
+        if (q >= 0 && stones[q] == EMPTY) {
+          region[q] = true;
+        }
+      }
+    }
+    boolean[] target = new boolean[n];
+    for (int i = 0; i < n; i++) {
+      target[i] = region[i] && stones[i] == defender;
+    }
+    return new TsumegoPosition(
+        width, height, stones.clone(), region, new boolean[n], target, attacker);
+  }
+
+  private static int[] neighbours(int p, int width, int height) {
+    int x = p % width;
+    int y = p / width;
+    return new int[] {
+      x > 0 ? p - 1 : -1,
+      x < width - 1 ? p + 1 : -1,
+      y > 0 ? p - width : -1,
+      y < height - 1 ? p + width : -1
+    };
+  }
+
+  private static boolean touches(boolean[] set, int p, int width, int height) {
+    for (int q : neighbours(p, width, height)) {
+      if (q >= 0 && set[q]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Parses a diagram, one string per row: {@code X} black, {@code O} white, {@code .} empty, {@code
    * #} outside the region (the attacker's wall). Black and white stones written as {@code x}/{@code
    * o} are attacker stones marked safe. All defender stones are targets.
@@ -153,6 +223,43 @@ public final class TsumegoPosition {
     s[i] = stone;
     t[i] = stone == defender();
     return new TsumegoPosition(width, height, s, region, safe, t, attacker);
+  }
+
+  /**
+   * The position after {@code colour} plays at (x, y), captures included; null when the move is
+   * illegal there (occupied, outside the region, or suicide). The region and safe stones stay as
+   * they are; a new defender stone is a target like the others.
+   */
+  public TsumegoPosition play(int x, int y, byte colour) {
+    if (!inRegion(x, y) || stoneAt(x, y) != EMPTY) {
+      return null;
+    }
+    SearchBoard board = new SearchBoard(this);
+    if (!board.play(board.pointAt(x, y), colour, true)) {
+      return null;
+    }
+    byte[] s = stones.clone();
+    boolean[] t = target.clone();
+    for (int yy = 0; yy < height; yy++) {
+      for (int xx = 0; xx < width; xx++) {
+        int i = yy * width + xx;
+        if (region[i]) {
+          s[i] = board.at(board.pointAt(xx, yy));
+          t[i] = s[i] == defender() && (target[i] || (xx == x && yy == y));
+        }
+      }
+    }
+    return new TsumegoPosition(width, height, s, region, safe, t, attacker);
+  }
+
+  /** True when every target stone has been captured. */
+  boolean targetsGone() {
+    for (int i = 0; i < stones.length; i++) {
+      if (target[i] && stones[i] == defender()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   public int width() {

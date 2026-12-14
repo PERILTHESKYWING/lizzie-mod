@@ -39,7 +39,7 @@ public final class TsumegoSolveDialog extends JDialog {
   /** How long one solve may run before it reports what it has. */
   static final long TIME_LIMIT_NANOS = 30_000_000_000L;
 
-  /** Transposition table of 2 << 20 entries, about 42 MB. */
+  /** Transposition table of 2 << 20 entries, about 50 MB. */
   private static final int TABLE_LOG2 = 20;
 
   /** Stack for the solver thread: the proof search recurses once per move of a line. */

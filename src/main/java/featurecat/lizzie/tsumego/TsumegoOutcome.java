@@ -4,8 +4,8 @@ package featurecat.lizzie.tsumego;
  * What a life-and-death position is worth, in ko threats.
  *
  * <p>{@link #killThreats()} is how many more ko threats than the defender the attacker needs to
- * kill: {@link #ALWAYS} for a clean kill (净杀, wins even when the defender has threats without end),
- * {@link #NEVER} when even threats without end do not kill. A direct ko the attacker takes first
+ * kill: {@link #ALWAYS} for a clean kill (净杀, wins even when the defender has threats without end,
+ * searched as {@link ProofSearch#MANY}), {@link #NEVER} when even threats without end do not kill. A direct ko the attacker takes first
  * needs 0, one the defender takes first needs 1, and every approach move the attacker must spend
  * adds one more (缓一气劫 is worth one threat less than a direct ko). Negative values mean the defender
  * is the one who needs extra threats.
