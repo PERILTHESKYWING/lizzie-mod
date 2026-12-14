@@ -10,8 +10,8 @@ import java.util.Arrays;
  * (outside the region, always answered). A side whose recapture is banned may spend one threat to
  * retake at once; with none left it must play elsewhere in the region or pass. {@link #MANY} stands
  * for threats without end: more than any searched balance needs, but still counted down, so a line
- * of ko fights ends. Sweeping these counts is what tells a clean kill from a ko and a
- * direct ko from an approach ko (see {@link TsumegoSolver}).
+ * of ko fights ends. Sweeping these counts is what tells a clean kill from a ko and a direct ko
+ * from an approach ko (see {@link TsumegoSolver}).
  *
  * <p>The attacker wins once every target stone has been captured. The defender wins once one of its
  * blocks is unconditionally alive (Benson), or when both sides pass in a row: then seki counts as
@@ -24,12 +24,14 @@ import java.util.Arrays;
  */
 final class ProofSearch {
   static final int INF = 1 << 28;
+
   /**
    * Ko threats that stand for "without end". A true endless supply made every retake repeat the
-   * position with the same counts, so superko stopped the side with threats from retaking (a ko
-   * was scored as a clean kill); a large count that runs down keeps each retake a new position.
+   * position with the same counts, so superko stopped the side with threats from retaking (a ko was
+   * scored as a clean kill); a large count that runs down keeps each retake a new position.
    */
   static final int MANY = 6;
+
   static final int PASS = -1;
 
   enum Verdict {
@@ -82,8 +84,8 @@ final class ProofSearch {
   }
 
   /**
-   * Whether any searched position had a ko retake that the ban or the threat counts decided, or
-   * the search used a result proven by an earlier search (whose kos it cannot see). When neither
+   * Whether any searched position had a ko retake that the ban or the threat counts decided, or the
+   * search used a result proven by an earlier search (whose kos it cannot see). When neither
    * happened, the verdict holds for every threat count.
    */
   boolean koSeen() {
@@ -397,7 +399,6 @@ final class ProofSearch {
     }
     board.undo();
   }
-
 
   private void pushPath(long k) {
     if (pathTop == path.length) {

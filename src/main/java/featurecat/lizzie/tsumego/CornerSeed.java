@@ -18,50 +18,105 @@ final class CornerSeed {
   /**
    * A seed in the top-left corner of a 19x19 board, row by row, or null when the random shape broke
    * a rule (a stone without liberties, too small or too large).
+   *
+   * <p>Shapes follow what 5d+ problems look like rather than a solid ring: the room runs down both
+   * sides of the corner, the defender's wall has gaps and diagonal links, and the attacker's stones
+   * keep loose contact (one-space and diagonal steps) instead of a closed second line. The region
+   * the solver uses is the stones' box with everything outside it the attacker's, so a gap in the
+   * outermost line leads nowhere.
    */
   static byte[] next(Random random, byte attacker) {
     byte defender = (byte) (3 - attacker);
-    int w = 5 + random.nextInt(4);
+    int w = 3 + random.nextInt(6);
+    int h = 2 + random.nextInt(5);
+    double bend = 0.6 + 2 * random.nextDouble();
     int[] height = new int[w];
-    int h = 2 + random.nextInt(3);
+    int area = 0;
     for (int x = 0; x < w; x++) {
-      // Room falls off towards the open side like a real corner group.
-      if (x > 0 && random.nextInt(3) == 0 && h > 1) {
-        h--;
+      double f = 1 - Math.pow((x + 0.5) / w, bend);
+      int y = (int) Math.round(h * Math.pow(Math.max(0, f), 1 / bend));
+      if (random.nextInt(4) == 0) {
+        y += random.nextBoolean() ? 1 : -1;
       }
-      height[x] = h;
+      height[x] = Math.max(1, Math.min(x == 0 ? h + 1 : height[x - 1], y));
+      area += height[x];
+    }
+    if (area < 5 || area > 20) {
+      return null;
     }
     byte[] stones = new byte[SIZE * SIZE];
-    // The defender's stones close the room in (diagonals too, so the ring has no gaps yet).
+    // The defender's stones close the room in, with a few left out (cutting points, open walls).
     for (int y = 0; y <= MAX_BOX; y++) {
       for (int x = 0; x <= MAX_BOX; x++) {
-        if (!inRoom(x, y, height) && nextToRoom(x, y, height, true)) {
+        int gaps = x == 0 || y == 0 ? DEFENDER_EDGE_GAPS : DEFENDER_GAPS;
+        if (!inRoom(x, y, height)
+            && nextToRoom(x, y, height, true)
+            && random.nextInt(100) >= gaps) {
           stones[y * SIZE + x] = defender;
         }
       }
     }
-    // The attacker's stones close the defender in, one line thick.
+    // The attacker's stones touch the defender from outside, loosely.
     for (int y = 0; y <= MAX_BOX; y++) {
       for (int x = 0; x <= MAX_BOX; x++) {
-        if (stones[y * SIZE + x] == TsumegoPosition.EMPTY
-            && !inRoom(x, y, height)
-            && touches(stones, x, y, defender, true)) {
-          stones[y * SIZE + x] = attacker;
+        int i = y * SIZE + x;
+        if (stones[i] != TsumegoPosition.EMPTY
+            || inRoom(x, y, height)
+            || !touches(stones, x, y, defender, false)) {
+          continue;
+        }
+        int keep = x == 0 || y == 0 ? EDGE_KEEP : ATTACKER_KEEP;
+        if (random.nextInt(100) < keep) {
+          stones[i] = attacker;
         }
       }
     }
-    int edits = 3 + random.nextInt(4);
+    // A few loose attacker stones further out, as the surrounding position would leave them.
+    for (int y = 0; y <= MAX_BOX; y++) {
+      for (int x = 0; x <= MAX_BOX; x++) {
+        int i = y * SIZE + x;
+        if (stones[i] == TsumegoPosition.EMPTY
+            && !inRoom(x, y, height)
+            && !touches(stones, x, y, defender, true)
+            && touches(stones, x, y, attacker, true)
+            && random.nextInt(100) < OUTER_KEEP) {
+          stones[i] = attacker;
+        }
+      }
+    }
+    int edits = 2 + random.nextInt(3);
     for (int i = 0; i < edits; i++) {
       perturb(random, stones, height, attacker, defender);
     }
+    if (random.nextBoolean()) {
+      stones = transpose(stones);
+    }
     return acceptable(stones, defender) ? stones : null;
   }
+
+  /** Percent of the defender's wall points left open. */
+  static final int DEFENDER_GAPS = 18;
+
+  /**
+   * The same on the first line: real problems leave the ends of the wall open more often than not
+   * (about one stone in eight is on the first line, against one in four in closed sketches).
+   */
+  static final int DEFENDER_EDGE_GAPS = 50;
+
+  /** Percent of the points next to the defender's wall that get an attacker stone. */
+  static final int ATTACKER_KEEP = 80;
+
+  /** The same on the first line. */
+  static final int EDGE_KEEP = 60;
+
+  /** Percent of the points two steps out from the defender that get a loose attacker stone. */
+  static final int OUTER_KEEP = 8;
 
   private static void perturb(
       Random random, byte[] stones, int[] height, byte attacker, byte defender) {
     int w = height.length;
     int kind = random.nextInt(10);
-    if (kind < 4) {
+    if (kind < 3) {
       // Take a stone out of the defender's ring: a cutting point or a missing eye wall.
       int x = random.nextInt(w + 1);
       int y = random.nextInt(height[0] + 2);

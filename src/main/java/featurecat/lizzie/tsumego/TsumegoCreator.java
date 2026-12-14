@@ -43,8 +43,12 @@ public final class TsumegoCreator {
   /** Edits tried per round before giving up on the round. */
   static final int EDITS_PER_ROUND = 60;
 
+  /** Sketches drawn per attempt; the one that looks most like a real problem is used. */
+  static final int SKETCHES = 24;
+
   private final Random random;
   private final TsumegoSolver solver;
+  private final ShapeStyle style = ShapeStyle.standard();
   private final BooleanSupplier cancelled;
   private long attempts;
 
@@ -106,8 +110,30 @@ public final class TsumegoCreator {
     attempts++;
     Goal goal = random.nextInt(5) < 3 ? Goal.KILL : Goal.LIVE;
     byte attacker = goal == Goal.KILL ? BLACK : WHITE;
-    byte[] stones = CornerSeed.next(random, attacker);
+    byte[] stones = sketch(attacker);
     return stones == null ? null : fromSeed(stones, goal);
+  }
+
+  /**
+   * The sketch that looks most like a real problem among {@link #SKETCHES} random ones that shut
+   * the defender in; null when none does.
+   */
+  byte[] sketch(byte attacker) {
+    byte defender = (byte) (3 - attacker);
+    byte[] best = null;
+    double bestStyle = Double.NEGATIVE_INFINITY;
+    for (int i = 0; i < SKETCHES; i++) {
+      byte[] s = CornerSeed.next(random, attacker);
+      if (s == null || !contained(s, defender)) {
+        continue;
+      }
+      double v = style.score(s, SIZE);
+      if (v > bestStyle) {
+        best = s;
+        bestStyle = v;
+      }
+    }
+    return best;
   }
 
   /**
@@ -187,11 +213,11 @@ public final class TsumegoCreator {
   Check check(byte[] stones, byte attacker, Goal goal, int[] target) {
     byte defender = (byte) (3 - attacker);
     if (!CornerSeed.acceptable(stones, defender)
-        || !sealed(stones, defender)
+        || !contained(stones, defender)
         || !looksLikeAProblem(stones, attacker)) {
       return null;
     }
-    TsumegoPosition position = TsumegoPosition.enclosed(SIZE, SIZE, stones, attacker);
+    TsumegoPosition position = TsumegoPosition.fromBoard(SIZE, SIZE, stones, attacker, 1);
     if (room(position) > MAX_ROOM) {
       return null;
     }
@@ -346,6 +372,11 @@ public final class TsumegoCreator {
       }
       byte[] e = c.stones.clone();
       e[i] = TsumegoPosition.EMPTY;
+      if (style.score(e, SIZE) < style.score(c.stones, SIZE)) {
+        // Real problems keep the stones that make the position look like a game; only drop
+        // stones whose loss does not make it look less like one.
+        continue;
+      }
       Check n = check(e, attacker, goal, target);
       if (n != null
           && n.defects() == 0
@@ -435,6 +466,7 @@ public final class TsumegoCreator {
 
   /** Single-stone changes around {@code spots}: add a stone of either colour, or take one off. */
   private List<byte[]> editsNear(byte[] stones, List<int[]> spots, byte attacker, int[] target) {
+    double floor = style.score(stones, SIZE) - STYLE_SLACK;
     List<byte[]> out = new ArrayList<>();
     boolean[] seen = new boolean[stones.length];
     for (int[] s : spots) {
@@ -454,18 +486,33 @@ public final class TsumegoCreator {
             for (byte colour : new byte[] {attacker, (byte) (3 - attacker)}) {
               byte[] e = stones.clone();
               e[i] = colour;
-              out.add(e);
+              addIfNatural(out, e, floor);
             }
           } else {
             byte[] e = stones.clone();
             e[i] = TsumegoPosition.EMPTY;
-            out.add(e);
+            addIfNatural(out, e, floor);
           }
         }
       }
     }
     Collections.shuffle(out, random);
     return out;
+  }
+
+  /**
+   * How far one edit may lower the shape's look ({@link ShapeStyle} score): edits are how a sketch
+   * becomes a problem, but each one that looks unlike a real problem makes the result look made up.
+   */
+  static final double STYLE_SLACK = 0.08;
+
+  /** Shapes below this look made up (about the lowest tenth of the 101weiqi problems read). */
+  static final double MIN_STYLE = 0.1;
+
+  private void addIfNatural(List<byte[]> out, byte[] stones, double floor) {
+    if (style.score(stones, SIZE) >= floor) {
+      out.add(stones);
+    }
   }
 
   /**
@@ -487,7 +534,9 @@ public final class TsumegoCreator {
 
   /** Whether the finished problem is worth showing. */
   private boolean interesting(Check c, int[] target) {
-    return c.blackMoves() >= MIN_BLACK_MOVES && interestingFirstMove(c, target);
+    return c.blackMoves() >= MIN_BLACK_MOVES
+        && interestingFirstMove(c, target)
+        && style.score(c.stones, SIZE) >= MIN_STYLE;
   }
 
   /**
@@ -578,10 +627,10 @@ public final class TsumegoCreator {
   }
 
   /** Most groups of defender stones (diagonal links count as connected). */
-  static final int MAX_DEFENDER_GROUPS = 2;
+  static final int MAX_DEFENDER_GROUPS = 3;
 
   /** Most groups of attacker stones: the surrounding wall plus a couple of stones inside. */
-  static final int MAX_ATTACKER_GROUPS = 3;
+  static final int MAX_ATTACKER_GROUPS = 4;
 
   /**
    * Shape rules for a problem that looks like one from a book: the defender is one or two groups,
@@ -664,10 +713,15 @@ public final class TsumegoCreator {
   }
 
   /**
-   * True when the defender is shut in: walking from its stones over empty points never leaves the
-   * attacker's stones' box, so no open path leads to the rest of the board.
+   * True when the attacker's stones visibly shut the defender in, the way a book problem does:
+   * walking from the defender's stones over empty points never reaches the edge of the attacker's
+   * box. An empty point next to two attacker stones (a one-space jump or a diagonal step), or next
+   * to one on the first line, counts as closed: the attacker blocks there at once. Most 5d+
+   * problems pass this (530 of the 627 read from 101weiqi screenshots), and the solver's region,
+   * which gives everything outside the stones' box to the attacker, matches the board shown only
+   * when it holds.
    */
-  static boolean sealed(byte[] stones, byte defender) {
+  static boolean contained(byte[] stones, byte defender) {
     byte attacker = (byte) (3 - defender);
     int maxX = -1;
     int maxY = -1;
@@ -699,13 +753,29 @@ public final class TsumegoCreator {
       boolean[] ok = {x > 0, x < SIZE - 1, y > 0, y < SIZE - 1};
       for (int k = 0; k < 4; k++) {
         int q = next[k];
-        if (ok[k] && !seen[q] && stones[q] != attacker) {
+        if (ok[k]
+            && !seen[q]
+            && stones[q] != attacker
+            && (stones[q] == defender || !closed(stones, q, attacker))) {
           seen[q] = true;
           stack[top++] = q;
         }
       }
     }
     return true;
+  }
+
+  /** An empty point the attacker closes at once: two attacker neighbours, or one on the edge. */
+  private static boolean closed(byte[] stones, int p, byte attacker) {
+    int x = p % SIZE;
+    int y = p / SIZE;
+    int n = 0;
+    n += x > 0 && stones[p - 1] == attacker ? 1 : 0;
+    n += x < SIZE - 1 && stones[p + 1] == attacker ? 1 : 0;
+    n += y > 0 && stones[p - SIZE] == attacker ? 1 : 0;
+    n += y < SIZE - 1 && stones[p + SIZE] == attacker ? 1 : 0;
+    boolean edge = x == 0 || y == 0 || x == SIZE - 1 || y == SIZE - 1;
+    return n >= 2 || (n == 1 && edge);
   }
 
   static boolean makesKo(TsumegoPosition position, int x, int y, byte colour) {

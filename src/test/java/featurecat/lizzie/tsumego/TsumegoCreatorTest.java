@@ -30,6 +30,10 @@ class TsumegoCreatorTest {
   private static final String[] PLACEMENT =
       new String[] {"....O.OX", "....OOOX", ".OO.XXXX", "XXXXX..."};
 
+  /** A sketch the creator made: Black to kill a white corner with loose, book-like walls. */
+  private static final String[] SKETCH =
+      new String[] {"...O......", ".O.OX.....", "XOOOX.....", ".X.X.X...."};
+
   private static TsumegoCreator creator() {
     return new TsumegoCreator(1, TsumegoCreator.NODES_PER_SEARCH, () -> false);
   }
@@ -82,34 +86,24 @@ class TsumegoCreatorTest {
   }
 
   @Test
-  void sealedNeedsTheDefenderShutIn() {
-    assertTrue(TsumegoCreator.sealed(board(PLACEMENT), W));
+  void containedNeedsTheDefenderShutIn() {
+    assertTrue(TsumegoCreator.contained(board(PLACEMENT), W));
+    // A one-space gap in the wall and a first-line point under the wall are closed at once.
+    assertTrue(TsumegoCreator.contained(board("....O.OX", "....OOO.", ".OO.XXXX", "XXXXX..."), W));
+    assertTrue(TsumegoCreator.contained(board("....O.O.", "....OOOX", ".OO.XXXX", "XXXXX..."), W));
     // An open path along the first line leads out of the attacker's box.
-    assertFalse(TsumegoCreator.sealed(board("....O.O.", "....OOOX", ".OO.XXXX", "XXXXX..."), W));
+    assertFalse(TsumegoCreator.contained(board("....O.O.", "....OOO.", ".OO.XXXX", "XXXXX..."), W));
   }
 
   @Test
   void shapeRulesRejectScatteredStones() {
     assertTrue(TsumegoCreator.looksLikeAProblem(board(PLACEMENT), B));
-    // Three separate white groups.
-    assertFalse(TsumegoCreator.looksLikeAProblem(board("O.O.O.X", "XX.XXXX", "......."), B));
+    // Four separate white groups.
+    assertFalse(TsumegoCreator.looksLikeAProblem(board("O.O.O.O.X", "XX.XXXXXX"), B));
     // A stone far from any stone of the other colour.
     byte[] stray = board(PLACEMENT);
     stray[6 * 19 + 10] = B;
     assertFalse(TsumegoCreator.looksLikeAProblem(stray, B));
-  }
-
-  @Test
-  void theRegionStopsOneStepOutsideTheWall() {
-    TsumegoPosition p = TsumegoPosition.enclosed(19, 19, board(PLACEMENT), B);
-    assertTrue(p.inRegion(0, 0), "the defender's room");
-    assertTrue(p.inRegion(7, 0), "a wall stone touching the room");
-    assertTrue(p.inRegion(8, 0), "that wall stone's outside liberty");
-    assertFalse(p.inRegion(9, 0), "further out is wall");
-    assertTrue(p.inRegion(0, 4), "the outside liberty of the wall below");
-    assertFalse(p.inRegion(0, 5), "further out below");
-    assertFalse(p.inRegion(5, 4), "a wall stone that does not touch the room is wall");
-    assertTrue(p.isTarget(4, 0));
   }
 
   @Test
@@ -140,8 +134,41 @@ class TsumegoCreatorTest {
    * every wrong line must start with a wrong move.
    */
   @Test
+  void sketchesLookLikeRealProblems() {
+    TsumegoCreator creator = creator();
+    ShapeStyle style = ShapeStyle.standard();
+    int made = 0;
+    double look = 0;
+    int stones = 0;
+    int firstLine = 0;
+    for (int i = 0; i < 60; i++) {
+      byte attacker = i % 2 == 0 ? B : W;
+      byte[] s = creator.sketch(attacker);
+      if (s == null) {
+        continue;
+      }
+      made++;
+      assertTrue(TsumegoCreator.contained(s, (byte) (3 - attacker)));
+      look += style.score(s, 19);
+      for (int y = 0; y < 19; y++) {
+        for (int x = 0; x < 19; x++) {
+          if (s[y * 19 + x] != TsumegoPosition.EMPTY) {
+            stones++;
+            firstLine += x == 0 || y == 0 ? 1 : 0;
+          }
+        }
+      }
+    }
+    assertTrue(made >= 50, "sketches made: " + made);
+    // Solid rings around a corner room score about -1; real 5d+ problems about 0.45.
+    assertTrue(look / made > 0.2, "mean look " + look / made);
+    // Real problems have about one stone in eight on the first line.
+    assertTrue(firstLine < 0.25 * stones, firstLine + " of " + stones + " on the first line");
+  }
+
+  @Test
   void problemFromASketchIsProvenAndUnique() {
-    CreatedProblem p = creator().fromSeed(board(PLACEMENT), TsumegoCreator.Goal.KILL);
+    CreatedProblem p = creator().fromSeed(board(SKETCH), TsumegoCreator.Goal.KILL);
     assertNotNull(p);
     assertEquals(TsumegoCreator.Goal.KILL, p.goal());
     byte[] stones = new byte[19 * 19];
@@ -150,7 +177,7 @@ class TsumegoCreatorTest {
         stones[y * 19 + x] = p.stoneAt(x, y);
       }
     }
-    TsumegoPosition position = TsumegoPosition.enclosed(19, 19, stones, p.attacker());
+    TsumegoPosition position = TsumegoPosition.fromBoard(19, 19, stones, p.attacker(), 1);
     TsumegoSolution s = new TsumegoSolver(2_000_000, 18).solve(position, B);
     assertTrue(s.complete());
     assertTrue(TsumegoCreator.fits(p.goal(), s.best()), s.best().toString());

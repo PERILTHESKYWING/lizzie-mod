@@ -198,6 +198,22 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   KataGo-guided search for open shapes lands. Big open shapes (15+ empty points) often stay unproven by df-pn alone.
   `TsumegoReferenceTest` checks the search against plain minimax on random small corners: keep it passing when adding
   pruning (a looser own-eye rule once skipped false eyes and connecting moves, giving false life).
+- Ko threats in the solver: "unlimited" is `ProofSearch.MANY` (6) and counts down like any number. A counter that never
+  went down made every retake repeat the position with the same counts, so superko stopped the side with threats from
+  retaking and kos came out as clean kills. `TsumegoReferenceTest` compares `solve` with a fresh search per threat
+  balance; `koSeen` is only trusted per table epoch (`TranspositionTable.nextEpoch`).
+- Tsumego creator (`tsumego/TsumegoCreator`, Black always to play, kill or live): `CornerSeed` sketches, the creator
+  keeps the best-looking of 24 that pass `contained` (the defender visibly shut in: an empty point next to two attacker
+  stones, or one on the first line, counts as closed), solves it in the stones' box with the outside given to the
+  attacker (`TsumegoPosition.fromBoard`), picks the most tesuji-like answer (`MoveShape`), edits until the first move
+  and every main-line answer are unique, trims, deepens, and writes SGF (`TsumegoSgf`). `ProblemPool` keeps 3 ready
+  in `<workdir>/tsumego/pool` on a low-priority thread; `gui/TsumegoCreateDialog` hands one out or makes one with
+  progress. `ShapeStyle` scores how much a shape looks like a real problem from `resources/tsumego/shape-style.txt`:
+  colour-blind 3x3 neighbourhood log-odds (8 symmetries folded, line up to 3), counts only, trained on 627 5d+ boards
+  read from XIAO's own 101weiqi list screenshots against the old solid-ring sketches and lightly broken real shapes.
+  An edit may lower the score by at most `STYLE_SLACK`, a trim not at all; results below `MIN_STYLE` are dropped.
+  The boards and the training scripts are in the project files (`tsumego-creator/`), never in this repository
+  (101weiqi content).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
