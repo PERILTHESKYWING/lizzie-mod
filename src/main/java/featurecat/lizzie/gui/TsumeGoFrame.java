@@ -1,8 +1,10 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Tsumego;
+import featurecat.lizzie.tsumego.TsumegoPosition;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.awt.Window;
@@ -171,15 +173,35 @@ public class TsumeGoFrame extends JDialog {
     else if (Lizzie.config.tsumeGoKoThreat == 3) rdoKoDefender.setSelected(true);
     else if (Lizzie.config.tsumeGoKoThreat == 4) rdoKoNone.setSelected(true);
 
+    JFontButton btnSolve = new JFontButton(Lizzie.resourceBundle.getString("TsumegoSolve.button"));
+    btnSolve.setFocusable(false);
+    btnSolve.addActionListener(
+        e -> {
+          Boolean blackToPlay =
+              rdoBlackToPlay.isSelected()
+                  ? Boolean.TRUE
+                  : rdoWhiteToPlay.isSelected() ? Boolean.FALSE : null;
+          byte attacker =
+              rdoBlackAttack.isSelected()
+                  ? TsumegoPosition.BLACK
+                  : rdoWhiteAttack.isSelected() ? TsumegoPosition.WHITE : TsumegoPosition.EMPTY;
+          dispose();
+          if (!TsumegoSolveDialog.open(
+              owner, Lizzie.board, Lizzie.resourceBundle, blackToPlay, attacker)) {
+            setVisible(true);
+          }
+        });
+    panel.add(btnSolve, 0);
     btnConfirm.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (Lizzie.board.isTusmegoMode && Lizzie.board.tsumegoNode != null) {
-              BoardHistoryNode curNode = Lizzie.board.getHistory().getCurrentHistoryNode();
+            Board board = Lizzie.board;
+            if (board.isTusmegoMode && board.tsumegoNode != null) {
+              BoardHistoryNode curNode = board.getHistory().getCurrentHistoryNode();
               while (curNode.previous().isPresent()) {
-                if (curNode == Lizzie.board.tsumegoNode) {
-                  Lizzie.board.moveToAnyPosition(Lizzie.board.tsumegoNode);
-                  Lizzie.board.previousMove(false);
+                if (curNode == board.tsumegoNode) {
+                  board.moveToAnyPosition(board.tsumegoNode);
+                  board.previousMove(false);
                   break;
                 }
                 curNode = curNode.previous().get();

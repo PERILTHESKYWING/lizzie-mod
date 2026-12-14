@@ -1,0 +1,220 @@
+package featurecat.lizzie.tsumego;
+
+import java.util.Arrays;
+
+/**
+ * A life-and-death problem: the stones, the region where moves may be played, and which colour
+ * attacks. Everything outside the region counts as the attacker's living wall. Immutable.
+ *
+ * <p>Colours are {@link #EMPTY}, {@link #BLACK} and {@link #WHITE}; coordinates are (x, y) with (0,
+ * 0) at the top left.
+ */
+public final class TsumegoPosition {
+  public static final byte EMPTY = SearchBoard.EMPTY;
+  public static final byte BLACK = SearchBoard.BLACK;
+  public static final byte WHITE = SearchBoard.WHITE;
+
+  private final int width;
+  private final int height;
+  private final byte[] stones;
+  private final boolean[] region;
+  private final boolean[] safe;
+  private final boolean[] target;
+  private final byte attacker;
+
+  private TsumegoPosition(
+      int width,
+      int height,
+      byte[] stones,
+      boolean[] region,
+      boolean[] safe,
+      boolean[] target,
+      byte attacker) {
+    this.width = width;
+    this.height = height;
+    this.stones = stones;
+    this.region = region;
+    this.safe = safe;
+    this.target = target;
+    this.attacker = attacker;
+  }
+
+  /**
+   * Builds a problem from a whole board. The region is the bounding box of all stones, grown by
+   * {@code margin} lines on each side where a defender stone reaches the box edge (never past the
+   * board edge); every defender stone is a target, and attacker stones on the outer edge of the
+   * stones' bounding box are safe (they stand for the attacker's outside strength).
+   *
+   * @param stones {@code width * height} colours, row by row
+   */
+  public static TsumegoPosition fromBoard(
+      int width, int height, byte[] stones, byte attacker, int margin) {
+    int minX = width, minY = height, maxX = -1, maxY = -1;
+    for (int y = 0; y < height; y++) {
+      for (int x = 0; x < width; x++) {
+        if (stones[y * width + x] != EMPTY) {
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y);
+        }
+      }
+    }
+    boolean[] region = new boolean[width * height];
+    boolean[] safe = new boolean[width * height];
+    boolean[] target = new boolean[width * height];
+    if (maxX < 0) {
+      return new TsumegoPosition(width, height, stones.clone(), region, safe, target, attacker);
+    }
+    // Grow the box only on sides where a defender stone reaches the box edge: there the defender
+    // could otherwise touch the wall. Sides closed by attacker stones stay tight.
+    byte defender = (byte) (3 - attacker);
+    boolean left = false, right = false, top = false, bottom = false;
+    for (int y = minY; y <= maxY; y++) {
+      left |= stones[y * width + minX] == defender;
+      right |= stones[y * width + maxX] == defender;
+    }
+    for (int x = minX; x <= maxX; x++) {
+      top |= stones[minY * width + x] == defender;
+      bottom |= stones[maxY * width + x] == defender;
+    }
+    int rx0 = Math.max(0, minX - (left ? margin : 0));
+    int rx1 = Math.min(width - 1, maxX + (right ? margin : 0));
+    int ry0 = Math.max(0, minY - (top ? margin : 0));
+    int ry1 = Math.min(height - 1, maxY + (bottom ? margin : 0));
+    for (int y = ry0; y <= ry1; y++) {
+      for (int x = rx0; x <= rx1; x++) {
+        int i = y * width + x;
+        region[i] = true;
+        byte s = stones[i];
+        if (s == defender) {
+          target[i] = true;
+        } else if (s == attacker) {
+          boolean outerEdge =
+              (x == minX && minX > 0)
+                  || (x == maxX && maxX < width - 1)
+                  || (y == minY && minY > 0)
+                  || (y == maxY && maxY < height - 1);
+          safe[i] = outerEdge;
+        }
+      }
+    }
+    return new TsumegoPosition(width, height, stones.clone(), region, safe, target, attacker);
+  }
+
+  /**
+   * Parses a diagram, one string per row: {@code X} black, {@code O} white, {@code .} empty, {@code
+   * #} outside the region (the attacker's wall). Black and white stones written as {@code x}/{@code
+   * o} are attacker stones marked safe. All defender stones are targets.
+   */
+  public static TsumegoPosition parse(byte attacker, String... rows) {
+    int height = rows.length;
+    int width = rows[0].length();
+    byte[] stones = new byte[width * height];
+    boolean[] region = new boolean[width * height];
+    boolean[] safe = new boolean[width * height];
+    boolean[] target = new boolean[width * height];
+    byte defender = (byte) (3 - attacker);
+    for (int y = 0; y < height; y++) {
+      if (rows[y].length() != width) {
+        throw new IllegalArgumentException("row " + y + " has a different width");
+      }
+      for (int x = 0; x < width; x++) {
+        int i = y * width + x;
+        char c = rows[y].charAt(x);
+        region[i] = c != '#';
+        switch (c) {
+          case 'X':
+          case 'x':
+            stones[i] = BLACK;
+            break;
+          case 'O':
+          case 'o':
+            stones[i] = WHITE;
+            break;
+          case '.':
+          case '#':
+            break;
+          default:
+            throw new IllegalArgumentException("unknown diagram character " + c);
+        }
+        safe[i] = (c == 'x' || c == 'o') && stones[i] == attacker;
+        target[i] = stones[i] == defender;
+      }
+    }
+    return new TsumegoPosition(width, height, stones, region, safe, target, attacker);
+  }
+
+  /** Returns a copy with {@code stone} placed at (x, y) (or removed when EMPTY). */
+  public TsumegoPosition with(int x, int y, byte stone) {
+    byte[] s = stones.clone();
+    boolean[] t = target.clone();
+    int i = y * width + x;
+    s[i] = stone;
+    t[i] = stone == defender();
+    return new TsumegoPosition(width, height, s, region, safe, t, attacker);
+  }
+
+  public int width() {
+    return width;
+  }
+
+  public int height() {
+    return height;
+  }
+
+  public byte attacker() {
+    return attacker;
+  }
+
+  public byte defender() {
+    return (byte) (3 - attacker);
+  }
+
+  public byte stoneAt(int x, int y) {
+    return stones[y * width + x];
+  }
+
+  public boolean inRegion(int x, int y) {
+    return region[y * width + x];
+  }
+
+  public boolean isSafe(int x, int y) {
+    return safe[y * width + x];
+  }
+
+  public boolean isTarget(int x, int y) {
+    return target[y * width + x];
+  }
+
+  /** Number of empty points inside the region. */
+  public int emptyPoints() {
+    int n = 0;
+    for (int i = 0; i < stones.length; i++) {
+      if (region[i] && stones[i] == EMPTY) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (!(o instanceof TsumegoPosition)) {
+      return false;
+    }
+    TsumegoPosition p = (TsumegoPosition) o;
+    return width == p.width
+        && height == p.height
+        && attacker == p.attacker
+        && Arrays.equals(stones, p.stones)
+        && Arrays.equals(region, p.region)
+        && Arrays.equals(safe, p.safe)
+        && Arrays.equals(target, p.target);
+  }
+
+  @Override
+  public int hashCode() {
+    return Arrays.hashCode(stones) * 31 + Arrays.hashCode(region) + attacker;
+  }
+}
