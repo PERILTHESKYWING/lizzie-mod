@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Makes life-and-death problems the way a composer does: sketch a corner shape, solve it, pick the
@@ -19,6 +21,8 @@ import java.util.function.LongConsumer;
  * <p>Not thread-safe; one creator per thread.
  */
 public final class TsumegoCreator {
+  private static final Logger LOG = LoggerFactory.getLogger(TsumegoCreator.class);
+
   public enum Goal {
     KILL,
     LIVE
@@ -79,8 +83,19 @@ public final class TsumegoCreator {
    */
   public CreatedProblem create(LongConsumer attemptDone) {
     long start = System.nanoTime();
+    int failures = 0;
     while (!cancelled.getAsBoolean()) {
-      CreatedProblem problem = attempt();
+      CreatedProblem problem;
+      try {
+        problem = attempt();
+      } catch (RuntimeException | StackOverflowError e) {
+        // One odd shape must not end the search; a steady stream of failures is a real bug.
+        LOG.warn("A tsumego attempt failed", e);
+        if (++failures >= MAX_FAILURES) {
+          throw new IllegalStateException("tsumego attempts keep failing", e);
+        }
+        continue;
+      }
       attemptDone.accept(attempts);
       if (problem != null && !cancelled.getAsBoolean()) {
         return problem.withStats(attempts, (System.nanoTime() - start) / 1_000_000L);
@@ -88,6 +103,9 @@ public final class TsumegoCreator {
     }
     return null;
   }
+
+  /** Failed attempts (exceptions) after which {@link #create} gives up. */
+  static final int MAX_FAILURES = 20;
 
   /** Node budget of one proof search while making problems: bigger shapes are dropped. */
   static final long NODES_PER_SEARCH = 100_000;
@@ -217,7 +235,7 @@ public final class TsumegoCreator {
         || !looksLikeAProblem(stones, attacker)) {
       return null;
     }
-    TsumegoPosition position = TsumegoPosition.fromBoard(SIZE, SIZE, stones, attacker, 1);
+    TsumegoPosition position = region(stones, attacker);
     if (room(position) > MAX_ROOM) {
       return null;
     }
@@ -506,8 +524,8 @@ public final class TsumegoCreator {
    */
   static final double STYLE_SLACK = 0.08;
 
-  /** Shapes below this look made up (about the lowest tenth of the 101weiqi problems read). */
-  static final double MIN_STYLE = 0.1;
+  /** Shapes below this look made up (about the lowest sixth of the 101weiqi problems read). */
+  static final double MIN_STYLE = 0.2;
 
   private void addIfNatural(List<byte[]> out, byte[] stones, double floor) {
     if (style.score(stones, SIZE) >= floor) {
@@ -633,14 +651,16 @@ public final class TsumegoCreator {
   static final int MAX_ATTACKER_GROUPS = 4;
 
   /**
-   * Shape rules for a problem that looks like one from a book: the defender is one or two groups,
-   * the attacker a wall with at most a couple of loose stones, and no group of either colour is a
-   * lone stone far from the fight (every stone is near a stone of the other colour).
+   * Shape rules for a problem that looks like one from a book: the defender is at most {@link
+   * #MAX_DEFENDER_GROUPS} groups covering at least {@link #MIN_DEFENDER_SPAN} rows and columns, the
+   * attacker a loose wall of at most {@link #MAX_ATTACKER_GROUPS} groups, and no stone is far from
+   * the fight (every stone is near a stone of the other colour).
    */
   static boolean looksLikeAProblem(byte[] stones, byte attacker) {
     byte defender = (byte) (3 - attacker);
     if (groups(stones, defender) > MAX_DEFENDER_GROUPS
-        || groups(stones, attacker) > MAX_ATTACKER_GROUPS) {
+        || groups(stones, attacker) > MAX_ATTACKER_GROUPS
+        || !spans(stones, defender, MIN_DEFENDER_SPAN)) {
       return false;
     }
     for (int i = 0; i < stones.length; i++) {
@@ -649,6 +669,25 @@ public final class TsumegoCreator {
       }
     }
     return true;
+  }
+
+  /**
+   * Fewest rows and columns the defender's stones cover: thinner groups are snakes along the edge
+   * (93% of the 101weiqi boards read cover at least 3 by 3).
+   */
+  static final int MIN_DEFENDER_SPAN = 3;
+
+  private static boolean spans(byte[] stones, byte colour, int span) {
+    int minX = SIZE, minY = SIZE, maxX = -1, maxY = -1;
+    for (int i = 0; i < stones.length; i++) {
+      if (stones[i] == colour) {
+        minX = Math.min(minX, i % SIZE);
+        maxX = Math.max(maxX, i % SIZE);
+        minY = Math.min(minY, i / SIZE);
+        maxY = Math.max(maxY, i / SIZE);
+      }
+    }
+    return maxX - minX + 1 >= span && maxY - minY + 1 >= span;
   }
 
   /** Groups of {@code colour}, where stones touching along a side or a corner are connected. */
@@ -722,6 +761,14 @@ public final class TsumegoCreator {
    * when it holds.
    */
   static boolean contained(byte[] stones, byte defender) {
+    return reach(stones, defender) != null;
+  }
+
+  /**
+   * The defender's stones and the empty points it reaches without crossing a closed point (see
+   * {@link #contained}); null when it reaches the edge of the attacker's box or has no stones.
+   */
+  static boolean[] reach(byte[] stones, byte defender) {
     byte attacker = (byte) (3 - defender);
     int maxX = -1;
     int maxY = -1;
@@ -742,12 +789,15 @@ public final class TsumegoCreator {
         stack[top++] = i;
       }
     }
+    if (top == 0) {
+      return null;
+    }
     while (top > 0) {
       int p = stack[--top];
       int x = p % SIZE;
       int y = p / SIZE;
       if (x >= maxX || y >= maxY) {
-        return false;
+        return null;
       }
       int[] next = {p - 1, p + 1, p - SIZE, p + SIZE};
       boolean[] ok = {x > 0, x < SIZE - 1, y > 0, y < SIZE - 1};
@@ -762,7 +812,42 @@ public final class TsumegoCreator {
         }
       }
     }
-    return true;
+    return seen;
+  }
+
+  /**
+   * The region the solver uses: the stones' box with the outside given to the attacker, opened one
+   * line behind every point of the box's border that the defender can push into (a gap the shut-in
+   * rule counts as closed), so the attacker has to show that it really can block there.
+   */
+  static TsumegoPosition region(byte[] stones, byte attacker) {
+    TsumegoPosition box = TsumegoPosition.fromBoard(SIZE, SIZE, stones, attacker, 1);
+    boolean[] reach = reach(stones, (byte) (3 - attacker));
+    if (reach == null) {
+      return box;
+    }
+    boolean[] gaps = new boolean[stones.length];
+    for (int i = 0; i < stones.length; i++) {
+      int x = i % SIZE;
+      int y = i / SIZE;
+      if (stones[i] != TsumegoPosition.EMPTY || !box.inRegion(x, y)) {
+        continue;
+      }
+      boolean near = reach[i];
+      boolean border = false;
+      int[][] d = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+      for (int[] dd : d) {
+        int nx = x + dd[0];
+        int ny = y + dd[1];
+        if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE) {
+          continue;
+        }
+        near |= reach[ny * SIZE + nx];
+        border |= !box.inRegion(nx, ny);
+      }
+      gaps[i] = near && border;
+    }
+    return box.openedAt(gaps);
   }
 
   /** An empty point the attacker closes at once: two attacker neighbours, or one on the edge. */

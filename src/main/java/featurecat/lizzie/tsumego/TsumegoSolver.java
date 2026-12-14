@@ -117,6 +117,9 @@ public final class TsumegoSolver {
    * outcome for {@code toMove}; false for an illegal move, null when the search ran out of budget.
    */
   Boolean moveReaches(TsumegoPosition position, byte toMove, int x, int y, TsumegoOutcome best) {
+    if (!position.inRegion(x, y) || position.stoneAt(x, y) != TsumegoPosition.EMPTY) {
+      return Boolean.FALSE;
+    }
     table.clear();
     SearchBoard board = new SearchBoard(position);
     if (!board.play(board.pointAt(x, y), toMove, false)) {

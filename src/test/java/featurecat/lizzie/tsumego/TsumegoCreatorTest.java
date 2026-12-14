@@ -32,7 +32,7 @@ class TsumegoCreatorTest {
 
   /** A sketch the creator made: Black to kill a white corner with loose, book-like walls. */
   private static final String[] SKETCH =
-      new String[] {"...O......", ".O.OX.....", "XOOOX.....", ".X.X.X...."};
+      new String[] {".OXX......", "..OOX.....", "OOOX......", ".XX......."};
 
   private static TsumegoCreator creator() {
     return new TsumegoCreator(1, TsumegoCreator.NODES_PER_SEARCH, () -> false);
@@ -93,6 +93,23 @@ class TsumegoCreatorTest {
     assertTrue(TsumegoCreator.contained(board("....O.O.", "....OOOX", ".OO.XXXX", "XXXXX..."), W));
     // An open path along the first line leads out of the attacker's box.
     assertFalse(TsumegoCreator.contained(board("....O.O.", "....OOO.", ".OO.XXXX", "XXXXX..."), W));
+    // No defender at all is not a problem.
+    assertFalse(TsumegoCreator.contained(board("XX"), W));
+  }
+
+  @Test
+  void theSolverMustShowTheAttackerCanBlockAGapInTheWall() {
+    // The wall is closed: the region is the stones' box.
+    TsumegoPosition closed = TsumegoCreator.region(board(PLACEMENT), B);
+    assertFalse(closed.inRegion(8, 1));
+    // A one-space gap in the outer wall at h2: White may push in and step out one line.
+    TsumegoPosition open =
+        TsumegoCreator.region(board("....O.OX", "....OOO.", ".OO.XXXX", "XXXXX..."), B);
+    assertTrue(open.inRegion(8, 1), "the point behind the gap");
+    assertTrue(open.inRegion(8, 0) && open.inRegion(8, 2) && open.inRegion(9, 1));
+    assertFalse(open.inRegion(9, 2), "only one line out");
+    assertFalse(open.isSafe(7, 0), "a wall stone next to the opening can be captured");
+    assertTrue(open.isSafe(2, 3), "the rest of the wall stays as it was");
   }
 
   @Test
@@ -100,6 +117,8 @@ class TsumegoCreatorTest {
     assertTrue(TsumegoCreator.looksLikeAProblem(board(PLACEMENT), B));
     // Four separate white groups.
     assertFalse(TsumegoCreator.looksLikeAProblem(board("O.O.O.O.X", "XX.XXXXXX"), B));
+    // A snake of defender stones along the edge.
+    assertFalse(TsumegoCreator.looksLikeAProblem(board("OOOOO.X", "XXXXXXX"), B));
     // A stone far from any stone of the other colour.
     byte[] stray = board(PLACEMENT);
     stray[6 * 19 + 10] = B;
@@ -177,7 +196,7 @@ class TsumegoCreatorTest {
         stones[y * 19 + x] = p.stoneAt(x, y);
       }
     }
-    TsumegoPosition position = TsumegoPosition.fromBoard(19, 19, stones, p.attacker(), 1);
+    TsumegoPosition position = TsumegoCreator.region(stones, p.attacker());
     TsumegoSolution s = new TsumegoSolver(2_000_000, 18).solve(position, B);
     assertTrue(s.complete());
     assertTrue(TsumegoCreator.fits(p.goal(), s.best()), s.best().toString());

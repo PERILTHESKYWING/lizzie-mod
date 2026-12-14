@@ -28,7 +28,9 @@ final class ProofSearch {
   /**
    * Ko threats that stand for "without end". A true endless supply made every retake repeat the
    * position with the same counts, so superko stopped the side with threats from retaking (a ko was
-   * scored as a clean kill); a large count that runs down keeps each retake a new position.
+   * scored as a clean kill); a large count that runs down keeps each retake a new position. A shape
+   * that needs more than 6 retakes by one side (long multi-step kos) could be misjudged; the
+   * creator's room limit keeps problems far smaller than that.
    */
   static final int MANY = 6;
 

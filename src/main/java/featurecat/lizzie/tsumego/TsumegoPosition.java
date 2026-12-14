@@ -212,6 +212,54 @@ public final class TsumegoPosition {
     return stones[y * width + x];
   }
 
+  /**
+   * The same problem with the wall moved one line out behind each point in {@code gaps} (empty
+   * points on the region's border): a stone pushed into a gap of the outer wall can step out and
+   * threaten to cut or escape, as on the board shown, instead of meeting the wall at once. The
+   * attacker must really block there. Attacker stones next to an opening are no longer safe.
+   */
+  TsumegoPosition openedAt(boolean[] gaps) {
+    boolean[] r = region.clone();
+    boolean[] s = safe.clone();
+    for (int i = 0; i < gaps.length; i++) {
+      if (!gaps[i] || !region[i] || stones[i] != EMPTY) {
+        continue;
+      }
+      for (int q : sides(i)) {
+        if (q < 0 || region[q]) {
+          continue;
+        }
+        r[q] = true;
+        for (int o : sides(q)) {
+          if (o >= 0 && !region[o]) {
+            r[o] = true;
+          }
+        }
+      }
+    }
+    for (int i = 0; i < r.length; i++) {
+      if (r[i] && !region[i]) {
+        for (int q : sides(i)) {
+          if (q >= 0 && stones[q] == attacker) {
+            s[q] = false;
+          }
+        }
+      }
+    }
+    return new TsumegoPosition(width, height, stones.clone(), r, s, target.clone(), attacker);
+  }
+
+  private int[] sides(int p) {
+    int x = p % width;
+    int y = p / width;
+    return new int[] {
+      x > 0 ? p - 1 : -1,
+      x < width - 1 ? p + 1 : -1,
+      y > 0 ? p - width : -1,
+      y < height - 1 ? p + width : -1
+    };
+  }
+
   public boolean inRegion(int x, int y) {
     return region[y * width + x];
   }

@@ -1,10 +1,16 @@
 package featurecat.lizzie.tsumego;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -54,6 +60,45 @@ class ProblemPoolTest {
     assertEquals("(;C[first])", pool.makeNow(3, () -> false, n -> {}));
     assertEquals(2, stoppedEarly.get());
     assertEquals(0, pool.ready());
+  }
+
+  @Test
+  void theBackgroundThreadGivesWayToMakeNow() throws Exception {
+    CountDownLatch fillerStarted = new CountDownLatch(1);
+    AtomicBoolean fillerStopped = new AtomicBoolean();
+    ProblemPool pool =
+        new ProblemPool(
+            dir,
+            3,
+            (cancelled, done) -> {
+              if (!Thread.currentThread().getName().equals("tsumego-pool")) {
+                return "(;C[now])";
+              }
+              fillerStarted.countDown();
+              while (!cancelled.getAsBoolean()) {
+                Thread.onSpinWait();
+              }
+              fillerStopped.set(true);
+              return null;
+            });
+    pool.refill();
+    assertTrue(fillerStarted.await(10, TimeUnit.SECONDS));
+    assertEquals("(;C[now])", pool.makeNow(1, () -> false, n -> {}));
+    pool.awaitFiller(10_000);
+    assertTrue(fillerStopped.get(), "the background thread stopped for the urgent problem");
+  }
+
+  @Test
+  void halfWrittenFilesFromAStoppedProgramAreSwept() throws Exception {
+    Path old = dir.resolve("p1.tmp");
+    Path fresh = dir.resolve("p2.tmp");
+    Files.write(old, new byte[] {1});
+    Files.write(fresh, new byte[] {1});
+    Files.setLastModifiedTime(old, FileTime.fromMillis(System.currentTimeMillis() - 3_600_000));
+    ProblemPool pool = new ProblemPool(dir, 3, (cancelled, done) -> null);
+    assertEquals(0, pool.ready());
+    assertFalse(Files.exists(old));
+    assertTrue(Files.exists(fresh), "a file another program may still be writing stays");
   }
 
   @Test

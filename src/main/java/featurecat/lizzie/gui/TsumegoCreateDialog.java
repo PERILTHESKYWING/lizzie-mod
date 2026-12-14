@@ -94,7 +94,9 @@ public final class TsumegoCreateDialog extends JDialog {
     ProblemPool p = pool(bundle);
     String ready = p.take();
     if (ready != null) {
-      deliver(ready, bundle, open);
+      if (!deliver(ready, bundle, open)) {
+        p.add(ready);
+      }
       p.refill();
       return;
     }
@@ -120,7 +122,9 @@ public final class TsumegoCreateDialog extends JDialog {
             () -> {
               String sgf = null;
               try {
-                sgf = p.makeNow(threads, cancelled::get, attempts::set);
+                sgf =
+                    p.makeNow(
+                        threads, cancelled::get, n -> attempts.accumulateAndGet(n, Math::max));
               } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
               } catch (RuntimeException e) {
@@ -144,16 +148,20 @@ public final class TsumegoCreateDialog extends JDialog {
     boolean wanted = isDisplayable() && !cancelled.get();
     dispose();
     if (sgf != null && wanted) {
-      deliver(sgf, bundle, open);
+      if (!deliver(sgf, bundle, open)) {
+        p.add(sgf);
+      }
     } else if (sgf != null) {
       // Cancelled just as it finished: keep it for the next click.
       p.add(sgf);
+    } else if (wanted) {
+      Utils.showMsg(bundle.getString("TsumegoCreate.failed"));
     }
     p.refill();
   }
 
-  /** Saves the problem under the work folder and opens it on the board. */
-  private static void deliver(String sgf, ResourceBundle bundle, Predicate<File> open) {
+  /** Saves the problem under the work folder and opens it on the board; false if saving failed. */
+  private static boolean deliver(String sgf, ResourceBundle bundle, Predicate<File> open) {
     Path dir = Config.resolvedWorkDirPath().resolve("tsumego").resolve("created");
     String name = "tsumego-" + new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
     try {
@@ -166,9 +174,11 @@ public final class TsumegoCreateDialog extends JDialog {
       if (!open.test(file.toFile())) {
         Utils.showMsg(MessageFormat.format(bundle.getString("TsumegoCreate.openFailed"), file));
       }
+      return true;
     } catch (IOException e) {
       LOG.warn("Could not save the new tsumego in {}", dir, e);
       Utils.showMsg(MessageFormat.format(bundle.getString("TsumegoCreate.saveFailed"), dir));
+      return false;
     }
   }
 

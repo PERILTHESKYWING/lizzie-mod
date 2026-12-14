@@ -205,7 +205,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Tsumego creator (`tsumego/TsumegoCreator`, Black always to play, kill or live): `CornerSeed` sketches, the creator
   keeps the best-looking of 24 that pass `contained` (the defender visibly shut in: an empty point next to two attacker
   stones, or one on the first line, counts as closed), solves it in the stones' box with the outside given to the
-  attacker (`TsumegoPosition.fromBoard`), picks the most tesuji-like answer (`MoveShape`), edits until the first move
+  attacker but opened one line behind every gap the defender can push into (`TsumegoCreator.region`,
+  `TsumegoPosition.openedAt`: a critic found kills that only worked because the box closed a gap), rejects defenders
+  thinner than 3x3 (edge snakes), picks the most tesuji-like answer (`MoveShape`), edits until the first move
   and every main-line answer are unique, trims, deepens, and writes SGF (`TsumegoSgf`). `ProblemPool` keeps 3 ready
   in `<workdir>/tsumego/pool` on a low-priority thread; `gui/TsumegoCreateDialog` hands one out or makes one with
   progress. `ShapeStyle` scores how much a shape looks like a real problem from `resources/tsumego/shape-style.txt`:

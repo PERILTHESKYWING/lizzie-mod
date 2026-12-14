@@ -9,7 +9,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -25,6 +27,9 @@ import org.slf4j.LoggerFactory;
 public final class ProblemPool {
   private static final Logger LOG = LoggerFactory.getLogger(ProblemPool.class);
 
+  /** Half-written files older than this are left over from a stopped program. */
+  private static final long STALE_TMP_MILLIS = 60_000;
+
   /** Stack for solver threads: the proof search recurses once per move of a line. */
   static final long SOLVER_STACK = 64L << 20;
 
@@ -37,6 +42,10 @@ public final class ProblemPool {
   private final int target;
   private final Maker maker;
   private final AtomicBoolean closed = new AtomicBoolean();
+
+  /** Calls of {@link #makeNow} running: the background thread gives way to them. */
+  private final AtomicInteger urgent = new AtomicInteger();
+
   private final AtomicLong names = new AtomicLong(System.currentTimeMillis());
   private Thread filler;
 
@@ -103,11 +112,15 @@ public final class ProblemPool {
     }
   }
 
+  private boolean giveWay() {
+    return closed.get() || urgent.get() > 0;
+  }
+
   private void fill() {
-    while (!closed.get() && ready() < target) {
+    while (!giveWay() && ready() < target) {
       String sgf;
       try {
-        sgf = maker.make(closed::get, n -> {});
+        sgf = maker.make(this::giveWay, n -> {});
       } catch (RuntimeException | StackOverflowError | OutOfMemoryError e) {
         LOG.warn("Making a tsumego in the background failed", e);
         return;
@@ -122,7 +135,12 @@ public final class ProblemPool {
   public synchronized void add(String sgf) {
     try {
       Files.createDirectories(dir);
-      String name = "p" + names.incrementAndGet();
+      // A random tail keeps two programs sharing the folder from writing the same name.
+      String name =
+          "p"
+              + names.incrementAndGet()
+              + "-"
+              + Integer.toHexString(ThreadLocalRandom.current().nextInt(1 << 16));
       Path tmp = dir.resolve(name + ".tmp");
       Files.write(tmp, sgf.getBytes(StandardCharsets.UTF_8));
       Files.move(tmp, dir.resolve(name + ".sgf"), StandardCopyOption.ATOMIC_MOVE);
@@ -134,9 +152,19 @@ public final class ProblemPool {
   /**
    * Makes one problem now on {@code threads} threads; the first to finish wins and stops the
    * others. Blocks; null when {@code cancelled} turned true first. {@code attemptDone} is called
-   * from the worker threads.
+   * from the worker threads. The background thread stops meanwhile; call {@link #refill} after.
    */
   public String makeNow(int threads, BooleanSupplier cancelled, LongConsumer attemptDone)
+      throws InterruptedException {
+    urgent.incrementAndGet();
+    try {
+      return race(threads, cancelled, attemptDone);
+    } finally {
+      urgent.decrementAndGet();
+    }
+  }
+
+  private String race(int threads, BooleanSupplier cancelled, LongConsumer attemptDone)
       throws InterruptedException {
     AtomicReference<String> result = new AtomicReference<>();
     AtomicLong attempts = new AtomicLong();
@@ -180,9 +208,15 @@ public final class ProblemPool {
     if (!Files.isDirectory(dir)) {
       return out;
     }
-    try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.sgf")) {
+    try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.{sgf,tmp}")) {
+      long stale = System.currentTimeMillis() - STALE_TMP_MILLIS;
       for (Path f : stream) {
-        out.add(f);
+        if (f.toString().endsWith(".sgf")) {
+          out.add(f);
+        } else if (Files.getLastModifiedTime(f).toMillis() < stale) {
+          // Left by a program that stopped while writing.
+          Files.deleteIfExists(f);
+        }
       }
     } catch (IOException e) {
       LOG.warn("Could not list the ready tsumego in {}", dir, e);
