@@ -437,7 +437,7 @@ public final class TrapHunt {
     if (stones[instinct] != TsumegoPosition.EMPTY) {
       instinct = -1;
     }
-    stones = trimmed(stones, attacker, kill, answer, edits);
+    stones = trimmed(stones, attacker, kill, answer, edits, m.origin != null);
     if (!ShapeMiner.compact(stones, (byte) (3 - attacker))) {
       stats.add(s -> s.loose++);
       return null;
@@ -631,9 +631,12 @@ public final class TrapHunt {
    * The problem with the stones it does without taken away, farthest from the answer first: each
    * removal must leave the defender shut in and the answer the only move that works. Composers draw
    * no stone that does not matter; mined shapes carry stray stones from the game they came from.
-   * Strays always go; other stones only while the problem keeps {@link #MIN_STONES}.
+   * Strays always go; other stones only while the problem keeps {@link #MIN_STONES}, and never in a
+   * changed sample ({@code keepShape}): its stones are a real problem's shape, which trimming down
+   * to the minimum only shrank (on the CPU both remixed near misses lost a third of their stones).
    */
-  private byte[] trimmed(byte[] stones, byte attacker, boolean kill, int answer, List<String> edits)
+  private byte[] trimmed(
+      byte[] stones, byte attacker, boolean kill, int answer, List<String> edits, boolean keepShape)
       throws IOException {
     byte defender = (byte) (3 - attacker);
     byte toPlay = kill ? attacker : defender;
@@ -661,7 +664,9 @@ public final class TrapHunt {
         break;
       }
       if (ShapeMiner.linked(stones, q)
-          && stones.length - ShapeMiner.count(stones, TsumegoPosition.EMPTY, null) <= MIN_STONES) {
+          && (keepShape
+              || stones.length - ShapeMiner.count(stones, TsumegoPosition.EMPTY, null)
+                  <= MIN_STONES)) {
         continue;
       }
       byte[] e = stones.clone();

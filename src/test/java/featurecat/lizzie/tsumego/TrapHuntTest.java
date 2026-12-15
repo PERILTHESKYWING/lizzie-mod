@@ -76,8 +76,8 @@ class TrapHuntTest {
     /** A point where a white stone makes OTHER fail. */
     int otherFailsWithWhiteAt = -1;
 
-    /** A point where a white stone makes the answer fail. */
-    int answerFailsWithWhiteAt = -1;
+    /** A point where the answer needs a black stone: without it the answer fails. */
+    int answerNeedsBlackAt = -1;
 
     /** Moves of the instinct's line after which the raw network (1 visit) sees that it fails. */
     int rawSeesRefutationAfter = 3;
@@ -134,10 +134,21 @@ class TrapHuntTest {
       } else if (allow != null) {
         first = KataGoJudge.point(allow.getJSONObject(0).getJSONArray("moves").getString(0), N, N);
         whiteLife = lifeAfterPercent.applyAsInt(first) / 100.0;
-        int failsAt =
-            first == OTHER ? otherFailsWithWhiteAt : first == ANSWER ? answerFailsWithWhiteAt : -1;
-        if (failsAt >= 0) {
-          String at = KataGoJudge.coordinate(failsAt % N, failsAt / N, N);
+        if (first == ANSWER && answerNeedsBlackAt >= 0) {
+          String at = KataGoJudge.coordinate(answerNeedsBlackAt % N, answerNeedsBlackAt / N, N);
+          boolean there = false;
+          JSONArray stones = q.getJSONArray("initialStones");
+          for (int i = 0; i < stones.length(); i++) {
+            JSONArray stone = stones.getJSONArray(i);
+            there |= stone.getString(0).equals("B") && stone.getString(1).equals(at);
+          }
+          if (!there) {
+            whiteLife = 0.9;
+          }
+        }
+        if (first == OTHER && otherFailsWithWhiteAt >= 0) {
+          String at =
+              KataGoJudge.coordinate(otherFailsWithWhiteAt % N, otherFailsWithWhiteAt / N, N);
           JSONArray stones = q.getJSONArray("initialStones");
           for (int i = 0; i < stones.length(); i++) {
             JSONArray stone = stones.getJSONArray(i);
@@ -279,10 +290,10 @@ class TrapHuntTest {
   void aChangedSampleWithANewAnswerIsAProblemOfItsOwn() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
-    // In the sample a white stone far away saves White after the answer: the change made it work.
-    script.answerFailsWithWhiteAt = 8 * N + 8;
+    // The answer needs a black stone the sample lacked: the change made it work.
+    script.answerNeedsBlackAt = 3 * N;
     byte[] sample = shape();
-    sample[8 * N + 8] = TsumegoPosition.WHITE;
+    sample[3 * N] = TsumegoPosition.EMPTY;
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found =
         hunt(script)
@@ -321,6 +332,31 @@ class TrapHuntTest {
         f.stones.length - ShapeMiner.count(f.stones, TsumegoPosition.EMPTY, null));
     assertTrue(ShapeMiner.shutIn(f.stones, TsumegoPosition.WHITE) != null);
     assertEquals(3, ShapeMiner.count(f.stones, TsumegoPosition.WHITE, null));
+  }
+
+  @Test
+  void aChangedSampleKeepsItsShapeAndLosesOnlyItsStrays() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    byte[] shape = shape();
+    int[][] outer = {{0, 4}, {1, 4}, {2, 4}, {3, 3}, {4, 2}, {4, 1}, {4, 0}};
+    for (int[] p : outer) {
+      shape[p[1] * N + p[0]] = TsumegoPosition.BLACK;
+    }
+    shape[8 * N + 8] = TsumegoPosition.BLACK;
+    // The answer needs a black stone the sample lacked: the change made it work.
+    byte[] sample = shape.clone();
+    sample[3 * N] = TsumegoPosition.EMPTY;
+    script.answerNeedsBlackAt = 3 * N;
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(
+                List.of(new ShapeMiner.Position(shape, TsumegoPosition.BLACK, sample)),
+                new TrapHunt.Stats());
+    assertEquals(1, found.size());
+    TrapHunt.Found f = found.get(0);
+    assertEquals(List.of("-@" + (8 * N + 8)), f.edits, "only the stray goes");
+    assertEquals(16, f.stones.length - ShapeMiner.count(f.stones, TsumegoPosition.EMPTY, null));
   }
 
   @Test
