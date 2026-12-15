@@ -218,6 +218,22 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   An edit may lower the score by at most `STYLE_SLACK`, a trim not at all; results below `MIN_STYLE` are dropped.
   The boards and the training scripts are in the project files (`tsumego-creator/`), never in this repository
   (101weiqi content).
+- Big-problem hunt (Tsumego menu "Find big problems", `gui/TsumegoHuntDialog`, runs the settings' analysis engine plus
+  the HumanSL model when installed): `tsumego/KataGoJudge` (analysis engine link: at most 32 queries in flight, answers
+  read on their own thread, or both sides block once the pipes fill), `TsumegoFrame`/`TsumegoJudge` (whole-board frame
+  2 lines beyond the stones' box; komi gives the defender the region minus 0.6 x its room, so the win rate follows life
+  and death: balancing the frame alone left a living defender 50 points behind, every move at 0%), `ShapeMiner` (walls
+  of the user's own samples: the defender is the colour that cannot reach row/column 11 past the other's stones and
+  closed gaps; its stones against the wall stay as the outline, the inside is played anew by KataGo's policy weighted
+  to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `TrapHunt` (keeps
+  positions where a 5d player's instinct, HumanSL `rank_5d` on the bare diagram, fails under search and one other move
+  works; edits away second answers, trims stones the problem does without, searches again at 4x visits, refutes up to
+  3 tempting moves), `HuntedSgf` (frame + komi in the SGF, rank note), `HuntLibrary` (low-priority background loop,
+  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository). Measured: on the
+  framed board HumanSL's amateur profiles are nearly flat (answer share 0.11 to 0.19 from 10k to 9d), on the bare
+  diagram they sharpen with rank; with KataGo's own instinct as the trap the CPU hunt found about one problem an hour,
+  with the 5d human's two in four minutes. On 80 of XIAO's 101weiqi problems b10c128 at 100 visits judged only 29%
+  unsettled with the frame 2 lines away and 14% at 4, so real problems lean on a near frame; judge at 2.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

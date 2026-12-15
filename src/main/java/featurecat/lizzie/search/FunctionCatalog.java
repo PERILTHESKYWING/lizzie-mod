@@ -1213,6 +1213,13 @@ public final class FunctionCatalog {
                       "Menu.tsumeGoBtn",
                       "TsumegoCreate.button"),
                   menuEntry(
+                      "tsumego.hunt",
+                      "TsumegoHunt.button",
+                      "FunctionSearch.category.analysis",
+                      TargetType.WINDOW,
+                      "Menu.tsumeGoBtn",
+                      "TsumegoHunt.button"),
+                  menuEntry(
                       "menu.captureTsumeGo",
                       "Menu.captureTsumeGo",
                       "FunctionSearch.category.analysis",

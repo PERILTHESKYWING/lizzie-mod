@@ -1,0 +1,691 @@
+package featurecat.lizzie.tsumego;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+/**
+ * Turns mined positions into problems whose answer is not the obvious move. A problem is kept only
+ * when:
+ *
+ * <ol>
+ *   <li>the move a 5d player plays on instinct (HumanSL's 5d profile on the bare diagram, when the
+ *       engine has the human model; KataGo's own network otherwise) fails once searched (the trap a
+ *       solver falls into);
+ *   <li>who moves first decides the defender's fate, with the frame two lines beyond the stones
+ *       (the convention of problem solvers; 101weiqi's own problems seldom keep their verdict with
+ *       the frame further away, so that is only recorded, see {@link Found#shutIn});
+ *   <li>another move works: the answer;
+ *   <li>no other candidate works (the network's top moves and the search's own choice are each
+ *       searched). When a few others work, small edits next to them (a stone added or removed) are
+ *       tried until the answer stands alone, the way a composer adjusts a shape.
+ * </ol>
+ *
+ * <p>Life is judged by {@link TsumegoJudge}: KataGo on the whole board with the problem framed.
+ */
+public final class TrapHunt {
+  static final int SIZE = ShapeMiner.SIZE;
+
+  /** Mean ownership of the defender's stones beyond which a result counts as clear. */
+  static final double CLEAR = 0.5;
+
+  /** Mean ownership on the losing side of zero beyond which a move clearly fails. */
+  static final double FAILS = 0.3;
+
+  /** Frame distance used to record whether the shape holds by its own walls. */
+  static final int WIDE_MARGIN = 4;
+
+  /**
+   * A problem found is searched again with this many times the visits before it is kept: a short
+   * search often misses a refutation (a weak engine verified only 3 in 10 of real 5d problems).
+   */
+  static final int CONFIRM_FACTOR = 4;
+
+  /** How much search each check gets, and how hard the creator tries. */
+  public static final class Settings {
+    final int visits;
+    final int candidates;
+    final int editRounds;
+    final int editsPerRound;
+    final int maxOtherAnswers;
+    final int minHumanRank;
+
+    public Settings(
+        int visits, int candidates, int editRounds, int editsPerRound, int maxOtherAnswers) {
+      this(visits, candidates, editRounds, editsPerRound, maxOtherAnswers, 0);
+    }
+
+    /**
+     * @param minHumanRank index in {@link #RANKS}: with a human model, problems whose first move
+     *     players of a weaker rank already find by instinct are dropped
+     */
+    public Settings(
+        int visits,
+        int candidates,
+        int editRounds,
+        int editsPerRound,
+        int maxOtherAnswers,
+        int minHumanRank) {
+      this.visits = visits;
+      this.candidates = candidates;
+      this.editRounds = editRounds;
+      this.editsPerRound = editsPerRound;
+      this.maxOtherAnswers = maxOtherAnswers;
+      this.minHumanRank = minHumanRank;
+    }
+
+    /** Settings for a strong engine on a GPU: answers a 5d does not play by instinct. */
+    public static Settings standard() {
+      return new Settings(400, 10, 4, 6, 3, rankIndex("rank_7d"));
+    }
+  }
+
+  /** HumanSL profiles from weak to strong, for {@link Found#humanRank}. */
+  public static final String[] RANKS = {
+    "rank_15k",
+    "rank_10k",
+    "rank_5k",
+    "rank_2k",
+    "rank_1d",
+    "rank_3d",
+    "rank_5d",
+    "rank_7d",
+    "rank_9d"
+  };
+
+  /** {@link Found#humanRank} when no human model answered. */
+  public static final int NOT_RATED = -1;
+
+  static int rankIndex(String profile) {
+    for (int i = 0; i < RANKS.length; i++) {
+      if (RANKS[i].equals(profile)) {
+        return i;
+      }
+    }
+    throw new IllegalArgumentException(profile);
+  }
+
+  /** Counts of what passed each check, for the progress display and for tuning. */
+  public static final class Stats {
+    public long positions;
+    public long traps;
+    public long unsettled;
+    public long hiddenAnswer;
+    public long unique;
+    public long uniqueAfterEdits;
+    public long confirmed;
+    public long humanEasy;
+
+    /** A copy for another thread to read. */
+    public synchronized Stats copy() {
+      Stats c = new Stats();
+      c.positions = positions;
+      c.traps = traps;
+      c.unsettled = unsettled;
+      c.hiddenAnswer = hiddenAnswer;
+      c.unique = unique;
+      c.uniqueAfterEdits = uniqueAfterEdits;
+      c.confirmed = confirmed;
+      c.humanEasy = humanEasy;
+      return c;
+    }
+  }
+
+  /** A finished problem (corner at the top left), with the side to play and the goal. */
+  public static final class Found {
+    public final byte[] stones;
+    public final byte attacker;
+    public final byte toPlay;
+    public final boolean kill;
+    public final int answer;
+    public final int instinct;
+    public final float answerPrior;
+    public final int[] mainLine;
+
+    /** The instinctive move's refutation first, then other tempting moves', each a line. */
+    public final List<int[]> wrongLines;
+
+    public final List<String> edits;
+
+    /**
+     * Whether the verdict also holds with the frame four lines away: the drawn walls shut the
+     * defender in by themselves. Many real problems rely on the frame (their walls are loose).
+     */
+    public final boolean shutIn;
+
+    /**
+     * Index in {@link #RANKS} from which every stronger HumanSL profile plays the answer as its
+     * first instinct; {@code RANKS.length} when even 9d does not, {@link #NOT_RATED} without a
+     * human model.
+     */
+    public int humanRank = NOT_RATED;
+
+    Found(
+        byte[] stones,
+        byte attacker,
+        boolean kill,
+        int answer,
+        int instinct,
+        float answerPrior,
+        int[] mainLine,
+        List<int[]> wrongLines,
+        List<String> edits,
+        boolean shutIn) {
+      this.stones = stones;
+      this.attacker = attacker;
+      this.kill = kill;
+      this.toPlay = kill ? attacker : (byte) (3 - attacker);
+      this.answer = answer;
+      this.instinct = instinct;
+      this.answerPrior = answerPrior;
+      this.mainLine = mainLine;
+      this.wrongLines = Collections.unmodifiableList(new ArrayList<>(wrongLines));
+      this.edits = Collections.unmodifiableList(new ArrayList<>(edits));
+      this.shutIn = shutIn;
+    }
+  }
+
+  private final KataGoJudge engine;
+  private final TsumegoJudge judge;
+  private final Settings settings;
+  private final Random random;
+
+  public TrapHunt(KataGoJudge engine, Settings settings, Random random) {
+    this.engine = engine;
+    this.judge = new TsumegoJudge(engine);
+    this.settings = settings;
+    this.random = random;
+  }
+
+  /**
+   * Checks every position for both goals (kill with the attacker first, live with the defender).
+   */
+  public List<Found> hunt(List<ShapeMiner.Position> positions, Stats stats) throws IOException {
+    stats.positions += positions.size();
+    // The instinctive move of each side, from the raw network.
+    List<KataGoJudge.Query> raw = new ArrayList<>();
+    for (ShapeMiner.Position m : positions) {
+      TsumegoJudge.Problem p = problem(m.stones, m.attacker);
+      raw.add(TsumegoJudge.query(p, m.attacker, 1));
+      raw.add(TsumegoJudge.query(p, (byte) (3 - m.attacker), 1));
+    }
+    List<KataGoJudge.Answer> rawAnswers = engine.ask(raw);
+    // With a human model the instinct is a 5d player's, which the problems are meant to beat.
+    List<KataGoJudge.Answer> humanAnswers = new ArrayList<>();
+    if (!positions.isEmpty()) {
+      List<KataGoJudge.Query> human = new ArrayList<>();
+      for (ShapeMiner.Position m : positions) {
+        human.add(humanQuery(m.stones, m.attacker, INSTINCT_PROFILE));
+        human.add(humanQuery(m.stones, (byte) (3 - m.attacker), INSTINCT_PROFILE));
+      }
+      humanAnswers = engine.ask(human);
+    }
+    List<KataGoJudge.Query> searched = new ArrayList<>();
+    List<int[]> which = new ArrayList<>();
+    for (int i = 0; i < positions.size(); i++) {
+      ShapeMiner.Position m = positions.get(i);
+      TsumegoJudge.Problem p = problem(m.stones, m.attacker);
+      for (int side = 0; side < 2; side++) {
+        float[] humanPolicy = humanAnswers.get(2 * i + side).humanPolicy;
+        int[] top =
+            topMoves(p, humanPolicy != null ? humanPolicy : rawAnswers.get(2 * i + side).policy, 1);
+        if (top.length == 0) {
+          continue;
+        }
+        byte toPlay = side == 0 ? m.attacker : (byte) (3 - m.attacker);
+        searched.add(TsumegoJudge.query(p, toPlay, settings.visits).onlyFirstMoves(top[0]));
+        which.add(new int[] {i, side, top[0]});
+      }
+    }
+    List<KataGoJudge.Answer> afterInstinct = engine.ask(searched);
+    List<Found> found = new ArrayList<>();
+    for (int k = 0; k < searched.size(); k++) {
+      ShapeMiner.Position m = positions.get(which.get(k)[0]);
+      boolean kill = which.get(k)[1] == 0;
+      int instinct = which.get(k)[2];
+      double life = TsumegoJudge.life(problem(m.stones, m.attacker), afterInstinct.get(k));
+      if (!fails(kill, life)) {
+        continue;
+      }
+      stats.traps++;
+      Found f = finish(m, kill, instinct, stats);
+      if (f != null) {
+        found.add(f);
+      }
+    }
+    return found;
+  }
+
+  private Found finish(ShapeMiner.Position m, boolean kill, int instinct, Stats stats)
+      throws IOException {
+    byte attacker = m.attacker;
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    if (!unsettled(m.stones, attacker, TsumegoJudge.MARGIN)) {
+      return null;
+    }
+    stats.unsettled++;
+    Tried tried = tryMoves(m.stones, attacker, toPlay, -1);
+    int answer = -1;
+    float prior = 2;
+    for (int i = 0; i < tried.moves.length; i++) {
+      if (works(kill, tried.life[i]) && tried.moves[i] != instinct && tried.prior[i] < prior) {
+        prior = tried.prior[i];
+        answer = tried.moves[i];
+      }
+    }
+    if (answer < 0) {
+      return null;
+    }
+    stats.hiddenAnswer++;
+    byte[] stones = m.stones;
+    List<String> edits = new ArrayList<>();
+    List<Integer> others = others(tried, answer, kill);
+    if (others.isEmpty()) {
+      stats.unique++;
+    } else if (others.size() <= settings.maxOtherAnswers) {
+      for (int round = 0; round < settings.editRounds && !others.isEmpty(); round++) {
+        Edit e = removeAlternative(stones, attacker, kill, answer, others);
+        if (e == null) {
+          break;
+        }
+        stones = e.stones;
+        tried = e.tried;
+        edits.add(e.name);
+        others = others(tried, answer, kill);
+      }
+      if (!others.isEmpty()) {
+        return null;
+      }
+      stats.uniqueAfterEdits++;
+    } else {
+      return null;
+    }
+    if (stones[instinct] != TsumegoPosition.EMPTY) {
+      instinct = -1;
+    }
+    stones = trimmed(stones, attacker, kill, answer, edits);
+    int rank = humanRank(stones, attacker, toPlay, answer);
+    if (rank != NOT_RATED && rank < settings.minHumanRank) {
+      stats.humanEasy++;
+      return null;
+    }
+    tried = confirmed(stones, attacker, kill, answer, instinct);
+    if (tried == null) {
+      return null;
+    }
+    stats.confirmed++;
+    for (int i = 0; i < tried.moves.length; i++) {
+      if (tried.moves[i] == answer) {
+        prior = tried.prior[i];
+      }
+    }
+    int[] main = line(stones, attacker, toPlay, answer);
+    List<int[]> wrong = new ArrayList<>();
+    if (instinct >= 0) {
+      wrong.add(line(stones, attacker, toPlay, instinct));
+    }
+    for (int move : tempting(tried, answer, instinct)) {
+      if (wrong.size() >= MAX_WRONG_LINES) {
+        break;
+      }
+      wrong.add(line(stones, attacker, toPlay, move));
+    }
+    boolean shutIn = unsettled(stones, attacker, WIDE_MARGIN);
+    Found f =
+        new Found(stones, attacker, kill, answer, instinct, prior, main, wrong, edits, shutIn);
+    f.humanRank = rank;
+    return f;
+  }
+
+  /**
+   * The weakest rank from which every stronger HumanSL profile's first instinct (one look, no
+   * reading) is the answer, as an index in {@link #RANKS}; {@code RANKS.length} when none is,
+   * {@link #NOT_RATED} when the engine has no human model.
+   */
+  int humanRank(byte[] stones, byte attacker, byte toPlay, int answer) throws IOException {
+    TsumegoJudge.Problem p = problem(stones, attacker);
+    List<KataGoJudge.Query> queries = new ArrayList<>();
+    for (String profile : RANKS) {
+      queries.add(humanQuery(stones, toPlay, profile));
+    }
+    List<KataGoJudge.Answer> answers = engine.ask(queries);
+    int rank = RANKS.length;
+    for (int i = RANKS.length - 1; i >= 0; i--) {
+      float[] human = answers.get(i).humanPolicy;
+      if (human == null) {
+        return NOT_RATED;
+      }
+      int[] top = topMoves(p, human, 1);
+      if (top.length == 0 || top[0] != answer) {
+        break;
+      }
+      rank = i;
+    }
+    return rank;
+  }
+
+  /** The human player whose first instinct a problem must beat (with a human model). */
+  static final String INSTINCT_PROFILE = "rank_5d";
+
+  /**
+   * The human network's view of the problem as a diagram: its stones alone on an empty board with
+   * ordinary komi. On the framed board (stones everywhere) the amateur profiles are nearly flat
+   * (they barely change from 10k to 9d); on the diagram they sharpen with rank as players do.
+   */
+  static KataGoJudge.Query humanQuery(byte[] stones, byte toPlay, String profile) {
+    return new KataGoJudge.Query(stones, SIZE, SIZE, 7.5, toPlay, 1).asHuman(profile);
+  }
+
+  /** Wrong first moves shown with their refutation at most, the instinctive one included. */
+  static final int MAX_WRONG_LINES = 3;
+
+  /** Policy share from which a wrong first move is tempting enough to show its refutation. */
+  static final float TEMPTING = 0.05f;
+
+  /** The tried moves other than the answer and the instinct that tempt, most tempting first. */
+  static List<Integer> tempting(Tried t, int answer, int instinct) {
+    List<Integer> order = new ArrayList<>();
+    for (int i = 0; i < t.moves.length; i++) {
+      if (t.moves[i] != answer && t.moves[i] != instinct && t.prior[i] >= TEMPTING) {
+        order.add(i);
+      }
+    }
+    order.sort((a, b) -> Float.compare(t.prior[b], t.prior[a]));
+    List<Integer> out = new ArrayList<>();
+    for (int i : order) {
+      out.add(t.moves[i]);
+    }
+    return out;
+  }
+
+  /** Stones taken away at most when trimming a problem. */
+  static final int MAX_TRIMS = 10;
+
+  /** Removals searched at most when trimming a problem. */
+  static final int MAX_TRIM_TRIES = 16;
+
+  /**
+   * The problem with the stones it does without taken away, farthest from the answer first: each
+   * removal must leave the defender shut in and the answer the only move that works. Composers draw
+   * no stone that does not matter; mined shapes carry stray stones from the game they came from.
+   */
+  private byte[] trimmed(byte[] stones, byte attacker, boolean kill, int answer, List<String> edits)
+      throws IOException {
+    byte defender = (byte) (3 - attacker);
+    byte toPlay = kill ? attacker : defender;
+    List<Integer> order = new ArrayList<>();
+    for (int q = 0; q < stones.length; q++) {
+      if (stones[q] != TsumegoPosition.EMPTY) {
+        order.add(q);
+      }
+    }
+    order.sort((a, b) -> Integer.compare(distance(b, answer), distance(a, answer)));
+    int tries = 0;
+    int removed = 0;
+    for (int q : order) {
+      if (tries >= MAX_TRIM_TRIES || removed >= MAX_TRIMS) {
+        break;
+      }
+      byte[] e = stones.clone();
+      e[q] = TsumegoPosition.EMPTY;
+      if (ShapeMiner.count(e, defender, null) < 3 || ShapeMiner.shutIn(e, defender) == null) {
+        continue;
+      }
+      tries++;
+      if (!unsettled(e, attacker, TsumegoJudge.MARGIN)) {
+        continue;
+      }
+      Tried t = tryMoves(e, attacker, toPlay, answer);
+      int a = t.indexOf(answer);
+      if (a >= 0 && works(kill, t.life[a]) && others(t, answer, kill).isEmpty()) {
+        stones = e;
+        removed++;
+        edits.add("-@" + q);
+      }
+    }
+    return stones;
+  }
+
+  /**
+   * The candidates searched again with {@link #CONFIRM_FACTOR} times the visits, or null when the
+   * shape is no longer unsettled, the answer stops working, the instinct stops failing or another
+   * move is not clearly refuted.
+   */
+  private Tried confirmed(byte[] stones, byte attacker, boolean kill, int answer, int instinct)
+      throws IOException {
+    int visits = settings.visits * CONFIRM_FACTOR;
+    if (!unsettled(stones, attacker, TsumegoJudge.MARGIN, visits)) {
+      return null;
+    }
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    Tried t = tryMoves(stones, attacker, toPlay, answer, visits, instinct);
+    int a = t.indexOf(answer);
+    if (a < 0 || !works(kill, t.life[a]) || !others(t, answer, kill).isEmpty()) {
+      return null;
+    }
+    return t;
+  }
+
+  private static final class Edit {
+    final byte[] stones;
+    final Tried tried;
+    final String name;
+
+    Edit(byte[] stones, Tried tried, String name) {
+      this.stones = stones;
+      this.tried = tried;
+      this.name = name;
+    }
+  }
+
+  /**
+   * One stone added or removed next to the first other working move so that it fails while the
+   * answer still works and the shape stays shut in and unsettled; null when no tried edit does.
+   */
+  private Edit removeAlternative(
+      byte[] stones, byte attacker, boolean kill, int answer, List<Integer> others)
+      throws IOException {
+    int other = others.get(0);
+    byte defender = (byte) (3 - attacker);
+    // Killing: help the defender near the other move, or take an attacker stone away there.
+    // Living: the reverse.
+    byte adds = kill ? defender : attacker;
+    byte removes = kill ? attacker : defender;
+    List<Integer> points = new ArrayList<>();
+    for (int q = 0; q < stones.length; q++) {
+      // The other move's own point stays open: it must fail, not vanish.
+      int reach = stones[q] == TsumegoPosition.EMPTY ? 1 : 2;
+      if (q != answer && q != other && distance(q, other) <= reach) {
+        points.add(q);
+      }
+    }
+    Collections.shuffle(points, random);
+    int triedEdits = 0;
+    byte toPlay = kill ? attacker : defender;
+    for (int q : points) {
+      if (triedEdits >= settings.editsPerRound) {
+        break;
+      }
+      byte[] e = stones.clone();
+      String name;
+      if (stones[q] == TsumegoPosition.EMPTY) {
+        ShapeMiner.place(e, q, adds);
+        if (e[q] != adds) {
+          continue;
+        }
+        name = "+" + (adds == TsumegoPosition.BLACK ? "B" : "W") + "@" + q;
+      } else if (stones[q] == removes) {
+        e[q] = TsumegoPosition.EMPTY;
+        name = "-@" + q;
+      } else {
+        continue;
+      }
+      if (e[answer] != TsumegoPosition.EMPTY) {
+        continue;
+      }
+      triedEdits++;
+      if (!unsettled(e, attacker, TsumegoJudge.MARGIN)) {
+        continue;
+      }
+      Tried t = tryMoves(e, attacker, toPlay, answer);
+      int a = t.indexOf(answer);
+      if (a < 0 || !works(kill, t.life[a])) {
+        continue;
+      }
+      if (others(t, answer, kill).size() < others.size()) {
+        return new Edit(e, t, name);
+      }
+    }
+    return null;
+  }
+
+  /** Who moves first decides, with the frame {@code margin} empty lines beyond the stones. */
+  boolean unsettled(byte[] stones, byte attacker, int margin) throws IOException {
+    return unsettled(stones, attacker, margin, settings.visits);
+  }
+
+  private boolean unsettled(byte[] stones, byte attacker, int margin, int visits)
+      throws IOException {
+    byte defender = (byte) (3 - attacker);
+    List<TsumegoJudge.Problem> p =
+        List.of(new TsumegoJudge.Problem(stones, SIZE, SIZE, attacker, margin));
+    return judge.status(p, attacker, visits).get(0).life < -CLEAR
+        && judge.status(p, defender, visits).get(0).life > CLEAR;
+  }
+
+  /** Candidate first moves and the defender's life after each, searched. */
+  static final class Tried {
+    int[] moves;
+    double[] life;
+    float[] prior;
+
+    int indexOf(int move) {
+      for (int i = 0; i < moves.length; i++) {
+        if (moves[i] == move) {
+          return i;
+        }
+      }
+      return -1;
+    }
+  }
+
+  /** The network's top candidates, the search's choice and {@code extra}, each searched. */
+  Tried tryMoves(byte[] stones, byte attacker, byte toPlay, int extra) throws IOException {
+    return tryMoves(stones, attacker, toPlay, extra, settings.visits, -1);
+  }
+
+  private Tried tryMoves(
+      byte[] stones, byte attacker, byte toPlay, int extra, int visits, int alsoTry)
+      throws IOException {
+    TsumegoJudge.Problem p = problem(stones, attacker);
+    TsumegoJudge.Status root = judge.status(List.of(p), toPlay, visits).get(0);
+    Set<Integer> set = new LinkedHashSet<>();
+    for (int move : topMoves(p, root.answer.policy, settings.candidates)) {
+      set.add(move);
+    }
+    if (root.bestMove() >= 0) {
+      set.add(root.bestMove());
+    }
+    if (extra >= 0 && stones[extra] == TsumegoPosition.EMPTY) {
+      set.add(extra);
+    }
+    if (alsoTry >= 0 && stones[alsoTry] == TsumegoPosition.EMPTY) {
+      set.add(alsoTry);
+    }
+    int[] moves = set.stream().mapToInt(Integer::intValue).toArray();
+    List<TsumegoJudge.Status> after = judge.statusAfter(p, toPlay, moves, visits);
+    Tried t = new Tried();
+    t.moves = moves;
+    t.life = new double[moves.length];
+    t.prior = new float[moves.length];
+    for (int i = 0; i < moves.length; i++) {
+      t.life[i] = after.get(i).life;
+      t.prior[i] = root.answer.policy == null ? 0 : root.answer.policy[moves[i]];
+    }
+    return t;
+  }
+
+  /** The moves other than the answer that work or are not clearly refuted. */
+  static List<Integer> others(Tried t, int answer, boolean kill) {
+    List<Integer> out = new ArrayList<>();
+    for (int i = 0; i < t.moves.length; i++) {
+      if (t.moves[i] != answer && !fails(kill, t.life[i])) {
+        out.add(t.moves[i]);
+      }
+    }
+    return out;
+  }
+
+  /** The engine's line after {@code first}, kept while it stays near the problem. */
+  int[] line(byte[] stones, byte attacker, byte toPlay, int first) throws IOException {
+    TsumegoJudge.Problem p = problem(stones, attacker);
+    TsumegoJudge.Status s = judge.statusAfter(p, toPlay, new int[] {first}, settings.visits).get(0);
+    int[] pv = s.answer.moves.isEmpty() ? new int[] {first} : s.answer.moves.get(0).pv;
+    int[] box = box(stones);
+    int n = 0;
+    while (n < pv.length && n < 12 && pv[n] >= 0 && near(box, pv[n])) {
+      n++;
+    }
+    int[] out = new int[Math.max(1, n)];
+    out[0] = first;
+    System.arraycopy(pv, 0, out, 0, n);
+    return out;
+  }
+
+  static boolean works(boolean kill, double life) {
+    return kill ? life < -CLEAR : life > CLEAR;
+  }
+
+  static boolean fails(boolean kill, double life) {
+    return kill ? life > FAILS : life < -FAILS;
+  }
+
+  static TsumegoJudge.Problem problem(byte[] stones, byte attacker) {
+    return new TsumegoJudge.Problem(stones, SIZE, SIZE, attacker);
+  }
+
+  /** The {@code n} empty points of the problem's area with the highest policy. */
+  static int[] topMoves(TsumegoJudge.Problem p, float[] policy, int n) {
+    byte[] region = p.region();
+    List<Integer> points = new ArrayList<>();
+    for (int i = 0; i < region.length; i++) {
+      if (region[i] == TsumegoPosition.EMPTY && policy != null && policy[i] > 0) {
+        points.add(i);
+      }
+    }
+    points.sort((a, b) -> Float.compare(policy[b], policy[a]));
+    int[] out = new int[Math.min(n, points.size())];
+    for (int i = 0; i < out.length; i++) {
+      out[i] = points.get(i);
+    }
+    return out;
+  }
+
+  static int distance(int a, int b) {
+    return Math.max(Math.abs(a % SIZE - b % SIZE), Math.abs(a / SIZE - b / SIZE));
+  }
+
+  /** minX, minY, maxX, maxY of the stones. */
+  static int[] box(byte[] stones) {
+    int[] b = {SIZE, SIZE, -1, -1};
+    for (int p = 0; p < stones.length; p++) {
+      if (stones[p] != TsumegoPosition.EMPTY) {
+        b[0] = Math.min(b[0], p % SIZE);
+        b[1] = Math.min(b[1], p / SIZE);
+        b[2] = Math.max(b[2], p % SIZE);
+        b[3] = Math.max(b[3], p / SIZE);
+      }
+    }
+    return b;
+  }
+
+  private static boolean near(int[] box, int p) {
+    int x = p % SIZE;
+    int y = p / SIZE;
+    return x >= box[0] - 1 && x <= box[2] + 1 && y >= box[1] - 1 && y <= box[3] + 1;
+  }
+}

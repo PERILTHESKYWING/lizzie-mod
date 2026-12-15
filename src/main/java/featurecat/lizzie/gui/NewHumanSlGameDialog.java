@@ -1548,8 +1548,7 @@ public final class NewHumanSlGameDialog extends JDialog {
   }
 
   private AnalysisEngineCommandHelper.Result resolveAnalysisCommand() {
-    String command = Lizzie.config == null ? "" : Lizzie.config.analysisEngineCommand;
-    return AnalysisEngineCommandHelper.resolveHumanSlCommand(command);
+    return AnalysisEngineCommandHelper.resolveHumanSlCommand(Lizzie.config);
   }
 
   private void closeDialog() {

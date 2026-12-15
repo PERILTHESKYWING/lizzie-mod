@@ -1,0 +1,342 @@
+package featurecat.lizzie.tsumego;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Random;
+import java.util.function.IntUnaryOperator;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.Test;
+
+class TrapHuntTest {
+  private static final int N = 19;
+  private static final int INSTINCT = 0; // (0, 0)
+  private static final int ANSWER = 2 * N + 2; // (2, 2)
+  private static final int OTHER = N; // (0, 1)
+
+  /**
+   * A scripted engine. Attacker Black, defender White. {@code lifeAfter} gives White's life after a
+   * restricted first move (index of the move); unrestricted searches give dead with Black to play
+   * and alive with White to play.
+   */
+  private static final class Script implements KataGoJudge.Link {
+    final Deque<String> replies = new ArrayDeque<>();
+    IntUnaryOperator lifeAfterPercent;
+
+    /** With this many visits or more, White's life after the answer (a refutation found deeper). */
+    int deepVisits = Integer.MAX_VALUE;
+
+    int deepAnswerPercent;
+
+    /**
+     * Index in TrapHunt.RANKS from which the human network plays the answer; -1: no human model.
+     */
+    int humanFindsFrom = -1;
+
+    int queries;
+
+    @Override
+    public void send(String line) {
+      queries++;
+      JSONObject q = new JSONObject(line);
+      boolean blackToPlay = q.getString("initialPlayer").equals("B");
+      double whiteLife;
+      int first = -1;
+      JSONArray allow = q.optJSONArray("allowMoves");
+      if (allow != null) {
+        first = KataGoJudge.point(allow.getJSONObject(0).getJSONArray("moves").getString(0), N, N);
+        whiteLife = lifeAfterPercent.applyAsInt(first) / 100.0;
+        if (first == ANSWER && q.getInt("maxVisits") >= deepVisits) {
+          whiteLife = deepAnswerPercent / 100.0;
+        }
+      } else {
+        whiteLife = blackToPlay ? -0.9 : 0.9;
+      }
+      JSONArray own = new JSONArray();
+      JSONArray policy = new JSONArray();
+      for (int i = 0; i < N * N; i++) {
+        own.put(-whiteLife);
+        policy.put(i == INSTINCT ? 0.5 : i == OTHER ? 0.2 : i == ANSWER ? 0.05 : 0.001);
+      }
+      policy.put(0.0);
+      JSONArray human = null;
+      JSONObject settings = q.optJSONObject("overrideSettings");
+      if (humanFindsFrom >= 0 && settings != null && settings.has("humanSLProfile")) {
+        int rank = TrapHunt.rankIndex(settings.getString("humanSLProfile"));
+        int top = rank >= humanFindsFrom ? ANSWER : INSTINCT;
+        human = new JSONArray();
+        for (int i = 0; i < N * N; i++) {
+          human.put(i == top ? 0.6 : 0.001);
+        }
+        human.put(0.0);
+      }
+      int best = first >= 0 ? first : ANSWER;
+      String move = KataGoJudge.coordinate(best % N, best / N, N);
+      JSONArray pv = new JSONArray().put(move).put("C17").put("D18");
+      replies.add(
+          new JSONObject()
+              .put("id", q.getString("id"))
+              .put("ownership", own)
+              .put("policy", policy)
+              .putOpt("humanPolicy", human)
+              .put(
+                  "moveInfos",
+                  new JSONArray()
+                      .put(
+                          new JSONObject()
+                              .put("move", move)
+                              .put("visits", 10)
+                              .put("winrate", 0.5)
+                              .put("pv", pv)))
+              .toString());
+    }
+
+    @Override
+    public String receive() {
+      return replies.poll();
+    }
+
+    @Override
+    public void close() {}
+  }
+
+  private static byte[] shape() {
+    byte[] s = new byte[N * N];
+    int[][] white = {{1, 1}, {2, 1}, {1, 2}};
+    int[][] black = {{0, 3}, {1, 3}, {2, 3}, {3, 2}, {3, 1}, {3, 0}};
+    for (int[] p : white) {
+      s[p[1] * N + p[0]] = TsumegoPosition.WHITE;
+    }
+    for (int[] p : black) {
+      s[p[1] * N + p[0]] = TsumegoPosition.BLACK;
+    }
+    return s;
+  }
+
+  private static TrapHunt hunt(Script script) {
+    return new TrapHunt(
+        new KataGoJudge(script), new TrapHunt.Settings(10, 3, 2, 4, 2), new Random(1));
+  }
+
+  @Test
+  void keepsAProblemWhoseInstinctiveMoveFailsAndWhoseHiddenAnswerStandsAlone() throws IOException {
+    Script script = new Script();
+    // After the instinctive move or the other candidate White lives; after the answer it dies.
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    TrapHunt.Found f = found.get(0);
+    assertTrue(f.kill);
+    assertEquals(TsumegoPosition.BLACK, f.toPlay);
+    assertEquals(ANSWER, f.answer);
+    assertEquals(INSTINCT, f.instinct);
+    assertEquals(ANSWER, f.mainLine[0]);
+    assertEquals(3, f.mainLine.length);
+    assertEquals(2, f.wrongLines.size());
+    assertEquals(INSTINCT, f.wrongLines.get(0)[0]);
+    assertEquals(OTHER, f.wrongLines.get(1)[0], "the other tempting move is refuted too");
+    assertEquals(1, stats.traps);
+    assertEquals(1, stats.unsettled);
+    assertEquals(1, stats.unique);
+    assertEquals(1, stats.confirmed);
+    assertEquals(TrapHunt.NOT_RATED, f.humanRank, "the engine has no human model");
+    // The script's verdicts ignore the stones, so the trimmer takes away what it may: only stones
+    // whose removal keeps White shut in, and never below three white stones.
+    assertTrue(f.edits.stream().allMatch(e -> e.startsWith("-@")), f.edits.toString());
+    assertTrue(ShapeMiner.shutIn(f.stones, TsumegoPosition.WHITE) != null);
+    assertEquals(3, ShapeMiner.count(f.stones, TsumegoPosition.WHITE, null));
+  }
+
+  @Test
+  void dropsAProblemWhoseAnswerALongerSearchRefutes() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // The hunt searches 10 visits; the confirmation, 40, finds that White lives after the answer.
+    script.deepVisits = 10 * TrapHunt.CONFIRM_FACTOR;
+    script.deepAnswerPercent = 90;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.unique);
+    assertEquals(0, stats.confirmed);
+  }
+
+  @Test
+  void ratesTheProblemByTheWeakestRankWhoseInstinctFindsTheAnswer() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.humanFindsFrom = TrapHunt.rankIndex("rank_7d");
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        huntFrom5d(script)
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(TrapHunt.rankIndex("rank_7d"), found.get(0).humanRank);
+  }
+
+  @Test
+  void aProblemA5dSolvesByInstinctIsNoTrap() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // KataGo's own network plays INSTINCT, which fails, but a 3d's (and so a 5d's) instinct is the
+    // answer: with a human model the trap is the 5d's move, so there is none.
+    script.humanFindsFrom = TrapHunt.rankIndex("rank_3d");
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        huntFrom5d(script)
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    // Without a human model the same script gives a problem (the first test).
+    assertTrue(found.isEmpty());
+  }
+
+  private static TrapHunt huntFrom5d(Script script) {
+    return new TrapHunt(
+        new KataGoJudge(script),
+        new TrapHunt.Settings(10, 3, 2, 4, 2, TrapHunt.rankIndex("rank_5d")),
+        new Random(1));
+  }
+
+  @Test
+  void trimsStonesTheProblemDoesWithout() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    byte[] shape = shape();
+    // A stray black stone far from the problem: the trimmer takes it away first.
+    shape[8 * N + 8] = TsumegoPosition.BLACK;
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(
+                List.of(new ShapeMiner.Position(shape, TsumegoPosition.BLACK)),
+                new TrapHunt.Stats());
+    assertEquals(1, found.size());
+    assertEquals(TsumegoPosition.EMPTY, found.get(0).stones[8 * N + 8]);
+    assertEquals("-@" + (8 * N + 8), found.get(0).edits.get(0));
+  }
+
+  @Test
+  void dropsAPositionWhereTheInstinctiveMoveWorks() throws IOException {
+    Script script = new Script();
+    // Every first move kills: Black's instinct works, and White has no living move at all.
+    script.lifeAfterPercent = m -> -90;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(0, stats.hiddenAnswer);
+  }
+
+  @Test
+  void dropsAProblemWithASecondAnswerThatNoEditRemoves() throws IOException {
+    Script script = new Script();
+    // The other candidate kills too, whatever the shape around it.
+    script.lifeAfterPercent = m -> m == ANSWER || m == OTHER ? -90 : 90;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.hiddenAnswer);
+    assertEquals(0, stats.unique + stats.uniqueAfterEdits);
+  }
+
+  @Test
+  void anOpenShapeThatLivesWithTheFrameFurtherAwayIsToldApart() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // Unrestricted searches: dead with Black first only while the frame is two lines away.
+    KataGoJudge.Link open =
+        new KataGoJudge.Link() {
+          @Override
+          public void send(String line) {
+            JSONObject q = new JSONObject(line);
+            boolean wide = q.getJSONArray("initialStones").length() < frameStones();
+            script.send(line);
+            if (wide && q.optJSONArray("allowMoves") == null) {
+              String reply = script.replies.pollLast();
+              JSONObject r = new JSONObject(reply);
+              JSONArray own = r.getJSONArray("ownership");
+              for (int i = 0; i < own.length(); i++) {
+                own.put(i, -0.9);
+              }
+              script.replies.add(r.toString());
+            }
+          }
+
+          @Override
+          public String receive() {
+            return script.receive();
+          }
+
+          @Override
+          public void close() {}
+        };
+    TrapHunt hunt =
+        new TrapHunt(new KataGoJudge(open), new TrapHunt.Settings(10, 3, 2, 4, 2), new Random(1));
+    assertTrue(hunt.unsettled(shape(), TsumegoPosition.BLACK, TsumegoJudge.MARGIN));
+    assertFalse(hunt.unsettled(shape(), TsumegoPosition.BLACK, TrapHunt.WIDE_MARGIN));
+  }
+
+  private static int frameStones() {
+    TsumegoJudge.Problem p = new TsumegoJudge.Problem(shape(), N, N, TsumegoPosition.BLACK);
+    int n = 0;
+    for (byte b : p.framed().stones) {
+      if (b != TsumegoPosition.EMPTY) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  @Test
+  void sgfShowsBlackToPlayInTheTopRightCornerWithEveryLine() {
+    TrapHunt.Found f =
+        new TrapHunt.Found(
+            shape(),
+            TsumegoPosition.WHITE,
+            true,
+            ANSWER,
+            INSTINCT,
+            0.05f,
+            new int[] {ANSWER, 1},
+            List.of(new int[] {INSTINCT, 2}, new int[] {OTHER, 3}),
+            List.of(),
+            false);
+    String sgf = HuntedSgf.write(f, "task", "note", "right", "wrong", "app");
+    assertTrue(sgf.contains("C[task\nnote]"), sgf);
+    // White was to play, so the colours are swapped: the white attacker's stones are shown black.
+    assertTrue(sgf.contains("PL[B]"));
+    String black = list(sgf, "AB");
+    String white = list(sgf, "AW");
+    for (String p : new String[] {"rb", "qb", "rc"}) {
+      assertTrue(black.contains("[" + p + "]"), black);
+    }
+    for (String p : new String[] {"pa", "pb", "pc", "sd", "rd", "qd"}) {
+      assertTrue(white.contains("[" + p + "]"), white);
+    }
+    // The frame fills the rest of the board: two empty lines, then stones.
+    assertFalse(black.contains("[nd]") || white.contains("[nd]"), sgf);
+    assertTrue(black.contains("[aa]") || white.contains("[aa]"), sgf);
+    assertTrue(sgf.contains("(;B[qc];W[ra]C[right])"), sgf);
+    assertTrue(sgf.contains("(;B[sa]C[wrong];W[qa])"), sgf);
+    assertTrue(sgf.contains("(;B[sb]C[wrong];W[pa])"), sgf);
+    assertArrayEquals(new int[] {ANSWER, 1}, f.mainLine);
+  }
+
+  private static String list(String sgf, String key) {
+    int start = sgf.indexOf(key + "[") + key.length();
+    int end = start;
+    while (end < sgf.length() && sgf.charAt(end) == '[') {
+      end = sgf.indexOf(']', end) + 1;
+    }
+    return sgf.substring(start, end);
+  }
+}
