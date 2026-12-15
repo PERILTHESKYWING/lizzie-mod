@@ -226,7 +226,12 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   and death: balancing the frame alone left a living defender 50 points behind, every move at 0%), `ShapeMiner` (walls
   of the user's own samples: the defender is the colour that cannot reach row/column 11 past the other's stones and
   closed gaps; its stones against the wall stay as the outline, the inside is played anew by KataGo's policy weighted
-  to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `TrapHunt` (skips
+  to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `ShapeRemix` (the
+  other source, batches taking turns with mining, `HuntLibrary.Source`: a sample as drawn with 1-3 stones added, taken
+  away or moved one point inside the room, kept while the defender stays a shut-in linked group the raw net calls
+  unsettled; GPU run 2's mined shapes were sparse with one-move answers. A find whose answer also solves its sample is
+  the sample's own problem and is dropped, `TrapHunt.solvesOrigin`; saved problems are skipped when found again or
+  mirrored, `HuntLibrary.key`), `TrapHunt` (skips
   positions whose defender is not visibly shut in, `TrapHunt.enclosed`, also after every edit and trim: the file has no
   frame, and the first GPU find was a group that could walk out; keeps positions where a 5d player's instinct, HumanSL `rank_5d` on the bare diagram, fails under search and one other move
   works; edits away second answers, trims stones the problem does without (strays always, others only down to 12 stones, the big samples' 10th percentile), searches again at 4x visits, builds the main line move by move (the defender resisting inside the problem; the line keeps only key moves, each the only one that works, as XIAO asked for every step, and needs 3 of them), drops traps whose refutation KataGo's raw net sees after one reply (the instinct must still look

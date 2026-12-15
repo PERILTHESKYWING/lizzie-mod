@@ -86,6 +86,10 @@ class HuntCliTest {
               "--out", "x", "--loops", "2", "--threads", "4x16", "--", "katago", "-config", "a.cfg"
             });
     assertEquals(2, o.loops);
+    assertEquals(HuntLibrary.Source.BOTH, o.source);
+    assertEquals(
+        HuntLibrary.Source.REMIX,
+        HuntCli.parse(new String[] {"--out", "x", "--source", "remix", "--", "katago"}).source);
     assertEquals(
         List.of(
             "katago",

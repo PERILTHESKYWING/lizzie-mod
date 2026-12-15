@@ -1,0 +1,1 @@
+- Find big problems now also starts from your own sample problems, changing a few stones until a new answer is the only one, and drops results that are just the sample's own problem. A problem it finds twice is saved once.

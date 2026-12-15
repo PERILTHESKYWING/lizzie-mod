@@ -5,8 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -18,10 +21,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Keeps hunting for big problems in the background while the app runs: mines shapes, checks them
- * with KataGo, and saves every problem found as an SGF file in its folder. Low-priority threads
- * share the engine ({@link #LOOPS} loops); {@link #start} and {@link #stop} may be called from any
- * thread.
+ * Keeps hunting for big problems in the background while the app runs: mines shapes or changes the
+ * user's samples a little, checks them with KataGo, and saves every problem found (once) as an SGF
+ * file in its folder. Low-priority threads share the engine ({@link #LOOPS} loops); {@link #start}
+ * and {@link #stop} may be called from any thread.
  *
  * <p>The folder holds {@code new/} (not opened yet), {@code seen/} (handed out), {@code stats.json}
  * (counts so far, for tuning on the user's machine) and {@code running} while the user wants the
@@ -40,8 +43,18 @@ public final class HuntLibrary {
   /** How long the hunt waits for each other loop when stopping, before closing the engine. */
   static final long JOIN_MS = 30_000;
 
-  /** Games played per batch of mining. */
+  /** Games played per batch of mining, and variants made per batch of remixing. */
   static final int GAMES_PER_BATCH = 128;
+
+  /** Where a batch's positions come from. */
+  public enum Source {
+    /** New insides played by KataGo in the samples' walls ({@link ShapeMiner}). */
+    MINE,
+    /** The samples themselves with a few stones changed ({@link ShapeRemix}). */
+    REMIX,
+    /** Each loop takes turns (remixing first); without usable samples only mining. */
+    BOTH
+  }
 
   /**
    * Smallest room (empty points inside the wall) a sample must offer: of XIAO's 627 101weiqi 5d+
@@ -76,6 +89,9 @@ public final class HuntLibrary {
   private volatile boolean keepNearMisses;
   private List<byte[]> wallsFrom;
   private List<ShapeMiner.Start> walls;
+  private List<ShapeRemix.Seed> seeds = List.of();
+  private volatile Source source = Source.BOTH;
+  private final Set<String> saved = new HashSet<>();
   private final TrapHunt.Stats stats = new TrapHunt.Stats();
 
   public HuntLibrary(
@@ -90,8 +106,8 @@ public final class HuntLibrary {
   }
 
   /**
-   * Sample problems whose walls the miner reuses; without any it plays in the creator's own
-   * sketches. A running hunt switches to them at its next batch.
+   * Sample problems whose walls the miner reuses and that remixing starts from; without any it
+   * plays in the creator's own sketches. A running hunt switches to them at its next batch.
    */
   public void setSamples(List<byte[]> samples) {
     this.samples = new ArrayList<>(samples);
@@ -129,15 +145,31 @@ public final class HuntLibrary {
 
   /** The walls of the samples set last. */
   synchronized List<ShapeMiner.Start> currentWalls(Random random) {
+    refresh(random);
+    return walls;
+  }
+
+  /** The samples set last that remixing starts from (none without samples). */
+  synchronized List<ShapeRemix.Seed> currentSeeds(Random random) {
+    refresh(random);
+    return seeds;
+  }
+
+  private void refresh(Random random) {
     List<byte[]> now = samples;
     if (now != wallsFrom) {
       wallsFrom = now;
       walls = ShapeMiner.walls(now, MIN_ROOM);
+      seeds = ShapeRemix.seeds(now, MIN_ROOM);
       if (walls.isEmpty()) {
         walls = sketchedWalls(random);
       }
     }
-    return walls;
+  }
+
+  /** Where batches come from: mining, remixing the samples, or both by turns. */
+  public void setSource(Source source) {
+    this.source = source;
   }
 
   public boolean running() {
@@ -296,8 +328,16 @@ public final class HuntLibrary {
             }
           });
     }
-    while (!stopping && !halted) {
-      List<ShapeMiner.Position> positions = miner.mine(currentWalls(random), GAMES_PER_BATCH);
+    ShapeRemix remix = new ShapeRemix(engine, random);
+    for (int batch = 0; !stopping && !halted; batch++) {
+      List<ShapeRemix.Seed> from = currentSeeds(random);
+      Source s = source;
+      boolean remixing =
+          !from.isEmpty() && (s == Source.REMIX || s == Source.BOTH && batch % 2 == 0);
+      List<ShapeMiner.Position> positions =
+          remixing
+              ? remix.remix(from, GAMES_PER_BATCH)
+              : miner.mine(currentWalls(random), GAMES_PER_BATCH);
       if (stopping || halted) {
         break;
       }
@@ -341,7 +381,12 @@ public final class HuntLibrary {
     }
   }
 
-  private synchronized void save(TrapHunt.Found f, String where) throws IOException {
+  synchronized void save(TrapHunt.Found f, String where) throws IOException {
+    // Different batches can reach the same problem (two near misses of the second GPU run were
+    // one position): keep the first.
+    if (!saved.add(where + key(f))) {
+      return;
+    }
     Path dir = folder.resolve(where);
     Files.createDirectories(dir);
     String name = "hunt-" + System.currentTimeMillis();
@@ -350,6 +395,21 @@ public final class HuntLibrary {
       file = dir.resolve(name + "-" + i + ".sgf");
     }
     Files.write(file, writer.apply(f).getBytes(StandardCharsets.UTF_8));
+  }
+
+  /**
+   * The same for a problem and its mirror image along the corner's diagonal (the board is a corner
+   * at the top left, so that is the only symmetry), with its goal and attacker.
+   */
+  static String key(TrapHunt.Found f) {
+    int size = ShapeMiner.SIZE;
+    byte[] mirror = new byte[f.stones.length];
+    for (int p = 0; p < mirror.length; p++) {
+      mirror[(p % size) * size + p / size] = f.stones[p];
+    }
+    String a = Arrays.toString(f.stones);
+    String b = Arrays.toString(mirror);
+    return (a.compareTo(b) <= 0 ? a : b) + f.attacker + f.kill;
   }
 
   private synchronized void saveStats() {

@@ -168,6 +168,7 @@ public final class TrapHunt {
     public long refutedLater;
     public long shallowTrap;
     public long open;
+    public long copies;
 
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
@@ -191,6 +192,7 @@ public final class TrapHunt {
       c.refutedLater = refutedLater;
       c.shallowTrap = shallowTrap;
       c.open = open;
+      c.copies = copies;
       return c;
     }
   }
@@ -229,6 +231,9 @@ public final class TrapHunt {
      * ({@link #readingDepth}); -1 when not measured.
      */
     public int readingDepth = -1;
+
+    /** Made from one of the user's samples by small changes ({@link ShapeRemix}). */
+    public boolean fromSample;
 
     Found(
         byte[] stones,
@@ -455,6 +460,10 @@ public final class TrapHunt {
       return null;
     }
     stats.add(s -> s.confirmed++);
+    if (m.origin != null && solvesOrigin(m.origin, attacker, kill, answer)) {
+      stats.add(s -> s.copies++);
+      return null;
+    }
     for (int i = 0; i < tried.moves.length; i++) {
       if (tried.moves[i] == answer) {
         prior = tried.prior[i];
@@ -470,6 +479,7 @@ public final class TrapHunt {
       Found near =
           new Found(stones, attacker, kill, answer, instinct, prior, main, List.of(), edits, false);
       near.humanRank = rank;
+      near.fromSample = m.origin != null;
       near.readingDepth =
           readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
       nearMisses.accept(near);
@@ -496,6 +506,7 @@ public final class TrapHunt {
     f.humanRank =
         rank == NOT_RATED ? rank : Math.max(rank, laterRank(stones, attacker, toPlay, main));
     f.readingDepth = readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
+    f.fromSample = m.origin != null;
     return f;
   }
 
@@ -838,6 +849,22 @@ public final class TrapHunt {
         List.of(new TsumegoJudge.Problem(stones, SIZE, SIZE, attacker, margin));
     return judge.status(p, attacker, visits).get(0).life < -CLEAR
         && judge.status(p, defender, visits).get(0).life > CLEAR;
+  }
+
+  /**
+   * Whether {@code answer} is the answer of the sample a position was made from too: the sample
+   * needs a move for the goal (unsettled) and this one achieves it. Such a find is the sample's own
+   * problem with a few stones changed, not a new one.
+   */
+  boolean solvesOrigin(byte[] origin, byte attacker, boolean kill, int answer) throws IOException {
+    if (origin[answer] != TsumegoPosition.EMPTY
+        || !unsettled(origin, attacker, TsumegoJudge.MARGIN)) {
+      return false;
+    }
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    TsumegoJudge.Problem p = problem(origin, attacker);
+    return works(
+        kill, judge.statusAfter(p, toPlay, new int[] {answer}, settings.visits).get(0).life);
   }
 
   /** Candidate first moves and the defender's life after each, searched. */

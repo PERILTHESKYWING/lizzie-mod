@@ -89,9 +89,20 @@ public final class ShapeMiner {
     public final byte[] stones;
     public final byte attacker;
 
+    /**
+     * The sample problem this position was made from by small changes ({@link ShapeRemix}), null
+     * when it was played anew: a find whose answer also solves the origin is the sample's own.
+     */
+    final byte[] origin;
+
     Position(byte[] stones, byte attacker) {
+      this(stones, attacker, null);
+    }
+
+    Position(byte[] stones, byte attacker, byte[] origin) {
       this.stones = stones;
       this.attacker = attacker;
+      this.origin = origin;
     }
   }
 

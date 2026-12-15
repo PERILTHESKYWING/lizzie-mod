@@ -76,6 +76,9 @@ class TrapHuntTest {
     /** A point where a white stone makes OTHER fail. */
     int otherFailsWithWhiteAt = -1;
 
+    /** A point where a white stone makes the answer fail. */
+    int answerFailsWithWhiteAt = -1;
+
     /** Moves of the instinct's line after which the raw network (1 visit) sees that it fails. */
     int rawSeesRefutationAfter = 3;
 
@@ -131,9 +134,10 @@ class TrapHuntTest {
       } else if (allow != null) {
         first = KataGoJudge.point(allow.getJSONObject(0).getJSONArray("moves").getString(0), N, N);
         whiteLife = lifeAfterPercent.applyAsInt(first) / 100.0;
-        if (first == OTHER && otherFailsWithWhiteAt >= 0) {
-          String at =
-              KataGoJudge.coordinate(otherFailsWithWhiteAt % N, otherFailsWithWhiteAt / N, N);
+        int failsAt =
+            first == OTHER ? otherFailsWithWhiteAt : first == ANSWER ? answerFailsWithWhiteAt : -1;
+        if (failsAt >= 0) {
+          String at = KataGoJudge.coordinate(failsAt % N, failsAt / N, N);
           JSONArray stones = q.getJSONArray("initialStones");
           for (int i = 0; i < stones.length(); i++) {
             JSONArray stone = stones.getJSONArray(i);
@@ -254,6 +258,43 @@ class TrapHuntTest {
     // Nine linked stones are already fewer than a trimmed problem keeps: nothing is taken away.
     assertTrue(f.edits.isEmpty(), f.edits.toString());
     assertEquals(3, ShapeMiner.count(f.stones, TsumegoPosition.WHITE, null));
+  }
+
+  @Test
+  void aChangedSampleWhoseAnswerAlsoSolvesTheSampleIsTheSamplesOwnProblem() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    byte[] sample = shape();
+    sample[3 * N + 3] = TsumegoPosition.BLACK;
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK, sample)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.confirmed);
+    assertEquals(1, stats.copies);
+  }
+
+  @Test
+  void aChangedSampleWithANewAnswerIsAProblemOfItsOwn() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // In the sample a white stone far away saves White after the answer: the change made it work.
+    script.answerFailsWithWhiteAt = 8 * N + 8;
+    byte[] sample = shape();
+    sample[8 * N + 8] = TsumegoPosition.WHITE;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK, sample)), stats);
+    assertEquals(1, found.size());
+    assertEquals(0, stats.copies);
+    assertTrue(found.get(0).fromSample);
+    TrapHunt.Found mined =
+        hunt(script)
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats)
+            .get(0);
+    assertFalse(mined.fromSample);
   }
 
   @Test

@@ -35,6 +35,7 @@ public final class HuntCli {
     int parallel = TrapHunt.Settings.standard().parallel;
     double minutes = 60;
     int loops = HuntLibrary.LOOPS;
+    HuntLibrary.Source source = HuntLibrary.Source.BOTH;
 
     /** KataGo's searches x threads per search; null: {@link HuntEngineCommand#tuned}. */
     int[] threads;
@@ -82,6 +83,9 @@ public final class HuntCli {
         case "--loops":
           o.loops = Integer.parseInt(value);
           break;
+        case "--source":
+          o.source = HuntLibrary.Source.valueOf(value.toUpperCase(java.util.Locale.ROOT));
+          break;
         case "--threads":
           if (value.equals("keep")) {
             o.keepThreads = true;
@@ -103,7 +107,8 @@ public final class HuntCli {
     if (o.out == null || o.engine.isEmpty()) {
       throw new IllegalArgumentException(
           "Usage: HuntCli --out DIR [--samples FILE] [--visits N] [--parallel N] [--minutes M]"
-              + " [--loops N] [--threads SEARCHESxTHREADS|keep] -- katago"
+              + " [--loops N] [--threads SEARCHESxTHREADS|keep] [--source mine|remix|both]"
+              + " -- katago"
               + " analysis ...");
     }
     return o;
@@ -149,13 +154,15 @@ public final class HuntCli {
                         + rankName(f.humanRank)
                         + "; KataGo's raw net sees the answer work after "
                         + f.readingDepth
-                        + " moves",
+                        + " moves"
+                        + (f.fromSample ? "; made from a sample" : ""),
                     "Correct",
                     "Wrong",
                     "LizzieYzy Next"),
             settings);
     library.keepNearMisses(true);
     library.setLoops(o.loops);
+    library.setSource(o.source);
     if (o.samples != null) {
       library.setSamples(
           ShapeMiner.parseSamples(Files.readAllLines(o.samples, StandardCharsets.UTF_8)));
@@ -183,7 +190,8 @@ public final class HuntCli {
         String.format(
             "%.1f min: positions %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
                 + " (+%d by edits), too easy for humans %d, loose %d, unnatural %d,"
-                + " confirmed %d, one-look trap %d, refuted later %d, short line %d, open %d, found %d",
+                + " confirmed %d, sample's own %d, one-look trap %d, refuted later %d, short line %d,"
+                + " open %d, found %d",
             minutes,
             s.positions,
             s.traps,
@@ -195,6 +203,7 @@ public final class HuntCli {
             s.loose,
             s.unnatural,
             s.confirmed,
+            s.copies,
             s.shallowTrap,
             s.refutedLater,
             s.shortLine,

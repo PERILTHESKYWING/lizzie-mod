@@ -44,6 +44,51 @@ class HuntLibraryTest {
   }
 
   @Test
+  void aProblemFoundAgainOrMirroredIsSavedOnce(@TempDir Path dir) throws IOException {
+    HuntLibrary library = library(dir);
+    int n = ShapeMiner.SIZE;
+    byte[] stones = new byte[n * n];
+    stones[1] = TsumegoPosition.WHITE;
+    stones[2] = TsumegoPosition.BLACK;
+    stones[n] = TsumegoPosition.BLACK;
+    stones[n + 1] = TsumegoPosition.BLACK;
+    byte[] mirror = new byte[n * n];
+    for (int p = 0; p < mirror.length; p++) {
+      mirror[(p % n) * n + p / n] = stones[p];
+    }
+    library.save(found(stones, true), "near");
+    library.save(found(mirror, true), "near");
+    library.save(found(stones, true), "near");
+    assertEquals(1, count(dir.resolve("near")));
+    // To live instead of to kill is another problem.
+    library.save(found(stones, false), "near");
+    assertEquals(2, count(dir.resolve("near")));
+    // A near miss found again as a problem goes to new/ all the same.
+    library.save(found(stones, true), "new");
+    assertEquals(1, count(dir.resolve("new")));
+  }
+
+  private static TrapHunt.Found found(byte[] stones, boolean kill) {
+    return new TrapHunt.Found(
+        stones,
+        TsumegoPosition.BLACK,
+        kill,
+        0,
+        -1,
+        0.1f,
+        new int[] {0},
+        List.of(),
+        List.of(),
+        false);
+  }
+
+  private static long count(Path dir) throws IOException {
+    try (java.util.stream.Stream<Path> files = Files.list(dir)) {
+      return files.count();
+    }
+  }
+
+  @Test
   @Timeout(60)
   void anEngineThatStopsEndsEveryLoopWithItsReason(@TempDir Path dir) throws Exception {
     // KataGo that takes every query and never answers: each loop's first question fails.
