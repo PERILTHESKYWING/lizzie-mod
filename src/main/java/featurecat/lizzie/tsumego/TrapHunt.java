@@ -711,7 +711,34 @@ public final class TrapHunt {
       t.life[i] = after.get(i).life;
       t.prior[i] = root.answer.policy == null ? 0 : root.answer.policy[moves[i]];
     }
+    settle(t, p, toPlay == p.attacker, toPlay, visits * CONFIRM_FACTOR);
     return t;
+  }
+
+  /**
+   * Searches the moves a search left unclear (neither working nor clearly failing) again with
+   * {@code visits}: at 100 visits a third of the traps with one working move also had candidates
+   * between dead and alive, which counted as second answers.
+   */
+  private void settle(Tried t, TsumegoJudge.Problem p, boolean kill, byte toPlay, int visits)
+      throws IOException {
+    List<Integer> unclear = new ArrayList<>();
+    for (int i = 0; i < t.moves.length; i++) {
+      if (!works(kill, t.life[i]) && !fails(kill, t.life[i])) {
+        unclear.add(i);
+      }
+    }
+    if (unclear.isEmpty()) {
+      return;
+    }
+    int[] moves = new int[unclear.size()];
+    for (int i = 0; i < moves.length; i++) {
+      moves[i] = t.moves[unclear.get(i)];
+    }
+    List<TsumegoJudge.Status> deeper = judge.statusAfter(p, toPlay, moves, visits);
+    for (int i = 0; i < moves.length; i++) {
+      t.life[unclear.get(i)] = deeper.get(i).life;
+    }
   }
 
   /** The moves other than the answer that work or are not clearly refuted. */

@@ -35,6 +35,9 @@ class TrapHuntTest {
 
     int deepAnswerPercent;
 
+    /** With deepVisits or more, White's life after a first move other than the answer. */
+    IntUnaryOperator deepLifeAfterPercent;
+
     /**
      * Index in TrapHunt.RANKS from which the human network plays the answer; -1: no human model.
      */
@@ -104,6 +107,8 @@ class TrapHuntTest {
         whiteLife = lifeAfterPercent.applyAsInt(first) / 100.0;
         if (first == ANSWER && q.getInt("maxVisits") >= deepVisits) {
           whiteLife = deepAnswerPercent / 100.0;
+        } else if (deepLifeAfterPercent != null && q.getInt("maxVisits") >= deepVisits) {
+          whiteLife = deepLifeAfterPercent.applyAsInt(first) / 100.0;
         }
       } else {
         whiteLife = blackToPlay ? -0.9 : 0.9;
@@ -238,6 +243,22 @@ class TrapHuntTest {
         f.stones.length - ShapeMiner.count(f.stones, TsumegoPosition.EMPTY, null));
     assertTrue(ShapeMiner.shutIn(f.stones, TsumegoPosition.WHITE) != null);
     assertEquals(3, ShapeMiner.count(f.stones, TsumegoPosition.WHITE, null));
+  }
+
+  @Test
+  void aMoveTheShortSearchCannotSettleIsSearchedDeeperBeforeItCountsAsASecondAnswer()
+      throws IOException {
+    Script script = new Script();
+    // At 10 visits OTHER leaves White between dead and alive; at 40 White clearly lives.
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : m == OTHER ? 0 : 90;
+    script.deepVisits = 10 * TrapHunt.CONFIRM_FACTOR;
+    script.deepAnswerPercent = -90;
+    script.deepLifeAfterPercent = m -> 90;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(1, stats.unique);
   }
 
   @Test
