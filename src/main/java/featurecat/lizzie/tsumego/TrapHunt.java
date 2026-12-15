@@ -2,6 +2,7 @@ package featurecat.lizzie.tsumego;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -373,8 +374,47 @@ public final class TrapHunt {
     boolean shutIn = unsettled(stones, attacker, WIDE_MARGIN);
     Found f =
         new Found(stones, attacker, kill, answer, instinct, prior, main, wrong, edits, shutIn);
-    f.humanRank = rank;
+    f.humanRank =
+        rank == NOT_RATED ? rank : Math.max(rank, laterRank(stones, attacker, toPlay, main));
     return f;
+  }
+
+  /**
+   * As {@link #humanRank} for the solver's key moves after the first, the hardest of them: a
+   * problem is as hard as its hardest step, and a hidden second move makes a deeper problem. Each
+   * step is shown to the human network as the diagram with the line so far played.
+   */
+  int laterRank(byte[] stones, byte attacker, byte toPlay, int[] main) throws IOException {
+    byte[] region = problem(stones, attacker).region();
+    byte[] board = stones.clone();
+    List<KataGoJudge.Query> queries = new ArrayList<>();
+    List<byte[]> areas = new ArrayList<>();
+    for (int k = 0; k < main.length; k++) {
+      if (k % 2 == 0 && k > 0) {
+        int[] before = Arrays.copyOf(main, k);
+        for (String profile : RANKS) {
+          queries.add(humanQuery(stones, toPlay, profile).after(before));
+        }
+        areas.add(current(region, board));
+      }
+      ShapeMiner.place(board, main[k], k % 2 == 0 ? toPlay : (byte) (3 - toPlay));
+    }
+    List<KataGoJudge.Answer> answers = engine.ask(queries);
+    int hardest = 0;
+    for (int step = 0; step < areas.size(); step++) {
+      int key = main[2 * step + 2];
+      int rank = RANKS.length;
+      for (int i = RANKS.length - 1; i >= 0; i--) {
+        float[] human = answers.get(step * RANKS.length + i).humanPolicy;
+        int[] top = human == null ? new int[0] : topMoves(areas.get(step), human, 1);
+        if (top.length == 0 || top[0] != key) {
+          break;
+        }
+        rank = i;
+      }
+      hardest = Math.max(hardest, rank);
+    }
+    return hardest;
   }
 
   /**

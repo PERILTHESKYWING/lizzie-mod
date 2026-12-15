@@ -43,6 +43,9 @@ class TrapHuntTest {
     /** The engine's line after its first move: four more moves near the shape by default. */
     String[] pvTail = {"C17", "D18", "A17", "D17"};
 
+    /** As humanFindsFrom, for the key moves after the first (with the line so far played). */
+    int humanFindsLaterFrom = 0;
+
     /** The 9d's share of the answer when humanFindsFrom is set (the top move gets 0.6). */
     double answerShare9d = 0.6;
 
@@ -117,6 +120,9 @@ class TrapHuntTest {
       if (humanFindsFrom >= 0 && settings != null && settings.has("humanSLProfile")) {
         int rank = TrapHunt.rankIndex(settings.getString("humanSLProfile"));
         int top = rank >= humanFindsFrom ? ANSWER : INSTINCT;
+        if (k > 0) {
+          top = rank >= humanFindsLaterFrom ? KataGoJudge.point(mainLine[k], N, N) : INSTINCT;
+        }
         human = new JSONArray();
         for (int i = 0; i < N * N; i++) {
           double share = i == top ? 0.6 : 0.001;
@@ -260,6 +266,22 @@ class TrapHuntTest {
             .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     assertEquals(1, found.size());
     assertEquals(TrapHunt.rankIndex("rank_7d"), found.get(0).humanRank);
+  }
+
+  @Test
+  void aHiddenLaterKeyMoveMakesTheProblemHarder() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.humanFindsFrom = TrapHunt.rankIndex("rank_7d");
+    // Black's second key move (A18, after White's B19) only a 9d plays by instinct.
+    script.humanFindsLaterFrom = TrapHunt.rankIndex("rank_9d");
+    List<TrapHunt.Found> found =
+        huntFrom5d(script)
+            .hunt(
+                List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)),
+                new TrapHunt.Stats());
+    assertEquals(1, found.size());
+    assertEquals(TrapHunt.rankIndex("rank_9d"), found.get(0).humanRank);
   }
 
   @Test
