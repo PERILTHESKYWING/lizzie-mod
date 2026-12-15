@@ -420,6 +420,24 @@ class TrapHuntTest {
   }
 
   @Test
+  void aDefenderThatCouldWalkOutIsSkippedBeforeAnySearch() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    byte[] shape = shape();
+    // Without the wall's corner stone White walks out between (2, 3) and (3, 1).
+    shape[2 * N + 3] = TsumegoPosition.EMPTY;
+    assertFalse(TrapHunt.enclosed(shape, TsumegoPosition.WHITE));
+    assertTrue(TrapHunt.enclosed(shape(), TsumegoPosition.WHITE));
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape, TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.open);
+    assertEquals(1, stats.positions);
+    assertEquals(0, stats.traps);
+  }
+
+  @Test
   void trimsStonesTheProblemDoesWithout() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;

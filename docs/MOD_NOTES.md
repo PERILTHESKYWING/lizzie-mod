@@ -226,8 +226,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   and death: balancing the frame alone left a living defender 50 points behind, every move at 0%), `ShapeMiner` (walls
   of the user's own samples: the defender is the colour that cannot reach row/column 11 past the other's stones and
   closed gaps; its stones against the wall stay as the outline, the inside is played anew by KataGo's policy weighted
-  to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `TrapHunt` (keeps
-  positions where a 5d player's instinct, HumanSL `rank_5d` on the bare diagram, fails under search and one other move
+  to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `TrapHunt` (skips
+  positions whose defender is not visibly shut in, `TrapHunt.enclosed`, also after every edit and trim: the file has no
+  frame, and the first GPU find was a group that could walk out; keeps positions where a 5d player's instinct, HumanSL `rank_5d` on the bare diagram, fails under search and one other move
   works; edits away second answers, trims stones the problem does without (strays always, others only down to 12 stones, the big samples' 10th percentile), searches again at 4x visits, builds the main line move by move (the defender resisting inside the problem; the line keeps only key moves, each the only one that works, as XIAO asked for every step, and needs 3 of them), drops traps whose refutation KataGo's raw net sees after one reply (the instinct must still look
   right 2 plies into its refuting line; 3 of 10 earlier CPU finds were such one-look traps), refutes up to
   3 tempting moves), `HuntedSgf` (only the problem's own stones: XIAO found the whole-board frame in the files a pointless outside wall, so it stays a tool of the check; rank note), `HuntCli` (the hunt without the window, for runs on a GPU machine), `HuntLibrary` (low-priority background loop,

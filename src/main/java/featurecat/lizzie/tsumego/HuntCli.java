@@ -143,7 +143,7 @@ public final class HuntCli {
         String.format(
             "%.1f min: positions %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
                 + " (+%d by edits), too easy for humans %d, loose %d, unnatural %d,"
-                + " confirmed %d, one-look trap %d, refuted later %d, short line %d, found %d",
+                + " confirmed %d, one-look trap %d, refuted later %d, short line %d, open %d, found %d",
             minutes,
             s.positions,
             s.traps,
@@ -158,6 +158,7 @@ public final class HuntCli {
             s.shallowTrap,
             s.refutedLater,
             s.shortLine,
+            s.open,
             found);
     return error == null || error.isEmpty() ? counts : counts + " | stopped: " + error;
   }

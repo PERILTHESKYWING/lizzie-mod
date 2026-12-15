@@ -20,6 +20,7 @@ import java.util.function.Consumer;
  * when:
  *
  * <ol>
+ *   <li>the defender is visibly shut in ({@link #enclosed}), before and after every edit;
  *   <li>the move a 5d player plays on instinct (HumanSL's 5d profile on the bare diagram, when the
  *       engine has the human model; KataGo's own network otherwise) fails once searched (the trap a
  *       solver falls into);
@@ -166,6 +167,7 @@ public final class TrapHunt {
     public long shortLine;
     public long refutedLater;
     public long shallowTrap;
+    public long open;
 
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
@@ -188,6 +190,7 @@ public final class TrapHunt {
       c.shortLine = shortLine;
       c.refutedLater = refutedLater;
       c.shallowTrap = shallowTrap;
+      c.open = open;
       return c;
     }
   }
@@ -261,8 +264,18 @@ public final class TrapHunt {
   /**
    * Checks every position for both goals (kill with the attacker first, live with the defender).
    */
-  public List<Found> hunt(List<ShapeMiner.Position> positions, Stats stats) throws IOException {
-    stats.add(s -> s.positions += positions.size());
+  public List<Found> hunt(List<ShapeMiner.Position> mined, Stats stats) throws IOException {
+    stats.add(s -> s.positions += mined.size());
+    // The problem file shows no frame, so a defender that could walk out is no problem: skip it
+    // before any search.
+    List<ShapeMiner.Position> positions = new ArrayList<>();
+    for (ShapeMiner.Position m : mined) {
+      if (enclosed(m.stones, (byte) (3 - m.attacker))) {
+        positions.add(m);
+      }
+    }
+    int open = mined.size() - positions.size();
+    stats.add(s -> s.open += open);
     // The instinctive move of each side, from the raw network.
     List<KataGoJudge.Query> raw = new ArrayList<>();
     for (ShapeMiner.Position m : positions) {
@@ -415,6 +428,10 @@ public final class TrapHunt {
     stones = trimmed(stones, attacker, kill, answer, edits);
     if (!ShapeMiner.compact(stones, (byte) (3 - attacker))) {
       stats.add(s -> s.loose++);
+      return null;
+    }
+    if (!enclosed(stones, (byte) (3 - attacker))) {
+      stats.add(s -> s.open++);
       return null;
     }
     int rank = humanRank(stones, attacker, toPlay, answer);
@@ -625,7 +642,7 @@ public final class TrapHunt {
       byte[] e = stones.clone();
       e[q] = TsumegoPosition.EMPTY;
       if (ShapeMiner.count(e, defender, null) < 3
-          || ShapeMiner.shutIn(e, defender) == null
+          || !enclosed(e, defender)
           || !ShapeMiner.compact(e, defender)) {
         continue;
       }
@@ -742,7 +759,7 @@ public final class TrapHunt {
       } else {
         continue;
       }
-      if (e[answer] != TsumegoPosition.EMPTY) {
+      if (e[answer] != TsumegoPosition.EMPTY || !enclosed(e, defender)) {
         continue;
       }
       triedEdits++;
@@ -773,6 +790,17 @@ public final class TrapHunt {
       }
     }
     return out;
+  }
+
+  /**
+   * Whether the defender is visibly shut in, as a problem book draws it: it cannot reach the
+   * attacker's outermost line or the far side of the quarter board without crossing an attacker
+   * stone or a closed gap (an empty point next to two attacker stones, or next to one on the first
+   * line). The problem file carries no frame, so a defender that could walk out is no problem.
+   */
+  static boolean enclosed(byte[] stones, byte defender) {
+    return ShapeMiner.shutIn(stones, defender) != null
+        && TsumegoCreator.contained(stones, defender);
   }
 
   /** Who moves first decides, with the frame {@code margin} empty lines beyond the stones. */
