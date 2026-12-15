@@ -34,7 +34,25 @@ public final class HuntCli {
     int visits = TrapHunt.Settings.standard().visits;
     int parallel = TrapHunt.Settings.standard().parallel;
     double minutes = 60;
+    int loops = HuntLibrary.LOOPS;
+
+    /** KataGo's searches x threads per search; null: {@link HuntEngineCommand#tuned}. */
+    int[] threads;
+
+    /** Leave the engine's threads as its config sets them. */
+    boolean keepThreads;
+
     List<String> engine = new ArrayList<>();
+
+    /** The engine command to start. */
+    List<String> command(HuntEngineCommand.Reader reader) {
+      if (keepThreads) {
+        return engine;
+      }
+      return threads == null
+          ? HuntEngineCommand.tuned(engine, reader)
+          : HuntEngineCommand.withThreads(engine, threads[0], threads[1], reader);
+    }
   }
 
   static Options parse(String[] args) {
@@ -61,6 +79,20 @@ public final class HuntCli {
         case "--minutes":
           o.minutes = Double.parseDouble(value);
           break;
+        case "--loops":
+          o.loops = Integer.parseInt(value);
+          break;
+        case "--threads":
+          if (value.equals("keep")) {
+            o.keepThreads = true;
+          } else {
+            String[] ab = value.toLowerCase(java.util.Locale.ROOT).split("x");
+            if (ab.length != 2) {
+              throw new IllegalArgumentException("--threads takes SEARCHESxTHREADS or keep");
+            }
+            o.threads = new int[] {Integer.parseInt(ab[0]), Integer.parseInt(ab[1])};
+          }
+          break;
         default:
           throw new IllegalArgumentException("Unknown option " + args[i - 1]);
       }
@@ -71,7 +103,7 @@ public final class HuntCli {
     if (o.out == null || o.engine.isEmpty()) {
       throw new IllegalArgumentException(
           "Usage: HuntCli --out DIR [--samples FILE] [--visits N] [--parallel N] [--minutes M]"
-              + " -- katago"
+              + " [--loops N] [--threads SEARCHESxTHREADS|keep] -- katago"
               + " analysis ...");
     }
     return o;
@@ -86,7 +118,7 @@ public final class HuntCli {
       System.exit(2);
       return;
     }
-    List<String> engine = HuntEngineCommand.tuned(o.engine, Files::readAllLines);
+    List<String> engine = o.command(HuntEngineCommand.FILES);
     System.out.println("engine: " + String.join(" ", engine));
     run(o, () -> KataGoJudge.start(engine), System.out);
     System.exit(0);
@@ -123,6 +155,7 @@ public final class HuntCli {
                     "LizzieYzy Next"),
             settings);
     library.keepNearMisses(true);
+    library.setLoops(o.loops);
     if (o.samples != null) {
       library.setSamples(
           ShapeMiner.parseSamples(Files.readAllLines(o.samples, StandardCharsets.UTF_8)));

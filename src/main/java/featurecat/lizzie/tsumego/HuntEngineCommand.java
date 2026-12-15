@@ -1,6 +1,8 @@
 package featurecat.lizzie.tsumego;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -9,16 +11,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tunes a KataGo analysis command for the hunt. The hunt checks several traps side by side, and
- * each asks short searches of a few hundred visits, so it wants many searches at once with few
- * threads each. Analysis configs usually run 2 searches of 16 threads (KataGo's example config):
- * the same threads as 8 searches of 4 keep the GPU's batches as big, no hunt query waits behind two
- * others, and a short search wastes fewer visits on threads that explore the same lines. The
+ * Tunes a KataGo analysis command for the hunt. The hunt runs several loops, each with several trap
+ * checks, and screens whole batches with one-visit queries, so it wants many searches at once:
+ * KataGo evaluates only {@code numAnalysisThreads} queries side by side, and a one-visit query is a
+ * single network evaluation, so the usual 2 (KataGo's example config) fed the GPU batches of 2.
+ * Each search keeps most of its threads, since a trap check asks one search after another and waits
+ * for each (8 searches of 4 threads left XIAO's GPU 44% busy). Total threads grow at most {@link
+ * #MAX_GROWTH} times the config's and stay at most {@link #MAX_THREADS}: 2x16 becomes 16x8. The
  * command is left as it is when it already sets the threads itself or its config cannot be read.
  */
 public final class HuntEngineCommand {
-  /** Searches the hunt wants at once: a little more than {@code Settings.standard().parallel}. */
-  static final int MAX_SEARCHES = 8;
+  /** Searches the hunt wants at once. */
+  static final int SEARCHES = 16;
+
+  static final int MAX_THREADS = 128;
+  static final int MAX_GROWTH = 4;
 
   static final String ANALYSIS_THREADS = "numAnalysisThreads";
   static final String SEARCH_THREADS = "numSearchThreads";
@@ -29,50 +36,74 @@ public final class HuntEngineCommand {
     List<String> lines(Path file) throws IOException;
   }
 
+  /** Reads a config's lines whatever its encoding: only the ASCII keys matter. */
+  public static final Reader FILES = file -> Files.readAllLines(file, StandardCharsets.ISO_8859_1);
+
   private HuntEngineCommand() {}
 
-  /** The command with more, thinner searches; the same list when it cannot tell or need not. */
+  /** The command with more searches at once; the same list when it cannot tell or need not. */
   public static List<String> tuned(List<String> command, Reader reader) {
-    if (command.contains("-analysis-threads") || command.contains("--analysis-threads")) {
+    Map<String, String> config = config(command, reader);
+    if (config == null) {
       return command;
+    }
+    String searchKey = searchKey(config);
+    int searches = number(config.get(ANALYSIS_THREADS));
+    int threads = number(config.get(searchKey));
+    if (searches <= 0 || threads <= 0 || searches >= SEARCHES) {
+      return command;
+    }
+    int cap = Math.min(MAX_THREADS, MAX_GROWTH * searches * threads);
+    return override(command, SEARCHES, Math.max(1, Math.min(threads, cap / SEARCHES)), searchKey);
+  }
+
+  /** The command with exactly these threads (for measuring); the same list when it cannot. */
+  public static List<String> withThreads(
+      List<String> command, int searches, int threads, Reader reader) {
+    Map<String, String> config = config(command, reader);
+    return config == null ? command : override(command, searches, threads, searchKey(config));
+  }
+
+  /** The config's keys, or null when the command sets the threads itself or has no config. */
+  private static Map<String, String> config(List<String> command, Reader reader) {
+    if (command.contains("-analysis-threads") || command.contains("--analysis-threads")) {
+      return null;
     }
     int configAt = indexOf(command, "-config");
     if (configAt < 0 || configAt + 1 >= command.size()) {
-      return command;
+      return null;
     }
-    int overrideAt = indexOf(command, "-override-config");
-    String override =
-        overrideAt >= 0 && overrideAt + 1 < command.size() ? command.get(overrideAt + 1) : "";
-    Map<String, String> overrides = keys(List.of(override.split(",")));
+    Map<String, String> overrides = keys(List.of(override(command).split(",")));
     if (overrides.containsKey(ANALYSIS_THREADS)
         || overrides.containsKey(SEARCH_THREADS)
         || overrides.containsKey(SEARCH_THREADS_ALIAS)) {
-      return command;
+      return null;
     }
-    Map<String, String> config;
     try {
-      config = keys(reader.lines(Paths.get(command.get(configAt + 1))));
+      return keys(reader.lines(Paths.get(command.get(configAt + 1))));
     } catch (IOException | RuntimeException e) {
-      return command;
+      return null;
     }
-    int searches = number(config.get(ANALYSIS_THREADS));
-    // Override the key the config uses: KataGo refuses both spellings at once.
-    String searchKey =
-        config.containsKey(SEARCH_THREADS_ALIAS) ? SEARCH_THREADS_ALIAS : SEARCH_THREADS;
-    int threads = number(config.get(searchKey));
-    if (searches <= 0 || threads <= 0) {
-      return command;
-    }
-    int total = searches * threads;
-    int wanted = Math.min(MAX_SEARCHES, total);
-    if (wanted <= searches) {
-      return command;
-    }
-    String ours =
-        ANALYSIS_THREADS + "=" + wanted + "," + searchKey + "=" + Math.max(1, total / wanted);
+  }
+
+  /** The key the config uses for threads per search: KataGo refuses both spellings at once. */
+  private static String searchKey(Map<String, String> config) {
+    return config.containsKey(SEARCH_THREADS_ALIAS) ? SEARCH_THREADS_ALIAS : SEARCH_THREADS;
+  }
+
+  private static String override(List<String> command) {
+    int at = indexOf(command, "-override-config");
+    return at >= 0 && at + 1 < command.size() ? command.get(at + 1) : "";
+  }
+
+  private static List<String> override(
+      List<String> command, int searches, int threads, String searchKey) {
+    String ours = ANALYSIS_THREADS + "=" + searches + "," + searchKey + "=" + threads;
     List<String> out = new ArrayList<>(command);
-    if (overrideAt >= 0 && overrideAt + 1 < command.size()) {
-      out.set(overrideAt + 1, override.trim().isEmpty() ? ours : override + "," + ours);
+    int at = indexOf(command, "-override-config");
+    if (at >= 0 && at + 1 < command.size()) {
+      String old = command.get(at + 1);
+      out.set(at + 1, old.trim().isEmpty() ? ours : old + "," + ours);
     } else {
       out.add("-override-config");
       out.add(ours);

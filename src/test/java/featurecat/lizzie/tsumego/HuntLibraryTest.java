@@ -11,7 +11,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 class HuntLibraryTest {
@@ -37,6 +41,46 @@ class HuntLibraryTest {
     assertTrue(next.resumeWanted());
     next.setResumeWanted(false);
     assertFalse(library(dir).resumeWanted());
+  }
+
+  @Test
+  @Timeout(60)
+  void anEngineThatStopsEndsEveryLoopWithItsReason(@TempDir Path dir) throws Exception {
+    // KataGo that takes every query and never answers: each loop's first question fails.
+    KataGoJudge.Link silent =
+        new KataGoJudge.Link() {
+          @Override
+          public void send(String line) {}
+
+          @Override
+          public String receive() {
+            return null;
+          }
+
+          @Override
+          public void close() {}
+        };
+    HuntLibrary lib =
+        new HuntLibrary(dir, () -> new KataGoJudge(silent), f -> "", TrapHunt.Settings.standard());
+    lib.setLoops(3);
+    CountDownLatch ended = new CountDownLatch(1);
+    AtomicReference<String> reason = new AtomicReference<>();
+    lib.start(
+        (stats, found, error) -> {
+          if (error != null) {
+            reason.set(error);
+            ended.countDown();
+          }
+        });
+    assertTrue(ended.await(30, TimeUnit.SECONDS));
+    assertTrue(reason.get().contains("KataGo stopped answering"), reason.get());
+    for (int i = 0; i < 100 && lib.running(); i++) {
+      Thread.sleep(10);
+    }
+    assertFalse(lib.running());
+    for (Thread t : Thread.getAllStackTraces().keySet()) {
+      assertFalse(t.getName().matches("tsumego-hunt(-\\d+)?") && t.isAlive(), t.getName());
+    }
   }
 
   @Test

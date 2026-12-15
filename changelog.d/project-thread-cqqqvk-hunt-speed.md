@@ -1,0 +1,1 @@
+- Find big problems keeps a GPU busier: three hunts share one KataGo, which now runs 16 searches at once, so one slow check no longer leaves the GPU waiting.

@@ -4,9 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class HuntEngineCommandTest {
   private static final List<String> EXAMPLE_CONFIG =
@@ -25,10 +29,10 @@ class HuntEngineCommandTest {
   }
 
   @Test
-  void twoWideSearchesBecomeEightThinOnesWithTheSameThreadsUnderTheConfigsOwnKey() {
+  void twoWideSearchesBecomeSixteenThatKeepHalfTheirThreadsUnderTheConfigsOwnKey() {
     List<String> tuned = HuntEngineCommand.tuned(command(), f -> EXAMPLE_CONFIG);
     assertEquals(
-        command("-override-config", "numAnalysisThreads=8,numSearchThreadsPerAnalysisThread=4"),
+        command("-override-config", "numAnalysisThreads=16,numSearchThreadsPerAnalysisThread=8"),
         tuned);
   }
 
@@ -39,7 +43,8 @@ class HuntEngineCommandTest {
             command("-override-config", "maxVisits=500"),
             f -> List.of("numAnalysisThreads = 1", "numSearchThreads = 6"));
     assertEquals(
-        command("-override-config", "maxVisits=500,numAnalysisThreads=6,numSearchThreads=1"),
+        // 6 threads may grow to 24: 16 searches of 1.
+        command("-override-config", "maxVisits=500,numAnalysisThreads=16,numSearchThreads=1"),
         tuned);
   }
 
@@ -61,9 +66,39 @@ class HuntEngineCommandTest {
     assertSame(
         wide,
         HuntEngineCommand.tuned(
-            wide, f -> List.of("numAnalysisThreads = 8", "numSearchThreads = 2")));
+            wide, f -> List.of("numAnalysisThreads = 16", "numSearchThreads = 2")));
     List<String> noConfig = List.of("katago", "analysis", "-model", "m.bin.gz");
     assertSame(noConfig, HuntEngineCommand.tuned(noConfig, f -> EXAMPLE_CONFIG));
+  }
+
+  @Test
+  void explicitThreadsForMeasuringUseTheConfigsKeyToo() {
+    assertEquals(
+        command("-override-config", "numAnalysisThreads=4,numSearchThreadsPerAnalysisThread=16"),
+        HuntEngineCommand.withThreads(command(), 4, 16, f -> EXAMPLE_CONFIG));
+  }
+
+  @Test
+  void aConfigInAnotherEncodingIsStillRead(@TempDir Path dir) throws IOException {
+    Path cfg = dir.resolve("a.cfg");
+    // A GBK comment is not valid UTF-8; the keys are plain ASCII.
+    byte[] comment = {'#', ' ', (byte) 0xC4, (byte) 0xE3, '\n'};
+    byte[] keys =
+        "numAnalysisThreads = 2\nnumSearchThreads = 16\n".getBytes(StandardCharsets.US_ASCII);
+    byte[] all = new byte[comment.length + keys.length];
+    System.arraycopy(comment, 0, all, 0, comment.length);
+    System.arraycopy(keys, 0, all, comment.length, keys.length);
+    Files.write(cfg, all);
+    List<String> c = List.of("katago", "analysis", "-config", cfg.toString());
+    assertEquals(
+        List.of(
+            "katago",
+            "analysis",
+            "-config",
+            cfg.toString(),
+            "-override-config",
+            "numAnalysisThreads=16,numSearchThreads=8"),
+        HuntEngineCommand.tuned(c, HuntEngineCommand.FILES));
   }
 
   @Test

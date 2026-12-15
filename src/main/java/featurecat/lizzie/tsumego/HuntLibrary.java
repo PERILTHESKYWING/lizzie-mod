@@ -7,6 +7,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -16,8 +19,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Keeps hunting for big problems in the background while the app runs: mines shapes, checks them
- * with KataGo, and saves every problem found as an SGF file in its folder. One low-priority thread
- * owns the engine; {@link #start} and {@link #stop} may be called from any thread.
+ * with KataGo, and saves every problem found as an SGF file in its folder. Low-priority threads
+ * share the engine ({@link #LOOPS} loops); {@link #start} and {@link #stop} may be called from any
+ * thread.
  *
  * <p>The folder holds {@code new/} (not opened yet), {@code seen/} (handed out), {@code stats.json}
  * (counts so far, for tuning on the user's machine) and {@code running} while the user wants the
@@ -25,6 +29,16 @@ import org.slf4j.LoggerFactory;
  */
 public final class HuntLibrary {
   private static final Logger LOG = LoggerFactory.getLogger(HuntLibrary.class);
+
+  /**
+   * Hunting loops sharing one engine. A batch waits for its slowest trap check, which asks one
+   * search after another, so a single loop left the GPU idle half the time on XIAO's PC (44% busy
+   * on GPU run 2); while one loop checks, the others mine and screen.
+   */
+  static final int LOOPS = 3;
+
+  /** How long the hunt waits for each other loop when stopping, before closing the engine. */
+  static final long JOIN_MS = 30_000;
 
   /** Games played per batch of mining. */
   static final int GAMES_PER_BATCH = 128;
@@ -55,6 +69,9 @@ public final class HuntLibrary {
   private final TrapHunt.Settings settings;
   private volatile Thread worker;
   private volatile boolean stopping;
+  private volatile boolean halted;
+  private volatile int loops = LOOPS;
+  private final List<Thread> loopThreads = new CopyOnWriteArrayList<>();
   private volatile List<byte[]> samples = new ArrayList<>();
   private volatile boolean keepNearMisses;
   private List<byte[]> wallsFrom;
@@ -110,8 +127,8 @@ public final class HuntLibrary {
     }
   }
 
-  /** The walls of the samples set last (worker thread only). */
-  List<ShapeMiner.Start> currentWalls(Random random) {
+  /** The walls of the samples set last. */
+  synchronized List<ShapeMiner.Start> currentWalls(Random random) {
     List<byte[]> now = samples;
     if (now != wallsFrom) {
       wallsFrom = now;
@@ -127,12 +144,18 @@ public final class HuntLibrary {
     return worker != null;
   }
 
+  /** Hunting loops to run side by side on the one engine (at least 1). */
+  public void setLoops(int loops) {
+    this.loops = Math.max(1, loops);
+  }
+
   /** Starts hunting unless already running. */
   public synchronized void start(Listener listener) {
     if (worker != null) {
       return;
     }
     stopping = false;
+    halted = false;
     Thread t = new Thread(() -> run(listener), "tsumego-hunt");
     t.setDaemon(true);
     t.setPriority(Thread.MIN_PRIORITY);
@@ -143,6 +166,9 @@ public final class HuntLibrary {
   /** Asks the thread to stop after the current batch step; the engine is closed then. */
   public synchronized void stop() {
     stopping = true;
+    for (Thread loop : loopThreads) {
+      loop.interrupt();
+    }
     Thread t = worker;
     if (t != null) {
       t.interrupt();
@@ -194,33 +220,49 @@ public final class HuntLibrary {
 
   private void run(Listener listener) {
     String error = null;
-    int found = 0;
+    AtomicInteger found = new AtomicInteger();
     try (KataGoJudge engine = starter.start()) {
-      Random random = new Random();
-      ShapeMiner miner = new ShapeMiner(engine, random);
-      TrapHunt hunt = new TrapHunt(engine, settings, random);
-      if (keepNearMisses) {
-        hunt.onNearMiss(
-            f -> {
-              try {
-                save(f, "near");
-              } catch (IOException e) {
-                LOG.warn("Could not save a near miss", e);
-              }
-            });
+      listener.progress(stats.copy(), 0, null);
+      AtomicReference<Exception> failure = new AtomicReference<>();
+      List<Thread> extra = new ArrayList<>();
+      for (int i = 1; i < loops; i++) {
+        Thread t =
+            new Thread(
+                () -> {
+                  try {
+                    loop(engine, listener, found);
+                  } catch (IOException | RuntimeException e) {
+                    if (!stopping) {
+                      failure.compareAndSet(null, e);
+                    }
+                  } finally {
+                    halt();
+                  }
+                },
+                "tsumego-hunt-" + i);
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        extra.add(t);
+        loopThreads.add(t);
+        t.start();
       }
-      listener.progress(stats.copy(), found, null);
-      while (!stopping) {
-        List<ShapeMiner.Position> positions = miner.mine(currentWalls(random), GAMES_PER_BATCH);
-        if (stopping) {
-          break;
+      try {
+        loop(engine, listener, found);
+      } catch (IOException | RuntimeException e) {
+        if (!stopping) {
+          failure.compareAndSet(null, e);
         }
-        for (TrapHunt.Found f : hunt.hunt(positions, stats)) {
-          save(f, "new");
-          found++;
-        }
-        saveStats();
-        listener.progress(stats.copy(), found, null);
+      } finally {
+        halt();
+        joinAll(extra);
+        loopThreads.removeAll(extra);
+      }
+      Exception e = failure.get();
+      if (e instanceof IOException) {
+        throw (IOException) e;
+      }
+      if (e instanceof RuntimeException) {
+        throw (RuntimeException) e;
       }
     } catch (IOException e) {
       if (!stopping) {
@@ -234,7 +276,68 @@ public final class HuntLibrary {
       synchronized (this) {
         worker = null;
       }
-      listener.progress(stats.copy(), found, error == null ? "" : error);
+      Thread.interrupted();
+      listener.progress(stats.copy(), found.get(), error == null ? "" : error);
+    }
+  }
+
+  /** One hunting loop: mine a batch, check its traps, save what is found, again. */
+  private void loop(KataGoJudge engine, Listener listener, AtomicInteger found) throws IOException {
+    Random random = new Random();
+    ShapeMiner miner = new ShapeMiner(engine, random);
+    TrapHunt hunt = new TrapHunt(engine, settings, random);
+    if (keepNearMisses) {
+      hunt.onNearMiss(
+          f -> {
+            try {
+              save(f, "near");
+            } catch (IOException e) {
+              LOG.warn("Could not save a near miss", e);
+            }
+          });
+    }
+    while (!stopping && !halted) {
+      List<ShapeMiner.Position> positions = miner.mine(currentWalls(random), GAMES_PER_BATCH);
+      if (stopping || halted) {
+        break;
+      }
+      for (TrapHunt.Found f : hunt.hunt(positions, stats)) {
+        save(f, "new");
+        found.incrementAndGet();
+      }
+      saveStats();
+      listener.progress(stats.copy(), found.get(), null);
+    }
+  }
+
+  /** Ends every loop: one failed (the others would only fail the same way) or the hunt stops. */
+  private void halt() {
+    halted = true;
+    for (Thread t : loopThreads) {
+      if (t != Thread.currentThread()) {
+        t.interrupt();
+      }
+    }
+    Thread w = worker;
+    if (w != null && w != Thread.currentThread()) {
+      w.interrupt();
+    }
+  }
+
+  /**
+   * Waits for the other loops before the engine closes. A loop reading the engine's next answer
+   * cannot be interrupted, so each gets {@link #JOIN_MS} and closing the engine ends the rest.
+   */
+  private static void joinAll(List<Thread> threads) {
+    for (Thread t : threads) {
+      long end = System.currentTimeMillis() + JOIN_MS;
+      while (t.isAlive() && System.currentTimeMillis() < end) {
+        try {
+          t.join(Math.max(1, end - System.currentTimeMillis()));
+        } catch (InterruptedException e) {
+          // Stopping interrupts this thread too; keep waiting for the loops.
+        }
+      }
     }
   }
 
@@ -249,7 +352,7 @@ public final class HuntLibrary {
     Files.write(file, writer.apply(f).getBytes(StandardCharsets.UTF_8));
   }
 
-  private void saveStats() {
+  private synchronized void saveStats() {
     JSONObject o =
         new JSONObject()
             .put("positions", stats.positions)
