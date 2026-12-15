@@ -229,7 +229,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `ShapeRemix` (the
   other source, batches taking turns with mining, `HuntLibrary.Source`: a sample as drawn with 1-3 stones added, taken
   away or moved one point inside the room, kept while the defender stays a shut-in linked group the raw net calls
-  unsettled; GPU run 2's mined shapes were sparse with one-move answers. A find whose answer also solves its sample is
+  unsettled; GPU run 2's mined shapes were sparse with one-move answers. Trimming takes only strays from a changed
+  sample, since cutting it to 12 stones undid its real shape. A find whose answer also solves its sample is
   the sample's own problem and is dropped, `TrapHunt.solvesOrigin`; saved problems are skipped when found again or
   mirrored, `HuntLibrary.key`), `TrapHunt` (skips
   positions whose defender is not visibly shut in, `TrapHunt.enclosed`, also after every edit and trim: the file has no
