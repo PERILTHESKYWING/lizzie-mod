@@ -219,6 +219,7 @@ public class Menu extends JMenuBar {
   JFontButton more2;
 
   JFontButton tsumeGo;
+  private final TsumegoMenu.Actions tsumego = TsumegoMenu.of(() -> Lizzie.frame, resourceBundle);
   JFontButton setRules;
   JFontButton setLzSaiParam;
   JFontButton setBoardSize;
@@ -3323,6 +3324,8 @@ public class Menu extends JMenuBar {
     analyzeMenu.setForeground(MorandiPalette.MENU_ITEM_TEXT);
     // analyMenu.setFont(headFont);
     this.add(analyzeMenu);
+    this.add(
+        TsumegoMenu.menu(resourceBundle, baseMenuFont, MorandiPalette.MENU_ITEM_TEXT, tsumego));
 
     final JFontMenuItem togglePonder =
         new JFontMenuItem(resourceBundle.getString("Menu.togglePonder")); // ("开始/停止 分析(空格)");
@@ -3353,26 +3356,6 @@ public class Menu extends JMenuBar {
         });
     analyzeMenu.add(hawkEye2);
 
-    final JFontMenuItem tsumeGoMenu = new JFontMenuItem(resourceBundle.getString("Menu.tsumeGo"));
-    tsumeGoMenu.addActionListener(
-        new ActionListener() {
-          @Override
-          public void actionPerformed(ActionEvent e) {
-            Lizzie.frame.openTsumego();
-          }
-        });
-    analyzeMenu.add(tsumeGoMenu);
-
-    final JFontMenuItem captureTsumeGo =
-        new JFontMenuItem(resourceBundle.getString("Menu.captureTsumeGo"));
-    captureTsumeGo.addActionListener(
-        new ActionListener() {
-          @Override
-          public void actionPerformed(ActionEvent e) {
-            Lizzie.frame.openCaptureTsumego();
-          }
-        });
-    analyzeMenu.add(captureTsumeGo);
     analyzeMenu.addSeparator();
 
     final JFontMenuItem autoAnalyze =
@@ -5861,12 +5844,7 @@ public class Menu extends JMenuBar {
 
     tsumeGo = new JFontButton(resourceBundle.getString("Menu.tsumeGoBtn"));
     tsumeGo.setFocusable(false);
-    tsumeGo.addActionListener(
-        new ActionListener() {
-          public void actionPerformed(ActionEvent e) {
-            Lizzie.frame.openTsumego();
-          }
-        });
+    tsumeGo.addActionListener(e -> TsumegoMenu.showPopup(resourceBundle, tsumego, tsumeGo));
 
     setLzSaiParam = new JFontButton(resourceBundle.getString("Menu.paramsBtn"));
     setLzSaiParam.setFocusable(false);
@@ -6283,8 +6261,6 @@ public class Menu extends JMenuBar {
     continueLadder.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "menu.continueLadder");
     togglePonder.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "analysis.toggle");
     aiCommentary.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "analysis.commentary");
-    tsumeGoMenu.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "game.tsumego");
-    captureTsumeGo.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "menu.captureTsumeGo");
     autoAnalyze.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "auto-analysis");
     batchAnalyze.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "batch-analysis");
     batchAnalysisMode.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "batch-deep-analysis");

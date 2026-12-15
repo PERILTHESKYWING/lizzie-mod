@@ -1200,17 +1200,24 @@ public final class FunctionCatalog {
                       "Menu.aiCommentary"),
                   menuEntry(
                       "game.tsumego",
-                      "Menu.tsumeGo",
+                      "TsumegoSolve.button",
                       "FunctionSearch.category.analysis",
                       TargetType.WINDOW,
-                      "Menu.analyze",
-                      "Menu.tsumeGo"),
+                      "Menu.tsumeGoBtn",
+                      "TsumegoSolve.button"),
+                  menuEntry(
+                      "tsumego.create",
+                      "TsumegoCreate.button",
+                      "FunctionSearch.category.analysis",
+                      TargetType.WINDOW,
+                      "Menu.tsumeGoBtn",
+                      "TsumegoCreate.button"),
                   menuEntry(
                       "menu.captureTsumeGo",
                       "Menu.captureTsumeGo",
                       "FunctionSearch.category.analysis",
                       TargetType.WINDOW,
-                      "Menu.analyze",
+                      "Menu.tsumeGoBtn",
                       "Menu.captureTsumeGo"),
                   menuEntry(
                       "auto-analysis",

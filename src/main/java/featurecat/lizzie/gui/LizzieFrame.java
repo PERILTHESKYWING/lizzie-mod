@@ -57,6 +57,7 @@ import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.teacher.CommentDisplayRenderer;
 import featurecat.lizzie.theme.MorandiPalette;
 import featurecat.lizzie.training.HumanSlTrainingSession;
+import featurecat.lizzie.tsumego.TsumegoPosition;
 import featurecat.lizzie.util.GraphicsDriverDiagnostics;
 import featurecat.lizzie.util.KataGoAutoSetupHelper;
 import featurecat.lizzie.util.KataGoRuntimeHelper;
@@ -616,7 +617,6 @@ public class LizzieFrame extends JFrame {
   public ContributeView contributeView;
   public boolean isShowingContributeGame = false;
 
-  private TsumeGoFrame tsumeGoFrame;
   private CaptureTsumeGoFrame captureTsumeGoFrame;
   public Controller ctrl;
 
@@ -18261,13 +18261,9 @@ public class LizzieFrame extends JFrame {
     contributeSettings.setVisible(true);
   }
 
+  /** Solves the board's position with the exact ko-aware solver (Tsumego menu, Shift+E). */
   public void openTsumego() {
-    if (tsumeGoFrame != null && tsumeGoFrame.isVisible()) {
-      tsumeGoFrame.setVisible(false);
-      tsumeGoFrame.dispose();
-    }
-    tsumeGoFrame = new TsumeGoFrame(this);
-    tsumeGoFrame.setVisible(true);
+    TsumegoSolveDialog.open(this, Lizzie.board, Lizzie.resourceBundle, null, TsumegoPosition.EMPTY);
   }
 
   public void startCaptureTsumeGo() {
