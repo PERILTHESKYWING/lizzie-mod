@@ -291,6 +291,11 @@ public final class KataGoJudge implements AutoCloseable {
         if (got == n) {
           break;
         }
+        if (sent < n && inFlight < IN_FLIGHT) {
+          // Others' answers freed places in the engine while this caller waited to send: send
+          // first. Reading now could wait for an answer to nothing (all others done).
+          continue;
+        }
         if (reading) {
           // Another caller is reading; it wakes everyone after each answer.
           try {

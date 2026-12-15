@@ -10,6 +10,7 @@ import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -18,10 +19,14 @@ class KataGoJudgeTest {
   /** Answers each query with its komi as the win rate, in random order, and counts what waits. */
   private static final class Shuffling implements KataGoJudge.Link {
     private final List<String> replies = new ArrayList<>();
-    private final Random random = new Random(7);
+    private final Random random;
     int waiting;
     int mostWaiting;
     int sent;
+
+    Shuffling(long seed) {
+      random = new Random(seed);
+    }
 
     @Override
     public synchronized void send(String line) {
@@ -55,36 +60,40 @@ class KataGoJudgeTest {
   }
 
   @Test
-  @Timeout(30)
+  @Timeout(60)
   void callersAskingAtOnceEachGetTheirOwnAnswers() throws Exception {
-    Shuffling link = new Shuffling();
-    KataGoJudge judge = new KataGoJudge(link);
-    ExecutorService pool = Executors.newFixedThreadPool(4);
-    List<Future<List<KataGoJudge.Answer>>> results = new ArrayList<>();
-    for (int t = 0; t < 4; t++) {
-      List<KataGoJudge.Query> queries = new ArrayList<>();
-      for (int i = 0; i < 50; i++) {
-        queries.add(new KataGoJudge.Query(new byte[19 * 19], 19, 19, t * 100 + i, (byte) 1, 1));
+    // Many rounds with different answer orders: a caller that waited to send while the others
+    // finished once became the reader with nothing in the engine and waited forever.
+    for (int round = 0; round < 200; round++) {
+      Shuffling link = new Shuffling(round);
+      KataGoJudge judge = new KataGoJudge(link);
+      ExecutorService pool = Executors.newFixedThreadPool(4);
+      List<Future<List<KataGoJudge.Answer>>> results = new ArrayList<>();
+      for (int t = 0; t < 4; t++) {
+        List<KataGoJudge.Query> queries = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+          queries.add(new KataGoJudge.Query(new byte[19 * 19], 19, 19, t * 100 + i, (byte) 1, 1));
+        }
+        results.add(pool.submit(() -> judge.ask(queries)));
       }
-      results.add(pool.submit(() -> judge.ask(queries)));
-    }
-    for (int t = 0; t < 4; t++) {
-      List<KataGoJudge.Answer> answers = results.get(t).get();
-      assertEquals(50, answers.size());
-      for (int i = 0; i < 50; i++) {
-        assertEquals(t * 100 + i, answers.get(i).blackWinrate, 1e-9);
+      for (int t = 0; t < 4; t++) {
+        List<KataGoJudge.Answer> answers = results.get(t).get(10, TimeUnit.SECONDS);
+        assertEquals(50, answers.size());
+        for (int i = 0; i < 50; i++) {
+          assertEquals(t * 100 + i, answers.get(i).blackWinrate, 1e-9);
+        }
       }
+      pool.shutdownNow();
+      assertTrue(
+          link.mostWaiting <= KataGoJudge.IN_FLIGHT,
+          "at most " + KataGoJudge.IN_FLIGHT + " queries in the engine, was " + link.mostWaiting);
     }
-    pool.shutdown();
-    assertTrue(
-        link.mostWaiting <= KataGoJudge.IN_FLIGHT,
-        "at most " + KataGoJudge.IN_FLIGHT + " queries in the engine, was " + link.mostWaiting);
   }
 
   @Test
   @Timeout(30)
   void aQuestionAskedBeforeIsAnsweredWithoutTheEngine() throws Exception {
-    Shuffling link = new Shuffling();
+    Shuffling link = new Shuffling(7);
     KataGoJudge judge = new KataGoJudge(link);
     KataGoJudge.Query q = new KataGoJudge.Query(new byte[19 * 19], 19, 19, 7, (byte) 1, 100);
     KataGoJudge.Query same = new KataGoJudge.Query(new byte[19 * 19], 19, 19, 7, (byte) 1, 100);
