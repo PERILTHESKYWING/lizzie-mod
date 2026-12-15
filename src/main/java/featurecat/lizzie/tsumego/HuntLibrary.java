@@ -56,6 +56,7 @@ public final class HuntLibrary {
   private volatile Thread worker;
   private volatile boolean stopping;
   private volatile List<byte[]> samples = new ArrayList<>();
+  private volatile boolean keepNearMisses;
   private List<byte[]> wallsFrom;
   private List<ShapeMiner.Start> walls;
   private final TrapHunt.Stats stats = new TrapHunt.Stats();
@@ -77,6 +78,14 @@ public final class HuntLibrary {
    */
   public void setSamples(List<byte[]> samples) {
     this.samples = new ArrayList<>(samples);
+  }
+
+  /**
+   * Also saves the problems dropped only for a short main line, in {@code near/}, for checking that
+   * rule (headless runs).
+   */
+  public void keepNearMisses(boolean keep) {
+    keepNearMisses = keep;
   }
 
   /** Whether the hunt should start again by itself when the app starts. */
@@ -190,6 +199,16 @@ public final class HuntLibrary {
       Random random = new Random();
       ShapeMiner miner = new ShapeMiner(engine, random);
       TrapHunt hunt = new TrapHunt(engine, settings, random);
+      if (keepNearMisses) {
+        hunt.onNearMiss(
+            f -> {
+              try {
+                save(f, "near");
+              } catch (IOException e) {
+                LOG.warn("Could not save a near miss", e);
+              }
+            });
+      }
       listener.progress(stats.copy(), found, null);
       while (!stopping) {
         List<ShapeMiner.Position> positions = miner.mine(currentWalls(random), GAMES_PER_BATCH);
@@ -197,7 +216,7 @@ public final class HuntLibrary {
           break;
         }
         for (TrapHunt.Found f : hunt.hunt(positions, stats)) {
-          save(f);
+          save(f, "new");
           found++;
         }
         saveStats();
@@ -219,8 +238,8 @@ public final class HuntLibrary {
     }
   }
 
-  private void save(TrapHunt.Found f) throws IOException {
-    Path dir = folder.resolve("new");
+  private synchronized void save(TrapHunt.Found f, String where) throws IOException {
+    Path dir = folder.resolve(where);
     Files.createDirectories(dir);
     String name = "hunt-" + System.currentTimeMillis();
     Path file = dir.resolve(name + ".sgf");

@@ -118,6 +118,7 @@ public final class HuntCli {
                     "Wrong",
                     "LizzieYzy Next"),
             settings);
+    library.keepNearMisses(true);
     if (o.samples != null) {
       library.setSamples(
           ShapeMiner.parseSamples(Files.readAllLines(o.samples, StandardCharsets.UTF_8)));

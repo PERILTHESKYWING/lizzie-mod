@@ -474,10 +474,17 @@ class TrapHuntTest {
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
     script.mainLine = new String[] {"C17", "B19", "A18"};
     TrapHunt.Stats stats = new TrapHunt.Stats();
+    TrapHunt hunt = hunt(script);
+    List<TrapHunt.Found> near = new java.util.concurrent.CopyOnWriteArrayList<>();
+    hunt.onNearMiss(near::add);
     List<TrapHunt.Found> found =
-        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+        hunt.hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     assertTrue(found.isEmpty());
     assertEquals(1, stats.shortLine);
+    // Kept aside for checking the rule, with its short line.
+    assertEquals(1, near.size());
+    assertEquals(ANSWER, near.get(0).answer);
+    assertTrue(near.get(0).mainLine.length < TrapHunt.MIN_MAIN_LINE);
   }
 
   @Test

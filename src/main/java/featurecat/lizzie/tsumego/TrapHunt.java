@@ -253,6 +253,7 @@ public final class TrapHunt {
   private final TsumegoJudge judge;
   private final Settings settings;
   private final Random random;
+  private volatile Consumer<Found> nearMisses = f -> {};
 
   public TrapHunt(KataGoJudge engine, Settings settings, Random random) {
     this.engine = engine;
@@ -460,6 +461,10 @@ public final class TrapHunt {
     }
     if (main.length < MIN_MAIN_LINE) {
       stats.add(s -> s.shortLine++);
+      Found near =
+          new Found(stones, attacker, kill, answer, instinct, prior, main, List.of(), edits, false);
+      near.humanRank = rank;
+      nearMisses.accept(near);
       return null;
     }
     List<int[]> wrong = new ArrayList<>();
@@ -801,6 +806,15 @@ public final class TrapHunt {
   static boolean enclosed(byte[] stones, byte defender) {
     return ShapeMiner.shutIn(stones, defender) != null
         && TsumegoCreator.contained(stones, defender);
+  }
+
+  /**
+   * Receives the problems dropped only for a main line shorter than {@link #MIN_MAIN_LINE}, so a
+   * run can show whether that rule throws good problems away (it was the biggest filter on the
+   * first GPU run: 24 of 26 confirmed problems). Called from the checking threads.
+   */
+  public void onNearMiss(Consumer<Found> receiver) {
+    nearMisses = receiver;
   }
 
   /** Who moves first decides, with the frame {@code margin} empty lines beyond the stones. */
