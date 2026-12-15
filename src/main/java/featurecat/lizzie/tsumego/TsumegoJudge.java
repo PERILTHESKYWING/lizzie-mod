@@ -115,9 +115,34 @@ public final class TsumegoJudge {
   /** The defender's status after each first move of {@code toMove} in {@code moves}, one batch. */
   public List<Status> statusAfter(Problem p, byte toMove, int[] moves, int visits)
       throws IOException {
+    return statusAfter(p, toMove, new int[0], moves, visits);
+  }
+
+  /**
+   * The defender's status once {@code line} is played (alternately from {@code toMove}, {@link
+   * KataGoJudge#PASS} for a pass), with the search for the side whose turn it then is.
+   */
+  public Status statusAt(Problem p, byte toMove, int[] line, int visits) throws IOException {
+    return statusAt(p, toMove, line, null, visits);
+  }
+
+  /** As {@link #statusAt(Problem, byte, int[], int)}, the next move one of {@code only}. */
+  public Status statusAt(Problem p, byte toMove, int[] line, int[] only, int visits)
+      throws IOException {
+    KataGoJudge.Query q = query(p, toMove, visits).after(line);
+    if (only != null) {
+      q.onlyFirstMoves(only);
+    }
+    KataGoJudge.Answer a = engine.ask(List.of(q)).get(0);
+    return new Status(life(p, a), a);
+  }
+
+  /** The defender's status after {@code line} and then each move in {@code moves}, one batch. */
+  public List<Status> statusAfter(Problem p, byte toMove, int[] line, int[] moves, int visits)
+      throws IOException {
     List<KataGoJudge.Query> queries = new ArrayList<>();
     for (int move : moves) {
-      queries.add(query(p, toMove, visits).onlyFirstMoves(move));
+      queries.add(query(p, toMove, visits).after(line).onlyFirstMoves(move));
     }
     List<KataGoJudge.Answer> answers = engine.ask(queries);
     List<Status> out = new ArrayList<>();

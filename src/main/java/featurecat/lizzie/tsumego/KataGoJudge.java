@@ -47,6 +47,7 @@ public final class KataGoJudge implements AutoCloseable {
     final byte toMove;
     final int visits;
     int[] onlyMoves;
+    int[] played = new int[0];
     boolean policy;
     String humanProfile;
 
@@ -79,6 +80,20 @@ public final class KataGoJudge implements AutoCloseable {
     public Query onlyFirstMoves(int... points) {
       this.onlyMoves = points;
       return this;
+    }
+
+    /**
+     * Plays these moves first, alternately from {@code toMove} ({@link #PASS} for a pass); the
+     * search, its first-move restriction and the policy are then for the side whose turn it is.
+     */
+    public Query after(int... moves) {
+      this.played = moves;
+      return this;
+    }
+
+    /** The side to move once the moves of {@link #after} are played. */
+    byte sideToMove() {
+      return played.length % 2 == 0 ? toMove : (byte) (3 - toMove);
     }
   }
 
@@ -253,7 +268,16 @@ public final class KataGoJudge implements AutoCloseable {
     JSONObject o = new JSONObject();
     o.put("id", id);
     o.put("initialStones", stones);
-    o.put("moves", new JSONArray());
+    JSONArray played = new JSONArray();
+    for (int i = 0; i < q.played.length; i++) {
+      int p = q.played[i];
+      byte side = i % 2 == 0 ? q.toMove : (byte) (3 - q.toMove);
+      played.put(
+          new JSONArray()
+              .put(colour(side))
+              .put(p == PASS ? "pass" : coordinate(p % q.width, p / q.width, q.height)));
+    }
+    o.put("moves", played);
     o.put("initialPlayer", colour(q.toMove));
     o.put("rules", "chinese");
     o.put("komi", q.komi);
@@ -279,7 +303,7 @@ public final class KataGoJudge implements AutoCloseable {
           new JSONArray()
               .put(
                   new JSONObject()
-                      .put("player", colour(q.toMove))
+                      .put("player", colour(q.sideToMove()))
                       .put("moves", moves)
                       .put("untilDepth", 1)));
     }

@@ -214,6 +214,27 @@ class TsumegoJudgeTest {
   }
 
   @Test
+  void aLineIsPlayedAlternatelyBeforeTheSearchedMove() throws IOException {
+    FakeEngine fake = new FakeEngine();
+    TsumegoJudge judge = new TsumegoJudge(new KataGoJudge(fake));
+    TsumegoJudge.Problem p = new TsumegoJudge.Problem(corner(), N, N, TsumegoPosition.BLACK);
+    int a = 0 * N + 17;
+    int b = 0 * N + 18;
+    judge.statusAfter(
+        p, TsumegoPosition.BLACK, new int[] {a, KataGoJudge.PASS}, new int[] {b}, 100);
+    JSONObject q = fake.sent.get(0);
+    JSONArray moves = q.getJSONArray("moves");
+    assertEquals("[\"B\",\"S19\"]", moves.getJSONArray(0).toString());
+    assertEquals("[\"W\",\"pass\"]", moves.getJSONArray(1).toString());
+    JSONObject allow = q.getJSONArray("allowMoves").getJSONObject(0);
+    assertEquals("B", allow.getString("player"), "after two moves Black is to play again");
+    assertEquals("T19", allow.getJSONArray("moves").getString(0));
+    judge.statusAt(p, TsumegoPosition.BLACK, new int[] {a}, 100);
+    assertEquals(1, fake.sent.get(1).getJSONArray("moves").length());
+    assertFalse(fake.sent.get(1).has("allowMoves"));
+  }
+
+  @Test
   void anEngineErrorOrExitIsReported() {
     KataGoJudge.Link dead =
         new KataGoJudge.Link() {

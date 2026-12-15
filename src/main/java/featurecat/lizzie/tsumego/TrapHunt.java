@@ -134,6 +134,7 @@ public final class TrapHunt {
     public long loose;
     public long unnatural;
     public long shortLine;
+    public long refutedLater;
 
     /** A copy for another thread to read. */
     public synchronized Stats copy() {
@@ -149,6 +150,7 @@ public final class TrapHunt {
       c.loose = loose;
       c.unnatural = unnatural;
       c.shortLine = shortLine;
+      c.refutedLater = refutedLater;
       return c;
     }
   }
@@ -349,7 +351,11 @@ public final class TrapHunt {
         prior = tried.prior[i];
       }
     }
-    int[] main = line(stones, attacker, toPlay, answer);
+    int[] main = mainLine(stones, attacker, kill, answer, settings.visits * CONFIRM_FACTOR);
+    if (main == null) {
+      stats.refutedLater++;
+      return null;
+    }
     if (main.length < MIN_MAIN_LINE) {
       stats.shortLine++;
       return null;
@@ -679,6 +685,111 @@ public final class TrapHunt {
     return out;
   }
 
+  /** Moves of a main line at most. */
+  static final int MAX_LINE = 12;
+
+  /**
+   * The answer's main line of key moves, one search per move: the other side plays its best
+   * resistance inside the problem, the solver the one move that keeps the result. A problem has one
+   * answer at every step of its main line, not only the first (XIAO), so the line ends before a
+   * reply that leaves no single key move: one the solver could ignore, or one that several moves
+   * (or a move the engine cannot settle) answer; there the reading is over. Null when no move keeps
+   * the result after some reply: the answer is refuted later in its own line.
+   */
+  int[] mainLine(byte[] stones, byte attacker, boolean kill, int answer, int visits)
+      throws IOException {
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    TsumegoJudge.Problem p = problem(stones, attacker);
+    byte[] region = p.region();
+    int[] box = box(stones);
+    List<Integer> line = new ArrayList<>(List.of(answer));
+    byte[] board = stones.clone();
+    ShapeMiner.place(board, answer, toPlay);
+    while (line.size() + 2 <= MAX_LINE) {
+      // The reply is searched among the problem's own points: with the group lost, the engine
+      // would rather play the biggest move elsewhere than resist.
+      byte[] now = current(region, board);
+      int[] local = empties(now);
+      if (local.length == 0) {
+        break;
+      }
+      int reply = judge.statusAt(p, toPlay, ints(line), local, visits).bestMove();
+      if (reply < 0 || board[reply] != TsumegoPosition.EMPTY || !near(box, reply)) {
+        break;
+      }
+      line.add(reply);
+      int[] passed = ints(line, KataGoJudge.PASS);
+      if (works(kill, judge.statusAt(p, toPlay, passed, visits).life)) {
+        // The reply changes nothing: the problem was over with the solver's last move.
+        line.remove(line.size() - 1);
+        break;
+      }
+      ShapeMiner.place(board, reply, (byte) (3 - toPlay));
+      TsumegoJudge.Status root = judge.statusAt(p, toPlay, ints(line), visits);
+      Set<Integer> set = new LinkedHashSet<>();
+      if (root.bestMove() >= 0) {
+        set.add(root.bestMove());
+      }
+      now = current(region, board);
+      for (int move : topMoves(now, root.answer.policy, settings.candidates)) {
+        set.add(move);
+      }
+      int[] moves = set.stream().mapToInt(Integer::intValue).toArray();
+      List<TsumegoJudge.Status> after = judge.statusAfter(p, toPlay, ints(line), moves, visits);
+      int only = -1;
+      int working = 0;
+      boolean unclear = false;
+      for (int i = 0; i < moves.length; i++) {
+        if (works(kill, after.get(i).life)) {
+          working++;
+          only = moves[i];
+        } else if (!fails(kill, after.get(i).life)) {
+          unclear = true;
+        }
+      }
+      if (working == 0 && !unclear) {
+        return null;
+      }
+      if (working != 1 || unclear) {
+        line.remove(line.size() - 1);
+        break;
+      }
+      line.add(only);
+      ShapeMiner.place(board, only, toPlay);
+    }
+    return ints(line);
+  }
+
+  /** The problem's area ({@code region}) as the board now stands. */
+  private static byte[] current(byte[] region, byte[] board) {
+    byte[] now = region.clone();
+    for (int q = 0; q < now.length; q++) {
+      if (now[q] != TsumegoFrame.OUTSIDE) {
+        now[q] = board[q];
+      }
+    }
+    return now;
+  }
+
+  private static int[] empties(byte[] area) {
+    List<Integer> out = new ArrayList<>();
+    for (int q = 0; q < area.length; q++) {
+      if (area[q] == TsumegoPosition.EMPTY) {
+        out.add(q);
+      }
+    }
+    return ints(out);
+  }
+
+  private static int[] ints(List<Integer> line, int... more) {
+    int[] out = new int[line.size() + more.length];
+    for (int i = 0; i < line.size(); i++) {
+      out[i] = line.get(i);
+    }
+    System.arraycopy(more, 0, out, line.size(), more.length);
+    return out;
+  }
+
   /** The engine's line after {@code first}, kept while it stays near the problem. */
   int[] line(byte[] stones, byte attacker, byte toPlay, int first) throws IOException {
     TsumegoJudge.Problem p = problem(stones, attacker);
@@ -709,7 +820,10 @@ public final class TrapHunt {
 
   /** The {@code n} empty points of the problem's area with the highest policy. */
   static int[] topMoves(TsumegoJudge.Problem p, float[] policy, int n) {
-    byte[] region = p.region();
+    return topMoves(p.region(), policy, n);
+  }
+
+  private static int[] topMoves(byte[] region, float[] policy, int n) {
     List<Integer> points = new ArrayList<>();
     for (int i = 0; i < region.length; i++) {
       if (region[i] == TsumegoPosition.EMPTY && policy != null && policy[i] > 0) {

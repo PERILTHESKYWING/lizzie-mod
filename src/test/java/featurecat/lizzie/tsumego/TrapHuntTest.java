@@ -46,6 +46,23 @@ class TrapHuntTest {
     /** The 9d's share of the answer when humanFindsFrom is set (the top move gets 0.6). */
     double answerShare9d = 0.6;
 
+    /**
+     * The main line, move by move, for queries that play moves first: the side to move plays the
+     * next move of it, and with Black to move only that move kills.
+     */
+    String[] mainLine = {"C17", "B19", "A18", "A17", "C19"};
+
+    /** Moves of the line after which Black could pass and White would still die. */
+    int settledAfter = Integer.MAX_VALUE;
+
+    /** Moves of the line after which {@link #secondAnswer} kills too. */
+    int secondAnswerAt = -1;
+
+    int secondAnswer = INSTINCT;
+
+    /** Moves of the line after which no black move kills. */
+    int refutedAt = -1;
+
     int queries;
 
     @Override
@@ -56,7 +73,30 @@ class TrapHuntTest {
       double whiteLife;
       int first = -1;
       JSONArray allow = q.optJSONArray("allowMoves");
-      if (allow != null) {
+      JSONArray played = q.getJSONArray("moves");
+      int k = played.length();
+      boolean passed = k > 0 && played.getJSONArray(k - 1).getString(1).equals("pass");
+      if (passed) {
+        k--;
+      }
+      if (played.length() > 0) {
+        blackToPlay = played.getJSONArray(played.length() - 1).getString(0).equals("W");
+      }
+      if (passed) {
+        whiteLife = k >= settledAfter ? -0.9 : 0.9;
+      } else if (k > 0
+          && allow != null
+          && allow.getJSONObject(0).getJSONArray("moves").length() == 1) {
+        first = KataGoJudge.point(allow.getJSONObject(0).getJSONArray("moves").getString(0), N, N);
+        boolean kills =
+            k != refutedAt
+                && ((k < mainLine.length && first == KataGoJudge.point(mainLine[k], N, N))
+                    || (k == secondAnswerAt && first == secondAnswer));
+        whiteLife = kills ? -0.9 : 0.9;
+      } else if (k > 0) {
+        whiteLife = blackToPlay ? -0.9 : 0.9;
+        first = k < mainLine.length ? KataGoJudge.point(mainLine[k], N, N) : KataGoJudge.PASS;
+      } else if (allow != null) {
         first = KataGoJudge.point(allow.getJSONObject(0).getJSONArray("moves").getString(0), N, N);
         whiteLife = lifeAfterPercent.applyAsInt(first) / 100.0;
         if (first == ANSWER && q.getInt("maxVisits") >= deepVisits) {
@@ -87,8 +127,9 @@ class TrapHuntTest {
         }
         human.put(0.0);
       }
-      int best = first >= 0 ? first : ANSWER;
-      String move = KataGoJudge.coordinate(best % N, best / N, N);
+      int best = first >= 0 || k > 0 ? first : ANSWER;
+      String move =
+          best == KataGoJudge.PASS ? "pass" : KataGoJudge.coordinate(best % N, best / N, N);
       JSONArray pv = new JSONArray().put(move);
       for (String m : pvTail) {
         pv.put(m);
@@ -278,12 +319,62 @@ class TrapHuntTest {
   void dropsAProblemWhoseMainLineIsShort() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
-    script.pvTail = new String[] {"C17"};
+    script.mainLine = new String[] {"C17", "B19", "A18"};
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found =
         hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     assertTrue(found.isEmpty());
     assertEquals(1, stats.shortLine);
+  }
+
+  @Test
+  void theMainLineEndsBeforeAReplyThatTwoMovesAnswer() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // After the answer and White's B19, A19 kills as well as A18: the reading ends at the answer,
+    // and a one-move problem is too short to keep.
+    script.secondAnswerAt = 2;
+    TrapHunt hunt = hunt(script);
+    assertArrayEquals(
+        new int[] {ANSWER}, hunt.mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt.hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.confirmed);
+    assertEquals(1, stats.shortLine);
+  }
+
+  @Test
+  void dropsAProblemWhoseAnswerIsRefutedLaterInItsOwnLine() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // After the answer and White's B19, no black move kills any more.
+    script.refutedAt = 2;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.refutedLater);
+  }
+
+  @Test
+  void theMainLineGoesOnWhileEachKillingMoveIsNeededAndTheOnlyOne() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    TrapHunt hunt = hunt(script);
+    int b19 = 1;
+    int a18 = N;
+    int a17 = 2 * N;
+    int c19 = 2;
+    assertArrayEquals(
+        new int[] {ANSWER, b19, a18, a17, c19},
+        hunt.mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
+    // Once Black could ignore White's A17, the line ends at Black's A18.
+    script.settledAfter = 4;
+    assertArrayEquals(
+        new int[] {ANSWER, b19, a18},
+        hunt.mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
   }
 
   @Test
