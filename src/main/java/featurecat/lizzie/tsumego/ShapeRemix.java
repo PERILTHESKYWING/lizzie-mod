@@ -1,6 +1,5 @@
 package featurecat.lizzie.tsumego;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -70,46 +69,26 @@ public final class ShapeRemix {
     return out;
   }
 
-  private final KataGoJudge engine;
   private final Random random;
 
-  public ShapeRemix(KataGoJudge engine, Random random) {
-    this.engine = engine;
+  public ShapeRemix(Random random) {
     this.random = random;
   }
 
   /**
-   * Up to {@code count} different variants of randomly chosen seeds, those the raw network thinks
-   * are unsettled (who moves first decides the defender's fate), each with its sample as origin.
+   * Up to {@code count} different variants of randomly chosen seeds, each with its sample as
+   * origin. There is no quick raw-network screen as in mining: on the CPU it dropped 21 of the 47
+   * variants (of 200) that a search found unsettled, the ones where the network's first look is
+   * wrong, which are the hard problems; the hunt's own searches sort them out.
    */
-  public List<ShapeMiner.Position> remix(List<Seed> seeds, int count) throws IOException {
-    List<byte[]> boards = new ArrayList<>();
-    List<Seed> from = new ArrayList<>();
+  public List<ShapeMiner.Position> remix(List<Seed> seeds, int count) {
+    List<ShapeMiner.Position> out = new ArrayList<>();
     Set<String> seen = new HashSet<>();
-    for (int i = 0; i < count * TRIES && boards.size() < count && !seeds.isEmpty(); i++) {
+    for (int i = 0; i < count * TRIES && out.size() < count && !seeds.isEmpty(); i++) {
       Seed s = seeds.get(random.nextInt(seeds.size()));
       byte[] b = variant(s, 1 + random.nextInt(MAX_EDITS));
       if (b != null && seen.add(Arrays.toString(b))) {
-        boards.add(b);
-        from.add(s);
-      }
-    }
-    List<KataGoJudge.Query> queries = new ArrayList<>();
-    for (int i = 0; i < boards.size(); i++) {
-      TsumegoJudge.Problem p =
-          new TsumegoJudge.Problem(boards.get(i), SIZE, SIZE, from.get(i).attacker);
-      queries.add(TsumegoJudge.query(p, from.get(i).attacker, 1));
-      queries.add(TsumegoJudge.query(p, (byte) (3 - from.get(i).attacker), 1));
-    }
-    List<KataGoJudge.Answer> answers = queries.isEmpty() ? List.of() : engine.ask(queries);
-    List<ShapeMiner.Position> out = new ArrayList<>();
-    for (int i = 0; i < boards.size(); i++) {
-      Seed s = from.get(i);
-      TsumegoJudge.Problem p = new TsumegoJudge.Problem(boards.get(i), SIZE, SIZE, s.attacker);
-      double attackerFirst = TsumegoJudge.life(p, answers.get(2 * i));
-      double defenderFirst = TsumegoJudge.life(p, answers.get(2 * i + 1));
-      if (attackerFirst < -ShapeMiner.RAW_MARGIN && defenderFirst > ShapeMiner.RAW_MARGIN) {
-        out.add(new ShapeMiner.Position(boards.get(i), s.attacker, s.stones));
+        out.add(new ShapeMiner.Position(b, s.attacker, s.stones));
       }
     }
     return out;

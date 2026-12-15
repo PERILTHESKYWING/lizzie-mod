@@ -6,16 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
 class ShapeRemixTest {
@@ -36,50 +31,6 @@ class ShapeRemixTest {
     return b;
   }
 
-  /** An engine whose raw network sees White dead with Black to move and {@code whiteFirst}. */
-  private static KataGoJudge engine(double whiteFirst) {
-    return new KataGoJudge(
-        new KataGoJudge.Link() {
-          final Deque<String> replies = new ArrayDeque<>();
-
-          @Override
-          public void send(String line) {
-            JSONObject q = new JSONObject(line);
-            double whiteLife = q.getString("initialPlayer").equals("B") ? -0.9 : whiteFirst;
-            JSONArray own = new JSONArray();
-            JSONArray policy = new JSONArray();
-            for (int i = 0; i < N * N; i++) {
-              own.put(-whiteLife);
-              policy.put(1.0 / (N * N));
-            }
-            policy.put(0.0);
-            replies.add(
-                new JSONObject()
-                    .put("id", q.getString("id"))
-                    .put("ownership", own)
-                    .put("policy", policy)
-                    .put(
-                        "moveInfos",
-                        new JSONArray()
-                            .put(
-                                new JSONObject()
-                                    .put("move", "pass")
-                                    .put("visits", 1)
-                                    .put("winrate", 0.5)
-                                    .put("pv", new JSONArray().put("pass"))))
-                    .toString());
-          }
-
-          @Override
-          public String receive() {
-            return replies.poll();
-          }
-
-          @Override
-          public void close() {}
-        });
-  }
-
   @Test
   void aSampleWithOneColourShutInAndRoomEnoughIsASeed() {
     List<ShapeRemix.Seed> seeds = ShapeRemix.seeds(List.of(sample()), 18);
@@ -96,7 +47,7 @@ class ShapeRemixTest {
   @Test
   void everyVariantChangesTheSampleInsideAndKeepsTheDefenderAShutInGroup() {
     ShapeRemix.Seed seed = ShapeRemix.seeds(List.of(sample()), 18).get(0);
-    ShapeRemix remix = new ShapeRemix(engine(0.9), new Random(7));
+    ShapeRemix remix = new ShapeRemix(new Random(7));
     Set<String> different = new HashSet<>();
     for (int i = 0; i < 600; i++) {
       byte[] v = remix.variant(seed, 1 + i % ShapeRemix.MAX_EDITS);
@@ -135,18 +86,16 @@ class ShapeRemixTest {
   }
 
   @Test
-  void keepsTheVariantsTheRawNetworkThinksUnsettledWithTheirSampleAsOrigin() throws IOException {
+  void eachVariantComesOnceWithItsSampleAsOrigin() {
     List<ShapeRemix.Seed> seeds = ShapeRemix.seeds(List.of(sample()), 18);
-    List<ShapeMiner.Position> unsettled =
-        new ShapeRemix(engine(0.9), new Random(3)).remix(seeds, 20);
-    assertEquals(20, unsettled.size());
+    List<ShapeMiner.Position> variants = new ShapeRemix(new Random(3)).remix(seeds, 20);
+    assertEquals(20, variants.size());
     Set<String> boards = new HashSet<>();
-    for (ShapeMiner.Position p : unsettled) {
+    for (ShapeMiner.Position p : variants) {
       assertTrue(boards.add(Arrays.toString(p.stones)), "each variant once");
       assertSame(seeds.get(0).stones, p.origin);
       assertEquals(B, p.attacker);
     }
-    // White dies whoever moves first: nothing to solve.
-    assertTrue(new ShapeRemix(engine(-0.9), new Random(3)).remix(seeds, 20).isEmpty());
+    assertTrue(new ShapeRemix(new Random(3)).remix(List.of(), 20).isEmpty());
   }
 }

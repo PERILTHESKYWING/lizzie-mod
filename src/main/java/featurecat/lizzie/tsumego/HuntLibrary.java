@@ -328,7 +328,7 @@ public final class HuntLibrary {
             }
           });
     }
-    ShapeRemix remix = new ShapeRemix(engine, random);
+    ShapeRemix remix = new ShapeRemix(random);
     for (int batch = 0; !stopping && !halted; batch++) {
       List<ShapeRemix.Seed> from = currentSeeds(random);
       Source s = source;
