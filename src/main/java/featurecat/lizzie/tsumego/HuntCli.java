@@ -113,7 +113,11 @@ public final class HuntCli {
                 HuntedSgf.write(
                     f,
                     f.kill ? "Black to kill" : "Black to live",
-                    "Instinct rank: " + rankName(f.humanRank),
+                    "Instinct rank: "
+                        + rankName(f.humanRank)
+                        + "; KataGo's raw net sees the answer work after "
+                        + f.readingDepth
+                        + " moves",
                     "Correct",
                     "Wrong",
                     "LizzieYzy Next"),

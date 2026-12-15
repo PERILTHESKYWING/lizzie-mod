@@ -224,6 +224,12 @@ public final class TrapHunt {
      */
     public int humanRank = NOT_RATED;
 
+    /**
+     * Moves of the answer's line played before KataGo's raw network sees that the answer works
+     * ({@link #readingDepth}); -1 when not measured.
+     */
+    public int readingDepth = -1;
+
     Found(
         byte[] stones,
         byte attacker,
@@ -464,6 +470,8 @@ public final class TrapHunt {
       Found near =
           new Found(stones, attacker, kill, answer, instinct, prior, main, List.of(), edits, false);
       near.humanRank = rank;
+      near.readingDepth =
+          readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
       nearMisses.accept(near);
       return null;
     }
@@ -487,6 +495,7 @@ public final class TrapHunt {
         new Found(stones, attacker, kill, answer, instinct, prior, main, wrong, edits, shutIn);
     f.humanRank =
         rank == NOT_RATED ? rank : Math.max(rank, laterRank(stones, attacker, toPlay, main));
+    f.readingDepth = readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
     return f;
   }
 
@@ -942,6 +951,27 @@ public final class TrapHunt {
     List<KataGoJudge.Answer> answers = engine.ask(queries);
     for (int k = 0; k < answers.size(); k++) {
       if (fails(kill, TsumegoJudge.life(p, answers.get(k)))) {
+        return k + 1;
+      }
+    }
+    return line.length + 1;
+  }
+
+  /**
+   * How many moves of the answer's {@code line} are played before the raw network sees that the
+   * answer works: how far a solver must read once the first move is found. {@code line.length + 1}
+   * when it never does.
+   */
+  int readingDepth(byte[] stones, byte attacker, boolean kill, int[] line) throws IOException {
+    TsumegoJudge.Problem p = problem(stones, attacker);
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    List<KataGoJudge.Query> queries = new ArrayList<>();
+    for (int k = 1; k <= line.length; k++) {
+      queries.add(TsumegoJudge.query(p, toPlay, 1).after(Arrays.copyOf(line, k)));
+    }
+    List<KataGoJudge.Answer> answers = engine.ask(queries);
+    for (int k = 0; k < answers.size(); k++) {
+      if (works(kill, TsumegoJudge.life(p, answers.get(k)))) {
         return k + 1;
       }
     }

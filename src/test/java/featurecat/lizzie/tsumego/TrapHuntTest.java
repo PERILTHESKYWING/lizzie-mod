@@ -79,6 +79,9 @@ class TrapHuntTest {
     /** Moves of the instinct's line after which the raw network (1 visit) sees that it fails. */
     int rawSeesRefutationAfter = 3;
 
+    /** Moves of the answer's line after which the raw network sees that it kills; 0: Script's. */
+    int rawSeesKillAfter;
+
     int queries;
 
     @Override
@@ -114,6 +117,14 @@ class TrapHuntTest {
           && played.getJSONArray(0).getString(1).equals(KataGoJudge.coordinate(0, 0, N))) {
         // Raw view along the instinct's (A19's) refutation.
         whiteLife = k >= rawSeesRefutationAfter ? 0.9 : -0.9;
+      } else if (k > 0
+          && rawSeesKillAfter > 0
+          && q.getInt("maxVisits") == 1
+          && played
+              .getJSONArray(0)
+              .getString(1)
+              .equals(KataGoJudge.coordinate(ANSWER % N, ANSWER / N, N))) {
+        whiteLife = k >= rawSeesKillAfter ? -0.9 : 0.9;
       } else if (k > 0) {
         whiteLife = blackToPlay ? -0.9 : 0.9;
         first = k < mainLine.length ? KataGoJudge.point(mainLine[k], N, N) : KataGoJudge.PASS;
@@ -351,6 +362,20 @@ class TrapHuntTest {
                 List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)),
                 new TrapHunt.Stats())
             .size());
+  }
+
+  @Test
+  void measuresHowFarTheAnswerMustBeReadBeforeTheNetworkSeesIt() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.rawSeesKillAfter = 4;
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(
+                List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)),
+                new TrapHunt.Stats());
+    assertEquals(1, found.size());
+    assertEquals(4, found.get(0).readingDepth);
   }
 
   @Test
