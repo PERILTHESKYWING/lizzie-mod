@@ -25,6 +25,8 @@ class HuntCliTest {
               "s.txt",
               "--visits",
               "800",
+              "--parallel",
+              "3",
               "--minutes",
               "1.5",
               "--",
@@ -36,6 +38,7 @@ class HuntCliTest {
     assertEquals(Path.of("hunt"), o.out);
     assertEquals(Path.of("s.txt"), o.samples);
     assertEquals(800, o.visits);
+    assertEquals(3, o.parallel);
     assertEquals(1.5, o.minutes);
     assertEquals(List.of("katago", "analysis", "-model", "net.bin.gz"), o.engine);
   }
@@ -44,6 +47,7 @@ class HuntCliTest {
   void defaultsAreTheStandardSettings() {
     HuntCli.Options o = HuntCli.parse(new String[] {"--out", "hunt", "--", "katago", "analysis"});
     assertEquals(TrapHunt.Settings.standard().visits, o.visits);
+    assertEquals(TrapHunt.Settings.standard().parallel, o.parallel);
     assertEquals(null, o.samples);
   }
 

@@ -8,6 +8,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
 
 /**
  * Turns mined positions into problems whose answer is not the obvious move. A problem is kept only
@@ -54,6 +60,7 @@ public final class TrapHunt {
     final int editsPerRound;
     final int maxOtherAnswers;
     final int minHumanRank;
+    final int parallel;
 
     public Settings(
         int visits, int candidates, int editRounds, int editsPerRound, int maxOtherAnswers) {
@@ -77,11 +84,33 @@ public final class TrapHunt {
       this.editsPerRound = editsPerRound;
       this.maxOtherAnswers = maxOtherAnswers;
       this.minHumanRank = minHumanRank;
+      this.parallel = 1;
     }
+
+    private Settings(Settings s, int parallel) {
+      this.visits = s.visits;
+      this.candidates = s.candidates;
+      this.editRounds = s.editRounds;
+      this.editsPerRound = s.editsPerRound;
+      this.maxOtherAnswers = s.maxOtherAnswers;
+      this.minHumanRank = s.minHumanRank;
+      this.parallel = parallel;
+    }
+
+    /**
+     * These settings with {@code positions} traps worked on at once: each check waits for the
+     * engine, so one at a time left a GPU mostly idle.
+     */
+    public Settings inParallel(int positions) {
+      return new Settings(this, Math.max(1, positions));
+    }
+
+    /** Traps worked on at once in the standard settings. */
+    static final int PARALLEL = 6;
 
     /** Settings for a strong engine on a GPU: answers a 5d does not play by instinct. */
     public static Settings standard() {
-      return new Settings(400, 10, 4, 6, 3, rankIndex("rank_7d"));
+      return new Settings(400, 10, 4, 6, 3, rankIndex("rank_7d")).inParallel(PARALLEL);
     }
   }
 
@@ -136,6 +165,11 @@ public final class TrapHunt {
     public long unnatural;
     public long shortLine;
     public long refutedLater;
+
+    /** Changes the counts while no other thread does: traps are checked side by side. */
+    public synchronized void add(Consumer<Stats> change) {
+      change.accept(this);
+    }
 
     /** A copy for another thread to read. */
     public synchronized Stats copy() {
@@ -226,7 +260,7 @@ public final class TrapHunt {
    * Checks every position for both goals (kill with the attacker first, live with the defender).
    */
   public List<Found> hunt(List<ShapeMiner.Position> positions, Stats stats) throws IOException {
-    stats.positions += positions.size();
+    stats.add(s -> s.positions += positions.size());
     // The instinctive move of each side, from the raw network.
     List<KataGoJudge.Query> raw = new ArrayList<>();
     for (ShapeMiner.Position m : positions) {
@@ -263,7 +297,7 @@ public final class TrapHunt {
       }
     }
     List<KataGoJudge.Answer> afterInstinct = engine.ask(searched);
-    List<Found> found = new ArrayList<>();
+    List<Callable<Found>> traps = new ArrayList<>();
     for (int k = 0; k < searched.size(); k++) {
       ShapeMiner.Position m = positions.get(which.get(k)[0]);
       boolean kill = which.get(k)[1] == 0;
@@ -272,13 +306,61 @@ public final class TrapHunt {
       if (!fails(kill, life)) {
         continue;
       }
-      stats.traps++;
-      Found f = finish(m, kill, instinct, stats);
+      stats.add(s -> s.traps++);
+      traps.add(() -> finish(m, kill, instinct, stats));
+    }
+    List<Found> found = new ArrayList<>();
+    for (Found f : finishAll(traps)) {
       if (f != null) {
         found.add(f);
       }
     }
     return found;
+  }
+
+  /** Runs the traps' checks, {@link Settings#parallel} at a time, results in order. */
+  private List<Found> finishAll(List<Callable<Found>> traps) throws IOException {
+    List<Found> out = new ArrayList<>();
+    if (settings.parallel <= 1 || traps.size() <= 1) {
+      for (Callable<Found> trap : traps) {
+        try {
+          out.add(trap.call());
+        } catch (IOException | RuntimeException e) {
+          throw e;
+        } catch (Exception e) {
+          throw new IOException(e);
+        }
+      }
+      return out;
+    }
+    ExecutorService pool =
+        Executors.newFixedThreadPool(
+            Math.min(settings.parallel, traps.size()),
+            r -> {
+              Thread t = new Thread(r, "tsumego-hunt-check");
+              t.setDaemon(true);
+              t.setPriority(Thread.MIN_PRIORITY);
+              return t;
+            });
+    try {
+      for (Future<Found> f : pool.invokeAll(traps)) {
+        out.add(f.get());
+      }
+      return out;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Interrupted", e);
+    } catch (ExecutionException e) {
+      if (e.getCause() instanceof IOException) {
+        throw (IOException) e.getCause();
+      }
+      if (e.getCause() instanceof RuntimeException) {
+        throw (RuntimeException) e.getCause();
+      }
+      throw new IOException(e.getCause());
+    } finally {
+      pool.shutdownNow();
+    }
   }
 
   private Found finish(ShapeMiner.Position m, boolean kill, int instinct, Stats stats)
@@ -288,7 +370,7 @@ public final class TrapHunt {
     if (!unsettled(m.stones, attacker, TsumegoJudge.MARGIN)) {
       return null;
     }
-    stats.unsettled++;
+    stats.add(s -> s.unsettled++);
     Tried tried = tryMoves(m.stones, attacker, toPlay, -1);
     int answer = -1;
     float prior = 2;
@@ -301,12 +383,12 @@ public final class TrapHunt {
     if (answer < 0) {
       return null;
     }
-    stats.hiddenAnswer++;
+    stats.add(s -> s.hiddenAnswer++);
     byte[] stones = m.stones;
     List<String> edits = new ArrayList<>();
     List<Integer> others = others(tried, answer, kill);
     if (others.isEmpty()) {
-      stats.unique++;
+      stats.add(s -> s.unique++);
     } else if (others.size() <= settings.maxOtherAnswers) {
       for (int round = 0; round < settings.editRounds && !others.isEmpty(); round++) {
         Edit e = removeAlternative(stones, attacker, kill, answer, others);
@@ -321,7 +403,7 @@ public final class TrapHunt {
       if (!others.isEmpty()) {
         return null;
       }
-      stats.uniqueAfterEdits++;
+      stats.add(s -> s.uniqueAfterEdits++);
     } else {
       return null;
     }
@@ -330,23 +412,23 @@ public final class TrapHunt {
     }
     stones = trimmed(stones, attacker, kill, answer, edits);
     if (!ShapeMiner.compact(stones, (byte) (3 - attacker))) {
-      stats.loose++;
+      stats.add(s -> s.loose++);
       return null;
     }
     int rank = humanRank(stones, attacker, toPlay, answer);
     if (rank == UNNATURAL) {
-      stats.unnatural++;
+      stats.add(s -> s.unnatural++);
       return null;
     }
     if (rank != NOT_RATED && rank < settings.minHumanRank) {
-      stats.humanEasy++;
+      stats.add(s -> s.humanEasy++);
       return null;
     }
     tried = confirmed(stones, attacker, kill, answer, instinct);
     if (tried == null) {
       return null;
     }
-    stats.confirmed++;
+    stats.add(s -> s.confirmed++);
     for (int i = 0; i < tried.moves.length; i++) {
       if (tried.moves[i] == answer) {
         prior = tried.prior[i];
@@ -354,11 +436,11 @@ public final class TrapHunt {
     }
     int[] main = mainLine(stones, attacker, kill, answer, settings.visits * CONFIRM_FACTOR);
     if (main == null) {
-      stats.refutedLater++;
+      stats.add(s -> s.refutedLater++);
       return null;
     }
     if (main.length < MIN_MAIN_LINE) {
-      stats.shortLine++;
+      stats.add(s -> s.shortLine++);
       return null;
     }
     List<int[]> wrong = new ArrayList<>();

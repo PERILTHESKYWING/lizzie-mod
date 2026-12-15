@@ -6,10 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.function.IntUnaryOperator;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -27,7 +28,7 @@ class TrapHuntTest {
    * and alive with White to play.
    */
   private static final class Script implements KataGoJudge.Link {
-    final Deque<String> replies = new ArrayDeque<>();
+    final Deque<String> replies = new ConcurrentLinkedDeque<>();
     IntUnaryOperator lifeAfterPercent;
 
     /** With this many visits or more, White's life after the answer (a refutation found deeper). */
@@ -295,6 +296,30 @@ class TrapHuntTest {
     assertEquals(1, found.size());
     assertEquals(TsumegoPosition.WHITE, found.get(0).stones[c19]);
     assertEquals("+W@" + c19, found.get(0).edits.get(0));
+  }
+
+  @Test
+  void trapsCheckedSideBySideGiveTheSameProblems() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    TrapHunt hunt =
+        new TrapHunt(
+            new KataGoJudge(script),
+            new TrapHunt.Settings(10, 3, 2, 4, 2).inParallel(4),
+            new Random(1));
+    List<ShapeMiner.Position> positions = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      positions.add(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK));
+    }
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found = hunt.hunt(positions, stats);
+    assertEquals(6, found.size());
+    assertEquals(6, stats.traps);
+    assertEquals(6, stats.confirmed);
+    for (TrapHunt.Found f : found) {
+      assertEquals(ANSWER, f.answer);
+      assertArrayEquals(found.get(0).mainLine, f.mainLine);
+    }
   }
 
   @Test

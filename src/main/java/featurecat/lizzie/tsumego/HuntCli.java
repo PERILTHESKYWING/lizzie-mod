@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <pre>
  * java -cp lizzie-shaded.jar featurecat.lizzie.tsumego.HuntCli --out DIR [--samples FILE]
- *     [--visits 400] [--minutes 60] -- katago analysis -config CFG -model NET [-human-model NET]
+ *     [--visits 400] [--parallel 6] [--minutes 60] -- katago analysis -config CFG -model NET
+ *     [-human-model NET]
  * </pre>
  *
  * Problems go to {@code DIR/new} as SGF, the counts to {@code DIR/stats.json} and to the output,
@@ -31,6 +32,7 @@ public final class HuntCli {
     Path out;
     Path samples;
     int visits = TrapHunt.Settings.standard().visits;
+    int parallel = TrapHunt.Settings.standard().parallel;
     double minutes = 60;
     List<String> engine = new ArrayList<>();
   }
@@ -53,6 +55,9 @@ public final class HuntCli {
         case "--visits":
           o.visits = Integer.parseInt(value);
           break;
+        case "--parallel":
+          o.parallel = Integer.parseInt(value);
+          break;
         case "--minutes":
           o.minutes = Double.parseDouble(value);
           break;
@@ -65,7 +70,8 @@ public final class HuntCli {
     }
     if (o.out == null || o.engine.isEmpty()) {
       throw new IllegalArgumentException(
-          "Usage: HuntCli --out DIR [--samples FILE] [--visits N] [--minutes M] -- katago"
+          "Usage: HuntCli --out DIR [--samples FILE] [--visits N] [--parallel N] [--minutes M]"
+              + " -- katago"
               + " analysis ...");
     }
     return o;
@@ -90,12 +96,13 @@ public final class HuntCli {
     TrapHunt.Settings standard = TrapHunt.Settings.standard();
     TrapHunt.Settings settings =
         new TrapHunt.Settings(
-            o.visits,
-            standard.candidates,
-            standard.editRounds,
-            standard.editsPerRound,
-            standard.maxOtherAnswers,
-            standard.minHumanRank);
+                o.visits,
+                standard.candidates,
+                standard.editRounds,
+                standard.editsPerRound,
+                standard.maxOtherAnswers,
+                standard.minHumanRank)
+            .inParallel(o.parallel);
     HuntLibrary library =
         new HuntLibrary(
             o.out,

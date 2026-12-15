@@ -220,7 +220,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   (101weiqi content).
 - Big-problem hunt (Tsumego menu "Find big problems", `gui/TsumegoHuntDialog`, runs the settings' analysis engine plus
   the HumanSL model when installed): `tsumego/KataGoJudge` (analysis engine link: at most 32 queries in flight, answers
-  read on their own thread, or both sides block once the pipes fill), `TsumegoFrame`/`TsumegoJudge` (whole-board frame
+  read on their own thread, or both sides block once the pipes fill; several threads may ask at once, whichever waits reads
+  and hands each answer to its caller, so `TrapHunt` checks `Settings.parallel` traps side by side and keeps a GPU busy), `TsumegoFrame`/`TsumegoJudge` (whole-board frame
   2 lines beyond the stones' box; komi gives the defender the region minus 0.6 x its room, so the win rate follows life
   and death: balancing the frame alone left a living defender 50 points behind, every move at 0%), `ShapeMiner` (walls
   of the user's own samples: the defender is the colour that cannot reach row/column 11 past the other's stones and

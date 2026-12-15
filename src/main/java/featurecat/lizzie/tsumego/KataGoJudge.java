@@ -22,7 +22,9 @@ import org.json.JSONObject;
  * The engine searches the queries of a batch side by side, so a batch of shapes costs little more
  * than one on a GPU. Results are always from Black's point of view.
  *
- * <p>Not thread-safe: one batch at a time.
+ * <p>Several threads may ask at once: their queries share the engine (at most {@link #IN_FLIGHT} in
+ * it), and whichever caller is waiting reads the engine's answers and hands each to the caller that
+ * asked, so a GPU is kept busy by several hunts at a time.
  */
 public final class KataGoJudge implements AutoCloseable {
   /** A line-based connection to the engine (a process in the app, a fake in tests). */
@@ -149,7 +151,17 @@ public final class KataGoJudge implements AutoCloseable {
   }
 
   private final Link link;
+
+  /** Guards the fields below; a caller reading the engine does it without holding this. */
+  private final Object state = new Object();
+
+  private final Object sending = new Object();
   private long nextId;
+  private int inFlight;
+  private boolean reading;
+  private IOException failure;
+  private final Map<String, Query> pending = new HashMap<>();
+  private final Map<String, Answer> arrived = new HashMap<>();
 
   public KataGoJudge(Link link) {
     this.link = link;
@@ -220,39 +232,101 @@ public final class KataGoJudge implements AutoCloseable {
 
   /** Searches every query; the answers come back in the same order. */
   public List<Answer> ask(List<Query> queries) throws IOException {
-    Map<String, Integer> slot = new HashMap<>();
+    int n = queries.size();
+    String[] ids = new String[n];
+    Answer[] answers = new Answer[n];
     int sent = 0;
-    Answer[] answers = new Answer[queries.size()];
-    int left = queries.size();
-    while (left > 0) {
-      while (sent < queries.size() && slot.size() < IN_FLIGHT) {
-        String id = "t" + nextId++;
-        slot.put(id, sent);
-        link.send(json(queries.get(sent), id).toString());
-        sent++;
+    int got = 0;
+    while (got < n) {
+      List<Integer> toSend = new ArrayList<>();
+      synchronized (state) {
+        while (sent < n && inFlight < IN_FLIGHT) {
+          ids[sent] = "t" + nextId++;
+          pending.put(ids[sent], queries.get(sent));
+          inFlight++;
+          toSend.add(sent++);
+        }
       }
-      String line = link.receive();
+      synchronized (sending) {
+        for (int i : toSend) {
+          link.send(json(queries.get(i), ids[i]).toString());
+        }
+      }
+      synchronized (state) {
+        for (int i = 0; i < sent; i++) {
+          if (answers[i] == null && arrived.containsKey(ids[i])) {
+            answers[i] = arrived.remove(ids[i]);
+            got++;
+          }
+        }
+        if (failure != null) {
+          throw failure;
+        }
+        if (got == n) {
+          break;
+        }
+        if (reading) {
+          // Another caller is reading; it wakes everyone after each answer.
+          try {
+            state.wait();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while waiting for KataGo", e);
+          }
+          continue;
+        }
+        reading = true;
+      }
+      readOne();
+    }
+    return Collections.unmodifiableList(java.util.Arrays.asList(answers));
+  }
+
+  /** Reads one line from the engine as the caller whose turn it is to read, and hands it over. */
+  private void readOne() throws IOException {
+    String line;
+    try {
+      line = link.receive();
+    } catch (IOException e) {
+      fail(e);
+      throw e;
+    }
+    synchronized (state) {
+      reading = false;
+      state.notifyAll();
       if (line == null) {
-        throw new IOException("KataGo stopped answering");
+        failure = new IOException("KataGo stopped answering");
+        throw failure;
       }
       if (!line.startsWith("{")) {
-        continue;
+        return;
       }
       JSONObject r = new JSONObject(line);
       if (r.has("warning") && !r.has("error")) {
-        continue;
+        return;
       }
-      Integer i = slot.remove(r.optString("id"));
-      if (i == null) {
-        continue;
+      String id = r.optString("id");
+      Query q = pending.remove(id);
+      if (q == null) {
+        return;
       }
+      inFlight--;
       if (r.has("error")) {
-        throw new IOException("KataGo: " + r.optString("error"));
+        failure = new IOException("KataGo: " + r.optString("error"));
+        throw failure;
       }
-      answers[i] = parse(r, queries.get(i));
-      left--;
+      arrived.put(id, parse(r, q));
     }
-    return Collections.unmodifiableList(java.util.Arrays.asList(answers));
+  }
+
+  private void fail(IOException e) {
+    synchronized (state) {
+      reading = false;
+      if (failure == null) {
+        failure = e;
+      }
+      state.notifyAll();
+    }
   }
 
   static JSONObject json(Query q, String id) {
