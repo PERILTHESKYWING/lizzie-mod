@@ -86,7 +86,9 @@ public final class HuntCli {
       System.exit(2);
       return;
     }
-    run(o, () -> KataGoJudge.start(o.engine), System.out);
+    List<String> engine = HuntEngineCommand.tuned(o.engine, Files::readAllLines);
+    System.out.println("engine: " + String.join(" ", engine));
+    run(o, () -> KataGoJudge.start(engine), System.out);
     System.exit(0);
   }
 

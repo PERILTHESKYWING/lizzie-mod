@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.tsumego.HuntEngineCommand;
 import featurecat.lizzie.tsumego.HuntLibrary;
 import featurecat.lizzie.tsumego.HuntedSgf;
 import featurecat.lizzie.tsumego.KataGoJudge;
@@ -190,7 +191,7 @@ public final class TsumegoHuntDialog extends JDialog {
       parts.add("-human-model");
       parts.add(human.toAbsolutePath().toString());
     }
-    return KataGoJudge.start(parts);
+    return KataGoJudge.start(HuntEngineCommand.tuned(parts, Files::readAllLines));
   }
 
   /** The root comment's second line: which ranks play the answer by instinct (HumanSL). */
