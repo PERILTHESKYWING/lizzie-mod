@@ -154,6 +154,11 @@ final class SearchBoard {
     return (y + 1) * stride + x + 1;
   }
 
+  /** The point at whole-board coordinates, which must lie inside the region's box. */
+  int pointAt(int wholeX, int wholeY) {
+    return point(wholeX - originX, wholeY - originY);
+  }
+
   /** The whole-board x coordinate of a point. */
   int x(int point) {
     return point % stride - 1 + originX;

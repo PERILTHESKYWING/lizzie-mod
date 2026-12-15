@@ -8,9 +8,10 @@ import java.util.Arrays;
  *
  * <p>Ko is played out instead of decided by a fixed rule. Each side has a count of ko threats
  * (outside the region, always answered). A side whose recapture is banned may spend one threat to
- * retake at once; with none left it must play elsewhere in the region or pass. A count of {@link
- * #UNLIMITED} never runs out. Sweeping these counts is what tells a clean kill from a ko and a
- * direct ko from an approach ko (see {@link TsumegoSolver}).
+ * retake at once; with none left it must play elsewhere in the region or pass. {@link #MANY} stands
+ * for threats without end: more than any searched balance needs, but still counted down, so a line
+ * of ko fights ends. Sweeping these counts is what tells a clean kill from a ko and a direct ko
+ * from an approach ko (see {@link TsumegoSolver}).
  *
  * <p>The attacker wins once every target stone has been captured. The defender wins once one of its
  * blocks is unconditionally alive (Benson), or when both sides pass in a row: then seki counts as
@@ -23,7 +24,16 @@ import java.util.Arrays;
  */
 final class ProofSearch {
   static final int INF = 1 << 28;
-  static final int UNLIMITED = 15;
+
+  /**
+   * Ko threats that stand for "without end". A true endless supply made every retake repeat the
+   * position with the same counts, so superko stopped the side with threats from retaking (a ko was
+   * scored as a clean kill); a large count that runs down keeps each retake a new position. A shape
+   * that needs more than 6 retakes by one side (long multi-step kos) could be misjudged; the
+   * creator's room limit keeps problems far smaller than that.
+   */
+  static final int MANY = 6;
+
   static final int PASS = -1;
 
   enum Verdict {
@@ -41,6 +51,7 @@ final class ProofSearch {
   private final java.util.function.BooleanSupplier stop;
   private long nodes;
   private boolean aborted;
+  private boolean koSeen;
   private long[] path = new long[256];
   private int pathTop;
   private Children[] childBuffers = new Children[64];
@@ -74,9 +85,20 @@ final class ProofSearch {
     return nodes;
   }
 
+  /**
+   * Whether any searched position had a ko retake that the ban or the threat counts decided, or the
+   * search used a result proven by an earlier search (whose kos it cannot see). When neither
+   * happened, the verdict holds for every threat count.
+   */
+  boolean koSeen() {
+    return koSeen;
+  }
+
   /** Runs the search from the current board. */
   Verdict prove(byte toMove, int attackerThreats, int defenderThreats, boolean afterPass) {
     aborted = false;
+    koSeen = false;
+    table.nextEpoch();
     pathTop = 0;
     State root = new State(toMove, attackerThreats, defenderThreats, afterPass);
     int[] result = mid(root, INF - 1, INF - 1, 0);
@@ -274,6 +296,11 @@ final class ProofSearch {
         long e = table.get(ch.key[i]);
         pnOf[i] = e == TranspositionTable.MISSING ? ch.initPn[i] : TranspositionTable.pn(e);
         dnOf[i] = e == TranspositionTable.MISSING ? ch.initDn[i] : TranspositionTable.dn(e);
+        if ((pnOf[i] == 0 || dnOf[i] == 0)
+            && e != TranspositionTable.MISSING
+            && table.older(ch.key[i])) {
+          koSeen = true;
+        }
       }
     }
     int pn = 0;
@@ -359,9 +386,9 @@ final class ProofSearch {
     int d = s.defenderThreats;
     if (ch.threat[i]) {
       if (s.toMove == board.attacker) {
-        a = a == UNLIMITED ? a : a - 1;
+        a--;
       } else {
-        d = d == UNLIMITED ? d : d - 1;
+        d--;
       }
     }
     pushPath(positionKey(a, d));
@@ -407,6 +434,7 @@ final class ProofSearch {
         }
         boolean threat = false;
         if (p == ko) {
+          koSeen = true;
           if (myThreats <= 0) {
             continue;
           }
@@ -420,9 +448,9 @@ final class ProofSearch {
         int d = s.defenderThreats;
         if (threat) {
           if (me == board.attacker) {
-            a = a == UNLIMITED ? a : a - 1;
+            a--;
           } else {
-            d = d == UNLIMITED ? d : d - 1;
+            d--;
           }
         }
         if (!onPath(positionKey(a, d))) {

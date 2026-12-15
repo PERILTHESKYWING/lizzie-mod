@@ -25,7 +25,7 @@ public final class TsumegoSolver {
 
   /**
    * @param nodesPerSearch node budget of one proof search
-   * @param tableLog2 the transposition table holds {@code 2 << tableLog2} entries (16 bytes each)
+   * @param tableLog2 the transposition table holds {@code 2 << tableLog2} entries (24 bytes each)
    */
   public TsumegoSolver(long nodesPerSearch, int tableLog2) {
     this.nodesPerSearch = nodesPerSearch;
@@ -70,9 +70,14 @@ public final class TsumegoSolver {
    * Solves the problem: its best result for {@code toMove}, the moves that reach it, a main line.
    */
   public TsumegoSolution solve(TsumegoPosition position, byte toMove) {
+    return solve(position, toMove, null);
+  }
+
+  /** {@link #solve(TsumegoPosition, byte)} when {@code known} (if not null) is already the best. */
+  TsumegoSolution solve(TsumegoPosition position, byte toMove, TsumegoOutcome known) {
     table.clear();
     SearchBoard board = new SearchBoard(position);
-    TsumegoOutcome best = evaluate(board, toMove);
+    TsumegoOutcome best = known != null ? known : evaluate(board, toMove);
     List<int[]> correct = new ArrayList<>();
     List<int[]> wrong = new ArrayList<>();
     List<int[]> unknown = new ArrayList<>();
@@ -105,6 +110,24 @@ public final class TsumegoSolver {
     }
     List<int[]> line = best.complete() ? mainLine(board, toMove, best) : Collections.emptyList();
     return new TsumegoSolution(best, correct, wrong, unknown, line, nodesUsed);
+  }
+
+  /**
+   * Whether {@code toMove} playing at (x, y) still reaches {@code best}, the position's best
+   * outcome for {@code toMove}; false for an illegal move, null when the search ran out of budget.
+   */
+  Boolean moveReaches(TsumegoPosition position, byte toMove, int x, int y, TsumegoOutcome best) {
+    if (!position.inRegion(x, y) || position.stoneAt(x, y) != TsumegoPosition.EMPTY) {
+      return Boolean.FALSE;
+    }
+    table.clear();
+    SearchBoard board = new SearchBoard(position);
+    if (!board.play(board.pointAt(x, y), toMove, false)) {
+      return Boolean.FALSE;
+    }
+    Boolean r = reaches(board, (byte) (3 - toMove), best);
+    board.undo();
+    return r;
   }
 
   /** True when no move can succeed: a kill problem that lives cleanly, or the reverse. */
@@ -156,6 +179,19 @@ public final class TsumegoSolver {
     return below == null ? null : !below;
   }
 
+  /**
+   * A main line from {@code position} with {@code toMove} to play, for the outcome {@link
+   * #evaluate} gave it: the winner's proven moves against the loser's toughest resistance. Entries
+   * as in {@link TsumegoSolution#mainLine()}.
+   */
+  List<int[]> mainLine(TsumegoPosition position, byte toMove, TsumegoOutcome best) {
+    if (!best.complete()) {
+      return Collections.emptyList();
+    }
+    table.clear();
+    return mainLine(new SearchBoard(position), toMove, best);
+  }
+
   private List<int[]> mainLine(SearchBoard board, byte toMove, TsumegoOutcome best) {
     boolean seki = best.killThreats() == TsumegoOutcome.NEVER;
     int s = seki ? best.sekiThreats() : best.killThreats();
@@ -185,10 +221,10 @@ public final class TsumegoSolver {
   /** Attacker and defender threat counts for a balance of {@code s} (attacker minus defender). */
   private static int[] counters(int s) {
     if (s == TsumegoOutcome.ALWAYS || s == ALWAYS_BELOW) {
-      return new int[] {0, ProofSearch.UNLIMITED};
+      return new int[] {0, ProofSearch.MANY};
     }
     if (s >= TsumegoOutcome.NEVER - 1) {
-      return new int[] {ProofSearch.UNLIMITED, 0};
+      return new int[] {ProofSearch.MANY, 0};
     }
     return s >= 0 ? new int[] {s, 0} : new int[] {0, -s};
   }
@@ -198,6 +234,9 @@ public final class TsumegoSolver {
     private final SearchBoard board;
     private final byte toMove;
     private final boolean sekiCountsForAttacker;
+
+    /** A verdict that no ko decided, so it holds at every threat balance; null until one. */
+    private Boolean anyBalance;
 
     Sweep(SearchBoard board, byte toMove, boolean sekiCountsForAttacker) {
       this.board = board;
@@ -210,6 +249,9 @@ public final class TsumegoSolver {
       if (s == ALWAYS_BELOW) {
         s = TsumegoOutcome.ALWAYS;
       }
+      if (anyBalance != null) {
+        return anyBalance;
+      }
       if (cancelled.getAsBoolean()) {
         return null;
       }
@@ -221,7 +263,11 @@ public final class TsumegoSolver {
       if (v == ProofSearch.Verdict.UNKNOWN) {
         return null;
       }
-      return v == ProofSearch.Verdict.ATTACKER_WINS;
+      boolean wins = v == ProofSearch.Verdict.ATTACKER_WINS;
+      if (!search.koSeen()) {
+        anyBalance = wins;
+      }
+      return wins;
     }
 
     /**

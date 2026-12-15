@@ -192,6 +192,20 @@ public class TsumeGoFrame extends JDialog {
           }
         });
     panel.add(btnSolve, 0);
+    JFontButton btnCreate =
+        new JFontButton(Lizzie.resourceBundle.getString("TsumegoCreate.button"));
+    btnCreate.setFocusable(false);
+    btnCreate.addActionListener(
+        e -> {
+          dispose();
+          TsumegoCreateDialog.open(
+              owner,
+              Lizzie.resourceBundle,
+              file ->
+                  owner instanceof LizzieFrame
+                      && ((LizzieFrame) owner).loadFile(file, false, false));
+        });
+    panel.add(btnCreate, 0);
     btnConfirm.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {

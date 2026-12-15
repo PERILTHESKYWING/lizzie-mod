@@ -9,7 +9,9 @@ final class TranspositionTable {
   private final int[] pn;
   private final int[] dn;
   private final int[] work;
+  private final int[] epochs;
   private final int mask;
+  private int epoch = 1;
 
   /**
    * @param log2Buckets the table holds {@code 2 << log2Buckets} entries
@@ -20,6 +22,7 @@ final class TranspositionTable {
     pn = new int[buckets * 2];
     dn = new int[buckets * 2];
     work = new int[buckets * 2];
+    epochs = new int[buckets * 2];
     mask = buckets - 1;
   }
 
@@ -81,6 +84,26 @@ final class TranspositionTable {
     return n;
   }
 
+  /** Starts a new search: entries stored from now on are told apart from older ones. */
+  void nextEpoch() {
+    epoch++;
+  }
+
+  /** True when {@code key} is stored and was last written before the current {@link #nextEpoch}. */
+  boolean older(long key) {
+    if (key == 0) {
+      return false;
+    }
+    int b = bucket(key);
+    if (keys[b] == key) {
+      return epochs[b] != epoch;
+    }
+    if (keys[b + 1] == key) {
+      return epochs[b + 1] != epoch;
+    }
+    return false;
+  }
+
   void clear() {
     java.util.Arrays.fill(keys, 0);
   }
@@ -108,5 +131,6 @@ final class TranspositionTable {
     pn[slot] = p;
     dn[slot] = d;
     work[slot] = (int) Math.min(Integer.MAX_VALUE, w);
+    epochs[slot] = epoch;
   }
 }
