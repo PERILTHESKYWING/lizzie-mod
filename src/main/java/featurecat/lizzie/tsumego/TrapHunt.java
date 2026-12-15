@@ -587,30 +587,54 @@ public final class TrapHunt {
     }
   }
 
+  /** Moves of each engine line compared when looking for where a second answer differs. */
+  static final int LINE_LOOK = 8;
+
   /**
-   * One stone added or removed next to the first other working move so that it fails while the
-   * answer still works and the shape stays shut in and unsettled; null when no tried edit does.
+   * One stone added or removed so that the first other working move fails while the answer still
+   * works and the shape stays shut in and unsettled; null when no tried edit does. As a composer
+   * does, the edits first go where the other move's line needs a point that the answer's line does
+   * not (a stone there, or an attacker stone next to it taken away), then anywhere next to the
+   * other move. Random edits next to it alone made 2 of about 180 problems unique.
    */
   private Edit removeAlternative(
       byte[] stones, byte attacker, boolean kill, int answer, List<Integer> others)
       throws IOException {
     int other = others.get(0);
     byte defender = (byte) (3 - attacker);
-    // Killing: help the defender near the other move, or take an attacker stone away there.
-    // Living: the reverse.
+    byte toPlay = kill ? attacker : defender;
+    // Killing: help the defender, or take an attacker stone away. Living: the reverse.
     byte adds = kill ? defender : attacker;
     byte removes = kill ? attacker : defender;
-    List<Integer> points = new ArrayList<>();
+    List<TsumegoJudge.Status> lines =
+        judge.statusAfter(
+            problem(stones, attacker), toPlay, new int[] {other, answer}, settings.visits);
+    Set<Integer> answerLine = new LinkedHashSet<>(pv(lines.get(1), answer));
+    Set<Integer> guided = new LinkedHashSet<>();
+    for (int q : pv(lines.get(0), other)) {
+      if (q == other || answerLine.contains(q)) {
+        continue;
+      }
+      guided.add(q);
+      for (int n : ShapeMiner.neighbours(q)) {
+        if (stones[n] == removes && !answerLine.contains(n)) {
+          guided.add(n);
+        }
+      }
+    }
+    List<Integer> near = new ArrayList<>();
     for (int q = 0; q < stones.length; q++) {
       // The other move's own point stays open: it must fail, not vanish.
       int reach = stones[q] == TsumegoPosition.EMPTY ? 1 : 2;
-      if (q != answer && q != other && distance(q, other) <= reach) {
-        points.add(q);
+      if (q != answer && q != other && distance(q, other) <= reach && !guided.contains(q)) {
+        near.add(q);
       }
     }
-    Collections.shuffle(points, random);
+    Collections.shuffle(near, random);
+    List<Integer> points = new ArrayList<>(guided);
+    points.remove(Integer.valueOf(answer));
+    points.addAll(near);
     int triedEdits = 0;
-    byte toPlay = kill ? attacker : defender;
     for (int q : points) {
       if (triedEdits >= settings.editsPerRound) {
         break;
@@ -646,6 +670,20 @@ public final class TrapHunt {
       }
     }
     return null;
+  }
+
+  /** The first {@link #LINE_LOOK} points of a searched first move's line, the move itself first. */
+  private static List<Integer> pv(TsumegoJudge.Status s, int first) {
+    List<Integer> out = new ArrayList<>(List.of(first));
+    if (!s.answer.moves.isEmpty()) {
+      int[] pv = s.answer.moves.get(0).pv;
+      for (int i = 1; i < pv.length && i < LINE_LOOK; i++) {
+        if (pv[i] >= 0) {
+          out.add(pv[i]);
+        }
+      }
+    }
+    return out;
   }
 
   /** Who moves first decides, with the frame {@code margin} empty lines beyond the stones. */
@@ -794,7 +832,7 @@ public final class TrapHunt {
       ShapeMiner.place(board, reply, (byte) (3 - toPlay));
       TsumegoJudge.Status root = judge.statusAt(p, toPlay, ints(line), visits);
       Set<Integer> set = new LinkedHashSet<>();
-      if (root.bestMove() >= 0) {
+      if (root.bestMove() >= 0 && board[root.bestMove()] == TsumegoPosition.EMPTY) {
         set.add(root.bestMove());
       }
       now = current(region, board);

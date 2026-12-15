@@ -69,6 +69,12 @@ class TrapHuntTest {
     /** Moves of the line after which no black move kills. */
     int refutedAt = -1;
 
+    /** The engine's line after OTHER, when it differs from the answer's. */
+    String[] otherPvTail;
+
+    /** A point where a white stone makes OTHER fail. */
+    int otherFailsWithWhiteAt = -1;
+
     int queries;
 
     @Override
@@ -105,6 +111,17 @@ class TrapHuntTest {
       } else if (allow != null) {
         first = KataGoJudge.point(allow.getJSONObject(0).getJSONArray("moves").getString(0), N, N);
         whiteLife = lifeAfterPercent.applyAsInt(first) / 100.0;
+        if (first == OTHER && otherFailsWithWhiteAt >= 0) {
+          String at =
+              KataGoJudge.coordinate(otherFailsWithWhiteAt % N, otherFailsWithWhiteAt / N, N);
+          JSONArray stones = q.getJSONArray("initialStones");
+          for (int i = 0; i < stones.length(); i++) {
+            JSONArray stone = stones.getJSONArray(i);
+            if (stone.getString(0).equals("W") && stone.getString(1).equals(at)) {
+              whiteLife = 0.9;
+            }
+          }
+        }
         if (first == ANSWER && q.getInt("maxVisits") >= deepVisits) {
           whiteLife = deepAnswerPercent / 100.0;
         } else if (deepLifeAfterPercent != null && q.getInt("maxVisits") >= deepVisits) {
@@ -142,7 +159,7 @@ class TrapHuntTest {
       String move =
           best == KataGoJudge.PASS ? "pass" : KataGoJudge.coordinate(best % N, best / N, N);
       JSONArray pv = new JSONArray().put(move);
-      for (String m : pvTail) {
+      for (String m : best == OTHER && otherPvTail != null ? otherPvTail : pvTail) {
         pv.put(m);
       }
       replies.add(
@@ -259,6 +276,25 @@ class TrapHuntTest {
         hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     assertEquals(1, found.size());
     assertEquals(1, stats.unique);
+  }
+
+  @Test
+  void aSecondAnswerIsEditedAwayWhereItsLineDiffersFromTheAnswers() throws IOException {
+    Script script = new Script();
+    // OTHER kills too, but only through C19, a point the answer's line never uses and two lines
+    // from OTHER (out of reach of the edits next to it): a white stone there leaves one answer.
+    script.lifeAfterPercent = m -> m == ANSWER || m == OTHER ? -90 : 90;
+    script.otherPvTail = new String[] {"C19", "A17"};
+    int c19 = 2;
+    script.otherFailsWithWhiteAt = c19;
+    script.mainLine = new String[] {"C17", "B19", "A18", "A17", "A19"};
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, stats.uniqueAfterEdits);
+    assertEquals(1, found.size());
+    assertEquals(TsumegoPosition.WHITE, found.get(0).stones[c19]);
+    assertEquals("+W@" + c19, found.get(0).edits.get(0));
   }
 
   @Test

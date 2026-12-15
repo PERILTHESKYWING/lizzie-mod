@@ -281,7 +281,7 @@ public final class ShapeMiner {
     return chain;
   }
 
-  private static int[] neighbours(int p) {
+  static int[] neighbours(int p) {
     int x = p % SIZE;
     int y = p / SIZE;
     int[] out = new int[4];
