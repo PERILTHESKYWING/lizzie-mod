@@ -169,6 +169,7 @@ public final class TrapHunt {
     public long shallowTrap;
     public long open;
     public long copies;
+    public long settled;
 
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
@@ -193,6 +194,7 @@ public final class TrapHunt {
       c.shallowTrap = shallowTrap;
       c.open = open;
       c.copies = copies;
+      c.settled = settled;
       return c;
     }
   }
@@ -288,6 +290,7 @@ public final class TrapHunt {
     }
     int open = mined.size() - positions.size();
     stats.add(s -> s.open += open);
+    positions = undecided(positions, stats);
     // The instinctive move of each side, from the raw network.
     List<KataGoJudge.Query> raw = new ArrayList<>();
     for (ShapeMiner.Position m : positions) {
@@ -343,6 +346,40 @@ public final class TrapHunt {
       }
     }
     return found;
+  }
+
+  /**
+   * The positions where who moves first decides the defender's fate, searched in one batch. Changed
+   * samples come without the network's quick screen and most are settled (on the CPU 9 of 128):
+   * each would have cost both trap searches before {@link #finish} found that out. {@link #finish}
+   * asks the same searches again and mostly gets them from the engine link's cache.
+   */
+  private List<ShapeMiner.Position> undecided(List<ShapeMiner.Position> positions, Stats stats)
+      throws IOException {
+    if (positions.isEmpty()) {
+      return positions;
+    }
+    List<KataGoJudge.Query> queries = new ArrayList<>();
+    List<TsumegoJudge.Problem> problems = new ArrayList<>();
+    for (ShapeMiner.Position m : positions) {
+      TsumegoJudge.Problem p =
+          new TsumegoJudge.Problem(m.stones, SIZE, SIZE, m.attacker, TsumegoJudge.MARGIN);
+      problems.add(p);
+      queries.add(TsumegoJudge.query(p, m.attacker, settings.visits));
+      queries.add(TsumegoJudge.query(p, (byte) (3 - m.attacker), settings.visits));
+    }
+    List<KataGoJudge.Answer> answers = engine.ask(queries);
+    List<ShapeMiner.Position> out = new ArrayList<>();
+    for (int i = 0; i < positions.size(); i++) {
+      TsumegoJudge.Problem p = problems.get(i);
+      if (TsumegoJudge.life(p, answers.get(2 * i)) < -CLEAR
+          && TsumegoJudge.life(p, answers.get(2 * i + 1)) > CLEAR) {
+        out.add(positions.get(i));
+      }
+    }
+    int settled = positions.size() - out.size();
+    stats.add(s -> s.settled += settled);
+    return out;
   }
 
   /** Runs the traps' checks, {@link Settings#parallel} at a time, results in order. */

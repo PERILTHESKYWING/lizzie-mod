@@ -87,6 +87,12 @@ class TrapHuntTest {
 
     int queries;
 
+    /** Searches restricted to given first moves so far (the trap and answer checks). */
+    int restricted;
+
+    /** Unrestricted searches see White alive whoever moves first. */
+    boolean settledAlive;
+
     @Override
     public void send(String line) {
       queries++;
@@ -95,6 +101,9 @@ class TrapHuntTest {
       double whiteLife;
       int first = -1;
       JSONArray allow = q.optJSONArray("allowMoves");
+      if (allow != null) {
+        restricted++;
+      }
       JSONArray played = q.getJSONArray("moves");
       int k = played.length();
       boolean passed = k > 0 && played.getJSONArray(k - 1).getString(1).equals("pass");
@@ -163,7 +172,7 @@ class TrapHuntTest {
           whiteLife = deepLifeAfterPercent.applyAsInt(first) / 100.0;
         }
       } else {
-        whiteLife = blackToPlay ? -0.9 : 0.9;
+        whiteLife = blackToPlay && !settledAlive ? -0.9 : 0.9;
       }
       JSONArray own = new JSONArray();
       JSONArray policy = new JSONArray();
@@ -638,6 +647,20 @@ class TrapHuntTest {
     assertArrayEquals(
         new int[] {ANSWER, b19, a18},
         hunt(script).mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
+  }
+
+  @Test
+  void aSettledPositionCostsNoTrapSearch() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.settledAlive = true;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.settled);
+    assertEquals(0, stats.traps);
+    assertEquals(0, script.restricted, "no search of a first move");
   }
 
   @Test
