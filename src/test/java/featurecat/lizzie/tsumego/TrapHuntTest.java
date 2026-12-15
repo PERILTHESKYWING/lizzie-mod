@@ -474,11 +474,12 @@ class TrapHuntTest {
     assertArrayEquals(
         new int[] {ANSWER, b19, a18, a17, c19},
         hunt.mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
-    // Once Black could ignore White's A17, the line ends at Black's A18.
+    // Once Black could ignore White's A17, the line ends at Black's A18 (a new engine link: the
+    // first one keeps its answers).
     script.settledAfter = 4;
     assertArrayEquals(
         new int[] {ANSWER, b19, a18},
-        hunt.mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
+        hunt(script).mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
   }
 
   @Test

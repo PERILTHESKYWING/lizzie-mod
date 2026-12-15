@@ -21,6 +21,7 @@ class KataGoJudgeTest {
     private final Random random = new Random(7);
     int waiting;
     int mostWaiting;
+    int sent;
 
     @Override
     public synchronized void send(String line) {
@@ -31,6 +32,7 @@ class KataGoJudgeTest {
               .put("rootInfo", new JSONObject().put("winrate", q.getDouble("komi")))
               .toString());
       waiting++;
+      sent++;
       mostWaiting = Math.max(mostWaiting, waiting);
       notifyAll();
     }
@@ -77,5 +79,22 @@ class KataGoJudgeTest {
     assertTrue(
         link.mostWaiting <= KataGoJudge.IN_FLIGHT,
         "at most " + KataGoJudge.IN_FLIGHT + " queries in the engine, was " + link.mostWaiting);
+  }
+
+  @Test
+  @Timeout(30)
+  void aQuestionAskedBeforeIsAnsweredWithoutTheEngine() throws Exception {
+    Shuffling link = new Shuffling();
+    KataGoJudge judge = new KataGoJudge(link);
+    KataGoJudge.Query q = new KataGoJudge.Query(new byte[19 * 19], 19, 19, 7, (byte) 1, 100);
+    KataGoJudge.Query same = new KataGoJudge.Query(new byte[19 * 19], 19, 19, 7, (byte) 1, 100);
+    KataGoJudge.Query deeper = new KataGoJudge.Query(new byte[19 * 19], 19, 19, 7, (byte) 1, 400);
+    judge.ask(List.of(q));
+    assertEquals(1, link.sent);
+    assertEquals(7, judge.ask(List.of(same)).get(0).blackWinrate, 1e-9);
+    assertEquals(1, link.sent, "the same search is not asked again");
+    assertEquals(1, judge.cacheHits());
+    judge.ask(List.of(deeper));
+    assertEquals(2, link.sent, "more visits are a different search");
   }
 }

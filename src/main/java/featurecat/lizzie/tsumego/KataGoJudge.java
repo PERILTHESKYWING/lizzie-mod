@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -163,6 +164,18 @@ public final class KataGoJudge implements AutoCloseable {
   private final Map<String, Query> pending = new HashMap<>();
   private final Map<String, Answer> arrived = new HashMap<>();
 
+  /** Searches answered before, by query: the hunt asks about the same position again. */
+  private final Map<String, Answer> answered =
+      new LinkedHashMap<String, Answer>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Answer> eldest) {
+          return size() > CACHE;
+        }
+      };
+
+  private final Map<String, String> askedAs = new HashMap<>();
+  private long cacheHits;
+
   public KataGoJudge(Link link) {
     this.link = link;
   }
@@ -230,10 +243,14 @@ public final class KataGoJudge implements AutoCloseable {
   /** Queries in flight at once, so that a big batch does not pile up in the engine's input. */
   static final int IN_FLIGHT = 32;
 
+  /** Answers kept for repeated queries (a few MB). */
+  static final int CACHE = 2048;
+
   /** Searches every query; the answers come back in the same order. */
   public List<Answer> ask(List<Query> queries) throws IOException {
     int n = queries.size();
     String[] ids = new String[n];
+    String[] keys = new String[n];
     Answer[] answers = new Answer[n];
     int sent = 0;
     int got = 0;
@@ -241,8 +258,17 @@ public final class KataGoJudge implements AutoCloseable {
       List<Integer> toSend = new ArrayList<>();
       synchronized (state) {
         while (sent < n && inFlight < IN_FLIGHT) {
+          keys[sent] = json(queries.get(sent), "").toString();
+          Answer known = answered.get(keys[sent]);
+          if (known != null) {
+            answers[sent++] = known;
+            got++;
+            cacheHits++;
+            continue;
+          }
           ids[sent] = "t" + nextId++;
           pending.put(ids[sent], queries.get(sent));
+          askedAs.put(ids[sent], keys[sent]);
           inFlight++;
           toSend.add(sent++);
         }
@@ -254,7 +280,7 @@ public final class KataGoJudge implements AutoCloseable {
       }
       synchronized (state) {
         for (int i = 0; i < sent; i++) {
-          if (answers[i] == null && arrived.containsKey(ids[i])) {
+          if (answers[i] == null && ids[i] != null && arrived.containsKey(ids[i])) {
             answers[i] = arrived.remove(ids[i]);
             got++;
           }
@@ -310,12 +336,22 @@ public final class KataGoJudge implements AutoCloseable {
       if (q == null) {
         return;
       }
+      String key = askedAs.remove(id);
       inFlight--;
       if (r.has("error")) {
         failure = new IOException("KataGo: " + r.optString("error"));
         throw failure;
       }
-      arrived.put(id, parse(r, q));
+      Answer a = parse(r, q);
+      arrived.put(id, a);
+      answered.put(key, a);
+    }
+  }
+
+  /** Queries answered from earlier searches so far. */
+  public long cacheHits() {
+    synchronized (state) {
+      return cacheHits;
     }
   }
 
