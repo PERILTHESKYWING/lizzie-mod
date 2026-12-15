@@ -1,0 +1,318 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.Config;
+import featurecat.lizzie.tsumego.HuntEngineCommand;
+import featurecat.lizzie.tsumego.HuntLibrary;
+import featurecat.lizzie.tsumego.HuntedSgf;
+import featurecat.lizzie.tsumego.KataGoJudge;
+import featurecat.lizzie.tsumego.ShapeMiner;
+import featurecat.lizzie.tsumego.TrapHunt;
+import featurecat.lizzie.util.AnalysisEngineCommandHelper;
+import featurecat.lizzie.util.Utils;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GraphicsEnvironment;
+import java.awt.GridLayout;
+import java.awt.Window;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.MessageFormat;
+import java.util.List;
+import java.util.ResourceBundle;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import javax.swing.BorderFactory;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The big-problem hunt: KataGo plays new insides in sample walls and keeps the positions where its
+ * own first instinct fails and one hidden move works. The hunt runs on in the background after the
+ * window closes, and once started it comes back by itself a minute after the app starts, until the
+ * user presses Stop; problems wait in the work folder's {@code tsumego/hunt/new} and open one at a
+ * time.
+ */
+public final class TsumegoHuntDialog extends JDialog {
+  private static final Logger LOG = LoggerFactory.getLogger(TsumegoHuntDialog.class);
+
+  /** One hunt for the whole app (event thread only). */
+  private static HuntLibrary library;
+
+  private static TrapHunt.Stats lastStats = new TrapHunt.Stats();
+  private static int lastFound;
+  private static String lastError = "";
+  private static int sampleCount;
+  private static TsumegoHuntDialog showing;
+  private static boolean resumeScheduled;
+
+  /** How long after start-up a hunt left running resumes, so the app's own engine starts first. */
+  static final int RESUME_DELAY_MS = 60_000;
+
+  private final ResourceBundle bundle;
+  private final Predicate<File> open;
+  private final JFontLabel status = new JFontLabel(" ");
+  private final JFontLabel samples = new JFontLabel(" ");
+  private final JFontButton startStop = new JFontButton(" ");
+  private final JFontButton next = new JFontButton(" ");
+
+  private TsumegoHuntDialog(Window owner, ResourceBundle bundle, Predicate<File> open) {
+    super(owner, bundle.getString("TsumegoHunt.title"), ModalityType.MODELESS);
+    this.bundle = bundle;
+    this.open = open;
+    setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+    JFontLabel note =
+        new JFontLabel(
+            "<html><body style='width:380px'>"
+                + bundle.getString("TsumegoHunt.note")
+                + "</body></html>");
+    JPanel text = new JPanel(new GridLayout(0, 1, 0, 6));
+    text.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
+    text.add(note);
+    text.add(samples);
+    text.add(status);
+    JFontButton load = new JFontButton(bundle.getString("TsumegoHunt.samples"));
+    load.addActionListener(e -> loadSamples());
+    startStop.addActionListener(e -> startOrStop());
+    next.addActionListener(e -> openNext());
+    JFontButton close = new JFontButton(bundle.getString("TsumegoCreate.cancel"));
+    close.addActionListener(e -> dispose());
+    JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+    buttons.add(load);
+    buttons.add(startStop);
+    buttons.add(next);
+    buttons.add(close);
+    getContentPane().add(text, BorderLayout.CENTER);
+    getContentPane().add(buttons, BorderLayout.SOUTH);
+    refresh();
+    pack();
+    setLocationRelativeTo(owner);
+  }
+
+  /**
+   * Shows the hunt window and starts the hunt if it is not running yet.
+   *
+   * @param settings the app's settings, for the analysis engine command
+   * @param open loads a problem file onto the board; false when that failed
+   */
+  public static void open(
+      Window owner, ResourceBundle bundle, Supplier<Config> settings, Predicate<File> open) {
+    if (showing != null && showing.isDisplayable()) {
+      showing.toFront();
+      return;
+    }
+    HuntLibrary lib = library(bundle, settings);
+    TsumegoHuntDialog dialog = new TsumegoHuntDialog(owner, bundle, open);
+    showing = dialog;
+    if (!lib.running()) {
+      dialog.startOrStop();
+    }
+    dialog.setVisible(true);
+  }
+
+  /**
+   * Starts the hunt a minute from now if it was running when the app last closed (the user did not
+   * press Stop). Only the first call per app run counts.
+   */
+  public static void resumeLater(ResourceBundle bundle, Supplier<Config> settings) {
+    if (resumeScheduled || GraphicsEnvironment.isHeadless()) {
+      return;
+    }
+    resumeScheduled = true;
+    Timer timer =
+        new Timer(
+            RESUME_DELAY_MS,
+            e -> {
+              if (Files.exists(folder().resolve(HuntLibrary.RESUME_MARK))) {
+                HuntLibrary lib = library(bundle, settings);
+                if (!lib.running()) {
+                  lib.start(listener());
+                  if (showing != null && showing.isDisplayable()) {
+                    showing.refresh();
+                  }
+                }
+              }
+            });
+    timer.setRepeats(false);
+    timer.start();
+  }
+
+  static Path folder() {
+    return Config.resolvedWorkDirPath().resolve("tsumego").resolve("hunt");
+  }
+
+  private static HuntLibrary library(ResourceBundle bundle, Supplier<Config> settings) {
+    if (library == null) {
+      library =
+          new HuntLibrary(
+              folder(),
+              () -> startEngine(settings.get()),
+              f ->
+                  HuntedSgf.write(
+                      f,
+                      bundle.getString(
+                          f.kill ? "TsumegoCreate.task.kill" : "TsumegoCreate.task.live"),
+                      rankNote(bundle, f.humanRank),
+                      bundle.getString(
+                          f.kill ? "TsumegoCreate.correct.kill" : "TsumegoCreate.correct.live"),
+                      bundle.getString(
+                          f.kill ? "TsumegoCreate.wrong.lives" : "TsumegoCreate.wrong.dies"),
+                      "LizzieYzy Next"),
+              TrapHunt.Settings.standard());
+      List<byte[]> boards = readSamples();
+      sampleCount = boards.size();
+      library.setSamples(boards);
+    }
+    return library;
+  }
+
+  private static KataGoJudge startEngine(Config settings) throws IOException {
+    AnalysisEngineCommandHelper.Result r =
+        AnalysisEngineCommandHelper.resolveHumanSlCommand(settings);
+    if (!r.isSuccess()) {
+      throw new IOException(r.getMessage());
+    }
+    List<String> parts = Utils.splitCommand(r.getCommand());
+    for (int i = 0; i < parts.size(); i++) {
+      if ("gtp".equalsIgnoreCase(parts.get(i))) {
+        parts.set(i, "analysis");
+      }
+    }
+    // With the HumanSL model the hunt also rates each problem by the ranks whose instinct finds it.
+    Path human = HumanSlGameController.resolveDefaultHumanModel();
+    if (human != null && !parts.contains("-human-model") && !parts.contains("--human-model")) {
+      parts.add("-human-model");
+      parts.add(human.toAbsolutePath().toString());
+    }
+    return KataGoJudge.start(HuntEngineCommand.tuned(parts, Files::readAllLines));
+  }
+
+  /** The root comment's second line: which ranks play the answer by instinct (HumanSL). */
+  static String rankNote(ResourceBundle bundle, int humanRank) {
+    if (humanRank == TrapHunt.NOT_RATED) {
+      return "";
+    }
+    if (humanRank >= TrapHunt.RANKS.length) {
+      return bundle.getString("TsumegoHunt.rankBeyond");
+    }
+    String rank = TrapHunt.RANKS[humanRank].substring("rank_".length());
+    String number = rank.substring(0, rank.length() - 1);
+    String label =
+        MessageFormat.format(
+            bundle.getString(rank.endsWith("d") ? "TsumegoHunt.dan" : "TsumegoHunt.kyu"), number);
+    return MessageFormat.format(bundle.getString("TsumegoHunt.rank"), label);
+  }
+
+  private static List<byte[]> readSamples() {
+    Path file = folder().resolve("samples.txt");
+    try {
+      return Files.exists(file)
+          ? ShapeMiner.parseSamples(Files.readAllLines(file, StandardCharsets.UTF_8))
+          : List.of();
+    } catch (IOException e) {
+      LOG.warn("Could not read the hunt's samples {}", file, e);
+      return List.of();
+    }
+  }
+
+  private void loadSamples() {
+    JFileChooser chooser = new JFileChooser();
+    if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+      return;
+    }
+    try {
+      List<String> lines =
+          Files.readAllLines(chooser.getSelectedFile().toPath(), StandardCharsets.UTF_8);
+      List<byte[]> boards = ShapeMiner.parseSamples(lines);
+      if (boards.isEmpty()) {
+        Utils.showMsg(bundle.getString("TsumegoHunt.noSamples"));
+        return;
+      }
+      Files.createDirectories(folder());
+      Files.write(folder().resolve("samples.txt"), lines, StandardCharsets.UTF_8);
+      // A running hunt switches to the new walls at its next batch.
+      library.setSamples(boards);
+      sampleCount = boards.size();
+    } catch (IOException e) {
+      LOG.warn("Could not load hunt samples", e);
+      Utils.showMsg(e.getLocalizedMessage());
+    }
+    refresh();
+  }
+
+  private void startOrStop() {
+    if (library.running()) {
+      library.setResumeWanted(false);
+      library.stop();
+    } else {
+      library.setResumeWanted(true);
+      library.start(listener());
+    }
+    refresh();
+  }
+
+  /** Shows the background thread's counts in the window, if it is open. */
+  private static HuntLibrary.Listener listener() {
+    lastError = "";
+    return (stats, found, error) ->
+        SwingUtilities.invokeLater(
+            () -> {
+              lastStats = stats;
+              lastFound = found;
+              if (error != null) {
+                lastError = error;
+              }
+              if (showing != null && showing.isDisplayable()) {
+                showing.refresh();
+              }
+            });
+  }
+
+  private void openNext() {
+    try {
+      Path file = library.takeNext();
+      if (file != null && !open.test(file.toFile())) {
+        Utils.showMsg(MessageFormat.format(bundle.getString("TsumegoCreate.openFailed"), file));
+      }
+    } catch (IOException e) {
+      LOG.warn("Could not open the next hunted problem", e);
+      Utils.showMsg(e.getLocalizedMessage());
+    }
+    refresh();
+  }
+
+  private void refresh() {
+    samples.setText(
+        sampleCount == 0
+            ? bundle.getString("TsumegoHunt.cornersOnly")
+            : MessageFormat.format(bundle.getString("TsumegoHunt.samplesLoaded"), sampleCount));
+    TrapHunt.Stats s = lastStats;
+    String counts =
+        MessageFormat.format(
+            bundle.getString("TsumegoHunt.status"),
+            s.positions,
+            s.traps,
+            s.unsettled,
+            s.hiddenAnswer,
+            lastFound);
+    status.setText(
+        lastError.isEmpty()
+            ? counts
+            : counts
+                + " "
+                + MessageFormat.format(bundle.getString("TsumegoHunt.stopped"), lastError));
+    boolean running = library != null && library.running();
+    startStop.setText(bundle.getString(running ? "TsumegoHunt.stop" : "TsumegoHunt.start"));
+    int waiting = library == null ? 0 : library.fresh().size();
+    next.setText(MessageFormat.format(bundle.getString("TsumegoHunt.next"), waiting));
+    next.setEnabled(waiting > 0);
+    pack();
+  }
+}

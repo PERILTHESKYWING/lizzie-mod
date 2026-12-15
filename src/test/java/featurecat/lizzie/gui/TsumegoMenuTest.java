@@ -16,7 +16,7 @@ class TsumegoMenuTest {
       ResourceBundle.getBundle("l10n.DisplayStrings", Locale.ROOT);
 
   @Test
-  void itemsSolveCreateAndCaptureInThatOrder() {
+  void itemsSolveCreateHuntAndCaptureInThatOrder() {
     List<String> calls = new ArrayList<>();
     TsumegoMenu.Actions actions =
         new TsumegoMenu.Actions() {
@@ -31,19 +31,25 @@ class TsumegoMenuTest {
           }
 
           @Override
+          public void hunt() {
+            calls.add("hunt");
+          }
+
+          @Override
           public void capture() {
             calls.add("capture");
           }
         };
     JMenuItem[] items = TsumegoMenu.items(bundle, actions);
-    assertEquals(3, items.length);
+    assertEquals(4, items.length);
     assertEquals(bundle.getString("TsumegoSolve.button") + " (Shift+E)", items[0].getText());
     assertEquals(bundle.getString("TsumegoCreate.button"), items[1].getText());
-    assertEquals(bundle.getString("Menu.captureTsumeGo"), items[2].getText());
+    assertEquals(bundle.getString("TsumegoHunt.button"), items[2].getText());
+    assertEquals(bundle.getString("Menu.captureTsumeGo"), items[3].getText());
     for (JMenuItem item : items) {
       item.doClick(0);
     }
-    assertEquals(List.of("solve", "create", "capture"), calls);
+    assertEquals(List.of("solve", "create", "hunt", "capture"), calls);
   }
 
   @Test

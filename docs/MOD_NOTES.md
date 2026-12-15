@@ -218,6 +218,31 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   An edit may lower the score by at most `STYLE_SLACK`, a trim not at all; results below `MIN_STYLE` are dropped.
   The boards and the training scripts are in the project files (`tsumego-creator/`), never in this repository
   (101weiqi content).
+- Big-problem hunt (Tsumego menu "Find big problems", `gui/TsumegoHuntDialog`, runs the settings' analysis engine plus
+  the HumanSL model when installed): `tsumego/KataGoJudge` (analysis engine link: at most 32 queries in flight, answers
+  read on their own thread, or both sides block once the pipes fill; several threads may ask at once, whichever waits reads
+  and hands each answer to its caller, so `TrapHunt` checks `Settings.parallel` traps side by side and keeps a GPU busy), `TsumegoFrame`/`TsumegoJudge` (whole-board frame
+  2 lines beyond the stones' box; komi gives the defender the region minus 0.6 x its room, so the win rate follows life
+  and death: balancing the frame alone left a living defender 50 points behind, every move at 0%), `ShapeMiner` (walls
+  of the user's own samples: the defender is the colour that cannot reach row/column 11 past the other's stones and
+  closed gaps; its stones against the wall stay as the outline, the inside is played anew by KataGo's policy weighted
+  to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `TrapHunt` (skips
+  positions whose defender is not visibly shut in, `TrapHunt.enclosed`, also after every edit and trim: the file has no
+  frame, and the first GPU find was a group that could walk out; keeps positions where a 5d player's instinct, HumanSL `rank_5d` on the bare diagram, fails under search and one other move
+  works; edits away second answers, trims stones the problem does without (strays always, others only down to 12 stones, the big samples' 10th percentile), searches again at 4x visits, builds the main line move by move (the defender resisting inside the problem; the line keeps only key moves, each the only one that works, as XIAO asked for every step, and needs 3 of them), drops traps whose refutation KataGo's raw net sees after one reply (the instinct must still look
+  right 2 plies into its refuting line; 3 of 10 earlier CPU finds were such one-look traps), refutes up to
+  3 tempting moves), `HuntedSgf` (only the problem's own stones: XIAO found the whole-board frame in the files a pointless outside wall, so it stays a tool of the check; rank note), `HuntCli` (the hunt without the window, for runs on a GPU machine; it also saves the problems dropped only
+  for a short main line in `near/`, `TrapHunt.onNearMiss`, to check that rule: 24 of 26 on the first GPU run; each comment gives `readingDepth`,
+  the moves of the answer's line played before the raw net sees it work), `HuntEngineCommand` (both start the
+  engine with up to 8 searches of the config's total threads, e.g. 8x4 for 2x16, by `-override-config` under the key the
+  config uses: KataGo 1.15 refuses `numSearchThreads` next to `numSearchThreadsPerAnalysisThread`), `HuntLibrary` (low-priority background loop,
+  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository; new samples switch
+  the walls at the next batch; once started, the hunt resumes a minute after the app opens until the user presses Stop,
+  by a `running` mark in that folder, scheduled from `TsumegoMenu.of`). Measured: on the
+  framed board HumanSL's amateur profiles are nearly flat (answer share 0.11 to 0.19 from 10k to 9d), on the bare
+  diagram they sharpen with rank; with KataGo's own instinct as the trap the CPU hunt found about one problem an hour,
+  with the 5d human's two in four minutes. On 80 of XIAO's 101weiqi problems b10c128 at 100 visits judged only 29%
+  unsettled with the frame 2 lines away and 14% at 4, so real problems lean on a near frame; judge at 2.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

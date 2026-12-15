@@ -103,6 +103,14 @@ public final class AnalysisEngineCommandHelper {
    * command remains in the profile. In that case HumanSL should use the current bundle rather than
    * fail with the stale path. Valid external commands are intentionally left untouched.
    */
+  /**
+   * {@link #resolveHumanSlCommand(String)} for the settings' analysis command; null settings give
+   * none.
+   */
+  public static Result resolveHumanSlCommand(Config config) {
+    return resolveHumanSlCommand(config == null ? "" : config.analysisEngineCommand);
+  }
+
   public static Result resolveHumanSlCommand(String configuredCommand) {
     KataGoAutoSetupHelper.SetupSnapshot snapshot = KataGoAutoSetupHelper.inspectLocalSetup();
     Result result =
