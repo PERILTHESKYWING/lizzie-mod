@@ -227,7 +227,7 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   closed gaps; its stones against the wall stay as the outline, the inside is played anew by KataGo's policy weighted
   to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `TrapHunt` (keeps
   positions where a 5d player's instinct, HumanSL `rank_5d` on the bare diagram, fails under search and one other move
-  works; edits away second answers, trims stones the problem does without, searches again at 4x visits, refutes up to
+  works; edits away second answers, trims stones the problem does without (strays always, others only down to 12 stones, the big samples' 10th percentile), searches again at 4x visits, refutes up to
   3 tempting moves), `HuntedSgf` (frame + komi in the SGF, rank note), `HuntLibrary` (low-priority background loop,
   `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository). Measured: on the
   framed board HumanSL's amateur profiles are nearly flat (answer share 0.11 to 0.19 from 10k to 9d), on the bare

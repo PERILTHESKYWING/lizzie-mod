@@ -162,9 +162,33 @@ class TrapHuntTest {
     assertEquals(1, stats.unique);
     assertEquals(1, stats.confirmed);
     assertEquals(TrapHunt.NOT_RATED, f.humanRank, "the engine has no human model");
-    // The script's verdicts ignore the stones, so the trimmer takes away what it may: only stones
-    // whose removal keeps White shut in, and never below three white stones.
-    assertTrue(f.edits.stream().allMatch(e -> e.startsWith("-@")), f.edits.toString());
+    // Nine linked stones are already fewer than a trimmed problem keeps: nothing is taken away.
+    assertTrue(f.edits.isEmpty(), f.edits.toString());
+    assertEquals(3, ShapeMiner.count(f.stones, TsumegoPosition.WHITE, null));
+  }
+
+  @Test
+  void trimmingStopsWhileTheProblemIsStillAsBigAsARealOne() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    byte[] shape = shape();
+    // A second black wall behind the first: the script's verdicts ignore the stones, so each of
+    // these could go, but the trimmer stops at TrapHunt.MIN_STONES.
+    int[][] outer = {{0, 4}, {1, 4}, {2, 4}, {3, 3}, {4, 2}, {4, 1}, {4, 0}};
+    for (int[] p : outer) {
+      shape[p[1] * N + p[0]] = TsumegoPosition.BLACK;
+    }
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(
+                List.of(new ShapeMiner.Position(shape, TsumegoPosition.BLACK)),
+                new TrapHunt.Stats());
+    assertEquals(1, found.size());
+    TrapHunt.Found f = found.get(0);
+    assertEquals(16 - TrapHunt.MIN_STONES, f.edits.size(), f.edits.toString());
+    assertEquals(
+        TrapHunt.MIN_STONES,
+        f.stones.length - ShapeMiner.count(f.stones, TsumegoPosition.EMPTY, null));
     assertTrue(ShapeMiner.shutIn(f.stones, TsumegoPosition.WHITE) != null);
     assertEquals(3, ShapeMiner.count(f.stones, TsumegoPosition.WHITE, null));
   }

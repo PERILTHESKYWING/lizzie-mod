@@ -443,9 +443,18 @@ public final class TrapHunt {
   static final int MAX_TRIM_TRIES = 24;
 
   /**
+   * Stones a problem keeps at least when trimming takes away stones that are not stray: the 10th
+   * percentile of XIAO's 101weiqi samples with room 18 or more (median 17). Trimmed down to the
+   * bone, a hunted problem came out as 3 stones against 6 in an open corner, smaller than any big
+   * real problem.
+   */
+  static final int MIN_STONES = 12;
+
+  /**
    * The problem with the stones it does without taken away, farthest from the answer first: each
    * removal must leave the defender shut in and the answer the only move that works. Composers draw
    * no stone that does not matter; mined shapes carry stray stones from the game they came from.
+   * Strays always go; other stones only while the problem keeps {@link #MIN_STONES}.
    */
   private byte[] trimmed(byte[] stones, byte attacker, boolean kill, int answer, List<String> edits)
       throws IOException {
@@ -473,6 +482,10 @@ public final class TrapHunt {
     for (int q : order) {
       if (tries >= MAX_TRIM_TRIES || removed >= MAX_TRIMS) {
         break;
+      }
+      if (ShapeMiner.linked(stones, q)
+          && stones.length - ShapeMiner.count(stones, TsumegoPosition.EMPTY, null) <= MIN_STONES) {
+        continue;
       }
       byte[] e = stones.clone();
       e[q] = TsumegoPosition.EMPTY;
