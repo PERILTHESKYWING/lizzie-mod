@@ -76,6 +76,20 @@ class ShapeMinerTest {
   }
 
   @Test
+  void aStoneWithoutANeighbourDiagonalOrOneSpaceJumpIsAStray() {
+    byte[] b = new byte[S * S];
+    b[0] = TsumegoPosition.WHITE;
+    b[2] = TsumegoPosition.WHITE; // one-space jump from (0, 0)
+    b[S + 3] = TsumegoPosition.WHITE; // diagonal to (2, 0)
+    assertTrue(ShapeMiner.compact(b, TsumegoPosition.WHITE));
+    b[3 * S + 5] = TsumegoPosition.WHITE; // a knight's move away: stray
+    assertFalse(ShapeMiner.compact(b, TsumegoPosition.WHITE));
+    b[3 * S + 5] = TsumegoPosition.EMPTY;
+    b[1] = TsumegoPosition.BLACK; // the jump's point taken: (0, 0) is cut off
+    assertFalse(ShapeMiner.compact(b, TsumegoPosition.WHITE));
+  }
+
+  @Test
   void skipsSamplesWhereNeitherColourIsShutIn() {
     byte[] open =
         sample(

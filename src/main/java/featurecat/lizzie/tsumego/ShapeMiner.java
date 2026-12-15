@@ -520,25 +520,41 @@ public final class ShapeMiner {
     return false;
   }
 
-  /** Every stone of {@code colour} has another within two lines (no stray stones). */
+  /**
+   * Every stone of {@code colour} is linked to another of its colour: next to it, diagonal to it,
+   * or a one-space jump away along a line with the point between empty. A stone without such a link
+   * reads as a stray in a problem diagram (a critic's first complaint about mined shapes).
+   */
   static boolean compact(byte[] board, byte colour) {
     for (int p = 0; p < board.length; p++) {
-      if (board[p] != colour) {
-        continue;
-      }
-      boolean near = false;
-      for (int q = 0; q < board.length && !near; q++) {
-        near =
-            q != p
-                && board[q] == colour
-                && Math.abs(q % SIZE - p % SIZE) <= 2
-                && Math.abs(q / SIZE - p / SIZE) <= 2;
-      }
-      if (!near) {
+      if (board[p] == colour && !linked(board, p)) {
         return false;
       }
     }
     return true;
+  }
+
+  static boolean linked(byte[] board, int p) {
+    byte colour = board[p];
+    int x = p % SIZE;
+    int y = p / SIZE;
+    for (int dy = -2; dy <= 2; dy++) {
+      for (int dx = -2; dx <= 2; dx++) {
+        int nx = x + dx;
+        int ny = y + dy;
+        if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE) {
+          continue;
+        }
+        boolean near = Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+        boolean jump =
+            (Math.abs(dx) == 2 && dy == 0 || Math.abs(dy) == 2 && dx == 0)
+                && board[(y + dy / 2) * SIZE + x + dx / 2] == TsumegoPosition.EMPTY;
+        if ((near || jump) && board[ny * SIZE + nx] == colour) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /** Empty points beyond the sample's count at which a position is full enough to record. */

@@ -100,6 +100,18 @@ public final class TrapHunt {
   /** {@link Found#humanRank} when no human model answered. */
   public static final int NOT_RATED = -1;
 
+  /** What {@link #humanRank} returns when not even a 9d would consider the answer. */
+  static final int UNNATURAL = -2;
+
+  /**
+   * Share of a 9d's first instinct below which an answer is one no human would look at: such
+   * positions are unnatural (found by elimination, not by shape), not hard in a good way.
+   */
+  static final float MIN_HUMAN_SHARE = 0.02f;
+
+  /** Moves the main line must have at least (the answer included): short lines are not 5d. */
+  static final int MIN_MAIN_LINE = 5;
+
   static int rankIndex(String profile) {
     for (int i = 0; i < RANKS.length; i++) {
       if (RANKS[i].equals(profile)) {
@@ -119,6 +131,9 @@ public final class TrapHunt {
     public long uniqueAfterEdits;
     public long confirmed;
     public long humanEasy;
+    public long loose;
+    public long unnatural;
+    public long shortLine;
 
     /** A copy for another thread to read. */
     public synchronized Stats copy() {
@@ -131,6 +146,9 @@ public final class TrapHunt {
       c.uniqueAfterEdits = uniqueAfterEdits;
       c.confirmed = confirmed;
       c.humanEasy = humanEasy;
+      c.loose = loose;
+      c.unnatural = unnatural;
+      c.shortLine = shortLine;
       return c;
     }
   }
@@ -308,7 +326,15 @@ public final class TrapHunt {
       instinct = -1;
     }
     stones = trimmed(stones, attacker, kill, answer, edits);
+    if (!ShapeMiner.compact(stones, (byte) (3 - attacker))) {
+      stats.loose++;
+      return null;
+    }
     int rank = humanRank(stones, attacker, toPlay, answer);
+    if (rank == UNNATURAL) {
+      stats.unnatural++;
+      return null;
+    }
     if (rank != NOT_RATED && rank < settings.minHumanRank) {
       stats.humanEasy++;
       return null;
@@ -324,6 +350,10 @@ public final class TrapHunt {
       }
     }
     int[] main = line(stones, attacker, toPlay, answer);
+    if (main.length < MIN_MAIN_LINE) {
+      stats.shortLine++;
+      return null;
+    }
     List<int[]> wrong = new ArrayList<>();
     if (instinct >= 0) {
       wrong.add(line(stones, attacker, toPlay, instinct));
@@ -353,12 +383,16 @@ public final class TrapHunt {
       queries.add(humanQuery(stones, toPlay, profile));
     }
     List<KataGoJudge.Answer> answers = engine.ask(queries);
+    float[] strongest = answers.get(RANKS.length - 1).humanPolicy;
+    if (strongest == null) {
+      return NOT_RATED;
+    }
+    if (strongest[answer] < MIN_HUMAN_SHARE) {
+      return UNNATURAL;
+    }
     int rank = RANKS.length;
     for (int i = RANKS.length - 1; i >= 0; i--) {
       float[] human = answers.get(i).humanPolicy;
-      if (human == null) {
-        return NOT_RATED;
-      }
       int[] top = topMoves(p, human, 1);
       if (top.length == 0 || top[0] != answer) {
         break;
@@ -406,7 +440,7 @@ public final class TrapHunt {
   static final int MAX_TRIMS = 10;
 
   /** Removals searched at most when trimming a problem. */
-  static final int MAX_TRIM_TRIES = 16;
+  static final int MAX_TRIM_TRIES = 24;
 
   /**
    * The problem with the stones it does without taken away, farthest from the answer first: each
@@ -423,7 +457,17 @@ public final class TrapHunt {
         order.add(q);
       }
     }
-    order.sort((a, b) -> Integer.compare(distance(b, answer), distance(a, answer)));
+    // Stray stones (linked to none of their colour) first, then the farthest from the answer.
+    byte[] before = stones;
+    order.sort(
+        (a, b) -> {
+          boolean strayA = !ShapeMiner.linked(before, a);
+          boolean strayB = !ShapeMiner.linked(before, b);
+          if (strayA != strayB) {
+            return strayA ? -1 : 1;
+          }
+          return Integer.compare(distance(b, answer), distance(a, answer));
+        });
     int tries = 0;
     int removed = 0;
     for (int q : order) {
@@ -432,7 +476,9 @@ public final class TrapHunt {
       }
       byte[] e = stones.clone();
       e[q] = TsumegoPosition.EMPTY;
-      if (ShapeMiner.count(e, defender, null) < 3 || ShapeMiner.shutIn(e, defender) == null) {
+      if (ShapeMiner.count(e, defender, null) < 3
+          || ShapeMiner.shutIn(e, defender) == null
+          || !ShapeMiner.compact(e, defender)) {
         continue;
       }
       tries++;

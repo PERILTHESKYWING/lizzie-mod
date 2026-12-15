@@ -40,6 +40,12 @@ class TrapHuntTest {
      */
     int humanFindsFrom = -1;
 
+    /** The engine's line after its first move: four more moves near the shape by default. */
+    String[] pvTail = {"C17", "D18", "A17", "D17"};
+
+    /** The 9d's share of the answer when humanFindsFrom is set (the top move gets 0.6). */
+    double answerShare9d = 0.6;
+
     int queries;
 
     @Override
@@ -73,13 +79,20 @@ class TrapHuntTest {
         int top = rank >= humanFindsFrom ? ANSWER : INSTINCT;
         human = new JSONArray();
         for (int i = 0; i < N * N; i++) {
-          human.put(i == top ? 0.6 : 0.001);
+          double share = i == top ? 0.6 : 0.001;
+          if (i == ANSWER && rank == TrapHunt.RANKS.length - 1) {
+            share = answerShare9d;
+          }
+          human.put(share);
         }
         human.put(0.0);
       }
       int best = first >= 0 ? first : ANSWER;
       String move = KataGoJudge.coordinate(best % N, best / N, N);
-      JSONArray pv = new JSONArray().put(move).put("C17").put("D18");
+      JSONArray pv = new JSONArray().put(move);
+      for (String m : pvTail) {
+        pv.put(m);
+      }
       replies.add(
           new JSONObject()
               .put("id", q.getString("id"))
@@ -140,7 +153,7 @@ class TrapHuntTest {
     assertEquals(ANSWER, f.answer);
     assertEquals(INSTINCT, f.instinct);
     assertEquals(ANSWER, f.mainLine[0]);
-    assertEquals(3, f.mainLine.length);
+    assertEquals(5, f.mainLine.length);
     assertEquals(2, f.wrongLines.size());
     assertEquals(INSTINCT, f.wrongLines.get(0)[0]);
     assertEquals(OTHER, f.wrongLines.get(1)[0], "the other tempting move is refuted too");
@@ -221,6 +234,32 @@ class TrapHuntTest {
     assertEquals(1, found.size());
     assertEquals(TsumegoPosition.EMPTY, found.get(0).stones[8 * N + 8]);
     assertEquals("-@" + (8 * N + 8), found.get(0).edits.get(0));
+  }
+
+  @Test
+  void dropsAnAnswerNotEvenA9dWouldLookAt() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.humanFindsFrom = TrapHunt.RANKS.length; // no profile's instinct is the answer
+    script.answerShare9d = 0.005;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        huntFrom5d(script)
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.unnatural);
+  }
+
+  @Test
+  void dropsAProblemWhoseMainLineIsShort() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.pvTail = new String[] {"C17"};
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.shortLine);
   }
 
   @Test
