@@ -1,0 +1,1 @@
+- New Tsumego menu in the main menu (and the toolbar's Tsumego button): Solve this position exactly (Shift+E), Create a problem and Capture from screen. The old tsumego frame with fixed ko threats is gone.

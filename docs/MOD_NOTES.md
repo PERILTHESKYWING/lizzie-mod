@@ -192,10 +192,12 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko
-  threat balance -3..+3: clean kill, ko with threats needed, seki, life), `TsumegoReport` (wording). Started from the
-  tsumego frame's Solve button (`gui/TsumegoSolveDialog`, 30 s limit, main line as a branch). XIAO (2026-12-13): the old
-  frame analysis adds fixed ko threats, so it scored approach kos (缓气劫) like clean kills; this replaces it once the
-  KataGo-guided search for open shapes lands. Big open shapes (15+ empty points) often stay unproven by df-pn alone.
+  threat balance -3..+3: clean kill, ko with threats needed, seki, life), `TsumegoReport` (wording). The main menu's
+  Tsumego menu (`gui/TsumegoMenu`, also the toolbar's Tsumego button as a pop-up) holds Solve (`gui/TsumegoSolveDialog`,
+  Shift+E, 30 s limit, main line as a branch), Create and Capture from screen. XIAO (2026-12-15) wanted solver and creator
+  as features of their own, so the old tsumego frame (`TsumeGoFrame` + `rules/Tsumego`, fixed ko threats that scored
+  approach kos (缓气劫) like clean kills) was removed; its `TsumeGoFrame.*` strings and `tsumeGo*` config keys stay unused
+  for now (upstream sync). Big open shapes (15+ empty points) often stay unproven by df-pn alone.
   `TsumegoReferenceTest` checks the search against plain minimax on random small corners: keep it passing when adding
   pruning (a looser own-eye rule once skipped false eyes and connecting moves, giving false life).
 - Ko threats in the solver: "unlimited" is `ProofSearch.MANY` (6) and counts down like any number. A counter that never
