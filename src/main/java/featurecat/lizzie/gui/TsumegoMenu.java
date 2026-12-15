@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import java.awt.Color;
 import java.awt.Component;
@@ -74,8 +75,14 @@ final class TsumegoMenu {
     return new JMenuItem[] {solve, create, hunt, capture};
   }
 
-  /** The actions of the main window {@code frame} supplies (it may not exist yet when built). */
+  /**
+   * The actions of the main window {@code frame} supplies (it may not exist yet when built). Built
+   * once at start-up, so it also lets a hunt left running resume ({@link
+   * TsumegoHuntDialog#resumeLater}).
+   */
   static Actions of(Supplier<LizzieFrame> frame, ResourceBundle bundle) {
+    Supplier<Config> settings = () -> Lizzie.config;
+    TsumegoHuntDialog.resumeLater(bundle, settings);
     return new Actions() {
       @Override
       public void solve() {
@@ -91,8 +98,7 @@ final class TsumegoMenu {
       @Override
       public void hunt() {
         LizzieFrame owner = frame.get();
-        TsumegoHuntDialog.open(
-            owner, bundle, () -> Lizzie.config, file -> owner.loadFile(file, false, false));
+        TsumegoHuntDialog.open(owner, bundle, settings, file -> owner.loadFile(file, false, false));
       }
 
       @Override

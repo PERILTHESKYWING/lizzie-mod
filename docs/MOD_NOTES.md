@@ -231,7 +231,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   works; edits away second answers, trims stones the problem does without (strays always, others only down to 12 stones, the big samples' 10th percentile), searches again at 4x visits, builds the main line move by move (the defender resisting inside the problem; the line keeps only key moves, each the only one that works, as XIAO asked for every step, and needs 3 of them), drops traps whose refutation KataGo's raw net sees after one reply (the instinct must still look
   right 2 plies into its refuting line; 3 of 10 earlier CPU finds were such one-look traps), refutes up to
   3 tempting moves), `HuntedSgf` (only the problem's own stones: XIAO found the whole-board frame in the files a pointless outside wall, so it stays a tool of the check; rank note), `HuntCli` (the hunt without the window, for runs on a GPU machine), `HuntLibrary` (low-priority background loop,
-  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository). Measured: on the
+  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository; new samples switch
+  the walls at the next batch; once started, the hunt resumes a minute after the app opens until the user presses Stop,
+  by a `running` mark in that folder, scheduled from `TsumegoMenu.of`). Measured: on the
   framed board HumanSL's amateur profiles are nearly flat (answer share 0.11 to 0.19 from 10k to 9d), on the bare
   diagram they sharpen with rank; with KataGo's own instinct as the trap the CPU hunt found about one problem an hour,
   with the 5d human's two in four minutes. On 80 of XIAO's 101weiqi problems b10c128 at 100 visits judged only 29%

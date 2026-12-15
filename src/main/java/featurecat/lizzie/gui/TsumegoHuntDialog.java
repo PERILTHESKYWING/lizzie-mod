@@ -10,6 +10,7 @@ import featurecat.lizzie.util.AnalysisEngineCommandHelper;
 import featurecat.lizzie.util.Utils;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.Window;
 import java.io.File;
@@ -27,14 +28,16 @@ import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * The big-problem hunt: KataGo plays new insides in sample walls and keeps the positions where its
  * own first instinct fails and one hidden move works. The hunt runs on in the background after the
- * window closes, until Stop or the app's exit; problems wait in the work folder's {@code
- * tsumego/hunt/new} and open one at a time.
+ * window closes, and once started it comes back by itself a minute after the app starts, until the
+ * user presses Stop; problems wait in the work folder's {@code tsumego/hunt/new} and open one at a
+ * time.
  */
 public final class TsumegoHuntDialog extends JDialog {
   private static final Logger LOG = LoggerFactory.getLogger(TsumegoHuntDialog.class);
@@ -47,6 +50,10 @@ public final class TsumegoHuntDialog extends JDialog {
   private static String lastError = "";
   private static int sampleCount;
   private static TsumegoHuntDialog showing;
+  private static boolean resumeScheduled;
+
+  /** How long after start-up a hunt left running resumes, so the app's own engine starts first. */
+  static final int RESUME_DELAY_MS = 60_000;
 
   private final ResourceBundle bundle;
   private final Predicate<File> open;
@@ -107,6 +114,33 @@ public final class TsumegoHuntDialog extends JDialog {
       dialog.startOrStop();
     }
     dialog.setVisible(true);
+  }
+
+  /**
+   * Starts the hunt a minute from now if it was running when the app last closed (the user did not
+   * press Stop). Only the first call per app run counts.
+   */
+  public static void resumeLater(ResourceBundle bundle, Supplier<Config> settings) {
+    if (resumeScheduled || GraphicsEnvironment.isHeadless()) {
+      return;
+    }
+    resumeScheduled = true;
+    Timer timer =
+        new Timer(
+            RESUME_DELAY_MS,
+            e -> {
+              if (Files.exists(folder().resolve(HuntLibrary.RESUME_MARK))) {
+                HuntLibrary lib = library(bundle, settings);
+                if (!lib.running()) {
+                  lib.start(listener());
+                  if (showing != null && showing.isDisplayable()) {
+                    showing.refresh();
+                  }
+                }
+              }
+            });
+    timer.setRepeats(false);
+    timer.start();
   }
 
   static Path folder() {
@@ -202,12 +236,9 @@ public final class TsumegoHuntDialog extends JDialog {
       }
       Files.createDirectories(folder());
       Files.write(folder().resolve("samples.txt"), lines, StandardCharsets.UTF_8);
+      // A running hunt switches to the new walls at its next batch.
       library.setSamples(boards);
       sampleCount = boards.size();
-      if (library.running()) {
-        // The walls are read when a hunt starts.
-        library.stop();
-      }
     } catch (IOException e) {
       LOG.warn("Could not load hunt samples", e);
       Utils.showMsg(e.getLocalizedMessage());
@@ -217,24 +248,30 @@ public final class TsumegoHuntDialog extends JDialog {
 
   private void startOrStop() {
     if (library.running()) {
+      library.setResumeWanted(false);
       library.stop();
     } else {
-      lastError = "";
-      library.start(
-          (stats, found, error) ->
-              SwingUtilities.invokeLater(
-                  () -> {
-                    lastStats = stats;
-                    lastFound = found;
-                    if (error != null) {
-                      lastError = error;
-                    }
-                    if (showing != null && showing.isDisplayable()) {
-                      showing.refresh();
-                    }
-                  }));
+      library.setResumeWanted(true);
+      library.start(listener());
     }
     refresh();
+  }
+
+  /** Shows the background thread's counts in the window, if it is open. */
+  private static HuntLibrary.Listener listener() {
+    lastError = "";
+    return (stats, found, error) ->
+        SwingUtilities.invokeLater(
+            () -> {
+              lastStats = stats;
+              lastFound = found;
+              if (error != null) {
+                lastError = error;
+              }
+              if (showing != null && showing.isDisplayable()) {
+                showing.refresh();
+              }
+            });
   }
 
   private void openNext() {

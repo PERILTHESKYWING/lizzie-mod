@@ -19,8 +19,9 @@ import org.slf4j.LoggerFactory;
  * with KataGo, and saves every problem found as an SGF file in its folder. One low-priority thread
  * owns the engine; {@link #start} and {@link #stop} may be called from any thread.
  *
- * <p>The folder holds {@code new/} (not opened yet), {@code seen/} (handed out) and {@code
- * stats.json} (counts so far, for tuning on the user's machine).
+ * <p>The folder holds {@code new/} (not opened yet), {@code seen/} (handed out), {@code stats.json}
+ * (counts so far, for tuning on the user's machine) and {@code running} while the user wants the
+ * hunt to come back when the app starts again.
  */
 public final class HuntLibrary {
   private static final Logger LOG = LoggerFactory.getLogger(HuntLibrary.class);
@@ -34,6 +35,9 @@ public final class HuntLibrary {
    * 20 or more; 18 keeps about the biggest sixth.
    */
   static final int MIN_ROOM = 18;
+
+  /** File in the folder that says the hunt should resume when the app starts. */
+  public static final String RESUME_MARK = "running";
 
   /** What the background thread reports. */
   public interface Listener {
@@ -52,6 +56,8 @@ public final class HuntLibrary {
   private volatile Thread worker;
   private volatile boolean stopping;
   private volatile List<byte[]> samples = new ArrayList<>();
+  private List<byte[]> wallsFrom;
+  private List<ShapeMiner.Start> walls;
   private final TrapHunt.Stats stats = new TrapHunt.Stats();
 
   public HuntLibrary(
@@ -65,9 +71,47 @@ public final class HuntLibrary {
     this.settings = settings;
   }
 
-  /** Sample problems whose walls the miner reuses; without any it plays in empty corners. */
+  /**
+   * Sample problems whose walls the miner reuses; without any it plays in the creator's own
+   * sketches. A running hunt switches to them at its next batch.
+   */
   public void setSamples(List<byte[]> samples) {
     this.samples = new ArrayList<>(samples);
+  }
+
+  /** Whether the hunt should start again by itself when the app starts. */
+  public boolean resumeWanted() {
+    return Files.exists(folder.resolve(RESUME_MARK));
+  }
+
+  /** Remembers whether the hunt should start again by itself when the app starts. */
+  public void setResumeWanted(boolean wanted) {
+    Path mark = folder.resolve(RESUME_MARK);
+    try {
+      if (wanted) {
+        Files.createDirectories(folder);
+        if (!Files.exists(mark)) {
+          Files.createFile(mark);
+        }
+      } else {
+        Files.deleteIfExists(mark);
+      }
+    } catch (IOException e) {
+      LOG.warn("Could not update {}", mark, e);
+    }
+  }
+
+  /** The walls of the samples set last (worker thread only). */
+  List<ShapeMiner.Start> currentWalls(Random random) {
+    List<byte[]> now = samples;
+    if (now != wallsFrom) {
+      wallsFrom = now;
+      walls = ShapeMiner.walls(now, MIN_ROOM);
+      if (walls.isEmpty()) {
+        walls = sketchedWalls(random);
+      }
+    }
+    return walls;
   }
 
   public boolean running() {
@@ -144,15 +188,11 @@ public final class HuntLibrary {
     int found = 0;
     try (KataGoJudge engine = starter.start()) {
       Random random = new Random();
-      List<ShapeMiner.Start> walls = ShapeMiner.walls(samples, MIN_ROOM);
-      if (walls.isEmpty()) {
-        walls = sketchedWalls(random);
-      }
       ShapeMiner miner = new ShapeMiner(engine, random);
       TrapHunt hunt = new TrapHunt(engine, settings, random);
       listener.progress(stats.copy(), found, null);
       while (!stopping) {
-        List<ShapeMiner.Position> positions = miner.mine(walls, GAMES_PER_BATCH);
+        List<ShapeMiner.Position> positions = miner.mine(currentWalls(random), GAMES_PER_BATCH);
         if (stopping) {
           break;
         }
