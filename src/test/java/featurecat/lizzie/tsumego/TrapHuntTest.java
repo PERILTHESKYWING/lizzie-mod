@@ -76,6 +76,9 @@ class TrapHuntTest {
     /** A point where a white stone makes OTHER fail. */
     int otherFailsWithWhiteAt = -1;
 
+    /** Moves of the instinct's line after which the raw network (1 visit) sees that it fails. */
+    int rawSeesRefutationAfter = 3;
+
     int queries;
 
     @Override
@@ -106,6 +109,11 @@ class TrapHuntTest {
                 && ((k < mainLine.length && first == KataGoJudge.point(mainLine[k], N, N))
                     || (k == secondAnswerAt && first == secondAnswer));
         whiteLife = kills ? -0.9 : 0.9;
+      } else if (k > 0
+          && q.getInt("maxVisits") == 1
+          && played.getJSONArray(0).getString(1).equals(KataGoJudge.coordinate(0, 0, N))) {
+        // Raw view along the instinct's (A19's) refutation.
+        whiteLife = k >= rawSeesRefutationAfter ? 0.9 : -0.9;
       } else if (k > 0) {
         whiteLife = blackToPlay ? -0.9 : 0.9;
         first = k < mainLine.length ? KataGoJudge.point(mainLine[k], N, N) : KataGoJudge.PASS;
@@ -320,6 +328,29 @@ class TrapHuntTest {
       assertEquals(ANSWER, f.answer);
       assertArrayEquals(found.get(0).mainLine, f.mainLine);
     }
+  }
+
+  @Test
+  void dropsATrapWhoseRefutationTheNetworkSeesAtOnce() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // Right after the instinctive move, before White's refuting reply, the raw network already
+    // sees that White lives.
+    script.rawSeesRefutationAfter = 1;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.shallowTrap);
+    // Seen only after the refuting reply and Black's next move: kept.
+    script.rawSeesRefutationAfter = 3;
+    assertEquals(
+        1,
+        hunt(script)
+            .hunt(
+                List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)),
+                new TrapHunt.Stats())
+            .size());
   }
 
   @Test

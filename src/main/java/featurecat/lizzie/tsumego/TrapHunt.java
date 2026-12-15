@@ -165,6 +165,7 @@ public final class TrapHunt {
     public long unnatural;
     public long shortLine;
     public long refutedLater;
+    public long shallowTrap;
 
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
@@ -186,6 +187,7 @@ public final class TrapHunt {
       c.unnatural = unnatural;
       c.shortLine = shortLine;
       c.refutedLater = refutedLater;
+      c.shallowTrap = shallowTrap;
       return c;
     }
   }
@@ -445,7 +447,12 @@ public final class TrapHunt {
     }
     List<int[]> wrong = new ArrayList<>();
     if (instinct >= 0) {
-      wrong.add(line(stones, attacker, toPlay, instinct));
+      int[] trap = line(stones, attacker, toPlay, instinct);
+      if (seenThrough(stones, attacker, kill, trap) < MIN_DECEPTION) {
+        stats.add(s -> s.shallowTrap++);
+        return null;
+      }
+      wrong.add(trap);
     }
     for (int move : tempting(tried, answer, instinct)) {
       if (wrong.size() >= MAX_WRONG_LINES) {
@@ -870,6 +877,33 @@ public final class TrapHunt {
       }
     }
     return out;
+  }
+
+  /**
+   * Moves of the instinct's refutation line that must be played before the network's raw intuition
+   * (no search) sees that the instinct fails: a trap whose refutation shows at once is a one-look
+   * problem; one that still looks right after the refuting reply has to be read out.
+   */
+  static final int MIN_DECEPTION = 2;
+
+  /**
+   * How many moves of {@code line} (the wrong first move and its refutation) are played before the
+   * raw network sees that the first move fails; {@code line.length + 1} when it never does.
+   */
+  int seenThrough(byte[] stones, byte attacker, boolean kill, int[] line) throws IOException {
+    TsumegoJudge.Problem p = problem(stones, attacker);
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    List<KataGoJudge.Query> queries = new ArrayList<>();
+    for (int k = 1; k <= line.length; k++) {
+      queries.add(TsumegoJudge.query(p, toPlay, 1).after(Arrays.copyOf(line, k)));
+    }
+    List<KataGoJudge.Answer> answers = engine.ask(queries);
+    for (int k = 0; k < answers.size(); k++) {
+      if (fails(kill, TsumegoJudge.life(p, answers.get(k)))) {
+        return k + 1;
+      }
+    }
+    return line.length + 1;
   }
 
   /** Moves of a main line at most. */
