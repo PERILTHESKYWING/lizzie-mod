@@ -555,9 +555,10 @@ class TrapHuntTest {
     for (String p : new String[] {"pa", "pb", "pc", "sd", "rd", "qd"}) {
       assertTrue(white.contains("[" + p + "]"), white);
     }
-    // The frame fills the rest of the board: two empty lines, then stones.
-    assertFalse(black.contains("[nd]") || white.contains("[nd]"), sgf);
-    assertTrue(black.contains("[aa]") || white.contains("[aa]"), sgf);
+    // Only the problem's own stones: no frame filling the rest of the board.
+    assertEquals(3, black.length() / 4, black);
+    assertEquals(6, white.length() / 4, white);
+    assertFalse(black.contains("[aa]") || white.contains("[aa]"), sgf);
     assertTrue(sgf.contains("(;B[qc];W[ra]C[right])"), sgf);
     assertTrue(sgf.contains("(;B[sa]C[wrong];W[qa])"), sgf);
     assertTrue(sgf.contains("(;B[sb]C[wrong];W[pa])"), sgf);

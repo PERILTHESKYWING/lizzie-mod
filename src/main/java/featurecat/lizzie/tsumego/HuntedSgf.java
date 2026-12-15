@@ -6,9 +6,9 @@ package featurecat.lizzie.tsumego;
  * variation, then each tempting wrong move (the network's instinct first) with the engine's
  * refutation.
  *
- * <p>The rest of the board carries the frame the problem was judged with (two empty lines beyond
- * its stones, then each side's area, komi set to balance them), so KataGo analysing the file in
- * Lizzie sees the problem exactly as it was checked.
+ * <p>Only the problem's own stones are written. The frame KataGo judged it with (the rest of the
+ * board filled) is a tool of the check, not part of the problem: XIAO found the big outside wall in
+ * the files pointless. The problem's own wall shuts the defender in.
  */
 public final class HuntedSgf {
   static final int SIZE = TrapHunt.SIZE;
@@ -29,18 +29,16 @@ public final class HuntedSgf {
       String wrong,
       String application) {
     boolean swap = f.toPlay == TsumegoPosition.WHITE;
-    TsumegoFrame.Framed framed = TrapHunt.problem(f.stones, f.attacker).framed();
-    double komi = swap ? -framed.komi : framed.komi;
     StringBuilder sb = new StringBuilder();
     sb.append("(;GM[1]FF[4]CA[UTF-8]");
     sb.append("AP[").append(escape(application)).append(']');
-    sb.append("SZ[").append(SIZE).append("]KM[").append(komi(komi)).append("]PL[B]");
+    sb.append("SZ[").append(SIZE).append("]KM[7.5]PL[B]");
     sb.append("C[").append(escape(note.isEmpty() ? task : task + "\n" + note)).append(']');
     for (byte colour : new byte[] {TsumegoPosition.BLACK, TsumegoPosition.WHITE}) {
       byte shown = swap ? (byte) (3 - colour) : colour;
       boolean any = false;
-      for (int p = 0; p < framed.stones.length; p++) {
-        if (framed.stones[p] == colour) {
+      for (int p = 0; p < f.stones.length; p++) {
+        if (f.stones[p] == colour) {
           if (!any) {
             sb.append(shown == TsumegoPosition.BLACK ? "AB" : "AW");
             any = true;
@@ -72,10 +70,6 @@ public final class HuntedSgf {
       }
     }
     sb.append(")\n");
-  }
-
-  static String komi(double komi) {
-    return komi == Math.rint(komi) ? String.valueOf((long) komi) : String.valueOf(komi);
   }
 
   /** The SGF point of a top-left board index, mirrored into the top-right corner. */

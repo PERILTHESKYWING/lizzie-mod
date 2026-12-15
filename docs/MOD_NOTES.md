@@ -228,7 +228,7 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `TrapHunt` (keeps
   positions where a 5d player's instinct, HumanSL `rank_5d` on the bare diagram, fails under search and one other move
   works; edits away second answers, trims stones the problem does without (strays always, others only down to 12 stones, the big samples' 10th percentile), searches again at 4x visits, builds the main line move by move (the defender resisting inside the problem; the line keeps only key moves, each the only one that works, as XIAO asked for every step, and needs 3 of them), refutes up to
-  3 tempting moves), `HuntedSgf` (frame + komi in the SGF, rank note), `HuntLibrary` (low-priority background loop,
+  3 tempting moves), `HuntedSgf` (only the problem's own stones: XIAO found the whole-board frame in the files a pointless outside wall, so it stays a tool of the check; rank note), `HuntCli` (the hunt without the window, for runs on a GPU machine), `HuntLibrary` (low-priority background loop,
   `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository). Measured: on the
   framed board HumanSL's amateur profiles are nearly flat (answer share 0.11 to 0.19 from 10k to 9d), on the bare
   diagram they sharpen with rank; with KataGo's own instinct as the trap the CPU hunt found about one problem an hour,
