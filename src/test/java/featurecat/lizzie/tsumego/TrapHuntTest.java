@@ -727,6 +727,37 @@ class TrapHuntTest {
     assertEquals("short line, two answers after move 1", near.get(0).dropped);
   }
 
+  @Test
+  void calibrationMeasuresASampleAsTheHuntWould() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    SampleCalibration c = new SampleCalibration(hunt(script), 10);
+    SampleCalibration.Row r = c.measure(7, roomyShape());
+    assertEquals("kill", r.goal);
+    assertEquals(1, r.killWorking);
+    assertEquals(ANSWER, r.answer);
+    assertEquals(TrapHunt.MIN_MAIN_LINE, r.mainLine);
+    assertFalse(r.instinctFinds, "the instinct (A19) is not the answer");
+    assertTrue(r.csv().startsWith("7,B,kill,1,"), r.csv());
+    List<String> summary = SampleCalibration.summary(List.of(r));
+    assertTrue(
+        summary.get(1).contains("one working first move 1, the 5d instinct finds it 0"),
+        summary.toString());
+    assertTrue(summary.get(1).endsWith("moves 1"), summary.toString());
+  }
+
+  @Test
+  void calibrationTellsSettledSamplesAndOnesWithoutAShutInColour() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> 90;
+    script.settledAlive = true;
+    SampleCalibration c = new SampleCalibration(hunt(script), 10);
+    assertEquals("settled", c.measure(0, roomyShape()).goal);
+    byte[] lone = new byte[N * N];
+    lone[3 * N + 3] = TsumegoPosition.BLACK;
+    assertEquals("no shut-in colour", c.measure(1, lone).goal);
+  }
+
   /** White's three stones with room around them inside a black wall on the fifth lines. */
   private static byte[] roomyShape() {
     byte[] s = new byte[N * N];

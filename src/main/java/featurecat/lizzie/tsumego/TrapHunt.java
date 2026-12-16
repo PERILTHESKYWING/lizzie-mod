@@ -678,6 +678,21 @@ public final class TrapHunt {
     return rank;
   }
 
+  /**
+   * The instinctive first move of {@code toPlay}: the 5d player's one look at the diagram, or the
+   * raw network's without a human model, as the hunt picks its traps; -1 when there is none.
+   */
+  int instinct(byte[] stones, byte attacker, byte toPlay) throws IOException {
+    TsumegoJudge.Problem p = problem(stones, attacker);
+    List<KataGoJudge.Answer> a =
+        engine.ask(
+            List.of(
+                humanQuery(stones, toPlay, INSTINCT_PROFILE), TsumegoJudge.query(p, toPlay, 1)));
+    float[] human = a.get(0).humanPolicy;
+    int[] top = topMoves(p, human != null ? human : a.get(1).policy, 1);
+    return top.length == 0 ? -1 : top[0];
+  }
+
   /** The human player whose first instinct a problem must beat (with a human model). */
   static final String INSTINCT_PROFILE = "rank_5d";
 
