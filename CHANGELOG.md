@@ -4,6 +4,7 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Find big problems now also starts from your own sample problems, changing a few stones until a new answer is the only one, and drops results that are just the sample's own problem. A problem it finds twice is saved once. Load samples takes SGF problems and whole folders of them (stones in one corner), not only a text file of boards. It also changes the shape where an answer's line ends too soon, so the next move is the only one that works or the reply becomes a threat, keeps only problems with a second hidden move that a 5-dan's instinct misses, and skips positions it has already checked.
 - Find big problems keeps a GPU busier: three hunts share one KataGo, which now runs 16 searches at once, so one slow check no longer leaves the GPU waiting.
 - Tsumego menu: Find big problems (KataGo). In the background KataGo plays new fights inside the walls of your own sample problems and keeps the shapes where a 5d player's instinct (HumanSL) fails and one hidden move works, each checked again with a longer search. Problems open one at a time, with refutations of the tempting wrong moves and the outer frame KataGo judged them with.
 - New Tsumego menu in the main menu (and the toolbar's Tsumego button): Solve this position exactly (Shift+E), Create a problem and Capture from screen. The old tsumego frame with fixed ko threats is gone.
