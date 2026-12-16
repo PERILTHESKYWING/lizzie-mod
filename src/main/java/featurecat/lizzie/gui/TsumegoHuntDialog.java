@@ -5,6 +5,7 @@ import featurecat.lizzie.tsumego.HuntEngineCommand;
 import featurecat.lizzie.tsumego.HuntLibrary;
 import featurecat.lizzie.tsumego.HuntedSgf;
 import featurecat.lizzie.tsumego.KataGoJudge;
+import featurecat.lizzie.tsumego.SampleFiles;
 import featurecat.lizzie.tsumego.ShapeMiner;
 import featurecat.lizzie.tsumego.TrapHunt;
 import featurecat.lizzie.util.AnalysisEngineCommandHelper;
@@ -20,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.function.Predicate;
@@ -223,13 +225,22 @@ public final class TsumegoHuntDialog extends JDialog {
   }
 
   private void loadSamples() {
-    JFileChooser chooser = new JFileChooser();
+    // SGF problems, folders of them or a text file of boards; several at once.
+    JFileChooser chooser = new JFileChooser(Files.isDirectory(folder()) ? folder().toFile() : null);
+    chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+    chooser.setMultiSelectionEnabled(true);
     if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
       return;
     }
     try {
-      List<String> lines =
-          Files.readAllLines(chooser.getSelectedFile().toPath(), StandardCharsets.UTF_8);
+      List<Path> picked = new ArrayList<>();
+      for (File f : chooser.getSelectedFiles()) {
+        picked.add(f.toPath());
+      }
+      if (picked.isEmpty() && chooser.getSelectedFile() != null) {
+        picked.add(chooser.getSelectedFile().toPath());
+      }
+      List<String> lines = SampleFiles.read(picked);
       List<byte[]> boards = ShapeMiner.parseSamples(lines);
       if (boards.isEmpty()) {
         Utils.showMsg(bundle.getString("TsumegoHunt.noSamples"));

@@ -246,7 +246,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `-override-config` under the key the config uses: KataGo 1.15 refuses `numSearchThreads` next to
   `numSearchThreadsPerAnalysisThread`; 8x4 left XIAO's GPU 44% busy, as each trap check waits on one search after another;
   configs are read as ISO-8859-1, any encoding; HuntCli `--threads AxB|keep`, `--loops N` for measuring), `HuntLibrary` (`LOOPS` 3 low-priority loops on one engine, since a batch waits for its slowest trap check,
-  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository; new samples switch
+  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder (Load samples writes it from text boards or SGF files and folders via
+  `SampleFiles`: AB/AW of each game's first node within 10 lines of one corner, turned to the top right), never in this repository; new samples switch
   the walls at the next batch; once started, the hunt resumes a minute after the app opens until the user presses Stop,
   by a `running` mark in that folder, scheduled from `TsumegoMenu.of`). Measured: on the
   framed board HumanSL's amateur profiles are nearly flat (answer share 0.11 to 0.19 from 10k to 9d), on the bare
