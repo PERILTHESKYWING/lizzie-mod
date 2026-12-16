@@ -31,6 +31,13 @@ public final class SampleCalibration {
     int liveWorking = -1;
 
     int answer = -1;
+
+    /** The raw network's prior for the answer. */
+    float prior = -1;
+
+    /** The answer's share of each HumanSL profile's first look, {@link TrapHunt#RANKS} order. */
+    float[] shares;
+
     int humanRank = TrapHunt.NOT_RATED;
     boolean instinctFinds;
     int mainLine;
@@ -45,7 +52,16 @@ public final class SampleCalibration {
 
     static final String HEADER =
         "sample,attacker,goal,kill_working,live_working,answer,human_rank,instinct_5d_finds,"
-            + "main_line,line_end,reading_depth";
+            + "main_line,line_end,reading_depth,prior,"
+            + String.join(",", shareColumns());
+
+    private static List<String> shareColumns() {
+      List<String> out = new ArrayList<>();
+      for (String rank : TrapHunt.RANKS) {
+        out.add("share_" + rank.substring("rank_".length()));
+      }
+      return out;
+    }
 
     String csv() {
       String rank =
@@ -54,6 +70,11 @@ public final class SampleCalibration {
               : humanRank == TrapHunt.UNNATURAL
                   ? "unnatural"
                   : humanRank >= TrapHunt.RANKS.length ? "none" : TrapHunt.RANKS[humanRank];
+      List<String> cells = new ArrayList<>();
+      cells.add(prior < 0 ? "" : String.format(Locale.ROOT, "%.4f", prior));
+      for (int i = 0; i < TrapHunt.RANKS.length; i++) {
+        cells.add(shares == null ? "" : String.format(Locale.ROOT, "%.4f", shares[i]));
+      }
       return String.join(
           ",",
           Integer.toString(index),
@@ -66,7 +87,8 @@ public final class SampleCalibration {
           answer < 0 ? "" : Boolean.toString(instinctFinds),
           Integer.toString(mainLine),
           lineEnd,
-          Integer.toString(readingDepth));
+          Integer.toString(readingDepth),
+          String.join(",", cells));
     }
   }
 
@@ -116,7 +138,10 @@ public final class SampleCalibration {
     r.goal = toKill ? "kill" : "live";
     byte toPlay = toKill ? attacker : defender;
     r.answer = moves.get(0);
+    TrapHunt.Tried tried = toKill ? kill : live;
+    r.prior = tried.prior[tried.indexOf(r.answer)];
     r.humanRank = hunt.humanRank(board, attacker, toPlay, r.answer);
+    r.shares = hunt.humanShares(board, toPlay, r.answer);
     r.instinctFinds = hunt.instinct(board, attacker, toPlay) == r.answer;
     TrapHunt.LineEnd end = new TrapHunt.LineEnd();
     int[] line = hunt.mainLine(board, attacker, toKill, r.answer, visits, end);
@@ -148,6 +173,25 @@ public final class SampleCalibration {
       out.add(o[0]);
     }
     return out;
+  }
+
+  /** The median share of the answer in each profile's first look, over rows with an answer. */
+  static String medianShares(List<Row> rows) {
+    StringBuilder sb = new StringBuilder("median answer share");
+    for (int i = 0; i < TrapHunt.RANKS.length; i++) {
+      List<Float> v = new ArrayList<>();
+      for (Row r : rows) {
+        if (r.shares != null) {
+          v.add(r.shares[i]);
+        }
+      }
+      if (v.isEmpty()) {
+        return sb.append(": no human model").toString();
+      }
+      v.sort(null);
+      sb.append(String.format(Locale.ROOT, " %s %.3f", TrapHunt.RANKS[i], v.get(v.size() / 2)));
+    }
+    return sb.toString();
   }
 
   /** Counts over the rows, one line each, for the end of a run. */
@@ -193,6 +237,7 @@ public final class SampleCalibration {
             instinct,
             TrapHunt.MIN_MAIN_LINE,
             longEnough));
+    out.add(medianShares(rows));
     out.add("main line lengths " + lines);
     out.add("why lines end " + ends);
     out.add("human ranks " + ranks);

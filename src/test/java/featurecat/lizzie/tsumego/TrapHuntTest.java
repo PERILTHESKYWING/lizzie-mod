@@ -750,11 +750,30 @@ class TrapHuntTest {
     assertEquals(TrapHunt.MIN_MAIN_LINE, r.mainLine);
     assertFalse(r.instinctFinds, "the instinct (A19) is not the answer");
     assertTrue(r.csv().startsWith("7,B,kill,1,"), r.csv());
+    assertEquals(0.05f, r.prior, 1e-6);
+    assertEquals(
+        SampleCalibration.Row.HEADER.split(",").length, r.csv().split(",", -1).length, r.csv());
     List<String> summary = SampleCalibration.summary(List.of(r));
     assertTrue(
         summary.get(1).contains("one working first move 1, the 5d instinct finds it 0"),
         summary.toString());
     assertTrue(summary.get(1).endsWith("moves 1"), summary.toString());
+    assertEquals("median answer share: no human model", summary.get(2));
+  }
+
+  @Test
+  void calibrationRecordsEachHumanProfilesShareOfTheAnswer() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.humanFindsFrom = TrapHunt.rankIndex("rank_7d");
+    SampleCalibration.Row r = new SampleCalibration(hunt(script), 10).measure(0, roomyShape());
+    assertEquals(TrapHunt.rankIndex("rank_7d"), r.humanRank);
+    assertEquals(0.6f, r.shares[TrapHunt.rankIndex("rank_9d")], 1e-6);
+    assertEquals(0.001f, r.shares[TrapHunt.rankIndex("rank_5d")], 1e-6);
+    assertTrue(r.csv().endsWith(",0.6000,0.6000"), r.csv());
+    assertTrue(
+        SampleCalibration.medianShares(List.of(r)).endsWith("rank_7d 0.600 rank_9d 0.600"),
+        SampleCalibration.medianShares(List.of(r)));
   }
 
   @Test

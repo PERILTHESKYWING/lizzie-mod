@@ -710,6 +710,26 @@ public final class TrapHunt {
   }
 
   /**
+   * The answer's share of each HumanSL profile's first look at the diagram, in {@link #RANKS}
+   * order; null without a human model. For measuring the rank label on real problems.
+   */
+  float[] humanShares(byte[] stones, byte toPlay, int answer) throws IOException {
+    List<KataGoJudge.Query> queries = new ArrayList<>();
+    for (String profile : RANKS) {
+      queries.add(humanQuery(stones, toPlay, profile));
+    }
+    List<KataGoJudge.Answer> answers = engine.ask(queries);
+    if (answers.get(RANKS.length - 1).humanPolicy == null) {
+      return null;
+    }
+    float[] out = new float[RANKS.length];
+    for (int i = 0; i < out.length; i++) {
+      out[i] = answers.get(i).humanPolicy[answer];
+    }
+    return out;
+  }
+
+  /**
    * The instinctive first move of {@code toPlay}: the 5d player's one look at the diagram, or the
    * raw network's without a human model, as the hunt picks its traps; -1 when there is none.
    */
