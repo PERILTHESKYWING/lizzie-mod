@@ -189,7 +189,7 @@ public final class HuntCli {
     String counts =
         String.format(
             "%.1f min: positions %d, settled %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
-                + " (+%d by edits), too easy for humans %d, loose %d, unnatural %d,"
+                + " (+%d by edits; %d with too many answers, %d edits failed), too easy for humans %d, loose %d, unnatural %d,"
                 + " confirmed %d, sample's own %d, one-look trap %d, refuted later %d, short line %d,"
                 + " one hidden move %d, lines grown by edits %d, open %d, found %d",
             minutes,
@@ -200,6 +200,8 @@ public final class HuntCli {
             s.hiddenAnswer,
             s.unique,
             s.uniqueAfterEdits,
+            s.manyAnswers,
+            s.editsFailed,
             s.humanEasy,
             s.loose,
             s.unnatural,

@@ -174,6 +174,12 @@ public final class TrapHunt {
     public long oneHiddenMove;
     public long deepened;
 
+    /** Problems with more second answers than the edits try to remove. */
+    public long manyAnswers;
+
+    /** Problems whose second answers the edits tried but failed to remove. */
+    public long editsFailed;
+
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
       change.accept(this);
@@ -200,6 +206,8 @@ public final class TrapHunt {
       c.settled = settled;
       c.oneHiddenMove = oneHiddenMove;
       c.deepened = deepened;
+      c.manyAnswers = manyAnswers;
+      c.editsFailed = editsFailed;
       return c;
     }
   }
@@ -473,10 +481,12 @@ public final class TrapHunt {
         others = others(tried, answer, kill);
       }
       if (!others.isEmpty()) {
+        stats.add(s -> s.editsFailed++);
         return null;
       }
       stats.add(s -> s.uniqueAfterEdits++);
     } else {
+      stats.add(s -> s.manyAnswers++);
       return null;
     }
     if (stones[instinct] != TsumegoPosition.EMPTY) {

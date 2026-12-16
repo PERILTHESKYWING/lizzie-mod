@@ -811,6 +811,22 @@ class TrapHuntTest {
     assertTrue(found.isEmpty());
     assertEquals(1, stats.hiddenAnswer);
     assertEquals(0, stats.unique + stats.uniqueAfterEdits);
+    assertEquals(1, stats.editsFailed);
+    assertEquals(0, stats.manyAnswers);
+  }
+
+  @Test
+  void countsAProblemWithMoreSecondAnswersThanEditsTry() throws IOException {
+    Script script = new Script();
+    // Every candidate but the instinct kills: more second answers than the edits take on.
+    script.lifeAfterPercent = m -> m == INSTINCT ? 90 : -90;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        new TrapHunt(new KataGoJudge(script), new TrapHunt.Settings(10, 6, 2, 4, 2), new Random(1))
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.manyAnswers);
+    assertEquals(0, stats.editsFailed);
   }
 
   @Test
