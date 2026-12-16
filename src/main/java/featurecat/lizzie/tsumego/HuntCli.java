@@ -191,7 +191,7 @@ public final class HuntCli {
             "%.1f min: positions %d, settled %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
                 + " (+%d by edits), too easy for humans %d, loose %d, unnatural %d,"
                 + " confirmed %d, sample's own %d, one-look trap %d, refuted later %d, short line %d,"
-                + " one hidden move %d, open %d, found %d",
+                + " one hidden move %d, lines grown by edits %d, open %d, found %d",
             minutes,
             s.positions,
             s.settled,
@@ -209,6 +209,7 @@ public final class HuntCli {
             s.refutedLater,
             s.shortLine,
             s.oneHiddenMove,
+            s.deepened,
             s.open,
             found);
     return error == null || error.isEmpty() ? counts : counts + " | stopped: " + error;

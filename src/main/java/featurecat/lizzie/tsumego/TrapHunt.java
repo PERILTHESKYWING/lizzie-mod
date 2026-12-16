@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
@@ -171,6 +172,7 @@ public final class TrapHunt {
     public long copies;
     public long settled;
     public long oneHiddenMove;
+    public long deepened;
 
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
@@ -197,6 +199,7 @@ public final class TrapHunt {
       c.copies = copies;
       c.settled = settled;
       c.oneHiddenMove = oneHiddenMove;
+      c.deepened = deepened;
       return c;
     }
   }
@@ -511,10 +514,38 @@ public final class TrapHunt {
         prior = tried.prior[i];
       }
     }
-    int[] main = mainLine(stones, attacker, kill, answer, settings.visits * CONFIRM_FACTOR);
+    LineEnd end = new LineEnd();
+    int[] main = mainLine(stones, attacker, kill, answer, settings.visits * CONFIRM_FACTOR, end);
     if (main == null) {
       stats.add(s -> s.refutedLater++);
       return null;
+    }
+    Deepened grown =
+        main.length < MIN_MAIN_LINE ? deepen(stones, attacker, kill, answer, main, end) : null;
+    if (grown != null) {
+      // The edits changed the problem: rate and confirm it again.
+      stones = grown.stones;
+      main = grown.main;
+      end = grown.end;
+      edits.addAll(grown.names);
+      if (instinct >= 0 && stones[instinct] != TsumegoPosition.EMPTY) {
+        instinct = -1;
+      }
+      rank = humanRank(stones, attacker, toPlay, answer);
+      if (rank == UNNATURAL || rank != NOT_RATED && rank < settings.minHumanRank) {
+        stats.add(s -> s.humanEasy++);
+        return null;
+      }
+      tried = confirmed(stones, attacker, kill, answer, instinct);
+      if (tried == null) {
+        return null;
+      }
+      for (int i = 0; i < tried.moves.length; i++) {
+        if (tried.moves[i] == answer) {
+          prior = tried.prior[i];
+        }
+      }
+      stats.add(s -> s.deepened++);
     }
     if (main.length < MIN_MAIN_LINE) {
       stats.add(s -> s.shortLine++);
@@ -524,7 +555,7 @@ public final class TrapHunt {
       near.fromSample = m.origin != null;
       near.readingDepth =
           readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
-      near.dropped = "short line";
+      near.dropped = "short line, " + end.describe(main.length);
       nearMisses.accept(near);
       return null;
     }
@@ -1081,6 +1112,41 @@ public final class TrapHunt {
    */
   int[] mainLine(byte[] stones, byte attacker, boolean kill, int answer, int visits)
       throws IOException {
+    return mainLine(stones, attacker, kill, answer, visits, new LineEnd());
+  }
+
+  /** Why a main line ended where it did: for the near-miss note and for {@link #deepen}. */
+  static final class LineEnd {
+    /** The line ended because it reached {@link #MAX_LINE} moves. */
+    static final String LENGTH = "the longest line";
+
+    /** The answer settled the problem: the other side's reply needs no answer. */
+    static final String OVER = "nothing to answer";
+
+    /** Several moves keep the result after a reply: the solver has a choice there. */
+    static final String CHOICE = "two answers";
+
+    /** A move after a reply the engine could not settle either way. */
+    static final String UNCLEAR = "unclear";
+
+    /** The other side's best reply is outside the problem, or there is no room left. */
+    static final String LEFT = "reply outside";
+
+    String reason = LENGTH;
+
+    /** The line up to the solver's turn where it ended: the main line and the reply. */
+    int[] at = new int[0];
+
+    /** With {@link #CHOICE}: the moves that work there, the engine's least likely first. */
+    int[] choice = new int[0];
+
+    String describe(int moves) {
+      return reason.equals(LENGTH) ? reason : reason + " after move " + moves;
+    }
+  }
+
+  int[] mainLine(byte[] stones, byte attacker, boolean kill, int answer, int visits, LineEnd end)
+      throws IOException {
     byte toPlay = kill ? attacker : (byte) (3 - attacker);
     TsumegoJudge.Problem p = problem(stones, attacker);
     byte[] region = p.region();
@@ -1093,18 +1159,23 @@ public final class TrapHunt {
       // would rather play the biggest move elsewhere than resist.
       byte[] now = current(region, board);
       int[] local = empties(now);
+      end.at = ints(line);
       if (local.length == 0) {
+        end.reason = LineEnd.LEFT;
         break;
       }
       int reply = judge.statusAt(p, toPlay, ints(line), local, visits).bestMove();
       if (reply < 0 || board[reply] != TsumegoPosition.EMPTY || !near(box, reply)) {
+        end.reason = LineEnd.LEFT;
         break;
       }
       line.add(reply);
+      end.at = ints(line);
       int[] passed = ints(line, KataGoJudge.PASS);
       if (works(kill, judge.statusAt(p, toPlay, passed, visits).life)) {
         // The reply changes nothing: the problem was over with the solver's last move.
         line.remove(line.size() - 1);
+        end.reason = LineEnd.OVER;
         break;
       }
       ShapeMiner.place(board, reply, (byte) (3 - toPlay));
@@ -1135,12 +1206,186 @@ public final class TrapHunt {
       }
       if (working != 1 || unclear) {
         line.remove(line.size() - 1);
+        end.reason = unclear ? LineEnd.UNCLEAR : LineEnd.CHOICE;
+        end.choice = byPolicy(moves, after, kill, root.answer.policy);
         break;
       }
       line.add(only);
       ShapeMiner.place(board, only, toPlay);
     }
     return ints(line);
+  }
+
+  /** A problem whose main line grew by {@link #deepen}. */
+  static final class Deepened {
+    final byte[] stones;
+    final int[] main;
+    final LineEnd end;
+    final List<String> names;
+
+    Deepened(byte[] stones, int[] main, LineEnd end, List<String> names) {
+      this.stones = stones;
+      this.main = main;
+      this.end = end;
+      this.names = names;
+    }
+  }
+
+  /**
+   * XIAO's own method (change the shape until the tesuji is the only answer) at the step where the
+   * main line ended too soon: because the solver could choose between moves there, or because the
+   * answer settled everything and the reply needed no answer. Each edit adds a stone for the other
+   * side or takes one of the solver's away, where the line ended, so that one choice fails or the
+   * reply becomes a threat. An edit is kept when the shape stays shut in and unsettled, the answer
+   * still works and is still the only first move, and the main line grows; edits go on until the
+   * line is long enough or none helps. Null when no edit made the line longer. On the GPU runs the
+   * short line stopped nearly every confirmed problem (24 of 26, then 11 of 12, then 5 of 5).
+   */
+  Deepened deepen(byte[] stones, byte attacker, boolean kill, int answer, int[] main, LineEnd end)
+      throws IOException {
+    int visits = settings.visits * CONFIRM_FACTOR;
+    byte defender = (byte) (3 - attacker);
+    byte toPlay = kill ? attacker : defender;
+    byte adds = kill ? defender : attacker;
+    byte removes = kill ? attacker : defender;
+    Deepened best = null;
+    List<String> names = new ArrayList<>();
+    byte[] now = stones;
+    int[] line = main;
+    LineEnd stop = end;
+    for (int round = 0; round < settings.editRounds && line.length < MIN_MAIN_LINE; round++) {
+      Deepened grown = null;
+      int triedEdits = 0;
+      for (int q : deepenPoints(now, attacker, toPlay, stop, removes, visits)) {
+        if (triedEdits >= settings.editsPerRound) {
+          break;
+        }
+        byte[] e = now.clone();
+        String name;
+        if (now[q] == TsumegoPosition.EMPTY) {
+          ShapeMiner.place(e, q, adds);
+          if (e[q] != adds) {
+            continue;
+          }
+          name = "+" + (adds == TsumegoPosition.BLACK ? "B" : "W") + "@" + q;
+        } else if (now[q] == removes) {
+          e[q] = TsumegoPosition.EMPTY;
+          name = "-@" + q;
+        } else {
+          continue;
+        }
+        if (e[answer] != TsumegoPosition.EMPTY
+            || !enclosed(e, defender)
+            || !ShapeMiner.compact(e, defender)) {
+          continue;
+        }
+        triedEdits++;
+        if (!unsettled(e, attacker, TsumegoJudge.MARGIN)) {
+          continue;
+        }
+        Tried t = tryMoves(e, attacker, toPlay, answer);
+        int a = t.indexOf(answer);
+        if (a < 0 || !works(kill, t.life[a]) || !others(t, answer, kill).isEmpty()) {
+          continue;
+        }
+        LineEnd after = new LineEnd();
+        int[] longer = mainLine(e, attacker, kill, answer, visits, after);
+        if (longer != null && longer.length > line.length) {
+          List<String> all = new ArrayList<>(names);
+          all.add(name);
+          grown = new Deepened(e, longer, after, all);
+          break;
+        }
+      }
+      if (grown == null) {
+        break;
+      }
+      best = grown;
+      names = grown.names;
+      now = grown.stones;
+      line = grown.main;
+      stop = grown.end;
+    }
+    return best;
+  }
+
+  /**
+   * Where {@link #deepen} tries an edit: with a choice, first where the other choice's line needs a
+   * point that the kept one's does not (as {@link #removeAlternative} does for the first move; the
+   * least likely choice is kept, the harder problem); then next to the line's last moves. Points of
+   * the line itself stay open.
+   */
+  private List<Integer> deepenPoints(
+      byte[] stones, byte attacker, byte toPlay, LineEnd stop, byte removes, int visits)
+      throws IOException {
+    boolean choice = stop.reason.equals(LineEnd.CHOICE) && stop.choice.length >= 2;
+    if (!choice && !stop.reason.equals(LineEnd.OVER) || stop.at.length == 0) {
+      return List.of();
+    }
+    Set<Integer> line = new LinkedHashSet<>();
+    for (int q : stop.at) {
+      line.add(q);
+    }
+    Set<Integer> guided = new LinkedHashSet<>();
+    if (choice) {
+      int keep = stop.choice[0];
+      int other = stop.choice[1];
+      line.add(keep);
+      line.add(other);
+      List<TsumegoJudge.Status> lines =
+          judge.statusAfter(
+              problem(stones, attacker), toPlay, stop.at, new int[] {other, keep}, visits);
+      Set<Integer> kept = new LinkedHashSet<>(pv(lines.get(1), keep));
+      for (int q : pv(lines.get(0), other)) {
+        if (kept.contains(q)) {
+          continue;
+        }
+        guided.add(q);
+        for (int n : ShapeMiner.neighbours(q)) {
+          if (stones[n] == removes && !kept.contains(n)) {
+            guided.add(n);
+          }
+        }
+      }
+    }
+    // Stones added next to the line come before stones taken away: taking one away opens the wall.
+    List<Integer> next = new ArrayList<>();
+    List<Integer> away = new ArrayList<>();
+    int last = stop.at[stop.at.length - 1];
+    int before = stop.at.length > 1 ? stop.at[stop.at.length - 2] : last;
+    for (int q = 0; q < stones.length; q++) {
+      int d = Math.min(distance(q, last), distance(q, before));
+      if (guided.contains(q)) {
+        continue;
+      }
+      if (stones[q] == TsumegoPosition.EMPTY && d <= 1) {
+        next.add(q);
+      } else if (stones[q] == removes && d <= 2) {
+        away.add(q);
+      }
+    }
+    Collections.shuffle(next, random);
+    Collections.shuffle(away, random);
+    List<Integer> points = new ArrayList<>(guided);
+    points.addAll(next);
+    points.addAll(away);
+    points.removeIf(line::contains);
+    return points;
+  }
+
+  /** The moves that work after {@code after}, the least likely by {@code policy} first. */
+  private static int[] byPolicy(
+      int[] moves, List<TsumegoJudge.Status> after, boolean kill, float[] policy) {
+    List<Integer> working = new ArrayList<>();
+    for (int i = 0; i < moves.length; i++) {
+      if (works(kill, after.get(i).life)) {
+        working.add(moves[i]);
+      }
+    }
+    if (policy != null) {
+      working.sort(Comparator.comparingDouble(q -> policy[q]));
+    }
+    return working.stream().mapToInt(Integer::intValue).toArray();
   }
 
   /** The problem's area ({@code region}) as the board now stands. */

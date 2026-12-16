@@ -1,0 +1,1 @@
+- Find big problems now changes the shape where an answer's line ends too soon, so the next move is the only one that works or the reply becomes a threat, and keeps only problems with a second hidden move that a 5-dan's instinct misses. Problems set aside for a short line say why it ended.

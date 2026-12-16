@@ -62,10 +62,19 @@ class TrapHuntTest {
     /** Moves of the line after which Black could pass and White would still die. */
     int settledAfter = Integer.MAX_VALUE;
 
+    /** A point where a white stone keeps White's replies threats: Black can never pass. */
+    int threatWithWhiteAt = -1;
+
     /** Moves of the line after which {@link #secondAnswer} kills too. */
     int secondAnswerAt = -1;
 
     int secondAnswer = INSTINCT;
+
+    /** A point where a white stone makes {@link #secondAnswer} fail at secondAnswerAt. */
+    int secondFailsWithWhiteAt = -1;
+
+    /** The engine's line after {@link #secondAnswer} at secondAnswerAt, when it differs. */
+    String[] secondPvTail;
 
     /** Moves of the line after which no black move kills. */
     int refutedAt = -1;
@@ -114,15 +123,19 @@ class TrapHuntTest {
         blackToPlay = played.getJSONArray(played.length() - 1).getString(0).equals("W");
       }
       if (passed) {
-        whiteLife = k >= settledAfter ? -0.9 : 0.9;
+        whiteLife = k >= settledAfter && !hasStone(q, "W", threatWithWhiteAt) ? -0.9 : 0.9;
       } else if (k > 0
           && allow != null
           && allow.getJSONObject(0).getJSONArray("moves").length() == 1) {
         first = KataGoJudge.point(allow.getJSONObject(0).getJSONArray("moves").getString(0), N, N);
+        boolean second =
+            k == secondAnswerAt
+                && first == secondAnswer
+                && !hasStone(q, "W", secondFailsWithWhiteAt);
         boolean kills =
             k != refutedAt
                 && ((k < mainLine.length && first == KataGoJudge.point(mainLine[k], N, N))
-                    || (k == secondAnswerAt && first == secondAnswer));
+                    || second);
         whiteLife = kills ? -0.9 : 0.9;
       } else if (k > 0
           && q.getInt("maxVisits") == 1
@@ -178,7 +191,8 @@ class TrapHuntTest {
       JSONArray policy = new JSONArray();
       for (int i = 0; i < N * N; i++) {
         own.put(-whiteLife);
-        policy.put(i == INSTINCT ? 0.5 : i == OTHER ? 0.2 : i == ANSWER ? 0.05 : 0.001);
+        double share = i == INSTINCT ? 0.5 : i == OTHER ? 0.2 : i == ANSWER ? 0.05 : 0.001;
+        policy.put(secondAnswerAt >= 0 && i == secondAnswer ? 0.3 : share);
       }
       policy.put(0.0);
       JSONArray human = null;
@@ -203,7 +217,11 @@ class TrapHuntTest {
       String move =
           best == KataGoJudge.PASS ? "pass" : KataGoJudge.coordinate(best % N, best / N, N);
       JSONArray pv = new JSONArray().put(move);
-      for (String m : best == OTHER && otherPvTail != null ? otherPvTail : pvTail) {
+      String[] tail = best == OTHER && otherPvTail != null ? otherPvTail : pvTail;
+      if (k == secondAnswerAt && best == secondAnswer && secondPvTail != null) {
+        tail = secondPvTail;
+      }
+      for (String m : tail) {
         pv.put(m);
       }
       replies.add(
@@ -222,6 +240,21 @@ class TrapHuntTest {
                               .put("winrate", 0.5)
                               .put("pv", pv)))
               .toString());
+    }
+
+    private static boolean hasStone(JSONObject q, String colour, int point) {
+      if (point < 0) {
+        return false;
+      }
+      String at = KataGoJudge.coordinate(point % N, point / N, N);
+      JSONArray stones = q.getJSONArray("initialStones");
+      for (int i = 0; i < stones.length(); i++) {
+        JSONArray stone = stones.getJSONArray(i);
+        if (stone.getString(0).equals(colour) && stone.getString(1).equals(at)) {
+          return true;
+        }
+      }
+      return false;
     }
 
     @Override
@@ -632,6 +665,80 @@ class TrapHuntTest {
     assertTrue(found.isEmpty());
     assertEquals(1, stats.confirmed);
     assertEquals(1, stats.shortLine);
+  }
+
+  @Test
+  void aShortLineGrowsWhenAStoneLeavesOneKillingMoveWhereThereWereTwo() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // After the answer and White's B19, D19 kills as well as A18, unless White has D18: a white
+    // stone there makes A18 the only move and the reading goes on to the end of the line.
+    int d19 = 3;
+    int d18 = N + 3;
+    script.secondAnswerAt = 2;
+    script.secondAnswer = d19;
+    script.secondFailsWithWhiteAt = d18;
+    script.pvTail = new String[] {"A17"};
+    script.secondPvTail = new String[] {"D18"};
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(List.of(new ShapeMiner.Position(roomyShape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(1, stats.deepened);
+    assertEquals(0, stats.shortLine);
+    TrapHunt.Found f = found.get(0);
+    assertEquals(TsumegoPosition.WHITE, f.stones[d18]);
+    assertEquals(TrapHunt.MIN_MAIN_LINE, f.mainLine.length);
+    assertTrue(f.edits.contains("+W@" + d18), f.edits.toString());
+  }
+
+  @Test
+  void aOneMoveProblemGrowsWhenAStoneMakesTheReplyAThreat() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // The answer settles everything: after White's B19 Black could pass. With a white stone on
+    // D17, White's replies need answers all the way down the line.
+    int d17 = 2 * N + 3;
+    script.settledAfter = 2;
+    script.threatWithWhiteAt = d17;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        new TrapHunt(new KataGoJudge(script), new TrapHunt.Settings(10, 3, 2, 12, 2), new Random(1))
+            .hunt(List.of(new ShapeMiner.Position(roomyShape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(1, stats.deepened);
+    assertEquals(TsumegoPosition.WHITE, found.get(0).stones[d17]);
+    assertEquals(TrapHunt.MIN_MAIN_LINE, found.get(0).mainLine.length);
+  }
+
+  @Test
+  void aShortLineSaysWhyItEnded() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.secondAnswerAt = 2;
+    TrapHunt hunt = hunt(script);
+    List<TrapHunt.Found> near = new java.util.concurrent.CopyOnWriteArrayList<>();
+    hunt.onNearMiss(near::add);
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    hunt.hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(0, stats.deepened, "no stone makes A19 fail");
+    assertEquals(1, near.size());
+    assertEquals("short line, two answers after move 1", near.get(0).dropped);
+  }
+
+  /** White's three stones with room around them inside a black wall on the fifth lines. */
+  private static byte[] roomyShape() {
+    byte[] s = new byte[N * N];
+    int[][] white = {{1, 1}, {2, 1}, {1, 2}};
+    for (int[] p : white) {
+      s[p[1] * N + p[0]] = TsumegoPosition.WHITE;
+    }
+    for (int i = 0; i <= 4; i++) {
+      s[4 * N + i] = TsumegoPosition.BLACK;
+      s[i * N + 4] = TsumegoPosition.BLACK;
+    }
+    return s;
   }
 
   @Test
