@@ -8,8 +8,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -86,6 +91,10 @@ class HuntCliTest {
               "--out", "x", "--loops", "2", "--threads", "4x16", "--", "katago", "-config", "a.cfg"
             });
     assertEquals(2, o.loops);
+    assertEquals(HuntLibrary.Source.BOTH, o.source);
+    assertEquals(
+        HuntLibrary.Source.REMIX,
+        HuntCli.parse(new String[] {"--out", "x", "--source", "remix", "--", "katago"}).source);
     assertEquals(
         List.of(
             "katago",
@@ -101,6 +110,76 @@ class HuntCliTest {
         List.of("katago", "-config", "a.cfg"),
         keep.command(f -> List.of("numAnalysisThreads = 2", "numSearchThreads = 16")));
     assertEquals(HuntLibrary.LOOPS, HuntCli.parse(new String[] {"--out", "x", "--", "k"}).loops);
+  }
+
+  @Test
+  void calibrationWritesOneRowPerSampleAndTheCounts(@TempDir Path dir) throws Exception {
+    Path samples = dir.resolve("samples.txt");
+    // White shut in at the top right; with every search seeing White alive it is settled.
+    Files.write(
+        samples,
+        List.of(
+            ".....XOO../.....XO.../.....XXXX./........../........../"
+                + "........../........../........../........../.........."),
+        StandardCharsets.UTF_8);
+    HuntCli.Options o =
+        HuntCli.parse(
+            new String[] {
+              "--out", dir.resolve("out").toString(), "--calibrate", samples.toString(), "--", "k"
+            });
+    assertEquals(samples, o.calibrate);
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    List<SampleCalibration.Row> rows =
+        HuntCli.calibrate(
+            o,
+            () -> new KataGoJudge(new AlwaysAlive()),
+            new PrintStream(bytes, true, StandardCharsets.UTF_8));
+    assertEquals(1, rows.size());
+    List<String> csv = Files.readAllLines(dir.resolve("out").resolve("calibration.csv"));
+    assertEquals(SampleCalibration.Row.HEADER, csv.get(0));
+    assertTrue(csv.get(1).startsWith("0,B,settled,"), csv.get(1));
+    String text = bytes.toString(StandardCharsets.UTF_8);
+    assertTrue(text.contains("samples 1: {settled=1}"), text);
+  }
+
+  /** An engine that sees White alive whatever is played. */
+  private static final class AlwaysAlive implements KataGoJudge.Link {
+    private final Deque<String> replies = new ConcurrentLinkedDeque<>();
+
+    @Override
+    public void send(String line) {
+      JSONObject q = new JSONObject(line);
+      JSONArray own = new JSONArray();
+      JSONArray policy = new JSONArray();
+      for (int i = 0; i < 19 * 19; i++) {
+        own.put(-0.9);
+        policy.put(1.0 / 361);
+      }
+      policy.put(0.0);
+      replies.add(
+          new JSONObject()
+              .put("id", q.getString("id"))
+              .put("ownership", own)
+              .put("policy", policy)
+              .put(
+                  "moveInfos",
+                  new JSONArray()
+                      .put(
+                          new JSONObject()
+                              .put("move", "A1")
+                              .put("visits", 1)
+                              .put("winrate", 0.5)
+                              .put("pv", new JSONArray().put("A1"))))
+              .toString());
+    }
+
+    @Override
+    public String receive() {
+      return replies.poll();
+    }
+
+    @Override
+    public void close() {}
   }
 
   @Test

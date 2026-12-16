@@ -226,19 +226,28 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   and death: balancing the frame alone left a living defender 50 points behind, every move at 0%), `ShapeMiner` (walls
   of the user's own samples: the defender is the colour that cannot reach row/column 11 past the other's stones and
   closed gaps; its stones against the wall stay as the outline, the inside is played anew by KataGo's policy weighted
-  to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `TrapHunt` (skips
+  to contact moves and where the sample's stones stood, until the corner is as full as the sample's), `ShapeRemix` (the
+  other source, batches taking turns with mining, `HuntLibrary.Source`: a sample as drawn with 1-3 stones added, taken
+  away or moved one point inside the room, kept while the defender stays a shut-in linked group; no raw-net screen as
+  in mining, which dropped 21 of the 47 of 200 variants a search found unsettled, the ones the net misreads (so
+  `TrapHunt.undecided` searches whether who moves first decides before any trap search: most variants are settled);
+  GPU run 2's mined shapes were sparse with one-move answers. Trimming takes only strays from a changed
+  sample, since cutting it to 12 stones undid its real shape. A find whose answer also solves its sample is
+  the sample's own problem and is dropped, `TrapHunt.solvesOrigin`; saved problems are skipped when found again or
+  mirrored, `HuntLibrary.key`), `TrapHunt` (skips
   positions whose defender is not visibly shut in, `TrapHunt.enclosed`, also after every edit and trim: the file has no
   frame, and the first GPU find was a group that could walk out; keeps positions where a 5d player's instinct, HumanSL `rank_5d` on the bare diagram, fails under search and one other move
-  works; edits away second answers, trims stones the problem does without (strays always, others only down to 12 stones, the big samples' 10th percentile), searches again at 4x visits, builds the main line move by move (the defender resisting inside the problem; the line keeps only key moves, each the only one that works, as XIAO asked for every step, and needs 3 of them), drops traps whose refutation KataGo's raw net sees after one reply (the instinct must still look
+  works; edits away second answers, trims stones the problem does without (strays always, others only down to 12 stones, the big samples' 10th percentile), searches again at 4x visits, builds the main line move by move (the defender resisting inside the problem; the line keeps only key moves, each the only one that works, as XIAO asked for every step, and needs 3 of them; where it ends too soon, `TrapHunt.deepen` edits the shape there as XIAO's method does at the first move, a stone for the other side or one of the solver's taken away, until one move works where two did or the reply that needed no answer becomes a threat; the short line had stopped 24 of 26, 11 of 12 and 5 of 5 confirmed problems on GPU runs 1-3; a near miss notes why its line ended, `LineEnd`; a step's unclear moves are searched again at 2x visits (`settleLine`): on real 101 5D-7D samples most lines ended at the first reply on an unclear move; one later key move must also be missed by the 5d instinct, `oneHiddenMove`: XIAO found a one-surprise find unoriginal, 2026-12-16), drops traps whose refutation KataGo's raw net sees after one reply (the instinct must still look
   right 2 plies into its refuting line; 3 of 10 earlier CPU finds were such one-look traps), refutes up to
-  3 tempting moves), `HuntedSgf` (only the problem's own stones: XIAO found the whole-board frame in the files a pointless outside wall, so it stays a tool of the check; rank note), `HuntCli` (the hunt without the window, for runs on a GPU machine; it also saves the problems dropped only
+  3 tempting moves), `HuntedSgf` (only the problem's own stones: XIAO found the whole-board frame in the files a pointless outside wall, so it stays a tool of the check; rank note), `HuntCli` (the hunt without the window, for runs on a GPU machine; `--calibrate SAMPLES` runs the hunt's checks on real problems instead, `SampleCalibration`, rows in `calibration.csv`, to set thresholds from XIAO's 5D-7D samples; GPU run 3 found 0 with 38 of 40 confirmed dropped as short, 31 of them one move, and labelled nearly all "beyond 9d"; a hunt skips positions it already checked, `TrapHunt.seen`, as run 3 met one shape 10 times; it also saves the problems dropped only
   for a short main line in `near/`, `TrapHunt.onNearMiss`, to check that rule: 24 of 26 on the first GPU run; each comment gives `readingDepth`,
   the moves of the answer's line played before the raw net sees it work), `HuntEngineCommand` (both start the
   engine with 16 searches at once, threads per search kept up to 4x the config's total and 128, e.g. 16x8 for 2x16, by
   `-override-config` under the key the config uses: KataGo 1.15 refuses `numSearchThreads` next to
   `numSearchThreadsPerAnalysisThread`; 8x4 left XIAO's GPU 44% busy, as each trap check waits on one search after another;
   configs are read as ISO-8859-1, any encoding; HuntCli `--threads AxB|keep`, `--loops N` for measuring), `HuntLibrary` (`LOOPS` 3 low-priority loops on one engine, since a batch waits for its slowest trap check,
-  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository; new samples switch
+  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder (Load samples writes it from text boards or SGF files and folders via
+  `SampleFiles`: AB/AW of each game's first node within 10 lines of one corner, turned to the top right), never in this repository; new samples switch
   the walls at the next batch; once started, the hunt resumes a minute after the app opens until the user presses Stop,
   by a `running` mark in that folder, scheduled from `TsumegoMenu.of`). Measured: on the
   framed board HumanSL's amateur profiles are nearly flat (answer share 0.11 to 0.19 from 10k to 9d), on the bare
