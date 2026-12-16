@@ -4,6 +4,7 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Find big problems keeps a GPU busier: three hunts share one KataGo, which now runs 16 searches at once, so one slow check no longer leaves the GPU waiting.
 - Tsumego menu: Find big problems (KataGo). In the background KataGo plays new fights inside the walls of your own sample problems and keeps the shapes where a 5d player's instinct (HumanSL) fails and one hidden move works, each checked again with a longer search. Problems open one at a time, with refutations of the tempting wrong moves and the outer frame KataGo judged them with.
 - New Tsumego menu in the main menu (and the toolbar's Tsumego button): Solve this position exactly (Shift+E), Create a problem and Capture from screen. The old tsumego frame with fixed ko threats is gone.
 - Tsumego creator: "Create a problem" in the tsumego window makes a new corner life-and-death problem with one click, offline. It sketches a shape the way real 5d+ problems look, picks a tesuji answer, edits the shape until that answer and each main-line reply are unique, and opens it on the board with the correct line and refutations (saved as SGF). A few problems are kept ready in the background. The exact solver also no longer calls a ko a clean kill when one side has many ko threats.
