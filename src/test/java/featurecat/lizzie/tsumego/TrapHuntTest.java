@@ -48,7 +48,7 @@ class TrapHuntTest {
     String[] pvTail = {"C17", "D18", "A17", "D17"};
 
     /** As humanFindsFrom, for the key moves after the first (with the line so far played). */
-    int humanFindsLaterFrom = 0;
+    int humanFindsLaterFrom = TrapHunt.rankIndex("rank_7d");
 
     /** The 9d's share of the answer when humanFindsFrom is set (the top move gets 0.6). */
     double answerShare9d = 0.6;
@@ -506,6 +506,24 @@ class TrapHuntTest {
                 new TrapHunt.Stats());
     assertEquals(1, found.size());
     assertEquals(TrapHunt.rankIndex("rank_9d"), found.get(0).humanRank);
+  }
+
+  @Test
+  void aProblemWhoseLaterKeyMovesA5dFindsByInstinctHasOneSurpriseOnly() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.humanFindsFrom = TrapHunt.rankIndex("rank_7d");
+    script.humanFindsLaterFrom = TrapHunt.rankIndex("rank_3d");
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> near = new ArrayList<>();
+    TrapHunt hunt = huntFrom5d(script);
+    hunt.onNearMiss(near::add);
+    assertTrue(
+        hunt.hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats)
+            .isEmpty());
+    assertEquals(1, stats.oneHiddenMove);
+    assertEquals(1, near.size());
+    assertEquals("one hidden move", near.get(0).dropped);
   }
 
   @Test

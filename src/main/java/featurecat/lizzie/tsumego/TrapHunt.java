@@ -170,6 +170,7 @@ public final class TrapHunt {
     public long open;
     public long copies;
     public long settled;
+    public long oneHiddenMove;
 
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
@@ -195,6 +196,7 @@ public final class TrapHunt {
       c.open = open;
       c.copies = copies;
       c.settled = settled;
+      c.oneHiddenMove = oneHiddenMove;
       return c;
     }
   }
@@ -236,6 +238,9 @@ public final class TrapHunt {
 
     /** Made from one of the user's samples by small changes ({@link ShapeRemix}). */
     public boolean fromSample;
+
+    /** For a near miss, the rule that dropped it; null for a problem. */
+    public String dropped;
 
     Found(
         byte[] stones,
@@ -519,6 +524,7 @@ public final class TrapHunt {
       near.fromSample = m.origin != null;
       near.readingDepth =
           readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
+      near.dropped = "short line";
       nearMisses.accept(near);
       return null;
     }
@@ -531,6 +537,17 @@ public final class TrapHunt {
       }
       wrong.add(trap);
     }
+    int later = rank == NOT_RATED ? NOT_RATED : laterRank(stones, attacker, toPlay, main);
+    if (later != NOT_RATED && later <= rankIndex(INSTINCT_PROFILE)) {
+      stats.add(s -> s.oneHiddenMove++);
+      Found near =
+          new Found(stones, attacker, kill, answer, instinct, prior, main, wrong, edits, false);
+      near.humanRank = rank;
+      near.fromSample = m.origin != null;
+      near.dropped = "one hidden move";
+      nearMisses.accept(near);
+      return null;
+    }
     for (int move : tempting(tried, answer, instinct)) {
       if (wrong.size() >= MAX_WRONG_LINES) {
         break;
@@ -540,8 +557,7 @@ public final class TrapHunt {
     boolean shutIn = unsettled(stones, attacker, WIDE_MARGIN);
     Found f =
         new Found(stones, attacker, kill, answer, instinct, prior, main, wrong, edits, shutIn);
-    f.humanRank =
-        rank == NOT_RATED ? rank : Math.max(rank, laterRank(stones, attacker, toPlay, main));
+    f.humanRank = rank == NOT_RATED ? rank : Math.max(rank, later);
     f.readingDepth = readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
     f.fromSample = m.origin != null;
     return f;
@@ -551,6 +567,11 @@ public final class TrapHunt {
    * As {@link #humanRank} for the solver's key moves after the first, the hardest of them: a
    * problem is as hard as its hardest step, and a hidden second move makes a deeper problem. Each
    * step is shown to the human network as the diagram with the line so far played.
+   *
+   * <p>A problem needs one of them hidden from the 5d instinct too ({@link #INSTINCT_PROFILE}):
+   * XIAO found a one-surprise find "unoriginal, I've seen a lot of similar tesujis". One textbook
+   * tesuji followed by obvious moves is what problem books repeat; two surprises in one line are
+   * rarer, and harder. Dropped ones go to the near misses.
    */
   int laterRank(byte[] stones, byte attacker, byte toPlay, int[] main) throws IOException {
     byte[] region = problem(stones, attacker).region();
