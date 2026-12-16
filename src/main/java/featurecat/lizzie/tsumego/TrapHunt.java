@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -180,6 +181,9 @@ public final class TrapHunt {
     /** Problems whose second answers the edits tried but failed to remove. */
     public long editsFailed;
 
+    /** Positions skipped because the hunt had checked them before. */
+    public long repeats;
+
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
       change.accept(this);
@@ -208,6 +212,7 @@ public final class TrapHunt {
       c.deepened = deepened;
       c.manyAnswers = manyAnswers;
       c.editsFailed = editsFailed;
+      c.repeats = repeats;
       return c;
     }
   }
@@ -284,6 +289,12 @@ public final class TrapHunt {
   private final Random random;
   private volatile Consumer<Found> nearMisses = f -> {};
 
+  /** Positions checked before, as {@link #seenKey}: a hunt runs for hours on one TrapHunt. */
+  private final Set<String> seen = ConcurrentHashMap.newKeySet();
+
+  /** Positions remembered at most; the memory starts over past this. */
+  static final int MAX_SEEN = 200_000;
+
   public TrapHunt(KataGoJudge engine, Settings settings, Random random) {
     this.engine = engine;
     this.judge = new TsumegoJudge(engine);
@@ -299,13 +310,28 @@ public final class TrapHunt {
     // The problem file shows no frame, so a defender that could walk out is no problem: skip it
     // before any search.
     List<ShapeMiner.Position> positions = new ArrayList<>();
+    int repeated = 0;
     for (ShapeMiner.Position m : mined) {
-      if (enclosed(m.stones, (byte) (3 - m.attacker))) {
-        positions.add(m);
+      if (!enclosed(m.stones, (byte) (3 - m.attacker))) {
+        continue;
       }
+      // GPU run 3 checked one shape 10 times: mining and changes keep coming back to it.
+      if (seen.size() >= MAX_SEEN) {
+        seen.clear();
+      }
+      if (!seen.add(seenKey(m))) {
+        repeated++;
+        continue;
+      }
+      positions.add(m);
     }
-    int open = mined.size() - positions.size();
-    stats.add(s -> s.open += open);
+    int open = mined.size() - positions.size() - repeated;
+    int again = repeated;
+    stats.add(
+        s -> {
+          s.open += open;
+          s.repeats += again;
+        });
     positions = undecided(positions, stats);
     // The instinctive move of each side, from the raw network.
     List<KataGoJudge.Query> raw = new ArrayList<>();
@@ -362,6 +388,11 @@ public final class TrapHunt {
       }
     }
     return found;
+  }
+
+  /** A position as the hunt sees it: its stones and who attacks. */
+  static String seenKey(ShapeMiner.Position m) {
+    return m.attacker + Arrays.toString(m.stones);
   }
 
   /**
@@ -1214,7 +1245,9 @@ public final class TrapHunt {
         set.add(move);
       }
       int[] moves = set.stream().mapToInt(Integer::intValue).toArray();
-      List<TsumegoJudge.Status> after = judge.statusAfter(p, toPlay, ints(line), moves, visits);
+      List<TsumegoJudge.Status> after =
+          new ArrayList<>(judge.statusAfter(p, toPlay, ints(line), moves, visits));
+      settleLine(p, toPlay, ints(line), moves, after, kill, visits * LINE_SETTLE_FACTOR);
       int only = -1;
       int working = 0;
       boolean unclear = false;
@@ -1396,6 +1429,42 @@ public final class TrapHunt {
     points.addAll(away);
     points.removeIf(line::contains);
     return points;
+  }
+
+  /** How many times the main line's visits a move it found unclear is searched again with. */
+  static final int LINE_SETTLE_FACTOR = 2;
+
+  /**
+   * Searches again, with {@code visits}, the moves of a main-line step that the first search left
+   * between working and failing, as {@link #settle} does for first moves. On real 5D-7D problems
+   * (XIAO's samples) most main lines ended at their first reply on such an unclear move.
+   */
+  private void settleLine(
+      TsumegoJudge.Problem p,
+      byte toPlay,
+      int[] line,
+      int[] moves,
+      List<TsumegoJudge.Status> after,
+      boolean kill,
+      int visits)
+      throws IOException {
+    List<Integer> unclear = new ArrayList<>();
+    for (int i = 0; i < moves.length; i++) {
+      if (!works(kill, after.get(i).life) && !fails(kill, after.get(i).life)) {
+        unclear.add(i);
+      }
+    }
+    if (unclear.isEmpty()) {
+      return;
+    }
+    int[] again = new int[unclear.size()];
+    for (int i = 0; i < again.length; i++) {
+      again[i] = moves[unclear.get(i)];
+    }
+    List<TsumegoJudge.Status> deeper = judge.statusAfter(p, toPlay, line, again, visits);
+    for (int i = 0; i < again.length; i++) {
+      after.set(unclear.get(i), deeper.get(i));
+    }
   }
 
   /** The moves that work after {@code after}, the least likely by {@code policy} first. */

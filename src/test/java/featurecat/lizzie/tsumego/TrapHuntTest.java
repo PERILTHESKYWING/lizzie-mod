@@ -62,6 +62,11 @@ class TrapHuntTest {
     /** Moves of the line after which Black could pass and White would still die. */
     int settledAfter = Integer.MAX_VALUE;
 
+    /** Moves of the line after which the killing move looks unclear below unclearBelowVisits. */
+    int unclearAt = -1;
+
+    int unclearBelowVisits;
+
     /** A point where a white stone keeps White's replies threats: Black can never pass. */
     int threatWithWhiteAt = -1;
 
@@ -137,6 +142,9 @@ class TrapHuntTest {
                 && ((k < mainLine.length && first == KataGoJudge.point(mainLine[k], N, N))
                     || second);
         whiteLife = kills ? -0.9 : 0.9;
+        if (kills && k == unclearAt && q.getInt("maxVisits") < unclearBelowVisits) {
+          whiteLife = 0.0;
+        }
       } else if (k > 0
           && q.getInt("maxVisits") == 1
           && played.getJSONArray(0).getString(1).equals(KataGoJudge.coordinate(0, 0, N))) {
@@ -447,7 +455,10 @@ class TrapHuntTest {
             new Random(1));
     List<ShapeMiner.Position> positions = new ArrayList<>();
     for (int i = 0; i < 6; i++) {
-      positions.add(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK));
+      // Six positions, told apart by a far black stone: the hunt skips a position seen before.
+      byte[] stones = shape();
+      stones[15 * N + 8 + i] = TsumegoPosition.BLACK;
+      positions.add(new ShapeMiner.Position(stones, TsumegoPosition.BLACK));
     }
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found = hunt.hunt(positions, stats);
@@ -773,6 +784,25 @@ class TrapHuntTest {
   }
 
   @Test
+  void aMainLineMoveLeftUnclearIsSearchedAgainWithMoreVisits() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // After the answer and White's B19, A18 kills, but 10 visits cannot tell.
+    script.unclearAt = 2;
+    script.unclearBelowVisits = 10 * TrapHunt.LINE_SETTLE_FACTOR;
+    assertEquals(
+        TrapHunt.MIN_MAIN_LINE,
+        hunt(script).mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10).length);
+    // With even the second search unclear, the line ends at the answer.
+    script.unclearBelowVisits = Integer.MAX_VALUE;
+    TrapHunt.LineEnd end = new TrapHunt.LineEnd();
+    assertArrayEquals(
+        new int[] {ANSWER},
+        hunt(script).mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10, end));
+    assertEquals(TrapHunt.LineEnd.UNCLEAR, end.reason);
+  }
+
+  @Test
   void dropsAProblemWhoseAnswerIsRefutedLaterInItsOwnLine() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
@@ -803,6 +833,34 @@ class TrapHuntTest {
     assertArrayEquals(
         new int[] {ANSWER, b19, a18},
         hunt(script).mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
+  }
+
+  @Test
+  void aPositionCheckedBeforeCostsNoSearch() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    TrapHunt hunt = hunt(script);
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    assertEquals(
+        1,
+        hunt.hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats).size());
+    int queries = script.queries;
+    List<TrapHunt.Found> again =
+        hunt.hunt(
+            List.of(
+                new ShapeMiner.Position(shape(), TsumegoPosition.BLACK),
+                new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)),
+            stats);
+    assertTrue(again.isEmpty());
+    assertEquals(2, stats.repeats);
+    assertEquals(queries, script.queries, "no search for a position seen before");
+    // The same stones attacked by the other colour are another position.
+    assertEquals(
+        TrapHunt.seenKey(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)),
+        TrapHunt.seenKey(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)));
+    assertFalse(
+        TrapHunt.seenKey(new ShapeMiner.Position(shape(), TsumegoPosition.WHITE))
+            .equals(TrapHunt.seenKey(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK))));
   }
 
   @Test

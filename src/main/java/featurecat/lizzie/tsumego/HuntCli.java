@@ -265,12 +265,13 @@ public final class HuntCli {
   static String line(TrapHunt.Stats s, int found, double minutes, String error) {
     String counts =
         String.format(
-            "%.1f min: positions %d, settled %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
+            "%.1f min: positions %d (%d seen before), settled %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
                 + " (+%d by edits; %d with too many answers, %d edits failed), too easy for humans %d, loose %d, unnatural %d,"
                 + " confirmed %d, sample's own %d, one-look trap %d, refuted later %d, short line %d,"
                 + " one hidden move %d, lines grown by edits %d, open %d, found %d",
             minutes,
             s.positions,
+            s.repeats,
             s.settled,
             s.traps,
             s.unsettled,
