@@ -191,7 +191,7 @@ public final class TsumegoHuntDialog extends JDialog {
       parts.add("-human-model");
       parts.add(human.toAbsolutePath().toString());
     }
-    return KataGoJudge.start(HuntEngineCommand.tuned(parts, Files::readAllLines));
+    return KataGoJudge.start(HuntEngineCommand.tuned(parts, HuntEngineCommand.FILES));
   }
 
   /** The root comment's second line: which ranks play the answer by instinct (HumanSL). */

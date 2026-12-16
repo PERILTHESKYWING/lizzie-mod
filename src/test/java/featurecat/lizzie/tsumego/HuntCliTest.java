@@ -79,6 +79,31 @@ class HuntCliTest {
   }
 
   @Test
+  void loopsAndThreadsCanBeSetForMeasuring() {
+    HuntCli.Options o =
+        HuntCli.parse(
+            new String[] {
+              "--out", "x", "--loops", "2", "--threads", "4x16", "--", "katago", "-config", "a.cfg"
+            });
+    assertEquals(2, o.loops);
+    assertEquals(
+        List.of(
+            "katago",
+            "-config",
+            "a.cfg",
+            "-override-config",
+            "numAnalysisThreads=4,numSearchThreads=16"),
+        o.command(f -> List.of("numAnalysisThreads = 2", "numSearchThreads = 16")));
+    HuntCli.Options keep =
+        HuntCli.parse(
+            new String[] {"--out", "x", "--threads", "keep", "--", "katago", "-config", "a.cfg"});
+    assertEquals(
+        List.of("katago", "-config", "a.cfg"),
+        keep.command(f -> List.of("numAnalysisThreads = 2", "numSearchThreads = 16")));
+    assertEquals(HuntLibrary.LOOPS, HuntCli.parse(new String[] {"--out", "x", "--", "k"}).loops);
+  }
+
+  @Test
   void ranksAreNamedAsTheHumanProfiles() {
     assertEquals("rank_7d", HuntCli.rankName(TrapHunt.rankIndex("rank_7d")));
     assertEquals("beyond rank_9d", HuntCli.rankName(TrapHunt.RANKS.length));

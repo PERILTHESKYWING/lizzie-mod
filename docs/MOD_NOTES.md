@@ -234,8 +234,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   3 tempting moves), `HuntedSgf` (only the problem's own stones: XIAO found the whole-board frame in the files a pointless outside wall, so it stays a tool of the check; rank note), `HuntCli` (the hunt without the window, for runs on a GPU machine; it also saves the problems dropped only
   for a short main line in `near/`, `TrapHunt.onNearMiss`, to check that rule: 24 of 26 on the first GPU run; each comment gives `readingDepth`,
   the moves of the answer's line played before the raw net sees it work), `HuntEngineCommand` (both start the
-  engine with up to 8 searches of the config's total threads, e.g. 8x4 for 2x16, by `-override-config` under the key the
-  config uses: KataGo 1.15 refuses `numSearchThreads` next to `numSearchThreadsPerAnalysisThread`), `HuntLibrary` (low-priority background loop,
+  engine with 16 searches at once, threads per search kept up to 4x the config's total and 128, e.g. 16x8 for 2x16, by
+  `-override-config` under the key the config uses: KataGo 1.15 refuses `numSearchThreads` next to
+  `numSearchThreadsPerAnalysisThread`; 8x4 left XIAO's GPU 44% busy, as each trap check waits on one search after another;
+  configs are read as ISO-8859-1, any encoding; HuntCli `--threads AxB|keep`, `--loops N` for measuring), `HuntLibrary` (`LOOPS` 3 low-priority loops on one engine, since a batch waits for its slowest trap check,
   `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder, never in this repository; new samples switch
   the walls at the next batch; once started, the hunt resumes a minute after the app opens until the user presses Stop,
   by a `running` mark in that folder, scheduled from `TsumegoMenu.of`). Measured: on the
