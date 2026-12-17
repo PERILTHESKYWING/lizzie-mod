@@ -1,0 +1,87 @@
+package featurecat.lizzie.rating;
+
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.Map;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Games rated before, one JSON line each in a file per model and search depth, so a game is
+ * analysed once and a stopped run goes on where it stopped. Appends only; a damaged line is
+ * skipped.
+ */
+public final class RatingStore {
+  private static final Logger LOG = LoggerFactory.getLogger(RatingStore.class);
+
+  private final Path file;
+  private final Map<String, GameRating> ratings = new HashMap<>();
+
+  private RatingStore(Path file) {
+    this.file = file;
+  }
+
+  /** The store in {@code folder} for games searched with {@code visits} visits per position. */
+  public static RatingStore open(Path folder, int visits) {
+    RatingStore store =
+        new RatingStore(folder.resolve(GameRater.MODEL.displayName() + "-v" + visits + ".jsonl"));
+    store.load();
+    return store;
+  }
+
+  private void load() {
+    if (!Files.isRegularFile(file)) return;
+    try {
+      for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+        if (line.isBlank()) continue;
+        try {
+          GameRating r = GameRating.fromJson(new JSONObject(line));
+          ratings.put(r.digest(), r);
+        } catch (JSONException e) {
+          // a line cut off when the app closed mid-write
+        }
+      }
+    } catch (IOException e) {
+      LOG.warn("Could not read rated games from {}", file, e);
+    }
+  }
+
+  public synchronized GameRating get(String digest) {
+    return ratings.get(digest);
+  }
+
+  public synchronized int size() {
+    return ratings.size();
+  }
+
+  public synchronized void add(GameRating rating) throws IOException {
+    ratings.put(rating.digest(), rating);
+    Files.createDirectories(file.getParent());
+    try (BufferedWriter out =
+        Files.newBufferedWriter(
+            file, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
+      out.write(rating.toJson().toString());
+      out.write('\n');
+    }
+  }
+
+  /** The key a record is stored under. */
+  public static String digest(String record) {
+    try {
+      MessageDigest sha = MessageDigest.getInstance("SHA-256");
+      return HexFormat.of().formatHex(sha.digest(record.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+}
