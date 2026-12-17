@@ -75,6 +75,9 @@ class TrapHuntTest {
 
     int secondAnswer = INSTINCT;
 
+    /** Another move of the line after which {@link #secondAnswer} kills too. */
+    int secondAnswerAlsoAt = -1;
+
     /** A point where a white stone makes {@link #secondAnswer} fail at secondAnswerAt. */
     int secondFailsWithWhiteAt = -1;
 
@@ -158,7 +161,7 @@ class TrapHuntTest {
           && allow.getJSONObject(0).getJSONArray("moves").length() == 1) {
         first = KataGoJudge.point(allow.getJSONObject(0).getJSONArray("moves").getString(0), N, N);
         boolean second =
-            k == secondAnswerAt
+            (k == secondAnswerAt || k == secondAnswerAlsoAt)
                 && first == secondAnswer
                 && !hasStone(q, "W", secondFailsWithWhiteAt);
         boolean kills =
@@ -620,6 +623,53 @@ class TrapHuntTest {
   }
 
   @Test
+  void keepsAProblemThatStartsWithTheNaturalMoveWhenALaterKeyMoveIsHidden() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // Every rank plays the answer by instinct, and it is the only move that kills; a 5d misses
+    // Black's later key moves (only from 7d), as in a third of XIAO's real 5D-7D problems.
+    script.humanFindsFrom = 0;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        huntFrom5d(script)
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    TrapHunt.Found f = found.get(0);
+    assertEquals(ANSWER, f.answer);
+    assertEquals(-1, f.instinct, "no trap: the first move is the natural one");
+    assertEquals(TrapHunt.rankIndex("rank_7d"), f.humanRank);
+    assertEquals(1, stats.natural);
+    assertEquals(1, stats.naturalConfirmed);
+  }
+
+  @Test
+  void dropsANaturalStartWhoseLaterKeyMovesAreInstinctiveToo() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.humanFindsFrom = 0;
+    script.humanFindsLaterFrom = TrapHunt.rankIndex("rank_1d");
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        huntFrom5d(script)
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.naturalShallow);
+    assertEquals(0, stats.confirmed);
+  }
+
+  @Test
+  void aNaturalStartNeedsAHumanModel() throws IOException {
+    Script script = new Script();
+    // Only the instinct (A19) kills; without a human model nothing tells a later move's difficulty.
+    script.lifeAfterPercent = m -> m == INSTINCT ? -90 : 90;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(0, stats.natural);
+  }
+
+  @Test
   void aHiddenLaterKeyMoveMakesTheProblemHarder() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
@@ -660,12 +710,16 @@ class TrapHuntTest {
     // KataGo's own network plays INSTINCT, which fails, but a 3d's (and so a 5d's) instinct is the
     // answer: with a human model the trap is the 5d's move, so there is none.
     script.humanFindsFrom = TrapHunt.rankIndex("rank_3d");
+    // ...and its later key moves are instinctive too: nothing in it is hard for a 5d.
+    script.humanFindsLaterFrom = TrapHunt.rankIndex("rank_3d");
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found =
         huntFrom5d(script)
             .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     // Without a human model the same script gives a problem (the first test).
     assertTrue(found.isEmpty());
+    assertEquals(1, stats.naturalShallow);
+    assertEquals(0, stats.confirmed);
   }
 
   private static TrapHunt huntFrom5d(Script script) {
@@ -744,18 +798,38 @@ class TrapHuntTest {
   }
 
   @Test
-  void theMainLineEndsBeforeAReplyThatTwoMovesAnswer() throws IOException {
+  void theMainLineGoesOnThroughAStepThatTwoMovesAnswer() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
-    // After the answer and White's B19, A19 kills as well as A18: the reading ends at the answer,
-    // and a one-move problem is too short to keep.
+    // After the answer and White's B19, A19 kills as well as A18: a harmless choice in a real
+    // problem. The line goes on with the engine's A18; that step is no key move, the last one is.
     script.secondAnswerAt = 2;
     TrapHunt hunt = hunt(script);
-    assertArrayEquals(
-        new int[] {ANSWER}, hunt.mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10));
+    TrapHunt.LineEnd end = new TrapHunt.LineEnd();
+    int[] line = hunt.mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10, end);
+    assertEquals(5, line.length);
+    assertEquals(KataGoJudge.point("A18", N, N), line[2]);
+    assertEquals(List.of(0, 4), end.keys);
+    assertEquals(2, end.firstChoice.length);
+    assertEquals(2, end.choiceAt.length);
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found =
         hunt.hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(0, stats.shortLine);
+  }
+
+  @Test
+  void aLineWithChoicesAtEveryLaterStepHasOneKeyMoveAndIsTooShallow() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.secondAnswerAt = 2;
+    script.secondAnswerAlsoAt = 4;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    // No edits: here they would only take the line's own last point.
+    List<TrapHunt.Found> found =
+        new TrapHunt(new KataGoJudge(script), new TrapHunt.Settings(10, 3, 0, 4, 2), new Random(1))
+            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     assertTrue(found.isEmpty());
     assertEquals(1, stats.confirmed);
     assertEquals(1, stats.shortLine);
@@ -765,11 +839,12 @@ class TrapHuntTest {
   void aShortLineGrowsWhenAStoneLeavesOneKillingMoveWhereThereWereTwo() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
-    // After the answer and White's B19, D19 kills as well as A18, unless White has D18: a white
-    // stone there makes A18 the only move and the reading goes on to the end of the line.
+    // After the answer and White's B19, and again two moves later, D19 kills as well as the line's
+    // move, unless White has D18: a white stone there makes every step after the answer a key move.
     int d19 = 3;
     int d18 = N + 3;
     script.secondAnswerAt = 2;
+    script.secondAnswerAlsoAt = 4;
     script.secondAnswer = d19;
     script.secondFailsWithWhiteAt = d18;
     script.pvTail = new String[] {"A17"};
@@ -810,15 +885,17 @@ class TrapHuntTest {
   void aShortLineSaysWhyItEnded() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
-    script.secondAnswerAt = 2;
+    // After the answer Black could pass: White's B19 needs no answer, and no stone changes that.
+    script.settledAfter = 2;
     TrapHunt hunt = hunt(script);
     List<TrapHunt.Found> near = new java.util.concurrent.CopyOnWriteArrayList<>();
     hunt.onNearMiss(near::add);
     TrapHunt.Stats stats = new TrapHunt.Stats();
     hunt.hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
-    assertEquals(0, stats.deepened, "no stone makes A19 fail");
+    assertEquals(0, stats.deepened);
     assertEquals(1, near.size());
-    assertEquals("short line, two answers after move 1", near.get(0).dropped);
+    assertEquals(
+        "short line (1 of 2 key moves), nothing to answer after move 1", near.get(0).dropped);
   }
 
   @Test
@@ -841,7 +918,10 @@ class TrapHuntTest {
         summary.get(1).contains("one working first move 1, the 5d instinct finds it 0"),
         summary.toString());
     assertTrue(summary.get(1).endsWith("moves 1"), summary.toString());
-    assertEquals("median answer share: no human model", summary.get(2));
+    assertEquals(
+        "a key move the 5d instinct misses 1; one first move, deep enough and such a move 1",
+        summary.get(2));
+    assertEquals("median answer share: no human model", summary.get(3));
   }
 
   @Test

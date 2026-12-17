@@ -274,7 +274,12 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   open (`undecided`, `unsettled`, the instinct check, `settle`; CPU b10: 23 of 61 open real samples settled). `secondAnswers`
   drops a second move that only wins a ko while the answer holds against ko threats (strict frame at margin 2). Positions
   where the 5d instinct works go to `finish` too (`Stats.obvious`): the instinct is one more second answer for the edits,
-  XIAO's own method (the tesuji first, then the shape that leaves only it).
+  XIAO's own method (the tesuji first, then the shape that leaves only it). Where the instinct is the only working move,
+  `naturalStart` keeps it as a problem whose hard move comes later (a third of the real samples start with the 5d's
+  move), with a human model only. The main line goes on through steps where several moves work (another order, a second
+  way to capture; it used to stop there) and `LineEnd.keys` holds the key moves (one working move at their step):
+  `deepEnough` = 5 moves and `MIN_KEY_MOVES` (2); `laterRank` rates key moves only; `deepen` edits at the first choice.
+  `SampleCalibration` writes `key_moves` and `later_rank` to measure these rules on real problems.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

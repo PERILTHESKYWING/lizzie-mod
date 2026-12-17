@@ -145,6 +145,27 @@ public final class TrapHunt {
   /** Moves the main line must have at least (the answer included): short lines are not 5d. */
   static final int MIN_MAIN_LINE = 5;
 
+  /**
+   * Key moves (the only move that works at its step, the answer included) the main line must have
+   * at least: the first move and one more, which the 5d instinct must miss ({@link #laterRank}).
+   */
+  static final int MIN_KEY_MOVES = 2;
+
+  /** Whether a main line is long enough and has enough key moves to be a 5d problem. */
+  static boolean deepEnough(int[] main, LineEnd end) {
+    return main.length >= MIN_MAIN_LINE && end.keys.size() >= MIN_KEY_MOVES;
+  }
+
+  /**
+   * Whether line {@code a} is a deeper problem than {@code b}: more key moves, or as many and
+   * longer.
+   */
+  static boolean deeper(int[] a, LineEnd endA, int[] b, LineEnd endB) {
+    int keysA = endA.keys.size();
+    int keysB = endB.keys.size();
+    return keysA > keysB || keysA == keysB && a.length > b.length;
+  }
+
   static int rankIndex(String profile) {
     for (int i = 0; i < RANKS.length; i++) {
       if (RANKS[i].equals(profile)) {
@@ -202,6 +223,18 @@ public final class TrapHunt {
     /** Confirmed problems made from such a position: the instinct edited into a trap. */
     public long obviousConfirmed;
 
+    /**
+     * Positions whose 5d instinct is the only working first move, checked for a hidden later key
+     * move ({@link #naturalStart}).
+     */
+    public long natural;
+
+    /** Such positions dropped by the quick look: line too short or every key move instinctive. */
+    public long naturalShallow;
+
+    /** Confirmed problems that start with the natural move. */
+    public long naturalConfirmed;
+
     /** Searches repeated with more visits because their verdict stayed open. */
     public long searchedDeeper;
 
@@ -241,6 +274,9 @@ public final class TrapHunt {
       c.ko = ko;
       c.obvious = obvious;
       c.obviousConfirmed = obviousConfirmed;
+      c.natural = natural;
+      c.naturalShallow = naturalShallow;
+      c.naturalConfirmed = naturalConfirmed;
       c.searchedDeeper = searchedDeeper;
       c.undecidedDeeper = undecidedDeeper;
       return c;
@@ -584,10 +620,23 @@ public final class TrapHunt {
         answer = tried.moves[i];
       }
     }
+    boolean natural = false;
     if (answer < 0) {
-      return null;
+      if (!obvious || !naturalStart(m.stones, attacker, kill, instinct, tried, stats)) {
+        return null;
+      }
+      // The instinct is the answer: the problem is in a later key move ({@link #naturalStart}).
+      natural = true;
+      answer = instinct;
+      instinct = -1;
+      for (int i = 0; i < tried.moves.length; i++) {
+        if (tried.moves[i] == answer) {
+          prior = tried.prior[i];
+        }
+      }
+    } else {
+      stats.add(s -> s.hiddenAnswer++);
     }
-    stats.add(s -> s.hiddenAnswer++);
     byte[] stones = m.stones;
     List<String> edits = new ArrayList<>();
     List<Integer> others = secondAnswers(stones, attacker, kill, answer, tried, settings.visits);
@@ -613,7 +662,7 @@ public final class TrapHunt {
       stats.add(s -> s.manyAnswers++);
       return null;
     }
-    if (stones[instinct] != TsumegoPosition.EMPTY) {
+    if (instinct >= 0 && stones[instinct] != TsumegoPosition.EMPTY) {
       instinct = -1;
     }
     stones = trimmed(stones, attacker, kill, answer, edits, m.origin != null);
@@ -630,7 +679,7 @@ public final class TrapHunt {
       stats.add(s -> s.unnatural++);
       return null;
     }
-    if (rank != NOT_RATED && rank < settings.minHumanRank) {
+    if (rank != NOT_RATED && rank < settings.minHumanRank && !natural) {
       stats.add(s -> s.humanEasy++);
       return null;
     }
@@ -639,6 +688,9 @@ public final class TrapHunt {
       return null;
     }
     stats.add(s -> s.confirmed++);
+    if (natural) {
+      stats.add(s -> s.naturalConfirmed++);
+    }
     if (obvious) {
       stats.add(s -> s.obviousConfirmed++);
     }
@@ -658,7 +710,7 @@ public final class TrapHunt {
       return null;
     }
     Deepened grown =
-        main.length < MIN_MAIN_LINE ? deepen(stones, attacker, kill, answer, main, end) : null;
+        !deepEnough(main, end) ? deepen(stones, attacker, kill, answer, main, end) : null;
     if (grown != null) {
       // The edits changed the problem: rate and confirm it again.
       stones = grown.stones;
@@ -669,7 +721,7 @@ public final class TrapHunt {
         instinct = -1;
       }
       rank = humanRank(stones, attacker, toPlay, answer);
-      if (rank == UNNATURAL || rank != NOT_RATED && rank < settings.minHumanRank) {
+      if (rank == UNNATURAL || rank != NOT_RATED && rank < settings.minHumanRank && !natural) {
         stats.add(s -> s.humanEasy++);
         return null;
       }
@@ -690,7 +742,7 @@ public final class TrapHunt {
     if (koLevel > 0) {
       stats.add(s -> s.ko++);
     }
-    if (main.length < MIN_MAIN_LINE) {
+    if (!deepEnough(main, end)) {
       stats.add(s -> s.shortLine++);
       Found near =
           new Found(stones, attacker, kill, answer, instinct, prior, main, List.of(), edits, false);
@@ -698,7 +750,13 @@ public final class TrapHunt {
       near.fromSample = m.origin != null;
       near.readingDepth =
           readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
-      near.dropped = "short line, " + end.describe(main.length);
+      near.dropped =
+          "short line ("
+              + end.keys.size()
+              + " of "
+              + MIN_KEY_MOVES
+              + " key moves), "
+              + end.describe(main.length);
       near.koLevel = koLevel;
       nearMisses.accept(near);
       return null;
@@ -712,7 +770,7 @@ public final class TrapHunt {
       }
       wrong.add(trap);
     }
-    int later = rank == NOT_RATED ? NOT_RATED : laterRank(stones, attacker, toPlay, main);
+    int later = rank == NOT_RATED ? NOT_RATED : laterRank(stones, attacker, toPlay, main, end.keys);
     if (later != NOT_RATED && later <= rankIndex(INSTINCT_PROFILE)) {
       stats.add(s -> s.oneHiddenMove++);
       Found near =
@@ -741,6 +799,37 @@ public final class TrapHunt {
   }
 
   /**
+   * Whether a position whose 5d instinct is its only working first move is worth finishing as a
+   * problem that starts naturally: a third of XIAO's real 5D-7D problems start with the 5d
+   * instinct's move (GPU calibration, 2026-12-17), and their difficulty is a later key move. Needs
+   * a human model (nothing else says which later move is hard), no other move that might work, and
+   * a quick main line deep enough whose hardest key move the 5d instinct misses; the rest of {@link
+   * #finish} then checks it as any problem.
+   */
+  private boolean naturalStart(
+      byte[] stones, byte attacker, boolean kill, int instinct, Tried tried, Stats stats)
+      throws IOException {
+    int i = tried.indexOf(instinct);
+    if (i < 0 || !works(kill, tried.life[i]) || !others(tried, instinct, kill).isEmpty()) {
+      return false;
+    }
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    if (humanRank(stones, attacker, toPlay, instinct) == NOT_RATED) {
+      return false;
+    }
+    stats.add(s -> s.natural++);
+    LineEnd quick = new LineEnd();
+    int[] line = mainLine(stones, attacker, kill, instinct, settings.visits, quick);
+    if (line == null
+        || !deepEnough(line, quick)
+        || laterRank(stones, attacker, toPlay, line, quick.keys) <= rankIndex(INSTINCT_PROFILE)) {
+      stats.add(s -> s.naturalShallow++);
+      return false;
+    }
+    return true;
+  }
+
+  /**
    * As {@link #humanRank} for the solver's key moves after the first, the hardest of them: a
    * problem is as hard as its hardest step, and a hidden second move makes a deeper problem. Each
    * step is shown to the human network as the diagram with the line so far played.
@@ -750,25 +839,29 @@ public final class TrapHunt {
    * tesuji followed by obvious moves is what problem books repeat; two surprises in one line are
    * rarer, and harder. Dropped ones go to the near misses.
    */
-  int laterRank(byte[] stones, byte attacker, byte toPlay, int[] main) throws IOException {
+  int laterRank(byte[] stones, byte attacker, byte toPlay, int[] main, List<Integer> keys)
+      throws IOException {
     byte[] region = problem(stones, attacker).region();
     byte[] board = stones.clone();
     List<KataGoJudge.Query> queries = new ArrayList<>();
     List<byte[]> areas = new ArrayList<>();
+    List<Integer> rated = new ArrayList<>();
     for (int k = 0; k < main.length; k++) {
-      if (k % 2 == 0 && k > 0) {
+      // Only key moves: where several moves work, a player who picks another is not wrong.
+      if (k % 2 == 0 && k > 0 && keys.contains(k)) {
         int[] before = Arrays.copyOf(main, k);
         for (String profile : RANKS) {
           queries.add(humanQuery(stones, toPlay, profile).after(before));
         }
         areas.add(current(region, board));
+        rated.add(k);
       }
       ShapeMiner.place(board, main[k], k % 2 == 0 ? toPlay : (byte) (3 - toPlay));
     }
     List<KataGoJudge.Answer> answers = engine.ask(queries);
     int hardest = 0;
     for (int step = 0; step < areas.size(); step++) {
-      int key = main[2 * step + 2];
+      int key = main[rated.get(step)];
       int rank = RANKS.length;
       for (int i = RANKS.length - 1; i >= 0; i--) {
         float[] human = answers.get(step * RANKS.length + i).humanPolicy;
@@ -1430,6 +1523,18 @@ public final class TrapHunt {
     /** With {@link #CHOICE}: the moves that work there, the engine's least likely first. */
     int[] choice = new int[0];
 
+    /**
+     * Indexes in the line of the solver's key moves, the only move that works at their step; the
+     * first move is one. The line goes on through steps with a choice (another order, a second way
+     * to the same result): in real problems those are harmless.
+     */
+    List<Integer> keys = new ArrayList<>(List.of(0));
+
+    /** The first step where the solver had a choice: its line so far and the moves that work. */
+    int[] choiceAt = new int[0];
+
+    int[] firstChoice = new int[0];
+
     String describe(int moves) {
       return reason.equals(LENGTH) ? reason : reason + " after move " + moves;
     }
@@ -1496,11 +1601,27 @@ public final class TrapHunt {
       if (working == 0 && !unclear) {
         return null;
       }
-      if (working != 1 || unclear) {
+      if (working == 0) {
         line.remove(line.size() - 1);
-        end.reason = unclear ? LineEnd.UNCLEAR : LineEnd.CHOICE;
+        end.reason = LineEnd.UNCLEAR;
         end.choice = byPolicy(moves, after, kill, root.answer.policy);
         break;
+      }
+      if (working == 1 && !unclear) {
+        end.keys.add(line.size());
+      } else {
+        // A choice: on XIAO's real problems the line stopped here at the second move more often
+        // than not (another order, a second way to capture). It goes on with the engine's move.
+        if (end.choiceAt.length == 0) {
+          end.choiceAt = ints(line);
+          end.firstChoice = byPolicy(moves, after, kill, root.answer.policy);
+        }
+        only = -1;
+        for (int i = 0; i < moves.length && only < 0; i++) {
+          if (works(kill, after.get(i).life)) {
+            only = moves[i];
+          }
+        }
       }
       line.add(only);
       ShapeMiner.place(board, only, toPlay);
@@ -1545,7 +1666,7 @@ public final class TrapHunt {
     byte[] now = stones;
     int[] line = main;
     LineEnd stop = end;
-    for (int round = 0; round < settings.editRounds && line.length < MIN_MAIN_LINE; round++) {
+    for (int round = 0; round < settings.editRounds && !deepEnough(line, stop); round++) {
       Deepened grown = null;
       int triedEdits = 0;
       for (int q : deepenPoints(now, attacker, toPlay, stop, removes, visits)) {
@@ -1584,7 +1705,7 @@ public final class TrapHunt {
         }
         LineEnd after = new LineEnd();
         int[] longer = mainLine(e, attacker, kill, answer, visits, after);
-        if (longer != null && longer.length > line.length) {
+        if (longer != null && deeper(longer, after, line, stop)) {
           List<String> all = new ArrayList<>(names);
           all.add(name);
           grown = new Deepened(e, longer, after, all);
@@ -1612,23 +1733,24 @@ public final class TrapHunt {
   private List<Integer> deepenPoints(
       byte[] stones, byte attacker, byte toPlay, LineEnd stop, byte removes, int visits)
       throws IOException {
-    boolean choice = stop.reason.equals(LineEnd.CHOICE) && stop.choice.length >= 2;
-    if (!choice && !stop.reason.equals(LineEnd.OVER) || stop.at.length == 0) {
+    // The first step with a choice makes the next key move; with none, where the line ended.
+    boolean choice = stop.firstChoice.length >= 2;
+    int[] at = choice ? stop.choiceAt : stop.at;
+    if (!choice && !stop.reason.equals(LineEnd.OVER) || at.length == 0) {
       return List.of();
     }
     Set<Integer> line = new LinkedHashSet<>();
-    for (int q : stop.at) {
+    for (int q : at) {
       line.add(q);
     }
     Set<Integer> guided = new LinkedHashSet<>();
     if (choice) {
-      int keep = stop.choice[0];
-      int other = stop.choice[1];
+      int keep = stop.firstChoice[0];
+      int other = stop.firstChoice[1];
       line.add(keep);
       line.add(other);
       List<TsumegoJudge.Status> lines =
-          judge.statusAfter(
-              problem(stones, attacker), toPlay, stop.at, new int[] {other, keep}, visits);
+          judge.statusAfter(problem(stones, attacker), toPlay, at, new int[] {other, keep}, visits);
       Set<Integer> kept = new LinkedHashSet<>(pv(lines.get(1), keep));
       for (int q : pv(lines.get(0), other)) {
         if (kept.contains(q)) {
@@ -1645,8 +1767,8 @@ public final class TrapHunt {
     // Stones added next to the line come before stones taken away: taking one away opens the wall.
     List<Integer> next = new ArrayList<>();
     List<Integer> away = new ArrayList<>();
-    int last = stop.at[stop.at.length - 1];
-    int before = stop.at.length > 1 ? stop.at[stop.at.length - 2] : last;
+    int last = at[at.length - 1];
+    int before = at.length > 1 ? at[at.length - 2] : last;
     for (int q = 0; q < stones.length; q++) {
       int d = Math.min(distance(q, last), distance(q, before));
       if (guided.contains(q)) {

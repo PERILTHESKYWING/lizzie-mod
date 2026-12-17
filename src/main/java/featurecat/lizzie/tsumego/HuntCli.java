@@ -279,7 +279,7 @@ public final class HuntCli {
         String.format(
             "%.1f min: positions %d (%d seen before), settled %d (%d undecided only by %d deeper searches), instinct fails %d (works %d), unsettled %d, hidden answer %d, unique %d"
                 + " (+%d by edits; %d with too many answers, %d edits failed), too easy for humans %d, loose %d, unnatural %d,"
-                + " confirmed %d (%d where the instinct worked; %d more failed as drawn), sample's own %d, one-look trap %d,"
+                + " natural first move %d (%d shallow), confirmed %d (%d where the instinct worked, %d natural; %d more failed as drawn), sample's own %d, one-look trap %d,"
                 + " refuted later %d, by ko %d, short line %d, one hidden move %d, lines grown by edits %d,"
                 + " open %d, found %d",
             minutes,
@@ -299,8 +299,11 @@ public final class HuntCli {
             s.humanEasy,
             s.loose,
             s.unnatural,
+            s.natural,
+            s.naturalShallow,
             s.confirmed,
             s.obviousConfirmed,
+            s.naturalConfirmed,
             s.notAsDrawn,
             s.copies,
             s.shallowTrap,
