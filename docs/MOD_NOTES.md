@@ -258,6 +258,17 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
   `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
+- Player strength (explorer ⋯ menu, `gui/PlayerStrengthWindow` + `PlayerStrengthRows`/`Chart`/`Style`): `rating/` (no
+  `Lizzie.*`) grades each explorer game with the strength model `XGBOOST20TUN` (distilled from 涨棋网/Zhangqi teacher grades
+  at 500 visits, first 210 moves) through one KataGo analysis query per game (`GameEngine`, `GameRater`); a player is the
+  mean of their games (`PlayerRatings`, ± = 68% interval). Who is who: `PlayerDirectory` joins names case- and
+  space-blind, Fox nicknames from the explorer settings and `<workdir>/opening-explorer/fox-links.txt` (`explorer/FoxLinks`,
+  written by Fox import), and the user's `player-names.txt` lines `A = B, C` in that folder. Grades live in its
+  `ratings/xgboost20tun.jsonl` keyed by the record's digest; the deepest search wins (Fast 64, Normal 200, Precise 500
+  visits) and a deeper run redoes shallower games. Fox games stored as 100-move prefixes are marked partial. Handicap,
+  non-19x19 and games under 50 moves are not graded. Checked against GoRankData's KPMC 2025 Zhangqi grades (zq): at 48
+  visits on CPU ours read about 0.5-1.3 ranks high. Critic rounds used GoRankData's ranks page as the "3" anchor (XIAO
+  called its UI terrible).
 - Default rules: `analysis/DefaultRules` (the startup rules `auto-load-kata-rules`/`kata-rules` plus
   `rule-preset`; Chinese adopted once via `default-rules-adopted`), set from the rules caption's
   Default rules submenu (`gui/RulesQuickMenu`, `gui/RulesQuickSwitch`) or the rules dialog's "also

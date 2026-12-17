@@ -25,7 +25,7 @@ import javax.swing.ListCellRenderer;
  */
 final class PlayerStrengthRows extends JComponent
     implements ListCellRenderer<PlayerRatings.Player> {
-  static final int HEIGHT = 54;
+  static final int HEIGHT = 58;
   static final Color ACCENT = CandidateTableStyle.SELECTED_TEXT;
   static final Color SELECTED = new Color(0x2F, 0x6B, 0x5E);
 
@@ -89,19 +89,23 @@ final class PlayerStrengthRows extends JComponent
       g.fillRect(0, 0, w, getHeight());
       if (player == null) return;
       Font base = getFont() == null ? new Font(Font.DIALOG, Font.PLAIN, 12) : getFont();
-      Font levelFont = base.deriveFont(Font.BOLD, 15f);
+      Font levelFont = base.deriveFont(Font.BOLD, 16f);
       g.setFont(levelFont);
       String level = shortRank(player.strength(), text);
       int levelWidth = g.getFontMetrics().stringWidth(level);
       g.setColor(selected ? Color.WHITE : ACCENT);
-      g.drawString(level, w - 12 - levelWidth, 21);
-      g.setFont(base.deriveFont(Font.BOLD, 13f));
+      g.drawString(level, w - 12 - levelWidth, 22);
+      g.setFont(base.deriveFont(Font.BOLD, 14f));
       g.setColor(ExplorerTheme.TEXT);
-      g.drawString(clip(player.name(), g.getFontMetrics(), w - 36 - levelWidth), 12, 20);
+      g.drawString(clip(player.name(), g.getFontMetrics(), w - 36 - levelWidth), 12, 21);
 
-      g.setFont(base.deriveFont(Font.PLAIN, 11f));
+      g.setFont(base.deriveFont(Font.PLAIN, 12.5f));
       g.setColor(selected ? new Color(0xDD, 0xF1, 0xEC) : ExplorerTheme.MUTED);
       String detail = MessageFormat.format(text.apply("rating.games"), player.games().size());
+      if (player.names().size() > 1) {
+        detail +=
+            " · " + MessageFormat.format(text.apply("rating.moreNames"), player.names().size());
+      }
       if (!player.declared().isEmpty()) {
         detail +=
             " · " + MessageFormat.format(text.apply("rating.declaredShort"), player.declared());
@@ -109,10 +113,10 @@ final class PlayerStrengthRows extends JComponent
       String margin =
           Double.isFinite(player.margin()) ? "± " + one(player.margin()) : text.apply("rating.few");
       int marginWidth = g.getFontMetrics().stringWidth(margin);
-      g.drawString(margin, w - 12 - marginWidth, 36);
-      g.drawString(clip(detail, g.getFontMetrics(), w - 36 - marginWidth), 12, 36);
+      g.drawString(margin, w - 12 - marginWidth, 39);
+      g.drawString(clip(detail, g.getFontMetrics(), w - 36 - marginWidth), 12, 39);
 
-      paintBar(g, 12, 43, w - 24);
+      paintBar(g, 12, 47, w - 24);
     } finally {
       g.dispose();
     }

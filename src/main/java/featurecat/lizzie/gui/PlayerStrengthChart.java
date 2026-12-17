@@ -29,10 +29,10 @@ import javax.swing.ToolTipManager;
  */
 final class PlayerStrengthChart extends JComponent {
   static final int WINDOW = 10;
-  private static final int LEFT = 58;
+  private static final int LEFT = 64;
   private static final int RIGHT = 14;
-  private static final int TOP = 26;
-  private static final int BOTTOM = 22;
+  private static final int TOP = 30;
+  private static final int BOTTOM = 38;
 
   private final Function<String, String> text;
   private List<PlayerRatings.Performance> games = List.of();
@@ -176,9 +176,9 @@ final class PlayerStrengthChart extends JComponent {
       g.setColor(getBackground());
       g.fillRect(0, 0, getWidth(), getHeight());
       Font base = getFont() == null ? new Font(Font.DIALOG, Font.PLAIN, 12) : getFont();
-      g.setFont(base.deriveFont(Font.BOLD, 12f));
+      g.setFont(base.deriveFont(Font.BOLD, 13.5f));
       g.setColor(ExplorerTheme.TEXT);
-      g.drawString(text.apply("rating.chartTitle"), LEFT, 16);
+      g.drawString(text.apply("rating.chartTitle"), LEFT, 19);
       paintLegend(g, base);
       if (games.isEmpty()) return;
       double[] range = range();
@@ -235,7 +235,7 @@ final class PlayerStrengthChart extends JComponent {
   }
 
   private void paintGrid(Graphics2D g, Font base, double[] range) {
-    g.setFont(base.deriveFont(Font.PLAIN, 11f));
+    g.setFont(base.deriveFont(Font.PLAIN, 12.5f));
     FontMetrics fm = g.getFontMetrics();
     int span = (int) Math.round(range[1] - range[0]);
     int step = span > 12 ? 3 : span > 6 ? 2 : 1;
@@ -252,7 +252,7 @@ final class PlayerStrengthChart extends JComponent {
     g.setColor(ExplorerTheme.MUTED);
     String first = games.get(0).game().date();
     String last = games.get(games.size() - 1).game().date();
-    int base0 = getHeight() - 6;
+    int base0 = getHeight() - 9;
     if (!first.isEmpty()) g.drawString(first, LEFT, base0);
     if (!last.isEmpty() && games.size() > 1) {
       g.drawString(last, getWidth() - RIGHT - fm.stringWidth(last), base0);
@@ -269,27 +269,27 @@ final class PlayerStrengthChart extends JComponent {
   }
 
   private void paintLegend(Graphics2D g, Font base) {
-    g.setFont(base.deriveFont(Font.PLAIN, 11f));
+    g.setFont(base.deriveFont(Font.PLAIN, 12.5f));
     FontMetrics fm = g.getFontMetrics();
     String won = text.apply("rating.won");
     String lost = text.apply("rating.lost");
     String average = text.apply("rating.chartAverage");
     int x = getWidth() - RIGHT - fm.stringWidth(average);
     g.setColor(ExplorerTheme.MUTED);
-    g.drawString(average, x, 16);
+    g.drawString(average, x, 19);
     g.setColor(ExplorerTheme.TEXT);
     g.setStroke(new BasicStroke(2f));
-    g.draw(new Line2D.Double(x - 22, 12, x - 6, 12));
+    g.draw(new Line2D.Double(x - 22, 14, x - 6, 14));
     x -= 34 + fm.stringWidth(lost);
     g.setColor(ExplorerTheme.MUTED);
-    g.drawString(lost, x, 16);
+    g.drawString(lost, x, 19);
     g.setStroke(new BasicStroke(1.5f));
     g.setColor(new Color(0xFF, 0x8A, 0x80));
-    g.draw(new Ellipse2D.Double(x - 12, 8, 7, 7));
+    g.draw(new Ellipse2D.Double(x - 13, 10, 8, 8));
     x -= 22 + fm.stringWidth(won);
     g.setColor(ExplorerTheme.MUTED);
-    g.drawString(won, x, 16);
+    g.drawString(won, x, 19);
     g.setColor(PlayerStrengthRows.ACCENT);
-    g.fill(new Ellipse2D.Double(x - 12, 8, 7, 7));
+    g.fill(new Ellipse2D.Double(x - 13, 10, 8, 8));
   }
 }

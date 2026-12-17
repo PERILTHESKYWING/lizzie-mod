@@ -48,7 +48,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -60,7 +59,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
-import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
@@ -117,12 +115,12 @@ final class PlayerStrengthWindow {
 
   // Components.
   private final JLabel counts = new JLabel(" ");
-  private final JComboBox<String> depth = new JComboBox<>();
+  private PlayerStrengthStyle.Choice depth;
   private final JButton analyse = new JButton();
   private final JProgressBar progress = new JProgressBar();
   private final JLabel progressText = new JLabel(" ");
-  private final JTextField search = new JTextField();
-  private final JComboBox<String> sort = new JComboBox<>();
+  private PlayerStrengthStyle.Search search;
+  private PlayerStrengthStyle.Choice sort;
   private final DefaultListModel<PlayerRatings.Player> playerModel = new DefaultListModel<>();
   private final JList<PlayerRatings.Player> players = new JList<>(playerModel);
   private final JButton samePlayer = new JButton();
@@ -189,6 +187,8 @@ final class PlayerStrengthWindow {
             }
           });
       dialog.setVisible(true);
+      // the list, not the search field, has the keys at first (no caret in an empty search)
+      players.requestFocusInWindow();
     }
     scan();
   }
@@ -236,10 +236,10 @@ final class PlayerStrengthWindow {
     return dialog == null || dialog.isDisplayable();
   }
 
-  // ---- runs ------------------------------------------------------------------------------------
+  // ---- runs
 
   private int visits() {
-    return DEPTHS[Math.max(0, depth.getSelectedIndex())];
+    return DEPTHS[depth == null ? 1 : depth.selected()];
   }
 
   /** Sorts the games into rated, still to analyse and cannot be rated, without the engine. */
@@ -340,7 +340,6 @@ final class PlayerStrengthWindow {
   }
 
   // ---- players
-  // -----------------------------------------------------------------------------------
 
   private PlayerDirectory directory() {
     return PlayerDirectory.of(List.of(readNames()), List.of(foxNicknames, FoxLinks.read(folder)));
@@ -394,7 +393,7 @@ final class PlayerStrengthWindow {
   private void fillPlayers() {
     String keep = shown == null ? null : shown.id();
     String keepName = shown == null ? null : shown.name();
-    String query = search.getText().trim().toLowerCase(Locale.ROOT);
+    String query = search == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
     List<PlayerRatings.Player> list = new ArrayList<>();
     for (PlayerRatings.Player p : table.players()) {
       if (query.isEmpty()
@@ -403,7 +402,7 @@ final class PlayerStrengthWindow {
         list.add(p);
       }
     }
-    int order = sort.getSelectedIndex();
+    int order = sort == null ? 0 : sort.selected();
     if (order == 1) {
       list.sort(Comparator.comparingDouble((PlayerRatings.Player p) -> -p.strength()));
     } else if (order == 2) {
@@ -556,7 +555,6 @@ final class PlayerStrengthWindow {
   }
 
   // ---- header
-  // ------------------------------------------------------------------------------------
 
   private void updateHeader() {
     int toDo = toAnalyse().size();
@@ -573,7 +571,7 @@ final class PlayerStrengthWindow {
       analyse.setText(MessageFormat.format(text.apply("rating.analyse"), toDo));
       analyse.setEnabled(toDo > 0);
     }
-    depth.setEnabled(!running);
+    if (depth != null) depth.setEnabled(!running);
     progress.setVisible(running);
     progress.setMaximum(Math.max(1, runTotal));
     progress.setValue(runDone);
@@ -594,11 +592,13 @@ final class PlayerStrengthWindow {
     String note = text.apply("rating.note");
     if (!table.samePlayerGames().isEmpty()) {
       note +=
-          "  "
+          " "
               + MessageFormat.format(
                   text.apply("rating.samePlayerGames"), table.samePlayerGames().size());
     }
     footer.setText("<html>" + note.replace("&", "&amp;").replace("<", "&lt;") + "</html>");
+    footer.setToolTipText(
+        "<html><div style='width:420px'>" + text.apply("rating.noteTip") + "</div></html>");
     samePlayer.setEnabled(players.getSelectedValuesList().size() >= 2);
   }
 
@@ -625,7 +625,6 @@ final class PlayerStrengthWindow {
   }
 
   // ---- layout
-  // ------------------------------------------------------------------------------------
 
   private void build() {
     content.setBackground(ExplorerTheme.SURFACE);
@@ -641,7 +640,7 @@ final class PlayerStrengthWindow {
         BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(1, 0, 0, 0, ExplorerTheme.BORDER),
             BorderFactory.createEmptyBorder(8, 14, 8, 14)));
-    ExplorerTheme.label(footer, true, 11.5f, Font.PLAIN);
+    ExplorerTheme.label(footer, true, 12.5f, Font.PLAIN);
     footer.setOpaque(true);
     footer.setBackground(ExplorerTheme.HEADER);
     content.add(footer, BorderLayout.SOUTH);
@@ -653,34 +652,30 @@ final class PlayerStrengthWindow {
     JPanel header = new JPanel(new BorderLayout(12, 0));
     header.setBackground(ExplorerTheme.HEADER);
     header.setBorder(BorderFactory.createEmptyBorder(12, 16, 10, 16));
-    JPanel titles = new JPanel();
-    titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
+    JPanel titles = new JPanel(new BorderLayout(0, 3));
     titles.setOpaque(false);
     JLabel title = new JLabel(text.apply("rating.title"));
     ExplorerTheme.label(title, false, 18f, Font.BOLD);
-    titles.add(title);
-    titles.add(Box.createVerticalStrut(3));
-    ExplorerTheme.label(counts, true, 12f, Font.PLAIN);
-    titles.add(counts);
+    titles.add(title, BorderLayout.NORTH);
+    ExplorerTheme.label(counts, true, 13f, Font.PLAIN);
+    titles.add(counts, BorderLayout.CENTER);
     header.add(titles, BorderLayout.CENTER);
 
     JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
     actions.setOpaque(false);
     JLabel depthLabel = new JLabel(text.apply("rating.depth"));
-    ExplorerTheme.label(depthLabel, true, 12f, Font.PLAIN);
-    depth.addItem(text.apply("rating.depthFast"));
-    depth.addItem(text.apply("rating.depthNormal"));
-    depth.addItem(text.apply("rating.depthPrecise"));
-    depth.setSelectedIndex(1);
+    ExplorerTheme.label(depthLabel, true, 13f, Font.PLAIN);
+    depth =
+        new PlayerStrengthStyle.Choice(
+            new String[] {
+              text.apply("rating.depthFast"),
+              text.apply("rating.depthNormal"),
+              text.apply("rating.depthPrecise")
+            },
+            1,
+            i -> updateHeader());
     depth.setToolTipText(text.apply("rating.depthTip"));
-    depth.addActionListener(e -> updateHeader());
-    analyse.setFocusable(false);
-    analyse.setFont(analyse.getFont().deriveFont(Font.BOLD, 13f));
-    analyse.setBackground(PlayerStrengthRows.SELECTED);
-    analyse.setForeground(Color.WHITE);
-    analyse.setOpaque(true);
-    analyse.setBorderPainted(false);
-    analyse.setBorder(BorderFactory.createEmptyBorder(7, 16, 7, 16));
+    PlayerStrengthStyle.primary(analyse);
     analyse.addActionListener(e -> analyseOrStop());
     actions.add(depthLabel);
     actions.add(depth);
@@ -694,7 +689,7 @@ final class PlayerStrengthWindow {
     progress.setBorderPainted(false);
     progress.setForeground(PlayerStrengthRows.ACCENT);
     progress.setBackground(ExplorerTheme.TRACK);
-    ExplorerTheme.label(progressText, true, 12f, Font.PLAIN);
+    ExplorerTheme.label(progressText, true, 13f, Font.PLAIN);
     running.add(progress, BorderLayout.WEST);
     running.add(progressText, BorderLayout.CENTER);
     header.add(running, BorderLayout.SOUTH);
@@ -708,15 +703,7 @@ final class PlayerStrengthWindow {
     JPanel tools = new JPanel(new BorderLayout(6, 0));
     tools.setBackground(ExplorerTheme.SURFACE);
     tools.setBorder(BorderFactory.createEmptyBorder(10, 10, 8, 10));
-    search.putClientProperty("JTextField.placeholderText", text.apply("rating.search"));
-    search.setToolTipText(text.apply("rating.search"));
-    search.setBackground(ExplorerTheme.HEADER);
-    search.setForeground(ExplorerTheme.TEXT);
-    search.setCaretColor(ExplorerTheme.TEXT);
-    search.setBorder(
-        BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(ExplorerTheme.BORDER),
-            BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+    search = new PlayerStrengthStyle.Search(text.apply("rating.search"));
     search
         .getDocument()
         .addDocumentListener(
@@ -736,10 +723,15 @@ final class PlayerStrengthWindow {
                 fillPlayers();
               }
             });
-    sort.addItem(text.apply("rating.sortGames"));
-    sort.addItem(text.apply("rating.sortStrength"));
-    sort.addItem(text.apply("rating.sortName"));
-    sort.addActionListener(e -> fillPlayers());
+    sort =
+        new PlayerStrengthStyle.Choice(
+            new String[] {
+              text.apply("rating.sortGames"),
+              text.apply("rating.sortStrength"),
+              text.apply("rating.sortName")
+            },
+            0,
+            i -> fillPlayers());
     tools.add(search, BorderLayout.CENTER);
     tools.add(sort, BorderLayout.EAST);
     left.add(tools, BorderLayout.NORTH);
@@ -755,11 +747,8 @@ final class PlayerStrengthWindow {
           PlayerRatings.Player p = players.getSelectedValue();
           if (p != null && p != shown) showPlayer(p);
         });
-    JScrollPane scroll = new JScrollPane(players);
+    JScrollPane scroll = PlayerStrengthStyle.scroll(new JScrollPane(players));
     scroll.setBorder(BorderFactory.createMatteBorder(1, 0, 1, 0, ExplorerTheme.BORDER));
-    scroll.getViewport().setBackground(ExplorerTheme.SURFACE);
-    left.add(scroll, BorderLayout.CENTER);
-
     JPanel bottom = new JPanel(new GridLayout(1, 2, 8, 0));
     bottom.setBackground(ExplorerTheme.SURFACE);
     bottom.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
@@ -770,9 +759,12 @@ final class PlayerStrengthWindow {
     names.setText(text.apply("rating.names"));
     names.setToolTipText(text.apply("rating.namesTip"));
     names.addActionListener(e -> editNames());
-    bottom.add(ExplorerTheme.flat(samePlayer));
-    bottom.add(ExplorerTheme.flat(names));
-    left.add(bottom, BorderLayout.SOUTH);
+    bottom.add(PlayerStrengthStyle.quiet(samePlayer));
+    bottom.add(PlayerStrengthStyle.quiet(names));
+    // whole rows only, the buttons right under the last one
+    left.add(
+        PlayerStrengthStyle.wholeRows(scroll, PlayerStrengthRows.HEIGHT, () -> 0, bottom),
+        BorderLayout.CENTER);
     return left;
   }
 
@@ -791,9 +783,12 @@ final class PlayerStrengthWindow {
     top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
     top.setOpaque(false);
     ExplorerTheme.label(playerName, false, 22f, Font.BOLD);
-    ExplorerTheme.label(playerAliases, true, 12f, Font.PLAIN);
+    ExplorerTheme.label(playerAliases, true, 13f, Font.PLAIN);
     playerName.setAlignmentX(Component.LEFT_ALIGNMENT);
     playerAliases.setAlignmentX(Component.LEFT_ALIGNMENT);
+    // full width, whatever text comes later
+    playerName.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+    playerAliases.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
     top.add(playerName);
     top.add(Box.createVerticalStrut(2));
     top.add(playerAliases);
@@ -814,14 +809,19 @@ final class PlayerStrengthWindow {
     chart.onPick(this::pickGame);
     middle.add(chart, BorderLayout.NORTH);
     buildGamesTable();
-    JScrollPane scroll = new JScrollPane(gamesTable);
+    JScrollPane scroll = PlayerStrengthStyle.scroll(new JScrollPane(gamesTable));
     scroll.setBorder(BorderFactory.createLineBorder(ExplorerTheme.BORDER));
-    scroll.getViewport().setBackground(ExplorerTheme.SURFACE);
     scroll.setPreferredSize(new Dimension(400, 160));
-    middle.add(scroll, BorderLayout.CENTER);
     JLabel hint = new JLabel(text.apply("rating.openHint"));
-    ExplorerTheme.label(hint, true, 11f, Font.PLAIN);
-    middle.add(hint, BorderLayout.SOUTH);
+    ExplorerTheme.label(hint, true, 12.5f, Font.PLAIN);
+    hint.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+    middle.add(
+        PlayerStrengthStyle.wholeRows(
+            scroll,
+            gamesTable.getRowHeight(),
+            () -> gamesTable.getTableHeader().getPreferredSize().height,
+            hint),
+        BorderLayout.CENTER);
     player.add(middle, BorderLayout.CENTER);
     right.add(player, "player");
     return right;
@@ -837,12 +837,12 @@ final class PlayerStrengthWindow {
             BorderFactory.createEmptyBorder(8, 10, 8, 10)));
     tile.setToolTipText(text.apply("rating." + key + "Tip"));
     JLabel c = new JLabel(caption);
-    ExplorerTheme.label(c, true, 11f, Font.PLAIN);
+    ExplorerTheme.label(c, true, 12.5f, Font.PLAIN);
     tileValues[i] = new JLabel(" ");
     ExplorerTheme.label(tileValues[i], false, i == 0 ? 17f : 15f, Font.BOLD);
     if (i == 0) tileValues[i].setForeground(PlayerStrengthRows.ACCENT);
     tileNotes[i] = new JLabel(" ");
-    ExplorerTheme.label(tileNotes[i], true, 11f, Font.PLAIN);
+    ExplorerTheme.label(tileNotes[i], true, 12.5f, Font.PLAIN);
     tile.add(c);
     tile.add(Box.createVerticalStrut(3));
     tile.add(tileValues[i]);
@@ -858,12 +858,33 @@ final class PlayerStrengthWindow {
 
   private void buildGamesTable() {
     ExplorerTheme.table(gamesTable);
+    PlayerStrengthStyle.header(gamesTable);
+    gamesTable.setShowHorizontalLines(false);
+    gamesTable.setIntercellSpacing(new Dimension(0, 0));
+    gamesTable.setRowHeight(26);
     gamesTable.setFillsViewportHeight(true);
     gamesTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     TableRowSorter<GamesModel> sorter = new TableRowSorter<>(gamesModel);
     gamesTable.setRowSorter(sorter);
     DefaultTableCellRenderer cells =
         new DefaultTableCellRenderer() {
+          @Override
+          public Component getTableCellRendererComponent(
+              JTable t, Object value, boolean selected, boolean focus, int row, int column) {
+            super.getTableCellRendererComponent(t, value, selected, false, row, column);
+            setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+            setIcon(value instanceof Colour c ? new StoneIcon(c.black()) : null);
+            if (!selected) {
+              setBackground(row % 2 == 1 ? ExplorerTheme.SURFACE_ALT : ExplorerTheme.SURFACE);
+            }
+            Color color = ExplorerTheme.TEXT;
+            if (value instanceof Outcome o && !selected && o.value() != 0) {
+              color = o.value() > 0 ? PlayerStrengthRows.ACCENT : new Color(0xFF, 0x8A, 0x80);
+            }
+            setForeground(color);
+            return this;
+          }
+
           @Override
           protected void setValue(Object value) {
             setText(cellText(value, this));
@@ -872,9 +893,12 @@ final class PlayerStrengthWindow {
     for (int c = 0; c < gamesModel.getColumnCount(); c++) {
       gamesTable.getColumnModel().getColumn(c).setCellRenderer(cells);
     }
-    int[] widths = {92, 70, 170, 74, 92, 64, 150};
+    // date, colour, opponent, level, first choice, result, note: the opponent and note give way
+    int[] widths = {104, 92, 150, 76, 112, 70, 150};
+    int[] least = {100, 88, 80, 70, 100, 60, 60};
     for (int c = 0; c < widths.length; c++) {
       gamesTable.getColumnModel().getColumn(c).setPreferredWidth(widths[c]);
+      gamesTable.getColumnModel().getColumn(c).setMinWidth(least[c]);
     }
     gamesTable
         .getSelectionModel()
@@ -906,9 +930,7 @@ final class PlayerStrengthWindow {
       return Math.round(s.value() * 100) + "%";
     }
     if (value instanceof Outcome o) return resultText(o.value(), text);
-    if (value instanceof Colour c) {
-      return (c.black() ? "● " : "○ ") + text.apply(c.black() ? "colBlack" : "colWhite");
-    }
+    if (value instanceof Colour c) return text.apply(c.black() ? "colBlack" : "colWhite");
     if (value instanceof DateCell d) return d.text();
     return value == null ? "" : value.toString();
   }
@@ -944,8 +966,33 @@ final class PlayerStrengthWindow {
         });
   }
 
+  /** A small stone for the colour column. */
+  record StoneIcon(boolean black) implements javax.swing.Icon {
+    @Override
+    public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+      java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+      g2.setRenderingHint(
+          java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+      g2.setColor(black ? new Color(0x14, 0x14, 0x16) : new Color(0xF4, 0xF2, 0xEC));
+      g2.fillOval(x, y, 12, 12);
+      g2.setColor(black ? new Color(0xB7, 0xBC, 0xC4) : new Color(0x9A, 0x96, 0x8C));
+      g2.setStroke(new java.awt.BasicStroke(black ? 1.4f : 1f));
+      g2.drawOval(x, y, 12, 12);
+      g2.dispose();
+    }
+
+    @Override
+    public int getIconWidth() {
+      return 17;
+    }
+
+    @Override
+    public int getIconHeight() {
+      return 13;
+    }
+  }
+
   // ---- table model
-  // -------------------------------------------------------------------------------
 
   record Level(double value) implements Comparable<Level> {
     @Override
@@ -1051,7 +1098,6 @@ final class PlayerStrengthWindow {
   }
 
   // ---- engine
-  // ------------------------------------------------------------------------------------
 
   /** Starts the KataGo set up for analysis in its analysis mode, as the problem hunt does. */
   static GameEngine startKataGo(Config config) throws IOException {
@@ -1083,7 +1129,6 @@ final class PlayerStrengthWindow {
   }
 
   // ---- for tests
-  // ---------------------------------------------------------------------------------
 
   JComponent content() {
     return content;
