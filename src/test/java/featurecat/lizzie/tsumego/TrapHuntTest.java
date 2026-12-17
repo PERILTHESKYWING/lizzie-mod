@@ -378,12 +378,23 @@ class TrapHuntTest {
     TrapHunt.Stats stats = new TrapHunt.Stats();
     byte[] sample = shape();
     sample[3 * N + 3] = TsumegoPosition.BLACK;
+    TrapHunt hunt = hunt(script);
+    List<Integer> levels = new ArrayList<>();
+    hunt.onReached((m, shape, level) -> levels.add(level));
     List<TrapHunt.Found> found =
-        hunt(script)
-            .hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK, sample)), stats);
+        hunt.hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK, sample)), stats);
     assertTrue(found.isEmpty());
     assertEquals(1, stats.confirmed);
     assertEquals(1, stats.copies);
+    // The live goal's check got further than the copy, which shows no tesuji of its own.
+    assertEquals(List.of(SeedPool.ANSWERED), levels);
+    TrapHunt.Stats copy = new TrapHunt.Stats();
+    copy.add(
+        s -> {
+          s.unsettled = s.hiddenAnswer = s.unique = s.confirmed = 1;
+          s.copies = 1;
+        });
+    assertEquals(SeedPool.UNSETTLED, TrapHunt.level(copy));
   }
 
   @Test

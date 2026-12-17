@@ -287,7 +287,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   not play; up to near miss and found) as a shape to change further (`MAX_KEPT` 8 per sample, the furthest kept, still shut
   in), and draws a sample by (variants that got there + 1) / (variants judged + 2). Variants of kept shapes keep the
   sample as `origin`, so the copy rule still compares with the sample. `TrapHunt.onReached` gives each position's level
-  once (a trap check runs on its own `Stats`, merged after; the level comes from its counts); `HuntCli` prints
+  once (a trap check runs on its own `Stats`, merged after; the level comes from its counts; the sample's own problem
+  counts as no tesuji, or the pool would favour samples whose changes only give their own problem back); `HuntCli` prints
   `SeedPool.describe` after each batch (judged/answered/unique/confirmed/near/found for variants of samples and of kept
   shapes) to measure it on the GPU.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,

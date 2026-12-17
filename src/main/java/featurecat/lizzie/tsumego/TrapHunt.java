@@ -574,8 +574,14 @@ public final class TrapHunt {
     return new Checked(f, f != null ? SeedPool.FOUND : level(own), f != null ? f.stones : m.stones);
   }
 
-  /** How far a trap check that found nothing got, from its own counts. */
+  /**
+   * How far a trap check that found nothing got, from its own counts. The sample's own problem
+   * shows no tesuji of its own: kept, its changes would mostly be the sample's problem again.
+   */
   static int level(Stats own) {
+    if (own.copies > 0) {
+      return SeedPool.UNSETTLED;
+    }
     if (own.confirmed > 0) {
       return SeedPool.CONFIRMED;
     }
