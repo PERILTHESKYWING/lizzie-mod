@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
@@ -155,5 +156,11 @@ class HuntLibraryTest {
     assertNotSame(sketched, fromSamples);
     assertEquals(expected.size(), fromSamples.size());
     assertSame(fromSamples, lib.currentWalls(random));
+    // What the hunt learns about the samples' shapes lasts until the samples change.
+    SeedPool pool = lib.currentSeeds(random);
+    assertFalse(pool.isEmpty());
+    assertSame(pool, lib.currentSeeds(random));
+    lib.setSamples(new ArrayList<>(boards));
+    assertNotSame(pool, lib.currentSeeds(random));
   }
 }
