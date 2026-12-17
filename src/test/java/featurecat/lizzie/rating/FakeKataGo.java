@@ -9,14 +9,14 @@ import org.json.JSONObject;
  * A KataGo analysis engine that answers every turn at once: Black always plays its first choice,
  * White always plays a move that loses {@link #WHITE_LOSS} points.
  */
-final class FakeKataGo implements GameEngine.Link {
+public final class FakeKataGo implements GameEngine.Link {
   static final double WHITE_LOSS = 6.0;
 
   private final Deque<String> out = new ArrayDeque<>();
-  int queries;
-  boolean reject;
-  boolean dies;
-  boolean closed;
+  public int queries;
+  public boolean reject;
+  public boolean dies;
+  public boolean closed;
 
   @Override
   public void send(String line) {
@@ -84,7 +84,7 @@ final class FakeKataGo implements GameEngine.Link {
   }
 
   /** A whole game of {@code moves} moves on distinct points away from the A column. */
-  static String game(int moves, String black, String white, String result, String extra) {
+  public static String game(int moves, String black, String white, String result, String extra) {
     StringBuilder sb = new StringBuilder("(;GM[1]SZ[19]KM[7.5]RU[Chinese]");
     sb.append("PB[").append(black).append("]PW[").append(white).append("]RE[").append(result);
     sb.append("]").append(extra);

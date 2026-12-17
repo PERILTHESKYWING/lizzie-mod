@@ -28,7 +28,9 @@ public final class RatingRun {
   /** Hears about each game, on the run's thread. */
   public interface Listener {
     /**
-     * @param analysed true when analysed in this run, false when found in the store
+     * @param analysed true when analysed in this run, false when found in the store (a game rated
+     *     at fewer visits than the run's is reported from the store first, then analysed or
+     *     reported pending)
      */
     void rated(int gameId, GameRating rating, boolean analysed);
 
@@ -102,7 +104,7 @@ public final class RatingRun {
     GameRating known = store.get(digest);
     if (known != null) {
       listener.rated(id, known, false);
-      return;
+      if (known.visits() >= visits) return;
     }
     KifuGame game;
     try {
@@ -132,7 +134,7 @@ public final class RatingRun {
       listener.unrated(id, GameRater.Unrated.REJECTED);
       return;
     }
-    GameRating rating = GameRater.rate(game, turns, digest, network);
+    GameRating rating = GameRater.rate(game, turns, digest, visits, network);
     store.add(rating);
     listener.rated(id, rating, true);
   }

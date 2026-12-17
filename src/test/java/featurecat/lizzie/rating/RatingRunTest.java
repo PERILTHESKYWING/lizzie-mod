@@ -57,12 +57,16 @@ class RatingRunTest {
   private final Map<Integer, String> records = new HashMap<>();
 
   private RatingRun run(List<Integer> ids, FakeKataGo fake, Heard heard) {
+    return run(ids, fake, heard, 48);
+  }
+
+  private RatingRun run(List<Integer> ids, FakeKataGo fake, Heard heard, int visits) {
     return new RatingRun(
         ids,
         records::get,
-        RatingStore.open(dir, 48),
+        RatingStore.open(dir),
         () -> new GameEngine(fake),
-        48,
+        visits,
         "b18.bin.gz",
         heard);
   }
@@ -134,7 +138,7 @@ class RatingRunTest {
     new RatingRun(
             List.of(1, 7),
             records::get,
-            RatingStore.open(dir, 48),
+            RatingStore.open(dir),
             () -> fail("no engine needed"),
             48,
             "",
@@ -144,10 +148,35 @@ class RatingRunTest {
     assertTrue(again.analysed.isEmpty());
     assertEquals(first.rated.get(1), again.rated.get(7));
     assertEquals(
-        1,
-        Files.readAllLines(dir.resolve("xgboost20tun-v48.jsonl"), StandardCharsets.UTF_8).size());
-    // Another depth is another store.
-    assertEquals(0, RatingStore.open(dir, 200).size());
+        1, Files.readAllLines(dir.resolve("xgboost20tun.jsonl"), StandardCharsets.UTF_8).size());
+  }
+
+  @Test
+  void aDeeperRunRedoesShallowerGamesAndKeepsTheDeeperResult() {
+    records.put(1, FakeKataGo.game(120, "Strong", "Weak", "B+R", ""));
+    run(List.of(1), new FakeKataGo(), new Heard(), 48).run(true);
+
+    // Deeper: the shallow result is shown first, then the game is searched again.
+    Heard scan = new Heard();
+    new RatingRun(
+            List.of(1), records::get, RatingStore.open(dir), () -> fail("scan"), 200, "", scan)
+        .run(false);
+    assertEquals(48, scan.rated.get(1).visits());
+    assertEquals(List.of(1), scan.pending);
+    Heard deeper = new Heard();
+    FakeKataGo fake = new FakeKataGo();
+    run(List.of(1), fake, deeper, 200).run(true);
+    assertEquals(1, fake.queries);
+    assertEquals(List.of(1), deeper.analysed);
+    assertEquals(200, RatingStore.open(dir).get(deeper.rated.get(1).digest()).visits());
+
+    // Shallower than what is stored: nothing to do.
+    Heard shallow = new Heard();
+    new RatingRun(
+            List.of(1), records::get, RatingStore.open(dir), () -> fail("stored"), 64, "", shallow)
+        .run(true);
+    assertTrue(shallow.analysed.isEmpty());
+    assertEquals(200, shallow.rated.get(1).visits());
   }
 
   @Test
@@ -155,7 +184,7 @@ class RatingRunTest {
     records.put(1, FakeKataGo.game(120, "A", "B", "B+R", ""));
     Heard heard = new Heard();
     new RatingRun(
-            List.of(1), records::get, RatingStore.open(dir, 48), () -> fail("scan"), 48, "", heard)
+            List.of(1), records::get, RatingStore.open(dir), () -> fail("scan"), 48, "", heard)
         .run(false);
     assertEquals(List.of(1), heard.pending);
     assertNull(heard.error);
@@ -194,7 +223,7 @@ class RatingRunTest {
     new RatingRun(
             List.of(1),
             records::get,
-            RatingStore.open(dir, 48),
+            RatingStore.open(dir),
             () -> {
               throw new IOException("no KataGo set up");
             },

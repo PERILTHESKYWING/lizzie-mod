@@ -80,7 +80,8 @@ public final class GameRater {
    *
    * @param turns each turn's answer, indexed by turn number (null where none came)
    */
-  public static GameRating rate(KifuGame game, JSONObject[] turns, String digest, String network) {
+  public static GameRating rate(
+      KifuGame game, JSONObject[] turns, String digest, int visits, String network) {
     // The estimator names a played point by the board size the main window shows at the moment;
     // build and judge at one board size, again if the window changed size meanwhile.
     PlayerStrengthEstimator.Report report;
@@ -90,7 +91,13 @@ public final class GameRater {
       report = PlayerStrengthEstimator.estimate(mainLine(game, turns, height), MODEL);
     } while (height != Board.boardHeight);
     return new GameRating(
-        digest, lastTurn(game), game.totalMoves(), network, side(report.black), side(report.white));
+        digest,
+        lastTurn(game),
+        game.totalMoves(),
+        visits,
+        network,
+        side(report.black),
+        side(report.white));
   }
 
   private static GameRating.Side side(PlayerStrengthEstimator.SideReport r) {

@@ -50,10 +50,11 @@ public class HtmlMessage extends JDialog {
     HtmlKit htmlKit;
     StyleSheet htmlStyle;
 
+    Config config = Lizzie.config;
     Locale appLocale =
-        Lizzie.config == null
+        config == null
             ? Locale.getDefault()
-            : AppLocale.fromConfigValue(Lizzie.config.useLanguage).locale();
+            : AppLocale.fromConfigValue(config.useLanguage).locale();
     String messageFontName = resolveMessageFontName(Config.sysDefaultFontName, appLocale);
 
     htmlKit = new HtmlKit();

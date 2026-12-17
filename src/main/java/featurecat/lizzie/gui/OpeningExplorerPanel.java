@@ -98,6 +98,7 @@ final class OpeningExplorerPanel extends JPanel {
   private int dataVersion;
   private OpeningExplorerService.ImportHandle runningImport;
   private OpeningGamesWindow lastGamesWindow;
+  private PlayerStrengthWindow strengthWindow;
   private final OpeningExplorerMoveRow rowRenderer = new OpeningExplorerMoveRow();
 
   /** Fox access, new for every import so proxy setting changes apply; replaced in tests. */
@@ -539,6 +540,26 @@ final class OpeningExplorerPanel extends JPanel {
     }
   }
 
+  /** Player strength for the games the explorer shows: its collections and filter. */
+  private void showPlayerStrength() {
+    if (strengthWindow != null && strengthWindow.isOpen()) {
+      strengthWindow.toFront();
+      return;
+    }
+    service.games(
+        settings.filter(),
+        games ->
+            strengthWindow =
+                PlayerStrengthWindow.open(
+                    SwingUtilities.getWindowAncestor(this),
+                    service,
+                    games,
+                    settings.foxNicknames,
+                    this::openGame,
+                    this::text,
+                    () -> featurecat.lizzie.Lizzie.config));
+  }
+
   /** The games window opened last (for tests). */
   OpeningGamesWindow lastGamesWindow() {
     return lastGamesWindow;
@@ -549,6 +570,10 @@ final class OpeningExplorerPanel extends JPanel {
     JMenuItem filter = new JMenuItem(text("filter"));
     filter.addActionListener(e -> editFilter());
     menu.add(filter);
+    JMenuItem strength = new JMenuItem(text("ratePlayers"));
+    strength.setToolTipText(text("ratePlayersTip"));
+    strength.addActionListener(e -> showPlayerStrength());
+    menu.add(strength);
     JCheckBoxMenuItem variations = new JCheckBoxMenuItem(text("includeVariations"));
     variations.setSelected(settings.includeVariations);
     variations.addActionListener(

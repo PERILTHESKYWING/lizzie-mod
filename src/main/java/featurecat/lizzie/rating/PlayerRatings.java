@@ -27,6 +27,7 @@ public final class PlayerRatings {
   /**
    * A rated game and who played it.
    *
+   * @param blackRank Black's rank as the record gives it (BR), "" when it has none
    * @param partial only the start of the game was kept (Fox imports of the first 100 moves)
    */
   public record Game(
@@ -34,6 +35,8 @@ public final class PlayerRatings {
       String date,
       String black,
       String white,
+      String blackRank,
+      String whiteRank,
       String result,
       boolean partial,
       GameRating rating) {}
@@ -48,6 +51,12 @@ public final class PlayerRatings {
     public boolean aiLike() {
       return side.aiLikeness() >= AI_LIKE;
     }
+
+    /** The player's rank as the record gives it, "" when it has none. */
+    public String declared() {
+      String rank = black ? game.blackRank() : game.whiteRank();
+      return rank == null ? "" : rank.trim();
+    }
   }
 
   /**
@@ -59,6 +68,7 @@ public final class PlayerRatings {
    * @param high upper quartile
    * @param recent mean level of the last {@link #RECENT_GAMES} games, NaN under {@link
    *     #RECENT_MIN_GAMES}
+   * @param declared the rank the records gave the player last, "" when none gave one
    */
   public record Player(
       String id,
@@ -70,6 +80,7 @@ public final class PlayerRatings {
       double low,
       double high,
       double recent,
+      String declared,
       double firstChoice,
       int wins,
       int losses,
@@ -147,8 +158,10 @@ public final class PlayerRatings {
     int losses = 0;
     int aiLike = 0;
     int partial = 0;
+    String declared = "";
     for (Performance p : games) {
       levels.add(p.rank());
+      if (!p.declared().isEmpty()) declared = p.declared();
       firstChoice += p.side().firstChoice();
       if (p.outcome() > 0) wins++;
       if (p.outcome() < 0) losses++;
@@ -169,6 +182,7 @@ public final class PlayerRatings {
         quantile(levels, 0.25),
         quantile(levels, 0.75),
         games.size() >= RECENT_MIN_GAMES ? mean(recent) : Double.NaN,
+        declared,
         firstChoice / games.size(),
         wins,
         losses,

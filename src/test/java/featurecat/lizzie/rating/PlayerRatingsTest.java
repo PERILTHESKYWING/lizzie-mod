@@ -21,9 +21,11 @@ class PlayerRatingsTest {
         date,
         black,
         white,
+        "",
+        "",
         result,
         false,
-        new GameRating("d" + id, 160, 160, "", side(b), side(w)));
+        new GameRating("d" + id, 160, 160, 200, "", side(b), side(w)));
   }
 
   @Test
@@ -94,9 +96,12 @@ class PlayerRatingsTest {
             "2025-01-02",
             "Me",
             "Short",
+            "",
+            "",
             "B+R",
             false,
-            new GameRating("d2", 60, 60, "", side(5), new GameRating.Side(4, 10, 0, 0, 0, 0))));
+            new GameRating(
+                "d2", 60, 60, 200, "", side(5), new GameRating.Side(4, 10, 0, 0, 0, 0))));
     games.add(game(3, "2025-01-03", "Me", "我", "B+R", 5, 4));
     PlayerDirectory names = PlayerDirectory.of(List.of("Me = 我"), List.of());
 
@@ -113,7 +118,15 @@ class PlayerRatingsTest {
     List<PlayerRatings.Game> games = new ArrayList<>();
     games.add(
         new PlayerRatings.Game(
-            1, "2025", "Me", "X", "B+R", true, new GameRating("d1", 100, 100, "", AI, side(3))));
+            1,
+            "2025",
+            "Me",
+            "X",
+            "3d",
+            "",
+            "B+R",
+            true,
+            new GameRating("d1", 100, 100, 200, "", AI, side(3))));
     games.add(game(2, "2025", "Me", "X", "B+R", 5, 3));
     PlayerRatings.Player me =
         PlayerRatings.of(games, PlayerDirectory.of(List.of(), List.of())).players().get(0);
@@ -121,6 +134,8 @@ class PlayerRatingsTest {
     assertEquals(1, me.aiLike());
     assertEquals(1, me.partial());
     assertEquals((0.9 + 0.4) / 2, me.firstChoice(), 1e-9);
+    // the last rank a record gave, even when a later record has none
+    assertEquals("3d", me.declared());
   }
 
   @Test

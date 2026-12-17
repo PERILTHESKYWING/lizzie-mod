@@ -11,9 +11,16 @@ import org.json.JSONObject;
  * @param analysedMoves moves of the main line that were analysed (at most {@link
  *     GameRater#MAX_MOVES})
  * @param totalMoves moves of the main line
+ * @param visits visits per position the engine searched
  */
 public record GameRating(
-    String digest, int analysedMoves, int totalMoves, String network, Side black, Side white) {
+    String digest,
+    int analysedMoves,
+    int totalMoves,
+    int visits,
+    String network,
+    Side black,
+    Side white) {
 
   /**
    * One side's play.
@@ -94,6 +101,7 @@ public record GameRating(
         .put("d", digest)
         .put("a", analysedMoves)
         .put("t", totalMoves)
+        .put("v", visits)
         .put("net", network)
         .put("b", black.toJson())
         .put("w", white.toJson());
@@ -104,6 +112,7 @@ public record GameRating(
         o.getString("d"),
         o.optInt("a"),
         o.optInt("t"),
+        o.optInt("v"),
         o.optString("net"),
         Side.fromJson(o.getJSONObject("b")),
         Side.fromJson(o.getJSONObject("w")));

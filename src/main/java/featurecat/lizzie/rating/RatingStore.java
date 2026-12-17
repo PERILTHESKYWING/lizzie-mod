@@ -17,9 +17,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Games rated before, one JSON line each in a file per model and search depth, so a game is
- * analysed once and a stopped run goes on where it stopped. Appends only; a damaged line is
- * skipped.
+ * Games rated before, one JSON line each in a file per model, so a game is analysed once and a
+ * stopped run goes on where it stopped. A game searched deeper later replaces the shallower result.
+ * Appends only; a damaged line is skipped.
  */
 public final class RatingStore {
   private static final Logger LOG = LoggerFactory.getLogger(RatingStore.class);
@@ -31,10 +31,9 @@ public final class RatingStore {
     this.file = file;
   }
 
-  /** The store in {@code folder} for games searched with {@code visits} visits per position. */
-  public static RatingStore open(Path folder, int visits) {
-    RatingStore store =
-        new RatingStore(folder.resolve(GameRater.MODEL.displayName() + "-v" + visits + ".jsonl"));
+  /** The store in {@code folder}. */
+  public static RatingStore open(Path folder) {
+    RatingStore store = new RatingStore(folder.resolve(GameRater.MODEL.displayName() + ".jsonl"));
     store.load();
     return store;
   }
@@ -45,8 +44,7 @@ public final class RatingStore {
       for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
         if (line.isBlank()) continue;
         try {
-          GameRating r = GameRating.fromJson(new JSONObject(line));
-          ratings.put(r.digest(), r);
+          keep(GameRating.fromJson(new JSONObject(line)));
         } catch (JSONException e) {
           // a line cut off when the app closed mid-write
         }
@@ -56,6 +54,14 @@ public final class RatingStore {
     }
   }
 
+  private boolean keep(GameRating r) {
+    GameRating old = ratings.get(r.digest());
+    if (old != null && old.visits() > r.visits()) return false;
+    ratings.put(r.digest(), r);
+    return true;
+  }
+
+  /** The deepest rating of the record, or null. */
   public synchronized GameRating get(String digest) {
     return ratings.get(digest);
   }
@@ -65,7 +71,7 @@ public final class RatingStore {
   }
 
   public synchronized void add(GameRating rating) throws IOException {
-    ratings.put(rating.digest(), rating);
+    if (!keep(rating)) return;
     Files.createDirectories(file.getParent());
     try (BufferedWriter out =
         Files.newBufferedWriter(
