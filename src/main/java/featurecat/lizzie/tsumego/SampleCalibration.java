@@ -30,6 +30,13 @@ public final class SampleCalibration {
     /** First moves that work when the defender moves first (to live), -1 when not searched. */
     int liveWorking = -1;
 
+    /**
+     * Other first moves the hunt counts as answers next to {@link #answer} ({@link
+     * TrapHunt#secondAnswers}: read deeper, and a move that only wins a ko does not count against a
+     * clean answer), -1 when not searched.
+     */
+    int secondAnswers = -1;
+
     int answer = -1;
 
     /** The raw network's prior for the answer. */
@@ -60,7 +67,7 @@ public final class SampleCalibration {
       this.goal = goal;
     }
 
-    private static String rankName(int rank) {
+    static String rankName(int rank) {
       return rank == TrapHunt.NOT_RATED
           ? ""
           : rank == TrapHunt.UNNATURAL
@@ -69,7 +76,8 @@ public final class SampleCalibration {
     }
 
     static final String HEADER =
-        "sample,attacker,goal,kill_working,live_working,answer,human_rank,instinct_5d_finds,"
+        "sample,attacker,goal,kill_working,live_working,second_answers,answer,human_rank,"
+            + "instinct_5d_finds,"
             + "main_line,key_moves,later_rank,line_end,reading_depth,prior,"
             + String.join(",", shareColumns());
 
@@ -95,6 +103,7 @@ public final class SampleCalibration {
           goal,
           Integer.toString(killWorking),
           Integer.toString(liveWorking),
+          Integer.toString(secondAnswers),
           answer < 0 ? "" : KataGoJudge.coordinate(answer % SIZE, answer / SIZE, SIZE),
           rank,
           answer < 0 ? "" : Boolean.toString(instinctFinds),
@@ -155,6 +164,7 @@ public final class SampleCalibration {
     r.answer = moves.get(0);
     TrapHunt.Tried tried = toKill ? kill : live;
     r.prior = tried.prior[tried.indexOf(r.answer)];
+    r.secondAnswers = hunt.secondAnswers(board, attacker, toKill, r.answer, tried, visits).size();
     r.humanRank = hunt.humanRank(board, attacker, toPlay, r.answer);
     r.shares = hunt.humanShares(board, toPlay, r.answer);
     r.instinctFinds = hunt.instinct(board, attacker, toPlay) == r.answer;
@@ -233,7 +243,8 @@ public final class SampleCalibration {
       }
       answered++;
       int working = r.goal.equals("kill") ? r.killWorking : r.liveWorking;
-      if (working == 1) {
+      boolean alone = r.secondAnswers >= 0 ? r.secondAnswers == 0 : working == 1;
+      if (alone) {
         unique++;
       }
       if (r.instinctFinds) {
@@ -242,7 +253,7 @@ public final class SampleCalibration {
       lines.merge(r.mainLine, 1, Integer::sum);
       keys.merge(r.keyMoves, 1, Integer::sum);
       ends.merge(r.lineEnd, 1, Integer::sum);
-      String rank = r.csv().split(",", -1)[6];
+      String rank = Row.rankName(r.humanRank);
       ranks.merge(rank.isEmpty() ? "not rated" : rank, 1, Integer::sum);
       boolean deep = r.mainLine >= TrapHunt.MIN_MAIN_LINE && r.keyMoves >= TrapHunt.MIN_KEY_MOVES;
       if (deep) {
@@ -253,7 +264,7 @@ public final class SampleCalibration {
       if (hidden) {
         hiddenSomewhere++;
       }
-      if (deep && hidden && working == 1) {
+      if (deep && hidden && alone) {
         passes++;
       }
     }
@@ -262,7 +273,8 @@ public final class SampleCalibration {
     out.add(
         String.format(
             Locale.ROOT,
-            "with an answer %d: one working first move %d, the 5d instinct finds it %d,"
+            "with an answer %d: one answer (no second the hunt counts) %d, the 5d instinct finds"
+                + " it %d,"
                 + " main line of %d+ moves with %d+ key moves %d",
             answered,
             unique,

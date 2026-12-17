@@ -924,18 +924,40 @@ class TrapHuntTest {
     assertEquals(TrapHunt.MIN_MAIN_LINE, r.mainLine);
     assertFalse(r.instinctFinds, "the instinct (A19) is not the answer");
     assertTrue(r.csv().startsWith("7,B,kill,1,"), r.csv());
+    assertEquals(0, r.secondAnswers);
     assertEquals(0.05f, r.prior, 1e-6);
     assertEquals(
         SampleCalibration.Row.HEADER.split(",").length, r.csv().split(",", -1).length, r.csv());
     List<String> summary = SampleCalibration.summary(List.of(r));
     assertTrue(
-        summary.get(1).contains("one working first move 1, the 5d instinct finds it 0"),
+        summary
+            .get(1)
+            .contains("one answer (no second the hunt counts) 1, the 5d instinct finds it 0"),
         summary.toString());
     assertTrue(summary.get(1).endsWith("moves 1"), summary.toString());
     assertEquals(
         "a key move the 5d instinct misses 1; one first move, deep enough and such a move 1",
         summary.get(2));
     assertEquals("median answer share: no human model", summary.get(3));
+  }
+
+  @Test
+  void calibrationCountsSecondAnswersAsTheHuntDoes() throws IOException {
+    Script script = new Script();
+    // White lives after no move of its own (40% fails to kill but does not live), so the goal is
+    // to kill; the other killing move only wins a ko, and the answer kills cleanly.
+    script.lifeAfterPercent = m -> m == ANSWER ? -95 : m == OTHER ? -90 : 40;
+    script.otherNeedsKo = true;
+    SampleCalibration.Row r = new SampleCalibration(hunt(script), 10).measure(3, roomyShape());
+    assertEquals(ANSWER, r.answer, r.csv());
+    assertEquals(2, r.killWorking);
+    assertEquals(0, r.secondAnswers);
+    assertTrue(
+        SampleCalibration.summary(List.of(r))
+            .get(1)
+            .contains("one answer (no second the hunt counts) 1"));
+    script.otherNeedsKo = false;
+    assertEquals(1, new SampleCalibration(hunt(script), 10).measure(3, roomyShape()).secondAnswers);
   }
 
   @Test
