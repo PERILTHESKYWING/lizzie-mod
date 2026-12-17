@@ -278,11 +278,21 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   mean of their games (`PlayerRatings`, ± = 68% interval). Who is who: `PlayerDirectory` joins names case- and
   space-blind, Fox nicknames from the explorer settings and `<workdir>/opening-explorer/fox-links.txt` (`explorer/FoxLinks`,
   written by Fox import), and the user's `player-names.txt` lines `A = B, C` in that folder. Grades live in its
-  `ratings/xgboost20tun.jsonl` keyed by the record's digest; the deepest search wins (Fast 64, Normal 200, Precise 500
-  visits) and a deeper run redoes shallower games. Fox games stored as 100-move prefixes are marked partial. Handicap,
+  `ratings/xgboost20tun.jsonl` keyed by the record's digest; the deepest search wins (Quick 16, Fast 64, Normal 200,
+  Precise 500 visits; `PlayerStrengthChoices` saves the visits, old files the place in the list of three) and a deeper
+  run redoes shallower games. Fox games stored as 100-move prefixes are marked partial. Handicap,
   non-19x19 and games under 50 moves are not graded. Checked against GoRankData's KPMC 2025 Zhangqi grades (zq): at 48
   visits on CPU one game reads about 1 rank off either way (2 games, 4 sides). Critic rounds used GoRankData's ranks page
   as the "3" anchor (XIAO called its UI terrible).
+- Grading speed (XIAO, 2026-12-17: 4000 games at Normal showed 25 h, about 22 s a game, i.e. the GPU's ~1,900 visits/s
+  for 200 visits x 211 positions; no setting makes that 1,000,000x). `RatingRun` keeps `IN_FLIGHT` (3) games in the
+  engine (`GameEngine.submit`, answers read on their own thread) so it never idles between games; the engine runs one
+  thread per position (`HuntEngineCommand.oneThreadPerSearch`, 2x16 becomes 128x1: every turn is a search of its own,
+  and a shared search wastes visits); `rating/GradingOrder.byPlayer` takes one game of each player in turn so every
+  player has a grade early. Measured on CPU b18 against 48 visits (KPMC R1, R2 and a Fox game, 6 sides): 16 visits
+  within 0.05 rank on 4 sides, 0.45 and 1.16 low on 2 (mean 0.3 low); the raw network alone (1 visit + policy) 0.8 low
+  on average and up to 2.2 off, and 0.6 below Zhangqi on all 14 KPMC sides; 4 symmetries or a raw look at the top 4
+  moves did not fix it (it is noisy single evaluations inflating the losses), so there is no network-only depth.
 - Player strength is its own window on K's library (`gui/PlayerStrengthLibrary` over `OpeningExplorerService`): its
   collection picker (`gui/PlayerStrengthKifus`, ticks take effect at once, none ticked = all) and depth/sort are kept in
   `<workdir>/opening-explorer/player-strength.json` (`PlayerStrengthChoices`); it ignores K's player/rank/year filter.

@@ -19,7 +19,11 @@ import org.slf4j.LoggerFactory;
 record PlayerStrengthChoices(Set<Integer> collections, int depth, int sort) {
   private static final Logger LOG = LoggerFactory.getLogger(PlayerStrengthChoices.class);
   static final String FILE = "player-strength.json";
-  static final PlayerStrengthChoices DEFAULT = new PlayerStrengthChoices(Set.of(), 1, 0);
+
+  /** Visits per move of each depth: Quick, Fast, Normal, Precise. */
+  static final int[] DEPTHS = {16, 64, 200, 500};
+
+  static final PlayerStrengthChoices DEFAULT = new PlayerStrengthChoices(Set.of(), 2, 0);
 
   PlayerStrengthChoices {
     collections = Set.copyOf(collections);
@@ -45,8 +49,12 @@ record PlayerStrengthChoices(Set<Integer> collections, int depth, int sort) {
       Set<Integer> ids = new LinkedHashSet<>();
       JSONArray a = o.optJSONArray("collections");
       if (a != null) for (int i = 0; i < a.length(); i++) ids.add(a.getInt(i));
-      return new PlayerStrengthChoices(
-          ids, clamp(o.optInt("depth", 1), 2), clamp(o.optInt("sort", 0), 2));
+      // Files written before Quick was added keep the depth's place in the old list of three.
+      int depth =
+          o.has("visits")
+              ? depthOf(o.optInt("visits", DEPTHS[DEFAULT.depth]))
+              : clamp(o.optInt("depth", 1), 2) + 1;
+      return new PlayerStrengthChoices(ids, depth, clamp(o.optInt("sort", 0), 2));
     } catch (IOException | RuntimeException e) {
       LOG.warn("Ignoring unreadable player strength choices {}", file, e);
       return DEFAULT;
@@ -56,7 +64,7 @@ record PlayerStrengthChoices(Set<Integer> collections, int depth, int sort) {
   void save(Path folder) {
     JSONObject o = new JSONObject();
     o.put("collections", new JSONArray(collections.stream().sorted().toList()));
-    o.put("depth", depth);
+    o.put("visits", DEPTHS[depth]);
     o.put("sort", sort);
     try {
       Files.createDirectories(folder);
@@ -66,6 +74,13 @@ record PlayerStrengthChoices(Set<Integer> collections, int depth, int sort) {
     } catch (IOException e) {
       LOG.warn("Could not save player strength choices", e);
     }
+  }
+
+  /** The depth with these visits, or the nearest shallower one. */
+  static int depthOf(int visits) {
+    int at = 0;
+    for (int i = 0; i < DEPTHS.length; i++) if (DEPTHS[i] <= visits) at = i;
+    return at;
   }
 
   private static int clamp(int v, int max) {

@@ -1,0 +1,1 @@
+- Player strength grades games several times faster: KataGo keeps the next games queued and searches every position on its own thread, a new Quick depth (16 visits) is about 12 times faster than Normal, and games are graded one per player in turn so every player gets a level early instead of waiting behind the player with the most games.

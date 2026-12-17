@@ -107,6 +107,22 @@ class RatingRunTest {
   }
 
   @Test
+  void theNextGamesAreInTheEngineBeforeTheFirstIsRated() {
+    for (int id = 1; id <= 5; id++) records.put(id, FakeKataGo.game(100 + id, "A", "B", "B+R", ""));
+    FakeKataGo fake = new FakeKataGo();
+    Heard heard = new Heard();
+    List<Integer> sentWhenRated = new ArrayList<>();
+    heard.onRated = () -> sentWhenRated.add(fake.queries);
+
+    run(List.of(1, 2, 3, 4, 5), fake, heard).run(true);
+
+    assertNull(heard.error);
+    assertEquals(List.of(1, 2, 3, 4, 5), heard.analysed);
+    int n = RatingRun.IN_FLIGHT;
+    assertEquals(List.of(n, n + 1, 5, 5, 5), sentWhenRated);
+  }
+
+  @Test
   void judgesPlayedPointsWhateverBoardTheMainWindowShows() {
     records.put(1, FakeKataGo.game(120, "Strong", "Weak", "B+R", ""));
     int width = Board.boardWidth;

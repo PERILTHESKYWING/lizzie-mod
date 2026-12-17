@@ -37,6 +37,25 @@ class HuntEngineCommandTest {
   }
 
   @Test
+  void manyPositionsGetOneThreadEachAsManyAsTheHuntsThreadsInAll() {
+    assertEquals(
+        command("-override-config", "numAnalysisThreads=128,numSearchThreadsPerAnalysisThread=1"),
+        HuntEngineCommand.oneThreadPerSearch(command(), f -> EXAMPLE_CONFIG));
+    // A small CPU config: 1 search of 4 threads may grow to 16 threads, 16 searches of 1.
+    assertEquals(
+        command("-override-config", "numAnalysisThreads=16,numSearchThreads=1"),
+        HuntEngineCommand.oneThreadPerSearch(
+            command(), f -> List.of("numAnalysisThreads = 1", "numSearchThreads = 4")));
+    List<String> wide = command();
+    assertSame(
+        wide,
+        HuntEngineCommand.oneThreadPerSearch(
+            wide, f -> List.of("numAnalysisThreads = 128", "numSearchThreads = 1")));
+    List<String> own = command("-override-config", "numSearchThreads=2");
+    assertSame(own, HuntEngineCommand.oneThreadPerSearch(own, f -> EXAMPLE_CONFIG));
+  }
+
+  @Test
   void anOverrideOfTheUsersOwnIsKept() {
     List<String> tuned =
         HuntEngineCommand.tuned(
