@@ -137,6 +137,7 @@ final class FoxImport {
       for (String other : source.linkedAccounts(name)) {
         if (other != null && !other.isBlank()) linked.add(other.trim());
       }
+      FoxLinks.remember(db.directory(), name, linked);
       return linked;
     } catch (IOException | RuntimeException e) {
       LOG.info("Fox import: no linked account for {}: {}", name, e.toString());

@@ -278,6 +278,48 @@ public final class OpeningExplorerService implements AutoCloseable {
         });
   }
 
+  /** Every game the filter selects, newest first; see {@link OpeningDatabase#games}. */
+  public void games(OpeningFilter filter, Consumer<List<OpeningDatabase.GameRef>> result) {
+    worker.execute(
+        () -> {
+          List<OpeningDatabase.GameRef> list;
+          try {
+            list = db().games(filter);
+          } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Listing games failed", e);
+            list = List.of();
+          }
+          List<OpeningDatabase.GameRef> answer = list;
+          callbacks.execute(() -> result.accept(answer));
+        });
+  }
+
+  /**
+   * The stored record of a game, or null, for a caller on another background thread: waits for the
+   * database's thread without going through the callback executor.
+   */
+  public String recordNow(int gameId) throws IOException {
+    try {
+      return java.util.concurrent.CompletableFuture.supplyAsync(
+              () -> {
+                try {
+                  return db().record(gameId);
+                } catch (IOException e) {
+                  throw new java.io.UncheckedIOException(e);
+                }
+              },
+              worker)
+          .get();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Interrupted while reading a game", e);
+    } catch (java.util.concurrent.ExecutionException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof java.io.UncheckedIOException u) throw u.getCause();
+      throw new IOException(cause == null ? e.toString() : cause.getMessage(), cause);
+    }
+  }
+
   /**
    * Walks back from the newest position: the first one that games in the filter reached, as {@code
    * {index, games}} (index into {@code keys}, newest first), or {@code {-1, 0}}.

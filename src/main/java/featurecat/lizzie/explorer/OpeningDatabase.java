@@ -552,6 +552,21 @@ public final class OpeningDatabase {
   /** A game behind a statistics row: its id, metadata, and whether its record is stored. */
   public record GameRef(int id, GameMetadata metadata, boolean hasRecord) {}
 
+  /** Every game the filter selects, newest first by date. */
+  public List<GameRef> games(OpeningFilter filter) {
+    List<GameRef> result = new ArrayList<>();
+    for (GameEntry e : games.values()) {
+      if (filter.accepts(e.collections, e.metadata)) {
+        result.add(new GameRef(e.id, e.metadata, e.recordOffset >= 0));
+      }
+    }
+    result.sort(
+        Comparator.comparing((GameRef r) -> r.metadata().date())
+            .reversed()
+            .thenComparing(r -> -r.id()));
+    return result;
+  }
+
   /** Values found in the games of the given collections, each with how many games have it. */
   public record Facets(
       Map<String, Integer> players,
