@@ -395,8 +395,14 @@ public final class HuntLibrary {
   synchronized void save(TrapHunt.Found f, String where) throws IOException {
     // Different batches can reach the same problem (two near misses of the second GPU run were
     // one position): keep the first.
-    if (!saved.add(where + key(f))) {
+    String exact = where + key(f);
+    String variant = variantKey(f) == null ? null : where + variantKey(f);
+    if (saved.contains(exact) || variant != null && saved.contains(variant)) {
       return;
+    }
+    saved.add(exact);
+    if (variant != null) {
+      saved.add(variant);
     }
     Path dir = folder.resolve(where);
     Files.createDirectories(dir);
@@ -422,6 +428,23 @@ public final class HuntLibrary {
     String b = Arrays.toString(mirror);
     return (a.compareTo(b) <= 0 ? a : b) + f.attacker + f.kill;
   }
+
+  /**
+   * The same tesuji from the same sample: a problem made from a sample with the same answer and the
+   * same first {@link #SAME_START} main-line moves as one saved before is that problem with a stone
+   * or two changed (the hunt keeps changing shapes that did well, {@link SeedPool}), so only the
+   * first is kept. Null for a problem played anew.
+   */
+  static String variantKey(TrapHunt.Found f) {
+    if (f.origin == null) {
+      return null;
+    }
+    int[] start = Arrays.copyOf(f.mainLine, Math.min(SAME_START, f.mainLine.length));
+    return Arrays.hashCode(f.origin) + "/" + f.attacker + f.kill + Arrays.toString(start);
+  }
+
+  /** Main-line moves two problems from one sample share when they are the same problem. */
+  static final int SAME_START = 3;
 
   private synchronized void saveStats() {
     JSONObject o =

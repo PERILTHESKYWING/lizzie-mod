@@ -44,7 +44,7 @@ class SeedPoolTest {
   private static ShapeMiner.Position variant(ShapeRemix.Seed s, int at) {
     byte[] b = s.stones.clone();
     b[at] = W;
-    return new ShapeMiner.Position(b, s.attacker, s.origin, s.level);
+    return new ShapeMiner.Position(b, s.attacker, s.origin, s);
   }
 
   @Test
@@ -93,7 +93,7 @@ class SeedPoolTest {
     // The sample counts as 4, the unique shape as 5.
     assertTrue(kept > 150 && kept < 280, "kept shape drawn " + kept + " of 400");
     List<ShapeMiner.Position> variants = new ShapeRemix(new Random(2)).remix(pool, 40);
-    assertTrue(variants.stream().anyMatch(p -> p.parentLevel == SeedPool.UNIQUE));
+    assertTrue(variants.stream().anyMatch(p -> p.parentLevel() == SeedPool.UNIQUE));
     for (ShapeMiner.Position p : variants) {
       assertSame(seed.origin, p.origin, "the copy rule still compares with the sample");
     }
@@ -136,13 +136,34 @@ class SeedPoolTest {
   }
 
   @Test
+  void aKeptShapeThatGaveAProblemIsRetiredAndTheProblemIsNotKept() {
+    ShapeRemix.Seed seed = seeds(1).get(0);
+    SeedPool pool = new SeedPool(List.of(seed));
+    ShapeMiner.Position near = variant(seed, 3 * N + 3);
+    pool.reached(near, near.stones, SeedPool.NEAR);
+    ShapeRemix.Seed kept = null;
+    Random random = new Random(6);
+    while (kept == null) {
+      ShapeRemix.Seed s = pool.pick(random);
+      kept = s.level == SeedPool.NEAR ? s : null;
+    }
+    ShapeMiner.Position problem = variant(kept, 4 * N + 2);
+    pool.reached(problem, problem.stones, SeedPool.FOUND);
+    ShapeMiner.Position again = variant(seed, 3 * N + 3);
+    pool.reached(again, again.stones, SeedPool.NEAR);
+    assertTrue(pool.describe().endsWith("shapes kept 0"), pool.describe());
+  }
+
+  @Test
   void countsHowFarVariantsOfSamplesAndOfKeptShapesGot() {
     ShapeRemix.Seed seed = seeds(1).get(0);
     SeedPool pool = new SeedPool(List.of(seed));
     pool.reached(variant(seed, 3 * N + 3), seed.stones, 0);
     pool.reached(variant(seed, 3 * N + 2), seed.stones, SeedPool.CONFIRMED);
+    ShapeRemix.Seed near =
+        new ShapeRemix.Seed(seed.stones, seed.attacker, seed.room, seed.origin, SeedPool.NEAR);
     ShapeMiner.Position fromKept =
-        new ShapeMiner.Position(seed.stones, seed.attacker, seed.origin, SeedPool.NEAR);
+        new ShapeMiner.Position(seed.stones, seed.attacker, seed.origin, near);
     pool.reached(fromKept, seed.stones, SeedPool.FOUND);
     // Made from samples set before, or played anew: not this pool's.
     pool.reached(new ShapeMiner.Position(seed.stones.clone(), B, sample(0)), seed.stones, 7);

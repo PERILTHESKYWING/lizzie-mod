@@ -69,6 +69,46 @@ class HuntLibraryTest {
     assertEquals(1, count(dir.resolve("new")));
   }
 
+  @Test
+  void theSameTesujiFromTheSameSampleWithAStoneMovedIsSavedOnce(@TempDir Path dir)
+      throws IOException {
+    HuntLibrary library = library(dir);
+    int n = ShapeMiner.SIZE;
+    byte[] sample = new byte[n * n];
+    sample[2] = TsumegoPosition.BLACK;
+    byte[] one = sample.clone();
+    one[n + 3] = TsumegoPosition.WHITE;
+    byte[] other = sample.clone();
+    other[n + 4] = TsumegoPosition.WHITE;
+    library.save(fromSample(one, sample, 5, 6, 7, 8), "new");
+    library.save(fromSample(other, sample, 5, 6, 7, 9), "new");
+    assertEquals(1, count(dir.resolve("new")), "same answer and start: the same problem");
+    library.save(fromSample(other, sample, 5, 7, 6), "new");
+    assertEquals(2, count(dir.resolve("new")), "another line");
+    byte[] third = sample.clone();
+    third[n + 5] = TsumegoPosition.WHITE;
+    library.save(fromSample(third, sample.clone(), 4, 6, 7), "new");
+    assertEquals(3, count(dir.resolve("new")), "another answer");
+  }
+
+  private static TrapHunt.Found fromSample(byte[] stones, byte[] sample, int... line) {
+    TrapHunt.Found f =
+        new TrapHunt.Found(
+            stones,
+            TsumegoPosition.BLACK,
+            true,
+            line[0],
+            -1,
+            0.1f,
+            line,
+            List.of(),
+            List.of(),
+            false);
+    f.origin = sample;
+    f.fromSample = true;
+    return f;
+  }
+
   private static TrapHunt.Found found(byte[] stones, boolean kill) {
     return new TrapHunt.Found(
         stones,

@@ -290,7 +290,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   once (a trap check runs on its own `Stats`, merged after; the level comes from its counts; the sample's own problem
   counts as no tesuji, or the pool would favour samples whose changes only give their own problem back); `HuntCli` prints
   `SeedPool.describe` after each batch (judged/answered/unique/confirmed/near/found for variants of samples and of kept
-  shapes) to measure it on the GPU.
+  shapes) to measure it on the GPU. A kept shape that gives a problem is retired and the problem is not kept (its
+  changes would be the same problem: XIAO dislikes the same tesuji with another outside), and `HuntLibrary.save` keeps
+  only the first problem from one sample with the same answer and first `SAME_START` (3) main-line moves
+  (`variantKey`). The stage times (`undecidedMillis`, `instinctMillis`, `checkMillis`) end the CLI line.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

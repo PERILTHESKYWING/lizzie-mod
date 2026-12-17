@@ -16,7 +16,8 @@ import java.util.Set;
  * which shapes have something in them and keep working on those. The hunt looked at every variant
  * once and drew the next from any sample alike. Here a variant that showed a tesuji (a working move
  * the 5d instinct does not play, or more) is kept as a shape of its own to change further, and a
- * sample is drawn more often the more often its variants show one.
+ * sample is drawn more often the more often its variants show one. Once a kept shape gives a
+ * problem it is retired.
  */
 final class SeedPool {
   /** Who moves first decides the defender's fate. */
@@ -129,11 +130,17 @@ final class SeedPool {
       return;
     }
     f.judged++;
-    outcomes[m.parentLevel > 0 ? 1 : 0][Math.max(0, Math.min(FOUND, level))]++;
+    outcomes[m.parentLevel() > 0 ? 1 : 0][Math.max(0, Math.min(FOUND, level))]++;
     if (level < PROMISING) {
       return;
     }
     f.promising++;
+    if (level >= FOUND) {
+      // A problem's changes would mostly be the same problem again (XIAO: the same tesuji with
+      // another outside is no new problem), and so would more changes of the shape it came from.
+      f.kept.remove(m.parent);
+      return;
+    }
     byte defender = (byte) (3 - m.attacker);
     String key = Arrays.toString(shape);
     if (f.keys.contains(key) || Arrays.equals(shape, f.sample.stones)) {

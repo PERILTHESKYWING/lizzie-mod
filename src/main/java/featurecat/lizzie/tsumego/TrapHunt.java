@@ -315,6 +315,9 @@ public final class TrapHunt {
     /** Made from one of the user's samples by small changes ({@link ShapeRemix}). */
     public boolean fromSample;
 
+    /** The sample it was made from ({@link ShapeMiner.Position#origin}), null if played anew. */
+    byte[] origin;
+
     /** For a near miss, the rule that dropped it; null for a problem. */
     public String dropped;
 
@@ -843,6 +846,7 @@ public final class TrapHunt {
           new Found(stones, attacker, kill, answer, instinct, prior, main, List.of(), edits, false);
       near.humanRank = rank;
       near.fromSample = m.origin != null;
+      near.origin = m.origin;
       near.readingDepth =
           readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
       near.dropped =
@@ -871,6 +875,7 @@ public final class TrapHunt {
           new Found(stones, attacker, kill, answer, instinct, prior, main, wrong, edits, false);
       near.humanRank = rank;
       near.fromSample = m.origin != null;
+      near.origin = m.origin;
       near.dropped = "one hidden move";
       near.koLevel = koLevel;
       return near;
@@ -887,6 +892,7 @@ public final class TrapHunt {
     f.humanRank = rank == NOT_RATED ? rank : Math.max(rank, later);
     f.readingDepth = readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
     f.fromSample = m.origin != null;
+    f.origin = m.origin;
     f.koLevel = koLevel;
     return f;
   }

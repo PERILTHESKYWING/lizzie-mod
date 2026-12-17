@@ -112,7 +112,7 @@ public final class ShapeRemix {
       Seed s = next.get();
       byte[] b = variant(s, 1 + random.nextInt(MAX_EDITS));
       if (b != null && seen.add(Arrays.toString(b))) {
-        out.add(new ShapeMiner.Position(b, s.attacker, s.origin, s.level));
+        out.add(new ShapeMiner.Position(b, s.attacker, s.origin, s));
       }
     }
     return out;
