@@ -153,6 +153,10 @@ public final class OpeningDatabase {
   private final List<SgfGameIndexer.IndexedGame> pendingGames = new ArrayList<>();
   private final List<Integer> pendingIds = new ArrayList<>();
   private final List<String> pendingRecords = new ArrayList<>();
+
+  /** Records for games indexed before records were stored, met again in an import. */
+  private final Map<Integer, String> pendingFills = new LinkedHashMap<>();
+
   private boolean dirtyGames;
 
   // Filter cache.
@@ -301,6 +305,13 @@ public final class OpeningDatabase {
     Integer existing = byFingerprint.get(game.fingerprint);
     if (existing != null) {
       GameEntry e = games.get(existing);
+      if (e.recordOffset < 0
+          && game.record != null
+          && !game.record.isEmpty()
+          && !pendingIds.contains(existing)) {
+        // imported before records were kept: the same file again brings the record along
+        pendingFills.putIfAbsent(existing, game.record);
+      }
       if (e.collections.add(collectionId)) {
         dirtyGames = true;
         generation++;
@@ -327,6 +338,7 @@ public final class OpeningDatabase {
 
   /** Writes pending games as a new index segment, then the games file and the library. */
   public void commit() throws IOException {
+    if (!pendingFills.isEmpty() && pendingGames.isEmpty()) appendRecords();
     if (!pendingGames.isEmpty()) {
       appendRecords();
       segments.add(writeSegment(buildSegment()));
@@ -411,7 +423,13 @@ public final class OpeningDatabase {
       int keepId = keepOfGroup.get(find(parent, id));
       if (keepId == id) continue;
       GameEntry g = games.remove(id);
-      games.get(keepId).collections.addAll(g.collections);
+      GameEntry keep = games.get(keepId);
+      keep.collections.addAll(g.collections);
+      if (keep.recordOffset < 0 && g.recordOffset >= 0) {
+        // the kept game was indexed before records were stored: it takes the copy's record
+        keep.recordOffset = g.recordOffset;
+        keep.recordLength = g.recordLength;
+      }
       byFingerprint.remove(g.fingerprint);
       removed.add(id);
     }
@@ -460,6 +478,7 @@ public final class OpeningDatabase {
     pendingGames.clear();
     pendingIds.clear();
     pendingRecords.clear();
+    pendingFills.clear();
     generation++;
   }
 
@@ -636,7 +655,10 @@ public final class OpeningDatabase {
     }
   }
 
-  /** Appends the pending games' records to records.bin and remembers where each one is. */
+  /**
+   * Appends the pending games' records (and records found for older games) to records.bin and
+   * remembers where each one is.
+   */
   private void appendRecords() throws IOException {
     Path file = dir.resolve(RECORDS);
     long offset = Files.exists(file) ? Files.size(file) : 0;
@@ -646,9 +668,15 @@ public final class OpeningDatabase {
                 file,
                 java.nio.file.StandardOpenOption.CREATE,
                 java.nio.file.StandardOpenOption.APPEND))) {
-      for (int k = 0; k < pendingIds.size(); k++) {
-        String text = k < pendingRecords.size() ? pendingRecords.get(k) : null;
-        GameEntry e = games.get(pendingIds.get(k));
+      List<Integer> ids = new ArrayList<>(pendingIds);
+      List<String> texts = new ArrayList<>(pendingRecords);
+      while (texts.size() < ids.size()) texts.add(null);
+      ids.addAll(pendingFills.keySet());
+      texts.addAll(pendingFills.values());
+      pendingFills.clear();
+      for (int k = 0; k < ids.size(); k++) {
+        String text = texts.get(k);
+        GameEntry e = games.get(ids.get(k));
         if (text == null || text.isEmpty() || e == null) continue;
         java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
         try (OutputStream gz = new java.util.zip.GZIPOutputStream(buf)) {

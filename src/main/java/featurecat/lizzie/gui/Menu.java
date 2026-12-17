@@ -2633,13 +2633,6 @@ public class Menu extends JMenuBar {
               leadWithoutKomi.setState(false);
             }
 
-            //            if (Lizzie.config.kataGoScoreMeanAlwaysBlack) {
-            //              scoreLeadPerspectiveBlack.setState(true);
-            //              scoreLeadPerspectiveAlternately.setState(false);
-            //            } else {
-            //              scoreLeadPerspectiveBlack.setState(false);
-            //              scoreLeadPerspectiveAlternately.setState(true);
-            //            }
             if (Lizzie.config.delayShowCandidates) setCandidatesDelay.setState(true);
             else setCandidatesDelay.setState(false);
             if (Lizzie.config.showKataGoEstimate) {
@@ -3472,6 +3465,10 @@ public class Menu extends JMenuBar {
             Lizzie.frame.showPlayerStrengthEstimate();
           }
         });
+    final JFontMenuItem playerStrength =
+        new JFontMenuItem(resourceBundle.getString("OpeningExplorer.ratePlayers"));
+    playerStrength.addActionListener(e -> Lizzie.frame.showPlayerStrength());
+    analyzeMenu.add(playerStrength);
 
     analyzeMenu.addSeparator();
     final JFontMenuItem showHeatmap =
@@ -9367,11 +9364,10 @@ public class Menu extends JMenuBar {
       JFontLabel lblShowAnalyze = new JFontLabel(resourceBundle.getString("Menu.lblShowAnalyze"));
       chkAnalyzeBlack.setSelected(Lizzie.config.analyzeBlack);
       chkAnalyzeWhite.setSelected(Lizzie.config.analyzeWhite);
-      Lizzie.frame.topPanel.addSeparator(
-          new Dimension(ToolbarSizing.SEPARATOR_WIDTH, Config.menuHeight + 2));
-      Lizzie.frame.topPanel.add(lblShowAnalyze);
-      Lizzie.frame.topPanel.add(chkAnalyzeBlack);
-      Lizzie.frame.topPanel.add(chkAnalyzeWhite);
+      top.addSeparator(new Dimension(ToolbarSizing.SEPARATOR_WIDTH, Config.menuHeight + 2));
+      top.add(lblShowAnalyze);
+      top.add(chkAnalyzeBlack);
+      top.add(chkAnalyzeWhite);
     }
 
     if (Lizzie.config.showDoubleMenuVar || Lizzie.config.showDoubleMenuMoveInfo) {

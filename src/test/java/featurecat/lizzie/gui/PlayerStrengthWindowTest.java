@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
+import featurecat.lizzie.explorer.OpeningImporter;
 import featurecat.lizzie.rating.FakeKataGo;
 import featurecat.lizzie.rating.GameEngine;
 import featurecat.lizzie.rating.PlayerRatings;
@@ -15,9 +16,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -28,12 +32,26 @@ class PlayerStrengthWindowTest {
 
   private final Map<Integer, String> records = new HashMap<>();
   private final List<OpeningDatabase.GameRef> games = new ArrayList<>();
+  private final Map<Integer, Integer> collectionOf = new HashMap<>();
+  private final Set<Integer> withoutRecord = new LinkedHashSet<>();
   private final ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
   private final Function<String, String> text = k -> bundle.getString("OpeningExplorer." + k);
   private final List<String> opened = new ArrayList<>();
   private int engines;
 
   private void game(int id, String black, String white, String date, String result, String extra) {
+    game(1, id, black, white, date, result, extra);
+  }
+
+  private void game(
+      int collection,
+      int id,
+      String black,
+      String white,
+      String date,
+      String result,
+      String extra) {
+    collectionOf.put(id, collection);
     records.put(id, FakeKataGo.game(120, black, white, result, extra));
     games.add(
         new OpeningDatabase.GameRef(
@@ -57,13 +75,63 @@ class PlayerStrengthWindowTest {
             true));
   }
 
+  /** K's library as the window sees it: collection 1 "Club" and collection 2 "Fox". */
+  private final class Library implements PlayerStrengthLibrary {
+    @Override
+    public Path directory() {
+      return dir;
+    }
+
+    @Override
+    public void collections(Consumer<List<OpeningDatabase.Collection>> result) {
+      int club = (int) collectionOf.values().stream().filter(c -> c == 1).count();
+      result.accept(
+          List.of(
+              new OpeningDatabase.Collection(1, "Club", club),
+              new OpeningDatabase.Collection(2, "Fox", collectionOf.size() - club)));
+    }
+
+    @Override
+    public void games(Set<Integer> collections, Consumer<List<OpeningDatabase.GameRef>> result) {
+      List<OpeningDatabase.GameRef> chosen = new ArrayList<>();
+      for (OpeningDatabase.GameRef g : games) {
+        if (collections.isEmpty() || collections.contains(collectionOf.get(g.id()))) {
+          boolean stored = !withoutRecord.contains(g.id());
+          chosen.add(new OpeningDatabase.GameRef(g.id(), g.metadata(), stored));
+        }
+      }
+      result.accept(chosen);
+    }
+
+    @Override
+    public Runnable importKifus(
+        List<Path> files,
+        String name,
+        OpeningImporter.Progress progress,
+        Consumer<OpeningImporter.Report> done,
+        Consumer<String> failed) {
+      // adding the files again gives the old games their records
+      withoutRecord.clear();
+      done.accept(new OpeningImporter.Report(files.size(), 0, 1, 0, false, List.of()));
+      return () -> {};
+    }
+
+    @Override
+    public String load(int gameId) {
+      return withoutRecord.contains(gameId) ? null : records.get(gameId);
+    }
+  }
+
   /** A window that runs everything on the calling thread (the event thread in these tests). */
   private PlayerStrengthWindow window() {
+    return window(Set.of());
+  }
+
+  private PlayerStrengthWindow window(Set<Integer> collections) {
     return new PlayerStrengthWindow(
         null,
-        dir,
-        games,
-        records::get,
+        new Library(),
+        collections,
         () -> {
           engines++;
           return new GameEngine(new FakeKataGo());
@@ -153,9 +221,8 @@ class PlayerStrengthWindowTest {
           PlayerStrengthWindow w =
               new PlayerStrengthWindow(
                   null,
-                  dir,
-                  games,
-                  records::get,
+                  new Library(),
+                  Set.of(),
                   () -> {
                     throw new IOException("no KataGo set up");
                   },
@@ -169,6 +236,46 @@ class PlayerStrengthWindowTest {
           assertEquals(List.of(1), w.toAnalyse());
           assertTrue(w.analyseButton().isEnabled());
           assertEquals(0, w.players().getModel().getSize());
+        });
+  }
+
+  @Test
+  void choosingOtherCollectionsShowsTheirGamesAtOnce() throws Exception {
+    game(1, 1, "A", "B", "2025-01-03", "B+R", "");
+    game(1, 2, "A", "C", "2025-01-02", "B+R", "");
+    game(2, 3, "D", "B", "2025-01-01", "W+R", "");
+    SwingUtilities.invokeAndWait(
+        () -> {
+          PlayerStrengthWindow w = window(Set.of(1));
+          assertEquals(List.of(1, 2), w.toAnalyse());
+          // K switched to all collections and opened Player strength again: it follows K
+          w.toFront(Set.of());
+          assertEquals(List.of(1, 2, 3), w.toAnalyse());
+          assertTrue(w.counts().getText().contains("3"), w.counts().getText());
+          w.kifus().choose(Set.of(2));
+          assertEquals(List.of(3), w.toAnalyse());
+        });
+    // the choice is kept for the next time the window opens from the main menu
+    SwingUtilities.invokeAndWait(() -> assertEquals(List.of(3), window(null).toAnalyse()));
+  }
+
+  @Test
+  void gamesStoredWithoutTheirKifuAreGradedOnceTheKifusAreAddedAgain() throws Exception {
+    game(1, "A", "B", "2025-01-02", "B+R", "");
+    game(2, "C", "D", "2025-01-01", "B+R", "");
+    withoutRecord.add(2);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          PlayerStrengthWindow w = window();
+          assertEquals(List.of(1), w.toAnalyse());
+          String notice = w.progressText().getText();
+          assertTrue(notice.contains("1"), notice);
+          assertTrue(w.progressText().isShowing() || w.progressText().getParent().isVisible());
+
+          w.addKifus(List.of(dir), "Club");
+
+          assertEquals(List.of(1, 2), w.toAnalyse());
+          assertFalse(w.progressText().getText().equals(notice));
         });
   }
 

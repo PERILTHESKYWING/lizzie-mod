@@ -75,6 +75,7 @@ public final class OpeningImporter {
       Progress progress,
       BooleanSupplier cancelled)
       throws IOException {
+    files = KifuFiles.expand(files); // folders bring every kifu file under them
     OpeningImporter importer =
         new OpeningImporter(db, collectionId, includeVariations, cancelled, 0);
     int done = 0;
