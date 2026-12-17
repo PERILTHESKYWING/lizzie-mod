@@ -227,10 +227,8 @@ public final class HuntCli {
             f ->
                 HuntedSgf.write(
                     f,
-                    f.kill ? "Black to kill" : "Black to live",
-                    "Instinct rank: "
-                        + rankName(f.humanRank)
-                        + "; KataGo's raw net sees the answer work after "
+                    (f.kill ? "Black to kill" : "Black to live") + koName(f.koLevel),
+                    "KataGo's raw net sees the answer work after "
                         + f.readingDepth
                         + " moves"
                         + (f.fromSample ? "; made from a sample" : ""),
@@ -262,13 +260,28 @@ public final class HuntCli {
     return found.get();
   }
 
+  /** How the answer works, for the root comment: nothing for a clean answer. */
+  static String koName(int koLevel) {
+    switch (koLevel) {
+      case 0:
+        return "";
+      case 1:
+        return ". Best result: ko (劫)";
+      case 2:
+        return ". Best result: approach ko, one move short (缓一气劫)";
+      default:
+        return ". Best result: approach ko, two moves short (缓两气劫)";
+    }
+  }
+
   static String line(TrapHunt.Stats s, int found, double minutes, String error) {
     String counts =
         String.format(
             "%.1f min: positions %d (%d seen before), settled %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
                 + " (+%d by edits; %d with too many answers, %d edits failed), too easy for humans %d, loose %d, unnatural %d,"
-                + " confirmed %d, sample's own %d, one-look trap %d, refuted later %d, short line %d,"
-                + " one hidden move %d, lines grown by edits %d, open %d, found %d",
+                + " confirmed %d (%d more failed as drawn), sample's own %d, one-look trap %d,"
+                + " refuted later %d, by ko %d, short line %d, one hidden move %d, lines grown by edits %d,"
+                + " open %d, found %d",
             minutes,
             s.positions,
             s.repeats,
@@ -284,23 +297,16 @@ public final class HuntCli {
             s.loose,
             s.unnatural,
             s.confirmed,
+            s.notAsDrawn,
             s.copies,
             s.shallowTrap,
             s.refutedLater,
+            s.ko,
             s.shortLine,
             s.oneHiddenMove,
             s.deepened,
             s.open,
             found);
     return error == null || error.isEmpty() ? counts : counts + " | stopped: " + error;
-  }
-
-  static String rankName(int rank) {
-    if (rank == TrapHunt.NOT_RATED) {
-      return "not rated";
-    }
-    return rank >= TrapHunt.RANKS.length
-        ? "beyond " + TrapHunt.RANKS[TrapHunt.RANKS.length - 1]
-        : TrapHunt.RANKS[rank];
   }
 }

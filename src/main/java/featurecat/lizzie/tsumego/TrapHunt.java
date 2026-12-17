@@ -184,6 +184,15 @@ public final class TrapHunt {
     /** Positions skipped because the hunt had checked them before. */
     public long repeats;
 
+    /**
+     * Answers that fail as the file shows the problem: with the frame further away, a gap in the
+     * drawn wall lets the group out.
+     */
+    public long notAsDrawn;
+
+    /** Confirmed problems whose answer works only by ko or approach ko (kept, labelled). */
+    public long ko;
+
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
       change.accept(this);
@@ -213,6 +222,8 @@ public final class TrapHunt {
       c.manyAnswers = manyAnswers;
       c.editsFailed = editsFailed;
       c.repeats = repeats;
+      c.notAsDrawn = notAsDrawn;
+      c.ko = ko;
       return c;
     }
   }
@@ -257,6 +268,13 @@ public final class TrapHunt {
 
     /** For a near miss, the rule that dropped it; null for a problem. */
     public String dropped;
+
+    /**
+     * How the answer reaches the goal: 0 cleanly, 1 by ko, 2 or 3 by an approach ko the other side
+     * is one or two moves short of (缓一气劫, 缓两气劫): the fewest ko threats for the other side that make
+     * it fail ({@link TrapHunt#koLevel}). XIAO accepts ko answers when labelled so.
+     */
+    public int koLevel;
 
     Found(
         byte[] stones,
@@ -541,7 +559,7 @@ public final class TrapHunt {
       stats.add(s -> s.humanEasy++);
       return null;
     }
-    tried = confirmed(stones, attacker, kill, answer, instinct);
+    tried = confirmed(stones, attacker, kill, answer, instinct, stats);
     if (tried == null) {
       return null;
     }
@@ -577,7 +595,7 @@ public final class TrapHunt {
         stats.add(s -> s.humanEasy++);
         return null;
       }
-      tried = confirmed(stones, attacker, kill, answer, instinct);
+      tried = confirmed(stones, attacker, kill, answer, instinct, stats);
       if (tried == null) {
         return null;
       }
@@ -588,6 +606,12 @@ public final class TrapHunt {
       }
       stats.add(s -> s.deepened++);
     }
+    // A main line that takes a ko is a ko, even one the attacker can always restart, which the
+    // threat blocks do not catch.
+    int koLevel = tried.koLevel == 0 && KoCapture.inLine(stones, toPlay, main) ? 1 : tried.koLevel;
+    if (koLevel > 0) {
+      stats.add(s -> s.ko++);
+    }
     if (main.length < MIN_MAIN_LINE) {
       stats.add(s -> s.shortLine++);
       Found near =
@@ -597,6 +621,7 @@ public final class TrapHunt {
       near.readingDepth =
           readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
       near.dropped = "short line, " + end.describe(main.length);
+      near.koLevel = koLevel;
       nearMisses.accept(near);
       return null;
     }
@@ -617,6 +642,7 @@ public final class TrapHunt {
       near.humanRank = rank;
       near.fromSample = m.origin != null;
       near.dropped = "one hidden move";
+      near.koLevel = koLevel;
       nearMisses.accept(near);
       return null;
     }
@@ -632,6 +658,7 @@ public final class TrapHunt {
     f.humanRank = rank == NOT_RATED ? rank : Math.max(rank, later);
     f.readingDepth = readingDepth(stones, attacker, kill, line(stones, attacker, toPlay, answer));
     f.fromSample = m.origin != null;
+    f.koLevel = koLevel;
     return f;
   }
 
@@ -858,10 +885,13 @@ public final class TrapHunt {
 
   /**
    * The candidates searched again with {@link #CONFIRM_FACTOR} times the visits, or null when the
-   * shape is no longer unsettled, the answer stops working, the instinct stops failing or another
-   * move is not clearly refuted.
+   * shape is no longer unsettled, the answer stops working, the instinct stops failing, another
+   * move is not clearly refuted or the answer fails with the frame {@link #WIDE_MARGIN} lines away
+   * (a gap in the drawn wall: XIAO's problem 5 of the third GPU run lived that way). Records how
+   * the answer works ({@link #koLevel}).
    */
-  private Tried confirmed(byte[] stones, byte attacker, boolean kill, int answer, int instinct)
+  private Tried confirmed(
+      byte[] stones, byte attacker, boolean kill, int answer, int instinct, Stats stats)
       throws IOException {
     int visits = settings.visits * CONFIRM_FACTOR;
     if (!unsettled(stones, attacker, TsumegoJudge.MARGIN, visits)) {
@@ -873,7 +903,57 @@ public final class TrapHunt {
     if (a < 0 || !works(kill, t.life[a]) || !others(t, answer, kill).isEmpty()) {
       return null;
     }
+    TsumegoJudge.Problem wide =
+        TsumegoJudge.Problem.strict(stones, SIZE, SIZE, attacker, WIDE_MARGIN, kill, 0);
+    if (!works(kill, answerAfter(wide, toPlay, answer, visits))) {
+      stats.add(s -> s.notAsDrawn++);
+      return null;
+    }
+    t.koLevel = koLevel(stones, attacker, kill, answer, visits);
     return t;
+  }
+
+  private double answerAfter(TsumegoJudge.Problem p, byte toPlay, int answer, int visits)
+      throws IOException {
+    return judge.statusAfter(p, toPlay, new int[] {answer}, visits).get(0).life;
+  }
+
+  /**
+   * The fewest ko threats for the side the goal is reached against, with the frame {@link
+   * #WIDE_MARGIN} lines away, that make the answer fail: 1 for a ko, 2 or 3 for an approach ko that
+   * side is one or two moves short of; 0 when it holds against {@link TsumegoFrame#THREATS}
+   * threats, a clean result. The most threats are tried first, so a search that misreads a frame
+   * with fewer cannot call a clean answer a ko. XIAO (2026-12-17): kos and approach kos are fine,
+   * labelled.
+   */
+  int koLevel(byte[] stones, byte attacker, boolean kill, int answer, int visits)
+      throws IOException {
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    int most = 0;
+    for (int threats = TsumegoFrame.THREATS; threats > 0 && most == 0; threats--) {
+      if (strictProblem(stones, attacker, kill, threats).framed().threatBlocks.length == threats) {
+        most = threats;
+      }
+    }
+    if (most == 0
+        || works(
+            kill,
+            answerAfter(strictProblem(stones, attacker, kill, most), toPlay, answer, visits))) {
+      return 0;
+    }
+    for (int threats = 1; threats < most; threats++) {
+      if (!works(
+          kill,
+          answerAfter(strictProblem(stones, attacker, kill, threats), toPlay, answer, visits))) {
+        return threats;
+      }
+    }
+    return most;
+  }
+
+  private static TsumegoJudge.Problem strictProblem(
+      byte[] stones, byte attacker, boolean kill, int threats) {
+    return TsumegoJudge.Problem.strict(stones, SIZE, SIZE, attacker, WIDE_MARGIN, kill, threats);
   }
 
   private static final class Edit {
@@ -1042,6 +1122,9 @@ public final class TrapHunt {
     int[] moves;
     double[] life;
     float[] prior;
+
+    /** Set by {@link #confirmed}: see {@link Found#koLevel}. */
+    int koLevel;
 
     int indexOf(int move) {
       for (int i = 0; i < moves.length; i++) {

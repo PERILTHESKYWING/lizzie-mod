@@ -8,8 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -374,6 +378,112 @@ class TsumegoJudgeTest {
     }
     double kept = Math.min(region / 2, Math.round(TsumegoFrame.KEPT_SHARE * room));
     assertEquals(balance + region - kept, white.komi, 1e-9);
+  }
+
+  @Test
+  void theDefenderGetsItsShareOfTheRegionAsFrameAreaSoKomiStaysNearZero() {
+    // KataGo judges best near an ordinary komi; the old split left 70-150 points of komi.
+    for (byte attacker : new byte[] {TsumegoPosition.BLACK, TsumegoPosition.WHITE}) {
+      for (boolean kill : new boolean[] {true, false}) {
+        assertTrue(
+            Math.abs(new TsumegoJudge.Problem(corner(), N, N, attacker).framed().komi) <= 1,
+            "plain frame");
+        assertTrue(
+            Math.abs(TsumegoJudge.Problem.strict(corner(), N, N, attacker, 2, kill).framed().komi)
+                <= 1,
+            "frame with threats");
+      }
+    }
+  }
+
+  @Test
+  void threatBlocksAreKoThreatsForTheDefenderThatTheAttackerMustAnswer() {
+    TsumegoJudge.Problem p =
+        TsumegoJudge.Problem.strict(corner(), N, N, TsumegoPosition.BLACK, 2, true);
+    TsumegoFrame.Framed f = p.framed();
+    assertEquals(TsumegoFrame.THREATS, f.threatBlocks.length);
+    for (int[] block : f.threatBlocks) {
+      assertBlock(f.stones, block, TsumegoPosition.BLACK, p.region());
+    }
+    // Living, the defender gets the blocks of its own colour in the attacker's area instead.
+    TsumegoJudge.Problem live =
+        TsumegoJudge.Problem.strict(corner(), N, N, TsumegoPosition.BLACK, 2, false);
+    for (int[] block : live.framed().threatBlocks) {
+      assertBlock(live.framed().stones, block, TsumegoPosition.WHITE, live.region());
+    }
+    assertEquals(
+        0,
+        new TsumegoJudge.Problem(corner(), N, N, TsumegoPosition.BLACK)
+            .framed()
+            .threatBlocks
+            .length);
+  }
+
+  /**
+   * One chain of {@code colour} outside the region whose only liberties are a straight four, with
+   * the other colour or the edge all around: it lives, and a stone inside the four threatens it.
+   */
+  private static void assertBlock(byte[] f, int[] block, byte colour, byte[] region) {
+    Set<Integer> stones = new HashSet<>();
+    for (int q : block) {
+      assertEquals(colour, f[q]);
+      assertEquals(TsumegoFrame.OUTSIDE, region[q]);
+      stones.add(q);
+    }
+    Set<Integer> liberties = new TreeSet<>();
+    Set<Integer> reached = new HashSet<>();
+    Deque<Integer> stack = new ArrayDeque<>(List.of(block[0]));
+    reached.add(block[0]);
+    while (!stack.isEmpty()) {
+      int q = stack.pop();
+      for (int n : ShapeMiner.neighbours(q)) {
+        if (f[n] == TsumegoPosition.EMPTY) {
+          liberties.add(n);
+        } else if (f[n] == colour) {
+          assertTrue(stones.contains(n), "the block touches other stones of its colour at " + n);
+          if (reached.add(n)) {
+            stack.push(n);
+          }
+        }
+      }
+    }
+    assertEquals(stones, reached, "one chain");
+    assertEquals(4, liberties.size(), "only the four inside");
+    Integer[] four = liberties.toArray(new Integer[0]);
+    int step = four[1] - four[0];
+    assertTrue(step == 1 || step == N, "a straight line");
+    for (int i = 1; i < 4; i++) {
+      assertEquals(step, four[i] - four[i - 1], "a straight line");
+    }
+  }
+
+  @Test
+  void theFrameGivesAsManyKoThreatsAsAsked() {
+    for (int threats = 0; threats <= TsumegoFrame.THREATS; threats++) {
+      TsumegoJudge.Problem p =
+          TsumegoJudge.Problem.strict(corner(), N, N, TsumegoPosition.BLACK, 4, true, threats);
+      assertEquals(threats, p.framed().threatBlocks.length);
+      assertTrue(Math.abs(p.framed().komi) <= 1, "komi " + p.framed().komi);
+    }
+  }
+
+  @Test
+  void aKillThatGivesUpAThreatBlockIsNoKill() {
+    TsumegoJudge.Problem p =
+        TsumegoJudge.Problem.strict(corner(), N, N, TsumegoPosition.BLACK, 2, true);
+    float[] own = new float[N * N];
+    Arrays.fill(own, 0.9f); // Black owns everything: the white group is dead.
+    KataGoJudge.Answer dead = new KataGoJudge.Answer(own, 0.9, List.of(), new float[0]);
+    assertEquals(-0.9, TsumegoJudge.life(p, dead), 1e-6);
+    float[] lostBlock = own.clone();
+    for (int q : p.framed().threatBlocks[1]) {
+      lostBlock[q] = -0.8f; // White took a block to win a ko.
+    }
+    KataGoJudge.Answer traded = new KataGoJudge.Answer(lostBlock, 0.9, List.of(), new float[0]);
+    assertEquals(0.8, TsumegoJudge.life(p, traded), 1e-6);
+    // Without threats the same ownership is a plain kill.
+    TsumegoJudge.Problem plain = new TsumegoJudge.Problem(corner(), N, N, TsumegoPosition.BLACK);
+    assertEquals(-0.9, TsumegoJudge.life(plain, traded), 1e-6);
   }
 
   /** The colour a frame point counts for: its stone, or an eye's surrounding colour. */

@@ -107,6 +107,18 @@ class TrapHuntTest {
     /** Unrestricted searches see White alive whoever moves first. */
     boolean settledAlive;
 
+    /**
+     * The answer wins only by ko: with ko threats for White in the frame (a black threat block in
+     * the far corner, where the frame without threats is White's) White lives after it.
+     */
+    boolean answerNeedsKo;
+
+    /**
+     * The answer works only while the frame stands two lines away (a frame stone at G19): further
+     * away, White gets out through a gap.
+     */
+    boolean answerNeedsNearFrame;
+
     @Override
     public void send(String line) {
       queries++;
@@ -186,6 +198,12 @@ class TrapHuntTest {
               whiteLife = 0.9;
             }
           }
+        }
+        if (first == ANSWER && answerNeedsKo && hasStone(q, "B", N * N - 1)) {
+          whiteLife = 0.9;
+        }
+        if (first == ANSWER && answerNeedsNearFrame && !hasStone(q, "B", 6)) {
+          whiteLife = 0.9;
         }
         if (first == ANSWER && q.getInt("maxVisits") >= deepVisits) {
           whiteLife = deepAnswerPercent / 100.0;
@@ -520,6 +538,45 @@ class TrapHuntTest {
         hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     assertTrue(found.isEmpty());
     assertEquals(1, stats.unique);
+    assertEquals(0, stats.confirmed);
+  }
+
+  @Test
+  void keepsAnAnswerThatKillsOnlyByKoAndLabelsIt() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.answerNeedsKo = true;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(1, found.get(0).koLevel, "one ko threat for White saves it: a ko");
+    assertEquals(1, stats.ko);
+    assertEquals(0, stats.notAsDrawn);
+  }
+
+  @Test
+  void aCleanAnswerHoldsAgainstEveryKoThreat() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(
+                List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)),
+                new TrapHunt.Stats());
+    assertEquals(0, found.get(0).koLevel);
+  }
+
+  @Test
+  void dropsAnAnswerThatAGapInTheWallUndoes() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.answerNeedsNearFrame = true;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.notAsDrawn);
     assertEquals(0, stats.confirmed);
   }
 
