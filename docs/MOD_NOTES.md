@@ -254,6 +254,16 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   diagram they sharpen with rank; with KataGo's own instinct as the trap the CPU hunt found about one problem an hour,
   with the 5d human's two in four minutes. On 80 of XIAO's 101weiqi problems b10c128 at 100 visits judged only 29%
   unsettled with the frame 2 lines away and 14% at 4, so real problems lean on a near frame; judge at 2.
+- Hunt "as drawn" check (XIAO, 2026-12-17: GPU run 3's problems 2 was a ko, 6 an approach ko, 5 lived through a gap in
+  the wall): `TrapHunt.worksAsDrawn` judges the answer again with the frame `WIDE_MARGIN` (4) lines away and ko threats for
+  the other side (`TsumegoJudge.Problem.strict`; `TsumegoFrame` puts up to 3 blocks of the side without threats into the
+  other's area, each living by a straight four alone; `TsumegoJudge.life` counts a block that does not live against its
+  owner), and `KoCapture` drops a main line that takes a ko (kos the attacker can always restart pass the threat frame: under
+  area scoring it fills its own fours for free once the rest is settled). The frame gives the defender its share of the
+  region as area, so the komi stays near 0: it was 70-150 and hit KataGo's 150 limit with threats, where the region no
+  longer decided the game. CPU b10 at 1600 visits: 2 and 6 fail, 5 still passes (the small net misses the breakout); a weak
+  wall rule (wall chains with 2 liberties) would also drop 20% of XIAO's samples. No rank note in saved files: XIAO rated
+  "beyond 9d" finds about 1d.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

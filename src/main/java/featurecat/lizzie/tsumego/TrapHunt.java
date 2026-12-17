@@ -184,6 +184,15 @@ public final class TrapHunt {
     /** Positions skipped because the hunt had checked them before. */
     public long repeats;
 
+    /**
+     * Answers that fail as the file shows the problem: with the frame further away, so a gap in the
+     * wall counts, or with ko threats for the other side, so a ko or approach ko fails.
+     */
+    public long notAsDrawn;
+
+    /** Problems whose main line takes a ko. */
+    public long ko;
+
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
       change.accept(this);
@@ -213,6 +222,8 @@ public final class TrapHunt {
       c.manyAnswers = manyAnswers;
       c.editsFailed = editsFailed;
       c.repeats = repeats;
+      c.notAsDrawn = notAsDrawn;
+      c.ko = ko;
       return c;
     }
   }
@@ -541,7 +552,7 @@ public final class TrapHunt {
       stats.add(s -> s.humanEasy++);
       return null;
     }
-    tried = confirmed(stones, attacker, kill, answer, instinct);
+    tried = confirmed(stones, attacker, kill, answer, instinct, stats);
     if (tried == null) {
       return null;
     }
@@ -577,7 +588,7 @@ public final class TrapHunt {
         stats.add(s -> s.humanEasy++);
         return null;
       }
-      tried = confirmed(stones, attacker, kill, answer, instinct);
+      tried = confirmed(stones, attacker, kill, answer, instinct, stats);
       if (tried == null) {
         return null;
       }
@@ -587,6 +598,10 @@ public final class TrapHunt {
         }
       }
       stats.add(s -> s.deepened++);
+    }
+    if (KoCapture.inLine(stones, toPlay, main)) {
+      stats.add(s -> s.ko++);
+      return null;
     }
     if (main.length < MIN_MAIN_LINE) {
       stats.add(s -> s.shortLine++);
@@ -858,10 +873,12 @@ public final class TrapHunt {
 
   /**
    * The candidates searched again with {@link #CONFIRM_FACTOR} times the visits, or null when the
-   * shape is no longer unsettled, the answer stops working, the instinct stops failing or another
-   * move is not clearly refuted.
+   * shape is no longer unsettled, the answer stops working, the instinct stops failing, another
+   * move is not clearly refuted or the answer fails as the file shows the problem ({@link
+   * #worksAsDrawn}).
    */
-  private Tried confirmed(byte[] stones, byte attacker, boolean kill, int answer, int instinct)
+  private Tried confirmed(
+      byte[] stones, byte attacker, boolean kill, int answer, int instinct, Stats stats)
       throws IOException {
     int visits = settings.visits * CONFIRM_FACTOR;
     if (!unsettled(stones, attacker, TsumegoJudge.MARGIN, visits)) {
@@ -873,7 +890,26 @@ public final class TrapHunt {
     if (a < 0 || !works(kill, t.life[a]) || !others(t, answer, kill).isEmpty()) {
       return null;
     }
+    if (!worksAsDrawn(stones, attacker, kill, answer, visits)) {
+      stats.add(s -> s.notAsDrawn++);
+      return null;
+    }
     return t;
+  }
+
+  /**
+   * Whether the answer reaches the goal as the file shows the problem: the frame {@link
+   * #WIDE_MARGIN} lines away, so the defender gets through a gap in the drawn wall (XIAO's problem
+   * 5 of the third GPU run lived that way), and ko threats for the side the goal is reached
+   * against, so a result that needs a ko or an approach ko fails (problems 2 and 6). Every problem
+   * kept before this check had only the near frame and a board without ko threats.
+   */
+  boolean worksAsDrawn(byte[] stones, byte attacker, boolean kill, int answer, int visits)
+      throws IOException {
+    TsumegoJudge.Problem p =
+        TsumegoJudge.Problem.strict(stones, SIZE, SIZE, attacker, WIDE_MARGIN, kill);
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    return works(kill, judge.statusAfter(p, toPlay, new int[] {answer}, visits).get(0).life);
   }
 
   private static final class Edit {
