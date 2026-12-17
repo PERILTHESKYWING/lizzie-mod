@@ -164,9 +164,22 @@ class HuntLibraryTest {
       Thread.sleep(10);
     }
     assertFalse(lib.running());
+    // The worker reports the reason in its last lines, so it may still be ending: wait for it.
+    for (int i = 0; i < 300 && huntThreadAlive(); i++) {
+      Thread.sleep(10);
+    }
     for (Thread t : Thread.getAllStackTraces().keySet()) {
       assertFalse(t.getName().matches("tsumego-hunt(-\\d+)?") && t.isAlive(), t.getName());
     }
+  }
+
+  private static boolean huntThreadAlive() {
+    for (Thread t : Thread.getAllStackTraces().keySet()) {
+      if (t.getName().matches("tsumego-hunt(-\\d+)?") && t.isAlive()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Test
