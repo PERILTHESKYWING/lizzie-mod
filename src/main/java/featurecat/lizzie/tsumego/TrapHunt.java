@@ -193,6 +193,21 @@ public final class TrapHunt {
     /** Confirmed problems whose answer works only by ko or approach ko (kept, labelled). */
     public long ko;
 
+    /**
+     * Positions where the 5d instinct works, checked for a hidden second answer that edits can make
+     * the only one ({@link #finish}).
+     */
+    public long obvious;
+
+    /** Confirmed problems made from such a position: the instinct edited into a trap. */
+    public long obviousConfirmed;
+
+    /** Searches repeated with more visits because their verdict stayed open. */
+    public long searchedDeeper;
+
+    /** Positions found unsettled only by the deeper searches: the hunt dropped them before. */
+    public long undecidedDeeper;
+
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
       change.accept(this);
@@ -224,6 +239,10 @@ public final class TrapHunt {
       c.repeats = repeats;
       c.notAsDrawn = notAsDrawn;
       c.ko = ko;
+      c.obvious = obvious;
+      c.obviousConfirmed = obviousConfirmed;
+      c.searchedDeeper = searchedDeeper;
+      c.undecidedDeeper = undecidedDeeper;
       return c;
     }
   }
@@ -387,17 +406,47 @@ public final class TrapHunt {
       }
     }
     List<KataGoJudge.Answer> afterInstinct = engine.ask(searched);
+    // The instinct's fate, read further where the search left it open.
+    double[] lives = new double[searched.size()];
+    List<TsumegoJudge.Problem> instinctProblems = new ArrayList<>();
+    for (int k = 0; k < lives.length; k++) {
+      ShapeMiner.Position m = positions.get(which.get(k)[0]);
+      instinctProblems.add(problem(m.stones, m.attacker));
+      lives[k] = TsumegoJudge.life(instinctProblems.get(k), afterInstinct.get(k));
+    }
+    int readAgain =
+        DeeperSearch.settle(
+            engine,
+            instinctProblems,
+            k ->
+                v -> {
+                  TsumegoJudge.Problem p = instinctProblems.get(k);
+                  byte toPlay = which.get(k)[1] == 0 ? p.attacker : p.defender();
+                  return TsumegoJudge.query(p, toPlay, v).onlyFirstMoves(which.get(k)[2]);
+                },
+            lives,
+            settings.visits,
+            deepestVisits(),
+            k -> {
+              boolean kill = which.get(k)[1] == 0;
+              return !fails(kill, lives[k]) && !works(kill, lives[k]);
+            });
+    stats.add(s -> s.searchedDeeper += readAgain);
     List<Callable<Found>> traps = new ArrayList<>();
     for (int k = 0; k < searched.size(); k++) {
       ShapeMiner.Position m = positions.get(which.get(k)[0]);
       boolean kill = which.get(k)[1] == 0;
       int instinct = which.get(k)[2];
-      double life = TsumegoJudge.life(problem(m.stones, m.attacker), afterInstinct.get(k));
-      if (!fails(kill, life)) {
-        continue;
+      double life = lives[k];
+      if (fails(kill, life)) {
+        stats.add(s -> s.traps++);
+        traps.add(() -> finish(m, kill, instinct, false, stats));
+      } else if (works(kill, life)) {
+        // XIAO's own method: find the tesuji, then change the shape until it is the only answer.
+        // Where the obvious move works too, it is one more second answer for the edits to remove.
+        stats.add(s -> s.obvious++);
+        traps.add(() -> finish(m, kill, instinct, true, stats));
       }
-      stats.add(s -> s.traps++);
-      traps.add(() -> finish(m, kill, instinct, stats));
     }
     List<Found> found = new ArrayList<>();
     for (Found f : finishAll(traps)) {
@@ -434,16 +483,41 @@ public final class TrapHunt {
       queries.add(TsumegoJudge.query(p, (byte) (3 - m.attacker), settings.visits));
     }
     List<KataGoJudge.Answer> answers = engine.ask(queries);
+    double[] life = new double[queries.size()];
+    List<TsumegoJudge.Problem> sides = new ArrayList<>();
+    for (int i = 0; i < life.length; i++) {
+      sides.add(problems.get(i / 2));
+      life[i] = TsumegoJudge.life(sides.get(i), answers.get(i));
+    }
+    boolean[] atFirst = new boolean[positions.size()];
+    for (int i = 0; i < atFirst.length; i++) {
+      atFirst[i] = life[2 * i] < -CLEAR && life[2 * i + 1] > CLEAR;
+    }
+    int repeated =
+        DeeperSearch.settle(
+            engine,
+            sides,
+            i -> v -> TsumegoJudge.query(sides.get(i), side(sides.get(i), i), v),
+            life,
+            settings.visits,
+            deepestVisits(),
+            i -> DeeperSearch.pairOpen(life, i));
     List<ShapeMiner.Position> out = new ArrayList<>();
+    int readDeeper = 0;
     for (int i = 0; i < positions.size(); i++) {
-      TsumegoJudge.Problem p = problems.get(i);
-      if (TsumegoJudge.life(p, answers.get(2 * i)) < -CLEAR
-          && TsumegoJudge.life(p, answers.get(2 * i + 1)) > CLEAR) {
+      if (life[2 * i] < -CLEAR && life[2 * i + 1] > CLEAR) {
         out.add(positions.get(i));
+        readDeeper += atFirst[i] ? 0 : 1;
       }
     }
     int settled = positions.size() - out.size();
-    stats.add(s -> s.settled += settled);
+    int deeper = readDeeper;
+    stats.add(
+        s -> {
+          s.settled += settled;
+          s.searchedDeeper += repeated;
+          s.undecidedDeeper += deeper;
+        });
     return out;
   }
 
@@ -492,7 +566,8 @@ public final class TrapHunt {
     }
   }
 
-  private Found finish(ShapeMiner.Position m, boolean kill, int instinct, Stats stats)
+  private Found finish(
+      ShapeMiner.Position m, boolean kill, int instinct, boolean obvious, Stats stats)
       throws IOException {
     byte attacker = m.attacker;
     byte toPlay = kill ? attacker : (byte) (3 - attacker);
@@ -515,7 +590,7 @@ public final class TrapHunt {
     stats.add(s -> s.hiddenAnswer++);
     byte[] stones = m.stones;
     List<String> edits = new ArrayList<>();
-    List<Integer> others = others(tried, answer, kill);
+    List<Integer> others = secondAnswers(stones, attacker, kill, answer, tried, settings.visits);
     if (others.isEmpty()) {
       stats.add(s -> s.unique++);
     } else if (others.size() <= settings.maxOtherAnswers) {
@@ -527,7 +602,7 @@ public final class TrapHunt {
         stones = e.stones;
         tried = e.tried;
         edits.add(e.name);
-        others = others(tried, answer, kill);
+        others = secondAnswers(stones, attacker, kill, answer, tried, settings.visits);
       }
       if (!others.isEmpty()) {
         stats.add(s -> s.editsFailed++);
@@ -564,6 +639,9 @@ public final class TrapHunt {
       return null;
     }
     stats.add(s -> s.confirmed++);
+    if (obvious) {
+      stats.add(s -> s.obviousConfirmed++);
+    }
     if (m.origin != null && solvesOrigin(m.origin, attacker, kill, answer)) {
       stats.add(s -> s.copies++);
       return null;
@@ -874,7 +952,9 @@ public final class TrapHunt {
       }
       Tried t = tryMoves(e, attacker, toPlay, answer);
       int a = t.indexOf(answer);
-      if (a >= 0 && works(kill, t.life[a]) && others(t, answer, kill).isEmpty()) {
+      if (a >= 0
+          && works(kill, t.life[a])
+          && secondAnswers(e, attacker, kill, answer, t, settings.visits).isEmpty()) {
         stones = e;
         removed++;
         edits.add("-@" + q);
@@ -900,7 +980,9 @@ public final class TrapHunt {
     byte toPlay = kill ? attacker : (byte) (3 - attacker);
     Tried t = tryMoves(stones, attacker, toPlay, answer, visits, instinct);
     int a = t.indexOf(answer);
-    if (a < 0 || !works(kill, t.life[a]) || !others(t, answer, kill).isEmpty()) {
+    if (a < 0
+        || !works(kill, t.life[a])
+        || !secondAnswers(stones, attacker, kill, answer, t, visits).isEmpty()) {
       return null;
     }
     TsumegoJudge.Problem wide =
@@ -1046,7 +1128,7 @@ public final class TrapHunt {
       if (a < 0 || !works(kill, t.life[a])) {
         continue;
       }
-      if (others(t, answer, kill).size() < others.size()) {
+      if (secondAnswers(e, attacker, kill, answer, t, settings.visits).size() < others.size()) {
         return new Edit(e, t, name);
       }
     }
@@ -1095,10 +1177,33 @@ public final class TrapHunt {
   private boolean unsettled(byte[] stones, byte attacker, int margin, int visits)
       throws IOException {
     byte defender = (byte) (3 - attacker);
-    List<TsumegoJudge.Problem> p =
-        List.of(new TsumegoJudge.Problem(stones, SIZE, SIZE, attacker, margin));
-    return judge.status(p, attacker, visits).get(0).life < -CLEAR
-        && judge.status(p, defender, visits).get(0).life > CLEAR;
+    TsumegoJudge.Problem problem = new TsumegoJudge.Problem(stones, SIZE, SIZE, attacker, margin);
+    List<TsumegoJudge.Problem> p = List.of(problem);
+    double[] life = {judge.status(p, attacker, visits).get(0).life, 0};
+    if (life[0] > CLEAR) {
+      return false;
+    }
+    life[1] = judge.status(p, defender, visits).get(0).life;
+    List<TsumegoJudge.Problem> sides = List.of(problem, problem);
+    DeeperSearch.settle(
+        engine,
+        sides,
+        i -> v -> TsumegoJudge.query(problem, side(problem, i), v),
+        life,
+        visits,
+        deepestVisits(),
+        i -> DeeperSearch.pairOpen(life, i));
+    return life[0] < -CLEAR && life[1] > CLEAR;
+  }
+
+  /** The side to move in search {@code i} of a pair: even the attacker, odd the defender. */
+  private static byte side(TsumegoJudge.Problem p, int i) {
+    return i % 2 == 0 ? p.attacker : p.defender();
+  }
+
+  /** The most visits a search left open gets ({@link DeeperSearch}). */
+  private int deepestVisits() {
+    return settings.visits * DeeperSearch.FACTORS[DeeperSearch.FACTORS.length - 1];
   }
 
   /**
@@ -1169,7 +1274,7 @@ public final class TrapHunt {
       t.life[i] = after.get(i).life;
       t.prior[i] = root.answer.policy == null ? 0 : root.answer.policy[moves[i]];
     }
-    settle(t, p, toPlay == p.attacker, toPlay, visits * CONFIRM_FACTOR);
+    settle(t, p, toPlay == p.attacker, toPlay, visits);
     return t;
   }
 
@@ -1180,23 +1285,49 @@ public final class TrapHunt {
    */
   private void settle(Tried t, TsumegoJudge.Problem p, boolean kill, byte toPlay, int visits)
       throws IOException {
-    List<Integer> unclear = new ArrayList<>();
-    for (int i = 0; i < t.moves.length; i++) {
-      if (!works(kill, t.life[i]) && !fails(kill, t.life[i])) {
-        unclear.add(i);
+    List<TsumegoJudge.Problem> problems = Collections.nCopies(t.moves.length, p);
+    DeeperSearch.settle(
+        engine,
+        problems,
+        i -> v -> TsumegoJudge.query(p, toPlay, v).onlyFirstMoves(t.moves[i]),
+        t.life,
+        visits,
+        Math.max(deepestVisits(), visits * CONFIRM_FACTOR),
+        i -> !works(kill, t.life[i]) && !fails(kill, t.life[i]));
+  }
+
+  /**
+   * The second answers ({@link #others}) that still work when the side the goal is reached against
+   * has ko threats, while the answer holds against them: a move that only wins a ko where the
+   * answer wins outright is a wrong answer in a problem book, not a second one. KataGo counted a
+   * second working first move in 32 of 79 of XIAO's real 5D-7D problems with a clear goal.
+   */
+  private List<Integer> secondAnswers(
+      byte[] stones, byte attacker, boolean kill, int answer, Tried t, int visits)
+      throws IOException {
+    List<Integer> others = others(t, answer, kill);
+    if (others.isEmpty()) {
+      return others;
+    }
+    TsumegoJudge.Problem strict =
+        TsumegoJudge.Problem.strict(stones, SIZE, SIZE, attacker, TsumegoJudge.MARGIN, kill);
+    int[] moves = new int[others.size() + 1];
+    moves[0] = answer;
+    for (int i = 0; i < others.size(); i++) {
+      moves[i + 1] = others.get(i);
+    }
+    byte toPlay = kill ? attacker : (byte) (3 - attacker);
+    List<TsumegoJudge.Status> after = judge.statusAfter(strict, toPlay, moves, visits);
+    if (!works(kill, after.get(0).life)) {
+      return others;
+    }
+    List<Integer> out = new ArrayList<>();
+    for (int i = 0; i < others.size(); i++) {
+      if (!fails(kill, after.get(i + 1).life)) {
+        out.add(others.get(i));
       }
     }
-    if (unclear.isEmpty()) {
-      return;
-    }
-    int[] moves = new int[unclear.size()];
-    for (int i = 0; i < moves.length; i++) {
-      moves[i] = t.moves[unclear.get(i)];
-    }
-    List<TsumegoJudge.Status> deeper = judge.statusAfter(p, toPlay, moves, visits);
-    for (int i = 0; i < moves.length; i++) {
-      t.life[unclear.get(i)] = deeper.get(i).life;
-    }
+    return out;
   }
 
   /** The moves other than the answer that work or are not clearly refuted. */
@@ -1446,7 +1577,9 @@ public final class TrapHunt {
         }
         Tried t = tryMoves(e, attacker, toPlay, answer);
         int a = t.indexOf(answer);
-        if (a < 0 || !works(kill, t.life[a]) || !others(t, answer, kill).isEmpty()) {
+        if (a < 0
+            || !works(kill, t.life[a])
+            || !secondAnswers(e, attacker, kill, answer, t, settings.visits).isEmpty()) {
           continue;
         }
         LineEnd after = new LineEnd();

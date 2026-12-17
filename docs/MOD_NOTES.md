@@ -268,6 +268,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   longer decided the game. CPU b10 at 1600 visits: 2 and 6 fail, 5 still passes (the small net misses the breakout); a weak
   wall rule (wall chains with 2 liberties) would also drop 20% of XIAO's samples. No rank note in saved files: XIAO rated
   "beyond 9d" finds about 1d.
+- Hunt reading (XIAO's GPU calibration, 2026-12-17: the hunt's own rules passed 11 of 152 real 5D-7D samples; 33% looked
+  settled, 41% had a second working first move, 53% a one-move main line): a search's root ownership averages every line it
+  tried, so a hard kill found late reads near 0. `DeeperSearch` searches again with 4x, then 16x visits where a verdict stays
+  open (`undecided`, `unsettled`, the instinct check, `settle`; CPU b10: 23 of 61 open real samples settled). `secondAnswers`
+  drops a second move that only wins a ko while the answer holds against ko threats (strict frame at margin 2). Positions
+  where the 5d instinct works go to `finish` too (`Stats.obvious`): the instinct is one more second answer for the edits,
+  XIAO's own method (the tesuji first, then the shape that leaves only it).
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

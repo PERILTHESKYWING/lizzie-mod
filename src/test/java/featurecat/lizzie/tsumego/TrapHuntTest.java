@@ -90,6 +90,18 @@ class TrapHuntTest {
     /** A point where a white stone makes OTHER fail. */
     int otherFailsWithWhiteAt = -1;
 
+    /** The engine's line after INSTINCT, when it differs from the answer's. */
+    String[] instinctPvTail;
+
+    /** A point where a white stone makes INSTINCT fail. */
+    int instinctFailsWithWhiteAt = -1;
+
+    /** OTHER kills only by ko: with ko threats for White in the frame White lives after it. */
+    boolean otherNeedsKo;
+
+    /** Below this many visits, a search of the bare position with Black to play reads as open. */
+    int rootOpenBelowVisits;
+
     /** A point where the answer needs a black stone: without it the answer fails. */
     int answerNeedsBlackAt = -1;
 
@@ -199,6 +211,12 @@ class TrapHuntTest {
             }
           }
         }
+        if (first == OTHER && otherNeedsKo && hasStone(q, "B", N * N - 1)) {
+          whiteLife = 0.9;
+        }
+        if (first == INSTINCT && hasStone(q, "W", instinctFailsWithWhiteAt)) {
+          whiteLife = 0.9;
+        }
         if (first == ANSWER && answerNeedsKo && hasStone(q, "B", N * N - 1)) {
           whiteLife = 0.9;
         }
@@ -212,6 +230,9 @@ class TrapHuntTest {
         }
       } else {
         whiteLife = blackToPlay && !settledAlive ? -0.9 : 0.9;
+        if (blackToPlay && !settledAlive && q.getInt("maxVisits") < rootOpenBelowVisits) {
+          whiteLife = 0.0;
+        }
       }
       JSONArray own = new JSONArray();
       JSONArray policy = new JSONArray();
@@ -244,6 +265,9 @@ class TrapHuntTest {
           best == KataGoJudge.PASS ? "pass" : KataGoJudge.coordinate(best % N, best / N, N);
       JSONArray pv = new JSONArray().put(move);
       String[] tail = best == OTHER && otherPvTail != null ? otherPvTail : pvTail;
+      if (best == INSTINCT && instinctPvTail != null) {
+        tail = instinctPvTail;
+      }
       if (k == secondAnswerAt && best == secondAnswer && secondPvTail != null) {
         tail = secondPvTail;
       }
@@ -330,7 +354,9 @@ class TrapHuntTest {
     assertEquals(INSTINCT, f.wrongLines.get(0)[0]);
     assertEquals(OTHER, f.wrongLines.get(1)[0], "the other tempting move is refuted too");
     assertEquals(1, stats.traps);
-    assertEquals(1, stats.unsettled);
+    // White's instinct lives, so the live goal is checked for a hidden second answer too.
+    assertEquals(1, stats.obvious);
+    assertEquals(2, stats.unsettled);
     assertEquals(1, stats.unique);
     assertEquals(1, stats.confirmed);
     assertEquals(TrapHunt.NOT_RATED, f.humanRank, "the engine has no human model");
@@ -954,15 +980,100 @@ class TrapHuntTest {
   }
 
   @Test
-  void dropsAPositionWhereTheInstinctiveMoveWorks() throws IOException {
+  void dropsAPositionWhereEveryMoveWorks() throws IOException {
     Script script = new Script();
-    // Every first move kills: Black's instinct works, and White has no living move at all.
+    // Every first move kills: Black's instinct works, and so does any other move.
     script.lifeAfterPercent = m -> -90;
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found =
         hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     assertTrue(found.isEmpty());
-    assertEquals(0, stats.hiddenAnswer);
+    assertEquals(1, stats.obvious);
+    assertEquals(1, stats.hiddenAnswer);
+    assertEquals(1, stats.editsFailed, "no edit leaves one move that kills");
+  }
+
+  @Test
+  void editsAnObviousMoveThatWorksIntoATrapWhenAHiddenAnswerWorksToo() throws IOException {
+    Script script = new Script();
+    // Black's instinct (A19) kills as well as the hidden answer, but only through C19, a point the
+    // answer's line never uses: with a white stone there the instinct fails and the answer is the
+    // only move, as XIAO makes a problem (the tesuji first, then the shape that leaves only it).
+    script.lifeAfterPercent = m -> m == ANSWER || m == INSTINCT ? -90 : 90;
+    script.instinctPvTail = new String[] {"C19", "A17"};
+    int c19 = 2;
+    script.instinctFailsWithWhiteAt = c19;
+    script.mainLine = new String[] {"C17", "B19", "A18", "A17", "A19"};
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    TrapHunt.Found f = found.get(0);
+    assertEquals(ANSWER, f.answer);
+    assertEquals(INSTINCT, f.instinct);
+    assertEquals(TsumegoPosition.WHITE, f.stones[c19]);
+    assertEquals("+W@" + c19, f.edits.get(0));
+    assertEquals(INSTINCT, f.wrongLines.get(0)[0], "the edited instinct is the trap");
+    assertEquals(1, stats.obvious);
+    assertEquals(1, stats.obviousConfirmed);
+  }
+
+  @Test
+  void aSecondMoveThatKillsOnlyByKoIsNoSecondAnswerToACleanKill() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER || m == OTHER ? -90 : 90;
+    script.otherNeedsKo = true;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(ANSWER, found.get(0).answer);
+    assertTrue(found.get(0).edits.isEmpty(), found.get(0).edits.toString());
+    assertEquals(1, stats.unique);
+  }
+
+  @Test
+  void aSecondMoveThatKillsOnlyByKoStillCountsWhenTheAnswerNeedsAKoToo() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER || m == OTHER ? -90 : 90;
+    script.otherNeedsKo = true;
+    script.answerNeedsKo = true;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(0, stats.unique);
+  }
+
+  @Test
+  void readsFurtherWhereAShortSearchLeavesTheVerdictOpen() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    // With Black first the kill shows only from 100 visits on: the hunt searches with 10, then 40
+    // and 160.
+    script.rootOpenBelowVisits = 100;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(ANSWER, found.get(0).answer);
+    assertEquals(0, stats.settled);
+    assertEquals(1, stats.undecidedDeeper);
+    assertTrue(stats.searchedDeeper >= 2, "searched again at 40 and 160 visits");
+  }
+
+  @Test
+  void dropsAPositionThatStaysOpenAtTheDeepestSearch() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.rootOpenBelowVisits = 1000;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertTrue(found.isEmpty());
+    assertEquals(1, stats.settled);
+    assertEquals(0, stats.undecidedDeeper);
+    assertEquals(2, stats.searchedDeeper, "the open side at 40, then at 160 visits, no further");
   }
 
   @Test

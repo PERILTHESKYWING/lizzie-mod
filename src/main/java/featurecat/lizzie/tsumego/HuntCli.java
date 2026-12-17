@@ -277,16 +277,19 @@ public final class HuntCli {
   static String line(TrapHunt.Stats s, int found, double minutes, String error) {
     String counts =
         String.format(
-            "%.1f min: positions %d (%d seen before), settled %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
+            "%.1f min: positions %d (%d seen before), settled %d (%d undecided only by %d deeper searches), instinct fails %d (works %d), unsettled %d, hidden answer %d, unique %d"
                 + " (+%d by edits; %d with too many answers, %d edits failed), too easy for humans %d, loose %d, unnatural %d,"
-                + " confirmed %d (%d more failed as drawn), sample's own %d, one-look trap %d,"
+                + " confirmed %d (%d where the instinct worked; %d more failed as drawn), sample's own %d, one-look trap %d,"
                 + " refuted later %d, by ko %d, short line %d, one hidden move %d, lines grown by edits %d,"
                 + " open %d, found %d",
             minutes,
             s.positions,
             s.repeats,
             s.settled,
+            s.undecidedDeeper,
+            s.searchedDeeper,
             s.traps,
+            s.obvious,
             s.unsettled,
             s.hiddenAnswer,
             s.unique,
@@ -297,6 +300,7 @@ public final class HuntCli {
             s.loose,
             s.unnatural,
             s.confirmed,
+            s.obviousConfirmed,
             s.notAsDrawn,
             s.copies,
             s.shallowTrap,
