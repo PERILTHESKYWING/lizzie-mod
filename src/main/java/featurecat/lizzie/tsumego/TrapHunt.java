@@ -922,22 +922,38 @@ public final class TrapHunt {
    * The fewest ko threats for the side the goal is reached against, with the frame {@link
    * #WIDE_MARGIN} lines away, that make the answer fail: 1 for a ko, 2 or 3 for an approach ko that
    * side is one or two moves short of; 0 when it holds against {@link TsumegoFrame#THREATS}
-   * threats, a clean result. XIAO (2026-12-17): kos and approach kos are fine, labelled.
+   * threats, a clean result. The most threats are tried first, so a search that misreads a frame
+   * with fewer cannot call a clean answer a ko. XIAO (2026-12-17): kos and approach kos are fine,
+   * labelled.
    */
   int koLevel(byte[] stones, byte attacker, boolean kill, int answer, int visits)
       throws IOException {
     byte toPlay = kill ? attacker : (byte) (3 - attacker);
-    for (int threats = 1; threats <= TsumegoFrame.THREATS; threats++) {
-      TsumegoJudge.Problem p =
-          TsumegoJudge.Problem.strict(stones, SIZE, SIZE, attacker, WIDE_MARGIN, kill, threats);
-      if (p.framed().threatBlocks.length < threats) {
-        break;
+    int most = 0;
+    for (int threats = TsumegoFrame.THREATS; threats > 0 && most == 0; threats--) {
+      if (strictProblem(stones, attacker, kill, threats).framed().threatBlocks.length == threats) {
+        most = threats;
       }
-      if (!works(kill, answerAfter(p, toPlay, answer, visits))) {
+    }
+    if (most == 0
+        || works(
+            kill,
+            answerAfter(strictProblem(stones, attacker, kill, most), toPlay, answer, visits))) {
+      return 0;
+    }
+    for (int threats = 1; threats < most; threats++) {
+      if (!works(
+          kill,
+          answerAfter(strictProblem(stones, attacker, kill, threats), toPlay, answer, visits))) {
         return threats;
       }
     }
-    return 0;
+    return most;
+  }
+
+  private static TsumegoJudge.Problem strictProblem(
+      byte[] stones, byte attacker, boolean kill, int threats) {
+    return TsumegoJudge.Problem.strict(stones, SIZE, SIZE, attacker, WIDE_MARGIN, kill, threats);
   }
 
   private static final class Edit {
