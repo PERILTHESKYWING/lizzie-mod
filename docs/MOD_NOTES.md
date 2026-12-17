@@ -271,7 +271,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Hunt reading (XIAO's GPU calibration, 2026-12-17: the hunt's own rules passed 11 of 152 real 5D-7D samples; 33% looked
   settled, 41% had a second working first move, 53% a one-move main line): a search's root ownership averages every line it
   tried, so a hard kill found late reads near 0. `DeeperSearch` searches again with 4x, then 16x visits where a verdict stays
-  open (`undecided`, `unsettled`, the instinct check, `settle`; CPU b10: 23 of 61 open real samples settled). `secondAnswers`
+  open (`unsettled`, `settle`; CPU b10: 23 of 61 open real samples settled); screening a whole batch (`undecided`, the
+  instinct check) stops at 4x (`screenVisits`): there the 16x step settled 5 more of 61 for four times the visits. `secondAnswers`
   drops a second move that only wins a ko while the answer holds against ko threats (strict frame at margin 2). Positions
   where the 5d instinct works go to `finish` too (`Stats.obvious`): the instinct is one more second answer for the edits,
   XIAO's own method (the tesuji first, then the shape that leaves only it). Where the instinct is the only working move,

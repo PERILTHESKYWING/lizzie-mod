@@ -1226,9 +1226,8 @@ class TrapHuntTest {
   void readsFurtherWhereAShortSearchLeavesTheVerdictOpen() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
-    // With Black first the kill shows only from 100 visits on: the hunt searches with 10, then 40
-    // and 160.
-    script.rootOpenBelowVisits = 100;
+    // With Black first the kill shows only from 40 visits on: the hunt searches with 10, then 40.
+    script.rootOpenBelowVisits = 40;
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found =
         hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
@@ -1236,21 +1235,22 @@ class TrapHuntTest {
     assertEquals(ANSWER, found.get(0).answer);
     assertEquals(0, stats.settled);
     assertEquals(1, stats.undecidedDeeper);
-    assertTrue(stats.searchedDeeper >= 2, "searched again at 40 and 160 visits");
+    assertTrue(stats.searchedDeeper >= 1, "searched again at 40 visits");
   }
 
   @Test
-  void dropsAPositionThatStaysOpenAtTheDeepestSearch() throws IOException {
+  void aBatchIsScreenedWithOneDeeperSearchOnly() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
-    script.rootOpenBelowVisits = 1000;
+    // Clear at 160 visits, but screening a batch reads to 40 only.
+    script.rootOpenBelowVisits = 100;
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found =
         hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
     assertTrue(found.isEmpty());
     assertEquals(1, stats.settled);
     assertEquals(0, stats.undecidedDeeper);
-    assertEquals(2, stats.searchedDeeper, "the open side at 40, then at 160 visits, no further");
+    assertEquals(1, stats.searchedDeeper, "the open side at 40 visits, no further");
   }
 
   @Test

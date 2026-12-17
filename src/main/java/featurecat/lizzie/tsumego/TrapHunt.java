@@ -480,7 +480,7 @@ public final class TrapHunt {
                 },
             lives,
             settings.visits,
-            deepestVisits(),
+            screenVisits(),
             k -> {
               boolean kill = which.get(k)[1] == 0;
               return !fails(kill, lives[k]) && !works(kill, lives[k]);
@@ -630,7 +630,7 @@ public final class TrapHunt {
             i -> v -> TsumegoJudge.query(sides.get(i), side(sides.get(i), i), v),
             life,
             settings.visits,
-            deepestVisits(),
+            screenVisits(),
             i -> DeeperSearch.pairOpen(life, i));
     List<ShapeMiner.Position> out = new ArrayList<>();
     int readDeeper = 0;
@@ -1403,6 +1403,17 @@ public final class TrapHunt {
   /** The most visits a search left open gets ({@link DeeperSearch}). */
   private int deepestVisits() {
     return settings.visits * DeeperSearch.FACTORS[DeeperSearch.FACTORS.length - 1];
+  }
+
+  /**
+   * The most visits a search left open gets while screening a whole batch (who moves first decides,
+   * the instincts): only the first step. On 61 open real samples (CPU b10) the 4x step settled 18
+   * and the 16x step 5 more for four times the visits, ten times the cost per position kept, and
+   * most positions kept there fall out later; a trap's own checks still read to {@link
+   * #deepestVisits}.
+   */
+  private int screenVisits() {
+    return settings.visits * DeeperSearch.FACTORS[0];
   }
 
   /**
