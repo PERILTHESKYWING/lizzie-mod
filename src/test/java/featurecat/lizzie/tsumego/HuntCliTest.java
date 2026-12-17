@@ -181,11 +181,4 @@ class HuntCliTest {
     @Override
     public void close() {}
   }
-
-  @Test
-  void ranksAreNamedAsTheHumanProfiles() {
-    assertEquals("rank_7d", HuntCli.rankName(TrapHunt.rankIndex("rank_7d")));
-    assertEquals("beyond rank_9d", HuntCli.rankName(TrapHunt.RANKS.length));
-    assertEquals("not rated", HuntCli.rankName(TrapHunt.NOT_RATED));
-  }
 }

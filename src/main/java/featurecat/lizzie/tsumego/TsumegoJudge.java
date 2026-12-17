@@ -21,6 +21,10 @@ public final class TsumegoJudge {
     final int height;
     final byte attacker;
     final int margin;
+
+    /** The side given ko threats in the frame ({@link TsumegoFrame#build}), 0 for none. */
+    final byte threatsFor;
+
     private TsumegoFrame.Framed framed;
 
     public Problem(byte[] stones, int width, int height, byte attacker) {
@@ -32,11 +36,32 @@ public final class TsumegoJudge {
      * than {@link #MARGIN} checks that the verdict does not depend on where the frame stands.
      */
     public Problem(byte[] stones, int width, int height, byte attacker, int margin) {
+      this(stones, width, height, attacker, margin, (byte) 0);
+    }
+
+    /**
+     * A problem whose frame gives {@code threatsFor} ko threats: then a result counts only if it
+     * holds cleanly, not by ko ({@link #life}).
+     */
+    public Problem(
+        byte[] stones, int width, int height, byte attacker, int margin, byte threatsFor) {
       this.stones = stones;
       this.width = width;
       this.height = height;
       this.attacker = attacker;
       this.margin = margin;
+      this.threatsFor = threatsFor;
+    }
+
+    /**
+     * The problem as it is saved, judged strictly: the frame {@code margin} lines away so that a
+     * gap in the drawn wall lets the defender out, and ko threats for the side the goal is reached
+     * against, so that a ko or approach ko does not count as reaching it.
+     */
+    public static Problem strict(
+        byte[] stones, int width, int height, byte attacker, int margin, boolean kill) {
+      return new Problem(
+          stones, width, height, attacker, margin, kill ? (byte) (3 - attacker) : attacker);
     }
 
     byte defender() {
@@ -46,7 +71,7 @@ public final class TsumegoJudge {
     /** The whole board for the engine: the problem, empty margin, then the frame. */
     TsumegoFrame.Framed framed() {
       if (framed == null) {
-        framed = TsumegoFrame.build(region(), width, height, attacker);
+        framed = TsumegoFrame.build(region(), width, height, attacker, threatsFor);
       }
       return framed;
     }
@@ -157,7 +182,11 @@ public final class TsumegoJudge {
     return new KataGoJudge.Query(f.stones, p.width, p.height, f.komi, toMove, visits).withPolicy();
   }
 
-  /** Mean ownership of the problem's defender stones, from the defender's side. */
+  /**
+   * Mean ownership of the problem's defender stones, from the defender's side. With ko threats in
+   * the frame, a threat block that does not clearly live counts against the side it belongs to: a
+   * kill that gives up a block to win a ko is no clean kill, nor is such a life.
+   */
   static double life(Problem p, KataGoJudge.Answer a) {
     double sum = 0;
     int n = 0;
@@ -171,6 +200,21 @@ public final class TsumegoJudge {
       return 0;
     }
     double mean = sum / n;
-    return p.defender() == TsumegoPosition.BLACK ? mean : -mean;
+    double life = p.defender() == TsumegoPosition.BLACK ? mean : -mean;
+    if (p.threatsFor == 0) {
+      return life;
+    }
+    // The blocks belong to the side without threats; their weakest one, from that side.
+    byte owner = (byte) (3 - p.threatsFor);
+    double weakest = 1;
+    for (int[] block : p.framed().threatBlocks) {
+      double own = 0;
+      for (int q : block) {
+        own += a.ownership[q];
+      }
+      own /= block.length;
+      weakest = Math.min(weakest, owner == TsumegoPosition.BLACK ? own : -own);
+    }
+    return owner == p.defender() ? Math.min(life, weakest) : Math.max(life, -weakest);
   }
 }

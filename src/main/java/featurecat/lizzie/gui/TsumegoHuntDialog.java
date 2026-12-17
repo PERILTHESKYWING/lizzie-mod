@@ -161,7 +161,7 @@ public final class TsumegoHuntDialog extends JDialog {
                       f,
                       bundle.getString(
                           f.kill ? "TsumegoCreate.task.kill" : "TsumegoCreate.task.live"),
-                      rankNote(bundle, f.humanRank),
+                      "",
                       bundle.getString(
                           f.kill ? "TsumegoCreate.correct.kill" : "TsumegoCreate.correct.live"),
                       bundle.getString(
@@ -194,22 +194,6 @@ public final class TsumegoHuntDialog extends JDialog {
       parts.add(human.toAbsolutePath().toString());
     }
     return KataGoJudge.start(HuntEngineCommand.tuned(parts, HuntEngineCommand.FILES));
-  }
-
-  /** The root comment's second line: which ranks play the answer by instinct (HumanSL). */
-  static String rankNote(ResourceBundle bundle, int humanRank) {
-    if (humanRank == TrapHunt.NOT_RATED) {
-      return "";
-    }
-    if (humanRank >= TrapHunt.RANKS.length) {
-      return bundle.getString("TsumegoHunt.rankBeyond");
-    }
-    String rank = TrapHunt.RANKS[humanRank].substring("rank_".length());
-    String number = rank.substring(0, rank.length() - 1);
-    String label =
-        MessageFormat.format(
-            bundle.getString(rank.endsWith("d") ? "TsumegoHunt.dan" : "TsumegoHunt.kyu"), number);
-    return MessageFormat.format(bundle.getString("TsumegoHunt.rank"), label);
   }
 
   private static List<byte[]> readSamples() {
