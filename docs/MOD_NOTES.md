@@ -258,8 +258,12 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   the wall): `TrapHunt.worksAsDrawn` judges the answer again with the frame `WIDE_MARGIN` (4) lines away and ko threats for
   the other side (`TsumegoJudge.Problem.strict`; `TsumegoFrame` puts up to 3 blocks of the side without threats into the
   other's area, each living by a straight four alone; `TsumegoJudge.life` counts a block that does not live against its
-  owner), and `KoCapture` drops a main line that takes a ko (kos the attacker can always restart pass the threat frame: under
-  area scoring it fills its own fours for free once the rest is settled). The frame gives the defender its share of the
+  owner), and `KoCapture` finds a main line that takes a ko (kos the attacker can always restart pass the threat frame: under
+  area scoring it fills its own fours for free once the rest is settled). XIAO (same day): kos and approach kos are fine
+  when labelled, never several answers. So only the wide frame without threats must hold (`notAsDrawn` otherwise);
+  `TrapHunt.koLevel` = the fewest threat blocks (1-3) that make the answer fail (1 ko, 2/3 approach ko one/two moves
+  short), or 1 when the main line takes a ko; written in the root comment (`TsumegoHuntDialog.koNote`, `HuntCli.koName`).
+  One answer: the plain judge counts a ko as working, so a second move giving a ko or kill still drops the problem. The frame gives the defender its share of the
   region as area, so the komi stays near 0: it was 70-150 and hit KataGo's 150 limit with threats, where the region no
   longer decided the game. CPU b10 at 1600 visits: 2 and 6 fail, 5 still passes (the small net misses the breakout); a weak
   wall rule (wall chains with 2 liberties) would also drop 20% of XIAO's samples. No rank note in saved files: XIAO rated

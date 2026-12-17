@@ -1,0 +1,1 @@
+- Tsumego "Find big problems" keeps problems whose best result is a ko or an approach ko (缓一气劫, 缓两气劫) and says so in the problem's comment, judged by how many ko threats the other side needs. A problem still needs one correct first move, and its wall must hold with the frame further away.
