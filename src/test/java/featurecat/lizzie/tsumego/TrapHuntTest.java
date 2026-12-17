@@ -971,7 +971,7 @@ class TrapHuntTest {
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
     // After the answer and White's B19, A18 kills, but 10 visits cannot tell.
     script.unclearAt = 2;
-    script.unclearBelowVisits = 10 * TrapHunt.LINE_SETTLE_FACTOR;
+    script.unclearBelowVisits = 10 * MainLines.LINE_SETTLE_FACTOR;
     assertEquals(
         TrapHunt.MIN_MAIN_LINE,
         hunt(script).mainLine(shape(), TsumegoPosition.BLACK, true, ANSWER, 10).length);
