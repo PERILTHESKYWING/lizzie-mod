@@ -282,7 +282,8 @@ public final class HuntCli {
                 + " (+%d by edits; %d with too many answers, %d edits failed), too easy for humans %d, loose %d, unnatural %d,"
                 + " natural first move %d (%d shallow), confirmed %d (%d where the instinct worked, %d natural; %d more failed as drawn), sample's own %d, one-look trap %d,"
                 + " refuted later %d, by ko %d, short line %d, one hidden move %d, lines grown by edits %d,"
-                + " open %d, found %d",
+                + " open %d, found %d; minutes judging who moves first decides %.1f, on instincts %.1f,"
+                + " in trap checks %.1f (added up over checks side by side)",
             minutes,
             s.positions,
             s.repeats,
@@ -314,7 +315,10 @@ public final class HuntCli {
             s.oneHiddenMove,
             s.deepened,
             s.open,
-            found);
+            found,
+            s.undecidedMillis / 60e3,
+            s.instinctMillis / 60e3,
+            s.checkMillis / 60e3);
     return error == null || error.isEmpty() ? counts : counts + " | stopped: " + error;
   }
 }

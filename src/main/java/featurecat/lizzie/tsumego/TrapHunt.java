@@ -242,6 +242,15 @@ public final class TrapHunt {
     /** Positions found unsettled only by the deeper searches: the hunt dropped them before. */
     public long undecidedDeeper;
 
+    /** Milliseconds judging whether who moves first decides ({@link #undecided}). */
+    public long undecidedMillis;
+
+    /** Milliseconds on the instincts: raw and human looks, then the search of each. */
+    public long instinctMillis;
+
+    /** Milliseconds in trap checks, added up over the checks that run side by side. */
+    public long checkMillis;
+
     /** Changes the counts while no other thread does: traps are checked side by side. */
     public synchronized void add(Consumer<Stats> change) {
       change.accept(this);
@@ -263,36 +272,7 @@ public final class TrapHunt {
     /** A copy for another thread to read. */
     public synchronized Stats copy() {
       Stats c = new Stats();
-      c.positions = positions;
-      c.traps = traps;
-      c.unsettled = unsettled;
-      c.hiddenAnswer = hiddenAnswer;
-      c.unique = unique;
-      c.uniqueAfterEdits = uniqueAfterEdits;
-      c.confirmed = confirmed;
-      c.humanEasy = humanEasy;
-      c.loose = loose;
-      c.unnatural = unnatural;
-      c.shortLine = shortLine;
-      c.refutedLater = refutedLater;
-      c.shallowTrap = shallowTrap;
-      c.open = open;
-      c.copies = copies;
-      c.settled = settled;
-      c.oneHiddenMove = oneHiddenMove;
-      c.deepened = deepened;
-      c.manyAnswers = manyAnswers;
-      c.editsFailed = editsFailed;
-      c.repeats = repeats;
-      c.notAsDrawn = notAsDrawn;
-      c.ko = ko;
-      c.obvious = obvious;
-      c.obviousConfirmed = obviousConfirmed;
-      c.natural = natural;
-      c.naturalShallow = naturalShallow;
-      c.naturalConfirmed = naturalConfirmed;
-      c.searchedDeeper = searchedDeeper;
-      c.undecidedDeeper = undecidedDeeper;
+      c.plus(this);
       return c;
     }
   }
@@ -430,7 +410,10 @@ public final class TrapHunt {
           s.repeats += again;
         });
     List<ShapeMiner.Position> judged = positions;
+    long started = System.nanoTime();
     positions = undecided(positions, stats);
+    long decided = System.nanoTime();
+    stats.add(s -> s.undecidedMillis += (decided - started) / 1_000_000);
     Set<ShapeMiner.Position> deciding = Collections.newSetFromMap(new IdentityHashMap<>());
     deciding.addAll(positions);
     for (ShapeMiner.Position m : judged) {
@@ -499,7 +482,12 @@ public final class TrapHunt {
               boolean kill = which.get(k)[1] == 0;
               return !fails(kill, lives[k]) && !works(kill, lives[k]);
             });
-    stats.add(s -> s.searchedDeeper += readAgain);
+    long instincts = System.nanoTime();
+    stats.add(
+        s -> {
+          s.searchedDeeper += readAgain;
+          s.instinctMillis += (instincts - decided) / 1_000_000;
+        });
     List<Callable<Checked>> traps = new ArrayList<>();
     List<Integer> trapOf = new ArrayList<>();
     for (int k = 0; k < searched.size(); k++) {
@@ -561,10 +549,12 @@ public final class TrapHunt {
       ShapeMiner.Position m, boolean kill, int instinct, boolean obvious, Stats stats)
       throws IOException {
     Stats own = new Stats();
+    long started = System.nanoTime();
     Found f;
     try {
       f = finish(m, kill, instinct, obvious, own);
     } finally {
+      own.checkMillis = (System.nanoTime() - started) / 1_000_000;
       stats.add(s -> s.plus(own));
     }
     if (f != null && f.dropped != null) {

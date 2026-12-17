@@ -57,6 +57,20 @@ class HuntCliTest {
   }
 
   @Test
+  void theLineTellsWhereTheMinutesWent() {
+    TrapHunt.Stats s = new TrapHunt.Stats();
+    s.add(
+        x -> {
+          x.undecidedMillis = 90_000;
+          x.instinctMillis = 30_000;
+          x.checkMillis = 600_000;
+        });
+    String line = HuntCli.line(s.copy(), 0, 2, null);
+    assertTrue(
+        line.contains("who moves first decides 1.5, on instincts 0.5, in trap checks 10.0"), line);
+  }
+
+  @Test
   void anOutputFolderAndAnEngineAreNeeded() {
     assertThrows(
         IllegalArgumentException.class, () -> HuntCli.parse(new String[] {"--out", "hunt"}));
