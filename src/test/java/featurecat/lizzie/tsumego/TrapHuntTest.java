@@ -3,14 +3,17 @@ package featurecat.lizzie.tsumego;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.function.Consumer;
 import java.util.function.IntUnaryOperator;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -1043,6 +1046,67 @@ class TrapHuntTest {
     assertFalse(
         TrapHunt.seenKey(new ShapeMiner.Position(shape(), TsumegoPosition.WHITE))
             .equals(TrapHunt.seenKey(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK))));
+  }
+
+  @Test
+  void tellsHowFarEachPositionGotWithTheShapeItGotThereWith() throws IOException {
+    assertEquals(List.of(SeedPool.FOUND), levels(script -> {}));
+    assertEquals(
+        List.of(SeedPool.NEAR),
+        levels(script -> script.mainLine = new String[] {"C17", "B19", "A18"}));
+    assertEquals(List.of(SeedPool.ANSWERED), levels(script -> script.lifeAfterPercent = m -> -90));
+    assertEquals(List.of(0), levels(script -> script.settledAlive = true));
+  }
+
+  /** The levels {@link TrapHunt#onReached} hears for the usual shape, after {@code setup}. */
+  private static List<Integer> levels(Consumer<Script> setup) throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    setup.accept(script);
+    TrapHunt hunt = hunt(script);
+    List<Integer> levels = new ArrayList<>();
+    List<TrapHunt.Found> near = new ArrayList<>();
+    hunt.onNearMiss(near::add);
+    hunt.onReached(
+        (m, shape, level) -> {
+          levels.add(level);
+          if (level == SeedPool.NEAR) {
+            assertSame(near.get(0).stones, shape, "a near miss is kept as the hunt left it");
+          }
+        });
+    hunt.hunt(
+        List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), new TrapHunt.Stats());
+    return levels;
+  }
+
+  @Test
+  void oneChecksCountsAddUpWithEveryCounter() {
+    TrapHunt.Stats one = new TrapHunt.Stats();
+    for (Field f : TrapHunt.Stats.class.getFields()) {
+      if (f.getType() == long.class) {
+        one.add(
+            s -> {
+              try {
+                f.setLong(s, 1);
+              } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+              }
+            });
+      }
+    }
+    TrapHunt.Stats total = new TrapHunt.Stats();
+    total.plus(one);
+    total.plus(one);
+    TrapHunt.Stats copy = total.copy();
+    for (Field f : TrapHunt.Stats.class.getFields()) {
+      if (f.getType() == long.class) {
+        try {
+          assertEquals(2, f.getLong(copy), f.getName());
+        } catch (IllegalAccessException e) {
+          throw new AssertionError(e);
+        }
+      }
+    }
   }
 
   @Test

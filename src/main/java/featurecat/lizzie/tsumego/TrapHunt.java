@@ -1,9 +1,11 @@
 package featurecat.lizzie.tsumego;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
@@ -245,6 +247,19 @@ public final class TrapHunt {
       change.accept(this);
     }
 
+    /** Adds another's counts (one trap check's, counted on their own). */
+    synchronized void plus(Stats other) {
+      for (Field f : Stats.class.getFields()) {
+        if (f.getType() == long.class) {
+          try {
+            f.setLong(this, f.getLong(this) + f.getLong(other));
+          } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+          }
+        }
+      }
+    }
+
     /** A copy for another thread to read. */
     public synchronized Stats copy() {
       Stats c = new Stats();
@@ -362,6 +377,13 @@ public final class TrapHunt {
   private final MainLines mainLines;
   private volatile Consumer<Found> nearMisses = f -> {};
 
+  /** Hears how far each position got ({@link #onReached}). */
+  interface Reached {
+    void reached(ShapeMiner.Position m, byte[] shape, int level);
+  }
+
+  private volatile Reached reached = (m, shape, level) -> {};
+
   /** Positions checked before, as {@link #seenKey}: a hunt runs for hours on one TrapHunt. */
   private final Set<String> seen = ConcurrentHashMap.newKeySet();
 
@@ -387,6 +409,7 @@ public final class TrapHunt {
     int repeated = 0;
     for (ShapeMiner.Position m : mined) {
       if (!enclosed(m.stones, (byte) (3 - m.attacker))) {
+        reached.reached(m, m.stones, 0);
         continue;
       }
       // GPU run 3 checked one shape 10 times: mining and changes keep coming back to it.
@@ -406,7 +429,15 @@ public final class TrapHunt {
           s.open += open;
           s.repeats += again;
         });
+    List<ShapeMiner.Position> judged = positions;
     positions = undecided(positions, stats);
+    Set<ShapeMiner.Position> deciding = Collections.newSetFromMap(new IdentityHashMap<>());
+    deciding.addAll(positions);
+    for (ShapeMiner.Position m : judged) {
+      if (!deciding.contains(m)) {
+        reached.reached(m, m.stones, 0);
+      }
+    }
     // The instinctive move of each side, from the raw network.
     List<KataGoJudge.Query> raw = new ArrayList<>();
     for (ShapeMiner.Position m : positions) {
@@ -469,7 +500,8 @@ public final class TrapHunt {
               return !fails(kill, lives[k]) && !works(kill, lives[k]);
             });
     stats.add(s -> s.searchedDeeper += readAgain);
-    List<Callable<Found>> traps = new ArrayList<>();
+    List<Callable<Checked>> traps = new ArrayList<>();
+    List<Integer> trapOf = new ArrayList<>();
     for (int k = 0; k < searched.size(); k++) {
       ShapeMiner.Position m = positions.get(which.get(k)[0]);
       boolean kill = which.get(k)[1] == 0;
@@ -477,21 +509,83 @@ public final class TrapHunt {
       double life = lives[k];
       if (fails(kill, life)) {
         stats.add(s -> s.traps++);
-        traps.add(() -> finish(m, kill, instinct, false, stats));
+        traps.add(() -> check(m, kill, instinct, false, stats));
+        trapOf.add(which.get(k)[0]);
       } else if (works(kill, life)) {
         // XIAO's own method: find the tesuji, then change the shape until it is the only answer.
         // Where the obvious move works too, it is one more second answer for the edits to remove.
         stats.add(s -> s.obvious++);
-        traps.add(() -> finish(m, kill, instinct, true, stats));
+        traps.add(() -> check(m, kill, instinct, true, stats));
+        trapOf.add(which.get(k)[0]);
       }
     }
+    List<Checked> checked = finishAll(traps);
+    Checked[] furthest = new Checked[positions.size()];
     List<Found> found = new ArrayList<>();
-    for (Found f : finishAll(traps)) {
-      if (f != null) {
-        found.add(f);
+    for (int t = 0; t < checked.size(); t++) {
+      Checked c = checked.get(t);
+      if (c.found != null) {
+        found.add(c.found);
       }
+      int i = trapOf.get(t);
+      if (furthest[i] == null || c.level > furthest[i].level) {
+        furthest[i] = c;
+      }
+    }
+    for (int i = 0; i < positions.size(); i++) {
+      ShapeMiner.Position m = positions.get(i);
+      Checked c = furthest[i];
+      reached.reached(m, c == null ? m.stones : c.shape, c == null ? SeedPool.DECIDES : c.level);
     }
     return found;
+  }
+
+  /** What one trap check came to: the problem, if any, how far it got and with which shape. */
+  private static final class Checked {
+    final Found found;
+    final int level;
+    final byte[] shape;
+
+    Checked(Found found, int level, byte[] shape) {
+      this.found = found;
+      this.level = level;
+      this.shape = shape;
+    }
+  }
+
+  /**
+   * {@link #finish} with its own counts, which tell how far it got ({@link SeedPool}'s levels); a
+   * near miss goes to {@link #onNearMiss}.
+   */
+  private Checked check(
+      ShapeMiner.Position m, boolean kill, int instinct, boolean obvious, Stats stats)
+      throws IOException {
+    Stats own = new Stats();
+    Found f;
+    try {
+      f = finish(m, kill, instinct, obvious, own);
+    } finally {
+      stats.add(s -> s.plus(own));
+    }
+    if (f != null && f.dropped != null) {
+      nearMisses.accept(f);
+      return new Checked(null, SeedPool.NEAR, f.stones);
+    }
+    return new Checked(f, f != null ? SeedPool.FOUND : level(own), f != null ? f.stones : m.stones);
+  }
+
+  /** How far a trap check that found nothing got, from its own counts. */
+  static int level(Stats own) {
+    if (own.confirmed > 0) {
+      return SeedPool.CONFIRMED;
+    }
+    if (own.unique + own.uniqueAfterEdits > 0) {
+      return SeedPool.UNIQUE;
+    }
+    if (own.hiddenAnswer > 0 || own.natural > own.naturalShallow) {
+      return SeedPool.ANSWERED;
+    }
+    return own.unsettled > 0 ? SeedPool.UNSETTLED : SeedPool.DECIDES;
   }
 
   /** A position as the hunt sees it: its stones and who attacks. */
@@ -559,10 +653,10 @@ public final class TrapHunt {
   }
 
   /** Runs the traps' checks, {@link Settings#parallel} at a time, results in order. */
-  private List<Found> finishAll(List<Callable<Found>> traps) throws IOException {
-    List<Found> out = new ArrayList<>();
+  private <T> List<T> finishAll(List<Callable<T>> traps) throws IOException {
+    List<T> out = new ArrayList<>();
     if (settings.parallel <= 1 || traps.size() <= 1) {
-      for (Callable<Found> trap : traps) {
+      for (Callable<T> trap : traps) {
         try {
           out.add(trap.call());
         } catch (IOException | RuntimeException e) {
@@ -583,7 +677,7 @@ public final class TrapHunt {
               return t;
             });
     try {
-      for (Future<Found> f : pool.invokeAll(traps)) {
+      for (Future<T> f : pool.invokeAll(traps)) {
         out.add(f.get());
       }
       return out;
@@ -603,6 +697,10 @@ public final class TrapHunt {
     }
   }
 
+  /**
+   * Checks one trap to the end: the problem, a near miss (a problem with {@link Found#dropped}
+   * set), or null where it fell out earlier, counted in {@code stats}.
+   */
   private Found finish(
       ShapeMiner.Position m, boolean kill, int instinct, boolean obvious, Stats stats)
       throws IOException {
@@ -759,8 +857,7 @@ public final class TrapHunt {
               + " key moves), "
               + end.describe(main.length);
       near.koLevel = koLevel;
-      nearMisses.accept(near);
-      return null;
+      return near;
     }
     List<int[]> wrong = new ArrayList<>();
     if (instinct >= 0) {
@@ -780,8 +877,7 @@ public final class TrapHunt {
       near.fromSample = m.origin != null;
       near.dropped = "one hidden move";
       near.koLevel = koLevel;
-      nearMisses.accept(near);
-      return null;
+      return near;
     }
     for (int move : tempting(tried, answer, instinct)) {
       if (wrong.size() >= MAX_WRONG_LINES) {
@@ -1261,6 +1357,14 @@ public final class TrapHunt {
    */
   public void onNearMiss(Consumer<Found> receiver) {
     nearMisses = receiver;
+  }
+
+  /**
+   * Receives each position's furthest level ({@link SeedPool}) with the shape it got there with,
+   * once per position given to {@link #hunt}, repeats of earlier ones aside.
+   */
+  void onReached(Reached receiver) {
+    reached = receiver;
   }
 
   /** Who moves first decides, with the frame {@code margin} empty lines beyond the stones. */

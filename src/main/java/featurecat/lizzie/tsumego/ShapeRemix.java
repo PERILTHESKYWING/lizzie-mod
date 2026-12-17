@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Positions close to the user's own sample problems: a sample as drawn, with one to {@link
@@ -39,10 +40,22 @@ public final class ShapeRemix {
     /** Where the defender reaches: the points the changes may touch. */
     final boolean[] room;
 
+    /** The sample this shape comes from: itself, or the one a kept variant was made from. */
+    final byte[] origin;
+
+    /** How far the hunt got with this shape ({@link SeedPool}); 0 for a sample. */
+    final int level;
+
     Seed(byte[] stones, byte attacker, boolean[] room) {
+      this(stones, attacker, room, stones, 0);
+    }
+
+    Seed(byte[] stones, byte attacker, boolean[] room, byte[] origin, int level) {
       this.stones = stones;
       this.attacker = attacker;
       this.room = room;
+      this.origin = origin;
+      this.level = level;
     }
   }
 
@@ -82,13 +95,24 @@ public final class ShapeRemix {
    * wrong, which are the hard problems; the hunt's own searches sort them out.
    */
   public List<ShapeMiner.Position> remix(List<Seed> seeds, int count) {
+    return seeds.isEmpty()
+        ? new ArrayList<>()
+        : remix(() -> seeds.get(random.nextInt(seeds.size())), count);
+  }
+
+  /** The same, each variant made from the shape the pool picks ({@link SeedPool#pick}). */
+  List<ShapeMiner.Position> remix(SeedPool pool, int count) {
+    return pool.isEmpty() ? new ArrayList<>() : remix(() -> pool.pick(random), count);
+  }
+
+  private List<ShapeMiner.Position> remix(Supplier<Seed> next, int count) {
     List<ShapeMiner.Position> out = new ArrayList<>();
     Set<String> seen = new HashSet<>();
-    for (int i = 0; i < count * TRIES && out.size() < count && !seeds.isEmpty(); i++) {
-      Seed s = seeds.get(random.nextInt(seeds.size()));
+    for (int i = 0; i < count * TRIES && out.size() < count; i++) {
+      Seed s = next.get();
       byte[] b = variant(s, 1 + random.nextInt(MAX_EDITS));
       if (b != null && seen.add(Arrays.toString(b))) {
-        out.add(new ShapeMiner.Position(b, s.attacker, s.stones));
+        out.add(new ShapeMiner.Position(b, s.attacker, s.origin, s.level));
       }
     }
     return out;

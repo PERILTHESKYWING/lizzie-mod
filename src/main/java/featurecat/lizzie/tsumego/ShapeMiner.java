@@ -95,14 +95,22 @@ public final class ShapeMiner {
      */
     final byte[] origin;
 
+    /** How far the hunt got with the shape this one was changed from ({@link SeedPool}). */
+    final int parentLevel;
+
     Position(byte[] stones, byte attacker) {
       this(stones, attacker, null);
     }
 
     Position(byte[] stones, byte attacker, byte[] origin) {
+      this(stones, attacker, origin, 0);
+    }
+
+    Position(byte[] stones, byte attacker, byte[] origin, int parentLevel) {
       this.stones = stones;
       this.attacker = attacker;
       this.origin = origin;
+      this.parentLevel = parentLevel;
     }
   }
 

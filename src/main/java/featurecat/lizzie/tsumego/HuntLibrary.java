@@ -89,7 +89,7 @@ public final class HuntLibrary {
   private volatile boolean keepNearMisses;
   private List<byte[]> wallsFrom;
   private List<ShapeMiner.Start> walls;
-  private List<ShapeRemix.Seed> seeds = List.of();
+  private SeedPool seeds = new SeedPool(List.of());
   private volatile Source source = Source.BOTH;
   private final Set<String> saved = new HashSet<>();
   private final TrapHunt.Stats stats = new TrapHunt.Stats();
@@ -149,8 +149,11 @@ public final class HuntLibrary {
     return walls;
   }
 
-  /** The samples set last that remixing starts from (none without samples). */
-  synchronized List<ShapeRemix.Seed> currentSeeds(Random random) {
+  /**
+   * The samples set last that remixing starts from (none without samples), with the shapes kept
+   * from their variants.
+   */
+  synchronized SeedPool currentSeeds(Random random) {
     refresh(random);
     return seeds;
   }
@@ -160,11 +163,16 @@ public final class HuntLibrary {
     if (now != wallsFrom) {
       wallsFrom = now;
       walls = ShapeMiner.walls(now, MIN_ROOM);
-      seeds = ShapeRemix.seeds(now, MIN_ROOM);
+      seeds = new SeedPool(ShapeRemix.seeds(now, MIN_ROOM));
       if (walls.isEmpty()) {
         walls = sketchedWalls(random);
       }
     }
+  }
+
+  /** How far variants of the samples and of the shapes kept from them got ({@link SeedPool}). */
+  public synchronized String describeSeeds() {
+    return seeds.describe();
   }
 
   /** Where batches come from: mining, remixing the samples, or both by turns. */
@@ -329,8 +337,11 @@ public final class HuntLibrary {
           });
     }
     ShapeRemix remix = new ShapeRemix(random);
+    // How far each position got goes to the current pool, which ignores positions made from
+    // samples set before.
+    hunt.onReached((m, shape, level) -> currentSeeds(random).reached(m, shape, level));
     for (int batch = 0; !stopping && !halted; batch++) {
-      List<ShapeRemix.Seed> from = currentSeeds(random);
+      SeedPool from = currentSeeds(random);
       Source s = source;
       boolean remixing =
           !from.isEmpty() && (s == Source.REMIX || s == Source.BOTH && batch % 2 == 0);

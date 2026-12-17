@@ -249,6 +249,7 @@ public final class HuntCli {
         (stats, count, error) -> {
           found.set(count);
           out.println(line(stats, count, (System.nanoTime() - start) / 60e9, error));
+          out.println("  " + library.describeSeeds());
           if (error != null) {
             finished.countDown();
           }

@@ -279,7 +279,17 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   move), with a human model only. The main line goes on through steps where several moves work (another order, a second
   way to capture; it used to stop there) and `LineEnd.keys` holds the key moves (one working move at their step):
   `deepEnough` = 5 moves and `MIN_KEY_MOVES` (2); `laterRank` rates key moves only; `deepen` edits at the first choice.
-  `SampleCalibration` writes `key_moves` and `later_rank` to measure these rules on real problems.
+  `SampleCalibration` writes `key_moves` and `later_rank` to measure these rules on real problems. The main line and
+  `deepen` live in `MainLines` (TrapHunt was near the 2000-line limit for unlisted files).
+- Hunt shapes with potential (XIAO, 2026-12-17: a person makes a 5d problem in at most three tries at a shape, because
+  they see which shapes have something in them; the hunt drew every variant from any sample alike and dropped it after one
+  look): `SeedPool` keeps a remixed variant that got to a tesuji (`SeedPool.ANSWERED`: a working move the 5d instinct does
+  not play; up to near miss and found) as a shape to change further (`MAX_KEPT` 8 per sample, the furthest kept, still shut
+  in), and draws a sample by (variants that got there + 1) / (variants judged + 2). Variants of kept shapes keep the
+  sample as `origin`, so the copy rule still compares with the sample. `TrapHunt.onReached` gives each position's level
+  once (a trap check runs on its own `Stats`, merged after; the level comes from its counts); `HuntCli` prints
+  `SeedPool.describe` after each batch (judged/answered/unique/confirmed/near/found for variants of samples and of kept
+  shapes) to measure it on the GPU.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
