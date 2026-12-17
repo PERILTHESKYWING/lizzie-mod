@@ -25,6 +25,9 @@ public final class TsumegoJudge {
     /** The side given ko threats in the frame ({@link TsumegoFrame#build}), 0 for none. */
     final byte threatsFor;
 
+    /** How many ko threats {@link #threatsFor} gets at most. */
+    final int threats;
+
     private TsumegoFrame.Framed framed;
 
     public Problem(byte[] stones, int width, int height, byte attacker) {
@@ -45,6 +48,19 @@ public final class TsumegoJudge {
      */
     public Problem(
         byte[] stones, int width, int height, byte attacker, int margin, byte threatsFor) {
+      this(stones, width, height, attacker, margin, threatsFor, TsumegoFrame.THREATS);
+    }
+
+    /** As {@link #Problem(byte[], int, int, byte, int, byte)} with at most {@code threats}. */
+    public Problem(
+        byte[] stones,
+        int width,
+        int height,
+        byte attacker,
+        int margin,
+        byte threatsFor,
+        int threats) {
+      this.threats = threats;
       this.stones = stones;
       this.width = width;
       this.height = height;
@@ -60,8 +76,29 @@ public final class TsumegoJudge {
      */
     public static Problem strict(
         byte[] stones, int width, int height, byte attacker, int margin, boolean kill) {
+      return strict(stones, width, height, attacker, margin, kill, TsumegoFrame.THREATS);
+    }
+
+    /**
+     * As {@link #strict(byte[], int, int, byte, int, boolean)} with {@code threats} ko threats: the
+     * fewest that make the goal fail tell a ko (one) from an approach ko (more).
+     */
+    public static Problem strict(
+        byte[] stones,
+        int width,
+        int height,
+        byte attacker,
+        int margin,
+        boolean kill,
+        int threats) {
       return new Problem(
-          stones, width, height, attacker, margin, kill ? (byte) (3 - attacker) : attacker);
+          stones,
+          width,
+          height,
+          attacker,
+          margin,
+          kill ? (byte) (3 - attacker) : attacker,
+          threats);
     }
 
     byte defender() {
@@ -71,7 +108,7 @@ public final class TsumegoJudge {
     /** The whole board for the engine: the problem, empty margin, then the frame. */
     TsumegoFrame.Framed framed() {
       if (framed == null) {
-        framed = TsumegoFrame.build(region(), width, height, attacker, threatsFor);
+        framed = TsumegoFrame.build(region(), width, height, attacker, threatsFor, threats);
       }
       return framed;
     }

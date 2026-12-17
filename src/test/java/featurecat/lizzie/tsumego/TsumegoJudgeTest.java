@@ -458,6 +458,16 @@ class TsumegoJudgeTest {
   }
 
   @Test
+  void theFrameGivesAsManyKoThreatsAsAsked() {
+    for (int threats = 0; threats <= TsumegoFrame.THREATS; threats++) {
+      TsumegoJudge.Problem p =
+          TsumegoJudge.Problem.strict(corner(), N, N, TsumegoPosition.BLACK, 4, true, threats);
+      assertEquals(threats, p.framed().threatBlocks.length);
+      assertTrue(Math.abs(p.framed().komi) <= 1, "komi " + p.framed().komi);
+    }
+  }
+
+  @Test
   void aKillThatGivesUpAThreatBlockIsNoKill() {
     TsumegoJudge.Problem p =
         TsumegoJudge.Problem.strict(corner(), N, N, TsumegoPosition.BLACK, 2, true);

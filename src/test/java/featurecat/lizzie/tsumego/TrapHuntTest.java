@@ -113,6 +113,12 @@ class TrapHuntTest {
      */
     boolean answerNeedsKo;
 
+    /**
+     * The answer works only while the frame stands two lines away (a frame stone at G19): further
+     * away, White gets out through a gap.
+     */
+    boolean answerNeedsNearFrame;
+
     @Override
     public void send(String line) {
       queries++;
@@ -194,6 +200,9 @@ class TrapHuntTest {
           }
         }
         if (first == ANSWER && answerNeedsKo && hasStone(q, "B", N * N - 1)) {
+          whiteLife = 0.9;
+        }
+        if (first == ANSWER && answerNeedsNearFrame && !hasStone(q, "B", 6)) {
           whiteLife = 0.9;
         }
         if (first == ANSWER && q.getInt("maxVisits") >= deepVisits) {
@@ -533,10 +542,36 @@ class TrapHuntTest {
   }
 
   @Test
-  void dropsAnAnswerThatKillsOnlyWhileTheDefenderHasNoKoThreats() throws IOException {
+  void keepsAnAnswerThatKillsOnlyByKoAndLabelsIt() throws IOException {
     Script script = new Script();
     script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
     script.answerNeedsKo = true;
+    TrapHunt.Stats stats = new TrapHunt.Stats();
+    List<TrapHunt.Found> found =
+        hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);
+    assertEquals(1, found.size());
+    assertEquals(1, found.get(0).koLevel, "one ko threat for White saves it: a ko");
+    assertEquals(1, stats.ko);
+    assertEquals(0, stats.notAsDrawn);
+  }
+
+  @Test
+  void aCleanAnswerHoldsAgainstEveryKoThreat() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    List<TrapHunt.Found> found =
+        hunt(script)
+            .hunt(
+                List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)),
+                new TrapHunt.Stats());
+    assertEquals(0, found.get(0).koLevel);
+  }
+
+  @Test
+  void dropsAnAnswerThatAGapInTheWallUndoes() throws IOException {
+    Script script = new Script();
+    script.lifeAfterPercent = m -> m == ANSWER ? -90 : 90;
+    script.answerNeedsNearFrame = true;
     TrapHunt.Stats stats = new TrapHunt.Stats();
     List<TrapHunt.Found> found =
         hunt(script).hunt(List.of(new ShapeMiner.Position(shape(), TsumegoPosition.BLACK)), stats);

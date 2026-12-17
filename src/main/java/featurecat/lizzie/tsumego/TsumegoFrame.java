@@ -65,6 +65,12 @@ public final class TsumegoFrame {
    * by giving up a block does not count either.
    */
   public static Framed build(byte[] board, int width, int height, byte attacker, byte threatsFor) {
+    return build(board, width, height, attacker, threatsFor, THREATS);
+  }
+
+  /** As {@link #build(byte[], int, int, byte, byte)} with at most {@code threats} blocks. */
+  public static Framed build(
+      byte[] board, int width, int height, byte attacker, byte threatsFor, int threats) {
     byte defender = (byte) (3 - attacker);
     int minX = width, minY = height, maxX = -1, maxY = -1;
     for (int y = 0; y < height; y++) {
@@ -119,7 +125,7 @@ public final class TsumegoFrame {
     // for as many as it plans, and plans one fewer while they do not all fit.
     boolean[] inBlock = new boolean[width * height];
     int[][] blocks = new int[0][];
-    for (int planned = threatsFor == 0 ? 0 : THREATS; planned >= 0; planned--) {
+    for (int planned = threatsFor == 0 ? 0 : threats; planned >= 0; planned--) {
       int cells = (threatsFor == defender ? -1 : 1) * planned * BLOCK_ROWS * BLOCK_COLUMNS;
       int target = (outside - bonus) / 2 + cells;
       int threshold = 0;
