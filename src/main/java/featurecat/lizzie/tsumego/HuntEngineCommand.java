@@ -57,6 +57,31 @@ public final class HuntEngineCommand {
     return override(command, SEARCHES, Math.max(1, Math.min(threads, cap / SEARCHES)), searchKey);
   }
 
+  /**
+   * The command for searching many independent positions (every turn of many games): as many
+   * threads in all as {@link #tuned} allows, each its own search. A search shared by several
+   * threads spends some visits on lines the others already took; with plenty of positions waiting,
+   * one thread per search gives more visits per second and the same quality. The same list when it
+   * cannot tell or need not.
+   */
+  public static List<String> oneThreadPerSearch(List<String> command, Reader reader) {
+    Map<String, String> config = config(command, reader);
+    if (config == null) {
+      return command;
+    }
+    String searchKey = searchKey(config);
+    int searches = number(config.get(ANALYSIS_THREADS));
+    int threads = number(config.get(searchKey));
+    if (searches <= 0 || threads <= 0) {
+      return command;
+    }
+    int total = Math.min(MAX_THREADS, MAX_GROWTH * searches * threads);
+    if (threads == 1 && searches >= total) {
+      return command;
+    }
+    return override(command, total, 1, searchKey);
+  }
+
   /** The command with exactly these threads (for measuring); the same list when it cannot. */
   public static List<String> withThreads(
       List<String> command, int searches, int threads, Reader reader) {

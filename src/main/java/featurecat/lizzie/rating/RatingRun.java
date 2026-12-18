@@ -1,7 +1,10 @@
 package featurecat.lizzie.rating;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.Future;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,11 +12,16 @@ import org.slf4j.LoggerFactory;
 /**
  * Goes through games once: each game rated before is reported from the store, each game the model
  * cannot judge is reported with the reason, and the others are analysed (or, in a scan, only
- * counted). Runs on the caller's thread; {@link #stop} from any thread ends it after the game in
- * hand, or at once while the engine is searching.
+ * counted). Up to {@link #IN_FLIGHT} games are in the engine at once, so it never waits for the
+ * next game while the last one is rated, and the turns at the end of a game share the engine with
+ * the next game's. Runs on the caller's thread; {@link #stop} from any thread ends it after the
+ * game in hand, or at once while the engine is searching.
  */
 public final class RatingRun {
   private static final Logger LOG = LoggerFactory.getLogger(RatingRun.class);
+
+  /** Games sent to the engine before the first of them is waited for. */
+  static final int IN_FLIGHT = 3;
 
   /** Loads a game's record; null when none is stored. */
   public interface Records {
@@ -54,6 +62,10 @@ public final class RatingRun {
   private final Listener listener;
   private volatile boolean stopped;
   private volatile GameEngine engine;
+  private final Deque<InFlight> inFlight = new ArrayDeque<>();
+
+  /** A game in the engine. */
+  private record InFlight(int id, KifuGame game, String digest, Future<JSONObject[]> answers) {}
 
   public RatingRun(
       List<Integer> games,
@@ -81,7 +93,9 @@ public final class RatingRun {
       for (int id : games) {
         if (stopped) break;
         step(id, analyse);
+        while (inFlight.size() >= IN_FLIGHT && !stopped) finish(inFlight.poll());
       }
+      while (!inFlight.isEmpty() && !stopped) finish(inFlight.poll());
     } catch (IOException | RuntimeException e) {
       if (!stopped) {
         LOG.warn("Rating games stopped", e);
@@ -126,17 +140,27 @@ public final class RatingRun {
       engine = starter.start();
       if (stopped) return;
     }
+    inFlight.add(
+        new InFlight(
+            id,
+            game,
+            digest,
+            engine.submit(GameRater.query(game, visits), GameRater.lastTurn(game))));
+  }
+
+  /** Waits for a game's answers and rates it. */
+  private void finish(InFlight g) throws IOException {
     JSONObject[] turns;
     try {
-      turns = engine.analyze(GameRater.query(game, visits), GameRater.lastTurn(game));
+      turns = GameEngine.await(g.answers());
     } catch (GameEngine.Rejected e) {
-      LOG.info("KataGo refused game {}: {}", id, e.getMessage());
-      listener.unrated(id, GameRater.Unrated.REJECTED);
+      LOG.info("KataGo refused game {}: {}", g.id(), e.getMessage());
+      listener.unrated(g.id(), GameRater.Unrated.REJECTED);
       return;
     }
-    GameRating rating = GameRater.rate(game, turns, digest, visits, network);
+    GameRating rating = GameRater.rate(g.game(), turns, g.digest(), visits, network);
     store.add(rating);
-    listener.rated(id, rating, true);
+    listener.rated(g.id(), rating, true);
   }
 
   /** Ends the run; a search in progress is cut short by closing the engine. */

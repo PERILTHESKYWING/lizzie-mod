@@ -8,6 +8,7 @@ import featurecat.lizzie.explorer.SgfGameIndexer;
 import featurecat.lizzie.rating.GameEngine;
 import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.GameRating;
+import featurecat.lizzie.rating.GradingOrder;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
 import featurecat.lizzie.rating.RatingRun;
@@ -76,9 +77,6 @@ import javax.swing.table.TableRowSorter;
  * player's figures, level per game and games on the right.
  */
 final class PlayerStrengthWindow {
-  /** Search depths offered, in visits per position; the middle one is the default. */
-  static final int[] DEPTHS = {64, 200, 500};
-
   static final String NAMES_FILE = "player-names.txt";
   static final String FOLDER = "ratings";
 
@@ -261,7 +259,7 @@ final class PlayerStrengthWindow {
   // ---- runs
 
   private int visits() {
-    return DEPTHS[depth == null ? choices.depth() : depth.selected()];
+    return PlayerStrengthChoices.DEPTHS[depth == null ? choices.depth() : depth.selected()];
   }
 
   /** Asks the library for the chosen collections' games (and the collections, for the button). */
@@ -440,10 +438,23 @@ final class PlayerStrengthWindow {
       return;
     }
     List<Integer> ids = toAnalyse();
-    if (!ids.isEmpty()) start(true, ids);
+    if (!ids.isEmpty()) start(true, GradingOrder.byPlayer(ids, playersOf(directory())));
   }
 
   // ---- players
+
+  /** Each game's players as the table joins them. */
+  private Function<Integer, List<String>> playersOf(PlayerDirectory names) {
+    Map<Integer, GameMetadata> meta = new HashMap<>();
+    for (OpeningDatabase.GameRef g : games) meta.put(g.id(), g.metadata());
+    return id -> {
+      GameMetadata m = meta.get(id);
+      List<String> out = new ArrayList<>(2);
+      if (m != null && !m.blackPlayer().isBlank()) out.add(names.id(m.blackPlayer()));
+      if (m != null && !m.whitePlayer().isBlank()) out.add(names.id(m.whitePlayer()));
+      return out;
+    };
+  }
 
   private PlayerDirectory directory() {
     return PlayerDirectory.of(List.of(readNames()), List.of(foxNicknames, FoxLinks.read(folder)));
@@ -929,6 +940,7 @@ final class PlayerStrengthWindow {
     depth =
         new PlayerStrengthStyle.Choice(
             new String[] {
+              text.apply("rating.depthQuick"),
               text.apply("rating.depthFast"),
               text.apply("rating.depthNormal"),
               text.apply("rating.depthPrecise")
@@ -1377,9 +1389,13 @@ final class PlayerStrengthWindow {
 
   // ---- engine
 
-  /** Starts the KataGo set up for analysis in its analysis mode, as the problem hunt does. */
+  /**
+   * Starts the KataGo set up for analysis in its analysis mode, one thread per position: every turn
+   * of every game is a search of its own.
+   */
   static GameEngine startKataGo(Config config) throws IOException {
-    return GameEngine.start(HuntEngineCommand.tuned(command(config), HuntEngineCommand.FILES));
+    return GameEngine.start(
+        HuntEngineCommand.oneThreadPerSearch(command(config), HuntEngineCommand.FILES));
   }
 
   /** The network's file name, as stored with each rating. */
