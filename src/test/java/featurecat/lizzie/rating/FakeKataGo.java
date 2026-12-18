@@ -1,29 +1,35 @@
 package featurecat.lizzie.rating;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
  * A KataGo analysis engine that answers every turn at once: Black always plays its first choice,
- * White always plays a move that loses {@link #WHITE_LOSS} points.
+ * White always plays a move that loses {@link #WHITE_LOSS} points. Waits for queries like a real
+ * engine: reading blocks until there is something to read or the engine is gone.
  */
 public final class FakeKataGo implements GameEngine.Link {
   static final double WHITE_LOSS = 6.0;
 
-  private final Deque<String> out = new ArrayDeque<>();
-  public int queries;
-  public boolean reject;
-  public boolean dies;
-  public boolean closed;
+  private static final String GONE = "\u0000gone";
+
+  private final BlockingQueue<String> out = new LinkedBlockingQueue<>();
+  public volatile int queries;
+  public volatile boolean reject;
+  public volatile boolean dies;
+  public volatile boolean closed;
 
   @Override
   public void send(String line) {
     queries++;
     JSONObject q = new JSONObject(line);
     String id = q.getString("id");
-    if (dies) return;
+    if (dies) {
+      out.add(GONE);
+      return;
+    }
     if (reject) {
       out.add(new JSONObject().put("id", id).put("error", "Illegal move").toString());
       return;
@@ -70,7 +76,17 @@ public final class FakeKataGo implements GameEngine.Link {
 
   @Override
   public String receive() {
-    return closed ? null : out.poll();
+    try {
+      String line = out.take();
+      if (line.equals(GONE)) {
+        out.add(GONE); // for anyone reading after
+        return null;
+      }
+      return line;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return null;
+    }
   }
 
   @Override
@@ -81,6 +97,7 @@ public final class FakeKataGo implements GameEngine.Link {
   @Override
   public void close() {
     closed = true;
+    out.add(GONE);
   }
 
   /** A whole game of {@code moves} moves on distinct points away from the A column. */
