@@ -89,7 +89,7 @@ public final class HuntLibrary {
   private volatile boolean keepNearMisses;
   private List<byte[]> wallsFrom;
   private List<ShapeMiner.Start> walls;
-  private List<ShapeRemix.Seed> seeds = List.of();
+  private SeedPool seeds = new SeedPool(List.of());
   private volatile Source source = Source.BOTH;
   private final Set<String> saved = new HashSet<>();
   private final TrapHunt.Stats stats = new TrapHunt.Stats();
@@ -149,8 +149,11 @@ public final class HuntLibrary {
     return walls;
   }
 
-  /** The samples set last that remixing starts from (none without samples). */
-  synchronized List<ShapeRemix.Seed> currentSeeds(Random random) {
+  /**
+   * The samples set last that remixing starts from (none without samples), with the shapes kept
+   * from their variants.
+   */
+  synchronized SeedPool currentSeeds(Random random) {
     refresh(random);
     return seeds;
   }
@@ -160,11 +163,16 @@ public final class HuntLibrary {
     if (now != wallsFrom) {
       wallsFrom = now;
       walls = ShapeMiner.walls(now, MIN_ROOM);
-      seeds = ShapeRemix.seeds(now, MIN_ROOM);
+      seeds = new SeedPool(ShapeRemix.seeds(now, MIN_ROOM));
       if (walls.isEmpty()) {
         walls = sketchedWalls(random);
       }
     }
+  }
+
+  /** How far variants of the samples and of the shapes kept from them got ({@link SeedPool}). */
+  public synchronized String describeSeeds() {
+    return seeds.describe();
   }
 
   /** Where batches come from: mining, remixing the samples, or both by turns. */
@@ -329,8 +337,11 @@ public final class HuntLibrary {
           });
     }
     ShapeRemix remix = new ShapeRemix(random);
+    // How far each position got goes to the current pool, which ignores positions made from
+    // samples set before.
+    hunt.onReached((m, shape, level) -> currentSeeds(random).reached(m, shape, level));
     for (int batch = 0; !stopping && !halted; batch++) {
-      List<ShapeRemix.Seed> from = currentSeeds(random);
+      SeedPool from = currentSeeds(random);
       Source s = source;
       boolean remixing =
           !from.isEmpty() && (s == Source.REMIX || s == Source.BOTH && batch % 2 == 0);
@@ -384,8 +395,14 @@ public final class HuntLibrary {
   synchronized void save(TrapHunt.Found f, String where) throws IOException {
     // Different batches can reach the same problem (two near misses of the second GPU run were
     // one position): keep the first.
-    if (!saved.add(where + key(f))) {
+    String exact = where + key(f);
+    String variant = variantKey(f) == null ? null : where + variantKey(f);
+    if (saved.contains(exact) || variant != null && saved.contains(variant)) {
       return;
+    }
+    saved.add(exact);
+    if (variant != null) {
+      saved.add(variant);
     }
     Path dir = folder.resolve(where);
     Files.createDirectories(dir);
@@ -411,6 +428,23 @@ public final class HuntLibrary {
     String b = Arrays.toString(mirror);
     return (a.compareTo(b) <= 0 ? a : b) + f.attacker + f.kill;
   }
+
+  /**
+   * The same tesuji from the same sample: a problem made from a sample with the same answer and the
+   * same first {@link #SAME_START} main-line moves as one saved before is that problem with a stone
+   * or two changed (the hunt keeps changing shapes that did well, {@link SeedPool}), so only the
+   * first is kept. Null for a problem played anew.
+   */
+  static String variantKey(TrapHunt.Found f) {
+    if (f.origin == null) {
+      return null;
+    }
+    int[] start = Arrays.copyOf(f.mainLine, Math.min(SAME_START, f.mainLine.length));
+    return Arrays.hashCode(f.origin) + "/" + f.attacker + f.kill + Arrays.toString(start);
+  }
+
+  /** Main-line moves two problems from one sample share when they are the same problem. */
+  static final int SAME_START = 3;
 
   private synchronized void saveStats() {
     JSONObject o =

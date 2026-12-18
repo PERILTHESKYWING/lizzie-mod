@@ -268,6 +268,33 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   longer decided the game. CPU b10 at 1600 visits: 2 and 6 fail, 5 still passes (the small net misses the breakout); a weak
   wall rule (wall chains with 2 liberties) would also drop 20% of XIAO's samples. No rank note in saved files: XIAO rated
   "beyond 9d" finds about 1d.
+- Hunt reading (XIAO's GPU calibration, 2026-12-17: the hunt's own rules passed 11 of 152 real 5D-7D samples; 33% looked
+  settled, 41% had a second working first move, 53% a one-move main line): a search's root ownership averages every line it
+  tried, so a hard kill found late reads near 0. `DeeperSearch` searches again with 4x, then 16x visits where a verdict stays
+  open (`unsettled`, `settle`; CPU b10: 23 of 61 open real samples settled); screening a whole batch (`undecided`, the
+  instinct check) stops at 4x (`screenVisits`): there the 16x step settled 5 more of 61 for four times the visits. `secondAnswers`
+  drops a second move that only wins a ko while the answer holds against ko threats (strict frame at margin 2). Positions
+  where the 5d instinct works go to `finish` too (`Stats.obvious`): the instinct is one more second answer for the edits,
+  XIAO's own method (the tesuji first, then the shape that leaves only it). Where the instinct is the only working move,
+  `naturalStart` keeps it as a problem whose hard move comes later (a third of the real samples start with the 5d's
+  move), with a human model only. The main line goes on through steps where several moves work (another order, a second
+  way to capture; it used to stop there) and `LineEnd.keys` holds the key moves (one working move at their step):
+  `deepEnough` = 5 moves and `MIN_KEY_MOVES` (2); `laterRank` rates key moves only; `deepen` edits at the first choice.
+  `SampleCalibration` writes `key_moves` and `later_rank` to measure these rules on real problems. The main line and
+  `deepen` live in `MainLines` (TrapHunt was near the 2000-line limit for unlisted files).
+- Hunt shapes with potential (XIAO, 2026-12-17: a person makes a 5d problem in at most three tries at a shape, because
+  they see which shapes have something in them; the hunt drew every variant from any sample alike and dropped it after one
+  look): `SeedPool` keeps a remixed variant that got to a tesuji (`SeedPool.ANSWERED`: a working move the 5d instinct does
+  not play; up to near miss and found) as a shape to change further (`MAX_KEPT` 8 per sample, the furthest kept, still shut
+  in), and draws a sample by (variants that got there + 1) / (variants judged + 2). Variants of kept shapes keep the
+  sample as `origin`, so the copy rule still compares with the sample. `TrapHunt.onReached` gives each position's level
+  once (a trap check runs on its own `Stats`, merged after; the level comes from its counts; the sample's own problem
+  counts as no tesuji, or the pool would favour samples whose changes only give their own problem back); `HuntCli` prints
+  `SeedPool.describe` after each batch (judged/answered/unique/confirmed/near/found for variants of samples and of kept
+  shapes) to measure it on the GPU. A kept shape that gives a problem is retired and the problem is not kept (its
+  changes would be the same problem: XIAO dislikes the same tesuji with another outside), and `HuntLibrary.save` keeps
+  only the first problem from one sample with the same answer and first `SAME_START` (3) main-line moves
+  (`variantKey`). The stage times (`undecidedMillis`, `instinctMillis`, `checkMillis`) end the CLI line.
 - Other mod features: opening explorer (`explorer/`), Fox kifu import, KataGo model updates,
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,

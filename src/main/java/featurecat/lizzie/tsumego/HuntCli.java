@@ -249,6 +249,7 @@ public final class HuntCli {
         (stats, count, error) -> {
           found.set(count);
           out.println(line(stats, count, (System.nanoTime() - start) / 60e9, error));
+          out.println("  " + library.describeSeeds());
           if (error != null) {
             finished.countDown();
           }
@@ -277,16 +278,20 @@ public final class HuntCli {
   static String line(TrapHunt.Stats s, int found, double minutes, String error) {
     String counts =
         String.format(
-            "%.1f min: positions %d (%d seen before), settled %d, instinct fails %d, unsettled %d, hidden answer %d, unique %d"
+            "%.1f min: positions %d (%d seen before), settled %d (%d undecided only by %d deeper searches), instinct fails %d (works %d), unsettled %d, hidden answer %d, unique %d"
                 + " (+%d by edits; %d with too many answers, %d edits failed), too easy for humans %d, loose %d, unnatural %d,"
-                + " confirmed %d (%d more failed as drawn), sample's own %d, one-look trap %d,"
+                + " natural first move %d (%d shallow), confirmed %d (%d where the instinct worked, %d natural; %d more failed as drawn), sample's own %d, one-look trap %d,"
                 + " refuted later %d, by ko %d, short line %d, one hidden move %d, lines grown by edits %d,"
-                + " open %d, found %d",
+                + " open %d, found %d; minutes judging who moves first decides %.1f, on instincts %.1f,"
+                + " in trap checks %.1f (added up over checks side by side)",
             minutes,
             s.positions,
             s.repeats,
             s.settled,
+            s.undecidedDeeper,
+            s.searchedDeeper,
             s.traps,
+            s.obvious,
             s.unsettled,
             s.hiddenAnswer,
             s.unique,
@@ -296,7 +301,11 @@ public final class HuntCli {
             s.humanEasy,
             s.loose,
             s.unnatural,
+            s.natural,
+            s.naturalShallow,
             s.confirmed,
+            s.obviousConfirmed,
+            s.naturalConfirmed,
             s.notAsDrawn,
             s.copies,
             s.shallowTrap,
@@ -306,7 +315,10 @@ public final class HuntCli {
             s.oneHiddenMove,
             s.deepened,
             s.open,
-            found);
+            found,
+            s.undecidedMillis / 60e3,
+            s.instinctMillis / 60e3,
+            s.checkMillis / 60e3);
     return error == null || error.isEmpty() ? counts : counts + " | stopped: " + error;
   }
 }

@@ -95,14 +95,27 @@ public final class ShapeMiner {
      */
     final byte[] origin;
 
+    /** The shape this one was changed from ({@link ShapeRemix}), null when it was played anew. */
+    final ShapeRemix.Seed parent;
+
     Position(byte[] stones, byte attacker) {
       this(stones, attacker, null);
     }
 
     Position(byte[] stones, byte attacker, byte[] origin) {
+      this(stones, attacker, origin, null);
+    }
+
+    Position(byte[] stones, byte attacker, byte[] origin, ShapeRemix.Seed parent) {
       this.stones = stones;
       this.attacker = attacker;
       this.origin = origin;
+      this.parent = parent;
+    }
+
+    /** How far the hunt got with the shape this one was changed from ({@link SeedPool}). */
+    int parentLevel() {
+      return parent == null ? 0 : parent.level;
     }
   }
 

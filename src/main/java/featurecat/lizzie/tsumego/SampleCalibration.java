@@ -30,6 +30,13 @@ public final class SampleCalibration {
     /** First moves that work when the defender moves first (to live), -1 when not searched. */
     int liveWorking = -1;
 
+    /**
+     * Other first moves the hunt counts as answers next to {@link #answer} ({@link
+     * TrapHunt#secondAnswers}: read deeper, and a move that only wins a ko does not count against a
+     * clean answer), -1 when not searched.
+     */
+    int secondAnswers = -1;
+
     int answer = -1;
 
     /** The raw network's prior for the answer. */
@@ -41,6 +48,16 @@ public final class SampleCalibration {
     int humanRank = TrapHunt.NOT_RATED;
     boolean instinctFinds;
     int mainLine;
+
+    /**
+     * Moves of the main line that were the only one working at their step ({@link
+     * TrapHunt.LineEnd#keys}).
+     */
+    int keyMoves;
+
+    /** {@link TrapHunt#laterRank} of the main line's later key moves, as {@link #humanRank}. */
+    int laterRank = TrapHunt.NOT_RATED;
+
     String lineEnd = "";
     int readingDepth = -1;
 
@@ -50,9 +67,18 @@ public final class SampleCalibration {
       this.goal = goal;
     }
 
+    static String rankName(int rank) {
+      return rank == TrapHunt.NOT_RATED
+          ? ""
+          : rank == TrapHunt.UNNATURAL
+              ? "unnatural"
+              : rank >= TrapHunt.RANKS.length ? "none" : TrapHunt.RANKS[rank];
+    }
+
     static final String HEADER =
-        "sample,attacker,goal,kill_working,live_working,answer,human_rank,instinct_5d_finds,"
-            + "main_line,line_end,reading_depth,prior,"
+        "sample,attacker,goal,kill_working,live_working,second_answers,answer,human_rank,"
+            + "instinct_5d_finds,"
+            + "main_line,key_moves,later_rank,line_end,reading_depth,prior,"
             + String.join(",", shareColumns());
 
     private static List<String> shareColumns() {
@@ -64,12 +90,7 @@ public final class SampleCalibration {
     }
 
     String csv() {
-      String rank =
-          humanRank == TrapHunt.NOT_RATED
-              ? ""
-              : humanRank == TrapHunt.UNNATURAL
-                  ? "unnatural"
-                  : humanRank >= TrapHunt.RANKS.length ? "none" : TrapHunt.RANKS[humanRank];
+      String rank = rankName(humanRank);
       List<String> cells = new ArrayList<>();
       cells.add(prior < 0 ? "" : String.format(Locale.ROOT, "%.4f", prior));
       for (int i = 0; i < TrapHunt.RANKS.length; i++) {
@@ -82,10 +103,13 @@ public final class SampleCalibration {
           goal,
           Integer.toString(killWorking),
           Integer.toString(liveWorking),
+          Integer.toString(secondAnswers),
           answer < 0 ? "" : KataGoJudge.coordinate(answer % SIZE, answer / SIZE, SIZE),
           rank,
           answer < 0 ? "" : Boolean.toString(instinctFinds),
           Integer.toString(mainLine),
+          Integer.toString(keyMoves),
+          rankName(laterRank),
           lineEnd,
           Integer.toString(readingDepth),
           String.join(",", cells));
@@ -140,6 +164,7 @@ public final class SampleCalibration {
     r.answer = moves.get(0);
     TrapHunt.Tried tried = toKill ? kill : live;
     r.prior = tried.prior[tried.indexOf(r.answer)];
+    r.secondAnswers = hunt.secondAnswers(board, attacker, toKill, r.answer, tried, visits).size();
     r.humanRank = hunt.humanRank(board, attacker, toPlay, r.answer);
     r.shares = hunt.humanShares(board, toPlay, r.answer);
     r.instinctFinds = hunt.instinct(board, attacker, toPlay) == r.answer;
@@ -149,7 +174,11 @@ public final class SampleCalibration {
       r.lineEnd = "refuted later";
     } else {
       r.mainLine = line.length;
+      r.keyMoves = end.keys.size();
       r.lineEnd = end.reason;
+      if (r.humanRank != TrapHunt.NOT_RATED && r.keyMoves > 1) {
+        r.laterRank = hunt.laterRank(board, attacker, toPlay, line, end.keys);
+      }
     }
     r.readingDepth =
         hunt.readingDepth(board, attacker, toKill, hunt.line(board, attacker, toPlay, r.answer));
@@ -198,12 +227,15 @@ public final class SampleCalibration {
   public static List<String> summary(List<Row> rows) {
     Map<String, Integer> goals = new TreeMap<>();
     Map<Integer, Integer> lines = new TreeMap<>();
+    Map<Integer, Integer> keys = new TreeMap<>();
     Map<String, Integer> ends = new TreeMap<>();
     Map<String, Integer> ranks = new TreeMap<>();
     int answered = 0;
     int unique = 0;
     int instinct = 0;
     int longEnough = 0;
+    int hiddenSomewhere = 0;
+    int passes = 0;
     for (Row r : rows) {
       goals.merge(r.goal, 1, Integer::sum);
       if (r.answer < 0) {
@@ -211,18 +243,29 @@ public final class SampleCalibration {
       }
       answered++;
       int working = r.goal.equals("kill") ? r.killWorking : r.liveWorking;
-      if (working == 1) {
+      boolean alone = r.secondAnswers >= 0 ? r.secondAnswers == 0 : working == 1;
+      if (alone) {
         unique++;
       }
       if (r.instinctFinds) {
         instinct++;
       }
       lines.merge(r.mainLine, 1, Integer::sum);
+      keys.merge(r.keyMoves, 1, Integer::sum);
       ends.merge(r.lineEnd, 1, Integer::sum);
-      String rank = r.csv().split(",", -1)[6];
+      String rank = Row.rankName(r.humanRank);
       ranks.merge(rank.isEmpty() ? "not rated" : rank, 1, Integer::sum);
-      if (r.mainLine >= TrapHunt.MIN_MAIN_LINE) {
+      boolean deep = r.mainLine >= TrapHunt.MIN_MAIN_LINE && r.keyMoves >= TrapHunt.MIN_KEY_MOVES;
+      if (deep) {
         longEnough++;
+      }
+      int fived = TrapHunt.rankIndex(TrapHunt.INSTINCT_PROFILE);
+      boolean hidden = !r.instinctFinds || r.laterRank != TrapHunt.NOT_RATED && r.laterRank > fived;
+      if (hidden) {
+        hiddenSomewhere++;
+      }
+      if (deep && hidden && alone) {
+        passes++;
       }
     }
     List<String> out = new ArrayList<>();
@@ -230,15 +273,24 @@ public final class SampleCalibration {
     out.add(
         String.format(
             Locale.ROOT,
-            "with an answer %d: one working first move %d, the 5d instinct finds it %d,"
-                + " main line of %d+ moves %d",
+            "with an answer %d: one answer (no second the hunt counts) %d, the 5d instinct finds"
+                + " it %d,"
+                + " main line of %d+ moves with %d+ key moves %d",
             answered,
             unique,
             instinct,
             TrapHunt.MIN_MAIN_LINE,
+            TrapHunt.MIN_KEY_MOVES,
             longEnough));
+    out.add(
+        String.format(
+            Locale.ROOT,
+            "a key move the 5d instinct misses %d; one first move, deep enough and such a move %d",
+            hiddenSomewhere,
+            passes));
     out.add(medianShares(rows));
     out.add("main line lengths " + lines);
+    out.add("key moves " + keys);
     out.add("why lines end " + ends);
     out.add("human ranks " + ranks);
     return out;
