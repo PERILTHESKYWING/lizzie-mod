@@ -2111,6 +2111,10 @@ public class LizzieFrame extends JFrame {
     if (openingExplorer != null) openingExplorer.toggle();
   }
 
+  void showPlayerStrength() {
+    if (openingExplorer != null) openingExplorer.showPlayerStrength(false);
+  }
+
   private void activateWholeGameAnalysisResultView(BoardHistoryNode root) {
     wholeGameAnalysisResultView().activate(root);
     isShowingHeatmap = false;
@@ -7454,10 +7458,6 @@ public class LizzieFrame extends JFrame {
               }
             }
             if (Lizzie.config.showWinrateGraph) {
-              // if (backgroundG.isPresent()) {
-              // if (isSmallCap) {
-              // }
-              // }
               if (showListPane && isLargeSubboard) {
                 if (!Lizzie.config.showVariationGraph) {
                   if (noComment) setListScrollpane(vx, vy, vw, vh);

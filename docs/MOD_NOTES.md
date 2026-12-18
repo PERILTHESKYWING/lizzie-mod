@@ -299,7 +299,7 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
   `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
-- Player strength (explorer ⋯ menu, `gui/PlayerStrengthWindow` + `PlayerStrengthRows`/`Chart`/`Style`): `rating/` (no
+- Player strength (Analyze menu and explorer ⋯ menu, `gui/PlayerStrengthWindow` + `PlayerStrengthRows`/`Chart`/`Style`): `rating/` (no
   `Lizzie.*`) grades each explorer game with the strength model `XGBOOST20TUN` (distilled from 涨棋网/Zhangqi teacher grades
   at 500 visits, first 210 moves) through one KataGo analysis query per game (`GameEngine`, `GameRater`); a player is the
   mean of their games (`PlayerRatings`, ± = 68% interval). Who is who: `PlayerDirectory` joins names case- and
@@ -308,8 +308,16 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `ratings/xgboost20tun.jsonl` keyed by the record's digest; the deepest search wins (Fast 64, Normal 200, Precise 500
   visits) and a deeper run redoes shallower games. Fox games stored as 100-move prefixes are marked partial. Handicap,
   non-19x19 and games under 50 moves are not graded. Checked against GoRankData's KPMC 2025 Zhangqi grades (zq): at 48
-  visits on CPU ours read about 0.5-1.3 ranks high. Critic rounds used GoRankData's ranks page as the "3" anchor (XIAO
-  called its UI terrible).
+  visits on CPU one game reads about 1 rank off either way (2 games, 4 sides). Critic rounds used GoRankData's ranks page
+  as the "3" anchor (XIAO called its UI terrible).
+- Player strength is its own window on K's library (`gui/PlayerStrengthLibrary` over `OpeningExplorerService`): its
+  collection picker (`gui/PlayerStrengthKifus`, ticks take effect at once, none ticked = all) and depth/sort are kept in
+  `<workdir>/opening-explorer/player-strength.json` (`PlayerStrengthChoices`); it ignores K's player/rank/year filter.
+  Opened from K it moves to K's collections (`toFront(collections)`). XIAO's "only 255 games" (2026-12-17): the first
+  version captured K's filtered game list when it opened and an open window only came to the front. "Add kifus" imports
+  into the shared library; imports take folders (`explorer/KifuFiles`, also K's chooser). Games indexed before records
+  were stored (before PR #33) cannot be graded: importing the same files again stores their records
+  (`OpeningDatabase.addGame` fill, and a kept duplicate takes a removed copy's record), and the window says so.
 - Default rules: `analysis/DefaultRules` (the startup rules `auto-load-kata-rules`/`kata-rules` plus
   `rule-preset`; Chinese adopted once via `default-rules-adopted`), set from the rules caption's
   Default rules submenu (`gui/RulesQuickMenu`, `gui/RulesQuickSwitch`) or the rules dialog's "also

@@ -540,24 +540,28 @@ final class OpeningExplorerPanel extends JPanel {
     }
   }
 
-  /** Player strength for the games the explorer shows: its collections and filter. */
-  private void showPlayerStrength() {
+  /**
+   * Player strength on the explorer's library. The window is its own: it lists the library's
+   * collections and reloads whenever the choice changes.
+   *
+   * @param followExplorer show the collections the explorer shows (its ⋯ menu); otherwise the ones
+   *     the window had last time (the main menu)
+   */
+  void showPlayerStrength(boolean followExplorer) {
+    Set<Integer> collections = followExplorer ? Set.copyOf(settings.collections) : null;
     if (strengthWindow != null && strengthWindow.isOpen()) {
-      strengthWindow.toFront();
+      strengthWindow.toFront(collections);
       return;
     }
-    service.games(
-        settings.filter(),
-        games ->
-            strengthWindow =
-                PlayerStrengthWindow.open(
-                    SwingUtilities.getWindowAncestor(this),
-                    service,
-                    games,
-                    settings.foxNicknames,
-                    this::openGame,
-                    this::text,
-                    () -> featurecat.lizzie.Lizzie.config));
+    strengthWindow =
+        PlayerStrengthWindow.open(
+            SwingUtilities.getWindowAncestor(this),
+            service,
+            collections,
+            settings.foxNicknames,
+            this::openGame,
+            this::text,
+            () -> featurecat.lizzie.Lizzie.config);
   }
 
   /** The games window opened last (for tests). */
@@ -572,7 +576,7 @@ final class OpeningExplorerPanel extends JPanel {
     menu.add(filter);
     JMenuItem strength = new JMenuItem(text("ratePlayers"));
     strength.setToolTipText(text("ratePlayersTip"));
-    strength.addActionListener(e -> showPlayerStrength());
+    strength.addActionListener(e -> showPlayerStrength(true));
     menu.add(strength);
     JCheckBoxMenuItem variations = new JCheckBoxMenuItem(text("includeVariations"));
     variations.setSelected(settings.includeVariations);
@@ -879,19 +883,18 @@ final class OpeningExplorerPanel extends JPanel {
         new JFileChooser(settings.lastFolder.isEmpty() ? null : new File(settings.lastFolder));
     chooser.setDialogTitle(text("chooseFiles"));
     chooser.setMultiSelectionEnabled(true);
-    chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+    // folders too: a collection of thousands of games is a folder of folders
+    chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
     chooser.setFileFilter(new FileNameExtensionFilter("SGF / ZIP", "sgf", "zip"));
     if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
     File[] files = chooser.getSelectedFiles();
     if (files == null || files.length == 0) return;
+    File named = files[0].isDirectory() ? files[0] : files[0].getParentFile();
     if (files[0].getParentFile() != null) {
       settings.lastFolder = files[0].getParentFile().getAbsolutePath();
       settings.save(service.directory());
     }
-    String suggested =
-        files[0].getParentFile() == null
-            ? text("defaultCollection")
-            : files[0].getParentFile().getName();
+    String suggested = named == null ? text("defaultCollection") : named.getName();
     JComboBox<String> name =
         collectionChooser(collections.isEmpty() ? suggested : collections.get(0).name());
     int answer =

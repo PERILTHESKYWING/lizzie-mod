@@ -219,7 +219,7 @@ final class PlayerStrengthChart extends JComponent {
         } else {
           g.setColor(ExplorerTheme.SURFACE);
           g.fill(dot);
-          g.setColor(p.outcome() < 0 ? new Color(0xFF, 0x8A, 0x80) : color);
+          g.setColor(p.outcome() < 0 ? PlayerStrengthRows.LOST : color);
           g.draw(dot);
         }
         if (i == picked) {
@@ -284,7 +284,7 @@ final class PlayerStrengthChart extends JComponent {
     g.setColor(ExplorerTheme.MUTED);
     g.drawString(lost, x, 19);
     g.setStroke(new BasicStroke(1.5f));
-    g.setColor(new Color(0xFF, 0x8A, 0x80));
+    g.setColor(PlayerStrengthRows.LOST);
     g.draw(new Ellipse2D.Double(x - 13, 10, 8, 8));
     x -= 22 + fm.stringWidth(won);
     g.setColor(ExplorerTheme.MUTED);

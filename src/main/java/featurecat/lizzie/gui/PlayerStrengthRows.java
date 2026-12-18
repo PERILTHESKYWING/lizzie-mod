@@ -1,7 +1,6 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.rating.PlayerRatings;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -20,14 +19,17 @@ import javax.swing.JList;
 import javax.swing.ListCellRenderer;
 
 /**
- * The player list of the strength window: name and level on top, games and margin below, and a slim
- * bar from 15 kyu to AI with the player's usual range and their level on it.
+ * The player list of the strength window: name and level on top, and under them a slim bar from 15
+ * kyu to AI with the player's usual range and their level on it, followed by their number of games.
  */
 final class PlayerStrengthRows extends JComponent
     implements ListCellRenderer<PlayerRatings.Player> {
-  static final int HEIGHT = 58;
+  static final int HEIGHT = 60;
   static final Color ACCENT = CandidateTableStyle.SELECTED_TEXT;
   static final Color SELECTED = new Color(0x2F, 0x6B, 0x5E);
+
+  /** Lost games and falling levels. */
+  static final Color LOST = new Color(0xFF, 0x8A, 0x80);
 
   /** The bar's ends on the rank scale: 15 kyu and AI. */
   static final double LOWEST = -13;
@@ -89,34 +91,22 @@ final class PlayerStrengthRows extends JComponent
       g.fillRect(0, 0, w, getHeight());
       if (player == null) return;
       Font base = getFont() == null ? new Font(Font.DIALOG, Font.PLAIN, 12) : getFont();
-      Font levelFont = base.deriveFont(Font.BOLD, 16f);
-      g.setFont(levelFont);
+      g.setFont(base.deriveFont(Font.BOLD, 17f));
       String level = shortRank(player.strength(), text);
       int levelWidth = g.getFontMetrics().stringWidth(level);
       g.setColor(selected ? Color.WHITE : ACCENT);
-      g.drawString(level, w - 12 - levelWidth, 22);
-      g.setFont(base.deriveFont(Font.BOLD, 14f));
+      g.drawString(level, w - 14 - levelWidth, 25);
+      g.setFont(base.deriveFont(Font.BOLD, 15f));
       g.setColor(ExplorerTheme.TEXT);
-      g.drawString(clip(player.name(), g.getFontMetrics(), w - 36 - levelWidth), 12, 21);
+      g.drawString(clip(player.name(), g.getFontMetrics(), w - 40 - levelWidth), 14, 25);
 
-      g.setFont(base.deriveFont(Font.PLAIN, 12.5f));
-      g.setColor(selected ? new Color(0xDD, 0xF1, 0xEC) : ExplorerTheme.MUTED);
-      String detail = MessageFormat.format(text.apply("rating.games"), player.games().size());
-      if (player.names().size() > 1) {
-        detail +=
-            " · " + MessageFormat.format(text.apply("rating.moreNames"), player.names().size());
-      }
-      if (!player.declared().isEmpty()) {
-        detail +=
-            " · " + MessageFormat.format(text.apply("rating.declaredShort"), player.declared());
-      }
-      String margin =
-          Double.isFinite(player.margin()) ? "± " + one(player.margin()) : text.apply("rating.few");
-      int marginWidth = g.getFontMetrics().stringWidth(margin);
-      g.drawString(margin, w - 12 - marginWidth, 39);
-      g.drawString(clip(detail, g.getFontMetrics(), w - 36 - marginWidth), 12, 39);
-
-      paintBar(g, 12, 47, w - 24);
+      // the games behind the level, read at the end of the bar
+      g.setFont(base.deriveFont(Font.PLAIN, 14f));
+      String games = MessageFormat.format(text.apply("rating.games"), player.games().size());
+      int gamesWidth = g.getFontMetrics().stringWidth(games);
+      g.setColor(selected ? Color.WHITE : ExplorerTheme.TEXT);
+      g.drawString(games, w - 14 - gamesWidth, 47);
+      paintBar(g, 14, 40, w - 42 - gamesWidth);
     } finally {
       g.dispose();
     }
@@ -133,11 +123,9 @@ final class PlayerStrengthRows extends JComponent
     }
     if (Double.isFinite(player.strength())) {
       double c = x + width * position(player.strength());
+      // one plain dot, no ring
       g.setColor(selected ? Color.WHITE : ACCENT);
       g.fill(new Ellipse2D.Double(c - 4, y - 2, 8, 8));
-      g.setStroke(new BasicStroke(1.5f));
-      g.setColor(selected ? SELECTED : ExplorerTheme.SURFACE);
-      g.draw(new Ellipse2D.Double(c - 4, y - 2, 8, 8));
     }
   }
 
