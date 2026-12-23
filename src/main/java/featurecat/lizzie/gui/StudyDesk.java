@@ -41,6 +41,15 @@ interface StudyDesk {
   /** Closes the Opening Explorer when it has the column beside the board. */
   default void clearSide() {}
 
+  /** Plays {@code points} after {@code node} as a variation of the game, and shows its end. */
+  default void play(BoardHistoryNode node, List<Integer> points) {
+    GrillMeHost game = game();
+    game.show(node);
+    for (int point : points) {
+      if (point >= 0) game.play(point % game.boardWidth(), point / game.boardWidth());
+    }
+  }
+
   /** Starts Grill Me on these mistakes; false when it cannot start. */
   boolean grill(List<StudyMove> mistakes);
 
