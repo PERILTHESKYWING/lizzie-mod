@@ -15,6 +15,7 @@ final class StudyText extends StudyPart implements StudyColumn.ByWidth {
   private Color color;
   private double shown = 1;
   private boolean oneLine;
+  private int within;
 
   StudyText(String text, int size, boolean strong, Color color) {
     this.text = text;
@@ -42,6 +43,22 @@ final class StudyText extends StudyPart implements StudyColumn.ByWidth {
     return this;
   }
 
+  /** Keeps it on one line that is no wider than this, in smaller letters where it must be. */
+  StudyText within(int width) {
+    within = width;
+    return this;
+  }
+
+  private int letters() {
+    int fitting = size;
+    while (within > 0
+        && fitting > StudyUi.BODY
+        && getFontMetrics(StudyUi.font(text, strong, fitting)).stringWidth(text) > within) {
+      fitting--;
+    }
+    return fitting;
+  }
+
   void setText(String value) {
     setText(value, color);
   }
@@ -65,8 +82,8 @@ final class StudyText extends StudyPart implements StudyColumn.ByWidth {
     repaint();
   }
 
-  private FontMetrics metrics() {
-    return getFontMetrics(StudyUi.font(text, strong, size));
+  FontMetrics metrics() {
+    return getFontMetrics(StudyUi.font(text, strong, letters()));
   }
 
   private int lineHeight() {
@@ -92,7 +109,7 @@ final class StudyText extends StudyPart implements StudyColumn.ByWidth {
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       StudyUi.smooth(g);
-      g.setFont(StudyUi.font(text, strong, size));
+      g.setFont(StudyUi.font(text, strong, letters()));
       FontMetrics metrics = g.getFontMetrics();
       g.setColor(shown >= 1 ? color : StudyUi.alpha(color, shown));
       List<String> lines = StudyUi.wrap(metrics, text, getWidth());

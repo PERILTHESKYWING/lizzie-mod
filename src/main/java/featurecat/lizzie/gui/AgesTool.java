@@ -84,7 +84,7 @@ final class AgesTool implements StudyTool {
     erasTab = StudyButton.choice(StudyTexts.get("Study.ages.eras"), () -> show(ERAS));
     ranksTab = StudyButton.choice(StudyTexts.get("Study.ages.ranks"), () -> show(RANKS));
     playOn = StudyButton.main("", this::playOn);
-    keep = StudyButton.words(StudyTexts.get("Study.keepLine"), this::keep);
+    keep = StudyButton.plain(StudyTexts.get("Study.keepLine"), this::keep);
     askLater = new Timer(SETTLE_MILLIS, event -> ask());
     askLater.setRepeats(false);
     build();
@@ -103,7 +103,7 @@ final class AgesTool implements StudyTool {
     view.add(scroll, BorderLayout.CENTER);
     StudyColumn foot = new StudyColumn(StudyUi.PAD);
     foot.put(playOn, 12);
-    foot.put(StudyRow.natural(0, keep), 8);
+    foot.put(keep, 8);
     foot.setBorder(BorderFactory.createEmptyBorder(0, 0, 14, 0));
     view.add(foot, BorderLayout.SOUTH);
   }
@@ -191,7 +191,10 @@ final class AgesTool implements StudyTool {
             row.setPoints(percent(found.share(move)));
             row.write(true);
             explain(player);
-            if (views.size() == players.size()) everyoneThere();
+            if (views.size() == players.size()) {
+              list.put(StudyText.muted(StudyTexts.get("Study.ages.legend")), 16);
+              everyoneThere();
+            }
           });
     }
     asking.ask(
@@ -248,28 +251,16 @@ final class AgesTool implements StudyTool {
     if (chosen == null) drawEveryone();
   }
 
-  /** Each favourite move with whoever plays it: "1990", or "2015+" when it stays so from there. */
+  /** Each favourite move with the first of those who play it, such as "1990" or "15k". */
   static Map<String, String> tags(List<Player> players, Map<Player, HumanView> views) {
-    Map<String, List<Integer>> who = new LinkedHashMap<>();
-    for (int i = 0; i < players.size(); i++) {
-      HumanView found = views.get(players.get(i));
-      if (found == null) continue;
-      who.computeIfAbsent(found.favourite(), k -> new ArrayList<>()).add(i);
-    }
     Map<String, String> tags = new LinkedHashMap<>();
-    who.forEach(
-        (move, places) -> {
-          int first = places.get(0);
-          int last = places.get(places.size() - 1);
-          boolean allFromHere =
-              places.size() > 1
-                  && last == players.size() - 1
-                  && places.size() == players.size() - first;
-          String label = players.get(first).label();
-          if (allFromHere) label += "+";
-          else if (places.size() > 1) label += "\u2013" + players.get(last).label();
-          tags.put(move, label);
-        });
+    for (Player player : players) {
+      HumanView found = views.get(player);
+      if (found != null) tags.putIfAbsent(found.favourite(), player.label());
+    }
+    if (tags.size() == 1 && views.size() > 1) {
+      tags.replaceAll((move, label) -> StudyTexts.get("Study.ages.all"));
+    }
     return tags;
   }
 
@@ -308,7 +299,7 @@ final class AgesTool implements StudyTool {
       boolean first = at == 0;
       board.tag(
           point,
-          String.valueOf(Math.round(100 * found.share(move))),
+          percent(found.share(move)),
           first ? StudyUi.TEXT : PLATE,
           first ? PLATE : StudyUi.TEXT,
           at);

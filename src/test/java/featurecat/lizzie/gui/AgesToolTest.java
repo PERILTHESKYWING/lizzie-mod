@@ -113,7 +113,16 @@ class AgesToolTest {
     Map<AgesTool.Player, HumanView> views = new HashMap<>();
     String[] moves = {"A1", "B2", "A1", "C3", "C3"};
     for (int i = 0; i < 5; i++) views.put(players.get(i), new HumanView(Map.of(moves[i], 0.5)));
-    assertEquals(
-        Map.of("A1", "1850\u20131990", "B2", "1935", "C3", "2015+"), AgesTool.tags(players, views));
+    assertEquals(Map.of("A1", "1850", "B2", "1935", "C3", "2015"), AgesTool.tags(players, views));
+    for (AgesTool.Player player : players) views.put(player, new HumanView(Map.of("D6", 0.8)));
+    assertEquals(Map.of("D6", StudyTexts.get("Study.ages.all")), AgesTool.tags(players, views));
+  }
+
+  @Test
+  void aLongTitleFitsBesideTheCross() {
+    StudyText title = StudyText.title("What would they play in this position?").within(262);
+    title.setSize(262, 40);
+    assertEquals(1, StudyUi.wrap(title.metrics(), title.text(), 262).size());
+    assertTrue(title.metrics().stringWidth(title.text()) <= 262);
   }
 }
