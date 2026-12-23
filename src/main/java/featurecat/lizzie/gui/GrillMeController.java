@@ -261,6 +261,17 @@ final class GrillMeController {
     return start(side, GrillPicker.pick(blunders(), side));
   }
 
+  /** Starts a round on mistakes another tool picked. */
+  boolean start(List<GrillPuzzle> puzzles) {
+    boolean black = puzzles.stream().anyMatch(GrillPuzzle::black);
+    boolean white = puzzles.stream().anyMatch(puzzle -> !puzzle.black());
+    GrillPicker.Side side =
+        black && white
+            ? GrillPicker.Side.BOTH
+            : black ? GrillPicker.Side.BLACK : GrillPicker.Side.WHITE;
+    return start(side, GrillPicker.pick(puzzles, side));
+  }
+
   /** Starts a round on the puzzles of the last one not solved at the first try. */
   boolean retryMissed() {
     if (session == null) {

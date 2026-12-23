@@ -44,6 +44,12 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
       }
       return;
     }
+    if (e.getButton() == MouseEvent.BUTTON1
+        && frame.study != null
+        && frame.study.boardClicked(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()))) {
+      Input.tempDrag = false;
+      return;
+    }
     if (boardButton && frame.hasActiveHumanSlGame()) {
       // AI Coach owns the board until its teardown transaction completes. Route before setup,
       // drag, markup, engine-game, and context-menu handling so no stale mode can mutate the
