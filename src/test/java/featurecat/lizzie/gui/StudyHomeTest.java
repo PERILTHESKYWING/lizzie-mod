@@ -1,0 +1,85 @@
+package featurecat.lizzie.gui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.study.GameMovesTest;
+import java.awt.event.KeyEvent;
+import java.io.IOException;
+import javax.swing.JPanel;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+class StudyHomeTest {
+  private final FakeStudyDesk desk =
+      new FakeStudyDesk(
+          () -> {
+            throw new IOException("no engine");
+          });
+  private final StudyHome home = new StudyHome(desk);
+  private final BoardHistoryNode root = new BoardHistoryNode(BoardData.empty(19, 19));
+  private final BoardHistoryNode first = root.add(GameMovesTest.move(15, 3, true, 1));
+
+  {
+    desk.game.root = root;
+    desk.game.current = root;
+    GameMovesTest.analyse(
+        first,
+        500,
+        60,
+        3,
+        GameMovesTest.candidate("D4", 0, 300, 60, 3),
+        GameMovesTest.candidate("Q4", 1, 100, 40, -4.2));
+  }
+
+  @AfterEach
+  void stop() {
+    home.thinkFirst().reveal();
+    home.caption().leave();
+  }
+
+  private static KeyEvent key(int code, int modifiers) {
+    return new KeyEvent(
+        new JPanel(), KeyEvent.KEY_PRESSED, 0, modifiers, code, KeyEvent.CHAR_UNDEFINED);
+  }
+
+  @Test
+  void altDownGoesToTheNextCriticalPositionAndHidesTheMoves() {
+    assertTrue(home.keyPressed(key(KeyEvent.VK_DOWN, KeyEvent.ALT_DOWN_MASK)));
+    assertSame(first, desk.game.current);
+    assertTrue(desk.suggestionsHidden);
+    assertTrue(home.caption().isVisible());
+    assertTrue(home.caption().text().contains("7"), home.caption().text());
+    home.thinkFirst().reveal();
+    assertFalse(desk.suggestionsHidden);
+  }
+
+  @Test
+  void theEndIsSaidAndTheBoardStays() {
+    desk.game.current = first;
+    home.critical(true);
+    assertSame(first, desk.game.current);
+    assertFalse(desk.suggestionsHidden);
+    assertEquals(StudyTexts.get("Study.critical.none"), home.caption().text());
+  }
+
+  @Test
+  void otherKeysAndModesAreLeftAlone() {
+    assertFalse(home.keyPressed(key(KeyEvent.VK_DOWN, 0)));
+    assertFalse(home.keyPressed(key(KeyEvent.VK_LEFT, KeyEvent.ALT_DOWN_MASK)));
+    desk.taken = true;
+    home.critical(true);
+    assertSame(root, desk.game.current);
+  }
+
+  @Test
+  void theCaptionNeverTakesTheMouse() {
+    home.say("Hello");
+    assertFalse(home.caption().contains(5, 5));
+    assertTrue(home.caption().getX() > 0 && home.caption().getY() > 600);
+  }
+}

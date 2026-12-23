@@ -17,6 +17,7 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 final class WholeGameAnalysisResultView {
   private BoardHistoryNode analyzedRoot;
   private boolean held;
+  private boolean thinking;
 
   void activate(BoardHistoryNode root) {
     analyzedRoot = root;
@@ -25,6 +26,15 @@ final class WholeGameAnalysisResultView {
   /** Hides every suggestion while {@code value} is true; false gives the display back. */
   void hold(boolean value) {
     held = value;
+  }
+
+  /** The same for the seconds {@link ThinkFirst} gives the player before the engine speaks. */
+  void hideForThinking(boolean value) {
+    thinking = value;
+  }
+
+  boolean isHidden() {
+    return held || thinking;
   }
 
   boolean isActiveForGame(BoardHistoryNode currentRoot) {
@@ -36,22 +46,22 @@ final class WholeGameAnalysisResultView {
   }
 
   boolean hasVisibleMoveEvaluation(BoardHistoryNode currentRoot, BoardHistoryNode displayedNode) {
-    return !held && isActiveForGame(currentRoot) && hasCachedMoveEvaluation(displayedNode);
+    return !isHidden() && isActiveForGame(currentRoot) && hasCachedMoveEvaluation(displayedNode);
   }
 
   boolean shouldShowSuggestions(
       BoardHistoryNode currentRoot, BoardHistoryNode displayedNode, boolean configuredValue) {
-    return !held && (configuredValue || hasVisibleSuggestions(currentRoot, displayedNode));
+    return !isHidden() && (configuredValue || hasVisibleSuggestions(currentRoot, displayedNode));
   }
 
   boolean shouldShowSuggestionWinrate(
       BoardHistoryNode currentRoot, BoardHistoryNode displayedNode, boolean configuredValue) {
-    return !held && (configuredValue || hasVisibleSuggestions(currentRoot, displayedNode));
+    return !isHidden() && (configuredValue || hasVisibleSuggestions(currentRoot, displayedNode));
   }
 
   boolean shouldShowSuggestionPlayouts(
       BoardHistoryNode currentRoot, BoardHistoryNode displayedNode, boolean configuredValue) {
-    return !held && (configuredValue || hasVisibleSuggestions(currentRoot, displayedNode));
+    return !isHidden() && (configuredValue || hasVisibleSuggestions(currentRoot, displayedNode));
   }
 
   int effectiveMoveRankLimit(

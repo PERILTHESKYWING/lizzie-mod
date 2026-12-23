@@ -5,6 +5,7 @@ import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
+import java.awt.Rectangle;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -19,6 +20,7 @@ final class FakeStudyDesk implements StudyDesk {
   final StudyEngine engine;
   final HumanLens lens;
   boolean taken;
+  boolean suggestionsHidden;
   List<StudyMove> grilled = List.of();
   String downloadProblem;
   int downloads;
@@ -67,6 +69,16 @@ final class FakeStudyDesk implements StudyDesk {
             .put("komi", 7.5)
             .put("boardXSize", 19)
             .put("boardYSize", 19));
+  }
+
+  @Override
+  public Rectangle boardArea() {
+    return new Rectangle(0, 0, 800, 800);
+  }
+
+  @Override
+  public void hideSuggestions(boolean hidden) {
+    suggestionsHidden = hidden;
   }
 
   @Override
