@@ -466,8 +466,8 @@ public class WinrateGraph {
     int step = Math.max(1, preferred.height + 1);
     int[] dys = {-step, step, -2 * step, 2 * step, -3 * step, 3 * step};
     int[] dxs = {0, preferred.width + 4, -(preferred.width + 4)};
-    for (int dy : dys) {
-      for (int dx : dxs) {
+    for (int dx : dxs) {
+      for (int dy : dys) {
         Rectangle candidate =
             clampToBounds(
                 new Rectangle(
@@ -1518,8 +1518,6 @@ public class WinrateGraph {
       String scoreString = formatScoreLead(drawmSoreMean, Lizzie.resourceBundle);
       int stringWidth = g.getFontMetrics().stringWidth(scoreString);
       int x = posx + (mScoreMoveNum * width / numMoves) - stringWidth / 2;
-      x = Math.max(x, origParams[0]);
-      x = Math.min(x, origParams[0] + origParams[2] - stringWidth);
       drawPlacedString(g, scoreString, x, mScoreHeight, graphTextBoxes);
     }
 
@@ -1542,10 +1540,15 @@ public class WinrateGraph {
       int x = posx + (cmovenum * width / numMoves) - stringWidth / 2;
       x = Math.max(x, origParams[0]);
       x = Math.min(x, origParams[0] + origParams[2] - stringWidth);
-      if (mx >= 0) {
-        if (Math.abs(x - mx) < stringWidth) noC = true;
+      if (mx >= 0 && Math.abs(x - mx) < stringWidth) noC = true;
+      if (curScoreMoveNum >= 0) {
+        int scoreX = posx + curScoreMoveNum * width / numMoves;
+        int scoreY = scoreLabelY(posy, height, drawCurSoreMean) + WinrateGraphStyle.SCORE_LABEL_GAP;
+        graphTextBoxes.add(WinrateGraphStyle.markerBox(scoreX, scoreY));
       }
       drawPlacedString(g, wrString, x, cwrHeight, graphTextBoxes);
+      graphTextBoxes.add(
+          WinrateGraphStyle.markerBox(posx + cmovenum * width / numMoves, oriWrHeight));
     }
     if (curScoreMoveNum >= 0) {
       g.setColor(Color.YELLOW);
@@ -1588,8 +1591,6 @@ public class WinrateGraph {
       String scoreString = formatScoreLead(drawCurSoreMean, Lizzie.resourceBundle);
       int stringWidth = g.getFontMetrics().stringWidth(scoreString);
       int x = posx + (curScoreMoveNum * width / numMoves) - stringWidth / 2;
-      x = Math.max(x, origParams[0]);
-      x = Math.min(x, origParams[0] + origParams[2] - stringWidth);
       drawPlacedString(g, scoreString, x, cScoreHeight, graphTextBoxes);
     }
     if (width >= 150) {

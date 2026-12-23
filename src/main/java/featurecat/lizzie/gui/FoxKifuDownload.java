@@ -25,7 +25,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
 import java.io.IOException;
-import java.text.DecimalFormat;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -229,7 +228,7 @@ public class FoxKifuDownload extends JFrame {
             }
           }
         });
-    TableCellRenderer tcr = new ColorTableCellRenderer();
+    TableCellRenderer tcr = new OnlineKifuList.RowRenderer();
     table.setDefaultRenderer(Object.class, tcr);
     scrollPane = new JScrollPane(table);
     getContentPane().add(scrollPane, BorderLayout.CENTER);
@@ -803,7 +802,7 @@ public class FoxKifuDownload extends JFrame {
       kifuInfo.chessid = jsonObject.optString("chessid");
       kifuInfo.totalMoves = jsonObject.optInt("movenum");
       kifuInfo.isWin = isCurrentUserWin(jsonObject);
-      kifuInfo.result = buildResultText(jsonObject, kifuInfo.isWin);
+      kifuInfo.result = resultOf(jsonObject);
       return kifuInfo;
     } catch (JSONException e) {
       return null;
@@ -814,37 +813,14 @@ public class FoxKifuDownload extends JFrame {
     return jsonObject.has(key) ? formatFoxRank(jsonObject.optInt(key), Lizzie.resourceBundle) : "";
   }
 
-  private String buildResultText(JSONObject jsonObject, boolean isCurrentUserWin)
-      throws JSONException {
-    String result = "";
-    int winner = jsonObject.optInt("winner", -1);
-    int point = jsonObject.optInt("point", -3); // -3: won, no margin given
-    int rule = jsonObject.optInt("rule", -1);
-    if (winner == 1 || winner == 2) {
-      if (winner == 1) {
-        result = Lizzie.resourceBundle.getString("FoxKifuDownload.black");
-      } else {
-        result = Lizzie.resourceBundle.getString("FoxKifuDownload.white");
-      }
-      if (point < 0) {
-        if (point == -1) result += Lizzie.resourceBundle.getString("FoxKifuDownload.winByRes");
-        else if (point == -2)
-          result += Lizzie.resourceBundle.getString("FoxKifuDownload.winByTime");
-        else result += Lizzie.resourceBundle.getString("FoxKifuDownload.win");
-      } else {
-        String unit = "";
-        if (rule == 1) unit = Lizzie.resourceBundle.getString("FoxKifuDownload.stones");
-        if (rule == 0) unit = Lizzie.resourceBundle.getString("FoxKifuDownload.points");
-        String scoreText = formatPointValue(point);
-        result +=
-            Lizzie.config.isChinese
-                ? Lizzie.resourceBundle.getString("FoxKifuDownload.win") + scoreText + unit
-                : " +" + scoreText + unit;
-      }
-    } else {
-      result = Lizzie.resourceBundle.getString("FoxKifuDownload.other");
-    }
-    return result;
+  /** The missing margin of a won game reads -3, so it is not taken for 0. */
+  private static String resultOf(JSONObject jsonObject) {
+    return OnlineKifuList.result(
+        jsonObject.optInt("winner", -1),
+        jsonObject.optInt("point", -3),
+        jsonObject.optInt("rule", -1),
+        Lizzie.config.isChinese,
+        key -> Lizzie.resourceBundle.getString("FoxKifuDownload." + key));
   }
 
   static String formatFoxRank(int rawRank, ResourceBundle resources) {
@@ -858,10 +834,6 @@ public class FoxKifuDownload extends JFrame {
     return rank > 0
         ? rank + resources.getString("FoxKifuDownload.rank.dan")
         : (Math.abs(rank) + 1) + resources.getString("FoxKifuDownload.rank.kyu");
-  }
-
-  private String formatPointValue(int point) {
-    return new DecimalFormat("0.##").format(point / 100.0d);
   }
 
   private boolean isCurrentUserWin(JSONObject jsonObject) throws JSONException {
@@ -1106,21 +1078,6 @@ public class FoxKifuDownload extends JFrame {
       current = "";
       pendingPrevious = null;
     }
-  }
-}
-
-class ColorTableCellRenderer extends DefaultTableCellRenderer {
-
-  public Component getTableCellRendererComponent(
-      JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-    super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
-    setHorizontalAlignment(CENTER);
-    if (table.getValueAt(row, 9).toString().equals("true")) {
-      setForeground(Color.RED);
-    } else {
-      setForeground(Color.GRAY);
-    }
-    return this;
   }
 }
 

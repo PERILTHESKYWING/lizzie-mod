@@ -36,6 +36,14 @@ final class WinrateGraphStyle {
         graph[0] + LABEL_PAD + 1, graph[1] + 1, graph[2] - 2 * LABEL_PAD - 2, graph[3] - 2);
   }
 
+  /**
+   * What a marker on the current move takes from the labels. It starts at the marker's middle: a
+   * label's box ends below its digits, so the digits still stay above the marker.
+   */
+  static Rectangle markerBox(int x, int y) {
+    return new Rectangle(x - 6, y - 1, 12, 8);
+  }
+
   /** A curve stroke with round ends and joins, so segments meet without notches or gaps. */
   static Stroke curve(float width) {
     return new BasicStroke(

@@ -353,6 +353,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   logical fonts (Dialog...) fall back. `util/FallbackFonts.of` gives the named face with the
   system's fallback (what `AppleStyleSupport.workspaceFont` and the board names use). Build a
   font from a name with it, not `new Font(...)`, where users' text (names, comments) is shown.
+- Texts come from `Lizzie.resourceBundle`, never from `ResourceBundle.getBundle(...)`: `Lizzie.main` sets the JVM locale to
+  English, so a bundle looked up by itself is always English (`ChosenLanguageTest`). Pop-up menus of the dark panels are
+  styled by `gui/DarkMenu`, rows of the online kifu lists by `gui/OnlineKifuList`.
 - Windows of their own (dialogs) use the `JFont*` controls and `AppleStyleSupport.installTextFieldStyle` for formatted and
   password fields; `AppleStyleSupport` adds the padding to text buttons outside the main window only. Links are
   `gui/LinkLabel`. SGF text values go through `rules/SgfText.escape/unescape` (names, results), root details through

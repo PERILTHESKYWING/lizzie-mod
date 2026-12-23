@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.util.KataGoAssetCatalog;
 import featurecat.lizzie.util.KataGoAutoSetupHelper;
 import featurecat.lizzie.util.KataGoAutoSetupHelper.DownloadCancelledException;
@@ -47,7 +48,7 @@ final class KataGoModelUpgradeFlow {
   /** Switches the engine to a downloaded, verified network (KataGo Auto Setup does the work). */
   private final Consumer<Path> switcher;
 
-  private final ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
+  private final ResourceBundle bundle = Lizzie.resourceBundle;
   private JDialog progressDialog;
   private JLabel progressLabel;
   private JProgressBar progressBar;

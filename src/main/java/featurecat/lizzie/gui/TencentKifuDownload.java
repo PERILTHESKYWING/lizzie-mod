@@ -23,7 +23,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
-import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -214,7 +213,7 @@ public class TencentKifuDownload extends JFrame {
             }
           }
         });
-    table.setDefaultRenderer(Object.class, new TencentKifuCellRenderer());
+    table.setDefaultRenderer(Object.class, new OnlineKifuList.RowRenderer());
     AccessibilitySupport.named(
         table, text("TencentKifuDownload.title"), text("TencentKifuDownload.title"));
     scrollPane = new JScrollPane(table);
@@ -754,29 +753,12 @@ public class TencentKifuDownload extends JFrame {
   }
 
   private String buildResultText(JSONObject jsonObject) {
-    String result = "";
-    int winner = jsonObject.optInt("winner", 0);
-    int point = jsonObject.optInt("point", 0);
-    int rule = jsonObject.optInt("rule", 0);
-    if (winner == 1 || winner == 2) {
-      result = winner == 1 ? text("TencentKifuDownload.black") : text("TencentKifuDownload.white");
-      if (point < 0) {
-        if (point == -1) result += text("TencentKifuDownload.winByRes");
-        else if (point == -2) result += text("TencentKifuDownload.winByTime");
-        else result += text("TencentKifuDownload.win");
-      } else {
-        String unit =
-            rule == 1 ? text("TencentKifuDownload.stones") : text("TencentKifuDownload.points");
-        String scoreText = new DecimalFormat("0.##").format(point / 100.0d);
-        result +=
-            Lizzie.config.isChinese
-                ? text("TencentKifuDownload.win") + scoreText + unit
-                : " +" + scoreText + unit;
-      }
-    } else {
-      result = text("TencentKifuDownload.other");
-    }
-    return result;
+    return OnlineKifuList.result(
+        jsonObject.optInt("winner", 0),
+        jsonObject.optInt("point", 0),
+        jsonObject.optInt("rule", 0),
+        Lizzie.config.isChinese,
+        key -> text("TencentKifuDownload." + key));
   }
 
   private boolean isCurrentUserWin(JSONObject jsonObject) {
@@ -949,16 +931,6 @@ public class TencentKifuDownload extends JFrame {
 
   private String text(String key) {
     return Lizzie.resourceBundle.getString(key);
-  }
-
-  private class TencentKifuCellRenderer extends DefaultTableCellRenderer {
-    public Component getTableCellRendererComponent(
-        JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-      super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
-      setHorizontalAlignment(CENTER);
-      setForeground("true".equals(table.getValueAt(row, 9).toString()) ? Color.RED : Color.GRAY);
-      return this;
-    }
   }
 
   private class TencentKifuButtonRenderer implements TableCellRenderer {

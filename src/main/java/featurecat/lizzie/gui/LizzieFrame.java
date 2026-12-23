@@ -3437,7 +3437,6 @@ public class LizzieFrame extends JFrame {
       try {
         Lizzie.config.persist();
       } catch (IOException e) {
-        // TODO Auto-generated catch block
         e.printStackTrace();
       }
     }
@@ -14548,6 +14547,7 @@ public class LizzieFrame extends JFrame {
         return;
       }
       if (column == 0) setText(CandidateTableStyle.rankWithMove(getText(), moveName));
+      else CandidateTableText.fit(this);
       super.paintComponent(g);
       CandidateTableStyle.paintBars((Graphics2D) g, column, getText(), getWidth(), getHeight());
     }

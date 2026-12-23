@@ -29,4 +29,13 @@ class CandidateTableTextTest {
     assertEquals(0, CandidateTableText.differenceIn("Pass"), 1e-9);
     assertEquals(0, CandidateTableText.differenceIn(null), 1e-9);
   }
+
+  @Test
+  void aNarrowColumnKeepsTheValueWhole() {
+    String cell = CandidateTableText.valueWithDifference(54.2, -0.1);
+    assertEquals("54.2 ↓0.1", CandidateTableText.fitting(cell, String::length, 9));
+    assertEquals("54.2", CandidateTableText.fitting(cell, String::length, 8));
+    assertEquals("7.3 ↑0.4", CandidateTableText.fitting("7.3 ↑0.4", String::length, 8));
+    assertEquals("12345", CandidateTableText.fitting("12345", String::length, 3));
+  }
 }

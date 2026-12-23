@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.explorer.BoardPositionAdapter;
 import featurecat.lizzie.explorer.CanonicalPosition;
 import featurecat.lizzie.explorer.GoPosition;
@@ -73,7 +74,7 @@ final class OpeningExplorerPanel extends JPanel {
   private final OpeningExplorerService service;
   private final OpeningExplorerSettings settings;
   private final OpeningExplorerMarks marks = new OpeningExplorerMarks();
-  private final ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
+  private final ResourceBundle bundle = Lizzie.resourceBundle;
 
   private final JButton collectionsButton = new JButton();
   private final JLabel summary = new JLabel(" ");
@@ -633,7 +634,7 @@ final class OpeningExplorerPanel extends JPanel {
     JMenuItem folder = new JMenuItem(text("openFolder"));
     folder.addActionListener(e -> openFolder());
     menu.add(folder);
-    menu.show(anchor, 0, anchor.getHeight());
+    DarkMenu.style(menu).show(anchor, 0, anchor.getHeight());
   }
 
   private void saveAndRequery() {
@@ -742,7 +743,7 @@ final class OpeningExplorerPanel extends JPanel {
     JMenuItem fox = new JMenuItem(text("importFox"));
     fox.addActionListener(e -> chooseFoxImport());
     menu.add(fox);
-    menu.show(anchor, 0, anchor.getHeight());
+    DarkMenu.style(menu).show(anchor, 0, anchor.getHeight());
   }
 
   private JComboBox<String> collectionChooser(String suggested) {

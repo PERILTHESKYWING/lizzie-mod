@@ -1,6 +1,8 @@
 package featurecat.lizzie.gui;
 
 import java.util.Locale;
+import java.util.function.ToIntFunction;
+import javax.swing.JLabel;
 
 /** Text of the candidate tables' winrate and score cells for the move actually played. */
 final class CandidateTableText {
@@ -15,6 +17,21 @@ final class CandidateTableText {
     String shown = String.format(Locale.ENGLISH, "%.1f", value);
     String gap = String.format(Locale.ENGLISH, "%.1f", Math.abs(difference));
     return "0.0".equals(gap) ? shown : shown + " " + (difference > 0 ? "↑" : "↓") + gap;
+  }
+
+  /**
+   * The cell as it is, or in a column too narrow for the difference just its value, never "54…".
+   */
+  static String fitting(String cell, ToIntFunction<String> width, int available) {
+    if (cell == null || width.applyAsInt(cell) <= available) return cell;
+    int gap = Math.max(cell.indexOf(" ↓"), cell.indexOf(" ↑"));
+    return gap > 0 ? cell.substring(0, gap) : cell;
+  }
+
+  /** {@link #fitting} for a table cell drawn by {@code label}. */
+  static void fit(JLabel label) {
+    ToIntFunction<String> width = label.getFontMetrics(label.getFont())::stringWidth;
+    label.setText(fitting(label.getText(), width, label.getWidth() - 4));
   }
 
   /**

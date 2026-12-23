@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.explorer.FoxLinks;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
@@ -96,8 +97,7 @@ final class PlayerStrengthWindow {
   private final Executor background;
   private final Consumer<Runnable> post;
   private final RatingStore store;
-  private final java.util.ResourceBundle bundle =
-      java.util.ResourceBundle.getBundle("l10n.DisplayStrings");
+  private final java.util.ResourceBundle bundle = Lizzie.resourceBundle;
 
   // State, on the event thread only.
   private List<OpeningDatabase.GameRef> games = List.of();
@@ -288,10 +288,13 @@ final class PlayerStrengthWindow {
         list -> {
           if (!closed) kifus.setCollections(list);
         });
+    Set<Integer> chosen = kifus.selected();
     library.games(
-        kifus.selected(),
+        chosen,
         list -> {
-          if (!closed && ticket == loadTicket) setGames(list);
+          if (closed || ticket != loadTicket) return;
+          kifus.setCounted(chosen, list.size());
+          setGames(list);
         });
   }
 
@@ -963,9 +966,7 @@ final class PlayerStrengthWindow {
     JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildLeft(), buildRight());
     split.setDividerLocation(330);
     split.setResizeWeight(0);
-    split.setBorder(BorderFactory.createEmptyBorder());
-    split.setDividerSize(1);
-    split.setBackground(ExplorerTheme.BORDER);
+    PlayerStrengthStyle.thinDivider(split);
     content.add(split, BorderLayout.CENTER);
     JPanel foot = new JPanel(new BorderLayout(16, 0));
     foot.setBackground(ExplorerTheme.HEADER);

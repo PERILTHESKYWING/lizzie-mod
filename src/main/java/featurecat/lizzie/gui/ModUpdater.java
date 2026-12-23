@@ -49,7 +49,7 @@ final class ModUpdater {
           Pattern.quote(ModUpdateManifest.JAR_NAME) + "|lizzie-mod-[0-9a-f]{7,40}\\.jar");
 
   private final Window owner;
-  private final ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
+  private final ResourceBundle bundle = Lizzie.resourceBundle;
 
   ModUpdater(Window owner) {
     this.owner = owner;

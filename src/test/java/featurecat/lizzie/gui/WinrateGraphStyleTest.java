@@ -44,6 +44,21 @@ class WinrateGraphStyleTest {
   }
 
   @Test
+  void aLabelStaysAboveItsOwnMarkerAndMovesOffTheOtherOne() {
+    java.awt.Rectangle bounds = WinrateGraphStyle.labelBounds(new int[] {0, 0, 200, 120});
+    // the winrate's label above its point at y = 60: text 16 high, 4 of it below the digits
+    java.awt.Rectangle label = new java.awt.Rectangle(80, 42, 40, 16);
+    java.util.List<java.awt.Rectangle> own =
+        new java.util.ArrayList<>(java.util.List.of(WinrateGraphStyle.markerBox(100, 60)));
+    assertEquals(label, WinrateGraph.placeGraphLabelBox(label, bounds, own));
+    // the score marker sits on that label
+    java.awt.Rectangle score = WinrateGraphStyle.markerBox(100, 50);
+    java.awt.Rectangle placed =
+        WinrateGraph.placeGraphLabelBox(label, bounds, java.util.List.of(score));
+    assertTrue(placed.y + placed.height <= 50, placed.toString());
+  }
+
+  @Test
   void withoutABackdropLayerOnlyTheTextIsDrawn() {
     BufferedImage curves = new BufferedImage(120, 40, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g = curves.createGraphics();

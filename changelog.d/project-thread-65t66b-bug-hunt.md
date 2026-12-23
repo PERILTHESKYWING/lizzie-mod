@@ -17,3 +17,7 @@
   - Find problems and Solve: the tsumego solver says so at once when a position is too open to solve, instead of searching for its whole time limit.
   - The narrow side panel shortens its texts instead of cutting them off.
   - English texts: typos, wrong shortcut names and machine-translated labels are rewritten in plain words. Messages that were always in Chinese (capture from screen, starting another program) follow your language, and a program that fails to start says why.
+  - The opening explorer, Player strength, Update mod and Update AI model are in the language you chose; they were always in English.
+  - Player strength counts a game that is in two collections once, and its menus and the explorer's are dark like the windows they open from.
+  - Fox and Tencent kifu lists: only the result is coloured (it used to be the whole row), and the messages and results are in plain English.
+  - The candidate table shortens a value that does not fit instead of cutting it in half.
