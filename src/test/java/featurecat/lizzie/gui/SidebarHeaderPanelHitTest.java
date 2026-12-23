@@ -64,6 +64,22 @@ class SidebarHeaderPanelHitTest {
   }
 
   @Test
+  void aNarrowSidebarShowsBothTabsWhole() {
+    useEnglishLabels();
+    Font font = new Font(Font.DIALOG, Font.BOLD, 12);
+    Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+    int end = SidebarHeaderPanel.tabsEnd(false, g.getFontMetrics(font));
+
+    assertEquals(
+        font, SidebarHeaderPanel.fittingFont(font, false, end, g::getFontMetrics), "room enough");
+    Font smaller = SidebarHeaderPanel.fittingFont(font, false, end - 4, g::getFontMetrics);
+    assertTrue(smaller.getSize() < 12, "\"Problem moves\" was cut off");
+    assertTrue(SidebarHeaderPanel.tabsEnd(false, g.getFontMetrics(smaller)) <= end - 4);
+    assertEquals(10, SidebarHeaderPanel.fittingFont(font, false, 40, g::getFontMetrics).getSize());
+    g.dispose();
+  }
+
+  @Test
   void appleSegmentedControlStillUsesFullHalves() {
     FontMetrics metrics = headerMetrics();
 

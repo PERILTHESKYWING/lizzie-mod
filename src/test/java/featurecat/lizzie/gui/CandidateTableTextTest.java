@@ -38,4 +38,12 @@ class CandidateTableTextTest {
     assertEquals("7.3 ↑0.4", CandidateTableText.fitting("7.3 ↑0.4", String::length, 8));
     assertEquals("12345", CandidateTableText.fitting("12345", String::length, 3));
   }
+
+  @Test
+  void aNarrowRankColumnKeepsTheMove() {
+    assertEquals("3  G15", CandidateTableText.fittingMove("3", "G15", String::length, 6));
+    assertEquals("3 G15", CandidateTableText.fittingMove("3", "G15", String::length, 5));
+    assertEquals("G15", CandidateTableText.fittingMove("3", "G15", String::length, 4));
+    assertEquals("3", CandidateTableText.fittingMove("3", "pass", String::length, 1));
+  }
 }

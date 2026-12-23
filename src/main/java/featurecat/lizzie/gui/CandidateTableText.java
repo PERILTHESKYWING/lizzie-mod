@@ -28,6 +28,23 @@ final class CandidateTableText {
     return gap > 0 ? cell.substring(0, gap) : cell;
   }
 
+  /**
+   * The first column's "3 G15", or in a column too narrow for it "3 G15" or just "G15": the rows
+   * are in rank order anyway, but "3 G…" does not say which move it is about.
+   */
+  static String fittingMove(String rank, String move, ToIntFunction<String> width, int available) {
+    String whole = CandidateTableStyle.rankWithMove(rank, move);
+    if (width.applyAsInt(whole) <= available || !whole.contains("  ")) return whole;
+    String tight = whole.replace("  ", " ");
+    return width.applyAsInt(tight) <= available ? tight : move.trim();
+  }
+
+  /** {@link #fittingMove} for a table cell drawn by {@code label}. */
+  static void fitMove(JLabel label, String move) {
+    ToIntFunction<String> width = label.getFontMetrics(label.getFont())::stringWidth;
+    label.setText(fittingMove(label.getText(), move, width, label.getWidth() - 4));
+  }
+
   /** {@link #fitting} for a table cell drawn by {@code label}. */
   static void fit(JLabel label) {
     ToIntFunction<String> width = label.getFontMetrics(label.getFont())::stringWidth;

@@ -21,3 +21,5 @@
   - Player strength counts a game that is in two collections once, and its menus and the explorer's are dark like the windows they open from.
   - Fox and Tencent kifu lists: only the result is coloured (it used to be the whole row), and the messages and results are in plain English.
   - The candidate table shortens a value that does not fit instead of cutting it in half.
+  - The variation tree stays at the current move after a game is opened or the window is resized; it jumped to the top until the next step.
+  - Comments can be read while you type them (it was white text on light grey), the sidebar has slim dark scroll bars, and in a small window the candidate table keeps the name of each move and "Problem moves" is no longer cut off.
