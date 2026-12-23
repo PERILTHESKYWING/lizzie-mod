@@ -21,11 +21,15 @@ import java.util.List;
 /**
  * The player's level as the nearest ridge of the mountains: the higher the ground, the stronger the
  * play. The line is the level itself, nothing is added to it; the ink under it thins out into the
- * mist, and beyond today there is only mist.
+ * mist, and beyond today there is only mist. The heights are named with levels as they are written
+ * everywhere else ("2.0 kyu", "1.0 dan"), so a level can be read off the picture.
  */
 final class ProgressRidge {
   /** Room beyond today, where the ridge runs out. */
-  static final int AHEAD = 96;
+  static final int AHEAD = 92;
+
+  /** Ranks the picture shows at least: less would make hills out of doubt. */
+  private static final double SPAN = 1.3;
 
   private record Node(double day, double level, double sd, int game) {}
 
@@ -81,9 +85,16 @@ final class ProgressRidge {
       lo = Math.min(lo, n.level);
       hi = Math.max(hi, n.level);
     }
-    double pad = Math.max(0.3, (1.7 - (hi - lo)) / 2);
+    double pad = Math.max(0.3, (SPAN - (hi - lo)) / 2);
     low = lo - pad;
-    high = hi + pad * 0.8;
+    // the next grade is always in sight, but for the last
+    double next = Math.floor(last.level) + 1;
+    high = Math.max(hi + pad * 0.6, next <= 11 ? next + 0.06 : 0);
+  }
+
+  /** The first day shown. */
+  LocalDate start() {
+    return LocalDate.ofEpochDay((long) from);
   }
 
   double first() {
@@ -147,14 +158,11 @@ final class ProgressRidge {
       Point mouse) {
     double right = area.getMaxX() - AHEAD;
     double perDay = (right - area.getX()) / (to - from);
-    int grades = 0;
     for (int d = (int) Math.ceil(low); d <= high; d++) {
-      if (d < low + 0.12) continue;
       double y = y(d, top, bottom);
-      g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.10));
+      g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.14));
       g.setStroke(new BasicStroke(1f));
       g.draw(new Line2D.Double(area.getX(), y, area.getMaxX(), y));
-      grades++;
     }
     paintInk(g, area, top, bottom, right, perDay, drawn);
     Path2D.Double line = new Path2D.Double();
@@ -168,21 +176,16 @@ final class ProgressRidge {
     g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     g.setColor(ProgressStyle.WOOD);
     g.draw(line);
-    // the names of the grades stand on the ink, over it
-    if (grades > 0) {
-      for (int d = (int) Math.ceil(low); d <= high; d++) {
-        if (d < low + 0.12) continue;
-        double y = y(d, top, bottom);
-        String name = texts.grade(ProgressTexts.gradeOf(d + 1e-6));
-        ProgressStyle.text(
-            g,
-            name,
-            false,
-            ProgressStyle.SMALL,
-            StudyUi.alpha(ProgressStyle.TEXT, 0.72),
-            area.getX() + ProgressStyle.PAD,
-            y - 6);
-      }
+    // the heights are named in the mist past today, where no line crosses the names
+    for (int d = (int) Math.ceil(low); d <= high; d++) {
+      ProgressStyle.right(
+          g,
+          texts.level(d),
+          false,
+          ProgressStyle.SMALL,
+          StudyUi.alpha(ProgressStyle.TEXT, 0.85),
+          area.getMaxX() - 16,
+          y(d, top, bottom) - 7);
     }
     double sy = y(at(from + (end - area.getX()) / perDay), top, bottom);
     int under = -1;
@@ -207,12 +210,11 @@ final class ProgressRidge {
         g.draw(new Line2D.Double(end, sy, end, area.getMaxY()));
         String number = ProgressTexts.number(best.level);
         ProgressStyle.centred(
-            g, number, true, 30, ProgressStyle.TEXT, Math.max(area.getX() + 40, end), sy - 24);
+            g, number, true, 30, ProgressStyle.TEXT, Math.max(area.getX() + 40, end), sy - 22);
       }
     }
-    // the player: a white stone on the ridge
-    double r = 11;
-    ProgressStyle.stone(g, end, sy - r - 1, r, false);
+    // the player: a white stone where the line has got to
+    ProgressStyle.stone(g, end, sy, 11, false);
     return under;
   }
 
@@ -242,9 +244,8 @@ final class ProgressRidge {
       for (int x = 0; x < w; x++) {
         double day = from + Math.min(x, endX) / scale / perDay;
         double beyond = Math.max(0, x - endX);
-        // past today the ground sinks away
         double level = at(day);
-        double yTop = (y(level, top, bottom) - area.getY()) * scale + beyond * beyond / fade * 0.8;
+        double yTop = (y(level, top, bottom) - area.getY()) * scale;
         double gone = Math.min(1, beyond / fade);
         double strength = 1 - gone * gone * (3 - 2 * gone);
         double depth = 190 * scale;

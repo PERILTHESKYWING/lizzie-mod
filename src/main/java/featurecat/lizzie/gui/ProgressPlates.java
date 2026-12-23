@@ -1,14 +1,17 @@
 package featurecat.lizzie.gui;
 
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.font.TextAttribute;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.Map;
 
 /** Draws wooden name plates: cypress with brush writing, or black lacquer for the grades. */
 final class ProgressPlates {
@@ -17,6 +20,15 @@ final class ProgressPlates {
   /** Boards on the picture; the last one is too grey to use. */
   private static final int PIECES = 5;
 
+  /** What a plate is on the wall. */
+  enum Kind {
+    /** The name of a grade: black lacquer with light characters. */
+    GRADE,
+    PLAYER,
+    /** The player's own, with their seal at the foot. */
+    MINE
+  }
+
   private ProgressPlates() {}
 
   /**
@@ -24,8 +36,6 @@ final class ProgressPlates {
    * names lie on their side as on a book's spine.
    *
    * @param grain picks the piece of wood
-   * @param lacquer a grade's plate: black with light characters
-   * @param mine the player's own, with their seal at the foot
    */
   static void paint(
       Graphics2D g,
@@ -35,11 +45,14 @@ final class ProgressPlates {
       double y,
       double w,
       double h,
-      boolean lacquer,
-      boolean mine) {
+      Kind kind) {
+    boolean lacquer = kind == Kind.GRADE;
+    boolean mine = kind == Kind.MINE;
     Shape body = new RoundRectangle2D.Double(x, y, w, h, 3, 3);
+    // the player's own plate hangs in front of the others
+    double off = mine ? 7 : 4;
     g.setColor(new Color(0, 0, 0, 110));
-    g.fill(new RoundRectangle2D.Double(x + 2, y + 4, w, h, 4, 4));
+    g.fill(new RoundRectangle2D.Double(x + off / 2, y + off, w, h, 4, 4));
     if (lacquer) {
       g.setColor(new Color(0x17, 0x13, 0x11));
       g.fill(body);
@@ -53,7 +66,8 @@ final class ProgressPlates {
       g.fill(new Rectangle2D.Double(x + 1, y + h - 1.6, w - 2, 1.6));
       g.fill(new Rectangle2D.Double(x + w - 1.2, y, 1.2, h));
     }
-    double foot = mine ? w * 0.62 + 8 : 0;
+    double s = w * 0.7;
+    double foot = mine ? s + 10 : 0;
     write(
         g,
         name,
@@ -61,10 +75,11 @@ final class ProgressPlates {
         y + h * 0.045,
         w,
         h * 0.91 - foot,
-        lacquer ? new Color(0xDD, 0xC2, 0x86) : ProgressStyle.BRUSH);
+        lacquer
+            ? new Color(0xDD, 0xC2, 0x86)
+            : ProgressStyle.BRUSH);
     if (mine) {
-      double s = w * 0.56;
-      ProgressStyle.seal(g, "棋", x + (w - s) / 2, y + h - s - w * 0.16, s, 1);
+      ProgressStyle.seal(g, "棋", x + (w - s) / 2, y + h - s - w * 0.15, s, 1);
     }
   }
 
@@ -150,11 +165,11 @@ final class ProgressPlates {
       return;
     }
     double size = w * 0.80;
-    g.setFont(ProgressStyle.plate(name, (float) size));
+    g.setFont(close(ProgressStyle.plate(name, (float) size)));
     double wide = g.getFontMetrics().getStringBounds(name, g).getWidth();
     if (wide > h) {
       size = Math.max(w * 0.42, size * h / wide);
-      g.setFont(ProgressStyle.plate(name, (float) size));
+      g.setFont(close(ProgressStyle.plate(name, (float) size)));
     }
     FontMetrics fm = g.getFontMetrics();
     String shown = StudyUi.fit(fm, name, (int) h);
@@ -167,6 +182,11 @@ final class ProgressPlates {
         g.getFont().createGlyphVector(g.getFontRenderContext(), "xon").getVisualBounds();
     g.drawString(shown, 0f, (float) -low.getCenterY());
     g.setTransform(old);
+  }
+
+  /** Letters and digits closer together than the face sets them among Chinese characters. */
+  private static Font close(Font font) {
+    return font.deriveFont(Map.of(TextAttribute.TRACKING, -0.1f));
   }
 
   /** Whether a name is written from top to bottom. */

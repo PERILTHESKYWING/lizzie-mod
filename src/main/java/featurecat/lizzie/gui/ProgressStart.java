@@ -283,7 +283,7 @@ final class ProgressStart extends JPanel {
             base,
             w - 36);
       } else {
-        String count = texts.format("wall.games", line.name().games());
+        String count = texts.games(line.name().games());
         double room = ProgressStyle.width(g, count, false, ProgressStyle.BODY);
         ProgressStyle.fitted(g, line.name().name(), true, 20, c, 18, base, w - 60 - room);
         ProgressStyle.right(g, count, false, ProgressStyle.BODY, ProgressStyle.MUTED, w - 18, base);

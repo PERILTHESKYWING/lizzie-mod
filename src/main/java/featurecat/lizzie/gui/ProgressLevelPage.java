@@ -122,7 +122,18 @@ final class ProgressLevelPage extends ProgressPage {
     Rectangle2D area = new Rectangle2D.Double(0, 0, width, HERO);
     ProgressStyle.cover(g, ProgressStyle.picture("ridges"), 0, 0, width, HERO, 0.35, 1);
     double drawn = grows ? StudyMotion.settle(StudyMotion.part(moved, 0, 0.85)) : 1;
-    int game = ridge.paint(g, texts, area, 190, HERO - 74, drawn, mouse);
+    int game = ridge.paint(g, texts, area, 200, HERO - 66, drawn, mouse);
+    Color faint = StudyUi.alpha(ProgressStyle.TEXT, 0.8);
+    double days = HERO - 18;
+    ProgressStyle.text(g, day(ridge.start()), false, ProgressStyle.SMALL, faint, pad, days);
+    ProgressStyle.centred(
+        g,
+        texts.get("today"),
+        false,
+        ProgressStyle.SMALL,
+        faint,
+        width - (double) ProgressRidge.AHEAD,
+        days);
     // the number
     double t = StudyMotion.settle(StudyMotion.part(moved, 0.35, 1));
     double level = before + (data.level() - before) * t;
@@ -147,6 +158,11 @@ final class ProgressLevelPage extends ProgressPage {
       zone(new Rectangle2D.Double(0, 150, width, HERO - 150), () -> host.openGame(id), null);
     }
     tabs(g, width);
+  }
+
+  /** A day of this year without the year. */
+  private String day(LocalDate day) {
+    return day.getYear() == data.today().getYear() ? texts.day(day) : texts.dayAndYear(day);
   }
 
   /** What is still missing to the next grade. */
@@ -222,7 +238,7 @@ final class ProgressLevelPage extends ProgressPage {
     Streak s = data.streak();
     double at = x + 20;
     String days = Integer.toString(s.days());
-    at += ProgressStyle.text(g, days, true, ProgressStyle.BIG, ProgressStyle.TEXT, at, y + 50);
+    at += ProgressStyle.text(g, days, true, ProgressStyle.BIG, ProgressStyle.TEXT, at, y + 46);
     ProgressStyle.text(
         g,
         texts.get(s.days() == 1 ? "streak.day" : "streak.days"),
@@ -230,7 +246,7 @@ final class ProgressLevelPage extends ProgressPage {
         ProgressStyle.BODY,
         ProgressStyle.TEXT,
         at + 8,
-        y + 50);
+        y + 46);
     ProgressStyle.right(
         g,
         texts.format("streak.best", s.best()),
@@ -238,21 +254,35 @@ final class ProgressLevelPage extends ProgressPage {
         ProgressStyle.SMALL,
         ProgressStyle.MUTED,
         x + w - 20,
-        y + 50);
+        y + 46);
     // the last seven days as stones on a line of the board
-    double step = (w - 40 - 22) / 6;
-    double line = y + 92;
+    double step = (w - 40 - 26) / 6;
+    double line = y + 79;
     g.setColor(ProgressStyle.LINE);
     g.setStroke(new BasicStroke(1.5f));
     g.draw(new java.awt.geom.Line2D.Double(x + 20, line, x + w - 20, line));
     for (int i = 0; i < 7; i++) {
-      double cx = x + 31 + i * step;
-      switch (s.week().get(i)) {
+      double cx = x + 33 + i * step;
+      Streak.Day day = s.week().get(i);
+      switch (day) {
         case PLAYED -> ProgressStyle.stone(g, cx, line, 11, false);
         case REST -> ring(g, cx, line, 5, ProgressStyle.MUTED);
         case OPEN -> ring(g, cx, line, 10, ProgressStyle.WOOD);
         default -> {}
       }
+      // a rest day says so: it is why a row can have a gap
+      String name =
+          day == Streak.Day.REST
+              ? texts.get("streak.rest")
+              : texts.weekday(data.today().minusDays(6 - i));
+      ProgressStyle.centred(
+          g,
+          name,
+          i == 6,
+          ProgressStyle.SMALL,
+          i == 6 ? ProgressStyle.TEXT : ProgressStyle.MUTED,
+          cx,
+          y + CARD - 15);
     }
     zone(new RoundRectangle2D.Double(x, y, w, CARD, 20, 20), null, texts.get("streak.tip"));
   }

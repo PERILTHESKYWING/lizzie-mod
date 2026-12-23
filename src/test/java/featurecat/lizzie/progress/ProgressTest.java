@@ -127,6 +127,29 @@ class ProgressTest {
     assertTrue(p.wall().stream().noneMatch(w -> w.name().equals("p3")));
   }
 
+  /** Half of the games are won, all by players of the same rank: none of them is the stronger. */
+  @Test
+  void anOpponentIsNotStrongerForHavingWon() {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    for (int i = 0; i < 80; i++) {
+      boolean won = i % 2 == 0;
+      games.add(
+          Games.ranked(
+              i,
+              TODAY.minusDays(80 - i),
+              "p" + i,
+              "3d",
+              won ? "B+R" : "W+R",
+              Games.story(200, won ? 0.95 : 0.05, 1)));
+    }
+    Progress p =
+        new Progress.Library(games, PlayerDirectory.of(List.of(), List.of()))
+            .of("me", TODAY, folder);
+    List<Averages.Bar> whom = Averages.of(Averages.Split.OPPONENT, p.games());
+    assertEquals(80, whom.get(1).games(), "all of them count as equal");
+    assertEquals(40, p.peers().get(Averages.Group.HELD).games(), "winners and losers are peers");
+  }
+
   @Test
   void datesOfRecords() {
     assertEquals(LocalDate.of(2025, 3, 4), Progress.day("2025-03-04"));

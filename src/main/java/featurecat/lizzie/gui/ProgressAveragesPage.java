@@ -21,6 +21,9 @@ final class ProgressAveragesPage extends ProgressPage {
   private static final int HEAD = 82;
   private static final int CARD = 292;
 
+  /** Room for the names of the groups. */
+  private static final int NAMES = 118;
+
   /** Standard errors apart that make a difference real. */
   private static final double REAL = 1.8;
 
@@ -96,9 +99,12 @@ final class ProgressAveragesPage extends ProgressPage {
     double gap = 18;
     double w = (width - 2.0 * pad - gap) / 2;
     double t = StudyMotion.settle(moved);
-    levels(g, Split.COLOUR, games, pad, HEAD, w, t);
+    List<Bar> colours = Averages.of(Split.COLOUR, games);
+    List<Bar> opponents = Averages.of(Split.OPPONENT, games);
+    double[] scale = scale(colours, opponents);
+    levels(g, Split.COLOUR, colours, scale, pad, HEAD, w, t);
     stages(g, games, pad + w + gap, HEAD, w, t);
-    levels(g, Split.OPPONENT, games, pad, HEAD + CARD + gap, w, t);
+    levels(g, Split.OPPONENT, opponents, scale, pad, HEAD + CARD + gap, w, t);
     leads(g, games, pad + w + gap, HEAD + CARD + gap, w, t);
   }
 
@@ -120,19 +126,28 @@ final class ProgressAveragesPage extends ProgressPage {
         g, words, false, ProgressStyle.BODY, ProgressStyle.TEXT, x + 22, y + CARD - 54, w - 44);
   }
 
-  /** Levels as stones on a line, with how far each can be off. */
-  private void levels(
-      Graphics2D g, Split split, List<MyGame> games, double x, double y, double w, double t) {
-    head(g, split, x, y, w);
-    List<Bar> bars = Averages.of(split, games);
+  /** The levels at both ends of the lines, the same for every group, or null without any. */
+  static double[] scale(List<Bar> some, List<Bar> others) {
     double low = Double.POSITIVE_INFINITY;
     double high = Double.NEGATIVE_INFINITY;
-    for (Bar b : bars) {
-      if (!b.enough()) continue;
-      low = Math.min(low, b.value() - b.error());
-      high = Math.max(high, b.value() + b.error());
+    for (List<Bar> bars : List.of(some, others)) {
+      for (Bar b : bars) {
+        if (!b.enough()) continue;
+        low = Math.min(low, b.value() - b.error());
+        high = Math.max(high, b.value() + b.error());
+      }
     }
-    if (low > high) {
+    if (low > high) return null;
+    double half = Math.max(1.0, (high - low) / 2 + 0.2);
+    return new double[] {(low + high) / 2 - half, (low + high) / 2 + half};
+  }
+
+  /** Levels as stones on a line, with how far each can be off. */
+  private void levels(
+      Graphics2D g, Split split, List<Bar> bars, double[] scale, double x, double y, double w,
+      double t) {
+    head(g, split, x, y, w);
+    if (scale == null || bars.stream().noneMatch(Bar::enough)) {
       foot(g, texts.get("averages.few"), x, y, w);
       return;
     }
@@ -143,33 +158,46 @@ final class ProgressAveragesPage extends ProgressPage {
     g.setColor(StudyUi.alpha(ProgressStyle.WOOD, 0.65));
     g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     g.draw(new Line2D.Double(x + w - 22 - tw - 34, y + 33, x + w - 22 - tw - 12, y + 33));
-    double mid = (low + high) / 2;
-    double half = Math.max(1.0, (high - low) / 2 + 0.25);
-    double from = x + 22 + 118;
-    double to = x + w - 22 - 58;
-    double at = y + 80 + (3 - bars.size()) * 16;
+    double from = x + 22 + NAMES;
+    double to = x + w - 22 - 84;
+    double at = y + 80;
+    double step = bars.size() == 2 ? 50 : 42;
+    // the heights of the ranks, named under the lines
+    double deep = at + step * (bars.size() - 1) + 18;
+    for (int d = (int) Math.ceil(scale[0]); d <= scale[1]; d++) {
+      double tick = from + (d - scale[0]) / (scale[1] - scale[0]) * (to - from);
+      g.setColor(ProgressStyle.LINE);
+      g.setStroke(new BasicStroke(1.5f));
+      g.draw(new Line2D.Double(tick, at - 14, tick, deep));
+      String name = texts.level(d);
+      double half = ProgressStyle.width(g, name, false, ProgressStyle.SMALL) / 2;
+      if (tick - half < from - 20 || tick + half > to + 40) continue;
+      ProgressStyle.centred(
+          g, name, false, ProgressStyle.SMALL, ProgressStyle.MUTED, tick, deep + 18);
+    }
     for (Bar b : bars) {
       label(g, b, x, at);
       g.setColor(ProgressStyle.LINE);
       g.setStroke(new BasicStroke(1.5f));
       g.draw(new Line2D.Double(from, at, to, at));
       if (b.enough()) {
-        double cx = (from + to) / 2 + ((b.value() - mid) / half) * (to - from) / 2 * t;
-        double e = b.error() / half * (to - from) / 2;
+        double rank = (to - from) / (scale[1] - scale[0]);
+        double cx = (from + to) / 2 + (b.value() - (scale[0] + scale[1]) / 2) * rank * t;
+        double e = b.error() * rank;
         g.setColor(StudyUi.alpha(ProgressStyle.WOOD, 0.65));
         g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(new Line2D.Double(cx - e, at, cx + e, at));
         ProgressStyle.stone(g, cx, at, 11, b.group() == Group.BLACK);
         ProgressStyle.right(
             g,
-            ProgressTexts.number(b.value()),
+            texts.level(b.value()),
             true,
-            ProgressStyle.BODY + 2,
+            ProgressStyle.BODY,
             ProgressStyle.TEXT,
             x + w - 22,
             at + 7);
       }
-      at += bars.size() == 2 ? 56 : 46;
+      at += step;
     }
     foot(g, split == Split.COLOUR ? colourWords(bars) : opponentWords(bars), x, y, w);
   }
@@ -203,7 +231,7 @@ final class ProgressAveragesPage extends ProgressPage {
         b.enough() ? ProgressStyle.TEXT : ProgressStyle.MUTED,
         x + 22,
         at + 6,
-        112);
+        NAMES - 8);
   }
 
   /** Points lost per move, against what others of the same level lose. */
@@ -223,9 +251,13 @@ final class ProgressAveragesPage extends ProgressPage {
     bars(g, bars, x, y, w, t, most * 1.08, false);
     Bar worst = null;
     double gap = 0;
+    boolean all = true;
     for (Bar b : bars) {
       Bar p = data.peers().get(b.group());
-      if (p == null || !b.enough()) continue;
+      if (p == null || !b.enough()) {
+        all = false;
+        continue;
+      }
       double d = b.apart(p);
       if (Math.abs(d) > Math.abs(gap)) {
         gap = d;
@@ -236,7 +268,8 @@ final class ProgressAveragesPage extends ProgressPage {
     if (worst == null) {
       words = texts.get("stage.noPeers");
     } else if (Math.abs(gap) < REAL) {
-      words = texts.get("stage.same");
+      // nothing is said about a stage that has no one to compare with
+      words = texts.get(all ? "stage.same" : "stage.noPeers");
     } else {
       words =
           texts.format(
@@ -277,9 +310,9 @@ final class ProgressAveragesPage extends ProgressPage {
       double t,
       double full,
       boolean percent) {
-    double from = x + 22 + 118;
+    double from = x + 22 + NAMES;
     double to = x + w - 22 - 58;
-    double at = y + 80 + (3 - bars.size()) * 16;
+    double at = y + 80;
     boolean marked = false;
     for (Bar b : bars) {
       label(g, b, x, at);
@@ -295,7 +328,7 @@ final class ProgressAveragesPage extends ProgressPage {
             g,
             percent
                 ? Math.round(100 * b.value()) + "%"
-                : String.format(java.util.Locale.US, "%.2f", b.value()),
+                : ProgressTexts.one(b.value()),
             true,
             ProgressStyle.BODY + 2,
             ProgressStyle.TEXT,

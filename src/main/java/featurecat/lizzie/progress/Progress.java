@@ -249,9 +249,9 @@ public record Progress(
           (id, t) -> {
             if (id.equals(me)) return;
             for (SkillTrack.Point p : t.points()) {
-              if (Math.abs(p.hindsight() - level) > PEER) continue;
               PlayerRatings.Game g = games.get(p.gameId());
               boolean black = directory.id(g.black()).equals(id);
+              if (!(Math.abs(known(t, p, black) - level) <= PEER)) continue;
               int outcome = PlayerRatings.outcome(g.result());
               sides.add(new Averages.Side(black, black ? outcome : -outcome, g.rating().story()));
             }
@@ -263,6 +263,17 @@ public record Progress(
         }
       }
       return peers;
+    }
+
+    /**
+     * A player's level at one of their games as other games and their rank tell it. With one or two
+     * games the estimate is mostly that game itself: whoever won it would look stronger.
+     */
+    private double known(SkillTrack track, SkillTrack.Point p, boolean black) {
+      if (track.points().size() >= PLATE_GAMES) return p.hindsight();
+      PlayerRatings.Game g = games.get(p.gameId());
+      boolean ranked = Double.isFinite(SkillModel.declared(black ? g.blackRank() : g.whiteRank()));
+      return ranked ? p.before() : Double.NaN;
     }
 
     private List<MyGame> mine(String me, SkillTrack track) {
@@ -287,6 +298,7 @@ public record Progress(
                 p.day() == SkillModel.NO_DAY ? null : LocalDate.ofEpochDay(p.day()),
                 other.trim(),
                 then == null ? Double.NaN : then.hindsight(),
+                then == null ? Double.NaN : known(theirs, then, !black),
                 theirs == null ? 0 : theirs.points().size(),
                 black,
                 outcome,

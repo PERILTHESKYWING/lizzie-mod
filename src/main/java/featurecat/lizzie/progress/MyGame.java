@@ -8,6 +8,8 @@ import java.time.LocalDate;
  *
  * @param day when it was played, or null when the record has no date
  * @param opponentLevel the opponent's level at the time, NaN when they are nobody
+ * @param opponentKnown the opponent's level as far as it is known without this game, NaN when only
+ *     this game tells: who is met by chance must not be sorted by how the meeting went
  * @param opponentGames graded games the opponent has
  * @param outcome 1 won, -1 lost, 0 unknown or drawn
  * @param result the record's own words ("B+3.5")
@@ -21,6 +23,7 @@ public record MyGame(
     LocalDate day,
     String opponent,
     double opponentLevel,
+    double opponentKnown,
     int opponentGames,
     boolean black,
     int outcome,

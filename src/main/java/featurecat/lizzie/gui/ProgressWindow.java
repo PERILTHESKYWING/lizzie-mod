@@ -189,6 +189,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
             texts, month, data.track(), best, this::knock, this::ended, System::currentTimeMillis);
     stage.add(film, FILM);
     cards.show(stage, FILM);
+    side.setVisible(false); // the film has the whole window
     film.start();
   }
 
@@ -196,6 +197,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     ProgressFilm over = film;
     film = null;
     cards.show(stage, PAGE);
+    side.setVisible(data != null);
     if (over != null) stage.remove(over);
   }
 
@@ -268,7 +270,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     }
     data = progress;
     nav.show(progress);
-    side.setVisible(true);
+    side.setVisible(film == null);
     for (ProgressPage p : pages.values()) p.show(progress);
     if (first) go(place);
   }

@@ -136,8 +136,7 @@ final class ProgressNav extends JComponent {
           18,
           38,
           HEAD - 36,
-          false,
-          false);
+          ProgressPlates.Kind.PLAYER);
       ProgressStyle.fitted(
           g, data.name(), true, ProgressStyle.HEAD, ProgressStyle.TEXT, 80, 56, w - 80 - 16);
       ProgressStyle.fitted(

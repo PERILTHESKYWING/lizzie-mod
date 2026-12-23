@@ -20,7 +20,7 @@ public enum Seal {
   DAN_9("九段", Kind.LEVEL),
 
   // games
-  STRONGER("勝強", Kind.GAME),
+  STRONGER("爆冷", Kind.GAME),
   DRAGON("屠龍", Kind.GAME),
   COMEBACK("逆轉", Kind.GAME),
   HALF_POINT("半目", Kind.GAME),

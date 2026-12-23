@@ -32,6 +32,7 @@ class SealRulesTest {
         DAY.plusDays(id),
         "other",
         opponent,
+        opponent,
         10,
         true,
         outcome,
@@ -58,6 +59,20 @@ class SealRulesTest {
     games.add(game(5, 3.4, 0.9, -1, 3, null, "W+R"));
     assertEquals(
         Set.of(Seal.DAN_1, Seal.DAN_2, Seal.DAN_3), SealRules.of(games, List.of()).keySet());
+  }
+
+  @Test
+  void aDanSealWaitsUntilTheLevelStaysThere() {
+    List<MyGame> games = new ArrayList<>();
+    for (int i = 0; i < 12; i++) games.add(game(i, i % 4 == 3 ? 0.8 : 1.2, 0.5, -1, 1, null, "R"));
+    assertFalse(SealRules.of(games, List.of()).containsKey(Seal.DAN_1));
+    games.add(game(12, 1.2, 0.5, -1, 1, null, "R"));
+    games.add(game(13, 1.2, 0.5, -1, 1, null, "R"));
+    games.add(game(14, 1.2, 0.5, -1, 1, null, "R"));
+    games.add(game(15, 1.1, 0.5, -1, 1, null, "R"));
+    assertFalse(SealRules.of(games, List.of()).containsKey(Seal.DAN_1));
+    games.add(game(16, 1.2, 0.5, -1, 1, null, "R"));
+    assertTrue(SealRules.of(games, List.of()).containsKey(Seal.DAN_1));
   }
 
   @Test

@@ -11,7 +11,7 @@ import java.util.TreeSet;
 
 /** Finds the first time each {@link Seal} was earned in a player's games. */
 final class SealRules {
-  /** Games before the level is settled enough to be called a dan. */
+  /** Games before the level is settled, and games in a row it stays at a dan to be called one. */
   static final int SETTLED_GAMES = 5;
 
   static final double SETTLED_SD = 1.0;
@@ -42,7 +42,10 @@ final class SealRules {
     for (MyGame g : games) {
       n++;
       if (n >= SETTLED_GAMES && g.sd() <= SETTLED_SD) {
-        for (Seal s : Seal.values()) if (s.dan() > 0 && g.after() >= s.dan()) earn(found, s, g);
+        // one lucky evening does not make a dan: the level has to stay there
+        double held = Double.POSITIVE_INFINITY;
+        for (MyGame m : games.subList(n - SETTLED_GAMES, n)) held = Math.min(held, m.after());
+        for (Seal s : Seal.values()) if (s.dan() > 0 && held >= s.dan()) earn(found, s, g);
       }
       if (n > PEAK_GAMES && g.after() > best + 0.05) earn(found, Seal.PEAK, g);
       if (n >= SETTLED_GAMES) best = Math.max(best, g.after());

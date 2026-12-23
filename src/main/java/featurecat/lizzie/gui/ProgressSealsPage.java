@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.progress.MyGame;
+import featurecat.lizzie.progress.NextSeals;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Seal;
 import featurecat.lizzie.progress.SealBook;
@@ -17,6 +18,14 @@ final class ProgressSealsPage extends ProgressPage {
   private static final int UNROLL_MILLIS = 900;
 
   private List<Seal> stamping = List.of();
+  /** Where the paper hangs, and how long it is. */
+  private static final double TOP = 80;
+
+  private static final double TALL = 466;
+
+  /** Seals to come that are shown. */
+  private static final int NEXT = 3;
+
   private int knocked;
   private int unroll = UNROLL_MILLIS;
 
@@ -109,7 +118,7 @@ final class ProgressSealsPage extends ProgressPage {
 
   @Override
   int heightFor(int width) {
-    return 700;
+    return (int) (TOP + TALL) + 216;
   }
 
   @Override
@@ -119,8 +128,16 @@ final class ProgressSealsPage extends ProgressPage {
     double open = unrolled();
     double pad = ProgressStyle.PAD + 10;
     double full = width - 2 * pad;
-    double top = 48;
-    double tall = 452;
+    double top = TOP;
+    double tall = TALL;
+    ProgressStyle.text(
+        g,
+        texts.format("seals.count", data.stamps().size(), Seal.values().length),
+        true,
+        ProgressStyle.HEAD + 2,
+        ProgressStyle.TEXT,
+        ProgressStyle.PAD,
+        48);
     double pw = Math.max(40, full * open);
     // the paper, let down between its two rollers
     g.setColor(new Color(0, 0, 0, 100));
@@ -130,7 +147,7 @@ final class ProgressSealsPage extends ProgressPage {
     ProgressStyle.cover(g, ProgressStyle.picture("paper"), pad, top, full, tall, 0, 0);
     double left = pad + 48;
     double room = full - 96;
-    double y = top + 26;
+    double y = top + 20;
     Seal pointed = null;
     double gap = 18;
     double size = Math.min(78, (room - gap * 8) / 9);
@@ -151,17 +168,26 @@ final class ProgressSealsPage extends ProgressPage {
         if (over) pointed = s;
         SealBook.Stamp stamp = data.stamps().get(s);
         paintSeal(g, s, stamp != null, over, x, y, size);
+        ProgressStyle.centred(
+            g,
+            name(texts, s),
+            false,
+            ProgressStyle.SMALL,
+            StudyUi.alpha(ProgressStyle.BRUSH, stamp != null || over ? 0.95 : 0.6),
+            x + size / 2,
+            y + size + 21);
         if (open >= 1 && stamp != null && has(stamp.gameId())) {
           zone(x - 6, y - 6, size + 12, size + 12, () -> host.openGame(stamp.gameId()));
         }
         x += size + gap;
       }
-      y += size + 32;
+      y += size + 40;
     }
     g.setClip(clip);
     roller(g, pad - 9, top, tall);
     roller(g, pad + pw - 9, top, tall);
-    words(g, pointed, pad, top + tall + 40, full);
+    if (pointed == null) next(g, ProgressStyle.PAD, top + tall + 44, width - 2.0 * ProgressStyle.PAD);
+    else words(g, pointed, ProgressStyle.PAD, top + tall + 44, width - 2.0 * ProgressStyle.PAD);
   }
 
   private boolean has(int gameId) {
@@ -187,7 +213,7 @@ final class ProgressSealsPage extends ProgressPage {
     double t = earned ? stamped(s) : 2;
     if (!earned || t < 1) {
       ProgressStyle.blindSeal(
-          g, s.characters, x, y, size, StudyUi.alpha(ProgressStyle.BRUSH, over ? 0.42 : 0.24));
+          g, s.characters, x, y, size, StudyUi.alpha(ProgressStyle.BRUSH, over ? 0.55 : 0.36));
     }
     if (!earned || t < 0) return;
     if (t < 1) {
@@ -214,27 +240,55 @@ final class ProgressSealsPage extends ProgressPage {
     ProgressStyle.seal(g, s.characters, x + shake, y, size, 1);
   }
 
-  private void words(Graphics2D g, Seal s, double x, double y, double room) {
-    if (s == null) {
-      ProgressStyle.text(
-          g,
-          texts.format("seals.count", data.stamps().size(), Seal.values().length),
-          true,
-          ProgressStyle.HEAD + 2,
-          ProgressStyle.TEXT,
-          x,
-          y + 20);
+  /** The seals that are nearest, and how much of each is there already. */
+  private void next(Graphics2D g, double x, double y, double room) {
+    List<NextSeals.Goal> goals =
+        NextSeals.of(
+            data.stamps().keySet(), data.level(), data.games(), data.streak().days(), NEXT);
+    if (goals.isEmpty()) return;
+    ProgressStyle.text(
+        g, texts.get("seals.next"), true, ProgressStyle.HEAD, ProgressStyle.TEXT, x, y + 20);
+    double each = (room - 28 * (NEXT - 1)) / NEXT;
+    double size = 72;
+    double t = StudyMotion.settle(StudyMotion.part(moved * length(), 0, UNROLL_MILLIS));
+    for (NextSeals.Goal goal : goals) {
+      double top = y + 44;
+      ProgressStyle.blindSeal(
+          g, goal.seal().characters, x, top, size, StudyUi.alpha(ProgressStyle.TEXT, 0.5));
+      double tx = x + size + 18;
+      double wide = each - size - 18;
       ProgressStyle.fitted(
           g,
-          texts.get("seals.hint"),
-          false,
-          ProgressStyle.BODY,
-          ProgressStyle.MUTED,
-          x,
-          y + 52,
-          room);
-      return;
+          name(texts, goal.seal()),
+          true,
+          ProgressStyle.BODY + 2,
+          ProgressStyle.TEXT,
+          tx,
+          top + 19,
+          wide);
+      g.setColor(ProgressStyle.LIP);
+      g.fill(new RoundRectangle2D.Double(tx, top + 32, wide, 9, 9, 9));
+      if (goal.share() > 0) {
+        g.setColor(ProgressStyle.WOOD);
+        g.fill(
+            new RoundRectangle2D.Double(
+                tx, top + 32, Math.max(9, wide * goal.share() * t), 9, 9, 9));
+      }
+      String left =
+          goal.seal().dan() > 0
+              ? texts.format(
+                  "seals.more", ProgressTexts.one(Math.max(0.1, goal.seal().dan() - data.level())))
+              : texts.format(
+                  "of", Integer.toString((int) goal.have()), Integer.toString((int) goal.need()));
+      ProgressStyle.text(
+          g, left, false, ProgressStyle.BODY, ProgressStyle.MUTED, tx, top + size - 6);
+      Seal seal = goal.seal();
+      zone(new RoundRectangle2D.Double(x, top, each, size, 8, 8), null, how(texts, seal));
+      x += each + 28;
     }
+  }
+
+  private void words(Graphics2D g, Seal s, double x, double y, double room) {
     SealBook.Stamp stamp = data.stamps().get(s);
     double w =
         ProgressStyle.text(

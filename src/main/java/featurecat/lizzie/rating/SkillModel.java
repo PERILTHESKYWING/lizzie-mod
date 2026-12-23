@@ -14,10 +14,18 @@ import java.util.Map;
  *
  * <p>A graded game says at which level each side played it, but one game is a poor witness: on
  * 4,478 graded sides with known ranks (data/strength_calibration) a single grade misses by two to
- * three ranks up to low professional level. Averaging the grades leaves four things on the table,
+ * three ranks up to low professional level. Averaging the grades leaves six things on the table,
  * which this model uses:
  *
  * <ul>
+ *   <li><b>What a grade means.</b> The grading model was trained on dan players only. On Fox games
+ *       from 11 kyu to 9 dan, engine and visits as in this app, it reads a 10 kyu as 1 dan and a 1
+ *       kyu as 3 dan: five kyu ranks move a grade by one. {@link #reading} is that scale, so a
+ *       kyu player's grade moves their level little, and a dan player's fully.
+ *   <li><b>The engine.</b> A small network at few visits misses mistakes and reads everybody
+ *       higher. The ranks in the records tell by how much.
+ *   <li><b>The ranks in the records.</b> A server's rank says a lot about a kyu player, and a
+ *       promotion counts when it comes.
  *   <li><b>The game itself.</b> A wild game reads low and a quiet one high for both players at once
  *       (correlation {@link #SHARED} between the two sides). What the opponent showed against their
  *       own level tells how the game read, and that part is taken out.
@@ -55,8 +63,17 @@ public final class SkillModel {
   private static final int ROUNDS = 10;
 
   // The spread of one game's grade by level, from players with several games in the data.
-  private static final double[] LEVELS = {1, 3, 5, 7, 9, 10, 11};
-  private static final double[] SPREADS = {1.9, 2.2, 2.4, 2.3, 1.8, 1.0, 0.75};
+  private static final double[] LEVELS = {-6, 1, 3, 5, 7, 9, 10, 11};
+  private static final double[] SPREADS = {1.5, 1.9, 2.2, 2.4, 2.3, 1.8, 1.0, 0.75};
+
+  // The grade that players of a level get on average.
+  private static final double[] STEPS = {-20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+  private static final double[] READS = {
+    -2.0, 2.1, 2.55, 3.4, 4.3, 5.35, 6.5, 7.5, 8.35, 9.2, 9.9, 10.9, 11.9
+  };
+
+  /** Players with a rank in their records it takes to believe half of what they say of the engine. */
+  private static final double DOUBT = 13;
 
   // Judged moves of a side: how much higher the grade reads, and how much wider it spreads.
   private static final double[] MOVES = {40, 57, 70, 80, 90};
@@ -91,8 +108,8 @@ public final class SkillModel {
     final Game game;
     final boolean black;
     final long day;
-    final double grade;
     final double wide;
+    double grade;
     Entry other;
     double level; // hindsight, from the round before
     double sd;
@@ -111,6 +128,10 @@ public final class SkillModel {
     int outcome() {
       return black ? game.outcome : -game.outcome;
     }
+
+    double declared() {
+      return black ? game.declaredBlack : game.declaredWhite;
+    }
   }
 
   private static final class Player {
@@ -128,8 +149,6 @@ public final class SkillModel {
     // games without a date come first: whatever they say is old
     ordered.sort(Comparator.comparingLong(Game::day));
     Map<String, Player> players = new LinkedHashMap<>();
-    double sum = 0;
-    int count = 0;
     long first = ordered.stream().mapToLong(Game::day).filter(d -> d != NO_DAY).min().orElse(0);
     for (Game g : ordered) {
       long day = g.day == NO_DAY ? first : g.day;
@@ -139,22 +158,28 @@ public final class SkillModel {
         b.other = w;
         w.other = b;
       }
-      for (Entry e : Arrays.asList(b, w)) {
-        if (e == null) continue;
+    }
+    if (players.isEmpty()) return Map.of();
+    double high = high(players.values());
+    double sum = 0;
+    int count = 0;
+    for (Player p : players.values()) {
+      for (Entry e : p.games) {
+        e.grade -= high * Math.max(0, Math.min(1, (11 - e.grade) / 4));
         sum += e.grade;
         count++;
       }
     }
-    if (count == 0) return Map.of();
-    double middle = sum / count;
+    double middle = levelOf(sum / count);
     for (Player p : players.values()) {
-      Entry e = p.games.get(0);
-      double declared = e.black ? e.game.declaredBlack : e.game.declaredWhite;
+      double declared = p.games.get(0).declared();
       boolean known = Double.isFinite(declared);
       p.start = known ? declared : middle;
       p.startSd = known ? DECLARED_SD : UNKNOWN_SD;
-      double mean = p.games.stream().mapToDouble(x -> x.grade).average().orElse(middle);
-      double weight = p.games.size() / (p.games.size() + 4.5 / (p.startSd * p.startSd));
+      double mean = levelOf(p.games.stream().mapToDouble(x -> x.grade).average().orElseThrow());
+      double unsure = spread(mean) / slope((mean + p.start) / 2);
+      double weight =
+          p.games.size() / (p.games.size() + unsure * unsure / (p.startSd * p.startSd));
       for (Entry x : p.games) {
         x.level = weight * mean + (1 - weight) * p.start;
         x.sd = p.startSd;
@@ -168,6 +193,26 @@ public final class SkillModel {
       tracks.put(e.getKey(), new SkillTrack(Arrays.asList(e.getValue().points)));
     }
     return tracks;
+  }
+
+  /** How much higher than usual the engine behind these grades reads, by the ranks in the records. */
+  private static double high(Collection<Player> players) {
+    double sum = 0;
+    int ranked = 0;
+    for (Player p : players) {
+      double off = 0;
+      int n = 0;
+      for (Entry e : p.games) {
+        double declared = e.declared();
+        if (!(declared <= 9)) continue;
+        off += e.grade - reading(declared);
+        n++;
+      }
+      if (n == 0) continue;
+      sum += off / n;
+      ranked++;
+    }
+    return sum / (ranked + DOUBT);
   }
 
   private static Entry entry(Map<String, Player> players, Game g, boolean black, long day) {
@@ -193,20 +238,31 @@ public final class SkillModel {
       if (i > 0) v += DRIFT_PER_DAY * (e.day - p.games.get(i - 1).day);
       before[i] = m;
       beforeVar[i] = v;
+      double declared = e.declared();
+      if (i > 0 && Double.isFinite(declared) && declared != p.games.get(i - 1).declared()) {
+        // a new rank on the server is news
+        double gain = v / (v + DECLARED_SD * DECLARED_SD);
+        m += gain * (declared - m);
+        v *= 1 - gain;
+      }
       double seen = e.grade;
       double noise = spread(e.level) * e.wide;
       noise *= noise;
       Entry o = e.other;
       if (o != null) {
         double ratio = spread(e.level) / spread(o.level);
-        seen -= SHARED * ratio * (o.grade - o.level);
-        noise = noise * (1 - SHARED * SHARED) + SHARED * SHARED * ratio * ratio * o.sd * o.sd;
+        seen -= SHARED * ratio * (o.grade - reading(o.level));
+        double unsure = SHARED * ratio * slope(o.level) * o.sd;
+        noise = noise * (1 - SHARED * SHARED) + unsure * unsure;
       }
-      e.shown = seen;
-      double off = (seen - e.level) * (seen - e.level) / noise;
-      noise *= (TAIL + off) / (TAIL + 1);
+      double above = seen - reading(e.level);
+      e.shown = e.level + above;
+      noise *= (TAIL + above * above / noise) / (TAIL + 1);
+      // the grade as a level: near the level a rank moves it by the slope there
+      double slope = slope(e.level);
+      noise /= slope * slope;
       double gain = v / (v + noise);
-      m += gain * (seen - m);
+      m += gain * (e.level + above / slope - m);
       v *= 1 - gain;
       if (o != null && e.outcome() != 0) {
         double win = 1 / (1 + Math.exp(-RESULT_SLOPE * (e.level - o.level)));
@@ -243,6 +299,21 @@ public final class SkillModel {
               e.sd,
               e.shown);
     }
+  }
+
+  /** The grade that players of {@code level} get on average. */
+  static double reading(double level) {
+    return at(STEPS, READS, level);
+  }
+
+  /** The level of players who get {@code grade} on average. */
+  static double levelOf(double grade) {
+    return at(READS, STEPS, grade);
+  }
+
+  /** How much a rank moves the grade around {@code level}. */
+  private static double slope(double level) {
+    return (reading(level + 0.5) - reading(level - 0.5));
   }
 
   /** The spread of one game's grade for a player of {@code level}. */

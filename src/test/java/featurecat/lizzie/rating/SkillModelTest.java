@@ -21,8 +21,8 @@ class SkillModelTest {
       int w = (b + 1 + random.nextInt(levels.length - 1)) % levels.length;
       double wild = random.nextGaussian() * Math.sqrt(shared);
       double own = Math.sqrt(1 - shared);
-      double gb = levels[b] + 2.1 * (wild + own * random.nextGaussian());
-      double gw = levels[w] + 2.1 * (wild + own * random.nextGaussian());
+      double gb = SkillModel.reading(levels[b]) + 2.1 * (wild + own * random.nextGaussian());
+      double gw = SkillModel.reading(levels[w]) + 2.1 * (wild + own * random.nextGaussian());
       double win = 1 / (1 + Math.exp(-0.75 * (levels[b] - levels[w])));
       int outcome = random.nextDouble() < win ? 1 : -1;
       list.add(
@@ -53,7 +53,7 @@ class SkillModelTest {
         }
         if (n < 3) continue;
         model += Math.pow(tracks.get(id).level() - levels[p], 2);
-        plain += Math.pow(sum / n - levels[p], 2);
+        plain += Math.pow(SkillModel.levelOf(sum / n) - levels[p], 2);
         counted++;
       }
     }
@@ -108,7 +108,7 @@ class SkillModelTest {
     Random random = new Random(4);
     List<SkillModel.Game> games = new ArrayList<>();
     for (int i = 0; i < 120; i++) {
-      double level = i < 60 ? 2 : 5;
+      double level = SkillModel.reading(i < 60 ? 2 : 5);
       long day = 1000 + 5L * i;
       games.add(
           new SkillModel.Game(
@@ -143,6 +143,68 @@ class SkillModelTest {
     SkillModel.Game g = new SkillModel.Game(1, 5, "me", "", 8, NONE, 85, 0, 3, NONE, 0);
     double level = SkillModel.fit(List.of(g)).get("me").level();
     assertTrue(level > 3 && level < 6, "level " + level);
+  }
+
+  @Test
+  void aKyuPlayerStaysAKyuPlayer() {
+    // the grading model knows dan players only: it reads a 5 kyu as about 1 dan
+    Random random = new Random(7);
+    List<SkillModel.Game> games = new ArrayList<>();
+    for (int i = 0; i < 40; i++) {
+      double mine = SkillModel.reading(-4) + 1.5 * random.nextGaussian();
+      double other = SkillModel.reading(-4) + 1.5 * random.nextGaussian();
+      games.add(
+          new SkillModel.Game(
+              i, 100 + i, "me", "x" + i % 9, mine, other, 85, 85, -4, -4, i % 2 == 0 ? 1 : -1));
+    }
+    SkillTrack t = SkillModel.fit(games).get("me");
+    assertEquals(-4, t.level(), 1.2);
+    // and yet every game says how it went against their usual play
+    double sum = 0;
+    for (SkillTrack.Point p : t.points()) sum += p.shown() - p.hindsight();
+    assertEquals(0, sum / t.points().size(), 0.6);
+  }
+
+  @Test
+  void aSmallEngineReadsEverybodyHigher() {
+    List<SkillModel.Game> usual = new ArrayList<>();
+    List<SkillModel.Game> high = new ArrayList<>();
+    for (int i = 0; i < 60; i++) {
+      int rank = i % 6 - 2;
+      double g = SkillModel.reading(rank);
+      String a = "a" + i;
+      String b = "b" + i;
+      usual.add(new SkillModel.Game(i, i, a, b, g, g, 85, 85, rank, rank, 0));
+      high.add(new SkillModel.Game(i, i, a, b, g + 1.5, g + 1.5, 85, 85, rank, rank, 0));
+    }
+    // a player without a rank, graded by the same engine
+    double me = SkillModel.reading(3);
+    usual.add(new SkillModel.Game(99, 70, "me", "", me, NONE, 85, 0, NONE, NONE, 0));
+    high.add(new SkillModel.Game(99, 70, "me", "", me + 1.5, NONE, 85, 0, NONE, NONE, 0));
+    double difference =
+        SkillModel.fit(high).get("me").level() - SkillModel.fit(usual).get("me").level();
+    assertEquals(0, difference, 0.35);
+  }
+
+  @Test
+  void aPromotionInTheRecordCounts() {
+    List<SkillModel.Game> games = new ArrayList<>();
+    for (int i = 0; i < 20; i++) {
+      int rank = i < 10 ? -3 : -1;
+      double g = SkillModel.reading(-3);
+      games.add(new SkillModel.Game(i, i, "me", "", g, NONE, 85, 0, rank, NONE, 0));
+    }
+    SkillTrack t = SkillModel.fit(games).get("me");
+    double jump = t.points().get(10).level() - t.points().get(9).level();
+    assertTrue(jump > 0.3, "jump " + jump);
+  }
+
+  @Test
+  void readingAndLevelAreTheSameScale() {
+    for (double level = -12; level <= 11.5; level += 0.5) {
+      assertEquals(level, SkillModel.levelOf(SkillModel.reading(level)), 1e-9);
+      assertTrue(SkillModel.reading(level + 0.5) > SkillModel.reading(level));
+    }
   }
 
   @Test

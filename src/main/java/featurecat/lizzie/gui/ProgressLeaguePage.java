@@ -23,6 +23,7 @@ import java.util.Map;
  */
 final class ProgressLeaguePage extends ProgressPage {
   static final int HERO = 236;
+  private static final int HEADING = 24;
   private static final int ROW = 47;
   private static final int CLIMB_MILLIS = 1100;
   private static final int SORT_MILLIS = 1500;
@@ -195,16 +196,39 @@ final class ProgressLeaguePage extends ProgressPage {
     }
     ProgressStyle.lines(
         g,
-        texts.get(
-            week().week().seats().stream().anyMatch(LeagueWeek.Seat::standIn)
-                ? "league.aboutStandIns"
-                : "league.about"),
+        about(),
         false,
         ProgressStyle.SMALL,
         ProgressStyle.MUTED,
         pad,
         y + LeagueWeek.TABLE * ROW + 26 + 28,
         w);
+  }
+
+  /** Who sits at this table, as far as it is so. */
+  private String about() {
+    List<LeagueWeek.Seat> seats = week().week().seats();
+    List<String> words = new ArrayList<>(List.of(texts.get("league.about")));
+    if (seats.stream().anyMatch(s -> !s.standIn() && s.self() == null)) {
+      words.add(texts.get("league.aboutPlayers"));
+    }
+    if (seats.stream().anyMatch(s -> s.self() != null)) words.add(texts.get("league.aboutWeeks"));
+    if (seats.stream().anyMatch(LeagueWeek.Seat::standIn)) {
+      words.add(texts.get("league.aboutStandIns"));
+    }
+    return texts.sentences(words);
+  }
+
+  /** Points the player still needs to stand above the line, 0 when they do. */
+  static int missing(List<LeagueWeek.Line> table) {
+    int mine = 0;
+    int cut = 0;
+    for (LeagueWeek.Line l : table) {
+      if (l.me() && l.place() <= LeagueWeek.UP) return 0;
+      if (l.me()) mine = l.points();
+      if (l.place() == LeagueWeek.UP) cut = l.points();
+    }
+    return cut - mine + 1;
   }
 
   private void row(
@@ -303,9 +327,18 @@ final class ProgressLeaguePage extends ProgressPage {
     String name = texts.format("league.name", texts.of(week.week().league().key()));
     ProgressStyle.text(g, name, true, 34, ProgressStyle.TEXT, pad, 54);
     String under;
+    double x = pad;
     if (back == 0) {
       long days = ChronoUnit.DAYS.between(data.today(), week.week().sunday()) + 1;
       under = days <= 1 ? texts.get("league.lastDay") : texts.format("league.daysLeft", days);
+      String place = week.games() == 0 ? texts.get("league.notYet") : texts.place(week.place());
+      x += 18 + ProgressStyle.text(g, place, true, HEADING, ProgressStyle.WOOD, x, 90);
+      if (week.week().league() != League.SPIRIT && week.games() > 0) {
+        int missing = missing(table);
+        String toGo =
+            missing == 0 ? texts.get("league.isUp") : texts.format("league.toUp", missing);
+        x += 18 + ProgressStyle.text(g, toGo, true, HEADING - 4, ProgressStyle.TEXT, x, 90);
+      }
     } else {
       under =
           texts.format(
@@ -315,12 +348,10 @@ final class ProgressLeaguePage extends ProgressPage {
               week.games() == 0 ? "-" : texts.place(week.place()));
     }
     ProgressStyle.text(
-        g, under, false, ProgressStyle.BODY, StudyUi.alpha(ProgressStyle.TEXT, .85), pad, 84);
+        g, under, false, ProgressStyle.BODY + 2, StudyUi.alpha(ProgressStyle.TEXT, .85), x, 90);
     if (data.weeks().size() > 1) {
-      double x = pad;
-      double y = 104;
-      turnButton(g, x, y, true, back < data.weeks().size() - 1);
-      turnButton(g, x + 44, y, false, back > 0);
+      turnButton(g, pad, 108, true, back < data.weeks().size() - 1);
+      turnButton(g, pad + 44, 108, false, back > 0);
     }
   }
 

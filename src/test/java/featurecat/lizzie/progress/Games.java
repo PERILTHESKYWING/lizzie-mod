@@ -29,6 +29,12 @@ public final class Games {
         id, day.toString(), b, w, "", "", result, false, rating(bl, wl, null));
   }
 
+  static PlayerRatings.Game ranked(
+      int id, LocalDate day, String w, String whiteRank, String result, GameStory story) {
+    GameRating r = rating(3, 3, story);
+    return new PlayerRatings.Game(id, day.toString(), "me", w, "3d", whiteRank, result, false, r);
+  }
+
   /** A story with the same win rate for Black throughout and the same loss at every move. */
   public static GameStory story(int moves, double black, double loss) {
     double[] w = new double[moves + 1];
@@ -43,6 +49,7 @@ public final class Games {
         id,
         day,
         "other",
+        before,
         before,
         10,
         true,

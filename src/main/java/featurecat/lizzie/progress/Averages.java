@@ -129,7 +129,7 @@ public final class Averages {
   }
 
   private static double gap(MyGame g) {
-    return g.opponentLevel() - g.before();
+    return g.opponentKnown() - g.before();
   }
 
   private static Bar level(Group group, List<MyGame> games, Predicate<MyGame> in) {

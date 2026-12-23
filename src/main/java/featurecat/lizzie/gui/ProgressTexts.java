@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
+import java.util.List;
 import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
@@ -79,6 +80,10 @@ final class ProgressTexts {
     return level >= 1 ? (int) Math.floor(level) : 1 - (int) Math.floor(2 - level);
   }
 
+  String games(int count) {
+    return count == 1 ? get("wall.game") : format("wall.games", count);
+  }
+
   static String one(double v) {
     return String.format(Locale.US, "%.1f", v);
   }
@@ -91,6 +96,17 @@ final class ProgressTexts {
   String dayAndYear(LocalDate day) {
     if (day == null) return "";
     return day.format(DateTimeFormatter.ofPattern(get("datePattern"), locale()));
+  }
+
+  /** A weekday in one letter. */
+  String weekday(LocalDate day) {
+    return day.getDayOfWeek().getDisplayName(TextStyle.NARROW_STANDALONE, locale());
+  }
+
+  /** Sentences one after another, with a space where the language has one. */
+  String sentences(List<String> all) {
+    boolean tight = List.of("zh", "ja").contains(locale().getLanguage());
+    return String.join(tight ? "" : " ", all);
   }
 
   String month(YearMonth month) {

@@ -183,25 +183,23 @@ final class ProgressMonthPage extends ProgressPage {
     double at = y + 26;
     ProgressStyle.text(
         g,
-        texts.format("month.games", report.games().size(), report.won()),
+        texts.games(report.games().size()),
         true,
         ProgressStyle.HEAD + 2,
         ProgressStyle.TEXT,
         x,
         at);
-    at += 30;
-    // a white star for a win, a black one for a loss, as players keep their record
-    double r = 10;
-    double sx = x + r;
-    for (MyGame m : report.games()) {
-      if (sx + r > x + w) {
-        sx = x + r;
-        at += 2 * r + 6;
-      }
-      ProgressStyle.stone(g, sx, at, r, m.outcome() < 0);
-      sx += 2 * r + 5;
-    }
-    at += 54;
+    at += 38;
+    String won = texts.format("won", report.won());
+    String lost = texts.format("lost", report.lost());
+    double names =
+        18
+            + Math.max(
+                ProgressStyle.width(g, won, true, ProgressStyle.BODY),
+                ProgressStyle.width(g, lost, true, ProgressStyle.BODY));
+    at = stones(g, 1, won, ProgressStyle.UP, x, at, names, w);
+    at = stones(g, -1, lost, ProgressStyle.DOWN, x, at, names, w);
+    at += 14;
     at = fact(g, texts.format("month.days", report.days()), x, at, w);
     at = fact(g, texts.format("month.points", report.points()), x, at, w);
     if (report.scalp() != null) {
@@ -233,6 +231,25 @@ final class ProgressMonthPage extends ProgressPage {
           ProgressSealsPage.name(texts, s));
       cx += size + 14;
     }
+  }
+
+  /** The games that ended one way, each as a stone of the colour the player had. */
+  private double stones(
+      Graphics2D g, int outcome, String name, Color c, double x, double at, double names,
+      double w) {
+    ProgressStyle.text(g, name, true, ProgressStyle.BODY, c, x, at + 6);
+    double r = 10;
+    double sx = x + names + r;
+    for (MyGame m : report.games()) {
+      if (m.outcome() != outcome) continue;
+      if (sx + r > x + w) {
+        sx = x + names + r;
+        at += 2 * r + 5;
+      }
+      ProgressStyle.stone(g, sx, at, r, m.black());
+      sx += 2 * r + 5;
+    }
+    return at + 34;
   }
 
   private double fact(Graphics2D g, String words, double x, double at, double w) {
