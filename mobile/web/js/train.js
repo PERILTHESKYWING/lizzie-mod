@@ -32,7 +32,7 @@ function pick(items, rating, tag) {
   for (const item of items) {
     const seen = state.seen[item.id];
     const old = seen ? 500 + 900 / (1 + daysAgo(seen[0]) / 20) : 0;
-    const off = Math.abs(item.r - aimAt) + old + Math.random() * 60;
+    const off = Math.abs((item.r ?? aimAt) - aimAt) + old + Math.random() * 60;
     if (off < closest && !state.again[item.id]) [closest, best] = [off, item];
   }
   return { kind: tag, item: best || items[Math.floor(Math.random() * items.length)] };
