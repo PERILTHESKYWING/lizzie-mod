@@ -38,6 +38,7 @@ final class StudyMenu {
 
   static final List<Item> ITEMS =
       List.of(
+          new Item("study.progress", "Progress.title", "", StudyHome::progress),
           new Item("study.howHard", "Study.howHard", "", StudyHome::howHard),
           new Item(
               "study.nextCritical",

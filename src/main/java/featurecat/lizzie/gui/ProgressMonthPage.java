@@ -95,8 +95,7 @@ final class ProgressMonthPage extends ProgressPage {
   void paint(Graphics2D g, int width, int height) {
     int pad = ProgressStyle.PAD;
     ProgressStyle.cover(g, ProgressStyle.picture("peaks"), 0, 0, width, HERO, 0.5, 0.72);
-    ProgressStyle.text(
-        g, texts.monthName(month), true, 64, ProgressStyle.TEXT, pad, 94);
+    ProgressStyle.text(g, texts.monthName(month), true, 64, ProgressStyle.TEXT, pad, 94);
     double mw = ProgressStyle.width(g, texts.monthName(month), true, 64);
     ProgressStyle.text(
         g,
@@ -126,9 +125,7 @@ final class ProgressMonthPage extends ProgressPage {
 
   private void turnButton(Graphics2D g, double x, double y, boolean left, boolean can, int by) {
     g.setColor(
-        can && over(x, y, 38, 32)
-            ? ProgressStyle.RAISED
-            : StudyUi.alpha(ProgressStyle.CARD, 0.92));
+        can && over(x, y, 38, 32) ? ProgressStyle.RAISED : StudyUi.alpha(ProgressStyle.CARD, 0.92));
     g.fill(new RoundRectangle2D.Double(x, y, 38, 32, 10, 10));
     ProgressLeaguePage.chevron(
         g, x + 19, y + 16, left, can ? ProgressStyle.TEXT : ProgressStyle.LINE);
@@ -244,5 +241,4 @@ final class ProgressMonthPage extends ProgressPage {
             g, words, false, ProgressStyle.BODY + 2, new Color(0xE4, 0xDE, 0xD3), x, at, w);
     return end + 10;
   }
-
 }

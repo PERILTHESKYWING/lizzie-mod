@@ -23,6 +23,8 @@ final class StudyButton extends JButton {
 
   private final Kind kind;
   private boolean chosen;
+  private Color face = StudyUi.RAISED;
+  private Color lit = StudyUi.LINE;
 
   StudyButton(String label, Kind kind, Runnable action) {
     super(label);
@@ -60,6 +62,13 @@ final class StudyButton extends JButton {
     return this;
   }
 
+  /** Other surfaces for a button that is not the main one, at rest and under the mouse. */
+  StudyButton surface(Color rest, Color hover) {
+    face = rest;
+    lit = hover;
+    return this;
+  }
+
   boolean isChosen() {
     return chosen;
   }
@@ -85,12 +94,12 @@ final class StudyButton extends JButton {
       boolean pressed = isEnabled() && getModel().isArmed() && getModel().isPressed();
       Color text = StudyUi.TEXT;
       if (kind != Kind.WORDS) {
-        Color face =
+        Color fill =
             kind == Kind.MAIN
                 ? hover ? StudyUi.mix(StudyUi.WOOD, Color.WHITE, 0.15) : StudyUi.WOOD
-                : hover ? StudyUi.LINE : StudyUi.RAISED;
-        if (pressed) face = StudyUi.mix(face, Color.BLACK, 0.15);
-        g.setColor(isEnabled() ? face : StudyUi.RAISED);
+                : hover ? lit : face;
+        if (pressed) fill = StudyUi.mix(fill, Color.BLACK, 0.15);
+        g.setColor(isEnabled() ? fill : StudyUi.RAISED);
         if (kind != Kind.CHOICE || chosen || hover) {
           g.fillRoundRect(0, 0, getWidth(), getHeight(), StudyUi.ARC, StudyUi.ARC);
         }

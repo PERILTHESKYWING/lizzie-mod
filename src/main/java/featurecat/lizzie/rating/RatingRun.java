@@ -60,6 +60,7 @@ public final class RatingRun {
   private final int visits;
   private final String network;
   private final Listener listener;
+  private final boolean stories;
   private volatile boolean stopped;
   private volatile GameEngine engine;
   private final Deque<InFlight> inFlight = new ArrayDeque<>();
@@ -75,6 +76,21 @@ public final class RatingRun {
       int visits,
       String network,
       Listener listener) {
+    this(games, records, store, starter, visits, network, listener, false);
+  }
+
+  /**
+   * @param stories true to analyse again the games rated before their {@link GameStory} was kept
+   */
+  public RatingRun(
+      List<Integer> games,
+      Records records,
+      RatingStore store,
+      EngineStarter starter,
+      int visits,
+      String network,
+      Listener listener,
+      boolean stories) {
     this.games = List.copyOf(games);
     this.records = records;
     this.store = store;
@@ -82,6 +98,7 @@ public final class RatingRun {
     this.visits = visits;
     this.network = network;
     this.listener = listener;
+    this.stories = stories;
   }
 
   /**
@@ -118,7 +135,7 @@ public final class RatingRun {
     GameRating known = store.get(digest);
     if (known != null) {
       listener.rated(id, known, false);
-      if (known.visits() >= visits) return;
+      if (known.visits() >= visits && (!stories || known.story() != null)) return;
     }
     KifuGame game;
     try {

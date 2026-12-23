@@ -111,8 +111,9 @@ final class ProgressNav extends JComponent {
         yield texts.format("of", at, data.wall().size());
       }
       case AVERAGES -> "";
-      case MONTH -> texts.monthName(
-          data.months().isEmpty() ? YearMonth.from(data.today()) : data.months().get(0));
+      case MONTH ->
+          texts.monthName(
+              data.months().isEmpty() ? YearMonth.from(data.today()) : data.months().get(0));
       case SEALS -> Integer.toString(data.stamps().size());
     };
   }
@@ -213,8 +214,7 @@ final class ProgressNav extends JComponent {
       }
       case MONTH -> {
         // the moon, three days old
-        java.awt.geom.Area moon =
-            new java.awt.geom.Area(new Ellipse2D.Double(x + 1, y, 22, 22));
+        java.awt.geom.Area moon = new java.awt.geom.Area(new Ellipse2D.Double(x + 1, y, 22, 22));
         moon.subtract(new java.awt.geom.Area(new Ellipse2D.Double(x - 5, y - 3, 21, 21)));
         g.fill(moon);
       }

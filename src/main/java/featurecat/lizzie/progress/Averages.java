@@ -83,7 +83,8 @@ public final class Averages {
   public static List<Bar> of(Split split, List<MyGame> games) {
     return switch (split) {
       case COLOUR ->
-          List.of(level(Group.BLACK, games, MyGame::black), level(Group.WHITE, games, g -> !g.black()));
+          List.of(
+              level(Group.BLACK, games, MyGame::black), level(Group.WHITE, games, g -> !g.black()));
       case OPPONENT ->
           List.of(
               level(Group.WEAKER, games, g -> gap(g) < -0.75),

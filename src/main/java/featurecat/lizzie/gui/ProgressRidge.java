@@ -50,7 +50,8 @@ final class ProgressRidge {
       if (p.day() < this.from) before = p;
       else if (p.day() <= to.toEpochDay()) in.add(p);
     }
-    if (before != null) nodes.add(new Node(this.from, before.hindsight(), before.hindsightSd(), -1));
+    if (before != null)
+      nodes.add(new Node(this.from, before.hindsight(), before.hindsightSd(), -1));
     for (int i = 0; i < in.size(); ) {
       int end = i;
       while (end < in.size() && in.get(end).day() == in.get(i).day()) end++;
@@ -194,8 +195,8 @@ final class ProgressRidge {
       for (Node n : nodes) {
         if (n.game < 0) continue;
         double dx = Math.abs(area.getX() + (n.day - from) * perDay - mouse.x);
-        if (best == null
-            || dx < Math.abs(area.getX() + (best.day - from) * perDay - mouse.x)) best = n;
+        if (best == null || dx < Math.abs(area.getX() + (best.day - from) * perDay - mouse.x))
+          best = n;
       }
       if (best != null) {
         under = best.game;
@@ -206,13 +207,7 @@ final class ProgressRidge {
         g.draw(new Line2D.Double(end, sy, end, area.getMaxY()));
         String number = ProgressTexts.number(best.level);
         ProgressStyle.centred(
-            g,
-            number,
-            true,
-            30,
-            ProgressStyle.TEXT,
-            Math.max(area.getX() + 40, end),
-            sy - 24);
+            g, number, true, 30, ProgressStyle.TEXT, Math.max(area.getX() + 40, end), sy - 24);
       }
     }
     // the player: a white stone on the ridge
@@ -249,8 +244,7 @@ final class ProgressRidge {
         double beyond = Math.max(0, x - endX);
         // past today the ground sinks away
         double level = at(day);
-        double yTop =
-            (y(level, top, bottom) - area.getY()) * scale + beyond * beyond / fade * 0.8;
+        double yTop = (y(level, top, bottom) - area.getY()) * scale + beyond * beyond / fade * 0.8;
         double gone = Math.min(1, beyond / fade);
         double strength = 1 - gone * gone * (3 - 2 * gone);
         double depth = 190 * scale;
@@ -269,8 +263,7 @@ final class ProgressRidge {
                   | c.getGreen() * alpha / 255 << 8
                   | c.getBlue() * alpha / 255;
         }
-        ink.getRaster()
-            .setDataElements(x, 0, 1, h, column);
+        ink.getRaster().setDataElements(x, 0, 1, h, column);
       }
     }
     g.setRenderingHint(

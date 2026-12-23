@@ -35,6 +35,12 @@ interface StudyDesk {
   /** Closes the Opening Explorer when it has the column beside the board. */
   default void clearSide() {}
 
+  /** Opens the progress window. */
+  default void showProgress() {}
+
+  /** Something was trained: the day counts for the player's streak. */
+  default void trained() {}
+
   /** Starts Grill Me on these mistakes; false when it cannot start. */
   boolean grill(List<StudyMove> mistakes);
 

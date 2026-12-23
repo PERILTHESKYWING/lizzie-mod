@@ -43,9 +43,13 @@ final class ProgressTexts {
     return l == null || l.getLanguage().isEmpty() ? Locale.getDefault() : l;
   }
 
-  /** "3.8 dan", "2.4 kyu", "10.6 Professional". */
+  /** "3.8 dan", "2.4 kyu", "10.6 pro". */
   String level(double level) {
-    return PlayerStrengthRankFormatter.format(level, bundle);
+    return format("level." + scale(level), number(level));
+  }
+
+  private static String scale(double level) {
+    return level >= 10 ? "pro" : level >= 1 ? "dan" : "kyu";
   }
 
   /** The number of a level alone: 3.8, or 2.4 for a kyu. */
@@ -57,7 +61,7 @@ final class ProgressTexts {
 
   /** The words after the number. */
   String unit(double level) {
-    return level(level).replace(number(level), "").trim();
+    return get("unit." + scale(level));
   }
 
   /**
@@ -66,9 +70,8 @@ final class ProgressTexts {
    * @param grade see {@link #gradeOf}
    */
   String grade(int grade) {
-    if (grade >= 10) return unit(grade);
-    // a kyu grade k stands at 2 - k, where the scale already turns to the next one
-    return level(grade >= 1 ? grade : grade + 1 - 1e-9).replace(".0", "");
+    if (grade >= 10) return get(grade >= 11 ? "grade.top" : "grade.pro");
+    return format("level." + scale(grade), Integer.toString(grade >= 1 ? grade : 1 - grade));
   }
 
   /** The whole grade of a level: 3.8 is 3 for 3 dan; 1 kyu is 0, 2 kyu is -1 and so on. */

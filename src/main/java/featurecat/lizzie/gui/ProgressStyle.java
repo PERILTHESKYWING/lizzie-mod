@@ -19,6 +19,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.SoftReference;
+import java.text.BreakIterator;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -27,6 +29,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.ToDoubleFunction;
 import javax.imageio.ImageIO;
 
 /**
@@ -61,13 +64,16 @@ final class ProgressStyle {
   private static final Font SEAL_FONT = load("ZenAntique-Seals.ttf");
   private static final Font PLATE_FONT = load("YujiSyuku-Plates.ttf");
 
-  /** Brush writing for Chinese names: the 3,755 most used characters. */
+  /** Brush writing for Chinese names: the most used characters and those seen in names. */
   private static final class NameFont {
     static final Font FONT = load("MaShanZheng-Names.ttf");
   }
 
   private static final Map<String, SoftReference<BufferedImage>> PICTURES =
       new ConcurrentHashMap<>();
+
+  /** Thai has no spaces between words; its own rules know where they end. */
+  private static final Locale THAI = Locale.forLanguageTag("th");
 
   private ProgressStyle() {}
 
@@ -157,7 +163,13 @@ final class ProgressStyle {
    * @param down which part shows when it is too high, 0 the top to 1 the bottom
    */
   static void cover(
-      Graphics2D g, BufferedImage im, double x, double y, double w, double h, double across,
+      Graphics2D g,
+      BufferedImage im,
+      double x,
+      double y,
+      double w,
+      double h,
+      double across,
       double down) {
     double scale = Math.max(w / im.getWidth(), h / im.getHeight());
     double dx = x - (im.getWidth() * scale - w) * across;
@@ -185,10 +197,39 @@ final class ProgressStyle {
   /** Text with its baseline at y; returns its width. */
   static float text(
       Graphics2D g, String text, boolean strong, int size, Color color, double x, double y) {
-    g.setFont(StudyUi.font(text, strong, size));
     g.setColor(color);
-    g.drawString(text, (float) x, (float) y);
-    return (float) g.getFontMetrics().getStringBounds(text, g).getWidth();
+    float at = 0;
+    for (String part : parts(text)) {
+      g.setFont(StudyUi.font(part, strong, size));
+      g.drawString(part, (float) x + at, (float) y);
+      at += width(g.getFontMetrics(), part, g);
+    }
+    return at;
+  }
+
+  /**
+   * The text in stretches of one script each, so that one Chinese name does not take the whole line
+   * out of the window's typeface.
+   */
+  static List<String> parts(String text) {
+    List<String> parts = new ArrayList<>();
+    int from = 0;
+    boolean before = false;
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      boolean other = c == ' ' ? before : c >= 0x370 && (c < 0x2000 || c > 0x206F);
+      if (i > 0 && other != before) {
+        parts.add(text.substring(from, i));
+        from = i;
+      }
+      before = other;
+    }
+    parts.add(text.substring(from));
+    return parts;
+  }
+
+  private static float width(FontMetrics fm, String text, Graphics2D g) {
+    return (float) fm.getStringBounds(text, g).getWidth();
   }
 
   static void right(
@@ -202,8 +243,11 @@ final class ProgressStyle {
   }
 
   static float width(Graphics2D g, String text, boolean strong, int size) {
-    FontMetrics fm = g.getFontMetrics(StudyUi.font(text, strong, size));
-    return (float) fm.getStringBounds(text, g).getWidth();
+    float sum = 0;
+    for (String part : parts(text)) {
+      sum += width(g.getFontMetrics(StudyUi.font(part, strong, size)), part, g);
+    }
+    return sum;
   }
 
   /** Text cut to a width. */
@@ -216,21 +260,60 @@ final class ProgressStyle {
       double x,
       double y,
       double room) {
-    FontMetrics fm = g.getFontMetrics(StudyUi.font(text, strong, size));
-    return text(g, StudyUi.fit(fm, text, (int) room), strong, size, color, x, y);
+    String shown = text;
+    int end = text.length();
+    while (end > 0 && width(g, shown, strong, size) > room) {
+      shown = text.substring(0, --end).stripTrailing() + "\u2026";
+    }
+    return text(g, shown, strong, size, color, x, y);
   }
 
   /** Several lines; returns the y after the last one. */
   static double lines(
-      Graphics2D g, String text, boolean strong, int size, Color color, double x, double y,
+      Graphics2D g,
+      String text,
+      boolean strong,
+      int size,
+      Color color,
+      double x,
+      double y,
       double room) {
-    FontMetrics fm = g.getFontMetrics(StudyUi.font(text, strong, size));
     double at = y;
-    for (String line : StudyUi.wrap(fm, text, (int) room)) {
+    for (String line : wrap(text, part -> width(g, part, strong, size), room)) {
       text(g, line, strong, size, color, x, at);
       at += size * 1.4;
     }
     return at;
+  }
+
+  /** The text in lines no wider than the room, broken where its language allows it. */
+  static List<String> wrap(String text, ToDoubleFunction<String> width, double room) {
+    List<String> lines = new ArrayList<>();
+    boolean thai = text.chars().anyMatch(c -> c >= 0x0E00 && c <= 0x0E7F);
+    BreakIterator breaks = BreakIterator.getLineInstance(thai ? THAI : Locale.ROOT);
+    breaks.setText(text);
+    String line = "";
+    int from = 0;
+    for (int to = breaks.next(); to != BreakIterator.DONE; to = breaks.next()) {
+      String piece = text.substring(from, to);
+      from = to;
+      if (width.applyAsDouble((line + piece).stripTrailing()) <= room) {
+        line += piece;
+        continue;
+      }
+      if (!line.isBlank()) lines.add(line.stripTrailing());
+      line = piece;
+      // a stretch no language rule breaks, such as Thai without its dictionary
+      while (width.applyAsDouble(line.stripTrailing()) > room && line.length() > 1) {
+        int end = line.length() - 1;
+        while (end > 1 && width.applyAsDouble(line.substring(0, end)) > room) end--;
+        while (end > 1 && Character.getType(line.charAt(end)) == Character.NON_SPACING_MARK) end--;
+        lines.add(line.substring(0, end));
+        line = line.substring(end);
+      }
+    }
+    if (!line.isBlank()) lines.add(line.stripTrailing());
+    return lines;
   }
 
   /** A Go stone as it lies on a board, lit from the window at the upper left. */
@@ -245,7 +328,9 @@ final class ProgressStyle {
             (float) (cy - r * 0.4),
             (float) (r * 1.45),
             new float[] {0f, black ? 0.55f : 0.6f, 1f},
-            new Color[] {light, black ? new Color(0x26, 0x25, 0x23) : new Color(0xEE, 0xEA, 0xE0), edge}));
+            new Color[] {
+              light, black ? new Color(0x26, 0x25, 0x23) : new Color(0xEE, 0xEA, 0xE0), edge
+            }));
     g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
   }
 
@@ -254,8 +339,7 @@ final class ProgressStyle {
    *
    * @param ink how much ink is on it, from 0 (nothing) to 1
    */
-  static void seal(
-      Graphics2D g, String characters, double x, double y, double size, double ink) {
+  static void seal(Graphics2D g, String characters, double x, double y, double size, double ink) {
     SealImages.draw(g, characters, x, y, size, ink);
   }
 
@@ -280,8 +364,7 @@ final class ProgressStyle {
       String c = characters.substring(i, i + 1);
       var box = g.getFont().createGlyphVector(g.getFontRenderContext(), c).getVisualBounds();
       double cy = y + size * (n == 1 ? 0.5 : 0.275 + 0.45 * i);
-      g.drawString(
-          c, (float) (x + size / 2 - box.getCenterX()), (float) (cy - box.getCenterY()));
+      g.drawString(c, (float) (x + size / 2 - box.getCenterX()), (float) (cy - box.getCenterY()));
     }
   }
 
@@ -289,8 +372,7 @@ final class ProgressStyle {
   private static final class SealImages {
     private static final Map<String, BufferedImage> KEPT = new ConcurrentHashMap<>();
 
-    static void draw(
-        Graphics2D g, String characters, double x, double y, double size, double ink) {
+    static void draw(Graphics2D g, String characters, double x, double y, double size, double ink) {
       double scale = Math.max(1, g.getTransform().getScaleX());
       int px = (int) Math.ceil(size * scale);
       if (KEPT.size() > 160) KEPT.clear();
@@ -346,7 +428,8 @@ final class ProgressStyle {
       int n = im.getWidth();
       int cells = 9;
       double[][] field = new double[cells + 2][cells + 2];
-      for (double[] row : field) for (int i = 0; i < row.length; i++) row[i] = random.nextGaussian();
+      for (double[] row : field)
+        for (int i = 0; i < row.length; i++) row[i] = random.nextGaussian();
       for (int y = 0; y < n; y++) {
         for (int x = 0; x < n; x++) {
           int argb = im.getRGB(x, y);

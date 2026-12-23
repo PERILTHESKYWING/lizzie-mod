@@ -63,6 +63,9 @@ interface GrillMeHost {
   /** Whether an AI Coach game owns the board. */
   boolean coachActive();
 
+  /** The player answered a position: the day counts for their streak. */
+  default void trained() {}
+
   /** Starts analysing the whole game, for a game that was not analysed yet. */
   void analyseGame();
 

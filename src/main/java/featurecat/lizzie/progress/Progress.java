@@ -196,8 +196,7 @@ public record Progress(
             boolean own = id.equals(me);
             if (own || t.points().size() >= PLATE_GAMES && t.sd() <= PLATE_SD) {
               int[] s = score.getOrDefault(id, new int[2]);
-              wall.add(
-                  new Plate(id, names.get(id), t.level(), t.points().size(), own, s[0], s[1]));
+              wall.add(new Plate(id, names.get(id), t.level(), t.points().size(), own, s[0], s[1]));
             }
             if (!own && t.points().size() >= LeagueWeek.RIVAL_GAMES) rivals.add(rival(id, t));
           });
@@ -234,8 +233,7 @@ public record Progress(
               PlayerRatings.Game g = games.get(p.gameId());
               boolean black = directory.id(g.black()).equals(id);
               int outcome = PlayerRatings.outcome(g.result());
-              sides.add(
-                  new Averages.Side(black, black ? outcome : -outcome, g.rating().story()));
+              sides.add(new Averages.Side(black, black ? outcome : -outcome, g.rating().story()));
             }
           });
       Map<Averages.Group, Averages.Bar> peers = new java.util.EnumMap<>(Averages.Group.class);

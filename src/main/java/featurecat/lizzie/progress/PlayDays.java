@@ -12,7 +12,7 @@ import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** The days the player trained in the app (Grill Me, Tsumego, the AI Coach), a date per line. */
+/** The days the player trained in the app (Grill Me and the study tools), a date per line. */
 public final class PlayDays {
   private static final Logger LOG = LoggerFactory.getLogger(PlayDays.class);
   static final String FILE = "training-days.txt";

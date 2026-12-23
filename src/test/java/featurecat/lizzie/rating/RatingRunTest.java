@@ -196,6 +196,34 @@ class RatingRunTest {
   }
 
   @Test
+  void aGameRatedBeforeItsCourseWasKeptIsRatedAgainOnlyWhenAskedFor() throws IOException {
+    records.put(1, FakeKataGo.game(120, "A", "B", "B+R", ""));
+    GameRating.Side side = new GameRating.Side(3, 60, 0.4, 0.7, 1.5, 0.05);
+    RatingStore.open(dir)
+        .add(
+            new GameRating(
+                RatingStore.digest(records.get(1)), 120, 120, 48, "old", side, side, null));
+
+    Heard plain = new Heard();
+    run(List.of(1), new FakeKataGo(), plain).run(true);
+    assertTrue(plain.analysed.isEmpty());
+
+    Heard heard = new Heard();
+    new RatingRun(
+            List.of(1),
+            records::get,
+            RatingStore.open(dir),
+            () -> new GameEngine(new FakeKataGo()),
+            48,
+            "",
+            heard,
+            true)
+        .run(true);
+    assertEquals(List.of(1), heard.analysed);
+    assertNotNull(RatingStore.open(dir).get(heard.rated.get(1).digest()).story());
+  }
+
+  @Test
   void aScanCountsWhatNeedsAnalysingWithoutAnEngine() {
     records.put(1, FakeKataGo.game(120, "A", "B", "B+R", ""));
     Heard heard = new Heard();

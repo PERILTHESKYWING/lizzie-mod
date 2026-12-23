@@ -4,7 +4,6 @@ import featurecat.lizzie.Config;
 import featurecat.lizzie.explorer.FoxLinks;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
-import featurecat.lizzie.explorer.SgfGameIndexer;
 import featurecat.lizzie.rating.GameEngine;
 import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.GameRating;
@@ -484,21 +483,7 @@ final class PlayerStrengthWindow {
     List<PlayerRatings.Game> rated = new ArrayList<>();
     for (OpeningDatabase.GameRef ref : games) {
       GameRating r = ratings.get(ref.id());
-      if (r == null) continue;
-      GameMetadata m = ref.metadata();
-      boolean partial =
-          m.source().startsWith("fox:") && r.totalMoves() == SgfGameIndexer.PREFIX_MOVES;
-      rated.add(
-          new PlayerRatings.Game(
-              ref.id(),
-              m.date(),
-              m.blackPlayer(),
-              m.whitePlayer(),
-              m.blackRank(),
-              m.whiteRank(),
-              m.result(),
-              partial,
-              r));
+      if (r != null) rated.add(ProgressFeed.graded(ref, r));
     }
     table = PlayerRatings.of(rated, directory());
     updateHeader();

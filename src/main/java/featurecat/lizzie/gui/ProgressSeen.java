@@ -11,8 +11,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Who the player is, and what they saw last time: the window only moves what has changed since. Kept
- * beside the leagues.
+ * Who the player is, and what they saw last time: the window only moves what has changed since.
+ * Kept beside the leagues.
  */
 final class ProgressSeen {
   private static final Logger LOG = LoggerFactory.getLogger(ProgressSeen.class);

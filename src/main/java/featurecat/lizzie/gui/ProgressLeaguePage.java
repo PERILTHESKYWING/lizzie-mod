@@ -292,8 +292,7 @@ final class ProgressLeaguePage extends ProgressPage {
       double x = a.x + (b.x - a.x) * e;
       double y = a.y + (b.y - a.y) * e - Math.sin(Math.PI * t) * 40;
       double w = 58 + Math.sin(Math.PI * t) * 10;
-      ProgressPlates.plaque(
-          g, League.values()[now].seal, x - w / 2, y - w * 0.71, w, 1, true);
+      ProgressPlates.plaque(g, League.values()[now].seal, x - w / 2, y - w * 0.71, w, 1, true);
     }
     String name = texts.format("league.name", texts.of(week.week().league().key()));
     ProgressStyle.text(g, name, true, 34, ProgressStyle.TEXT, pad, 54);

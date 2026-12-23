@@ -233,6 +233,11 @@ final class LiveGrillMeHost implements GrillMeHost {
   }
 
   @Override
+  public void trained() {
+    LiveProgress.trained();
+  }
+
+  @Override
   public void analyseGame() {
     frame.flashAnalyzeGame(true, false);
   }

@@ -92,7 +92,8 @@ final class ProgressPlates {
     g.setColor(gold);
     for (int i = 0; i < words.length(); i++) {
       String c = words.substring(i, i + 1);
-      Rectangle2D box = g.getFont().createGlyphVector(g.getFontRenderContext(), c).getVisualBounds();
+      Rectangle2D box =
+          g.getFont().createGlyphVector(g.getFontRenderContext(), c).getVisualBounds();
       double cy = y + h * (words.length() == 1 ? 0.5 : 0.295 + 0.41 * i);
       g.drawString(c, (float) (x + w / 2 - box.getCenterX()), (float) (cy - box.getCenterY()));
     }
@@ -162,7 +163,8 @@ final class ProgressPlates {
     g.translate(x + w / 2, y + start);
     g.rotate(Math.PI / 2);
     // centred on the small letters, which is where the eye puts a name on its side
-    Rectangle2D low = g.getFont().createGlyphVector(g.getFontRenderContext(), "xon").getVisualBounds();
+    Rectangle2D low =
+        g.getFont().createGlyphVector(g.getFontRenderContext(), "xon").getVisualBounds();
     g.drawString(shown, 0f, (float) -low.getCenterY());
     g.setTransform(old);
   }

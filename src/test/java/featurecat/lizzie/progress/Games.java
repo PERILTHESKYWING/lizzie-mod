@@ -7,10 +7,10 @@ import java.time.LocalDate;
 import java.util.Random;
 
 /** Made-up games for the progress tests. */
-final class Games {
+public final class Games {
   private Games() {}
 
-  static GameRating rating(double black, double white, GameStory story) {
+  public static GameRating rating(double black, double white, GameStory story) {
     int moves = story == null ? 200 : story.moves();
     return new GameRating(
         "d" + black + "/" + white,
@@ -23,14 +23,14 @@ final class Games {
         story);
   }
 
-  static PlayerRatings.Game game(
+  public static PlayerRatings.Game game(
       int id, LocalDate day, String b, String w, double bl, double wl, String result) {
     return new PlayerRatings.Game(
         id, day.toString(), b, w, "", "", result, false, rating(bl, wl, null));
   }
 
   /** A story with the same win rate for Black throughout and the same loss at every move. */
-  static GameStory story(int moves, double black, double loss) {
+  public static GameStory story(int moves, double black, double loss) {
     double[] w = new double[moves + 1];
     double[] l = new double[moves];
     java.util.Arrays.fill(w, black);

@@ -138,8 +138,7 @@ final class ProgressFilm extends JComponent {
         if (at < from + s.millis || s == scenes.get(scenes.size() - 1)) {
           double ms = Math.min(s.millis, at - from);
           s.shot.paint(g, w, h, ms);
-          double dark =
-              Math.max(1 - ms / CUT, (ms - (s.millis - CUT)) / CUT);
+          double dark = Math.max(1 - ms / CUT, (ms - (s.millis - CUT)) / CUT);
           if (dark > 0) {
             g.setColor(new Color(8, 7, 6, (int) (255 * Math.min(1, dark))));
             g.fillRect(0, 0, w, h);
@@ -225,8 +224,8 @@ final class ProgressFilm extends JComponent {
     int strip = Math.max(8, wood.getWidth() / 5);
     ProgressStyle.cover(
         g,
-        wood.getSubimage(Math.min(strip, wood.getWidth() - strip) + 3, 0, strip - 6,
-            wood.getHeight() / 3),
+        wood.getSubimage(
+            Math.min(strip, wood.getWidth() - strip) + 3, 0, strip - 6, wood.getHeight() / 3),
         0,
         0,
         w,
@@ -272,13 +271,7 @@ final class ProgressFilm extends JComponent {
     g.setColor(new Color(8, 7, 6, 150));
     g.fill(new Rectangle2D.Double(0, h - BAR - 104, w, 104));
     if (down > 0) {
-      caption(
-          g,
-          w,
-          h - 2,
-          texts.format("month.games", down, won),
-          "",
-          1);
+      caption(g, w, h - 2, texts.format("month.games", down, won), "", 1);
     }
   }
 
@@ -341,8 +334,7 @@ final class ProgressFilm extends JComponent {
   private void way(Graphics2D g, int w, int h, double ms) {
     ProgressStyle.cover(g, ProgressStyle.picture("ridges"), 0, 0, w, h, 0.4, 1);
     double t = ease(ms, 300, 2500);
-    ridge.paint(
-        g, texts, new Rectangle2D.Double(0, 0, w, h - BAR), h * 0.40, h * 0.74, t, null);
+    ridge.paint(g, texts, new Rectangle2D.Double(0, 0, w, h - BAR), h * 0.40, h * 0.74, t, null);
     double a = ease(ms, 2300, 2900);
     String line = ProgressMonthPage.sentence(texts, month);
     double y = BAR + 70;
@@ -355,7 +347,8 @@ final class ProgressFilm extends JComponent {
     List<Seal> all = month.seals();
     int per = Math.min(all.size(), 6);
     int lines = (all.size() + per - 1) / per;
-    double size = Math.min(140, Math.min((w - 160.0) / per - 24, (h - 2.0 * BAR - 150) / lines - 20));
+    double size =
+        Math.min(140, Math.min((w - 160.0) / per - 24, (h - 2.0 * BAR - 150) / lines - 20));
     double gap = size * 0.24;
     double left = (w - per * size - (per - 1) * gap) / 2;
     double top = (h - 60 - lines * size - (lines - 1) * gap) / 2;

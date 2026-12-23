@@ -155,7 +155,9 @@ final class ProgressWallPage extends ProgressPage {
     return (int) last + RAIL + 10;
   }
 
-  /** The player's plate can be turned over, like any plate: the back says when it was first hung. */
+  /**
+   * The player's plate can be turned over, like any plate: the back says when it was first hung.
+   */
   @Override
   void click(Point p, int count) {
     super.click(p, count);
@@ -192,7 +194,15 @@ final class ProgressWallPage extends ProgressPage {
       if (over) pointed = s;
       if (s.plate.me()) continue;
       ProgressPlates.paint(
-          g, s.words, s.plate.id().hashCode(), s.x, s.y + (over ? 5 : 0), PLATE, TALL, false, false);
+          g,
+          s.words,
+          s.plate.id().hashCode(),
+          s.x,
+          s.y + (over ? 5 : 0),
+          PLATE,
+          TALL,
+          false,
+          false);
     }
     own(g, pointed != null && pointed.plate.me());
     if (pointed != null && moved >= 1) tag(g, pointed, width);

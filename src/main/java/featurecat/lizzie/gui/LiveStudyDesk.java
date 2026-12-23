@@ -37,6 +37,7 @@ final class LiveStudyDesk implements StudyDesk {
   private final GrillMeHost game;
   private final StudySettings settings;
   private final StudyEngine engine;
+  private final Supplier<Config> config;
   private final HumanLens lens;
 
   LiveStudyDesk(
@@ -46,6 +47,7 @@ final class LiveStudyDesk implements StudyDesk {
       Supplier<Config> config) {
     this.frame = frame;
     this.game = new LiveGrillMeHost(frame, board, boardEngine, config);
+    this.config = config;
     this.settings = new StudySettings(config);
     this.engine = new StudyEngine(() -> start(config.get()));
     this.lens = new HumanLens(engine, folder().resolve("human-views.jsonl"));
@@ -149,6 +151,16 @@ final class LiveStudyDesk implements StudyDesk {
   public void clearSide() {
     OpeningExplorerPanel explorer = frame.openingExplorer;
     if (explorer != null && explorer.isVisible()) explorer.toggle();
+  }
+
+  @Override
+  public void showProgress() {
+    if (frame.openingExplorer != null) frame.openingExplorer.showProgress(config);
+  }
+
+  @Override
+  public void trained() {
+    LiveProgress.trained();
   }
 
   @Override

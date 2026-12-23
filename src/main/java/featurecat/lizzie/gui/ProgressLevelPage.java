@@ -123,17 +123,8 @@ final class ProgressLevelPage extends ProgressPage {
     double base = 106;
     x +=
         ProgressStyle.text(
-            g,
-            ProgressTexts.number(level),
-            true,
-            ProgressStyle.GIANT,
-            ProgressStyle.TEXT,
-            x,
-            base);
-    x +=
-        12
-            + ProgressStyle.text(
-                g, texts.unit(level), true, 30, ProgressStyle.TEXT, x + 12, base);
+            g, ProgressTexts.number(level), true, ProgressStyle.GIANT, ProgressStyle.TEXT, x, base);
+    x += 12 + ProgressStyle.text(g, texts.unit(level), true, 30, ProgressStyle.TEXT, x + 12, base);
     change(g, x + 22, base);
     String under =
         pointed == null
@@ -416,13 +407,7 @@ final class ProgressLevelPage extends ProgressPage {
     ProgressStyle.text(
         g, texts.get("games"), true, ProgressStyle.HEAD, ProgressStyle.TEXT, x, y + 24);
     ProgressStyle.right(
-        g,
-        texts.get("playedAt"),
-        false,
-        ProgressStyle.SMALL,
-        ProgressStyle.MUTED,
-        played,
-        y + 24);
+        g, texts.get("playedAt"), false, ProgressStyle.SMALL, ProgressStyle.MUTED, played, y + 24);
     ProgressStyle.right(
         g, texts.get("points"), false, ProgressStyle.SMALL, ProgressStyle.MUTED, points, y + 24);
     double at = y + 42;
@@ -446,9 +431,7 @@ final class ProgressLevelPage extends ProgressPage {
           verdict(m),
           true,
           ProgressStyle.BODY,
-          m.won()
-              ? ProgressStyle.UP
-              : m.outcome() < 0 ? ProgressStyle.DOWN : ProgressStyle.MUTED,
+          m.won() ? ProgressStyle.UP : m.outcome() < 0 ? ProgressStyle.DOWN : ProgressStyle.MUTED,
           tx + nameRoom + 14,
           mid + 6,
           room - nameRoom - 14);

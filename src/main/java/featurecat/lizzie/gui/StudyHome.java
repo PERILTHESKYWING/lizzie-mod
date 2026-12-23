@@ -42,6 +42,11 @@ final class StudyHome {
     open(howHard);
   }
 
+  /** The player's level, league, name plate and seals. */
+  void progress() {
+    desk.showProgress();
+  }
+
   StudyCaption caption() {
     return caption;
   }

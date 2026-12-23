@@ -7,7 +7,6 @@ public final class StoneSound {
   private StoneSound() {}
 
   public static void play() {
-    SoundMixer.shared()
-        .play("stone", File.separator + "sound" + File.separator + "Stone.wav");
+    SoundMixer.shared().play("stone", File.separator + "sound" + File.separator + "Stone.wav");
   }
 }

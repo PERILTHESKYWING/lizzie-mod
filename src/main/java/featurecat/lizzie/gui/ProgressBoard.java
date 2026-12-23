@@ -122,8 +122,7 @@ final class ProgressBoard {
         for (int b : new int[] {3, 9, 15}) {
           double r = cell * 0.11;
           g.fill(
-              new Ellipse2D.Double(
-                  x + from + a * cell - r, y + from + b * cell - r, 2 * r, 2 * r));
+              new Ellipse2D.Double(x + from + a * cell - r, y + from + b * cell - r, 2 * r, 2 * r));
         }
       }
     }

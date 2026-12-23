@@ -412,6 +412,7 @@ final class GrillMeController {
 
   private void judged(GrillGrade value) {
     grade = value;
+    host.trained();
     award = fightMove > 1 ? session.fightMove(value, stepHinted) : session.answer(value);
     phase = Phase.JUDGED;
     marks.showArea(null);

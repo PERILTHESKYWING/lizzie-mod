@@ -99,6 +99,7 @@ final class OpeningExplorerPanel extends JPanel {
   private OpeningExplorerService.ImportHandle runningImport;
   private OpeningGamesWindow lastGamesWindow;
   private PlayerStrengthWindow strengthWindow;
+  private ProgressWindow progressWindow;
   private final OpeningExplorerMoveRow rowRenderer = new OpeningExplorerMoveRow();
 
   /** Fox access, new for every import so proxy setting changes apply; replaced in tests. */
@@ -562,6 +563,23 @@ final class OpeningExplorerPanel extends JPanel {
             this::openGame,
             this::text,
             () -> featurecat.lizzie.Lizzie.config);
+  }
+
+  /** Progress: the player's level, league, name plate and seals, from the explorer's library. */
+  void showProgress(java.util.function.Supplier<featurecat.lizzie.Config> config) {
+    if (progressWindow != null && progressWindow.isOpen()) {
+      progressWindow.toFront();
+      return;
+    }
+    progressWindow =
+        LiveProgress.open(
+            SwingUtilities.getWindowAncestor(this),
+            service,
+            () -> settings.foxNicknames,
+            foxSource,
+            text("foxCollection"),
+            this::openGame,
+            config);
   }
 
   /** The games window opened last (for tests). */
