@@ -65,7 +65,7 @@ public record Lesson(double found, double stake) {
   /**
    * Whether the player had something to find here, which is when the coach mentions it: at least
    * half of the rank misses it and pays for it. In real Fox games that is about one kyu position in
-   * eight and one dan position in twenty; at 60% and two points it was 40% of a kyu game, and a
+   * six and one dan position in twenty-five; at 60% and two points it was 40% of a kyu game, and a
    * note on every other move says nothing.
    */
   public boolean isHardSpot() {

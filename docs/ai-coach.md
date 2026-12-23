@@ -55,7 +55,7 @@ the tree, which cost a second network evaluation for every visit and most of a m
 
 ### How the levels were measured
 
-The levels were compared with what players really played, on 436 positions from 380 even 19×19 Fox
+The levels were compared with what players really played, on 650 positions from 380 even 19×19 Fox
 games of 17 kyu to 9 dan, December 2026. "Before" is the level as it was until then. The chance
 of the real move is the geometric mean of the odds a level gives to the move the player chose, which
 rewards honest odds: a level that is too sure of itself scores badly. Points lost are per move, by
@@ -64,20 +64,25 @@ too; where the exact old search was run as well, the two agreed.
 
 | Fox rank | Positions | Points lost: players | before | now | Chance of the real move: before | now |
 |---|---|---|---|---|---|---|
-| 11-17k | 115 | 1.55 | 1.91 | 1.80 | 20% | 21% |
-| 5-10k | 103 | 1.93 | 1.91 | 1.67 | 19% | 18% |
-| 1-4k | 66 | 0.90 | 1.08 | 0.88 | 20% | 21% |
-| 1-3d | 47 | 0.71 | 0.77 | 0.76 | 28% | 30% |
-| 4-6d | 60 | 0.72 | 0.56 | 0.49 | 19% | 28% |
-| 7-9d | 45 | 0.25 | 0.27 | 0.30 | 37% | 38% |
+| 11-17k | 172 | 2.07 | 2.30 | 2.20 | 20% | 20% |
+| 5-10k | 151 | 2.12 | 2.13 | 1.85 | 19% | 18% |
+| 1-4k | 101 | 1.38 | 1.51 | 1.24 | 20% | 19% |
+| 1-3d | 78 | 0.96 | 0.94 | 0.92 | 21% | 22% |
+| 4-6d | 82 | 0.90 | 0.60 | 0.54 | 16% | 22% |
+| 7-9d | 66 | 0.44 | 0.44 | 0.51 | 25% | 29% |
 
 What it says, so that it need not be found again:
 
+- Dan levels are clearly closer to the players now: the chance of the real move goes from 20% to 24%
+  over all dan positions, a gain of two and a half standard errors. Kyu levels are as close as
+  before (19%), and lose as many points as the players do instead of more.
+- From 4 to 6 dan the levels still lose less than the players do, before and now: the profiles
+  play a little too well there. Less PiKL does not change that.
 - The levels before December 2026 took a profile about five ranks weaker (3 段 played `rank_3k`) and
   sharpened it with a low temperature. That gives about the right strength and the wrong moves.
 - A temperature below 1 on the usual moves, a penalty on points lost, or cutting rare bad moves all
   make kyu levels less like kyu players. Kyu players do lose five points at once, one move in
-  thirteen.
+  ten.
 - The kyu profiles from before AlphaZero (`preaz_`) and the plain ones match equally well.
 - On the same positions every level loses less than the one before it. Half the lambda is worth half
   a rank; a lambda of 0.7 already more than a whole one.
@@ -87,13 +92,13 @@ What it says, so that it need not be found again:
 A style (`featurecat.lizzie.opponent`) says how much it likes each move; `StyleWeights` applies it.
 Good moves (up to 2 points lost), small mistakes and big ones each keep their share of the odds, so
 a style changes which move is played and not how well. On the measured positions a style changes
-about one move in six, and the points lost per move stay the same:
+about one move in seven, and the points lost per move stay within 3%:
 
 | Style | What changes, against 自然 |
 |---|---|
-| 好战 | contact moves 63% instead of 53%; more cuts |
-| 实地 | first 90 moves: third line or lower 73% instead of 58% |
-| 外势 | first 90 moves: third line or lower 44%, fifth or higher 24% instead of 19% |
+| 好战 | contact moves 64% instead of 54%; more cuts |
+| 实地 | first 90 moves: third line or lower 66% instead of 52% |
+| 外势 | first 90 moves: third line or lower 39%, fifth or higher 33% instead of 28% |
 | 稳健 | fewer contact moves away from its own stones, fewer cuts, moves that settle the score |
 | 教学 | see below |
 
@@ -168,7 +173,7 @@ nothing.
 **A hard spot** is a position where at least half of the rank misses the good moves and that costs
 four points or more on average (`Lesson.isHardSpot`). The card says how many players of the level
 find a good move there, and the summary counts the ones the player solved. In real Fox games it is
-about one kyu position in eight and one dan position in twenty.
+about one kyu position in six and one dan position in twenty-five.
 
 **妙手** is KataGo's choice where fewer than 10% of players of the rank play it and their usual
 move loses at least 5%.
