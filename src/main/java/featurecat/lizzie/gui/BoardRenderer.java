@@ -3569,7 +3569,6 @@ public class BoardRenderer {
       }
       g.setStroke(new BasicStroke(1));
     }
-    XianjingStyle.frameBoard(g, boardWidth, boardHeight);
   }
 
   private boolean isBigMargin() {

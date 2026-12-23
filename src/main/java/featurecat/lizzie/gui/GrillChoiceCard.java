@@ -91,9 +91,9 @@ final class GrillChoiceCard extends JButton {
       Font detailFont = GrillMeStyle.font(detail, Font.BOLD, 18);
       g.setFont(detailFont);
       FontMetrics dm = g.getFontMetrics();
-      g.setColor(enabled ? GrillMeStyle.BLUE : GrillMeStyle.MUTED);
+      g.setColor(GrillMeStyle.MUTED);
       g.drawString(fit(detail, dm, w - textX - chevronSpace), textX, cy + dm.getAscent() - 1);
-      GrillMeStyle.paintChevron(g, w - 24, cy, 13, hover ? GrillMeStyle.BLUE : GrillMeStyle.MUTED);
+      GrillMeStyle.paintChevron(g, w - 24, cy, 13, hover ? GrillMeStyle.TEXT : GrillMeStyle.MUTED);
     } finally {
       g.dispose();
     }

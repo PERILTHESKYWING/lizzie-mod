@@ -11,9 +11,9 @@ import java.util.List;
 /**
  * What Clawd does on his perch in the main window, as pure timelines ({@link Clip}): a reaction to
  * what just happened on the board ({@link Act#BLUNDER}, a capture, a pass, the end of the game, a
- * finished analysis) or, while the player is away, a calm pastime (tea, a scroll, tai chi, a float
- * on a cloud). A clip says Clawd's pose, what he holds and where he stands at any moment; the
- * component only draws it, and tests need no clock.
+ * finished analysis) or, while the player is away, a calm pastime (tea, reading a game record). A
+ * clip says Clawd's pose, what he holds and where he stands at any moment; the component only draws
+ * it, and tests need no clock.
  */
 final class PerchMotion {
   /** Milliseconds between the frames of a hop, a walk or a toss. */
@@ -47,8 +47,6 @@ final class PerchMotion {
     GLANCE,
     TEA,
     SCROLL,
-    TAICHI,
-    CLOUD,
     SWEEP,
     STRETCH,
     JUGGLE,
@@ -61,20 +59,9 @@ final class PerchMotion {
     }
   }
 
-  /** The pastimes; the calm 道 ones (tea, scroll, tai chi, cloud) twice as likely as the rest. */
+  /** The pastimes; the calm ones (tea, scroll) twice as likely as the rest. */
   static final List<Act> PASTIMES =
-      List.of(
-          Act.TEA,
-          Act.SCROLL,
-          Act.TAICHI,
-          Act.CLOUD,
-          Act.TEA,
-          Act.SCROLL,
-          Act.TAICHI,
-          Act.CLOUD,
-          Act.SWEEP,
-          Act.STRETCH,
-          Act.JUGGLE);
+      List.of(Act.TEA, Act.SCROLL, Act.TEA, Act.SCROLL, Act.SWEEP, Act.STRETCH, Act.JUGGLE);
 
   /**
    * One moment of a clip.
@@ -92,9 +79,6 @@ final class PerchMotion {
   private static final Pose WAVE_IN = HAPPY.arms(Arm.SIDE, Arm.HIGH);
   private static final Pose CHEER = HAPPY.arms(Arm.UP, Arm.UP);
   private static final Pose HOLD = R.arms(Arm.SIDE, Arm.LIFT);
-
-  /** How high Clawd stands on his cloud at the least: its lowest row is then on the floor. */
-  static final int CLOUD_FLOOR = 6;
 
   private PerchMotion() {}
 
@@ -246,37 +230,6 @@ final class PerchMotion {
             .hold(1500, R.eyes(Eyes.DOWN_RIGHT), Kit.SCROLL)
             .hold(700, HAPPY, Kit.SCROLL)
             .hold(300, R, Kit.SCROLL_SHUT)
-            .once();
-      case TAICHI:
-        Pose calm = R.eyes(Eyes.CLOSED);
-        return s.hold(600, calm)
-            .hold(900, calm.arms(Arm.OUT, Arm.OUT))
-            .hold(900, calm.arms(Arm.UP, Arm.UP).lift(2))
-            .hold(1000, calm.squashed().arms(Arm.POINT, Arm.DOWN).shift(-3))
-            .hold(1000, calm.squashed().arms(Arm.DOWN, Arm.POINT).shift(3))
-            .hold(1400, calm.tucked().arms(Arm.OUT, Arm.HIGH).lift(3))
-            .hold(1000, calm.arms(Arm.REACH, Arm.REACH))
-            .hold(400, calm.arms(Arm.OUT, Arm.OUT))
-            .hold(900, calm.squashed().arms(Arm.DOWN, Arm.DOWN))
-            .hold(500, calm)
-            .hold(300, R)
-            .once();
-      case CLOUD:
-        Pose still = R.eyes(Eyes.CLOSED).arms(Arm.DOWN, Arm.DOWN);
-        // He hops onto the cloud and off it again, so it is never shown cut off by the floor.
-        return s.hold(400, R.eyes(Eyes.DOWN))
-            .hold(90, R.eyes(Eyes.DOWN).squashed())
-            .lift(220, R.eyes(Eyes.UP).tucked(), Kit.NONE, CLOUD_FLOOR)
-            .hold(110, still.squashed().lift(CLOUD_FLOOR), Kit.CLOUD)
-            .lift(900, still.lift(CLOUD_FLOOR), Kit.CLOUD, 9)
-            .hold(2200, still.lift(9), Kit.CLOUD)
-            .hold(1200, still.lift(8), Kit.CLOUD)
-            .hold(2200, still.lift(9), Kit.CLOUD)
-            .lift(700, still.lift(9), Kit.CLOUD, CLOUD_FLOOR)
-            .hold(300, HAPPY.lift(CLOUD_FLOOR), Kit.CLOUD)
-            .lift(200, HAPPY.tucked().lift(CLOUD_FLOOR), Kit.NONE, 0)
-            .hold(90, HAPPY.squashed())
-            .hold(400, HAPPY)
             .once();
       case SWEEP:
         Pose sweeping = R.eyes(Eyes.DOWN_RIGHT).arms(Arm.SIDE, Arm.DOWN);

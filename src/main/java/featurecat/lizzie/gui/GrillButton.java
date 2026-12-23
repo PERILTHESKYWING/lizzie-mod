@@ -16,13 +16,13 @@ import javax.swing.JButton;
  */
 final class GrillButton extends JButton {
   enum Kind {
-    /** The one main action, such as Next: porcelain blue. */
+    /** The one main action, such as Next: black. */
     PRIMARY,
     /** White, for actions beside the main one, such as Try again. */
     SECONDARY,
     /** Text only, for minor actions such as Skip. */
     GHOST,
-    /** Jade, for going back to the puzzle. */
+    /** Green, for going back to the puzzle. */
     ACCENT
   }
 
@@ -88,15 +88,16 @@ final class GrillButton extends JButton {
       Color text;
       int sink = 0;
       if (kind == Kind.GHOST) {
-        // A frosted pill, so the label reads over any part of the painting behind it.
-        g.setColor(GrillMeStyle.alpha(Color.WHITE, pressed ? 235 : hover ? 215 : 170));
-        g.fillRoundRect(0, 0, width, height, height, height);
-        text = GrillMeStyle.BODY;
+        if (hover) {
+          g.setColor(pressed ? GrillMeStyle.CARD_EDGE : GrillMeStyle.TRACK);
+          g.fillRoundRect(0, 0, width, height, GrillMeStyle.ARC, GrillMeStyle.ARC);
+        }
+        text = hover ? GrillMeStyle.TEXT : GrillMeStyle.MUTED;
       } else {
         Color face;
         switch (kind) {
           case PRIMARY:
-            face = hover && !pressed ? GrillMeStyle.BLUE_HOVER : GrillMeStyle.BLUE;
+            face = hover && !pressed ? GrillMeStyle.INK_HOVER : GrillMeStyle.INK;
             text = GrillMeStyle.ON_COLOR;
             break;
           case ACCENT:
@@ -113,8 +114,7 @@ final class GrillButton extends JButton {
             break;
         }
         sink = pressed ? lip - 1 : 0;
-        Color base = kind == Kind.PRIMARY ? GrillMeStyle.BLUE : face;
-        g.setColor(kind == Kind.SECONDARY ? GrillMeStyle.CARD_EDGE : GrillMeStyle.edge(base));
+        g.setColor(kind == Kind.SECONDARY ? GrillMeStyle.CARD_EDGE : GrillMeStyle.edge(face));
         g.fillRoundRect(0, sink, width, height - sink, GrillMeStyle.ARC, GrillMeStyle.ARC);
         g.setColor(face);
         g.fillRoundRect(0, sink, width, height - lip, GrillMeStyle.ARC, GrillMeStyle.ARC);

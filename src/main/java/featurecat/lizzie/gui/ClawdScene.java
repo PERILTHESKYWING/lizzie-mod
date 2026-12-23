@@ -31,18 +31,12 @@ final class ClawdScene {
     PLACE_BY_HAND,
     /** He wheels in a little catapult and launches the stone onto its point. */
     CATAPULT,
-    /** He glides in on a cloud and drops the stone onto its point from above. */
-    CLOUD_DROP,
     /** He runs in, leaps over the point and slams the stone down onto it. */
     DUNK;
 
     /** Whether the scene plays a stone on {@link Stage#targetX()}, {@link Stage#targetY()}. */
     boolean placesStone() {
-      return this == PLAY_STONE
-          || this == PLACE_BY_HAND
-          || this == CATAPULT
-          || this == CLOUD_DROP
-          || this == DUNK;
+      return this == PLAY_STONE || this == PLACE_BY_HAND || this == CATAPULT || this == DUNK;
     }
   }
 
@@ -160,8 +154,6 @@ final class ClawdScene {
    * @param catapultFloor where its wheels rest
    * @param catapultAngle the angle of its throwing arm, in degrees, as it throws to the right
    * @param catapultLeft whether it throws to the left (its art mirrored)
-   * @param cloudX the left of the cloud he rides
-   * @param cloudY the top of that cloud
    */
   record Rig(
       double reachX,
@@ -170,20 +162,9 @@ final class ClawdScene {
       double catapultX,
       double catapultFloor,
       double catapultAngle,
-      boolean catapultLeft,
-      double cloudX,
-      double cloudY) {
+      boolean catapultLeft) {
     static final Rig NONE =
-        new Rig(
-            Double.NaN,
-            Double.NaN,
-            Double.NaN,
-            Double.NaN,
-            Double.NaN,
-            Double.NaN,
-            false,
-            Double.NaN,
-            Double.NaN);
+        new Rig(Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, false);
 
     boolean reaching() {
       return !Double.isNaN(reachX);
@@ -191,10 +172,6 @@ final class ClawdScene {
 
     boolean catapult() {
       return !Double.isNaN(catapultX);
-    }
-
-    boolean cloud() {
-      return !Double.isNaN(cloudX);
     }
   }
 
@@ -210,7 +187,6 @@ final class ClawdScene {
         return 2900 + extra;
       case PLAY_STONE:
       case PLACE_BY_HAND:
-      case CLOUD_DROP:
       case DUNK:
         return 3000 + extra;
       case CATAPULT:
@@ -232,7 +208,6 @@ final class ClawdScene {
       case PLAY_STONE:
       case PLACE_BY_HAND:
       case CATAPULT:
-      case CLOUD_DROP:
       case DUNK:
         return 300;
       default:
@@ -262,8 +237,6 @@ final class ClawdScene {
         return ClawdStoneScenes.byHand(stage, t, total, card);
       case CATAPULT:
         return ClawdStoneScenes.catapult(stage, t, total, card);
-      case CLOUD_DROP:
-        return ClawdStoneScenes.cloud(stage, t, total, card);
       case DUNK:
         return ClawdStoneScenes.dunk(stage, t, total, card);
       case PEEK_SIDE:

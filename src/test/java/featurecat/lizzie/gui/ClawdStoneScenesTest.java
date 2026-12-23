@@ -147,20 +147,6 @@ class ClawdStoneScenesTest {
   }
 
   @Test
-  void heDropsItFromACloudRightAboveThePoint() {
-    Stage s = at(12, 10);
-    Frame holding = ClawdScene.frame(Kind.CLOUD_DROP, s, 900, 0);
-    assertTrue(holding.rig().cloud());
-    assertEquals(s.targetX(), holding.stoneX(), 1e-6, "right above the point");
-    assertTrue(holding.stoneY() < s.targetY() - 2 * SQUARE, "well above it");
-    assertTrue(holding.rig().cloudY() < holding.floor(), "his feet sink into the cloud");
-    Frame falling = ClawdScene.frame(Kind.CLOUD_DROP, s, 1250, 0);
-    assertEquals(s.targetX(), falling.stoneX(), 1e-6, "it falls straight down");
-    assertTrue(falling.stoneY() > holding.stoneY() && falling.stoneY() < s.targetY());
-    assertFalse(ClawdStoneScenes.fits(Kind.CLOUD_DROP, at(9, 1)), "no sky above the top row");
-  }
-
-  @Test
   void heLeapsOverThePointSlamsTheStoneDownAndLandsBesideIt() {
     Stage s = at(5, 12);
     assertTrue(ClawdStoneScenes.fits(Kind.DUNK, s));
@@ -206,7 +192,7 @@ class ClawdStoneScenesTest {
     Stage s = at(5, 12);
     assertNull(ClawdStoneScenes.rigBounds(ClawdScene.frame(Kind.PLAY_STONE, s, 900, 0)));
     assertNull(ClawdStoneScenes.rigBounds(ClawdScene.frame(Kind.DUNK, s, 900, 0)));
-    for (Kind kind : EnumSet.of(Kind.PLACE_BY_HAND, Kind.CATAPULT, Kind.CLOUD_DROP)) {
+    for (Kind kind : EnumSet.of(Kind.PLACE_BY_HAND, Kind.CATAPULT)) {
       Rectangle2D rig = ClawdStoneScenes.rigBounds(ClawdScene.frame(kind, s, 900, 0));
       assertNotNull(rig, kind.toString());
       assertTrue(rig.intersects(board(s)), kind + " on the board");

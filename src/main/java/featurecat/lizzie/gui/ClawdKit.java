@@ -6,10 +6,9 @@ import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 
 /**
- * What Clawd holds or stands on in the main window, drawn in his own cells after {@link
- * ClawdSprite#paint} with the same arguments so it lines up with his hands: a tea cup, a scroll, a
- * broom, a seal stamp and the seal it leaves, a Go stone and a small cloud. Each look is a grid of
- * characters; a letter picks the colour.
+ * What Clawd holds in the main window, drawn in his own cells after {@link ClawdSprite#paint} with
+ * the same arguments so it lines up with his hands: a tea cup, a scroll, a broom, a seal stamp and
+ * the seal it leaves, and a Go stone. Each look is a grid of characters; a letter picks the colour.
  */
 final class ClawdKit {
   /** A celadon cup: body, its shaded side and the pale rim. */
@@ -31,9 +30,6 @@ final class ClawdKit {
   static final Color STONE_WHITE_SHADE = new Color(0xcf, 0xcc, 0xc2);
   static final Color STONE_WHITE_RIM = new Color(0x60, 0x5f, 0x5a);
   static final Color SEAL_PAPER = new Color(0xfb, 0xf6, 0xee);
-  static final Color CLOUD = new Color(0xff, 0xff, 0xff);
-  static final Color CLOUD_SHADE = new Color(0xbe, 0xd6, 0xf0);
-  static final Color CLOUD_EDGE = new Color(0x78, 0xa0, 0xd2);
 
   /**
    * A look: rows of cells from {@code (x, y)} in Clawd's grid. {@code .} is empty; the other
@@ -89,19 +85,7 @@ final class ClawdKit {
     SEAL(SEAL_MARK),
     /** A black or a white stone held up in the right hand; {@code rise} lifts it into the air. */
     STONE_BLACK(new Art(14, -3, ".kkk.", "kKkkk", "kkkkk", "kkkkk", ".kkk.")),
-    STONE_WHITE(new Art(14, -3, ".ggg.", "goooO", "goooO", "gOOOg", ".ggg.")),
-    /** A small cloud under his feet; he rises with it. */
-    CLOUD(
-        new Art(
-            -2,
-            5,
-            ".........eeee........",
-            "...eee..e####e..eee..",
-            "..e###ee######ee###e.",
-            ".e#################e.",
-            "e###################e",
-            "e~~~~~~~~~~~~~~~~~~~e",
-            ".eeeeeeeeeeeeeeeeeee."));
+    STONE_WHITE(new Art(14, -3, ".ggg.", "goooO", "goooO", "gOOOg", ".ggg."));
 
     private final Art[] art;
 
@@ -192,12 +176,6 @@ final class ClawdKit {
         return STONE_WHITE_RIM;
       case 'q':
         return SEAL_PAPER;
-      case 'e':
-        return CLOUD_EDGE;
-      case '#':
-        return CLOUD;
-      case '~':
-        return CLOUD_SHADE;
       default:
         return null;
     }

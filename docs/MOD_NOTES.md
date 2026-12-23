@@ -76,11 +76,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 ## Where the mod's features live
 
 - Realistic themes: `theme/BundledThemes`, `gui/ThemedStones`, `gui/AreaScaler` (exact downscaling).
-- 仙境 look (View → Appearance, `xianjing-style` in the ui config): `gui/XianjingStyle` (palette, the painting
-  `assets/xianjing/lake-sky.jpg` covered to the whole window so panels and toolbar strips show one picture,
-  `frameBoard` band + wood mist, `overrideTheme` from `Config.readThemeVaule`), `gui/XianjingToggle` (menu switch,
-  turns Apple-style/Morandi off and back). Built on the light classic chrome; every hook returns the caller's own
-  colour while off. Critic rounds preferred the lake painting over a white sea of clouds (too blank under mist).
+- No celestial (仙境) styling anywhere: XIAO had the whole-window look and Grill Me's painted sky removed on 2026-12-23
+  ("that was bad, remove that completely"). New screens are plain and simple, with animations that mean something.
+  `RetiredLook` gives people who had the look on their former look back when the config is read.
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
@@ -151,7 +149,7 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   points, only move >= 10 points ahead, capture >= 3 stones, pass, game end), `gui/PerchMotion` (every act as a pure
   timeline; pastimes after 20 s idle, one per 40-90 s; dozes after 4 min), `gui/ClawdKit` (props drawn as char grids),
   `gui/PerchSpace` (rightmost free stretch among the strips' controls). Critic rounds: the seal is cut with 上 (a frame
-  read as a target), and the cloud is only drawn once he stands on it (cut off by the floor it read as a dotted outline).
+  read as a target).
 - Live games: `gui/YikeLiveDialog` + `gui/LiveMatch`/`LiveMatchRenderer`/`LiveUi` (cards);
   Fox: `fox/FoxWatchProtocol`, `FoxLiveWatcher`, `FoxWatchedGame`, `gui/FoxLiveDialog`.
 - Fox live uses Fox's own anonymous share-page protocol (`wss://wss.foxwq.com`). The live-game list
@@ -164,22 +162,22 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   Toolbars saved before it existed do not show its button; the link under the
   blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
   plus critic agents, against the taste rules (no gradients, glows or pulses).
-  The panel (once on the theme's wood under a dark tint) is set on a painted backdrop (`GrillScenery`,
-  `assets/grill-me/fairyland.jpg`, made with the Dop hub's image generator from XIAO's 仙境
-  references: sky, clouds, waterfalls, a river, white and blue) with white cards, Fredoka (OFL,
+  The panel takes its colours from the Go set (`GrillMeStyle`): a plain warm grey ground, white cards, black
+  main buttons, and colour only for how an answer went; a bowl lid collecting stones at its foot was tried and
+  dropped as decoration (the progress row says it already). Fredoka (OFL,
   `fonts/`, via `GrillMeStyle.font`) and drawn icons only (XIAO: emoji icons look AI-made; no small
   words). Settings live in `GrillMeSettings` (`grill-me-hints` off by default, `grill-me-clawd`
   apart from the coach's `ai-coach-clawd`, `grill-me-popups`, `grill-me-roast`). The pop-up is
-  `GrillPopup`: a cloud card in the layered pane at layer 14 that never takes the mouse; its lines
+  `GrillPopup`: a white card in the layered pane at layer 14 that never takes the mouse; its lines
   are in `GrillQuips` (keys `GrillMe.quips.*`, `|`-separated). With Clawd on, it covers the board
   and plays a `ClawdScene` (pure timelines: SLASH, PEEK_UP, PEEK_SIDE, KNOCK, PLAY_STONE; props
   such as the pixel sword in `ClawdProps`), repainting only what changes; the header Clawd hides
   meanwhile. XIAO asked for these "fourth wall" scenes instead of a title, flame and signs in the
-  header (2026-12-10). A PLAY_STONE request plays as one of five ways (`ClawdStoneScenes`: toss,
-  PLACE_BY_HAND from across the board, CATAPULT from the far bottom corner, CLOUD_DROP, DUNK),
+  header (2026-12-10). A PLAY_STONE request plays as one of four ways (`ClawdStoneScenes`: toss,
+  PLACE_BY_HAND from across the board, CATAPULT from the far bottom corner, DUNK),
   picked by `GrillPopup` among the ones whose `fits` holds for the point, never the last one
   (`playing()` is the way chosen; `content().scene()` stays PLAY_STONE). All land at
-  `ClawdScene.LAND`; catapult, cloud and reaching arm are cell art in `ClawdRigs`. XIAO
+  `ClawdScene.LAND`; catapult and reaching arm are cell art in `ClawdRigs`. XIAO
   (2026-12-10): one stone animation gets boring, and each must make sense for the point.
   Points on the board come from the grid `GrillBoardMarks.paint` last saw. See
   follow-up plays the best move's PV as numbered stones (`GrillMeController.followUp`). Fights

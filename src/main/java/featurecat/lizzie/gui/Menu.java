@@ -747,12 +747,6 @@ public class Menu extends JMenuBar {
           Utils.showMsgNoModal(resourceBundle.getString("Menu.restartRequiredForIcons"));
         });
     appearanceMenu.add(toggleClassicColors);
-    XianjingToggle.install(
-        appearanceMenu,
-        resourceBundle,
-        toggleAppleStyle,
-        toggleClassicColors,
-        XianjingToggle.live(this::persistUiSettings));
 
     appearanceMenu.addSeparator();
 
@@ -10651,7 +10645,7 @@ public class Menu extends JMenuBar {
   @Override
   public void paintComponent(Graphics g) {
     super.paintComponent(g);
-    AppleStyleSupport.paintToolbarSurface((Graphics2D) g, this, true);
+    AppleStyleSupport.paintToolbarSurface((Graphics2D) g, getWidth(), getHeight(), true);
   }
 
   public void clearInsert() {

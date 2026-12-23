@@ -108,7 +108,7 @@ final class GrillToggle extends JButton {
       int sx = w - 20 - switchWidth;
       int sy = cy - switchHeight / 2;
       double t = knob();
-      g.setColor(mix(GrillMeStyle.CARD_EDGE, GrillMeStyle.BLUE, t));
+      g.setColor(mix(GrillMeStyle.CARD_EDGE, GrillMeStyle.GREAT, t));
       g.fillRoundRect(sx, sy, switchWidth, switchHeight, switchHeight, switchHeight);
       int knob = switchHeight - 8;
       int kx = (int) Math.round(sx + 4 + (switchWidth - 8 - knob) * t);

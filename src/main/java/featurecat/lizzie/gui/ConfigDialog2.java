@@ -48,12 +48,10 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.Point2D;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileFilter;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Path;
 import java.text.NumberFormat;
@@ -2318,12 +2316,6 @@ public class ConfigDialog2 extends JDialog {
     return header;
   }
 
-  private BufferedImage loadUiImage(String path) throws IOException {
-    try (InputStream stream = getClass().getResourceAsStream(path)) {
-      return stream == null ? null : ImageIO.read(stream);
-    }
-  }
-
   private JPanel createModernFooter() {
     JPanel footer = new JPanel(new BorderLayout(16, 0));
     footer.setBackground(SETTINGS_SURFACE());
@@ -2612,22 +2604,27 @@ public class ConfigDialog2 extends JDialog {
         createUserAboutCard(
             configText("ConfigDialog2.modern.about.kifuTitle", "找棋谱更省心"),
             configText(
-                "ConfigDialog2.modern.about.kifuDescription", "支持野狐、腾讯棋谱等常用入口，少复制、少切窗口，打开后直接复盘。"),
-            "/assets/ui/about_card_kifu.png"));
+                "ConfigDialog2.modern.about.kifuDescription", "支持野狐、腾讯棋谱等常用入口，少复制、少切窗口，打开后直接复盘。")));
     cards.add(
         createUserAboutCard(
             configText("ConfigDialog2.modern.about.katagoTitle", "KataGo 更好上手"),
             configText(
-                "ConfigDialog2.modern.about.katagoDescription", "一键设置整理权重、引擎和测速，尽量把复杂配置变成看得懂的流程。"),
-            "/assets/ui/about_card_katago.png"));
+                "ConfigDialog2.modern.about.katagoDescription",
+                "一键设置整理权重、引擎和测速，尽量把复杂配置变成看得懂的流程。")));
     cards.add(
         createUserAboutCard(
             configText("ConfigDialog2.modern.about.reviewTitle", "复盘更专注"),
             configText(
-                "ConfigDialog2.modern.about.reviewDescription", "保留胜率曲线、候选点和整局快速分析，把重点放在棋局本身。"),
-            "/assets/ui/about_card_review.png"));
-    page.add(cards, BorderLayout.CENTER);
-    page.add(createUnifiedAboutCommunity(), BorderLayout.SOUTH);
+                "ConfigDialog2.modern.about.reviewDescription", "保留胜率曲线、候选点和整局快速分析，把重点放在棋局本身。")));
+    cards.setPreferredSize(new Dimension(0, 150));
+    JPanel community = new JPanel(new BorderLayout());
+    community.setOpaque(false);
+    community.add(createUnifiedAboutCommunity(), BorderLayout.NORTH);
+    JPanel below = new JPanel(new BorderLayout(0, 24));
+    below.setOpaque(false);
+    below.add(cards, BorderLayout.NORTH);
+    below.add(community, BorderLayout.CENTER);
+    page.add(below, BorderLayout.CENTER);
     return page;
   }
 
@@ -2682,83 +2679,20 @@ public class ConfigDialog2 extends JDialog {
     return hero;
   }
 
-  private JPanel createUserAboutCard(String title, String description, String imagePath) {
-    BufferedImage image = null;
-    try {
-      image = loadUiImage(imagePath);
-    } catch (IOException ignored) {
-    }
-    final BufferedImage cardImage = image;
-    JPanel card =
-        new JPanel(new BorderLayout()) {
-          @Override
-          protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
-            g2.setClip(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 18, 18));
-            if (cardImage != null) {
-              paintImageCover(g2, cardImage, 0, 0, getWidth(), getHeight());
-            } else {
-              g2.setColor(new Color(255, 255, 250, 178));
-              g2.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
-            }
-            g2.setPaint(
-                new GradientPaint(
-                    0,
-                    0,
-                    new Color(255, 255, 250, 35),
-                    0,
-                    getHeight(),
-                    new Color(255, 252, 244, 130)));
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
-            g2.setClip(null);
-            g2.setColor(new Color(219, 211, 193));
-            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 18, 18);
-            g2.dispose();
-          }
-        };
-    card.setOpaque(false);
-    card.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
-    JLabel titleLabel = createAboutCardTitle(title);
-    titleLabel.setFont(AppleStyleSupport.workspaceFont(Font.BOLD, 16));
-    titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+  private JPanel createUserAboutCard(String title, String description) {
+    JPanel card = new JPanel(new BorderLayout(0, 8));
+    card.setBackground(SETTINGS_SURFACE());
+    card.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(SETTINGS_BORDER()),
+            BorderFactory.createEmptyBorder(16, 18, 16, 18)));
     JLabel body = createAboutParagraph(description);
-    body.setFont(AppleStyleSupport.workspaceFont(Font.PLAIN, 13));
-    body.setAlignmentX(Component.LEFT_ALIGNMENT);
-    JPanel copy =
-        new JPanel() {
-          @Override
-          protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
-            g2.setColor(new Color(255, 253, 246, 224));
-            g2.fillRoundRect(10, 0, getWidth() - 20, getHeight() - 12, 18, 18);
-            g2.setColor(new Color(255, 255, 255, 128));
-            g2.drawRoundRect(10, 0, getWidth() - 21, getHeight() - 13, 18, 18);
-            g2.dispose();
-          }
-        };
-    copy.setOpaque(false);
-    copy.setLayout(new javax.swing.BoxLayout(copy, javax.swing.BoxLayout.Y_AXIS));
-    copy.setBorder(BorderFactory.createEmptyBorder(16, 24, 24, 24));
-    copy.add(titleLabel);
-    copy.add(javax.swing.Box.createVerticalStrut(8));
-    copy.add(body);
-    card.add(copy, BorderLayout.SOUTH);
+    body.setVerticalAlignment(SwingConstants.TOP);
+    JLabel heading = createAboutCardTitle(title);
+    heading.setFont(AppleStyleSupport.workspaceFont(Font.BOLD, 15));
+    card.add(heading, BorderLayout.NORTH);
+    card.add(body, BorderLayout.CENTER);
     return card;
-  }
-
-  private static void paintImageCover(
-      Graphics2D g2, Image image, int x, int y, int width, int height) {
-    int imageWidth = image.getWidth(null);
-    int imageHeight = image.getHeight(null);
-    if (imageWidth <= 0 || imageHeight <= 0 || width <= 0 || height <= 0) return;
-    double scale = Math.max(width / (double) imageWidth, height / (double) imageHeight);
-    int drawWidth = (int) Math.ceil(imageWidth * scale);
-    int drawHeight = (int) Math.ceil(imageHeight * scale);
-    int drawX = x + (width - drawWidth) / 2;
-    int drawY = y + (height - drawHeight) / 2;
-    g2.drawImage(image, drawX, drawY, drawWidth, drawHeight, null);
   }
 
   private static void paintSettingsPaperBackground(Graphics2D g2, int width, int height) {
