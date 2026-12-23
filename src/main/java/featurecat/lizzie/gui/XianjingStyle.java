@@ -122,7 +122,8 @@ public final class XianjingStyle {
   private static boolean paintingLoaded;
   private static BufferedImage windowCover;
   private static BufferedImage covered;
-  private static Point coveredAt;
+  private static Rectangle coveredPart;
+  private static Rectangle coveredWindow;
 
   private XianjingStyle() {}
 
@@ -306,29 +307,48 @@ public final class XianjingStyle {
       return fallback;
     }
     Window window = panel == null ? null : SwingUtilities.getWindowAncestor(panel);
-    Point at = window == null ? new Point() : SwingUtilities.convertPoint(panel, 0, 0, window);
-    BufferedImage full =
-        window == null
-            ? windowCover(width, height)
-            : windowCover(Math.max(width, window.getWidth()), Math.max(height, window.getHeight()));
-    if (full == null) {
-      return fallback;
+    if (window == null || panel.getWidth() <= 0 || panel.getHeight() <= 0) {
+      return cutout(fallback, new Rectangle(width, height), width, height);
     }
-    if (covered != null
-        && covered.getWidth() == width
-        && covered.getHeight() == height
-        && at.equals(coveredAt)) {
+    // On a scaled screen the panel is drawn in the screen's own pixels, more than Swing counts.
+    double sx = width / (double) panel.getWidth();
+    double sy = height / (double) panel.getHeight();
+    Point at = SwingUtilities.convertPoint(panel, 0, 0, window);
+    Rectangle part =
+        new Rectangle((int) Math.round(at.x * sx), (int) Math.round(at.y * sy), width, height);
+    return cutout(
+        fallback,
+        part,
+        Math.max(part.x + width, (int) Math.round(window.getWidth() * sx)),
+        Math.max(part.y + height, (int) Math.round(window.getHeight() * sy)));
+  }
+
+  /** {@code part} of the painting as it covers a window of this size, kept until it changes. */
+  static synchronized BufferedImage cutout(
+      BufferedImage fallback, Rectangle part, int windowWidth, int windowHeight) {
+    Rectangle window = new Rectangle(windowWidth, windowHeight);
+    if (covered != null && part.equals(coveredPart) && window.equals(coveredWindow)) {
       return covered;
     }
-    BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+    BufferedImage source = painting();
+    if (source == null) {
+      return fallback;
+    }
+    boolean kept =
+        windowCover != null
+            && windowCover.getWidth() == windowWidth
+            && windowCover.getHeight() == windowHeight;
+    BufferedImage full = kept ? windowCover : cover(source, windowWidth, windowHeight);
+    BufferedImage image = new BufferedImage(part.width, part.height, BufferedImage.TYPE_INT_RGB);
     Graphics2D g = image.createGraphics();
     try {
-      g.drawImage(full, -at.x, -at.y, null);
+      g.drawImage(full, -part.x, -part.y, null);
     } finally {
       g.dispose();
     }
     covered = image;
-    coveredAt = at;
+    coveredPart = part;
+    coveredWindow = window;
     return covered;
   }
 
@@ -341,7 +361,8 @@ public final class XianjingStyle {
     paintingLoaded = false;
     windowCover = null;
     covered = null;
-    coveredAt = null;
+    coveredPart = null;
+    coveredWindow = null;
   }
 
   /** The painting scaled to cover a window of this size; null when it cannot be read. */

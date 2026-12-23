@@ -120,6 +120,35 @@ class XianjingStyleTest {
   }
 
   @Test
+  void aPanelOnAScaledScreenShowsItsPartOfThePaintingDownToTheLastRow() {
+    config.xianjingStyle = true;
+    // A 600x400 window at 150%: 900x600 real pixels, its panel starting 60 below the top.
+    BufferedImage whole = XianjingStyle.cover(XianjingStyle.painting(), 900, 600);
+    BufferedImage panel = XianjingStyle.cutout(null, new Rectangle(0, 90, 900, 450), 900, 600);
+    assertEquals(900, panel.getWidth());
+    assertEquals(450, panel.getHeight());
+    for (int x = 0; x < 900; x += 50) {
+      assertEquals(whole.getRGB(x, 90), panel.getRGB(x, 0), "first row at " + x);
+      assertEquals(whole.getRGB(x, 539), panel.getRGB(x, 449), "last row at " + x);
+    }
+    assertSame(panel, XianjingStyle.cutout(null, new Rectangle(0, 90, 900, 450), 900, 600));
+    assertNotSame(panel, XianjingStyle.cutout(null, new Rectangle(0, 80, 900, 450), 900, 600));
+  }
+
+  @Test
+  void thePanelsWallpaperFollowsTheScreensScale() throws Exception {
+    config.xianjingStyle = true;
+    BufferedImage theme = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
+    JPanel panel = new JPanel();
+    panel.setSize(600, 340);
+    BufferedImage wallpaper = XianjingStyle.wallpaper(theme, panel, 900, 510);
+    assertEquals(900, wallpaper.getWidth());
+    assertEquals(510, wallpaper.getHeight());
+    int last = wallpaper.getRGB(450, 509) & 0xFFFFFF;
+    assertTrue(last != 0, "no black band at the bottom");
+  }
+
+  @Test
   void thePaintingIsDarkAndNeverWhiteOrBlue() {
     BufferedImage painting = XianjingStyle.painting();
     double light = 0;
