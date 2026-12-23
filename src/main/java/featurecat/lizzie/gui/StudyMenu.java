@@ -40,6 +40,7 @@ final class StudyMenu {
       List.of(
           new Item("study.howHard", "Study.howHard", "", StudyHome::howHard),
           new Item("study.worth", "Study.worth", "", StudyHome::worth),
+          new Item("study.ages", "Study.ages", "", StudyHome::ages),
           new Item(
               "study.nextCritical",
               "Study.nextCritical",

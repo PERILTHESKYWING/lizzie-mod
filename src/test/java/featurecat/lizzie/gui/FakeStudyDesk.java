@@ -118,6 +118,7 @@ final class FakeStudyDesk implements StudyDesk {
     /** The position on the board when it was last redrawn. */
     BoardHistoryNode redrawn;
 
+    final List<Integer> played = new java.util.ArrayList<>();
     int layouts;
     int analyses;
     boolean analysing;
@@ -139,6 +140,7 @@ final class FakeStudyDesk implements StudyDesk {
 
     @Override
     public BoardHistoryNode play(int x, int y) {
+      played.add(y * 19 + x);
       return current;
     }
 
