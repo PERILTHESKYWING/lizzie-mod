@@ -397,9 +397,8 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
     /* come closer when everything that matters is in one part of the board */
     const box = boxOf([p, ...letters.map(([m]) => t(m))], size);
     const near = { x0: box.x0 - 3, y0: box.y0 - 3, x1: box.x1 + 3, y1: box.y1 + 3 };
-    if (size > 13 && Math.max(near.x1 - near.x0, near.y1 - near.y0) < 13) {
-      stage.look(frame(clip(near, size), SAY + 72, size), 700);
-    }
+    const close = size > 13 && Math.max(near.x1 - near.x0, near.y1 - near.y0) < 13;
+    stage.look(frame(close ? clip(near, size) : whole(size), SAY + 72, size), 700);
   };
   reveal();
   const trap = list.find(([, l, h]) => l > good && h >= 0.2);
