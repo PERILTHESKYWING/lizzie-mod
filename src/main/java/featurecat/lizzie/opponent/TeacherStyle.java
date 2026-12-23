@@ -1,5 +1,6 @@
 package featurecat.lizzie.opponent;
 
+import featurecat.lizzie.training.Lesson;
 import featurecat.lizzie.training.PositionReview;
 import java.util.ArrayList;
 import java.util.Arrays;

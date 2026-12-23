@@ -67,7 +67,8 @@ class CoachPanelTest {
             0.001,
             false,
             "Q16",
-            0.2);
+            0.2,
+            null);
     featurecat.lizzie.training.MoveFeedback decided =
         new featurecat.lizzie.training.MoveFeedback(
             201,
@@ -79,7 +80,8 @@ class CoachPanelTest {
             Double.NaN,
             false,
             "S2",
-            0.1);
+            0.1,
+            null);
 
     assertEquals(
         "At 3 dan level your win chance fell from 47% to 23%. <1% of players at this level play it.",
@@ -90,6 +92,46 @@ class CoachPanelTest {
     assertEquals(
         "Win chance \u221224% · about 14 points lost", CoachPanelState.change(open, text, true));
     assertEquals("\u221224%", CoachPanelState.change(open, text, false));
+  }
+
+  @Test
+  void aProblemSaysHowManyPlayersOfTheRankSolveIt() {
+    java.util.function.BinaryOperator<String> text = (key, fallback) -> fallback;
+    featurecat.lizzie.training.Lesson lesson = new featurecat.lizzie.training.Lesson(0.38, 6.0);
+    featurecat.lizzie.training.MoveFeedback solved =
+        new featurecat.lizzie.training.MoveFeedback(
+            61,
+            "Q16",
+            featurecat.lizzie.training.MoveVerdict.GOOD,
+            0.52,
+            0.52,
+            0.0,
+            0.2,
+            true,
+            "Q16",
+            0.2,
+            lesson);
+    featurecat.lizzie.training.MoveFeedback missed =
+        new featurecat.lizzie.training.MoveFeedback(
+            61,
+            "A1",
+            featurecat.lizzie.training.MoveVerdict.BLUNDER,
+            0.52,
+            0.30,
+            6.0,
+            0.2,
+            false,
+            "Q16",
+            0.2,
+            lesson);
+
+    assertTrue(
+        CoachPanelState.explanation(solved, "3 dan", text)
+            .endsWith("This was a problem 38% of players at this level solve, and you did."));
+    assertEquals(
+        "At 3 dan level your win chance fell from 52% to 30%."
+            + " This was a problem: 38% of players at this level solve it.",
+        CoachPanelState.explanation(missed, "3 dan", text));
   }
 
   @Test

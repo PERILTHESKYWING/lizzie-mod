@@ -14,6 +14,7 @@ import java.util.Optional;
  * @param playedBest whether the move is KataGo's choice
  * @param bestMove KataGo's choice in the position before the move
  * @param bestShare how often players of the rank play {@code bestMove}, NaN when unknown
+ * @param lesson how hard the position was for players of the rank, null when unknown
  */
 public record MoveFeedback(
     int moveNumber,
@@ -25,7 +26,8 @@ public record MoveFeedback(
     double humanShare,
     boolean playedBest,
     String bestMove,
-    double bestShare) {
+    double bestShare,
+    Lesson lesson) {
 
   /** Below this share of players, finding the best move counts as rare. */
   static final double RARE_SHARE = 0.10;
@@ -33,6 +35,16 @@ public record MoveFeedback(
   /** The change of the win chance, negative for a loss. */
   public double winChange() {
     return winAfter - winBefore;
+  }
+
+  /** Whether the position had something to find that many players of the rank miss. */
+  public boolean wasProblem() {
+    return lesson != null && lesson.isProblem();
+  }
+
+  /** Whether the player found a good enough move in it. */
+  public boolean solved() {
+    return wasProblem() && pointsLost <= Lesson.GOOD_POINTS;
   }
 
   /**
@@ -88,7 +100,8 @@ public record MoveFeedback(
             share,
             playedBest,
             best.get().move(),
-            before.humanShare(best.get().move())));
+            before.humanShare(best.get().move()),
+            Lesson.of(before)));
   }
 
   /**

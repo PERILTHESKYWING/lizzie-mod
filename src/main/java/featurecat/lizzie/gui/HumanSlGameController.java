@@ -10,6 +10,7 @@ import featurecat.lizzie.analysis.HumanMoveChoice;
 import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.logging.LogCategories;
+import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
@@ -264,6 +265,13 @@ public final class HumanSlGameController {
       default:
         return CoachLevelText.fox(this::text, config.level);
     }
+  }
+
+  /** The opponent's style, or null when it plays naturally. */
+  String opponentStyle() {
+    return config.style == OpponentStyles.NATURAL
+        ? null
+        : OpponentStyleText.name(this::text, config.style);
   }
 
   /** Compatibility accessor retained after resign became identical to a normal finish. */

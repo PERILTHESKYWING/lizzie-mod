@@ -1,6 +1,6 @@
-package featurecat.lizzie.opponent;
+package featurecat.lizzie.training;
 
-import featurecat.lizzie.training.PositionReview;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -28,9 +28,9 @@ public record Lesson(double found, double stake) {
     double found = 0.0;
     double missed = 0.0;
     double lost = 0.0;
-    Map<String, Double> leads = new java.util.HashMap<String, Double>();
+    Map<String, Double> leads = new HashMap<String, Double>();
     for (PositionReview.Candidate candidate : review.candidates()) {
-      leads.put(candidate.move().toUpperCase(java.util.Locale.ROOT), candidate.scoreLead());
+      leads.put(PositionReview.normalize(candidate.move()), candidate.scoreLead());
     }
     for (Map.Entry<String, Double> share : review.humanShares().entrySet()) {
       if ("pass".equals(share.getKey())) {
@@ -62,8 +62,13 @@ public record Lesson(double found, double stake) {
     return chance * stake / (stake + 3.0);
   }
 
-  /** Whether the player had something to find here, which is when the coach mentions it. */
+  /**
+   * Whether the player had something to find here, which is when the coach mentions it: at least
+   * half of the rank misses it and pays for it. In real Fox games that is about one kyu position in
+   * eight and one dan position in twenty; at 60% and two points it was 40% of a kyu game, and a
+   * note on every other move says nothing.
+   */
   public boolean isProblem() {
-    return found <= 0.6 && stake >= 2.0;
+    return found <= 0.5 && stake >= 4.0;
   }
 }

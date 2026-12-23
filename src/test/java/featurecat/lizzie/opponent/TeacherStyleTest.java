@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.training.Lesson;
 import featurecat.lizzie.training.PositionReview;
 import java.util.ArrayList;
 import java.util.List;
