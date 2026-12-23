@@ -1199,34 +1199,6 @@ public final class FunctionCatalog {
                       "Menu.analyze",
                       "Menu.aiCommentary"),
                   menuEntry(
-                      "game.tsumego",
-                      "TsumegoSolve.button",
-                      "FunctionSearch.category.analysis",
-                      TargetType.WINDOW,
-                      "Menu.tsumeGoBtn",
-                      "TsumegoSolve.button"),
-                  menuEntry(
-                      "tsumego.create",
-                      "TsumegoCreate.button",
-                      "FunctionSearch.category.analysis",
-                      TargetType.WINDOW,
-                      "Menu.tsumeGoBtn",
-                      "TsumegoCreate.button"),
-                  menuEntry(
-                      "tsumego.hunt",
-                      "TsumegoHunt.button",
-                      "FunctionSearch.category.analysis",
-                      TargetType.WINDOW,
-                      "Menu.tsumeGoBtn",
-                      "TsumegoHunt.button"),
-                  menuEntry(
-                      "menu.captureTsumeGo",
-                      "Menu.captureTsumeGo",
-                      "FunctionSearch.category.analysis",
-                      TargetType.WINDOW,
-                      "Menu.tsumeGoBtn",
-                      "Menu.captureTsumeGo"),
-                  menuEntry(
                       "auto-analysis",
                       "Menu.autoAnalyze",
                       "FunctionSearch.category.analysis",
@@ -1949,7 +1921,9 @@ public final class FunctionCatalog {
                       "Menu.toolbar",
                       "Menu.bottomToolBar",
                       "FunctionSearch.title.detailed-toolbar")),
-              CONFIG_SETTING_TARGETS.stream().map(ConfigSettingTarget::entry))
+              Stream.concat(
+                  TrainingFunctions.entries(),
+                  CONFIG_SETTING_TARGETS.stream().map(ConfigSettingTarget::entry)))
           .toList();
 
   private FunctionCatalog() {}

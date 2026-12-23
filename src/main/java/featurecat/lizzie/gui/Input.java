@@ -44,6 +44,12 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
       }
       return;
     }
+    if (e.getButton() == MouseEvent.BUTTON1
+        && frame.study != null
+        && frame.study.boardClicked(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()))) {
+      Input.tempDrag = false;
+      return;
+    }
     if (boardButton && frame.hasActiveHumanSlGame()) {
       // AI Coach owns the board until its teardown transaction completes. Route before setup,
       // drag, markup, engine-game, and context-menu handling so no stale mode can mutate the
@@ -343,18 +349,17 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
 
   @Override
   public void keyPressed(KeyEvent e) {
-    // If any controls key is pressed, let's disable analysis mode.
-    // This is probably the user attempting to exit analysis mode.
-    //  int a = e.getKeyCode();
+    LizzieFrame frame = Lizzie.frame;
+    if (frame.study != null && frame.study.keyPressed(e)) return;
     switch (e.getKeyCode()) {
       case VK_E:
         if (controlIsPressed(e)) {
           // Ctrl+E shared to the retired lizzieyzy.cn service; it stays unbound.
         } else if (e.isAltDown()) {
-          Lizzie.frame.startEngineGameDialog();
+          frame.startEngineGameDialog();
         } else if (e.isShiftDown()) {
-          Lizzie.frame.openTsumego();
-        } else Lizzie.frame.toggleGtpConsole();
+          frame.openTsumego();
+        } else frame.toggleGtpConsole();
         break;
       case VK_RIGHT:
         // if (isinsertmode) {

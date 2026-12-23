@@ -103,6 +103,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -267,7 +268,8 @@ public class LizzieFrame extends JFrame {
   private HumanSlTrainingSession humanSlTrainingSession = new HumanSlTrainingSession();
   private CoachPanel coachPanel;
   GrillMePanel grillMePanel;
-  private OpeningExplorerPanel openingExplorer;
+  StudyHome study;
+  OpeningExplorerPanel openingExplorer;
   private NewHumanSlGameDialog humanSlSetupDialog;
   private boolean startHumanSlAtCurrentRequested;
   public boolean playerIsBlack = true;
@@ -632,8 +634,11 @@ public class LizzieFrame extends JFrame {
     topPanel = new TopHeaderPanel();
     menu = new Menu();
     coachPanel = new CoachPanel(this);
-    grillMePanel =
-        GrillMePanel.live(this, () -> Lizzie.board, () -> Lizzie.leelaz, () -> Lizzie.config);
+    Supplier<Board> gameBoard = () -> Lizzie.board;
+    Supplier<Leelaz> boardEngine = () -> Lizzie.leelaz;
+    Supplier<Config> settings = () -> Lizzie.config;
+    grillMePanel = GrillMePanel.live(this, gameBoard, boardEngine, settings);
+    study = new StudyHome(new LiveStudyDesk(this, gameBoard, boardEngine, settings));
     openingExplorer =
         new OpeningExplorerPanel(
             Config.resolvedWorkDirPath().resolve("opening-explorer"),
@@ -1126,7 +1131,6 @@ public class LizzieFrame extends JFrame {
               }
 
             } catch (IOException e1) {
-              // TODO Auto-generated catch block
               e1.printStackTrace();
             }
           }
@@ -1180,7 +1184,6 @@ public class LizzieFrame extends JFrame {
               }
 
             } catch (IOException e1) {
-              // TODO Auto-generated catch block
               e1.printStackTrace();
             }
           }
@@ -1647,6 +1650,8 @@ public class LizzieFrame extends JFrame {
     basePanel.add(coachPanel, Integer.valueOf(13));
     basePanel.add(grillMePanel, Integer.valueOf(13));
     basePanel.add(grillMePanel.popup(), Integer.valueOf(14));
+    basePanel.add(study.panel(), Integer.valueOf(13));
+    basePanel.add(study.caption(), Integer.valueOf(14));
     basePanel.add(openingExplorer, Integer.valueOf(13));
     leftoverDragHandles = new InFrameLeftoverDragHandles(this);
     leftoverDragHandles.install(basePanel);
@@ -2108,6 +2113,7 @@ public class LizzieFrame extends JFrame {
   }
 
   void toggleOpeningExplorer() {
+    if (study != null) study.makeRoom();
     if (openingExplorer != null) openingExplorer.toggle();
   }
 
@@ -3149,7 +3155,6 @@ public class LizzieFrame extends JFrame {
       try {
         Lizzie.config.persist();
       } catch (IOException e) {
-        // TODO Auto-generated catch block
         e.printStackTrace();
       }
     }
@@ -3437,7 +3442,6 @@ public class LizzieFrame extends JFrame {
       try {
         Lizzie.config.persist();
       } catch (IOException e) {
-        // TODO Auto-generated catch block
         e.printStackTrace();
       }
     }
@@ -3646,14 +3650,12 @@ public class LizzieFrame extends JFrame {
               try {
                 Thread.sleep(100);
               } catch (InterruptedException e) {
-                // TODO Auto-generated catch block
                 e.printStackTrace();
               }
             }
             try {
               Thread.sleep(1000);
             } catch (InterruptedException e) {
-              // TODO Auto-generated catch block
               e.printStackTrace();
             }
             Lizzie.leelaz.setGameStatus(true);
@@ -7864,6 +7866,7 @@ public class LizzieFrame extends JFrame {
     if (floatBoard != null && floatBoard.isVisible()) floatBoard.refresh();
     appendComment();
     if (clawdPerch != null) clawdPerch.look();
+    if (study != null) study.look();
     requestProblemListRefresh();
     if (openingExplorer != null) openingExplorer.boardChanged();
     repaint();
@@ -12543,7 +12546,6 @@ public class LizzieFrame extends JFrame {
     try {
       courseFile = file.getCanonicalPath();
     } catch (IOException e) {
-      // TODO Auto-generated catch block
       e.printStackTrace();
     }
     String url =
@@ -12698,7 +12700,6 @@ public class LizzieFrame extends JFrame {
                                   try {
                                     Thread.sleep(500);
                                   } catch (InterruptedException e1) {
-                                    // TODO Auto-generated catch block
                                     e1.printStackTrace();
                                   }
                                   renderVarTree(0, 0, false, true);
@@ -13418,7 +13419,6 @@ public class LizzieFrame extends JFrame {
               completeDrawTree = true;
             } catch (Exception e) {
               completeDrawTree = true;
-              // TODO Auto-generated catch block
               // e.printStackTrace();
             }
           }
@@ -13546,7 +13546,6 @@ public class LizzieFrame extends JFrame {
                   try {
                     Thread.sleep(1000);
                   } catch (InterruptedException e1) {
-                    // TODO Auto-generated catch block
                     e1.printStackTrace();
                   }
                   jScrollBarH.setValue(9999);
@@ -14049,7 +14048,8 @@ public class LizzieFrame extends JFrame {
       topPanelHeight = 0;
       topPanel.setVisible(false);
     }
-    JComponent docked = DockedSidePanels.shown(coachPanel, grillMePanel, openingExplorer);
+    JComponent[] sides = {coachPanel, grillMePanel, study.panel(), openingExplorer};
+    JComponent docked = DockedSidePanels.shown(sides);
     int coachPanelWidth = DockedSidePanels.width(docked);
     int contentHeight =
         resolvedContentLength(
@@ -14072,7 +14072,7 @@ public class LizzieFrame extends JFrame {
         layout.mainPanel.y,
         Utils.zoomOut(layout.mainPanel.width),
         Utils.zoomOut(layout.mainPanel.height));
-    DockedSidePanels.place(layout.coachPanel, docked, coachPanel, grillMePanel, openingExplorer);
+    DockedSidePanels.place(layout.coachPanel, docked, sides);
     toolbar.setBounds(layout.toolbar);
     layoutEngineStartupStatus(width);
     if (toolbar.showDetail) toolbar.setDetailIcon();
@@ -14259,7 +14259,7 @@ public class LizzieFrame extends JFrame {
       }
 
       public int getRowCount() {
-        if (isInPlayMode()) return 0;
+        if (isInPlayMode() || wholeGameAnalysisResultView().isHidden()) return 0;
         data2 = new ArrayList<MoveData>();
         if (featurecat.lizzie.fox.FoxLiveSession.isActive()) bestMoves = getBestMoves();
         else if (EngineGamePresentation.current().playing()

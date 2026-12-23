@@ -1,0 +1,117 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.study.CriticalMoments;
+import featurecat.lizzie.util.Utils;
+import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
+import java.util.Optional;
+
+/**
+ * Everything of the study tools the main window holds: the panel beside the board and its tools.
+ */
+final class StudyHome {
+  private final StudyDesk desk;
+  private final StudyPanel panel;
+  private final StudyCaption caption = new StudyCaption();
+  private final ThinkFirst thinkFirst;
+  private HowHardTool howHard;
+
+  StudyHome(StudyDesk desk) {
+    this.desk = desk;
+    this.panel = new StudyPanel(desk);
+    this.thinkFirst =
+        new ThinkFirst(
+            desk.settings(),
+            desk.game()::current,
+            desk::boardTaken,
+            desk::hideSuggestions,
+            System::currentTimeMillis);
+  }
+
+  StudyPanel panel() {
+    return panel;
+  }
+
+  StudyDesk desk() {
+    return desk;
+  }
+
+  /** "How hard was it?" on the game on the board. */
+  void howHard() {
+    if (howHard == null) howHard = new HowHardTool(desk);
+    open(howHard);
+  }
+
+  StudyCaption caption() {
+    return caption;
+  }
+
+  ThinkFirst thinkFirst() {
+    return thinkFirst;
+  }
+
+  /**
+   * Goes to the next position of the game where one move is far better than any other (or back to
+   * the one before), and gives the player time to find it.
+   */
+  void critical(boolean forward) {
+    GrillMeHost game = desk.game();
+    if (desk.boardTaken() || game.current() == null) return;
+    Optional<CriticalMoments.Moment> moment = CriticalMoments.next(game.current(), forward);
+    if (moment.isEmpty()) {
+      say(StudyTexts.get(forward ? "Study.critical.none" : "Study.critical.noneBefore"));
+      return;
+    }
+    thinkFirst.reveal();
+    game.show(moment.get().node());
+    thinkFirst.think();
+    game.refreshBoard();
+    say(StudyTexts.get("Study.critical.here", String.valueOf(Math.round(moment.get().gap()))));
+  }
+
+  /** Writes a line at the foot of the board for a moment. */
+  void say(String text) {
+    Rectangle board = desk.boardArea();
+    if (board != null) caption.say(text, board);
+  }
+
+  /** The shortcuts of the study tools; true when this was one. */
+  boolean keyPressed(KeyEvent event) {
+    if (event.getModifiersEx() != KeyEvent.ALT_DOWN_MASK) return false;
+    int key = event.getKeyCode();
+    if (key != KeyEvent.VK_DOWN && key != KeyEvent.VK_UP) return false;
+    critical(key == KeyEvent.VK_DOWN);
+    event.consume();
+    return true;
+  }
+
+  private void open(StudyTool tool) {
+    if (desk.boardTaken()) {
+      Utils.showMsg(StudyTexts.get("Study.boardTaken"));
+      return;
+    }
+    desk.clearSide();
+    panel.open(tool);
+  }
+
+  /** Another panel takes the column beside the board. */
+  void makeRoom() {
+    panel.close();
+  }
+
+  /** The window was refreshed. */
+  void look() {
+    thinkFirst.look();
+    panel.look();
+  }
+
+  /** A left click on the main panel; true when the tool on show took it. */
+  boolean boardClicked(int screenX, int screenY) {
+    return panel.boardClicked(screenX, screenY);
+  }
+
+  /** The app closes. */
+  void shutDown() {
+    desk.engine().close();
+  }
+}
