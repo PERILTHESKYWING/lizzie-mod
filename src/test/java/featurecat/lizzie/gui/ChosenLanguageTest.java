@@ -13,6 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
@@ -28,13 +31,21 @@ class ChosenLanguageTest {
         ResourceBundle.getBundle("l10n.DisplayStrings", Locale.SIMPLIFIED_CHINESE);
     Lizzie.resourceBundle = chinese;
     try {
+      // The panel asks for the board once its library is open: only then is the folder at rest.
+      CountDownLatch opened = new CountDownLatch(1);
+      Supplier<BoardHistoryList> board =
+          () -> {
+            opened.countDown();
+            return null;
+          };
       SwingUtilities.invokeAndWait(
           () -> {
-            OpeningExplorerPanel panel =
-                new OpeningExplorerPanel(dir, () -> (BoardHistoryList) null, () -> {}, () -> {});
+            OpeningExplorerPanel panel = new OpeningExplorerPanel(dir, board, () -> {}, () -> {});
+            panel.setVisible(true);
             String title = chinese.getString("OpeningExplorer.title");
             assertTrue(labels(panel).contains(title), title + " in " + labels(panel));
           });
+      assertTrue(opened.await(10, TimeUnit.SECONDS));
     } finally {
       Lizzie.resourceBundle = before;
     }
