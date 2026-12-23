@@ -6,6 +6,8 @@ import featurecat.lizzie.analysis.WholeGameAnalysisSession;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import javax.swing.plaf.basic.BasicProgressBarUI;
+import javax.swing.AbstractButton;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -51,14 +53,6 @@ import javax.swing.plaf.basic.BasicButtonUI;
 public final class WholeGameAnalysisDialog extends JDialog
     implements WholeGameAnalysisSession.Listener {
   private static final long serialVersionUID = 1L;
-  private static final Color BACKGROUND = new Color(247, 244, 236);
-  private static final Color CARD = new Color(255, 253, 248);
-  private static final Color BORDER = new Color(218, 208, 188);
-  private static final Color TEXT = new Color(39, 47, 43);
-  private static final Color MUTED = new Color(103, 107, 99);
-  private static final Color ACCENT = new Color(20, 111, 91);
-  private static final Color ACCENT_SOFT = new Color(225, 240, 234);
-  private static final Color DISABLED_SURFACE = new Color(232, 229, 220);
   private static final int SCREEN_MARGIN = 36;
 
   private final ResourceBundle resources = Lizzie.resourceBundle;
@@ -187,11 +181,11 @@ public final class WholeGameAnalysisDialog extends JDialog
 
   private JPanel buildContent() {
     JPanel root = new JPanel(new BorderLayout(0, 16));
-    root.setBackground(BACKGROUND);
+    root.setBackground(background());
     root.setBorder(BorderFactory.createEmptyBorder(22, 24, 20, 24));
 
     JPanel body = new JPanel(new BorderLayout(0, 18));
-    body.setBackground(BACKGROUND);
+    body.setBackground(background());
     body.add(buildHeader(), BorderLayout.NORTH);
     body.add(buildProgressCard(), BorderLayout.CENTER);
 
@@ -220,13 +214,13 @@ public final class WholeGameAnalysisDialog extends JDialog
     copy.setLayout(new BoxLayout(copy, BoxLayout.Y_AXIS));
     JLabel title = titleLabel;
     title.setText(resources.getString("WholeGameAnalysis.title"));
-    title.setForeground(TEXT);
+    title.setForeground(text());
     title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
     title.setAlignmentX(Component.LEFT_ALIGNMENT);
     description.setText(resources.getString("WholeGameAnalysis.description"));
     description.setRows(2);
     description.setColumns(47);
-    description.setForeground(MUTED);
+    description.setForeground(muted());
     description.setFont(title.getFont().deriveFont(Font.PLAIN, 13f));
     description.setAlignmentX(Component.LEFT_ALIGNMENT);
     copy.add(title);
@@ -239,10 +233,10 @@ public final class WholeGameAnalysisDialog extends JDialog
   private JComponent buildProgressCard() {
     JPanel card = new JPanel(new GridBagLayout());
     card.setName("wholeGameProgressCard");
-    card.setBackground(CARD);
+    card.setBackground(card());
     card.setBorder(
         BorderFactory.createCompoundBorder(
-            new RoundedBorder(BORDER, 16), BorderFactory.createEmptyBorder(20, 22, 18, 22)));
+            new RoundedBorder(border(), 16), BorderFactory.createEmptyBorder(20, 22, 18, 22)));
 
     GridBagConstraints constraints = new GridBagConstraints();
     constraints.gridx = 0;
@@ -257,7 +251,7 @@ public final class WholeGameAnalysisDialog extends JDialog
     constraints.insets = new Insets(18, 0, 0, 0);
 
     phaseLabel.setName("wholeGamePhase");
-    phaseLabel.setForeground(TEXT);
+    phaseLabel.setForeground(text());
     phaseLabel.setFont(phaseLabel.getFont().deriveFont(Font.BOLD, 18f));
     phaseLabel.setText(resources.getString("WholeGameAnalysis.ready"));
     card.add(phaseLabel, constraints);
@@ -267,9 +261,23 @@ public final class WholeGameAnalysisDialog extends JDialog
     progressBar.setName("wholeGameProgressBar");
     progressBar.setValue(0);
     progressBar.setStringPainted(true);
-    progressBar.setForeground(ACCENT);
-    progressBar.setBackground(ACCENT_SOFT);
+    progressBar.setForeground(accent());
+    progressBar.setBackground(accentSoft());
     progressBar.setBorderPainted(false);
+    if (XianjingStyle.isOn()) {
+      progressBar.setUI(
+          new BasicProgressBarUI() {
+            @Override
+            protected Color getSelectionForeground() {
+              return XianjingStyle.PAPER;
+            }
+
+            @Override
+            protected Color getSelectionBackground() {
+              return XianjingStyle.PAPER;
+            }
+          });
+    }
     progressBar.setPreferredSize(new Dimension(520, 24));
     progressBar
         .getAccessibleContext()
@@ -279,7 +287,7 @@ public final class WholeGameAnalysisDialog extends JDialog
     constraints.gridy++;
     constraints.insets = new Insets(12, 0, 0, 0);
     progressLabel.setName("wholeGameProgressText");
-    progressLabel.setForeground(TEXT);
+    progressLabel.setForeground(text());
     progressLabel.setFont(progressLabel.getFont().deriveFont(13f));
     progressLabel.setText(
         MessageFormat.format(resources.getString("WholeGameAnalysis.progress"), 0, 0, 0));
@@ -298,7 +306,7 @@ public final class WholeGameAnalysisDialog extends JDialog
 
     JLabel label = new JLabel(resources.getString("WholeGameAnalysis.visits.label"));
     label.setLabelFor(visitsPreset);
-    label.setForeground(TEXT);
+    label.setForeground(text());
     label.setFont(label.getFont().deriveFont(Font.BOLD, 13f));
 
     GridBagConstraints labelConstraints = new GridBagConstraints();
@@ -311,6 +319,7 @@ public final class WholeGameAnalysisDialog extends JDialog
       visitsPreset.addItem(new PresetChoice(preset, resources.getString(preset.resourceKey())));
     }
     visitsPreset.setName("wholeGameVisitsPreset");
+    if (XianjingStyle.isOn()) AppleStyleSupport.installComboBoxStyle(visitsPreset);
     visitsPreset.setPreferredSize(new Dimension(230, 34));
     visitsPreset
         .getAccessibleContext()
@@ -349,7 +358,7 @@ public final class WholeGameAnalysisDialog extends JDialog
     visitsHint.setName("wholeGameVisitsHint");
     visitsHint.setRows(2);
     visitsHint.setColumns(48);
-    visitsHint.setForeground(MUTED);
+    visitsHint.setForeground(muted());
     visitsHint.setFont(visitsHint.getFont().deriveFont(12f));
     visitsHint
         .getAccessibleContext()
@@ -453,7 +462,7 @@ public final class WholeGameAnalysisDialog extends JDialog
 
   private void updateVisitHint() {
     WholeGameAnalysisOptions options = selectedOptions();
-    visitsHint.setForeground(options.isValid() ? MUTED : new Color(173, 52, 49));
+    visitsHint.setForeground(options.isValid() ? muted() : error());
     visitsHint.setText(
         resources.getString(
             options.isValid()
@@ -471,7 +480,7 @@ public final class WholeGameAnalysisDialog extends JDialog
         || selectedOptions().deepVisits() != options.deepVisits()) {
       return;
     }
-    visitsHint.setForeground(MUTED);
+    visitsHint.setForeground(muted());
     visitsHint.setText(
         estimatedMillis > 0
             ? MessageFormat.format(
@@ -496,7 +505,7 @@ public final class WholeGameAnalysisDialog extends JDialog
     left.fill = GridBagConstraints.HORIZONTAL;
     left.anchor = GridBagConstraints.WEST;
     modeLabel.setName("wholeGameMode");
-    modeLabel.setForeground(ACCENT);
+    modeLabel.setForeground(XianjingStyle.pick(accent(), XianjingStyle.CELADON));
     modeLabel.setFont(modeLabel.getFont().deriveFont(Font.BOLD, 12f));
     modeLabel
         .getAccessibleContext()
@@ -511,7 +520,7 @@ public final class WholeGameAnalysisDialog extends JDialog
     right.anchor = GridBagConstraints.EAST;
     right.insets = new Insets(0, 18, 0, 0);
     remainingLabel.setName("wholeGameRemaining");
-    remainingLabel.setForeground(MUTED);
+    remainingLabel.setForeground(muted());
     remainingLabel.setHorizontalAlignment(SwingConstants.RIGHT);
     remainingLabel.setFont(remainingLabel.getFont().deriveFont(12f));
     remainingLabel
@@ -574,7 +583,7 @@ public final class WholeGameAnalysisDialog extends JDialog
   private void start() {
     WholeGameAnalysisOptions options = commitSelectedOptions();
     if (options == null || !options.isValid()) {
-      visitsHint.setForeground(new Color(173, 52, 49));
+      visitsHint.setForeground(error());
       visitsHint.setText(resources.getString("WholeGameAnalysis.visits.invalid"));
       return;
     }
@@ -595,12 +604,12 @@ public final class WholeGameAnalysisDialog extends JDialog
     stopButton.setText(
         resources.getString(
             controls.closeLabel ? "WholeGameAnalysis.close" : "WholeGameAnalysis.cancel"));
-    startButton.setBackground(controls.startEnabled ? ACCENT : DISABLED_SURFACE);
-    startButton.setForeground(controls.startEnabled ? Color.WHITE : MUTED);
-    pauseButton.setBackground(controls.resumeLabel ? ACCENT : CARD);
-    pauseButton.setForeground(controls.resumeLabel ? Color.WHITE : TEXT);
-    stopButton.setBackground(controls.closeLabel ? ACCENT : CARD);
-    stopButton.setForeground(controls.closeLabel ? Color.WHITE : TEXT);
+    startButton.setBackground(controls.startEnabled ? accent() : disabledSurface());
+    startButton.setForeground(controls.startEnabled ? Color.WHITE : muted());
+    pauseButton.setBackground(controls.resumeLabel ? accent() : card());
+    pauseButton.setForeground(controls.resumeLabel ? Color.WHITE : text());
+    stopButton.setBackground(controls.closeLabel ? accent() : card());
+    stopButton.setForeground(controls.closeLabel ? Color.WHITE : text());
     updateButtonSize(startButton);
     updateButtonSize(pauseButton);
     updateButtonSize(stopButton);
@@ -642,16 +651,63 @@ public final class WholeGameAnalysisDialog extends JDialog
     installPortableButtonFill(button);
     button.setFocusPainted(false);
     button.setOpaque(true);
-    button.setBorder(new RoundedBorder(primary ? ACCENT : BORDER, 12));
-    button.setBackground(primary ? ACCENT : CARD);
-    button.setForeground(primary ? Color.WHITE : TEXT);
+    button.setBorder(new RoundedBorder(primary ? accent() : border(), 12));
+    button.setBackground(primary ? accent() : card());
+    button.setForeground(primary ? Color.WHITE : text());
     updateButtonSize(button);
     button.getAccessibleContext().setAccessibleName(button.getText());
   }
 
+  // Its own warm paper, or the dark room's colours while the 仙境 look is on.
+
+  private static Color background() {
+    return XianjingStyle.pick(new Color(247, 244, 236), XianjingStyle.LACQUER);
+  }
+
+  private static Color card() {
+    return XianjingStyle.pick(new Color(255, 253, 248), XianjingStyle.LACQUER_RAISED);
+  }
+
+  private static Color border() {
+    return XianjingStyle.pick(new Color(218, 208, 188), XianjingStyle.EDGE);
+  }
+
+  private static Color text() {
+    return XianjingStyle.pick(new Color(39, 47, 43), XianjingStyle.PAPER);
+  }
+
+  private static Color muted() {
+    return XianjingStyle.pick(new Color(103, 107, 99), XianjingStyle.PAPER_SOFT);
+  }
+
+  private static Color accent() {
+    return XianjingStyle.pick(new Color(20, 111, 91), XianjingStyle.JADE);
+  }
+
+  private static Color accentSoft() {
+    return XianjingStyle.pick(new Color(225, 240, 234), XianjingStyle.TRACK);
+  }
+
+  private static Color disabledSurface() {
+    return XianjingStyle.pick(new Color(232, 229, 220), XianjingStyle.LACQUER);
+  }
+
+  private static Color error() {
+    return XianjingStyle.pick(new Color(173, 52, 49), XianjingStyle.SEAL);
+  }
+
   static void installPortableButtonFill(JButton button) {
     // Windows native LAF can ignore JButton background colors.
-    button.setUI(new BasicButtonUI());
+    button.setUI(
+        new BasicButtonUI() {
+          @Override
+          protected void paintText(
+              Graphics g, AbstractButton painted, Rectangle bounds, String text) {
+            if (!XianjingStyle.paintDisabledText(g, painted, bounds, text)) {
+              super.paintText(g, painted, bounds, text);
+            }
+          }
+        });
     button.setContentAreaFilled(true);
   }
 

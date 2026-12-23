@@ -7,14 +7,10 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.Shape;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Random;
@@ -714,7 +710,8 @@ final class GrillPopup extends JComponent {
     g.setColor(new Color(12, 8, 4, 70));
     g.fillRoundRect(
         x, y + card.edge(), card.width(), card.height(), GrillMeStyle.ARC, GrillMeStyle.ARC);
-    GrillMeStyle.paintRatedCard(g, x, y, card.width(), card.height(), content.color());
+    GrillMeStyle.paintRatedCard(
+        g, x, y, card.width(), card.height(), GrillMeStyle.BACKGROUND, content.color());
     int iconX = x + card.padding() + card.icon();
     int iconY = y + card.height() / 2;
     paintIcon(g, iconX, iconY, card.icon());

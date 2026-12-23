@@ -90,6 +90,7 @@ public final class TsumegoSolveDialog extends JDialog {
     JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
     buttons.add(showLine);
     buttons.add(stop);
+    AppleStyleSupport.padDialogButtons(buttons);
     scroll = new JScrollPane(text);
     scroll.setBorder(BorderFactory.createEmptyBorder());
     scroll.setOpaque(false);

@@ -91,6 +91,7 @@ public final class TsumegoHuntDialog extends JDialog {
     buttons.add(startStop);
     buttons.add(next);
     buttons.add(close);
+    AppleStyleSupport.padDialogButtons(buttons);
     getContentPane().add(text, BorderLayout.CENTER);
     getContentPane().add(buttons, BorderLayout.SOUTH);
     refresh();

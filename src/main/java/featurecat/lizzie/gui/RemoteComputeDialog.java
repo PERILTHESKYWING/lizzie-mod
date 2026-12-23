@@ -2401,7 +2401,7 @@ public class RemoteComputeDialog extends JDialog {
   }
 
   private JButton primaryButton(String text) {
-    return new RoundedButton(text, new Color(15, 118, 110), new Color(12, 98, 92), Color.WHITE, 12);
+    return new RoundedButton(text, LiveUi.accentFill(), LiveUi.accentEdge(), Color.WHITE, 12);
   }
 
   private JButton secondaryButton(String text) {

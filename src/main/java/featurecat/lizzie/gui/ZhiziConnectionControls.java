@@ -121,6 +121,7 @@ final class ZhiziConnectionControls extends JPanel {
     hint.setWrapStyleWord(true);
     hint.setOpaque(false);
     hint.setFont(status.getFont());
+    hint.setForeground(status.getForeground());
     add(hint, BorderLayout.CENTER);
     refresh = new Timer(500, event -> refresh());
     refresh();

@@ -32,10 +32,9 @@ import javax.swing.Timer;
 
 /**
  * Grill Me, docked right of the board while reviewing a game: pick whose blunders to try, then for
- * each one find a better move than the game's. It is set before ink mountains at
- * dusk, with flat dark cards and big numbers; Clawd hosts from the header and pops up on the board
- * after each answer. Its buttons never take keyboard focus, so the board keeps
- * its shortcuts.
+ * each one find a better move than the game's. It is set before ink mountains at dusk, with flat
+ * dark cards and big numbers; Clawd hosts from the header and pops up on the board after each
+ * answer. Its buttons never take keyboard focus, so the board keeps its shortcuts.
  */
 public final class GrillMePanel extends JPanel {
   static final int WIDTH = 360;
@@ -1174,7 +1173,7 @@ public final class GrillMePanel extends JPanel {
           break;
         case SOLVED:
         default:
-          GrillMeStyle.paintTick(icon, 0, 0, 11, GrillMeStyle.GREAT);
+          GrillMeStyle.paintTick(icon, 0, 0, 11, GrillMeStyle.GOLD);
           break;
       }
     } finally {
@@ -1275,12 +1274,7 @@ public final class GrillMePanel extends JPanel {
     g.fillRoundRect(PAD + 18, y + 56, barWidth, 6, 6, 6);
     g.setColor(GrillMeStyle.ACCENT);
     g.fillRoundRect(
-        PAD + 18,
-        y + 56,
-        Math.max(6, (int) Math.round(barWidth * Math.max(0.04, done))),
-        6,
-        6,
-        6);
+        PAD + 18, y + 56, Math.max(6, (int) Math.round(barWidth * Math.max(0.04, done))), 6, 6, 6);
   }
 
   private void paintNotice(Graphics2D g, int inner) {
@@ -1295,8 +1289,8 @@ public final class GrillMePanel extends JPanel {
   }
 
   /**
-   * The verdict: a card with the rating's colour down its edge that rises in, its icon and title set
-   * down as it lands, the points earned and the moves compared.
+   * The verdict: a card with the rating's colour down its edge that rises in, its icon and title
+   * set down as it lands, the points earned and the moves compared.
    */
   private void paintVerdict(Graphics2D g, int inner, long now) {
     GrillGrade grade = controller.grade();
@@ -1320,7 +1314,7 @@ public final class GrillMePanel extends JPanel {
   private void paintVerdictSheet(
       Graphics2D g, int inner, long now, GrillGrade grade, GrillSession.Award award, Color color) {
     int top = statusTop;
-    GrillMeStyle.paintRatedCard(g, PAD, top, inner, statusHeight, color);
+    GrillMeStyle.paintRatedCard(g, PAD, top, inner, statusHeight, GrillMeStyle.CARD, color);
     int cx = PAD + 18 + 24;
     int cy = top + 18 + 24;
     boolean perfect = grade != null && grade.verdict() == GrillVerdict.PERFECT && !grade.gameMove();
@@ -1332,7 +1326,14 @@ public final class GrillMePanel extends JPanel {
       badge.scale(pop, pop);
       if (grade != null) {
         GrillMeStyle.paintVerdictIcon(
-            badge, grade.verdict(), grade.gameMove(), 0, 0, perfect ? 19 : 22, color, GrillMeStyle.ON_COLOR);
+            badge,
+            grade.verdict(),
+            grade.gameMove(),
+            0,
+            0,
+            perfect ? 19 : 22,
+            color,
+            GrillMeStyle.ON_COLOR);
       } else {
         badge.setColor(color);
         badge.fillOval(-22, -22, 44, 44);
@@ -1390,7 +1391,7 @@ public final class GrillMePanel extends JPanel {
     y += 10;
     int column = labelColumn(g);
     for (Row row : rows()) {
-      paintRow(g, row, y, inner, column);
+      paintRow(g, row, y, inner, column, color);
       y += ROW_HEIGHT;
     }
   }
@@ -1414,7 +1415,8 @@ public final class GrillMePanel extends JPanel {
     return width;
   }
 
-  private void paintRow(Graphics2D g, Row row, int y, int inner, int labelColumn) {
+  private static void paintRow(
+      Graphics2D g, Row row, int y, int inner, int labelColumn, Color rating) {
     int x = PAD + 18;
     int baseline = y + 26;
     g.setFont(GrillMeStyle.font(row.label(), Font.BOLD, 19));
@@ -1428,7 +1430,7 @@ public final class GrillMePanel extends JPanel {
       g.setStroke(new BasicStroke(3f));
       g.drawOval(markX + 1, baseline - 14, 12, 12);
     } else {
-      g.setColor(GrillMeStyle.TEXT);
+      g.setColor(rating); // the dot the answer wears on the board
       g.fillOval(markX, baseline - 15, 14, 14);
     }
     g.setFont(GrillMeStyle.font(row.move(), Font.BOLD, 23));

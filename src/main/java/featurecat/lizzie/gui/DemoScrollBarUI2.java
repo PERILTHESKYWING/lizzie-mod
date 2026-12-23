@@ -83,7 +83,7 @@ public class DemoScrollBarUI2 extends BasicScrollBarUI {
     // //      }
     //
     //    g2.setPaint(gp);
-    if (XianjingStyle.isOn()) g.setColor(new Color(20, 18, 15));
+    if (XianjingStyle.isOn()) g.setColor(XianjingStyle.TRACK);
     else if (needAddAction) g.setColor(new Color(215, 215, 215));
     else g2.setColor(new Color(235, 235, 235));
     // 填充Track
@@ -110,7 +110,7 @@ public class DemoScrollBarUI2 extends BasicScrollBarUI {
     g.translate(thumbBounds.x, thumbBounds.y);
 
     // 设置把手颜色
-    if (XianjingStyle.isOn()) g.setColor(new Color(112, 108, 97));
+    if (XianjingStyle.isOn()) g.setColor(XianjingStyle.THUMB);
     else if (needAddAction) g.setColor(Color.GRAY);
     else g.setColor(new Color(180, 180, 180));
 
@@ -165,7 +165,7 @@ public class DemoScrollBarUI2 extends BasicScrollBarUI {
   @Override
   protected JButton createIncreaseButton(int orientation) {
     if (this.scrollbar.getOrientation() == JScrollBar.VERTICAL) {
-      JButton button = new JButton(new ScrollArrowIcon("smallDown"));
+      JButton button = ScrollArrowIcon.button("smallDown");
       if (needAddAction)
         button.addMouseListener(
             new MouseAdapter() {
@@ -190,7 +190,7 @@ public class DemoScrollBarUI2 extends BasicScrollBarUI {
       button.setContentAreaFilled(false);
       return button;
     } else {
-      JButton button = new JButton(new ScrollArrowIcon("smallRight"));
+      JButton button = ScrollArrowIcon.button("smallRight");
       button.setMargin(new Insets(0, 0, 0, -2));
       button.setBorderPainted(false);
 
@@ -206,7 +206,7 @@ public class DemoScrollBarUI2 extends BasicScrollBarUI {
   @Override
   protected JButton createDecreaseButton(int orientation) {
     if (this.scrollbar.getOrientation() == JScrollBar.VERTICAL) {
-      JButton button = new JButton(new ScrollArrowIcon("smallUp"));
+      JButton button = ScrollArrowIcon.button("smallUp");
       if (needAddAction)
         button.addMouseListener(
             new MouseAdapter() {
@@ -235,7 +235,7 @@ public class DemoScrollBarUI2 extends BasicScrollBarUI {
 
       return button;
     } else {
-      JButton button = new JButton(new ScrollArrowIcon("smallLeft"));
+      JButton button = ScrollArrowIcon.button("smallLeft");
       button.setMargin(new Insets(0, -2, 0, 0));
 
       button.setBorderPainted(false);

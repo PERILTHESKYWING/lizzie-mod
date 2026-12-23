@@ -2584,7 +2584,7 @@ public class MoveListFrame extends JFrame {
         }
       }
     }
-    g.setColor(Color.BLACK);
+    g.setColor(AppleStyleSupport.dialogTextColor());
     g.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, 13));
     if (selectedIndex == 2) {
       g.drawString(
@@ -2754,50 +2754,50 @@ public class MoveListFrame extends JFrame {
       if (Lizzie.config.isChinese) {
         g.setColor(new Color(0, 0, 255, 100));
         g.fillRect(500, 23, 20, 14);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.blackMatchLabel"), 520, 35);
         g.setColor(new Color(0, 255, 0, 100));
         g.fillRect(560, 23, 20, 14);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.whiteMatchLabel"), 580, 35);
         g.setColor(Color.CYAN);
         g.setStroke(new BasicStroke(3));
         g.drawLine(622, 30, 640, 30);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.analyzedLabel"), 645, 35);
         g.setColor(Color.ORANGE);
         g.setStroke(new BasicStroke(3));
         g.drawLine(688, 30, 706, 30);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.unanalyzedLabel"), 711, 35);
         g.setColor(defaultScoreColor);
         g.setStroke(new BasicStroke(1));
         g.drawLine(754, 30, 772, 30);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.scoreLeadLabel"), 777, 35);
       } else {
         g.setColor(new Color(0, 0, 255, 100));
         g.fillRect(500, 23, 20, 14);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.blackMatchLabel"), 521, 35);
         g.setColor(new Color(0, 255, 0, 100));
         g.fillRect(592, 23, 20, 14);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.whiteMatchLabel"), 614, 35);
         g.setColor(Color.CYAN);
         g.setStroke(new BasicStroke(3));
         g.drawLine(688, 30, 706, 30);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.analyzedLabel"), 711, 35);
         g.setColor(Color.ORANGE);
         g.setStroke(new BasicStroke(3));
         g.drawLine(768, 30, 786, 30);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.unanalyzedLabel"), 791, 35);
         g.setColor(defaultScoreColor);
         g.setStroke(new BasicStroke(1));
         g.drawLine(861, 30, 879, 30);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.scoreLeadLabel"), 884, 35);
       }
     } else if (selectedIndex == 1) {
@@ -2830,18 +2830,18 @@ public class MoveListFrame extends JFrame {
                 + analyzedMatch,
             160,
             15);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.setStroke(new BasicStroke(3));
         g.drawLine(172, 33, 190, 33);
         g.setColor(Color.LIGHT_GRAY);
         g.setStroke(new BasicStroke(3));
         g.drawLine(172, 27, 190, 27);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.analyzedLabel"), 195, 35);
         g.setColor(Color.ORANGE);
         g.setStroke(new BasicStroke(3));
         g.drawLine(238, 30, 256, 30);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.unanalyzedLabel"), 261, 35);
       } else {
         g.drawString(
@@ -2851,18 +2851,18 @@ public class MoveListFrame extends JFrame {
                 + analyzed,
             175,
             15);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.setStroke(new BasicStroke(3));
         g.drawLine(182, 33, 200, 33);
         g.setColor(Color.LIGHT_GRAY);
         g.setStroke(new BasicStroke(3));
         g.drawLine(182, 27, 200, 27);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.analyzedLabel"), 205, 35);
         g.setColor(Color.ORANGE);
         g.setStroke(new BasicStroke(3));
         g.drawLine(268, 30, 280, 30);
-        g.setColor(Color.BLACK);
+        g.setColor(AppleStyleSupport.dialogTextColor());
         g.drawString(Lizzie.resourceBundle.getString("Movelistframe.unanalyzedLabel"), 285, 35);
       }
     } else if (selectedIndex == 4) {

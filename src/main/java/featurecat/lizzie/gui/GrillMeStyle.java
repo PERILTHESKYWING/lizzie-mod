@@ -124,8 +124,9 @@ final class GrillMeStyle {
   }
 
   /** A card with {@code rating} as a band down its left edge. */
-  static void paintRatedCard(Graphics2D g, int x, int y, int width, int height, Color rating) {
-    paintCard(g, x, y, width, height, CARD);
+  static void paintRatedCard(
+      Graphics2D g, int x, int y, int width, int height, Color fill, Color rating) {
+    paintCard(g, x, y, width, height, fill);
     java.awt.Shape clip = g.getClip();
     g.clipRect(x, y, BAND, height);
     g.setColor(rating);
@@ -200,7 +201,8 @@ final class GrillMeStyle {
       double width = radius * (0.06 + 0.13 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.2)));
       double r = radius + radius * 0.035 * Math.sin(u * 5.2);
       g.setStroke(
-          new BasicStroke((float) Math.max(0.8, width), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+          new BasicStroke(
+              (float) Math.max(0.8, width), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
       double from = Math.toRadians(118 + 334 * u);
       double to = Math.toRadians(118 + 334 * (i + 1) / steps);
       g.draw(

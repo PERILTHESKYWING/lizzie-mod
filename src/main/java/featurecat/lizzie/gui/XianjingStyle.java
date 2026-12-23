@@ -6,14 +6,17 @@ import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Composite;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import javax.imageio.ImageIO;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -40,6 +43,9 @@ public final class XianjingStyle {
 
   /** Secondary text, still above 4.5:1 on every dark surface here. */
   static final Color PAPER_SOFT = new Color(186, 181, 167);
+
+  /** Text of what cannot be pressed right now: quiet, but still there. */
+  static final Color DISABLED = new Color(124, 119, 108);
 
   /** Dialog surfaces, and the toolbar strips when the painting is missing. */
   static final Color LACQUER = new Color(30, 28, 24);
@@ -104,6 +110,11 @@ public final class XianjingStyle {
 
   static final Color BAR_WHITE = new Color(226, 220, 205);
 
+  /** Scroll bars: the track and the handle on it. */
+  static final Color TRACK = new Color(20, 18, 15);
+
+  static final Color THUMB = new Color(112, 108, 97);
+
   /** Laid over the wood: the board stands in the same evening light as the room. */
   static final Color WOOD_SHADE = new Color(46, 28, 12, 34);
 
@@ -147,14 +158,38 @@ public final class XianjingStyle {
     }
     if (hsb[0] > 0.40f && hsb[0] < 0.53f) {
       Color celadon = Color.getHSBColor(0.404f, hsb[1] * 0.45f, hsb[2] * 0.96f);
-      return new Color(
-          celadon.getRed(), celadon.getGreen(), celadon.getBlue(), colour.getAlpha());
+      return new Color(celadon.getRed(), celadon.getGreen(), celadon.getBlue(), colour.getAlpha());
     }
     return colour;
   }
 
+  /**
+   * A candidate's disc by its hue: the same hue as mineral pigment instead of neon while the look
+   * is on, so the ranking still reads without shouting over the wood.
+   */
+  static Color candidate(float hue, float saturation, float brightness) {
+    if (!isOn()) return Color.getHSBColor(hue, saturation, brightness);
+    // Yellows keep more of their colour, or they sink into the wood.
+    boolean likeWood = hue < 0.2f;
+    return Color.getHSBColor(
+        hue, saturation * (likeWood ? 0.9f : 0.62f), brightness * (likeWood ? 1f : 0.93f));
+  }
+
+  /** A move's dot in the game tree, toned the same way; {@code colour} itself while off. */
+  static Color node(Color colour) {
+    if (!isOn()) return colour;
+    float[] hsb = Color.RGBtoHSB(colour.getRed(), colour.getGreen(), colour.getBlue(), null);
+    if (hsb[1] < 0.3f) return colour;
+    return Color.getHSBColor(hsb[0], hsb[1] * 0.62f, Math.min(hsb[2], 0.85f));
+  }
+
   private static int clamp(double value) {
     return (int) Math.round(Math.max(0, Math.min(255, value)));
+  }
+
+  /** {@code room} while the look is on, else {@code own}: for windows with a palette of their own. */
+  static Color pick(Color own, Color room) {
+    return isOn() ? room : own;
   }
 
   /** The panel veil, or {@code fallback} while the look is off. */
@@ -204,6 +239,18 @@ public final class XianjingStyle {
     table.getTableHeader().setForeground(PAPER_SOFT);
     pane.getViewport().setBackground(LACQUER_RAISED);
     pane.setBorder(BorderFactory.createLineBorder(HAIRLINE));
+  }
+
+  /**
+   * A disabled button's text in the dark: the plain look derives it from the button's fill, which
+   * on lacquer leaves it invisible. False (and nothing painted) for an enabled button or while off.
+   */
+  static boolean paintDisabledText(
+      Graphics g, AbstractButton button, Rectangle bounds, String text) {
+    if (!isOn() || button.isEnabled()) return false;
+    g.setColor(DISABLED);
+    g.drawString(text, bounds.x, bounds.y + g.getFontMetrics().getAscent());
+    return true;
   }
 
   /** A black disc for the side panels; on the lacquer it gets a hairline so it does not vanish. */

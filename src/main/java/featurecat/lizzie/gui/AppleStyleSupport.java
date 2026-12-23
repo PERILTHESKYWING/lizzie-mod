@@ -16,6 +16,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
@@ -121,6 +122,7 @@ public final class AppleStyleSupport {
     UIManager.put("Panel.background", dialogSurfaceColor());
     UIManager.put("OptionPane.background", dialogSurfaceColor());
     UIManager.put("OptionPane.foreground", controlTextColor());
+    UIManager.put("OptionPane.messageForeground", controlTextColor());
     UIManager.put("MenuBar.background", topStripColor());
     UIManager.put("MenuBar.foreground", controlTextColor());
     UIManager.put("Menu.background", popupSurfaceColor());
@@ -143,6 +145,10 @@ public final class AppleStyleSupport {
     UIManager.put("ComboBox.foreground", controlTextColor());
     UIManager.put("ComboBox.disabledBackground", workspaceSurface());
     UIManager.put("ComboBox.disabledForeground", workspaceMuted());
+    // A focused combo box shows its value in these; the light themes keep the system's.
+    boolean dark = isAppleStyleEnabled();
+    UIManager.put("ComboBox.selectionBackground", dark ? popupSelectionColor() : null);
+    UIManager.put("ComboBox.selectionForeground", dark ? controlTextColor() : null);
     UIManager.put("TextField.background", fieldBackgroundColor());
     UIManager.put("TextField.foreground", controlTextColor());
     UIManager.put("TextField.caretForeground", controlTextColor());
@@ -241,6 +247,18 @@ public final class AppleStyleSupport {
     }
     if (savedMin != null) {
       button.setMinimumSize(savedMin);
+    }
+  }
+
+  /**
+   * Room around the labels of a dialog's button row: the toolbar's own padding leaves none above and
+   * below the text, so the focus ring of a dialog button ran through it.
+   */
+  static void padDialogButtons(Container row) {
+    for (Component child : row.getComponents()) {
+      if (child instanceof AbstractButton button) {
+        button.setBorder(new EmptyBorder(6, 14, 6, 14));
+      }
     }
   }
 
@@ -615,7 +633,9 @@ public final class AppleStyleSupport {
     return isClassicEnabled() ? new Color(246, 247, 249) : MorandiPalette.CREAM_WHITE;
   }
 
-  /** A {@code light} sheet over a picture, or the dialog's own dark surface at {@code darkAlpha}. */
+  /**
+   * A {@code light} sheet over a picture, or the dialog's own dark surface at {@code darkAlpha}.
+   */
   static Color paper(Color light, int darkAlpha) {
     if (!isAppleStyleEnabled()) return light;
     Color dark = dialogSurfaceColor();
@@ -691,6 +711,11 @@ public final class AppleStyleSupport {
   public static Color workspaceAccent() {
     if (XianjingStyle.isOn()) return XianjingStyle.CELADON;
     return isAppleStyleEnabled() ? new Color(91, 199, 176) : new Color(18, 107, 98);
+  }
+
+  /** The fill of a window's main button: {@code own}, or jade while the 仙境 look is on. */
+  public static Color workspacePrimary(Color own) {
+    return XianjingStyle.isOn() ? XianjingStyle.JADE : own;
   }
 
   public static Color workspaceSelection() {
@@ -809,6 +834,13 @@ public final class AppleStyleSupport {
       }
       g.dispose();
       super.paint(graphics, component);
+    }
+
+    @Override
+    protected void paintText(Graphics g, AbstractButton button, Rectangle bounds, String text) {
+      if (!XianjingStyle.paintDisabledText(g, button, bounds, text)) {
+        super.paintText(g, button, bounds, text);
+      }
     }
   }
 

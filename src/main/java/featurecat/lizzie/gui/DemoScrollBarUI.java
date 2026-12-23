@@ -75,7 +75,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
     // //      }
     //
     //    g2.setPaint(gp);
-    g2.setColor(XianjingStyle.isOn() ? new Color(20, 18, 15) : new Color(0, 0, 0));
+    g2.setColor(XianjingStyle.isOn() ? XianjingStyle.TRACK : new Color(0, 0, 0));
     // 填充Track
 
     g2.fillRect(trackBounds.x, trackBounds.y, trackBounds.width, trackBounds.height);
@@ -101,7 +101,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
 
     // 设置把手颜色
 
-    g.setColor(XianjingStyle.isOn() ? new Color(112, 108, 97) : new Color(230, 230, 250));
+    g.setColor(XianjingStyle.isOn() ? XianjingStyle.THUMB : new Color(230, 230, 250));
 
     // 画一个圆角矩形
 
@@ -154,14 +154,14 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
   @Override
   protected JButton createIncreaseButton(int orientation) {
     if (this.scrollbar.getOrientation() == JScrollBar.VERTICAL) {
-      JButton button = new JButton(new ScrollArrowIcon("smallDown"));
+      JButton button = ScrollArrowIcon.button("smallDown");
       button.setMargin(new Insets(0, 0, -2, 0));
       button.setBorderPainted(false);
 
       button.setContentAreaFilled(false);
       return button;
     } else {
-      JButton button = new JButton(new ScrollArrowIcon("smallRight"));
+      JButton button = ScrollArrowIcon.button("smallRight");
       button.setMargin(new Insets(0, 0, 0, -2));
       button.setBorderPainted(false);
 
@@ -177,7 +177,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
   @Override
   protected JButton createDecreaseButton(int orientation) {
     if (this.scrollbar.getOrientation() == JScrollBar.VERTICAL) {
-      JButton button = new JButton(new ScrollArrowIcon("smallUp"));
+      JButton button = ScrollArrowIcon.button("smallUp");
       button.setMargin(new Insets(-2, 0, 0, 0));
 
       button.setBorderPainted(false);
@@ -188,7 +188,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
 
       return button;
     } else {
-      JButton button = new JButton(new ScrollArrowIcon("smallLeft"));
+      JButton button = ScrollArrowIcon.button("smallLeft");
       button.setMargin(new Insets(0, -2, 0, 0));
 
       button.setBorderPainted(false);

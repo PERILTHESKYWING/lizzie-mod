@@ -78,9 +78,7 @@ final class TeacherDialogStyle {
   }
 
   static Color accentSoft() {
-    return isDark(background())
-        ? AppleStyleSupport.workspaceSelection()
-        : new Color(229, 243, 240);
+    return isDark(background()) ? AppleStyleSupport.workspaceSelection() : new Color(229, 243, 240);
   }
 
   static Color danger() {
@@ -147,7 +145,8 @@ final class TeacherDialogStyle {
   }
 
   static void stylePrimary(AbstractButton button) {
-    styleButton(button, LIGHT_ACCENT, Color.WHITE, LIGHT_ACCENT);
+    Color fill = AppleStyleSupport.workspacePrimary(LIGHT_ACCENT);
+    styleButton(button, fill, Color.WHITE, fill);
   }
 
   static void styleSecondary(AbstractButton button) {

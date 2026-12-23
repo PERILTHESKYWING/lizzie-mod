@@ -67,6 +67,7 @@ public final class TsumegoCreateDialog extends JDialog {
     cancel.addActionListener(e -> dispose());
     JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
     buttons.add(cancel);
+    AppleStyleSupport.padDialogButtons(buttons);
     getContentPane().add(note, BorderLayout.NORTH);
     getContentPane().add(progress, BorderLayout.CENTER);
     getContentPane().add(buttons, BorderLayout.SOUTH);
