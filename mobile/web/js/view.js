@@ -1,0 +1,41 @@
+import { safeBottom, safeTop } from './ui.js';
+
+/**
+ * Where the camera goes to show part of the board from straight above, as large as fits between the
+ * bar at the top and `below` points of words and buttons at the bottom.
+ */
+export function frame(box, below, size = 19) {
+  const top = safeTop() + 56;
+  const height = innerHeight - top - below - safeBottom();
+  const pad = 0.75;
+  const x0 = Math.max(-pad, box.x0 - pad);
+  const y0 = Math.max(-pad, box.y0 - pad);
+  const x1 = Math.min(size - 1 + pad, box.x1 + pad);
+  const y1 = Math.min(size - 1 + pad, box.y1 + pad);
+  const w = x1 - x0;
+  const h = y1 - y0;
+  const span = Math.max(w, (h * innerWidth) / height, 9.5);
+  return {
+    x: (x0 + x1) / 2, y: (y0 + y1) / 2, span, tilt: 0, turn: 0, lines: 1, cx: 0.5,
+    cy: (top + height / 2) / innerHeight,
+  };
+}
+
+export const whole = (size) => ({ x0: 0, y0: 0, x1: size - 1, y1: size - 1 });
+
+export function boxOf(points, size = 19) {
+  const xs = points.map((p) => p % size);
+  const ys = points.map((p) => Math.floor(p / size));
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/** Turns and mirrors a point: eight ways to see the same problem. */
+export function turned(p, way, size = 19) {
+  if (p < 0) return p;
+  let x = p % size;
+  let y = Math.floor(p / size);
+  if (way & 1) x = size - 1 - x;
+  if (way & 2) y = size - 1 - y;
+  if (way & 4) [x, y] = [y, x];
+  return y * size + x;
+}

@@ -1,0 +1,134 @@
+/** What the phone remembers. Everything stays on the phone; Settings can export it as one file. */
+export const RANKS = [];
+for (let k = 20; k >= 1; k--) RANKS.push(k + 'k');
+for (let d = 1; d <= 9; d++) RANKS.push(d + 'd');
+
+/** Ratings run 100 points per rank: 20k is 0, 9d is 2800. */
+export const rankOf = (rating) =>
+  rating >= 2950 ? '9d+' : RANKS[Math.max(0, Math.min(28, Math.round(rating / 100)))];
+
+const KEY = 'zheng';
+const FRESH = {
+  v: 1,
+  rung: null,
+  /** Results since arriving on this rung, newest last: 1 won, 0 lost. */
+  run: [],
+  broken: false,
+  read: { r: 0, n: 0 },
+  choose: { r: 0, n: 0 },
+  count: { off: null, n: 0 },
+  seen: {},
+  again: {},
+  days: {},
+  spent: { ai: 0 },
+  set: { theme: 'auto', sound: true, buzz: true, confirm: true, size: 19 },
+};
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && saved.v === 1) {
+      return { ...structuredClone(FRESH), ...saved, set: { ...FRESH.set, ...saved.set } };
+    }
+  } catch {
+    /* a damaged save starts fresh */
+  }
+  return structuredClone(FRESH);
+}
+
+export const state = load();
+
+let saving = 0;
+export function save() {
+  clearTimeout(saving);
+  saving = setTimeout(saveNow, 150);
+}
+export function saveNow() {
+  clearTimeout(saving);
+  localStorage.setItem(KEY, JSON.stringify(state));
+}
+addEventListener('pagehide', saveNow);
+
+export function replaceState(next) {
+  if (!next || next.v !== 1) throw new Error('This file is not a Zheng backup.');
+  localStorage.setItem(KEY, JSON.stringify({ ...structuredClone(FRESH), ...next }));
+  location.reload();
+}
+
+export const today = (at = new Date()) =>
+  `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+
+/** Today's entry; also keeps the end-of-day ratings the graphs are drawn from. */
+export function day() {
+  const key = today();
+  const d = (state.days[key] ||= { done: 0, right: 0, off: [] });
+  d.read = Math.round(state.read.r);
+  d.choose = Math.round(state.choose.r);
+  d.rung = state.rung;
+  return d;
+}
+
+export function begin(rung) {
+  state.rung = rung;
+  state.run = [];
+  state.read.r = state.choose.r = rung * 100;
+  day();
+  save();
+}
+
+/** Elo with a step that starts large and settles, so the first evening already finds the level. */
+export function rate(skill, itemRating, won) {
+  const s = state[skill];
+  const expected = 1 / (1 + Math.pow(10, (itemRating - s.r) / 400));
+  const step = Math.max(22, 130 / (1 + s.n / 7));
+  s.r = Math.max(0, Math.min(3300, s.r + step * ((won ? 1 : 0) - expected)));
+  s.n++;
+  day();
+  save();
+  return s.r;
+}
+
+/* ---- things missed come back: after 1, 3, 7, 16, 35 days, until solved each time ---- */
+const GAPS = [1, 3, 7, 16, 35];
+export function remember(id, right) {
+  state.seen[id] = [today(), right ? 1 : 0];
+  const card = state.again[id];
+  if (!right) state.again[id] = { box: 0, due: later(1), missed: card ? card.missed + 1 : 1 };
+  else if (card) {
+    if (card.box + 1 >= GAPS.length) delete state.again[id];
+    else {
+      card.box++;
+      card.due = later(GAPS[card.box]);
+    }
+  }
+  save();
+}
+const later = (days) => today(new Date(Date.now() + days * 86400000));
+export const due = () =>
+  Object.entries(state.again)
+    .filter(([, c]) => c.due <= today())
+    .sort((a, b) => (a[1].due < b[1].due ? -1 : 1))
+    .map(([id]) => id);
+
+/* ---- the ladder ---- */
+/** Two wins in the last three games climb a rung; three losses in a row step one down. */
+export function gameOver(won) {
+  state.run.push(won ? 1 : 0);
+  const run = state.run;
+  const lastThree = run.slice(-3);
+  let move = 0;
+  if (lastThree.filter(Boolean).length >= 2 && won) move = 1;
+  else if (lastThree.length === 3 && !lastThree.some(Boolean)) move = -1;
+  if (move === 1 && state.rung === 28) {
+    state.broken = true;
+    state.run = [];
+  } else if (move) {
+    const before = state.rung;
+    state.rung = Math.max(0, Math.min(28, state.rung + move));
+    state.run = [];
+    move = state.rung - before;
+  }
+  day();
+  save();
+  return move;
+}
