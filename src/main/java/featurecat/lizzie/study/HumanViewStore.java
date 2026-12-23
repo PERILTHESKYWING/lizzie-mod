@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
  */
 final class HumanViewStore {
   private static final Logger LOG = LoggerFactory.getLogger(HumanViewStore.class);
-  static final int MOST = 60_000;
+  static final int MOST = 30_000;
 
   private final Path file;
   private final int most;
@@ -66,7 +66,8 @@ final class HumanViewStore {
     return new JSONObject().put("k", key).put("m", moves) + "\n";
   }
 
-  private void load() {
+  /** Reads the file; without it the first question does. */
+  synchronized void load() {
     if (loaded) return;
     loaded = true;
     if (file == null) return;

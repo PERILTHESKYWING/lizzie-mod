@@ -10,13 +10,12 @@ import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
-import javax.swing.JComponent;
 
 /**
  * A move of the game in a study list: its number, a word about it and the points at stake. The word
  * is written from left to right when it is found; the row opened shows a sentence below.
  */
-final class StudyMoveRow extends JComponent implements StudyColumn.ByWidth {
+final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
   private static final int LINE = 42;
   private static final int NUMBER = 40;
 
@@ -60,7 +59,7 @@ final class StudyMoveRow extends JComponent implements StudyColumn.ByWidth {
   void setWord(String word, Color color) {
     this.word = word;
     this.color = color;
-    getAccessibleContext().setAccessibleName(number + " " + word + " " + points);
+    describe(number + " " + word + " " + points);
   }
 
   String word() {

@@ -6,10 +6,9 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.List;
-import javax.swing.JComponent;
 
 /** A few big numbers beside each other, each with the word it counts under it. */
-final class StudyTally extends JComponent {
+final class StudyTally extends StudyPart {
   record Count(int number, String word, Color color) {}
 
   private List<Count> counts = List.of();
@@ -21,7 +20,7 @@ final class StudyTally extends JComponent {
     for (Count count : counts) {
       name.append(count.number()).append(' ').append(count.word()).append(' ');
     }
-    getAccessibleContext().setAccessibleName(name.toString().trim());
+    describe(name.toString().trim());
     repaint();
   }
 

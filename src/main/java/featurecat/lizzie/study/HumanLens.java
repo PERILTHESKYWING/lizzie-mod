@@ -13,6 +13,9 @@ public final class HumanLens {
   private final StudyEngine engine;
   private final HumanViewStore store;
 
+  /** Done once the store has read its file, which happens off the asking thread. */
+  private CompletableFuture<Void> loaded;
+
   /**
    * @param file where views are kept between runs, or null to keep them only while the app runs
    */
@@ -23,6 +26,16 @@ public final class HumanLens {
 
   /** What players of {@code profile} (such as "rank_3d" or "proyear_1990") play here. */
   public CompletableFuture<HumanView> view(
+      StudyQuery position, String profile, StudyEngine.Job job) {
+    return loaded().thenCompose(ready -> ask(position, profile, job));
+  }
+
+  private synchronized CompletableFuture<Void> loaded() {
+    if (loaded == null) loaded = CompletableFuture.runAsync(store::load);
+    return loaded;
+  }
+
+  private CompletableFuture<HumanView> ask(
       StudyQuery position, String profile, StudyEngine.Job job) {
     String key = key(position, profile);
     HumanView known = store.get(key);

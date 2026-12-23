@@ -6,10 +6,9 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.List;
-import javax.swing.JComponent;
 
 /** Text of a study view, wrapped to the width it gets; its height follows from that width. */
-final class StudyText extends JComponent implements StudyColumn.ByWidth {
+final class StudyText extends StudyPart implements StudyColumn.ByWidth {
   private String text;
   private final int size;
   private final boolean strong;
@@ -21,7 +20,7 @@ final class StudyText extends JComponent implements StudyColumn.ByWidth {
     this.size = size;
     this.strong = strong;
     this.color = color;
-    getAccessibleContext().setAccessibleName(text);
+    describe(text);
   }
 
   static StudyText title(String text) {
@@ -44,7 +43,7 @@ final class StudyText extends JComponent implements StudyColumn.ByWidth {
     if (value.equals(text) && color.equals(this.color)) return;
     text = value;
     this.color = color;
-    getAccessibleContext().setAccessibleName(text);
+    describe(text);
     revalidate();
     repaint();
   }
