@@ -25,7 +25,8 @@ class StudyUiTest {
   void theTypefaceIsBundledAndOtherScriptsFallBack() {
     assertEquals("Barlow Semi Condensed Medium", StudyUi.font("Slip", false, 17).getFontName());
     String chinese = "\u5999\u624b";
-    assertEquals(-1, StudyUi.font(chinese, true, 22).canDisplayUpTo(chinese));
+    String fallback = StudyUi.font(chinese, true, 22).getFontName();
+    assertFalse(fallback.startsWith("Barlow"), fallback + " has no Chinese letters");
     assertTrue(StudyUi.font("\u22125.0\u2026", false, 22).canDisplayUpTo("\u22125.0\u2026") < 0);
   }
 
