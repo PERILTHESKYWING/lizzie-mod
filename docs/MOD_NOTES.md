@@ -353,5 +353,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   logical fonts (Dialog...) fall back. `util/FallbackFonts.of` gives the named face with the
   system's fallback (what `AppleStyleSupport.workspaceFont` and the board names use). Build a
   font from a name with it, not `new Font(...)`, where users' text (names, comments) is shown.
+- Windows of their own (dialogs) use the `JFont*` controls and `AppleStyleSupport.installTextFieldStyle` for formatted and
+  password fields; `AppleStyleSupport` adds the padding to text buttons outside the main window only. Links are
+  `gui/LinkLabel`. SGF text values go through `rules/SgfText.escape/unescape` (names, results), root details through
+  `rules/RootGameDetails`.
 - Toolbar buttons added to the defaults later go in `TopHeaderPanel.LATER_DEFAULT_KEYS`: a toolbar
   choice saved before them shows each once (`offered` in `top-toolbar.json`).

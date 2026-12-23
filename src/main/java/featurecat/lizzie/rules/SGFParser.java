@@ -774,11 +774,11 @@ public class SGFParser {
               applyCurrentPlayerPropertyOnNode(Lizzie.board.getHistory(), target, tagContent);
             }
           } else if (tag.equals("PB")) {
-            blackPlayer = tagContent;
+            blackPlayer = SgfText.unescape(tagContent);
           } else if (tag.equals("PW")) {
-            whitePlayer = tagContent;
+            whitePlayer = SgfText.unescape(tagContent);
           } else if (tag.equals("RE")) {
-            result = tagContent;
+            result = SgfText.unescape(tagContent);
           } else if (tag.equals("DZ")) {
             if (tagContent.equals("Y")) {
               Lizzie.board.isPkBoard = true;
@@ -1364,9 +1364,9 @@ public class SGFParser {
       GameInfo gameInfo = history.getGameInfo();
       EngineGameRecordContext engineContext = engineGameContext(gameInfo);
       boolean engineGameHistory = gameInfo != null && gameInfo.hasEngineGameHistory();
-      String playerB = gameInfo.getPlayerBlack();
-      String playerW = gameInfo.getPlayerWhite();
-      String result = gameInfo.getResult();
+      String playerB = SgfText.escape(gameInfo.getPlayerBlack());
+      String playerW = SgfText.escape(gameInfo.getPlayerWhite());
+      String result = SgfText.escape(gameInfo.getResult());
       Double komi = gameInfo.getKomi();
       Integer handicap = gameInfo.getHandicap();
       String date = gameInfo.getDate() == null ? "" : gameInfo.getDate();
@@ -2930,6 +2930,10 @@ public class SGFParser {
           }
           break;
         case '[':
+          if (inTag) {
+            tagContentBuilder.append(c);
+            break;
+          }
           inTag = true;
           String tagTemp = tagBuilder.toString();
           if (!tagTemp.isEmpty()) {
@@ -3641,8 +3645,7 @@ public class SGFParser {
   }
 
   public static String Escaping(String in) {
-    String out = in.replaceAll("\\\\", "\\\\\\\\");
-    return out.replaceAll("\\]", "\\\\]");
+    return SgfText.escape(in);
   }
 
   public static BoardHistoryList parseSgf(String value, boolean first) {
@@ -4062,13 +4065,13 @@ public class SGFParser {
               applyCurrentPlayerPropertyOnNode(history, target, tagContent);
             }
           } else if (tag.equals("PB")) {
-            blackPlayer = tagContent;
+            blackPlayer = SgfText.unescape(tagContent);
             history.getGameInfo().setPlayerBlack(blackPlayer);
           } else if (tag.equals("PW")) {
-            whitePlayer = tagContent;
+            whitePlayer = SgfText.unescape(tagContent);
             history.getGameInfo().setPlayerWhite(whitePlayer);
           } else if (tag.equals("RE")) {
-            history.getGameInfo().setResultNoUI(tagContent);
+            history.getGameInfo().setResultNoUI(SgfText.unescape(tagContent));
           } else if (tag.equals("KM")) {
             if (firstTime) {
               try {

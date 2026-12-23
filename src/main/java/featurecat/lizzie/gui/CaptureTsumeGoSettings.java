@@ -40,7 +40,7 @@ public class CaptureTsumeGoSettings extends JDialog {
         new JLabel(Lizzie.resourceBundle.getString("CaptureTsumeGoSettings.lblBlackOffset"));
     contentPane.add(lblBlackOffset);
 
-    txtBlackOffset = new JTextField();
+    txtBlackOffset = new JFontTextField();
     contentPane.add(txtBlackOffset);
     txtBlackOffset.setColumns(5);
     txtBlackOffset.setDocument(new IntDocument());
@@ -49,7 +49,7 @@ public class CaptureTsumeGoSettings extends JDialog {
         new JLabel(Lizzie.resourceBundle.getString("CaptureTsumeGoSettings.lblWhiteOffset"));
     contentPane.add(lblWhiteOffset);
 
-    txtWhiteOffset = new JTextField();
+    txtWhiteOffset = new JFontTextField();
     contentPane.add(txtWhiteOffset);
     txtWhiteOffset.setColumns(5);
     txtWhiteOffset.setDocument(new IntDocument());
@@ -58,7 +58,7 @@ public class CaptureTsumeGoSettings extends JDialog {
         new JLabel(Lizzie.resourceBundle.getString("CaptureTsumeGoSettings.lblBlackPercent"));
     contentPane.add(lblBlackPercent);
 
-    txtBlackPercent = new JTextField();
+    txtBlackPercent = new JFontTextField();
     contentPane.add(txtBlackPercent);
     txtBlackPercent.setColumns(5);
     txtBlackPercent.setDocument(new IntDocument());
@@ -67,7 +67,7 @@ public class CaptureTsumeGoSettings extends JDialog {
         new JLabel(Lizzie.resourceBundle.getString("CaptureTsumeGoSettings.lblWhitePercent"));
     contentPane.add(lblWhitePercent);
 
-    txtWhitePercent = new JTextField();
+    txtWhitePercent = new JFontTextField();
     contentPane.add(txtWhitePercent);
     txtWhitePercent.setColumns(5);
     txtWhitePercent.setDocument(new IntDocument());
@@ -76,7 +76,7 @@ public class CaptureTsumeGoSettings extends JDialog {
         new JLabel(Lizzie.resourceBundle.getString("CaptureTsumeGoSettings.lblGrayOffset"));
     contentPane.add(lblGrayOffset);
 
-    txtGrayOffset = new JTextField();
+    txtGrayOffset = new JFontTextField();
     contentPane.add(txtGrayOffset);
     txtGrayOffset.setColumns(5);
     txtGrayOffset.setDocument(new IntDocument());

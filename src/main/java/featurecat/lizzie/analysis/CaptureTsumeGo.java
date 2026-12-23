@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -46,7 +47,7 @@ public class CaptureTsumeGo {
     String osName = System.getProperty("os.name", "").toLowerCase();
     if (osName.contains("mac")) {
       macPermissionHintShown = true;
-      Utils.showMsgNoModal("macOS 需要授予\"屏幕录制\"权限才能使用抓死活棋功能。\n" + "请在 系统设置 → 隐私与安全性 → 屏幕录制 中允许本应用。");
+      Utils.showMsgNoModal(text("CaptureTsumeGo.macPermission"));
     }
   }
 
@@ -63,6 +64,11 @@ public class CaptureTsumeGo {
         .toFile();
   }
 
+  private static String text(String key, Object... values) {
+    String pattern = Lizzie.resourceBundle.getString(key);
+    return values.length == 0 ? pattern : MessageFormat.format(pattern, values);
+  }
+
   private boolean start() {
     File workDirectory = Lizzie.config.getWorkDirectory();
     File jarFile = helperJarFile(workDirectory);
@@ -71,12 +77,14 @@ public class CaptureTsumeGo {
         Utils.copyCaptureTsumeGo(workDirectory);
       } catch (IOException e) {
         e.printStackTrace();
-        Utils.showMsg("无法提取抓死活棋辅助程序到 " + jarFile.getAbsolutePath() + "：" + e.getLocalizedMessage());
+        Utils.showMsg(
+            text(
+                "CaptureTsumeGo.unpackFailed", jarFile.getAbsolutePath(), e.getLocalizedMessage()));
         return false;
       }
     }
     if (!jarFile.exists()) {
-      Utils.showMsg("找不到 " + jarFile.getAbsolutePath() + "，抓死活棋功能无法启动。");
+      Utils.showMsg(text("CaptureTsumeGo.missing", jarFile.getAbsolutePath()));
       return false;
     }
     try {
@@ -99,7 +107,7 @@ public class CaptureTsumeGo {
       process = Utils.startJavaJar(jarFile, appArgs, jvmArgs);
       return true;
     } catch (Exception e) {
-      Utils.showMsg("抓死活棋启动失败: " + e.getLocalizedMessage());
+      Utils.showMsg(text("CaptureTsumeGo.startFailed", e.getLocalizedMessage()));
       return false;
     }
   }

@@ -64,13 +64,13 @@ final class FoxImportDialog {
       String suggestedCollection) {
     JTextField accounts = new JTextField(settings.lastFoxAccounts, 22);
     String[] nicknames = {settings.foxNicknames};
-    JButton editNicknames = new JButton(text.apply("foxNicknames"));
+    JButton editNicknames = new JFontButton(text.apply("foxNicknames"));
     editNicknames.addActionListener(
         e -> {
           String edited = editNicknames(editNicknames, nicknames[0]);
           if (edited != null) nicknames[0] = edited;
         });
-    JButton pickTopPlayers = new JButton(text.apply("foxTopPlayers"));
+    JButton pickTopPlayers = new JFontButton(text.apply("foxTopPlayers"));
     pickTopPlayers.addActionListener(
         e -> {
           List<String> picked = new TopPlayersDialog(text, topPlayers).show(pickTopPlayers);
@@ -95,9 +95,9 @@ final class FoxImportDialog {
     dates.add(new JLabel("–"));
     dates.add(to);
     JCheckBox firstMoves =
-        new JCheckBox(format("foxFirstMoves", FIRST_MOVES), settings.foxFirstMovesOnly);
-    JCheckBox perYear = new JCheckBox(text.apply("foxPerYear"), settings.foxCollectionPerYear);
-    JCheckBox linked = new JCheckBox(text.apply("foxLinked"), settings.foxLinkedAccounts);
+        new JFontCheckBox(format("foxFirstMoves", FIRST_MOVES), settings.foxFirstMovesOnly);
+    JCheckBox perYear = new JFontCheckBox(text.apply("foxPerYear"), settings.foxCollectionPerYear);
+    JCheckBox linked = new JFontCheckBox(text.apply("foxLinked"), settings.foxLinkedAccounts);
     JComboBox<String> collection = new JComboBox<>();
     collection.setEditable(true);
     for (String name : collectionNames) collection.addItem(name);

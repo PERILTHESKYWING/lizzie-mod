@@ -892,6 +892,9 @@ public class TencentKifuDownload extends JFrame {
     if (recentSearches.isEmpty()) {
       JLabel empty = new JFontLabel(text("TencentKifuDownload.recentEmpty"));
       empty.setForeground(Color.GRAY);
+      // As tall as the row's button, so the text stands level with it.
+      Dimension size = empty.getPreferredSize();
+      empty.setPreferredSize(new Dimension(size.width, size.height + 10));
       recentSearchesPanel.add(empty);
     } else {
       for (int i = 0; i < recentSearches.size(); i++) {

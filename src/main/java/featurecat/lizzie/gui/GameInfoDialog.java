@@ -7,6 +7,8 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.rules.BoardHistoryList;
+import featurecat.lizzie.rules.RootGameDetails;
+import featurecat.lizzie.rules.SgfText;
 import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -14,6 +16,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.text.DecimalFormat;
+import java.util.Map;
 import java.util.ResourceBundle;
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -46,6 +49,14 @@ public class GameInfoDialog extends JDialog {
   private JFontTextField textFieldWhite;
   private JFontTextField textFieldKomi;
   private JFontTextField textFieldHandicap;
+
+  private static final int NAME_COLUMNS = 16;
+  private static final int RANK_COLUMNS = 5;
+  private final JFontTextField blackRank = new JFontTextField();
+  private final JFontTextField whiteRank = new JFontTextField();
+  private final JFontTextField event = new JFontTextField();
+  private final JFontTextField date = new JFontTextField();
+  private final JFontTextField result = new JFontTextField();
 
   private GameInfo gameInfo;
 
@@ -105,41 +116,57 @@ public class GameInfoDialog extends JDialog {
   }
 
   private void initContentPanel() {
-    GridLayout gridLayout = new GridLayout(4, 2, 4, 4);
-    contentPanel.setLayout(gridLayout);
+    contentPanel.setLayout(new GridBagLayout());
 
-    // editable
     textFieldWhite = new JFontTextField();
     textFieldBlack = new JFontTextField();
-
-    // read-only
     textFieldKomi = new JFontTextField();
     textFieldKomi.setDocument(new KomiDocument(true));
     textFieldHandicap = new JFontTextField();
     textFieldHandicap.setDocument(new IntDocument());
-    textFieldKomi.setEditable(true);
     textFieldHandicap.setEditable(false);
 
-    JFontLabel blackLabel = new JFontLabel(resourceBundle.getString("GameInfoDialog.black"));
-    contentPanel.add(blackLabel);
-    contentPanel.add(textFieldBlack);
-    JFontLabel whiteLabel = new JFontLabel(resourceBundle.getString("GameInfoDialog.white"));
-    contentPanel.add(whiteLabel);
-    contentPanel.add(textFieldWhite);
-    JFontLabel komiLabel = new JFontLabel(resourceBundle.getString("GameInfoDialog.komi"));
-    contentPanel.add(komiLabel);
-    contentPanel.add(textFieldKomi);
-    JFontLabel handicapLabel = new JFontLabel(resourceBundle.getString("GameInfoDialog.handicap"));
-    contentPanel.add(handicapLabel);
-    contentPanel.add(textFieldHandicap);
-    AccessibilitySupport.labelFor(blackLabel, textFieldBlack, blackLabel.getText());
-    AccessibilitySupport.labelFor(whiteLabel, textFieldWhite, whiteLabel.getText());
-    AccessibilitySupport.labelFor(komiLabel, textFieldKomi, komiLabel.getText());
-    AccessibilitySupport.labelFor(handicapLabel, textFieldHandicap, handicapLabel.getText());
+    blackRank.setColumns(RANK_COLUMNS);
+    whiteRank.setColumns(RANK_COLUMNS);
+    textFieldBlack.setColumns(NAME_COLUMNS);
+    textFieldWhite.setColumns(NAME_COLUMNS);
+
+    addRow(0, "GameInfoDialog.black", textFieldBlack, blackRank);
+    addRow(1, "GameInfoDialog.white", textFieldWhite, whiteRank);
+    addRow(2, "GameInfoDialog.event", event, null);
+    addRow(3, "GameInfoDialog.date", date, null);
+    addRow(4, "GameInfoDialog.result", result, null);
+    addRow(5, "GameInfoDialog.komi", textFieldKomi, null);
+    addRow(6, "GameInfoDialog.handicap", textFieldHandicap, null);
 
     dialogPane.add(contentPanel, BorderLayout.CENTER);
     AccessibilitySupport.applyToTree(this);
     AccessibilitySupport.installEscapeToClose(getRootPane(), this);
+  }
+
+  /** One labelled field; {@code rank} stands behind it, or the field takes the whole row. */
+  private void addRow(int row, String labelKey, JFontTextField field, JFontTextField rank) {
+    JFontLabel label = new JFontLabel(resourceBundle.getString(labelKey));
+    GridBagConstraints at = new GridBagConstraints();
+    at.gridy = row;
+    at.anchor = GridBagConstraints.WEST;
+    at.fill = GridBagConstraints.HORIZONTAL;
+    at.insets = new Insets(0, 0, 6, 10);
+    contentPanel.add(label, at);
+    at.weightx = 1;
+    at.gridwidth = rank == null ? GridBagConstraints.REMAINDER : 1;
+    at.insets = new Insets(0, 0, 6, rank == null ? 0 : 10);
+    contentPanel.add(field, at);
+    AccessibilitySupport.labelFor(label, field, label.getText());
+    if (rank != null) {
+      JFontLabel rankLabel = new JFontLabel(resourceBundle.getString("GameInfoDialog.rank"));
+      at.weightx = 0;
+      at.insets = new Insets(0, 0, 6, 6);
+      contentPanel.add(rankLabel, at);
+      at.insets = new Insets(0, 0, 6, 0);
+      contentPanel.add(rank, at);
+      AccessibilitySupport.labelFor(rankLabel, rank, label.getText() + " " + rankLabel.getText());
+    }
   }
 
   private void initButtonBar() {
@@ -168,6 +195,7 @@ public class GameInfoDialog extends JDialog {
             0));
 
     dialogPane.add(buttonBar, BorderLayout.SOUTH);
+    getRootPane().setDefaultButton(okButton);
   }
 
   public void setGameInfo(GameInfo gameInfo) {
@@ -177,7 +205,12 @@ public class GameInfoDialog extends JDialog {
     textFieldWhite.setText(gameInfo.getPlayerWhite());
     textFieldHandicap.setText(FORMAT_HANDICAP.format(gameInfo.getHandicap()));
     textFieldKomi.setText(String.valueOf(gameInfo.getKomi()));
-    // textFieldKomi.setText(FORMAT_KOMI.format(gameInfo.getKomi()));
+    date.setText(SgfText.unescape(gameInfo.getDate()));
+    result.setText(gameInfo.getResult());
+    RootGameDetails details = RootGameDetails.of(rootProperties());
+    blackRank.setText(details.blackRank());
+    whiteRank.setText(details.whiteRank());
+    event.setText(details.event());
   }
 
   void locateKomi() {
@@ -257,6 +290,20 @@ public class GameInfoDialog extends JDialog {
     super.setVisible(visible);
   }
 
+  /** The root node's SGF properties of the game on the board. */
+  private static Map<String, String> rootProperties() {
+    return Lizzie.board.getHistory().getStart().getData().getProperties();
+  }
+
+  /** The komi typed in, or the one the game has when the field holds no number. */
+  static double komiOr(String text, double current) {
+    try {
+      return Double.parseDouble(text.trim());
+    } catch (NumberFormatException e) {
+      return current;
+    }
+  }
+
   void setKomiTextForTest(String komi) {
     textFieldKomi.setText(komi);
   }
@@ -274,7 +321,13 @@ public class GameInfoDialog extends JDialog {
     // apply new values
     gameInfo.setPlayerBlack(playerBlack);
     gameInfo.setPlayerWhite(playerWhite);
-    double requestedKomi = Double.parseDouble(textFieldKomi.getText());
+    new RootGameDetails(blackRank.getText(), whiteRank.getText(), event.getText())
+        .writeTo(rootProperties());
+    gameInfo.setDate(date.getText().isBlank() ? null : SgfText.escape(date.getText().strip()));
+    if (!result.getText().strip().equals(gameInfo.getResult())) {
+      gameInfo.setResult(result.getText().strip());
+    }
+    double requestedKomi = komiOr(textFieldKomi.getText(), gameInfo.getKomi());
     boolean komiChanged = Math.abs(requestedKomi - gameInfo.getKomi()) > 1e-6;
     BoardHistoryList history = Lizzie.board.getHistory();
     if (!Menu.submitEngineGameKomi(requestedKomi) && komiChanged) {

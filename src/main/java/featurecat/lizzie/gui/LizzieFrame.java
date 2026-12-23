@@ -8628,8 +8628,6 @@ public class LizzieFrame extends JFrame {
     strokeRadius = 2;
     g.setColor(XianjingStyle.text(Color.WHITE));
     // Last move
-    // validLastWinrate && validWinrate
-    //   if (true) {
     boolean isKataStyle = AnalysisFieldDisplay.hasScore(curData);
     String text =
         AnalysisFieldDisplay.summary(
@@ -8671,6 +8669,8 @@ public class LizzieFrame extends JFrame {
           width * 20 / 21,
           Math.round(Config.frameFontSize * Lizzie.javaScaleFactor) + 4,
           text,
+          AnalysisFieldDisplay.shortLead(
+              Lizzie.resourceBundle, curData, Lizzie.config.showKataGoScoreLeadWithKomi),
           validLastWinrate && validWinrate
               ? MoveStatusText.previousMove(
                   Lizzie.resourceBundle,
@@ -9043,7 +9043,7 @@ public class LizzieFrame extends JFrame {
       }
     }
     if (usingSpecificRues && !moveOrRules.isEmpty()) {
-      g.setFont(InfoPanelText.captionFont(g, panelFont, moveOrRules, width, bdiam + wdiam));
+      g.setFont(InfoPanelText.captionFont(g, panelFont, moveOrRules, width, max(bdiam, wdiam)));
       int mw = g.getFontMetrics().stringWidth(moveOrRules);
       int textX = posX - strokeRadius + width / 2 - mw / 2;
       int textY = isSmallCap ? posY + height * 5 / 16 : middle.captionBaseline();

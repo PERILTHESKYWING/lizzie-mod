@@ -11,3 +11,9 @@
   - Grill Me: a new round shows its pop-ups again when the last round ended on the same question, and stops the analysis it started after you switched engines.
   - Winrate graph: with "score lead with komi" the score curve is no longer cut off at the top, and the numbers at the current move stay clear of its marker and inside the graph.
   - Find big problems: opening the window no longer restarts a hunt you stopped, Stop says "Stopping…" until KataGo is done, the status line only says what matters, and a problem found in an earlier session is not saved again.
+  - SGF: a player name or result with a bracket or backslash in it ("Lee [9p]") is saved and read back whole; it used to cut the name short or damage the file.
+  - Game info also shows and saves the ranks, event, date and result.
+  - Windows: buttons no longer have their text squeezed or cut off, text fields, ticks and buttons look the same in every window, and Settings starts with the page you are on focused. The Theme preview grid is drawn the right way round, and the hint in the deep analysis settings can be read again.
+  - Find problems and Solve: the tsumego solver says so at once when a position is too open to solve, instead of searching for its whole time limit.
+  - The narrow side panel shortens its texts instead of cutting them off.
+  - English texts: typos, wrong shortcut names and machine-translated labels are rewritten in plain words. Messages that were always in Chinese (capture from screen, starting another program) follow your language, and a program that fails to start says why.

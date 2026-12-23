@@ -279,7 +279,7 @@ public class OnlineDialog extends JDialog {
     getContentPane().setLayout(new BorderLayout());
     JPanel buttonPane = new JPanel();
     getContentPane().add(buttonPane, BorderLayout.CENTER);
-    JButton okButton = new JButton(resourceBundle.getString("OnlineDialog.button.ok"));
+    JButton okButton = new JFontButton(resourceBundle.getString("OnlineDialog.button.ok"));
     okButton.setBounds(129, 105, 74, 29);
     okButton.addActionListener(
         new ActionListener() {
@@ -293,7 +293,7 @@ public class OnlineDialog extends JDialog {
     getRootPane().setDefaultButton(okButton);
 
     JButton interruptButton =
-        new JButton(resourceBundle.getString("OnlineDialog.button.interrupt"));
+        new JFontButton(resourceBundle.getString("OnlineDialog.button.interrupt"));
     interruptButton.setBounds(218, 105, 74, 29);
     interruptButton.addActionListener(
         new ActionListener() {
@@ -304,7 +304,7 @@ public class OnlineDialog extends JDialog {
     buttonPane.add(interruptButton);
     interruptButton.setMargin(new Insets(0, 0, 0, 0));
 
-    JButton cancelButton = new JButton(resourceBundle.getString("OnlineDialog.button.cancel"));
+    JButton cancelButton = new JFontButton(resourceBundle.getString("OnlineDialog.button.cancel"));
     cancelButton.setBounds(307, 105, 74, 29);
     cancelButton.addActionListener(
         new ActionListener() {
@@ -323,7 +323,7 @@ public class OnlineDialog extends JDialog {
     NumberFormat nf = NumberFormat.getIntegerInstance();
     nf.setGroupingUsed(false);
 
-    txtUrl = new JTextField();
+    txtUrl = new JFontTextField();
     txtUrl.addFocusListener(
         new FocusAdapter() {
           @Override

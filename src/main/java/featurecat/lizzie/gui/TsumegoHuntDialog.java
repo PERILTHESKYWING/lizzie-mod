@@ -13,7 +13,6 @@ import featurecat.lizzie.util.Utils;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
-import java.awt.GridLayout;
 import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
@@ -27,6 +26,8 @@ import java.util.ResourceBundle;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JPanel;
@@ -75,10 +76,13 @@ public final class TsumegoHuntDialog extends JDialog {
             "<html><body style='width:380px'>"
                 + bundle.getString("TsumegoHunt.note")
                 + "</body></html>");
-    JPanel text = new JPanel(new GridLayout(0, 1, 0, 6));
-    text.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
+    JPanel text = new JPanel();
+    text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+    text.setBorder(BorderFactory.createEmptyBorder(12, 14, 8, 14));
     text.add(note);
+    text.add(Box.createVerticalStrut(12));
     text.add(samples);
+    text.add(Box.createVerticalStrut(6));
     text.add(status);
     JFontButton load = new JFontButton(bundle.getString("TsumegoHunt.samples"));
     load.addActionListener(e -> loadSamples());

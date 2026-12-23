@@ -68,7 +68,8 @@ class MoveStatusLineTest {
     Graphics2D g = image.createGraphics();
     g.setColor(Color.WHITE);
 
-    MoveStatusLine.draw(g, UI, 0, 50, 60f, 600, 16, "Black leads 0.4", "Prev. move -3.1%", -3.1);
+    MoveStatusLine.draw(
+        g, UI, 0, 50, 60f, 600, 16, "Black leads 0.4", "B+0.4", "Prev. move -3.1%", -3.1);
 
     MoveStatusLine.Layout layout =
         MoveStatusLine.layout(g, UI, 0, 50, 60f, 600, 16, "Black leads 0.4", "Prev. move -3.1%");
@@ -90,5 +91,29 @@ class MoveStatusLineTest {
 
   private static Graphics2D graphics() {
     return new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
+  }
+
+  @Test
+  void aLeadTooSmallToReadIsWrittenShort() {
+    String lead = "White leads by 5.2";
+    String previous = "Prev. move -24.7% -14.1pts";
+    assertTrue(
+        MoveStatusLine.layout(graphics(), UI, 0, 20, 60f, 190, 16, lead, previous)
+                .leadFont()
+                .getSize2D()
+            < MoveStatusLine.READABLE_SIZE);
+
+    assertEquals(pixels("W+5.2", previous, 190), pixels(lead, previous, 190), "in a narrow panel");
+    assertTrue(pixels("W+5.2", previous, 600) != pixels(lead, previous, 600), "not in a wide one");
+  }
+
+  /** A fingerprint of the drawn line. */
+  private static int pixels(String lead, String previous, int width) {
+    BufferedImage image = new BufferedImage(600, 60, BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = image.createGraphics();
+    g.setColor(Color.WHITE);
+    MoveStatusLine.draw(g, UI, 0, 20, 60f, width, 16, lead, "W+5.2", previous, -14.1);
+    g.dispose();
+    return java.util.Arrays.hashCode(image.getRGB(0, 0, 600, 60, null, 0, 600));
   }
 }

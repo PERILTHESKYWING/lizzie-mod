@@ -776,7 +776,34 @@ public final class AppleStyleSupport {
     return isClassicEnabled() ? new Color(0, 0, 0, 90) : MorandiPalette.TOOLBAR_BUTTON_BORDER;
   }
 
+  /** True in a dialog or tool window, where nothing else sets the height of a button. */
+  private static boolean isInOwnWindow(Component component) {
+    java.awt.Window window = SwingUtilities.getWindowAncestor(component);
+    return window != null && !(window instanceof LizzieFrame);
+  }
+
+  /** Room above and below the text of a dialog's button, both together. */
+  private static final int DIALOG_BUTTON_PADDING = 10;
+
   private static class ToolbarButtonUI extends BasicButtonUI {
+    /**
+     * The insets leave no room above or below the text, as the toolbars give their buttons a height
+     * of their own. A dialog that lays out its buttons by their preferred size gets one that is
+     * easy to read and to hit, as tall as a text field or choice next to it.
+     */
+    @Override
+    public Dimension getPreferredSize(JComponent component) {
+      Dimension size = super.getPreferredSize(component);
+      if (size != null
+          && !isIconOnly((AbstractButton) component)
+          && !(component.getParent() instanceof JToolBar)
+          && isInOwnWindow(component)) {
+        int text = component.getFontMetrics(component.getFont()).getHeight();
+        size.height = Math.max(size.height, text + DIALOG_BUTTON_PADDING);
+      }
+      return size;
+    }
+
     @Override
     public void paint(Graphics graphics, JComponent component) {
       AbstractButton button = (AbstractButton) component;

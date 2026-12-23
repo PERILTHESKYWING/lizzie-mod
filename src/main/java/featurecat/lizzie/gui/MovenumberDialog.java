@@ -38,7 +38,7 @@ public class MovenumberDialog extends JDialog {
     JPanel buttonPane = new JPanel();
     getContentPane().add(buttonPane, BorderLayout.CENTER);
     JButton okButton =
-        new JButton(resourceBundle.getString("MovenumberDialog.okButton")); // ("确定");
+        new JFontButton(resourceBundle.getString("MovenumberDialog.okButton")); // ("确定");
     okButton.setBounds(35, 38, 83, 23);
     okButton.addActionListener(
         new ActionListener() {
@@ -71,6 +71,7 @@ public class MovenumberDialog extends JDialog {
 
               private DocumentFilter filter = new DigitOnlyFilter();
             });
+    AppleStyleSupport.installTextFieldStyle(txtMoveNumber);
     txtMoveNumber.setBounds(100, 11, 43, 20);
     buttonPane.add(txtMoveNumber);
     txtMoveNumber.setColumns(10);

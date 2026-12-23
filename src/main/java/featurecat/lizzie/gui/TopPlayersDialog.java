@@ -65,9 +65,9 @@ final class TopPlayersDialog {
     JLabel hint = new JLabel("<html><div style='width:380px'>" + text.apply("topPlayersHint"));
     Color grey = UIManager.getColor("Label.disabledForeground");
     if (grey != null) hint.setForeground(grey);
-    tickTop = new JButton(text.apply("topPlayersTickTop"));
+    tickTop = new JFontButton(text.apply("topPlayersTickTop"));
     tickTop.addActionListener(e -> tickTop((Integer) top.getValue()));
-    clear = new JButton(text.apply("topPlayersClear"));
+    clear = new JFontButton(text.apply("topPlayersClear"));
     clear.addActionListener(e -> tickTop(0));
     JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
     tools.add(tickTop);
@@ -90,13 +90,13 @@ final class TopPlayersDialog {
     JDialog dialog =
         new JDialog(owner, text.apply("topPlayersTitle"), Dialog.ModalityType.APPLICATION_MODAL);
     boolean[] ok = {false};
-    JButton okButton = new JButton(UIManager.getString("OptionPane.okButtonText"));
+    JButton okButton = new JFontButton(UIManager.getString("OptionPane.okButtonText"));
     okButton.addActionListener(
         e -> {
           ok[0] = true;
           dialog.dispose();
         });
-    JButton cancel = new JButton(UIManager.getString("OptionPane.cancelButtonText"));
+    JButton cancel = new JFontButton(UIManager.getString("OptionPane.cancelButtonText"));
     cancel.addActionListener(e -> dialog.dispose());
     JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
     buttons.add(okButton);
