@@ -15,7 +15,9 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import javax.swing.JComponent;
@@ -74,6 +76,7 @@ final class StudyBoard extends JComponent {
   private IntPredicate occupied = point -> false;
   private final StudyMotion motion = new StudyMotion();
   private final List<Piece> pieces = new ArrayList<>();
+  private final Set<Integer> tagged = new HashSet<>();
   private double now;
   private int base;
   private int end;
@@ -110,6 +113,7 @@ final class StudyBoard extends JComponent {
   StudyBoard clear() {
     motion.stop();
     pieces.clear();
+    tagged.clear();
     base = 0;
     end = 0;
     now = 0;
@@ -162,8 +166,22 @@ final class StudyBoard extends JComponent {
         });
   }
 
-  /** A word or number on a small plate at a point. */
+  /** Whether a plate wider than the square of {@code point} would cover something beside it. */
+  private boolean isTight(int point, int columns) {
+    int column = point % columns;
+    return column > 0 && isTaken(point - 1) || column < columns - 1 && isTaken(point + 1);
+  }
+
+  private boolean isTaken(int point) {
+    return occupied.test(point) || tagged.contains(point);
+  }
+
+  /**
+   * A word or number on a small plate at a point. It stays inside its square, in smaller letters
+   * where it must, when there is a stone or another plate beside it.
+   */
   StudyBoard tag(int point, String text, Color plate, Color ink, int at) {
+    tagged.add(point);
     return add(
         at,
         200,
@@ -174,6 +192,13 @@ final class StudyBoard extends JComponent {
           FontMetrics metrics = g.getFontMetrics();
           double height = Math.max(18, square * 0.94);
           double width = Math.max(height, metrics.stringWidth(text) + square * 0.44);
+          if (width > height && isTight(point, grid.columns())) {
+            width = height;
+            while (size > 9 && metrics.stringWidth(text) > height * 0.86) {
+              g.setFont(StudyUi.font(text, true, --size));
+              metrics = g.getFontMetrics();
+            }
+          }
           double scale = 0.7 + 0.3 * StudyMotion.settle(t);
           Graphics2D plateGraphics = (Graphics2D) g.create();
           plateGraphics.translate(grid.x(point), grid.y(point));
