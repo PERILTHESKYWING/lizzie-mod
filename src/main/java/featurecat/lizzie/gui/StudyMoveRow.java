@@ -20,7 +20,7 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
   private static final int NUMBER = 40;
 
   private final String number;
-  private final String points;
+  private String points;
   private String word;
   private Color color = StudyUi.TEXT;
   private String detail = "";
@@ -30,7 +30,11 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
   private final StudyMotion motion = new StudyMotion();
 
   StudyMoveRow(int number, String points, Runnable clicked) {
-    this.number = String.valueOf(number);
+    this(String.valueOf(number), points, clicked);
+  }
+
+  StudyMoveRow(String number, String points, Runnable clicked) {
+    this.number = number;
     this.points = points;
     setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     MouseAdapter mouse =
@@ -64,6 +68,11 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
 
   String word() {
     return word;
+  }
+
+  void setPoints(String value) {
+    points = value;
+    repaint();
   }
 
   /** Writes the word, or puts it there at once. */

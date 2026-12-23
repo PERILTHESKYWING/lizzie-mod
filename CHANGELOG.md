@@ -4,6 +4,9 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "What would they play?". On any position, see the favourite move of professionals from Shusaku's
+  time (1850), the new opening (1935), 1990, the last year before AlphaGo (2015) and today, or of amateurs from 15 kyu to
+  9 dan, with KataGo's word on each. Click one and it plays on from there as they would.
 - New in the Train menu: "How big is it?". Say where the biggest move is, or whether the last move can be left
   unanswered, and then see it on the board: the size of every open area in points, who keeps the turn there, and what
   the opponent does when you play elsewhere. In "How hard was it?" the row of a mistake now shows where on the board its
