@@ -1,6 +1,6 @@
 import { stage, layout } from './app.js';
 import { home, SESSION } from './home.js';
-import { state, day, due, rate, remember, save, RANKS } from './state.js';
+import { state, chance, day, due, rate, remember, save, RANKS } from './state.js';
 import { el, show, hide, clear, slab, backButton, safeBottom, svg } from './ui.js';
 import { Table } from './table.js';
 import { Game } from './board.js';
@@ -25,15 +25,23 @@ async function pack(name) {
 const MIX = ['read', 'choose', 'read', 'count', 'read', 'choose', 'read', 'choose', 'read', 'count',
   'choose', 'read'];
 
+/** How many rating points a question is from one the player gets right six times in ten. */
+const LEVEL = 1.5;
+function away(item, rating) {
+  if (item.r === undefined && !item.s) return 0;
+  const p = chance(item, rating);
+  return Math.abs(400 * Math.log10(p / (1 - p) / LEVEL));
+}
+
 /** Something new near the player's level, a little below it so most tries succeed. */
 function pick(items, rating, tag) {
-  const aimAt = rating - 60 + (Math.random() - 0.5) * 260;
+  const about = rating + (Math.random() - 0.5) * 260;
   let best = null;
   let closest = Infinity;
   for (const item of items) {
     const seen = state.seen[item.id];
     const old = seen ? 500 + 900 / (1 + daysAgo(seen[0]) / 20) : 0;
-    const off = Math.abs((item.r ?? aimAt) - aimAt) + old + Math.random() * 60;
+    const off = away(item, about) + old + Math.random() * 60;
     if (off < closest && !state.again[item.id]) [closest, best] = [off, item];
   }
   return { kind: tag, item: best || items[Math.floor(Math.random() * items.length)] };
@@ -213,7 +221,7 @@ async function runRead(item, alive, result) {
     if (!alive()) return undefined;
     hide(words);
     if (first) {
-      rate('read', item.r, ok);
+      rate('read', item, ok);
       remember(item.id, ok);
       result(ok);
     }
@@ -385,7 +393,7 @@ export async function runChoose(item, alive, result, { way = 0, swap = false } =
   const ok = loss !== null && loss <= good;
   if (loss === null) result(null);
   else {
-    if (!item.film) rate('choose', item.r, ok);
+    if (!item.film) rate('choose', item, ok);
     if (!item.film || !ok) remember(item.id, ok);
     result(ok);
     const d = day();

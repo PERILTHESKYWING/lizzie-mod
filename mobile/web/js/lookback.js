@@ -30,7 +30,7 @@ const judge = (game) => brain.look(game, JUDGE);
 function question(g, n) {
   const item = {
     id: `m${g.at.replaceAll('-', '')}-${state.games.length}-${n}`,
-    size: g.size, k: 7.5, good: FINE, film: 8, r: Math.round(state.choose.r), s: {},
+    size: g.size, k: 7.5, good: FINE, film: 8, s: {},
     m: g.moves.slice(0, n), played: g.moves[n],
   };
   if (g.komi) item.k = g.komi;

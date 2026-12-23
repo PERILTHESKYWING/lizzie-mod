@@ -10,7 +10,7 @@ import json
 import os
 import random
 
-from common import KataGo, Notes, arguments, from_gtp, log_odds, parse_sgf, point, to_gtp, write_pack
+from common import KataGo, Notes, arguments, from_gtp, parse_sgf, point, to_gtp, write_pack
 
 YEARS = ("2024", "2025", "2026")
 RANKS = ("12k", "5k", "1d", "3d", "5d", "7d", "9d")
@@ -183,14 +183,10 @@ def build(args, positions):
             left_out[reason] += 1
             continue
         items.append({
-            "id": f"c{i}", "r": sum(log_odds(v) for v in share.values()) / len(share),
-            "s": {r: round(v, 2) for r, v in share.items()}, "m": positions[int(i)]["moves"],
+            "id": f"c{i}", "s": {r: round(v, 2) for r, v in share.items()}, "m": positions[int(i)]["moves"],
             "k": positions[int(i)]["komi"], "g": positions[int(i)]["game"],
             "c": [c for n, c in enumerate(listed) if n == 0 or c[1] <= 1 or c[2] >= 0.05][:7],
         })
-    # the order in which all ranks together find the good moves, spread from 14 kyu to 9 dan
-    for n, item in enumerate(sorted(items, key=lambda item: -item["r"])):
-        item["r"] = round(600 + 2400 * n / max(1, len(items) - 1))
     print("left out:", dict(left_out))
     write_pack(args, "choose.json", items)
     write_pack(args, "count.json", [{

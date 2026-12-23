@@ -35,6 +35,7 @@ test('questions are well formed', () => {
     assert.ok(q.m.every(on), q.id);
     assert.equal(Math.min(...q.c.map(([, loss]) => loss)), 0, `${q.id}: the best move costs nothing`);
     assert.ok(q.c.every(([p]) => on(p)), q.id);
+    assert.deepEqual(Object.keys(q.s), ['12k', '5k', '1d', '3d', '5d', '7d', '9d'], q.id);
   }
   for (const q of read('count')) {
     ids.add(q.id);

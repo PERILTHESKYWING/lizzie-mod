@@ -90,12 +90,32 @@ export function begin(rung) {
   save();
 }
 
+/** Moves a chance along the rating scale: 400 points make even odds ten to one. */
+const shifted = (p, points) => 1 / (1 + (1 / p - 1) * Math.pow(10, -points / 400));
+
+/**
+ * How likely a player of this rating is to get the question right. Problems have a rating of their
+ * own (r). Game positions know what share of each rank plays a good move (s), and that is the
+ * chance: in between two ranks it is read off the line between them.
+ */
+export function chance(item, rating) {
+  if (item.r !== undefined) return shifted(0.5, rating - item.r);
+  const known = Object.entries(item.s)
+    .map(([rank, p]) => [RANKS.indexOf(rank) * 100, Math.max(0.02, Math.min(0.98, p))]);
+  const next = known.findIndex(([at]) => at >= rating);
+  if (next <= 0) {
+    const [at, p] = known.at(next);
+    return shifted(p, rating - at);
+  }
+  const [[low, p], [high, q]] = [known[next - 1], known[next]];
+  return p + ((q - p) * (rating - low)) / (high - low);
+}
+
 /** Elo with a step that starts large and settles, so the first evening already finds the level. */
-export function rate(skill, itemRating, won) {
+export function rate(skill, item, won) {
   const s = state[skill];
-  const expected = 1 / (1 + Math.pow(10, (itemRating - s.r) / 400));
   const step = Math.max(22, 130 / (1 + s.n / 7));
-  s.r = Math.max(0, Math.min(3300, s.r + step * ((won ? 1 : 0) - expected)));
+  s.r = Math.max(0, Math.min(3300, s.r + step * ((won ? 1 : 0) - chance(item, s.r))));
   s.n++;
   day();
   save();
