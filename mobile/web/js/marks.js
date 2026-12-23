@@ -7,7 +7,7 @@ const onStone = (stage, p) => {
 };
 
 function word(ink, text, x, y, size, colour) {
-  ink.font = `900 ${size}px Zen, sans-serif`;
+  ink.font = /\d/.test(text) ? `900 ${size}px Zen, sans-serif` : `400 ${size}px Dela, sans-serif`;
   ink.textAlign = 'center';
   ink.textBaseline = 'alphabetic';
   const m = ink.measureText(text);
@@ -26,7 +26,7 @@ export function label(point, text, { live = false } = {}) {
     if (!c && !live) {
       ink.fillStyle = css('--board');
       ink.beginPath();
-      ink.arc(x, y, scale * 0.42, 0, 7);
+      ink.arc(x, y, scale * 0.47, 0, 7);
       ink.fill();
     }
     if (!c && live) return;

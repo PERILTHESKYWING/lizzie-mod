@@ -13,6 +13,7 @@ import { brain } from './engine.js';
 import { JUDGE, choose, count, gives, opponents } from './bot.js';
 import { buzz, play } from './sound.js';
 import { ease } from './stage.js';
+import { losses, mistakes } from './slips.js';
 import { review, sayOver, slider, scoreText } from './train.js';
 
 const BELOW = 72;
@@ -173,7 +174,7 @@ async function begin({ size, opp, ranked = false }, alive) {
   if (!alive() || !(await arrive(alive))) return;
   state.game = g;
   save();
-  const hello = sayOver(0, el('div.big', g.me === 1 ? 'Black' : 'White'),
+  const hello = sayOver(0, el('div.big.ask', `You are ${g.me === 1 ? 'Black' : 'White'}.`),
     el('p', give ? giveText(give) : `against ${longName(opponents[opp].name)}`));
   if (give > 1) await stage.deal(newGame(g).board.stones, { landed: () => play('stone', { volume: 0.5 }) });
   await stage.wait(1300);
@@ -214,9 +215,6 @@ export function replay(g) {
   g.moves.forEach((m) => game.play(m));
   return game;
 }
-/** Who played move i of a game. */
-const colourOf = (g, i) => (i % 2 === 0) === !(g.give > 1) ? 1 : 2;
-
 /** The game itself: your turn, their turn, until someone stops. */
 async function run(g, alive) {
   const table = new Table(replay(g));
@@ -340,9 +338,9 @@ function yourMove(g, table, alive) {
     const calm = () => put([
       ...(g.ranked || !g.moves.length ? [] : [['Undo', '', () => end('undo')]]),
       ['Pass', '', () => end(PASS)],
-      ['Give up', '', () => {
+      ['Resign', '', () => {
         a.stop();
-        words = sayOver(1, el('div.big.ask', 'Give up?'));
+        words = sayOver(1, el('div.big.ask', 'Resign?'));
         put([['Yes', '', () => end('resign')], ['No', '', () => {
           hide(words);
           listen();
@@ -393,7 +391,7 @@ async function passed(g, table, alive) {
     const line = slider((v) => {
       guess = v;
       title.textContent = scoreText(v);
-      rows ||= show(slab([['That’s it', '', () => {
+      rows ||= show(slab([['Count it', '', () => {
         hide(rows, words, line);
         done();
       }]]));
@@ -453,33 +451,4 @@ async function finished(g, table, { won, how, margin = null, off = null }, alive
     }]] : []),
     [broke ? 'Break the ladder' : step > 0 ? 'Climb' : 'Done', '', () => leave(step ? before : null, broke)],
   ]));
-}
-
-/** Points each of your moves lost, by the judge. */
-export function losses(g) {
-  const sign = g.me === 1 ? 1 : -1;
-  const out = [];
-  g.moves.forEach((m, i) => {
-    if (colourOf(g, i) !== g.me) return;
-    const a = g.looks[i];
-    const b = g.looks[i + 1];
-    if (a && b) out.push(Math.max(0, sign * (a[1] - b[1])));
-  });
-  return out;
-}
-
-/** The up to three moves that cost most, in the order they were played. */
-export function mistakes(g) {
-  const sign = g.me === 1 ? 1 : -1;
-  const list = [];
-  g.moves.forEach((m, i) => {
-    if (colourOf(g, i) !== g.me || m === PASS) return;
-    const a = g.looks[i];
-    const b = g.looks[i + 1];
-    if (!a || !b) return;
-    const loss = sign * (a[1] - b[1]);
-    const swing = sign * (a[0] - b[0]);
-    if (loss >= 4 && swing > 0.02) list.push({ n: i, loss });
-  });
-  return list.sort((x, y) => y.loss - x.loss).slice(0, 3).sort((x, y) => x.n - y.n);
 }

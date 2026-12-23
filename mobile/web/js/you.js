@@ -10,7 +10,8 @@ import { JUDGE } from './bot.js';
 import { buzz } from './sound.js';
 import { parse, write } from './sgf.js';
 import { review, sayOver, scoreText, train } from './train.js';
-import { losses, mistakes, longName, newGame, replay } from './play.js';
+import { longName, newGame, replay } from './play.js';
+import { losses, mistakes } from './slips.js';
 
 const average = (list) => list.reduce((s, v) => s + v, 0) / list.length;
 

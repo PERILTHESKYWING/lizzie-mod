@@ -129,18 +129,23 @@ def own(args, problems):
 
 
 def goal(problem, right, wrong):
-    """live: the first player's stones are saved only by the right line; kill: the other side's are taken."""
+    """
+    What only the right line brings: the other side's stones end up dead (kill, or capture for a few of
+    them and for races), or the first player's end up alive (live, or save for one or two).
+    """
     if not right or not wrong:
         return None
     sign = 1 if problem["first"] == 1 else -1
     mine, theirs = (problem["b"], problem["w"]) if sign == 1 else (problem["w"], problem["b"])
-    saved = [p for p in mine if sign * right[p] > 0.5 and sign * wrong[p] < -0.2]
-    taken = [p for p in theirs if sign * right[p] > 0.5 and sign * wrong[p] < 0.2]
-    if len(taken) >= 3 and len(taken) > len(saved):
+    saved = len([p for p in mine if sign * right[p] > 0.5 and sign * wrong[p] < -0.2])
+    taken = len([p for p in theirs if sign * right[p] > 0.5 and sign * wrong[p] < 0.2])
+    if taken >= 3 and taken > saved:
         return "kill"
-    if len(saved) >= 3 and len(saved) > len(taken):
+    if saved >= 3 and saved > taken:
         return "live"
-    return None
+    if taken:
+        return "capture"
+    return "save" if saved else None
 
 
 def tree(nodes):

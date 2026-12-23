@@ -61,7 +61,7 @@ export async function home({ first = false, from = null, broke = false } = {}) {
   if (broke) {
     await stage.wait(700);
     await breakLadder(stage);
-    const end = show(el('div.rank', el('div.big.ask', 'The ladder is broken.')));
+    const end = show(el('div.rank', el('div.big.ask', 'You broke the ladder.')));
     await stage.wait(2600);
     hide(end);
     show(rank);

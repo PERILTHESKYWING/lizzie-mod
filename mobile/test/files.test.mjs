@@ -28,7 +28,7 @@ test('questions are well formed', () => {
     assert.ok(q.r >= 0 && q.r <= 3300, q.id);
     assert.equal(new Set([...q.b, ...q.w]).size, q.b.length + q.w.length, `${q.id}: a point holds two stones`);
     assert.ok(solvable(q.t), `${q.id} has no answer`);
-    assert.ok(q.goal === undefined || ['live', 'kill'].includes(q.goal), q.id);
+    assert.ok(q.goal === undefined || ['live', 'kill', 'capture', 'save'].includes(q.goal), q.id);
   }
   for (const q of read('choose')) {
     ids.add(q.id);

@@ -14,11 +14,18 @@ export function frame(box, below, size = 19) {
   const y1 = Math.min(size - 1 + pad, box.y1 + pad);
   const w = x1 - x0;
   const h = y1 - y0;
-  const span = Math.max(w, (h * innerWidth) / height, 9.5);
+  let span = Math.max(w, (h * innerWidth) / height, 9.5);
+  let x = (x0 + x1) / 2;
+  /* the picture ends halfway between two lines, so that no stone is cut in two */
+  const left = x - span / 2 > -0.5;
+  const right = x + span / 2 < size - 0.5;
+  if (left && right) span = Math.ceil(span);
+  if (left) x = Math.floor(x - span / 2) + 0.5 + span / 2;
+  else if (right) x = Math.ceil(x + span / 2) - 0.5 - span / 2;
   /* when there is room to spare, the stones sit nearer the words and the thumb */
   const spare = height - (h * innerWidth) / span;
   return {
-    x: (x0 + x1) / 2, y: (y0 + y1) / 2, span, tilt: 0, turn: 0, lines: 1, cx: 0.5,
+    x, y: (y0 + y1) / 2, span, tilt: 0, turn: 0, lines: 1, cx: 0.5,
     cy: (top + height / 2 + spare * 0.24) / innerHeight,
   };
 }

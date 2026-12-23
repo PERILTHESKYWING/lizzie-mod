@@ -75,7 +75,7 @@ void main() {
   vec2 out2 = max(-${MARGIN.toFixed(2)} - at, at - n - ${MARGIN.toFixed(2)});
   float rim = max(out2.x, out2.y), rx = max(px.x, px.y);
   board *= 1.0 + grain * 1.6 * smoothstep(-0.09 - rx, -0.05, rim);
-  vec3 lit = mix(mix(board, ink, a * fade), room, far * 0.86);
+  vec3 lit = mix(mix(board, ink, a * fade), room, far * 0.62);
   color = vec4(lit, 1.0 - clamp(rim / rx + 0.5, 0.0, 1.0));
 }`;
 

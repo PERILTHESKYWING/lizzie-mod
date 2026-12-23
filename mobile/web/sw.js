@@ -7,8 +7,9 @@ const CACHE = `zheng-${VERSION}`;
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',
   'js/aim.js', 'js/app.js', 'js/board.js', 'js/bot.js', 'js/eggs.js', 'js/engine.js', 'js/home.js',
-  'js/input.js', 'js/ladder.js', 'js/marks.js', 'js/play.js', 'js/sgf.js', 'js/sound.js',
-  'js/stage.js', 'js/state.js', 'js/table.js', 'js/train.js', 'js/ui.js', 'js/view.js', 'js/you.js',
+  'js/input.js', 'js/ladder.js', 'js/marks.js', 'js/play.js', 'js/search.js', 'js/sgf.js',
+  'js/slips.js', 'js/sound.js', 'js/stage.js', 'js/state.js', 'js/table.js', 'js/train.js', 'js/ui.js', 'js/view.js',
+  'js/why.js', 'js/you.js',
   'engine/worker.js', 'engine/net.js', 'engine/lznet.wasm', 'engine/lznet-relaxed.wasm',
   'data/read.json', 'data/choose.json', 'data/count.json',
   'fonts/DelaGothicOne-Regular.woff2', 'fonts/ZenKakuGothicNew-Medium.woff2',
