@@ -14,6 +14,7 @@ final class StudyText extends StudyPart implements StudyColumn.ByWidth {
   private final boolean strong;
   private Color color;
   private double shown = 1;
+  private boolean oneLine;
 
   StudyText(String text, int size, boolean strong, Color color) {
     this.text = text;
@@ -33,6 +34,12 @@ final class StudyText extends StudyPart implements StudyColumn.ByWidth {
 
   static StudyText muted(String text) {
     return new StudyText(text, StudyUi.BODY, false, StudyUi.MUTED);
+  }
+
+  /** Makes it only as wide as its words, for a row. */
+  StudyText oneLine() {
+    oneLine = true;
+    return this;
   }
 
   void setText(String value) {
@@ -74,6 +81,7 @@ final class StudyText extends StudyPart implements StudyColumn.ByWidth {
 
   @Override
   public Dimension getPreferredSize() {
+    if (oneLine) return new Dimension(metrics().stringWidth(text) + 2, lineHeight());
     int width = getWidth() > 0 ? getWidth() : 300;
     return new Dimension(width, heightFor(width));
   }

@@ -10,7 +10,6 @@ import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.util.function.Consumer;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 /** The player's rank between a minus and a plus: the one thing the study tools must be told. */
@@ -25,7 +24,8 @@ final class StudyRankPicker extends JPanel {
     this.changed = changed;
     setOpaque(false);
     setToolTipText(StudyTexts.get("Study.yourRank"));
-    add(down, BorderLayout.WEST);
+    StudyText you = StudyText.muted(StudyTexts.get("Study.you"));
+    add(StudyRow.natural(2, you.oneLine(), down), BorderLayout.WEST);
     add(new Label(), BorderLayout.CENTER);
     add(up, BorderLayout.EAST);
     show(rank);
@@ -49,7 +49,7 @@ final class StudyRankPicker extends JPanel {
     changed.accept(next);
   }
 
-  private final class Label extends JComponent {
+  private final class Label extends StudyPart {
     @Override
     public Dimension getPreferredSize() {
       return new Dimension(62, 44);

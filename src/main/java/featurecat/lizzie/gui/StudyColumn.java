@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.Rectangle;
 import java.util.HashMap;
@@ -50,7 +51,8 @@ final class StudyColumn extends JPanel implements Scrollable {
   }
 
   int heightFor(int width) {
-    int height = 0;
+    Insets border = getInsets();
+    int height = border.top + border.bottom;
     for (Component part : getComponents()) {
       if (!part.isVisible()) continue;
       int own = height(part, width - 2 * side);
@@ -126,7 +128,7 @@ final class StudyColumn extends JPanel implements Scrollable {
     @Override
     public void layoutContainer(Container parent) {
       int width = parent.getWidth() - 2 * side;
-      int y = 0;
+      int y = parent.getInsets().top;
       for (Component part : parent.getComponents()) {
         if (!part.isVisible()) continue;
         int height = height(part, width);
