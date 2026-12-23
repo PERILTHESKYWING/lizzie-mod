@@ -71,6 +71,7 @@ final class StudyPanel extends JPanel {
     tool = null;
     left.closed();
     remove(left.view());
+    desk.drawing().clear();
     desk.game().setMarks(null);
   }
 

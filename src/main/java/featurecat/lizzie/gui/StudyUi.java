@@ -30,6 +30,10 @@ final class StudyUi {
   static final Color ON_WOOD = new Color(0x2A, 0x20, 0x10);
   static final Color GREEN = new Color(0x7C, 0xC0, 0x8E);
   static final Color RED = new Color(0xE8, 0x82, 0x6E);
+
+  /** Rings and crosses on the board's wood, where the other colours are lost. */
+  static final Color MARK = new Color(0xA8, 0x22, 0x18);
+
   static final Color QUIET = new Color(0x8E, 0x9B, 0xAE);
 
   /** The sizes text comes in. */
