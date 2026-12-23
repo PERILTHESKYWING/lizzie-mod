@@ -5,6 +5,7 @@ import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
+import java.awt.Rectangle;
 import java.util.List;
 import java.util.function.DoubleConsumer;
 
@@ -21,6 +22,12 @@ interface StudyDesk {
 
   /** The position of {@code node} as a question for the engine, with the game's rules and komi. */
   StudyQuery query(BoardHistoryNode node);
+
+  /** The main board's bounds in the window's layered pane, or null when unknown. */
+  Rectangle boardArea();
+
+  /** Hides every move the engine suggests while {@code hidden}, whatever the settings say. */
+  void hideSuggestions(boolean hidden);
 
   /** Another mode, such as an AI Coach game or a Grill Me round, has the board for now. */
   boolean boardTaken();
