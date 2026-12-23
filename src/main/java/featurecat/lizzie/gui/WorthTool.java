@@ -79,11 +79,11 @@ final class WorthTool implements StudyTool {
     sizesTab = StudyButton.choice(StudyTexts.get("Study.worth.sizes"), () -> showPage(Page.SIZES));
     tenukiTab =
         StudyButton.choice(StudyTexts.get("Study.worth.tenuki"), () -> showPage(Page.TENUKI));
-    showMe = StudyButton.words(StudyTexts.get("Study.showMe"), () -> answer(-1, null));
+    showMe = StudyButton.plain(StudyTexts.get("Study.showMe"), () -> answer(-1, null));
     yes = StudyButton.plain(StudyTexts.get("Study.yes"), () -> answer(-1, true));
     no = StudyButton.plain(StudyTexts.get("Study.no"), () -> answer(-1, false));
     answers = StudyRow.equal(8, yes, no);
-    again = StudyButton.words(StudyTexts.get("Study.again"), this::playLine);
+    again = StudyButton.plain(StudyTexts.get("Study.again"), this::playLine);
     askLater = new Timer(SETTLE_MILLIS, event -> ask());
     askLater.setRepeats(false);
     build();
@@ -106,7 +106,7 @@ final class WorthTool implements StudyTool {
     head.put(line, 22);
     head.put(help, 6);
     head.put(answers, 18);
-    head.put(StudyRow.natural(18, showMe, again), 12);
+    head.put(StudyRow.natural(8, showMe, again), 14);
     head.put(notice.view(), 14);
     head.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
     view.add(head, BorderLayout.NORTH);
@@ -297,7 +297,8 @@ final class WorthTool implements StudyTool {
       row[0] =
           new StudyMoveRow(
               rows.size() + 1, points(spot.points()), () -> choose(rows.indexOf(row[0])));
-      row[0].setWord(turn(spot.turn()), best == spot ? StudyUi.WOOD : StudyUi.TEXT);
+      row[0].setWord(
+          spot.move() + "  " + turn(spot.turn()), best == spot ? StudyUi.WOOD : StudyUi.TEXT);
       row[0].write(false);
       row[0].setDetail(why(spot));
       rows.add(row[0]);
@@ -396,7 +397,12 @@ final class WorthTool implements StudyTool {
               StudyTexts.get("Study.tenuki.yes.why", verdict.elsewhere(), points(-verdict.cost()));
           case EITHER ->
               StudyTexts.get("Study.tenuki.either.why", verdict.reply(), verdict.elsewhere());
-          case NO -> StudyTexts.get("Study.tenuki.no.why", points(verdict.cost()), verdict.reply());
+          case NO ->
+              StudyTexts.get(
+                  "Study.tenuki.no.why",
+                  points(verdict.cost()),
+                  verdict.reply(),
+                  verdict.elsewhere());
         });
     again.setVisible(verdict.line().size() > 1);
     playLine();

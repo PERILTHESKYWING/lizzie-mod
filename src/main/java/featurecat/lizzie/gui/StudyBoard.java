@@ -8,12 +8,15 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import javax.swing.JComponent;
 
@@ -43,6 +46,12 @@ final class StudyBoard extends JComponent {
     double square() {
       return Math.min(across, down);
     }
+
+    /** A circle around a point, {@code size} squares wide. */
+    Ellipse2D circle(int point, double size) {
+      double wide = size * square();
+      return new Ellipse2D.Double(x(point) - wide / 2, y(point) - wide / 2, wide, wide);
+    }
   }
 
   /** The picture of a stone of the board's theme at a size in pixels, or null for a plain one. */
@@ -62,6 +71,7 @@ final class StudyBoard extends JComponent {
 
   private final Supplier<Grid> grid;
   private final Stones stones;
+  private IntPredicate occupied = point -> false;
   private final StudyMotion motion = new StudyMotion();
   private final List<Piece> pieces = new ArrayList<>();
   private double now;
@@ -73,6 +83,14 @@ final class StudyBoard extends JComponent {
     this.grid = grid;
     this.stones = stones;
     setVisible(false);
+  }
+
+  /**
+   * @param occupied whether there is a stone on a point of the board below
+   */
+  StudyBoard over(IntPredicate occupied) {
+    this.occupied = occupied;
+    return this;
   }
 
   @Override
@@ -108,9 +126,13 @@ final class StudyBoard extends JComponent {
 
   // What can be drawn. Every call adds a piece; play() starts them.
 
-  /** An area, as a flat wash over its points with an edge that shows on any wood. */
+  /**
+   * An area, as a flat wash over its points with an edge that shows on any wood. The stones in it
+   * keep their colour and get a small square, the way a score is marked.
+   */
   StudyBoard area(Collection<Integer> points, Color color, int at) {
     List<Integer> all = List.copyOf(points);
+    List<Integer> held = all.stream().filter(occupied::test).toList();
     return add(
         at,
         260,
@@ -120,11 +142,23 @@ final class StudyBoard extends JComponent {
           Shape area =
               StudyOutline.of(
                   all, grid.columns(), grid.x(0) - across / 2, grid.y(0) - down / 2, across, down);
+          Shape clip = g.getClip();
+          Area around = new Area(new Rectangle(0, 0, getWidth(), getHeight()));
+          for (int point : held) around.subtract(new Area(grid.circle(point, 0.97)));
+          g.clip(around);
           g.setColor(StudyUi.alpha(color, 0.36 * t));
           g.fill(area);
           g.setColor(StudyUi.alpha(StudyUi.mix(color, Color.BLACK, 0.45), 0.8 * t));
           g.setStroke(new BasicStroke((float) Math.max(1.4, grid.square() * 0.045)));
           g.draw(area);
+          g.setClip(clip);
+          g.setColor(StudyUi.alpha(color, t));
+          double side = grid.square() * 0.3;
+          for (int point : held) {
+            g.fill(
+                new Rectangle2D.Double(
+                    grid.x(point) - side / 2, grid.y(point) - side / 2, side, side));
+          }
         });
   }
 

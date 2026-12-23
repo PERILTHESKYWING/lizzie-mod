@@ -88,7 +88,7 @@ class WorthToolTest {
         });
     until(() -> !tool.rows().isEmpty());
     assertEquals(StudyTexts.get("Study.right"), edt(tool::word));
-    assertEquals(StudyTexts.get("Study.gote"), tool.rows().get(0).word());
+    assertEquals("Q4  " + StudyTexts.get("Study.gote"), tool.rows().get(0).word());
     assertTrue(tool.rows().get(0).isOpen());
     assertFalse(desk.drawing.isEmpty());
     assertFalse(edt(() -> tool.boardClicked(3, 3)), "the answer is given");
@@ -144,7 +144,7 @@ class WorthToolTest {
         });
     until(() -> !tool.word().isEmpty());
     assertEquals(StudyTexts.get("Study.tenuki.no"), edt(tool::word));
-    assertEquals(StudyTexts.get("Study.tenuki.no.why", "6", "D17"), edt(tool::line));
+    assertEquals(StudyTexts.get("Study.tenuki.no.why", "6", "D17", "Q4"), edt(tool::line));
     assertFalse(desk.drawing.isEmpty());
   }
 
