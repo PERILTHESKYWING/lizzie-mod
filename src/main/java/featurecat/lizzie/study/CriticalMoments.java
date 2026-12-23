@@ -12,7 +12,7 @@ import java.util.Optional;
  */
 public final class CriticalMoments {
   /** The best move is at least this many points better than the second. */
-  static final double GAP = 4.0;
+  static final double GAP = 3.0;
 
   /** ... and takes at least this much more of the win, so that it matters. */
   static final double WINRATE_GAP = 0.05;
@@ -20,8 +20,13 @@ public final class CriticalMoments {
   /** KataGo's instinct plays the move at least this often: nothing to think about. */
   static final double OBVIOUS = 70;
 
-  /** A second move tried less often than this has no reliable score. */
+  /** A second move tried less often than this has no reliable score, in a search worth the name. */
   private static final int LOOKED = 4;
+
+  /** ... and in a quick look at the game, where the moves KataGo doubts get a try or two. */
+  private static final int LOOKED_QUICKLY = 2;
+
+  private static final int QUICK = 100;
 
   /** A critical position and the points its move is worth over the next best. */
   public record Moment(BoardHistoryNode node, double gap) {}
@@ -51,8 +56,9 @@ public final class CriticalMoments {
     double sign = best.scoreMeanIsBlackPerspective && !data.blackToPlay ? -1 : 1;
     double score = Double.NEGATIVE_INFINITY;
     double winrate = 0;
+    int looked = best.playouts < QUICK ? LOOKED_QUICKLY : LOOKED;
     for (MoveData move : moves) {
-      if (move == best || move.playouts < LOOKED || !Double.isFinite(move.scoreMean)) continue;
+      if (move == best || move.playouts < looked || !Double.isFinite(move.scoreMean)) continue;
       score = Math.max(score, sign * move.scoreMean);
       winrate = Math.max(winrate, move.winrate / 100);
     }

@@ -136,7 +136,7 @@ final class LiveStudyDesk implements StudyDesk {
   @Override
   public void hideSuggestions(boolean hidden) {
     frame.wholeGameAnalysisResultView().hideForThinking(hidden);
-    frame.refreshContainer();
+    frame.refresh(); // the moves themselves are drawn or left out, not only shown again
   }
 
   @Override

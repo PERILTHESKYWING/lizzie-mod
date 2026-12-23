@@ -9,8 +9,8 @@ import javax.swing.Timer;
 
 /**
  * Hides the engine's moves for a few seconds in every new position, so the player looks at the
- * board first. Off until the player turns it on; a jump to a critical moment hides them once in
- * any case.
+ * board first. Off until the player turns it on; a jump to a critical moment hides them once in any
+ * case.
  */
 final class ThinkFirst {
   static final String KEY = "think-first";

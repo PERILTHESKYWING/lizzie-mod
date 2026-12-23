@@ -65,13 +65,7 @@ class CriticalMomentsTest {
 
   @Test
   void pointsThatDoNotChangeTheGameAreNotCritical() {
-    analyse(
-        first,
-        500,
-        99,
-        40,
-        candidate("D4", 0, 300, 99, 40),
-        candidate("Q16", 1, 100, 98, 30));
+    analyse(first, 500, 99, 40, candidate("D4", 0, 300, 99, 40), candidate("Q16", 1, 100, 98, 30));
     assertEquals(0, CriticalMoments.gap(first.getData()));
   }
 

@@ -104,6 +104,10 @@ final class FakeStudyDesk implements StudyDesk {
     BoardHistoryNode root;
     BoardHistoryNode current;
     BoardMarks marks;
+
+    /** The position on the board when it was last redrawn. */
+    BoardHistoryNode redrawn;
+
     int layouts;
     int analyses;
     boolean analysing;
@@ -181,7 +185,9 @@ final class FakeStudyDesk implements StudyDesk {
     }
 
     @Override
-    public void refreshBoard() {}
+    public void refreshBoard() {
+      redrawn = current;
+    }
 
     @Override
     public void relayout() {

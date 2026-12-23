@@ -51,6 +51,7 @@ class StudyHomeTest {
   void altDownGoesToTheNextCriticalPositionAndHidesTheMoves() {
     assertTrue(home.keyPressed(key(KeyEvent.VK_DOWN, KeyEvent.ALT_DOWN_MASK)));
     assertSame(first, desk.game.current);
+    assertSame(first, desk.game.redrawn, "the window shows the position");
     assertTrue(desk.suggestionsHidden);
     assertTrue(home.caption().isVisible());
     assertTrue(home.caption().text().contains("7"), home.caption().text());

@@ -40,7 +40,10 @@ final class StudyMenu {
       List.of(
           new Item("study.howHard", "Study.howHard", "", StudyHome::howHard),
           new Item(
-              "study.nextCritical", "Study.nextCritical", "Alt+\u2193", home -> home.critical(true)),
+              "study.nextCritical",
+              "Study.nextCritical",
+              "Alt+\u2193",
+              home -> home.critical(true)),
           new Item(
               "study.previousCritical",
               "Study.previousCritical",

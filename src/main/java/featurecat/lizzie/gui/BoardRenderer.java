@@ -353,15 +353,14 @@ public class BoardRenderer {
           break;
       }
 
-      if (Lizzie.frame.isInScoreMode) {
-      } else {
+      if (!Lizzie.frame.isInScoreMode) {
         if (!Lizzie.config.isShowingMarkupTools) drawStoneMarkup(g);
         this.shouldIgnoreBestMove = false;
         if (!isMouseOverNextBlunder) isShowingNextMoveBlunder = false;
         if (!isShowingRawBoard()) {
-          if (Lizzie.config.showNextMoves && !isShowingBranch) {
-            drawNextMoves(g);
-          }
+          boolean showsNext = !isShowingBranch && Lizzie.config.showNextMoves;
+          showsNext &= !Lizzie.frame.wholeGameAnalysisResultView().isHidden();
+          if (showsNext) drawNextMoves(g);
           if (Lizzie.frame.shouldShowBestMovesFor(displayNode)) {
             if (this.boardIndex == 0) {
               long now = System.currentTimeMillis();
@@ -404,9 +403,7 @@ public class BoardRenderer {
             }
           }
           drawTrackingOverlay(g);
-          if (Lizzie.config.showNextMoves && !isShowingBranch) {
-            drawNextMoveOutlinesOnTop(g);
-          }
+          if (showsNext) drawNextMoveOutlinesOnTop(g);
         }
         if (isMouseOverNextBlunder) drawNextBlunderFirstMove(g);
         if (Lizzie.config.isShowingMarkupTools) drawStoneMarkup(g);

@@ -65,9 +65,8 @@ final class StudyHome {
     thinkFirst.reveal();
     game.show(moment.get().node());
     thinkFirst.think();
-    say(
-        StudyTexts.get(
-            "Study.critical.here", String.valueOf(Math.round(moment.get().gap()))));
+    game.refreshBoard();
+    say(StudyTexts.get("Study.critical.here", String.valueOf(Math.round(moment.get().gap()))));
   }
 
   /** Writes a line at the foot of the board for a moment. */

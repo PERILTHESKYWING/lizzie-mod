@@ -7,8 +7,8 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 
 /**
- * One line at the foot of the board, like the subtitle of a film: it comes up, stays long enough
- * to be read and leaves. It never takes the mouse.
+ * One line at the foot of the board, like the subtitle of a film: it comes up, stays long enough to
+ * be read and leaves. It never takes the mouse.
  */
 final class StudyCaption extends StudyPart {
   private static final int IN = 240;
