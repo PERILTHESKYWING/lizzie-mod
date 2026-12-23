@@ -187,7 +187,9 @@ public final class XianjingStyle {
     return (int) Math.round(Math.max(0, Math.min(255, value)));
   }
 
-  /** {@code room} while the look is on, else {@code own}: for windows with a palette of their own. */
+  /**
+   * {@code room} while the look is on, else {@code own}: for windows with a palette of their own.
+   */
   static Color pick(Color own, Color room) {
     return isOn() ? room : own;
   }

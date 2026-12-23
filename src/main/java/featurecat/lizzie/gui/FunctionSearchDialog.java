@@ -441,7 +441,9 @@ final class FunctionSearchDialog extends JDialog {
                 !button.isEnabled()
                     ? pick(0xE7E4DB, XianjingStyle.LACQUER)
                     : primary
-                        ? (button.getModel().isPressed() ? pick(0x084D47, XianjingStyle.JADE_PRESSED) : primaryFill())
+                        ? (button.getModel().isPressed()
+                            ? pick(0x084D47, XianjingStyle.JADE_PRESSED)
+                            : primaryFill())
                         : paper();
             if (button.isEnabled() && button.getModel().isRollover())
               fill = primary ? pick(0x12766D, XianjingStyle.JADE_HOVER) : selected();

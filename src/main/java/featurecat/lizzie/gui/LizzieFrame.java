@@ -14617,7 +14617,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void processIndependentSubboardMouseEntered() {
-    // TODO Auto-generated method stub
     independentSubBoard.mouseEntered();
   }
 

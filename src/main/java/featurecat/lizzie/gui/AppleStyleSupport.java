@@ -147,7 +147,7 @@ public final class AppleStyleSupport {
     UIManager.put("ComboBox.disabledForeground", workspaceMuted());
     // A focused combo box shows its value in these; the light themes keep the system's.
     boolean dark = isAppleStyleEnabled();
-    UIManager.put("ComboBox.selectionBackground", dark ? popupSelectionColor() : null);
+    UIManager.put("ComboBox.selectionBackground", dark ? workspaceSelection() : null);
     UIManager.put("ComboBox.selectionForeground", dark ? controlTextColor() : null);
     UIManager.put("TextField.background", fieldBackgroundColor());
     UIManager.put("TextField.foreground", controlTextColor());
@@ -251,8 +251,8 @@ public final class AppleStyleSupport {
   }
 
   /**
-   * Room around the labels of a dialog's button row: the toolbar's own padding leaves none above and
-   * below the text, so the focus ring of a dialog button ran through it.
+   * Room around the labels of a dialog's button row: the toolbar's own padding leaves none above
+   * and below the text, so the focus ring of a dialog button ran through it.
    */
   static void padDialogButtons(Container row) {
     for (Component child : row.getComponents()) {

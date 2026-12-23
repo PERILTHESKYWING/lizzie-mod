@@ -6,8 +6,6 @@ import featurecat.lizzie.analysis.WholeGameAnalysisSession;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import javax.swing.plaf.basic.BasicProgressBarUI;
-import javax.swing.AbstractButton;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -27,6 +25,7 @@ import java.text.MessageFormat;
 import java.text.ParseException;
 import java.util.ResourceBundle;
 import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -48,6 +47,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.border.AbstractBorder;
 import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.plaf.basic.BasicProgressBarUI;
 
 /** Modeless progress surface for whole-game analysis; the board remains fully interactive. */
 public final class WholeGameAnalysisDialog extends JDialog

@@ -76,11 +76,15 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 ## Where the mod's features live
 
 - Realistic themes: `theme/BundledThemes`, `gui/ThemedStones`, `gui/AreaScaler` (exact downscaling).
-- 仙境 look (View → Appearance, `xianjing-style` in the ui config): `gui/XianjingStyle` (palette, the painting
-  `assets/xianjing/lake-sky.jpg` covered to the whole window so panels and toolbar strips show one picture,
-  `frameBoard` band + wood mist, `overrideTheme` from `Config.readThemeVaule`), `gui/XianjingToggle` (menu switch,
-  turns Apple-style/Morandi off and back). Built on the light classic chrome; every hook returns the caller's own
-  colour while off. Critic rounds preferred the lake painting over a white sea of clouds (too blank under mist).
+- 仙境 look (View → Appearance, `xianjing-style` in the ui config): a Go room at dusk with misty ink mountains behind the
+  window (XIAO, 2026-12-23: the old white-and-blue lake was "cartoonish"; more like the misty mountains, "while keeping
+  the original darkish bookroom go vibes"). `gui/XianjingStyle` holds the palette (paper, lacquer, celadon, jade, brass,
+  seal), the painting `assets/xianjing/misty-peaks.jpg` covered to the whole window so panels and toolbar strips show one
+  picture, `frameBoard`, and `overrideTheme` from `Config.readThemeVaule`; `gui/XianjingToggle` is the menu switch. Built
+  on the dark Apple-style chrome (`Config` turns `isAppleStyle` on with it, so configs saved with the light version come
+  up dark). Every hook returns the caller's own colour while off. A window with its own palette takes the room's colours
+  through `XianjingStyle.pick(own, room)`, and `room(colour)` turns the dark chrome's slate greys and teals into lacquer
+  and celadon. Raw pictures and the grading scripts are in the project files (`misty-mountains/`).
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
@@ -164,13 +168,14 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   Toolbars saved before it existed do not show its button; the link under the
   blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
   plus critic agents, against the taste rules (no gradients, glows or pulses).
-  The panel (once on the theme's wood under a dark tint) is set on a painted backdrop (`GrillScenery`,
-  `assets/grill-me/fairyland.jpg`, made with the Dop hub's image generator from XIAO's 仙境
-  references: sky, clouds, waterfalls, a river, white and blue) with white cards, Fredoka (OFL,
-  `fonts/`, via `GrillMeStyle.font`) and drawn icons only (XIAO: emoji icons look AI-made; no small
-  words). Settings live in `GrillMeSettings` (`grill-me-hints` off by default, `grill-me-clawd`
+  The panel stands on a painted backdrop (`GrillScenery`, `assets/grill-me/misty-pines.jpg`: dark ink mountains with
+  pines) with flat near-black cards in `XianjingStyle`'s colours, Alegreya Sans (OFL, `fonts/`, via `GrillMeStyle.font`)
+  and drawn icons only (XIAO: emoji icons look AI-made; no small words). Until 2026-12-23 it was a bright fairyland with
+  white cards, Fredoka, stars and confetti: XIAO called that cartoonish, so a verdict is now a coloured edge on its card,
+  a perfect answer draws an ensō round its badge, and a round earns up to three white stones.
+  Settings live in `GrillMeSettings` (`grill-me-hints` off by default, `grill-me-clawd`
   apart from the coach's `ai-coach-clawd`, `grill-me-popups`, `grill-me-roast`). The pop-up is
-  `GrillPopup`: a cloud card in the layered pane at layer 14 that never takes the mouse; its lines
+  `GrillPopup`: a dark card in the layered pane at layer 14 that never takes the mouse; its lines
   are in `GrillQuips` (keys `GrillMe.quips.*`, `|`-separated). With Clawd on, it covers the board
   and plays a `ClawdScene` (pure timelines: SLASH, PEEK_UP, PEEK_SIDE, KNOCK, PLAY_STONE; props
   such as the pixel sword in `ClawdProps`), repainting only what changes; the header Clawd hides
