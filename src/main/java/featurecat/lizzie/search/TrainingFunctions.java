@@ -18,7 +18,10 @@ final class TrainingFunctions {
         entry("tsumego.create", TSUMEGO, "TsumegoCreate.button", ""),
         entry("tsumego.hunt", TSUMEGO, "TsumegoHunt.button", ""),
         entry("menu.captureTsumeGo", TSUMEGO, "Menu.captureTsumeGo", ""),
-        entry("study.howHard", TRAIN, "Study.howHard", ""));
+        entry("study.howHard", TRAIN, "Study.howHard", ""),
+        entry("study.nextCritical", TRAIN, "Study.nextCritical", "Alt+Down"),
+        entry("study.previousCritical", TRAIN, "Study.previousCritical", "Alt+Up"),
+        entry("study.thinkFirst", TRAIN, "Study.thinkFirst", ""));
   }
 
   private static Entry entry(String id, String menu, String title, String shortcut) {

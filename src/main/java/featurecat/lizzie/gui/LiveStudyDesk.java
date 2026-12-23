@@ -15,6 +15,8 @@ import featurecat.lizzie.tsumego.HuntEngineCommand;
 import featurecat.lizzie.util.AnalysisEngineCommandHelper;
 import featurecat.lizzie.util.KataGoAutoSetupHelper;
 import featurecat.lizzie.util.Utils;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -117,6 +119,24 @@ final class LiveStudyDesk implements StudyDesk {
   public StudyQuery query(BoardHistoryNode node) {
     return StudyQuery.of(
         AnalysisRequestBuilder.buildRequest("study", node, 1, false, false, false));
+  }
+
+  @Override
+  public Rectangle boardArea() {
+    BoardRenderer renderer = LizzieFrame.boardRenderer;
+    if (renderer == null || frame.mainPanel == null) return null;
+    Point at = renderer.getLocation(); // the board panel paints in device pixels
+    return new Rectangle(
+        frame.mainPanel.getX() + Utils.zoomIn(at.x),
+        frame.mainPanel.getY() + Utils.zoomIn(at.y),
+        Utils.zoomIn(renderer.boardWidth),
+        Utils.zoomIn(renderer.boardHeight));
+  }
+
+  @Override
+  public void hideSuggestions(boolean hidden) {
+    frame.wholeGameAnalysisResultView().hideForThinking(hidden);
+    frame.refresh(); // the moves themselves are drawn or left out, not only shown again
   }
 
   @Override
