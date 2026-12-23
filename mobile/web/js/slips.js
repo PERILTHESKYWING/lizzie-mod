@@ -26,7 +26,7 @@ export function losses(g) {
  */
 export const worthALook = (rung) => 4.5 - Math.min(1, Math.max(0, (rung - 10) / 14)) * 2;
 
-/** The up to three moves that cost most, in the order they were played. */
+/** The moves that seem to have cost most, the costliest first. Some more than are asked about, since one look can err. */
 export function mistakes(g, rung = state.rung) {
   const sign = g.me === 1 ? 1 : -1;
   const list = [];
@@ -39,5 +39,5 @@ export function mistakes(g, rung = state.rung) {
     const swing = sign * (a[0] - b[0]);
     if (loss >= worthALook(rung) && swing > 0.02) list.push({ n: i, loss });
   });
-  return list.sort((x, y) => y.loss - x.loss).slice(0, 3).sort((x, y) => x.n - y.n);
+  return list.sort((x, y) => y.loss - x.loss).slice(0, 6);
 }

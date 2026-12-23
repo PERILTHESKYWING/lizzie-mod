@@ -349,7 +349,7 @@ async function worth(item, game, p, best) {
  * A whole-board position: where would you play?
  * item.film: how many moves are played out before it stops for you (your own games).
  */
-async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
+export async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
   const size = item.size || 19;
   const good = item.good || 1;
   const t = (p) => turned(p, way, size);
@@ -374,6 +374,7 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
   });
   if (!alive()) return undefined;
   hide(words, button);
+  if (item.film) item.asked = true;
   await table.move(p, { hover: true });
   const list = await ready;
   if (!alive()) return undefined;
@@ -411,11 +412,13 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
   const trap = list.find(([, l, h]) => l > good && h >= 0.2);
   let line;
   if (!list.length) line = 'Nobody could look at this one.';
-  else if (loss === null) line = 'It is not in the list, so it does not count.';
+  else if (loss === null) line = 'Yours was not looked at, so it does not count.';
   else if (item.played !== undefined) {
     const then = list.find(([m]) => m === item.played);
     if (t(item.played) === p) line = 'You played this in the game too.';
-    else line = then ? `In the game you lost ${points(then[1]).slice(1)} here.` : '';
+    else if (then) {
+      line = then[1] > good ? `In the game you lost ${points(then[1]).slice(1)} here.` : 'Your move in the game was fine.';
+    } else line = '';
   } else if (ok) line = crowd(item.s, state.choose.r, 'find it');
   else if (known && known[2] >= 0.15) {
     line = `${inTen(known[2])} players choose yours.`;
@@ -428,10 +431,12 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
     if (!alive()) return undefined;
     if (next === 'next') break;
     hide(after);
-    const mine = known && !ok ? known : item.played !== undefined ? null : trap;
+    const then = item.played === undefined ? trap : list.find(([m, l]) => m === item.played && l > good);
+    const mine = known && !ok ? known : then;
     const seen = await explain({
       item, way, swap, t, good, alive, below: SAY + 72, better: best[0],
-      worse: mine || null, title: mine === known ? 'After your move' : 'The tempting move',
+      worse: mine || null,
+      title: mine === known ? 'After your move' : item.played === undefined ? 'The tempting move' : 'In the game',
     });
     if (!seen) return undefined;
     table.show();
@@ -482,79 +487,6 @@ async function film(item, table, way, swap, alive) {
     await scene.move(turned(item.m[i], way, stage.size), { volume: 0.5 + 0.5 * (1 - left / item.film) });
   }
   table.show();
-}
-
-/* ---------------------------------------------------------------- your own games */
-
-/** Turns the moves that cost most into questions, one after another, right after the game. */
-export async function review(g, slips, alive) {
-  const items = slips.map(({ n }) => {
-    const item = {
-      id: `m${g.at.replaceAll('-', '')}-${state.games.length}-${n}`,
-      size: g.size, k: 7.5, good: 1.5, film: 8, r: Math.round(state.choose.r), s: {},
-      m: g.moves.slice(0, n), played: g.moves[n],
-    };
-    if (g.komi) item.k = g.komi;
-    if (g.give > 1) item.set = [...newGame(g).board.stones.keys()].filter((p) => newGame(g).board.stones[p]);
-    /* a deep analysis from the computer beats anything the phone could work out */
-    const deep = g.best && g.best[n];
-    if (deep && deep.some(([p]) => p === item.played)) item.deep = deep;
-    return item;
-  });
-  /* the network prepares the answers while you think about the first question */
-  let queue = Promise.resolve();
-  for (const item of items) {
-    queue = queue.then(() => alive() && prepare(item)).catch(() => []);
-    item.c = queue.then((list) => list || []);
-  }
-  for (const item of items) {
-    const done = await runChoose(item, alive, () => {});
-    if (!alive() || !done) return;
-  }
-}
-
-/** The best few moves here with what each costs, and how the best and the played one go on. */
-async function prepare(item) {
-  if (item.deep) return keepItem({ ...item, good: 0.8 }, item.deep.slice(0, 6));
-  const { game } = boardAfter(item, 0);
-  const sign = game.toMove === 1 ? 1 : -1;
-  const here = await brain.look(game, JUDGE);
-  const top = [...here.policy.entries()]
-    .filter(([p, v]) => p < item.size * item.size && v > 0.02)
-    .sort((a, b) => b[1] - a[1]).slice(0, 5).map(([p]) => p);
-  if (!top.includes(item.played)) top.push(item.played);
-  const list = [];
-  for (const p of top) {
-    const g = game.upTo(game.moves.length);
-    if (!g.play(p)) continue;
-    const look = await brain.look(g, JUDGE);
-    list.push([p, sign * look.blackLead, here.policy[p], [], g, look]);
-  }
-  const best = Math.max(...list.map((c) => c[1]));
-  list.forEach((c) => (c[1] = Math.round((best - c[1]) * 10) / 10));
-  list.sort((a, b) => a[1] - b[1]);
-  for (const c of new Set([list[0], list.find(([p]) => p === item.played)])) {
-    let [, , , pv, g, look] = c;
-    for (let i = 0; i < 5; i++) {
-      let next = 0;
-      look.policy.forEach((v, p) => v > look.policy[next] && (next = p));
-      if (next >= item.size * item.size || !g.play(next)) break;
-      pv.push(next);
-      if (i < 4) look = await brain.look(g, JUDGE);
-    }
-  }
-  return keepItem(item, list.map(([p, l, h, pv]) => [p, l, Math.round(h * 100) / 100, pv]));
-}
-
-/** It comes back in training, turned and in the other colour, without the moves leading up to it. */
-function keepItem(item, clean) {
-  const { film: _, deep: __, c: ___, ...kept } = item;
-  state.mine[item.id] = { ...kept, c: clean };
-  const ids = Object.keys(state.mine);
-  if (ids.length > 400) delete state.mine[ids[0]];
-  if (!state.again[item.id]) remember(item.id, false);
-  save();
-  return clean;
 }
 
 /** A whole game position appears in the order it was played, sped up to under a second. */

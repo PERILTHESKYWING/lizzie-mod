@@ -25,9 +25,9 @@ test('a strong player is shown smaller mistakes', () => {
   assert.equal(mistakes(g, 26).length, 1);
 });
 
-test('the three biggest, in the order they were played', () => {
+test('the costliest comes first', () => {
   const g = game([0, -5, -5, -14, -14, -20, -20, -30]);
-  assert.deepEqual(mistakes(g, 10).map((s) => s.n), [2, 4, 6]);
+  assert.deepEqual(mistakes(g, 10).map((s) => s.n), [6, 2, 4, 0]);
 });
 
 test('nothing to learn in a game that is long decided', () => {

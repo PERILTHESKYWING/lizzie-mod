@@ -14,7 +14,8 @@ import { JUDGE, choose, count, gives, opponents } from './bot.js';
 import { buzz, play } from './sound.js';
 import { ease } from './stage.js';
 import { losses, mistakes } from './slips.js';
-import { review, sayOver, slider, scoreText } from './train.js';
+import { lookBack, mistakesOf } from './lookback.js';
+import { sayOver, slider, scoreText } from './train.js';
 
 const BELOW = 72;
 let playing = 0;
@@ -433,6 +434,7 @@ async function finished(g, table, { won, how, margin = null, off = null }, alive
     s.n++;
     s.off = s.off === null ? off : s.off + (off - s.off) / Math.min(s.n, 12);
   }
+  const next = slips.length ? mistakesOf(g, slips, alive) : null;
   const already = state.broken;
   const step = g.ranked ? gameOver(won) : 0;
   const broke = state.broken && !already;
@@ -443,10 +445,10 @@ async function finished(g, table, { won, how, margin = null, off = null }, alive
     el(margin === null ? 'div.big' : 'div.big.score', margin === null ? (won ? 'You win.' : 'You resigned.') : scoreText(margin)),
     margin === null && !how ? null : el('p', margin === null ? how : `${won ? 'You win.' : 'You lose.'} ${how}`));
   const rows = show(slab([
-    ...(slips.length ? [['Look back', `${slips.length} move${slips.length > 1 ? 's' : ''}`, async () => {
+    ...(slips.length ? [['Look back', '', async () => {
       hide(words, rows);
       stage.marks = [];
-      await review(g, slips, alive);
+      await lookBack(next, alive);
       if (alive()) leave(step ? before : null, broke);
     }]] : []),
     [broke ? 'Break the ladder' : step > 0 ? 'Climb' : 'Done', '', () => leave(step ? before : null, broke)],

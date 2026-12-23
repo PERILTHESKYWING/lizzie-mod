@@ -24,10 +24,11 @@ export function frame(box, below, size = 19) {
   else if (right) x = Math.ceil(x + span / 2) - 0.5 - span / 2;
   /* when there is room to spare, the stones sit nearer the words and the thumb */
   const spare = height - (h * innerWidth) / span;
-  return {
-    x, y: (y0 + y1) / 2, span, tilt: 0, turn: 0, lines: 1, cx: 0.5,
-    cy: (top + height / 2 + spare * 0.24) / innerHeight,
-  };
+  const middle = top + height / 2 + spare * 0.24;
+  let y = (y0 + y1) / 2;
+  const under = y - ((middle - top) * span) / innerWidth;
+  if (under > -0.5) y += Math.round(under - 0.5) + 0.5 - under;
+  return { x, y, span, tilt: 0, turn: 0, lines: 1, cx: 0.5, cy: middle / innerHeight };
 }
 
 export const whole = (size) => ({ x0: 0, y0: 0, x1: size - 1, y1: size - 1 });

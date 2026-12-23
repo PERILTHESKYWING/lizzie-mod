@@ -9,9 +9,10 @@ import { brain } from './engine.js';
 import { JUDGE } from './bot.js';
 import { buzz } from './sound.js';
 import { parse, write } from './sgf.js';
-import { review, sayOver, scoreText, train } from './train.js';
+import { sayOver, scoreText, train } from './train.js';
 import { longName, newGame, replay } from './play.js';
 import { losses, mistakes } from './slips.js';
+import { lookBack, mistakesOf } from './lookback.js';
 
 const average = (list) => list.reduce((s, v) => s + v, 0) / list.length;
 
@@ -150,7 +151,7 @@ function showGame(g) {
       clear();
       show(el('div.bar', backButton(() => (over = true, touch(null), stage.marks = [], you()))));
       let over = false;
-      await review({ ...g, best: mine }, slips, () => !over);
+      await lookBack(mistakesOf({ ...g, best: mine }, slips, () => !over), () => !over);
       if (!over) showGame(g);
     }]] : []),
     ['Share', '', () => share(`${g.at}-${g.opp}.sgf`, write({ ...g, set: stonesOf(newGame(g)) }), 'application/x-go-sgf')],
@@ -250,7 +251,7 @@ async function add(text) {
   const slips = mistakes({ ...g, looks: Array.from(g.looks, (_, n) => game.looks[n] || null) });
   state.games.push(g);
   save();
-  if (slips.length) await review({ ...g, best: game.best }, slips, () => !over);
+  if (slips.length) await lookBack(mistakesOf({ ...g, best: game.best }, slips, () => !over), () => !over);
   if (!over) showGame(g);
   bar.remove();
 }

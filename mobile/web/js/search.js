@@ -9,6 +9,8 @@ import { PASS } from './board.js';
 const EXPLORE = 1.1;
 /** Moves a judge would never think of are not worth a look. */
 const FAINT = 0.004;
+/** The share of the looks that goes to a move that has to be judged, however bad it seems. */
+const FAIR = 0.16;
 
 /** How good a look is for Black, -1..1: mostly who wins, a little by how much. */
 const worth = (look) => (look.blackWin * 2 - 1) * 0.75 + Math.tanh(look.blackLead / 18) * 0.25;
@@ -28,6 +30,12 @@ class Node {
       if (p >= FAINT) list.push([i === area ? PASS : i, p]);
     });
     this.moves = list.sort((a, b) => b[1] - a[1]).slice(0, 24);
+  }
+
+  add(value, lead) {
+    this.n++;
+    this.sum += value;
+    this.lead += lead;
   }
 
   get value() {
@@ -51,7 +59,7 @@ function pick(node, dead, forced) {
     const kid = node.kids.get(m);
     const n = kid ? kid.n : 0;
     let u = (kid ? node.sign * kid.value : base) + EXPLORE * p * Math.sqrt(node.n) / (1 + n);
-    if (forced && forced.has(m) && n < node.n * forced.get(m)) u += 10;
+    if (forced.includes(m) && n < node.n * FAIR) u += 10;
     if (u > top) {
       top = u;
       best = m;
@@ -60,54 +68,89 @@ function pick(node, dead, forced) {
   return best;
 }
 
-/**
- * Looks `looks` times around a position.
- * @param must moves that have to be judged fairly, such as the one that was played
- * @returns moves, best first: {move, looks, lead: Black's, prior, line: how it goes on}
- */
-export async function search(game, looks, { look, must = [], alive = () => true } = {}) {
-  const root = new Node(game, await look(game));
-  const area = game.size * game.size;
-  const forced = new Map(must.map((m) => [m, 0.16]));
-  for (const m of must) {
-    if (!root.moves.some(([q]) => q === m)) root.moves.push([m, Math.max(FAINT, root.look.policy[m === PASS ? area : m])]);
+/** Looks around a position, as long as you ask for more. */
+export class Search {
+  /**
+   * @param look (game) => promise of what the network sees
+   * @param must moves that have to be judged fairly, such as the one that was played
+   */
+  constructor(game, look, must = []) {
+    Object.assign(this, { game, look, must, root: null, looks: 0 });
+    this.never = new Map();
   }
-  const never = new Map();
-  for (let i = 1; i < looks && alive(); i++) {
-    const path = [root];
-    let node = root;
-    for (;;) {
-      const dead = never.get(node) || new Set();
-      const m = pick(node, dead, node === root ? forced : null);
+
+  /** Up to `looks` more. enough: asked before each one with the number so far; true ends it early. */
+  async more(looks, enough = () => false) {
+    for (let i = 0; i < looks && !enough(this.looks); i++) {
+      if (this.root) await this.step();
+      else await this.start();
+      this.looks++;
+    }
+    return this.moves;
+  }
+
+  async start() {
+    const root = new Node(this.game, await this.look(this.game));
+    const area = this.game.size * this.game.size;
+    for (const m of this.must) {
+      if (!root.moves.some(([q]) => q === m)) {
+        root.moves.push([m, Math.max(FAINT, root.look.policy[m === PASS ? area : m])]);
+      }
+    }
+    this.root = root;
+  }
+
+  async step() {
+    const path = [this.root];
+    let node = this.root;
+    while (!node.game.over) {
+      const dead = this.never.get(node) || new Set();
+      const m = pick(node, dead, node === this.root ? this.must : []);
       if (m === null) break;
       const kid = node.kids.get(m);
       if (kid) {
         path.push((node = kid));
-        if (node.game.over) break;
         continue;
       }
       const g = node.game.upTo(node.game.moves.length);
-      if (m === PASS ? (g.pass(), false) : !g.play(m)) {
-        never.set(node, dead.add(m));
+      if (g.play(m) === null) {
+        this.never.set(node, dead.add(m));
         continue;
       }
-      node.kids.set(m, (node = new Node(g, await look(g))));
-      path.push(node);
+      /* a new position counts itself */
+      const next = new Node(g, await this.look(g));
+      node.kids.set(m, next);
+      node = next;
       break;
     }
-    const last = path[path.length - 1];
-    const v = worth(last.look);
-    path.forEach((q) => {
-      if (q === last && q.n === 1 && q.kids.size === 0 && q.sum === v) return;
-      q.n++;
-      q.sum += v;
-      q.lead += last.look.blackLead;
-    });
+    const v = worth(node.look);
+    for (const q of path) q.add(v, node.look.blackLead);
   }
-  return [...root.kids.entries()].filter(([m]) => m !== PASS).map(([move, kid]) => ({
-    move, looks: kid.n, lead: kid.points, value: root.sign * kid.value,
-    prior: root.look.policy[move], line: along(kid),
-  })).sort((a, b) => b.looks - a.looks || b.value - a.value);
+
+  /** Best first: {move, looks, lead: Black's, prior, line: how it goes on}. */
+  get moves() {
+    if (!this.root) return [];
+    return [...this.root.kids.entries()].filter(([m]) => m !== PASS).map(([move, kid]) => ({
+      move, looks: kid.n, lead: kid.points, prior: this.root.look.policy[move], line: along(kid),
+      value: this.root.sign * kid.value,
+    })).sort((x, y) => y.looks - x.looks || y.value - x.value);
+  }
+
+  /**
+   * What each move costs the player to move, cheapest first: the moves above with `cost` in points.
+   * A move that only looks better because it was hardly looked at is left out.
+   */
+  get costs() {
+    const { moves } = this;
+    if (!moves.length) return [];
+    const sign = this.root.sign;
+    const often = moves[0].looks / 4;
+    const best = Math.max(...moves.filter((c) => c.looks >= often).map((c) => sign * c.lead));
+    return moves
+      .filter((c) => this.must.includes(c.move) || c.looks >= often || (c.looks >= 3 && sign * c.lead < best))
+      .map((c) => ({ ...c, cost: Math.max(0, Math.round((best - sign * c.lead) * 10) / 10) }))
+      .sort((x, y) => x.cost - y.cost);
+  }
 }
 
 /** The line that was looked at most. */

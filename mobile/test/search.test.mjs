@@ -2,7 +2,7 @@ import './stubs.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game } from '../web/js/board.js';
-import { search, swing } from '../web/js/search.js';
+import { Search, swing } from '../web/js/search.js';
 
 const n = 81;
 /** An engine that knows a few positions by the moves that led there: "40,20": [lead, {point: share}, owner]. */
@@ -28,14 +28,14 @@ const trap = (key) => {
 };
 
 test('a few looks further the tempting move is not the best any more', async () => {
-  const list = await search(new Game(9), 40, { look: engine(trap) });
+  const list = await new Search(new Game(9), engine(trap)).more(40);
   assert.equal(list[0].move, 60);
   assert.ok(list[0].lead - list.find((c) => c.move === 40).lead > 5);
 });
 
 test('the played move is judged even when nobody would play it', async () => {
   const seen = [];
-  const list = await search(new Game(9), 40, { look: engine(trap, seen), must: [10] });
+  const list = await new Search(new Game(9), engine(trap, seen), [10]).more(40);
   const mine = list.find((c) => c.move === 10);
   assert.ok(mine.looks >= 5);
   assert.equal(mine.lead, -6);
@@ -43,11 +43,34 @@ test('the played move is judged even when nobody would play it', async () => {
   assert.ok(seen.length <= 40, 'one look each time, and no more');
 });
 
-test('leaving the screen ends it', async () => {
-  let left = 5;
+test('it stops as soon as that is enough', async () => {
   const seen = [];
-  await search(new Game(9), 40, { look: engine(trap, seen), alive: () => left-- > 0 });
+  const s = new Search(new Game(9), engine(trap, seen));
+  await s.more(40, (n) => n >= 6);
   assert.equal(seen.length, 6);
+  await s.more(3);
+  assert.equal(seen.length, 9, 'and goes on from there');
+});
+
+test('what the moves cost, cheapest first, without the ones hardly looked at', async () => {
+  const s = new Search(new Game(9), engine(trap), [10]);
+  await s.more(60);
+  const { costs } = s;
+  assert.equal(costs[0].move, 60);
+  assert.equal(costs[0].cost, 0);
+  assert.ok(costs.find((c) => c.move === 10).cost > 5);
+  assert.ok(costs.every((c, i) => !i || c.cost >= costs[i - 1].cost));
+});
+
+test('the end of the game is a place to stop too', async () => {
+  const pass = async () => ({
+    policy: Float32Array.from({ length: n + 1 }, (_, p) => (p === n ? 0.9 : p === 40 ? 0.1 : 0)),
+    blackLead: 1, blackWin: 0.6, ownership: new Float32Array(n),
+  });
+  const s = new Search(new Game(9), pass);
+  await s.more(30);
+  assert.equal(s.looks, 30);
+  assert.deepEqual(s.moves.map((c) => c.move), [40]);
 });
 
 test('the squares are the points that change hands, for either colour', async () => {
