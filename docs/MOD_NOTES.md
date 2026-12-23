@@ -198,6 +198,17 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   well-searched move elsewhere loses 3% (1.5 points when decided). XIAO (2026-12-10): a far tenuki
   can belong to the fight, so judge connection, not distance; 4 moves was too few, play the whole
   variation out (now 12).
+- Study tools (Train menu, `gui/StudyMenu`): `study/` (no `Lizzie.*`) holds one shared KataGo analysis engine with the human
+  network next to its own (`StudyEngine`: starts at the first question, 12 at once, stops after 4 min idle; the board's
+  engine is never touched), immutable queries (`StudyQuery`), `HumanLens` (what a rank or `proyear_` plays; kept in
+  `<workdir>/study/human-views.jsonl`) and `GameMoves` (main-line moves with their loss from the game's own analysis).
+  `gui/StudyHome` is all `LizzieFrame` holds: `StudyPanel` (docked column, one `StudyTool` at a time) and the tools, which
+  see the window only through `StudyDesk`. Look: `StudyUi` (Barlow Semi Condensed, OFL, few large sizes, the wood tone as
+  the only accent), `StudyButton`/`StudyColumn`/`StudyMoveRow`; motion only through `StudyMotion`, one shot at a time.
+- How hard was it? (`gui/HowHardTool`, `study/GameStudy`, `study/Difficulty`): a mistake (2+ points in an undecided game)
+  is a Slip when 45% of the player's rank find a move within 1 point of the best, Stretch from 12%, else Beyond, and
+  Unclear when the network's favourite has under 6%. A Find is a move the rank plays under 5% of the time that beats its
+  usual move by 2+ points. "To 2d" lists up to 5 moves where the next rank plays something else (20%+) worth 2+ points.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

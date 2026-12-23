@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -65,27 +64,38 @@ class ProblemPoolTest {
   @Test
   void theBackgroundThreadGivesWayToMakeNow() throws Exception {
     CountDownLatch fillerStarted = new CountDownLatch(1);
-    AtomicBoolean fillerStopped = new AtomicBoolean();
+    CountDownLatch fillerStopped = new CountDownLatch(1);
     ProblemPool pool =
         new ProblemPool(
             dir,
             3,
             (cancelled, done) -> {
               if (!Thread.currentThread().getName().equals("tsumego-pool")) {
+                // The background thread only gives way while the urgent problem is being made.
+                await(fillerStopped);
                 return "(;C[now])";
               }
               fillerStarted.countDown();
               while (!cancelled.getAsBoolean()) {
                 Thread.onSpinWait();
               }
-              fillerStopped.set(true);
+              fillerStopped.countDown();
               return null;
             });
     pool.refill();
     assertTrue(fillerStarted.await(10, TimeUnit.SECONDS));
     assertEquals("(;C[now])", pool.makeNow(1, () -> false, n -> {}));
+    assertEquals(
+        0, fillerStopped.getCount(), "the background thread stopped for the urgent problem");
     pool.awaitFiller(10_000);
-    assertTrue(fillerStopped.get(), "the background thread stopped for the urgent problem");
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      latch.await(10, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   @Test
