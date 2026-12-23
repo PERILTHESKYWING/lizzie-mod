@@ -26,8 +26,14 @@ interface StudyDesk {
   /** The main board's bounds in the window's layered pane, or null when unknown. */
   Rectangle boardArea();
 
-  /** Hides every move the engine suggests while {@code hidden}, whatever the settings say. */
-  void hideSuggestions(boolean hidden);
+  /** What the tools draw over the main board; one drawing at a time. */
+  StudyBoard drawing();
+
+  /**
+   * Hides every move the engine suggests, whatever the settings say, until each {@code who} that
+   * asked for it asks to see them again.
+   */
+  void hideSuggestions(Object who, boolean hidden);
 
   /** Another mode, such as an AI Coach game or a Grill Me round, has the board for now. */
   boolean boardTaken();

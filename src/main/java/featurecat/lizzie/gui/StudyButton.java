@@ -72,7 +72,7 @@ final class StudyButton extends JButton {
   public Dimension getPreferredSize() {
     String label = getText();
     FontMetrics metrics = getFontMetrics(StudyUi.font(label, kind != Kind.WORDS, textSize()));
-    int side = kind == Kind.WORDS ? 4 : 18;
+    int side = kind == Kind.WORDS ? 2 : 18;
     return new Dimension(metrics.stringWidth(label) + 2 * side, kind == Kind.WORDS ? 30 : 44);
   }
 
@@ -103,11 +103,12 @@ final class StudyButton extends JButton {
       String label = getText();
       g.setFont(StudyUi.font(label, kind != Kind.WORDS, textSize()));
       FontMetrics metrics = g.getFontMetrics();
-      String shown = StudyUi.fit(metrics, label, getWidth() - 8);
+      boolean words = kind == Kind.WORDS; // in line with the text above them
+      String shown = StudyUi.fit(metrics, label, getWidth() - (words ? 0 : 8));
       g.setColor(text);
       g.drawString(
           shown,
-          (getWidth() - metrics.stringWidth(shown)) / 2f,
+          words ? 0 : (getWidth() - metrics.stringWidth(shown)) / 2f,
           StudyUi.baseline(metrics, getHeight() / 2f));
     } finally {
       g.dispose();

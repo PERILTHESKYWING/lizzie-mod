@@ -5,6 +5,8 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.Difficulty;
 import featurecat.lizzie.study.GameMoves;
 import featurecat.lizzie.study.GameStudy;
+import featurecat.lizzie.study.PointLoss;
+import featurecat.lizzie.study.Region;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyRank;
@@ -56,6 +58,7 @@ final class HowHardTool implements StudyTool {
     GameStudy.Find find;
     GameStudy.Step step;
     boolean finderAsked;
+    List<Region> areas;
 
     Item(GameMoves.Played played, StudyMoveRow row) {
       this.played = played;
@@ -65,6 +68,7 @@ final class HowHardTool implements StudyTool {
 
   private final StudyDesk desk;
   private final GameStudy study;
+  private final PointLoss losses;
   private final JPanel view = new JPanel(new BorderLayout());
   private final StudyStoneButton blackStone;
   private final StudyStoneButton whiteStone;
@@ -98,6 +102,7 @@ final class HowHardTool implements StudyTool {
   HowHardTool(StudyDesk desk) {
     this.desk = desk;
     this.study = new GameStudy(desk.engine(), desk.lens());
+    this.losses = new PointLoss(desk.engine());
     this.notice = new StudyNotice(desk);
     blackStone = new StudyStoneButton(true, StudyTexts.get("Study.black"), () -> side(true));
     whiteStone = new StudyStoneButton(false, StudyTexts.get("Study.white"), () -> side(false));
@@ -491,12 +496,16 @@ final class HowHardTool implements StudyTool {
   private void choose(Item item) {
     if (chosen != null) chosen.row.setOpen(false);
     chosen = item;
+    desk.drawing().clear();
     if (item == null) {
       unmark();
       return;
     }
     item.row.setOpen(true);
-    if (item.label != null) askFinder(item);
+    if (item.label != null) {
+      askFinder(item);
+      askAreas(item);
+    }
     StudyMove move = item.played.move();
     marks.clear();
     marks.showGameMove(point(move.played()));
@@ -514,12 +523,16 @@ final class HowHardTool implements StudyTool {
   /** The marks belong to one position; on any other the board stays clean. */
   private void showMarks() {
     if (desk.boardTaken()) {
+      if (marked) desk.hideSuggestions(this, false);
       marked = false; // the other mode has put its own marks there
       return;
     }
     boolean wanted = chosen != null && desk.game().current() == chosen.played.before();
     if (wanted == marked) return;
     marked = wanted;
+    desk.hideSuggestions(this, wanted);
+    if (wanted) showAreas();
+    else desk.drawing().clear();
     desk.game().setMarks(wanted ? marks : null);
     desk.game().refreshBoard();
   }
@@ -527,8 +540,39 @@ final class HowHardTool implements StudyTool {
   private void unmark() {
     if (!marked) return;
     marked = false;
+    desk.hideSuggestions(this, false);
+    desk.drawing().clear();
     desk.game().setMarks(null);
     desk.game().refreshBoard();
+  }
+
+  /** Where the points went, drawn on the board once it is known. */
+  private void askAreas(Item item) {
+    if (item.areas != null) return;
+    ask(
+        losses.areas(item.played.move(), job),
+        areas -> {
+          item.areas = areas;
+          if (item == chosen && marked) showAreas();
+        });
+  }
+
+  private void showAreas() {
+    if (chosen == null || chosen.areas == null || chosen.areas.isEmpty()) return;
+    StudyBoard board = desk.drawing().clear();
+    int width = desk.game().boardWidth();
+    int at = 0;
+    for (Region area : chosen.areas) {
+      board.area(area.points(), StudyUi.RED, at);
+      board.tag(
+          area.middle(width),
+          "\u2212" + Math.round(area.sum()),
+          StudyUi.SURFACE,
+          StudyUi.TEXT,
+          at + 120);
+      at += 160;
+    }
+    board.play(desk.boardArea());
   }
 
   // What the rows say
