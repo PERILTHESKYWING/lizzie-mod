@@ -111,12 +111,14 @@ export function parse(text) {
   return game;
 }
 
-/** A finished game as a record other programs can open. */
+/** A finished game as a record other programs can open. g.set: the handicap stones. */
 export function write(g) {
   const c = (p) => (p < 0 ? '' : String.fromCharCode(97 + (p % g.size), 97 + Math.floor(p / g.size)));
   const names = g.me === 1 ? ['Me', g.opp] : [g.opp, 'Me'];
   const side = (g.won ? g.me : 3 - g.me) === 1 ? 'B' : 'W';
   const result = g.margin === null ? `${side}+R` : `${g.margin > 0 ? 'B' : 'W'}+${Math.abs(g.margin)}`;
-  return `(;GM[1]FF[4]CA[UTF-8]AP[Zheng]SZ[${g.size}]KM[${g.komi ?? 7.5}]RU[Chinese]PB[${names[0]}]PW[${names[1]}]`
-    + `DT[${g.at}]RE[${result}]${g.moves.map((p, i) => `;${i % 2 ? 'W' : 'B'}[${c(p)}]`).join('')})`;
+  const first = g.give > 1 ? 1 : 0;
+  const setup = first ? `HA[${g.give}]AB${g.set.map((p) => `[${c(p)}]`).join('')}` : '';
+  return `(;GM[1]FF[4]CA[UTF-8]AP[Zheng]SZ[${g.size}]KM[${g.komi ?? 7.5}]RU[Chinese]${setup}PB[${names[0]}]PW[${names[1]}]`
+    + `DT[${g.at}]RE[${result}]${g.moves.map((p, i) => `;${(i + first) % 2 ? 'W' : 'B'}[${c(p)}]`).join('')})`;
 }

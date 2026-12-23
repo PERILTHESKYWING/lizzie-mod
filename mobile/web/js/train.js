@@ -6,6 +6,7 @@ import { Table } from './table.js';
 import { Game } from './board.js';
 import { brain } from './engine.js';
 import { JUDGE } from './bot.js';
+import { newGame } from './play.js';
 import { aim } from './aim.js';
 import { touch } from './input.js';
 import { frame, whole, boxOf, turned } from './view.js';
@@ -291,7 +292,11 @@ async function playLine(item, table, t, alive) {
 /** The position of an item, turned by `way`, colours exchanged when `swap`. */
 function boardAfter(item, way, swap = false, until = item.m.length) {
   const size = item.size || 19;
-  const game = new Game(size, { komi: swap ? -item.k : item.k, toMove: swap ? 2 : 1 });
+  const setup = item.set ? new Uint8Array(size * size) : null;
+  if (setup) item.set.forEach((p) => (setup[turned(p, way, size)] = swap ? 2 : 1));
+  /* handicap: White begins; exchanged colours: the other one begins */
+  const first = !!item.set !== swap ? 2 : 1;
+  const game = new Game(size, { komi: swap ? -item.k : item.k, setup, toMove: first });
   for (const m of item.m.slice(0, until)) game.play(turned(m, way, size));
   return new Table(game);
 }
@@ -453,6 +458,7 @@ export async function review(g, slips, alive) {
       m: g.moves.slice(0, n), played: g.moves[n],
     };
     if (g.komi) item.k = g.komi;
+    if (g.give > 1) item.set = [...newGame(g).board.stones.keys()].filter((p) => newGame(g).board.stones[p]);
     /* a deep analysis from the computer beats anything the phone could work out */
     const deep = g.best && g.best[n];
     if (deep && deep.some(([p]) => p === item.played)) item.deep = deep;
@@ -588,7 +594,7 @@ async function runCount(item, alive, result) {
   stage.tween(1100, (k, q) => (t = q), { curve: ease.linear });
   await stage.wait(500);
   const after = say(
-    el('div.big', scoreText(lead)),
+    el('div.big.score', scoreText(lead)),
     el('p', off < 0.75 ? 'You said exactly that.' : `You were ${off.toFixed(1).replace('.0', '')} off. Usually ${s.off.toFixed(1)}.`));
   await choice([['Next', 1]]);
   if (!alive()) return undefined;

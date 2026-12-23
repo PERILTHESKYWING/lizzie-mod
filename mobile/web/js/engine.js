@@ -71,8 +71,7 @@ export const brain = {
       options,
       position: {
         size: game.size, komi: game.komi, toMove: game.first,
-        setup: game.moves.length === game.boards.length - 1 && game.boards[0].stones.some(Boolean)
-          ? game.boards[0].stones : null,
+        setup: game.boards[0].stones.some(Boolean) ? game.boards[0].stones : null,
         moves: game.moves.map((m) => m.point),
       },
     }, { counts: true }),

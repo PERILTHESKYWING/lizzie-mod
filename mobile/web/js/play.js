@@ -1,12 +1,13 @@
 import { stage, layout } from './app.js';
 import { home } from './home.js';
-import { state, save, gameOver, today } from './state.js';
+import { state, save, gameOver, giveText, today } from './state.js';
+import { divine, mirrored, seigen } from './eggs.js';
 import { el, show, hide, clear, slab, backButton, safeBottom } from './ui.js';
 import { Table } from './table.js';
 import { Game, PASS } from './board.js';
 import { aim } from './aim.js';
 import { touch } from './input.js';
-import { frame, whole } from './view.js';
+import { frame, whole as full } from './view.js';
 import { territory } from './marks.js';
 import { brain } from './engine.js';
 import { JUDGE, choose, count, gives, opponents } from './bot.js';
@@ -36,12 +37,12 @@ function start() {
   layout.onchange = null;
   return () => run === playing;
 }
-function leave(from = null) {
+function leave(from = null, broke = false) {
   playing++;
   touch(null);
   stage.marks = [];
   stage.ghost = null;
-  home({ from });
+  home({ from, broke });
 }
 
 /** The camera rises until it looks straight down on an empty board of this size. */
@@ -49,7 +50,7 @@ async function emptyBoard(size, below, alive) {
   if (stage.stones.length) stage.sweep(420);
   await stage.wait(stage.stones.length ? 260 : 0);
   if (!alive()) return;
-  const view = frame(whole(size), below, size);
+  const view = frame(full(size), below, size);
   if (stage.size !== size) {
     const k = (size - 1) / (stage.size - 1);
     stage.stones = [];
@@ -84,6 +85,7 @@ export async function playGame() {
 }
 
 function ladderWords() {
+  if (state.broken) return giveText(state.give);
   const last = state.run[state.run.length - 1];
   if (last) return 'One more win and you climb.';
   return 'Win two of three to climb.';
@@ -160,16 +162,19 @@ async function arrive(alive) {
 
 async function begin({ size, opp, ranked = false }, alive) {
   touch(null);
-  const white = (state.games.length + (state.games[0]?.me === 1 ? 1 : 0)) % 2;
+  const give = ranked && state.broken ? state.give : 0;
+  const before = state.games[state.games.length - 1];
   const g = {
-    size, opp, ranked, me: white ? 2 : 1, moves: [], looks: [], at: today(),
+    size, opp, ranked, me: give || (before && before.me === 1) ? 2 : 1, moves: [], looks: [], at: today(),
   };
+  if (give) Object.assign(g, { give, komi: 0.5 });
   await emptyBoard(size, BELOW + 40, alive);
   if (!alive() || !(await arrive(alive))) return;
   state.game = g;
   save();
   const hello = sayOver(0, el('div.big', g.me === 1 ? 'Black' : 'White'),
-    el('p', `against ${longName(opponents[opp].name)}`));
+    el('p', give ? giveText(give) : `against ${longName(opponents[opp].name)}`));
+  if (give > 1) await stage.deal(newGame(g).board.stones, { landed: () => play('stone', { volume: 0.5 }) });
   await stage.wait(1300);
   if (!alive()) return;
   hide(hello);
@@ -193,11 +198,23 @@ async function resume(alive) {
   run(g, alive);
 }
 
-function replay(g) {
-  const game = new Game(g.size, { komi: 7.5 });
+/** The star points handicap stones go on, in the usual order. */
+const STARS = [[15, 3], [3, 15], [15, 15], [3, 3], [3, 9], [15, 9], [9, 3], [9, 15]];
+/** An empty game with this one's board, komi and handicap. */
+export function newGame(g) {
+  const setup = new Uint8Array(g.size * g.size);
+  const n = g.give > 1 ? g.give : 0;
+  const stars = n > 4 && n % 2 ? [...STARS.slice(0, n - 1), [9, 9]] : STARS.slice(0, n);
+  for (const [x, y] of stars) setup[y * 19 + x] = 1;
+  return new Game(g.size, { komi: g.komi ?? 7.5, setup: n ? setup : null, toMove: n ? 2 : 1 });
+}
+export function replay(g) {
+  const game = newGame(g);
   g.moves.forEach((m) => game.play(m));
   return game;
 }
+/** Who played move i of a game. */
+const colourOf = (g, i) => (i % 2 === 0) === !(g.give > 1) ? 1 : 2;
 
 /** The game itself: your turn, their turn, until someone stops. */
 async function run(g, alive) {
@@ -235,6 +252,8 @@ async function run(g, alive) {
       }
       await table.move(move, { hover: true });
       keep(move);
+      await notice(g, table, alive);
+      if (!alive()) return;
     } else {
       const from = performance.now();
       let answer;
@@ -251,6 +270,11 @@ async function run(g, alive) {
       if (!alive()) return;
       const n = game.moves.length;
       g.looks[n] = [round(answer.look.blackWin, 3), round(answer.look.blackLead, 1)];
+      const was = g.looks[n - 1];
+      if (divine(g, n - 1, was ? Math.abs(was[1] - g.looks[n][1]) : null)) {
+        const words = sayOver(1, el('div.big.ask', 'Move 78.'));
+        setTimeout(() => hide(words), 2600);
+      }
       const story = [];
       for (let i = n; i >= 0 && story.length < 3; i -= 2) {
         if (g.looks[i]) story.unshift({ win: g.looks[i][0], lead: g.looks[i][1] });
@@ -272,6 +296,22 @@ async function run(g, alive) {
   }
 }
 const round = (v, n) => Number(v.toFixed(n));
+
+/** The rare moments worth a word. */
+async function notice(g, table, alive) {
+  const { game } = table;
+  if (seigen(game, g.me)) {
+    const words = sayOver(0, el('div.big.ask', 'Go Seigen, 1933.'));
+    setTimeout(() => hide(words), 2600);
+  } else if (mirrored(game) && !g.turned) {
+    g.turned = true;
+    await stage.look({ turn: 180 }, 1500);
+    await stage.wait(250);
+    if (alive()) await stage.look({ turn: 360 }, 1500);
+    stage.camera.turn = 0;
+    stage.dirty();
+  }
+}
 
 /** Waits for a point, a pass, giving up, or taking back. */
 function yourMove(g, table, alive) {
@@ -330,7 +370,7 @@ async function passed(g, table, alive) {
   if (!alive()) return;
   const result = count(look, table.game);
   stage.marks = [];
-  stage.dirty();
+  stage.look(frame(full(g.size), 72 + 150, g.size), 600);
   let guess = 0;
   await new Promise((done) => {
     const title = el('div.big.ask', 'Who won?');
@@ -372,7 +412,7 @@ async function finished(g, table, { won, how, margin = null, off = null }, alive
   const mine = losses(g);
   state.games.push({
     size: g.size, opp: opponents[g.opp].name, ranked: g.ranked, me: g.me, won: won ? 1 : 0,
-    margin, moves: g.moves, at: g.at,
+    margin, moves: g.moves, at: g.at, ...(g.give ? { give: g.give, komi: g.komi } : {}),
     lost: mine.length ? round(mine.reduce((s, l) => s + l, 0) / mine.length, 2) : null,
     looks: g.looks.map((l) => (l ? l[1] : null)),
   });
@@ -382,21 +422,23 @@ async function finished(g, table, { won, how, margin = null, off = null }, alive
     s.n++;
     s.off = s.off === null ? off : s.off + (off - s.off) / Math.min(s.n, 12);
   }
+  const already = state.broken;
   const step = g.ranked ? gameOver(won) : 0;
+  const broke = state.broken && !already;
   save();
   buzz(won ? 25 : 12);
-  stage.look(frame(whole(g.size), 72 * (slips.length ? 2 : 1) + 106, g.size), 600);
+  stage.look(frame(full(g.size), 72 * (slips.length ? 2 : 1) + 106, g.size), 600);
   const words = sayOver(slips.length ? 2 : 1,
-    el('div.big', margin === null ? (won ? 'You win.' : 'You lose.') : scoreText(margin)),
+    el(margin === null ? 'div.big' : 'div.big.score', margin === null ? (won ? 'You win.' : 'You lose.') : scoreText(margin)),
     el('p', margin === null ? how : `${won ? 'You win.' : 'You lose.'} ${how}`));
   const rows = show(slab([
     ...(slips.length ? [['Look back', `${slips.length} move${slips.length > 1 ? 's' : ''}`, async () => {
       hide(words, rows);
       stage.marks = [];
       await review(g, slips, alive);
-      if (alive()) leave(step || state.broken ? before : null);
+      if (alive()) leave(step ? before : null, broke);
     }]] : []),
-    [step > 0 ? 'Climb' : 'Done', '', () => leave(step ? before : null)],
+    [broke ? 'Break the ladder' : step > 0 ? 'Climb' : 'Done', '', () => leave(step ? before : null, broke)],
   ]));
 }
 
@@ -405,7 +447,7 @@ export function losses(g) {
   const sign = g.me === 1 ? 1 : -1;
   const out = [];
   g.moves.forEach((m, i) => {
-    if ((i % 2 === 0 ? 1 : 2) !== g.me) return;
+    if (colourOf(g, i) !== g.me) return;
     const a = g.looks[i];
     const b = g.looks[i + 1];
     if (a && b) out.push(Math.max(0, sign * (a[1] - b[1])));
@@ -418,7 +460,7 @@ export function mistakes(g) {
   const sign = g.me === 1 ? 1 : -1;
   const list = [];
   g.moves.forEach((m, i) => {
-    if ((i % 2 === 0 ? 1 : 2) !== g.me || m === PASS) return;
+    if (colourOf(g, i) !== g.me || m === PASS) return;
     const a = g.looks[i];
     const b = g.looks[i + 1];
     if (!a || !b) return;

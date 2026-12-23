@@ -3,7 +3,6 @@ import { home } from './home.js';
 import { state, save, rankOf, RANKS, replaceState, today } from './state.js';
 import { el, show, hide, clear, slab, backButton, svg } from './ui.js';
 import { Table } from './table.js';
-import { Game } from './board.js';
 import { touch } from './input.js';
 import { frame, whole } from './view.js';
 import { brain } from './engine.js';
@@ -11,7 +10,7 @@ import { JUDGE } from './bot.js';
 import { buzz } from './sound.js';
 import { parse, write } from './sgf.js';
 import { review, sayOver, scoreText, train } from './train.js';
-import { losses, mistakes, longName } from './play.js';
+import { losses, mistakes, longName, newGame, replay } from './play.js';
 
 const average = (list) => list.reduce((s, v) => s + v, 0) / list.length;
 
@@ -118,8 +117,7 @@ function showGame(g) {
   clear();
   touch(null);
   stage.marks = [];
-  const table = new Table(new Game(g.size, { komi: g.komi ?? 7.5 }));
-  g.moves.forEach((m) => table.game.play(m));
+  const table = new Table(replay(g));
   const all = table.game;
   let n = g.moves.length;
   const title = el('div.big.ask', '');
@@ -151,7 +149,7 @@ function showGame(g) {
       await review({ ...g, best: mine }, slips, () => !over);
       if (!over) showGame(g);
     }]] : []),
-    ['Share', '', () => share(`${g.at}-${g.opp}.sgf`, write(g), 'application/x-go-sgf')],
+    ['Share', '', () => share(`${g.at}-${g.opp}.sgf`, write({ ...g, set: stonesOf(newGame(g)) }), 'application/x-go-sgf')],
   ], { pair: slips.length > 0 }));
   let from = null;
   touch({
@@ -167,6 +165,8 @@ function showGame(g) {
     up: () => (from = null),
   });
 }
+
+const stonesOf = (game) => [...game.board.stones.keys()].filter((p) => game.board.stones[p]);
 
 async function share(name, text, type) {
   const file = new File([text], name, { type });
@@ -200,7 +200,7 @@ async function add(text) {
     return;
   }
   stage.marks = [];
-  const table = new Table(new Game(game.size, { komi: game.komi }));
+  const table = new Table(newGame(game));
   stage.show(new Uint8Array(game.size * game.size), game.size);
   stage.look(frame(whole(game.size), 144 + 110, game.size), 700);
   game.moves.forEach((m) => table.game.play(m));

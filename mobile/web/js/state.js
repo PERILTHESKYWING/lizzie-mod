@@ -14,6 +14,8 @@ const FRESH = {
   /** Results since arriving on this rung, newest last: 1 won, 0 lost. */
   run: [],
   broken: false,
+  /** After the ladder: how many stones you give a 9 dan. 1 means no komi. */
+  give: 0,
   read: { r: 0, n: 0 },
   choose: { r: 0, n: 0 },
   count: { off: null, n: 0 },
@@ -115,24 +117,38 @@ export const due = () =>
     .map(([id]) => id);
 
 /* ---- the ladder ---- */
-/** Two wins in the last three games climb a rung; three losses in a row step one down. */
+/**
+ * Two wins in the last three games climb a rung; three losses in a row step one down. Past the last
+ * rung the ladder is broken, and the scale goes on in stones given to the 9 dan.
+ * @returns 1 up, -1 down, 0 stay
+ */
 export function gameOver(won) {
   state.run.push(won ? 1 : 0);
-  const run = state.run;
-  const lastThree = run.slice(-3);
+  const lastThree = state.run.slice(-3);
   let move = 0;
-  if (lastThree.filter(Boolean).length >= 2 && won) move = 1;
+  if (won && lastThree.filter(Boolean).length >= 2) move = 1;
   else if (lastThree.length === 3 && !lastThree.some(Boolean)) move = -1;
-  if (move === 1 && state.rung === 28) {
-    state.broken = true;
+  if (move) {
     state.run = [];
-  } else if (move) {
-    const before = state.rung;
-    state.rung = Math.max(0, Math.min(28, state.rung + move));
-    state.run = [];
-    move = state.rung - before;
+    if (state.broken) {
+      const before = state.give;
+      state.give = Math.max(1, Math.min(9, state.give + move));
+      move = state.give - before;
+    } else if (move === 1 && state.rung === 28) {
+      state.broken = true;
+      state.give = 1;
+    } else {
+      const before = state.rung;
+      state.rung = Math.max(0, Math.min(28, state.rung + move));
+      move = state.rung - before;
+    }
   }
   day();
   save();
   return move;
+}
+
+/** What the ladder asks for next, in a few words. */
+export function giveText(n) {
+  return n <= 1 ? 'You give the 9d the first move.' : `You give the 9d ${n} stones.`;
 }

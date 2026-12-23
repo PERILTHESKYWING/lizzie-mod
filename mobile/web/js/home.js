@@ -1,8 +1,8 @@
 import { stage, layout } from './app.js';
-import { state, begin, day, rankOf } from './state.js';
+import { state, begin, day, giveText, rankOf } from './state.js';
 import { el, show, hide, slab, clear, slabHeight } from './ui.js';
 import {
-  LAST, BREAKER, chaser, climb, homeCamera, ladderStones, rankName, runner,
+  LAST, BREAKER, breakLadder, chaser, climb, glimpse, homeCamera, ladderStones, rankName, runner,
 } from './ladder.js';
 import { buzz, stoneDown } from './sound.js';
 import { ease } from './stage.js';
@@ -14,46 +14,78 @@ export const SESSION = 12;
 const cy = (rows) => (0.62 * (innerHeight - slabHeight(rows))) / innerHeight;
 
 function climbText() {
-  const run = state.run.slice(-2);
-  const next = state.rung + 1;
-  if (state.broken) return 'The ladder is broken.';
-  const name = rankName(Math.min(LAST, state.rung));
-  if (run.length && run[run.length - 1]) return `Beat the ${name} once more to climb.`;
-  return next > LAST ? 'Win two of three to break it.' : `Beat the ${name} twice to climb.`;
+  if (state.broken) return giveText(state.give);
+  const last = state.run[state.run.length - 1];
+  return last ? 'One more win and you climb.' : 'Two wins and you climb.';
 }
 
-export async function home({ first = false, from = null } = {}) {
+/** @param from the rung before the last game, when it moved you; broke: that game broke the ladder. */
+export async function home({ first = false, from = null, broke = false } = {}) {
   clear();
   touch(null);
+  layout.onchange = null;
+  stage.marks = [];
   const start = from ?? state.rung;
+  const moved = from !== null && from !== state.rung;
   const camera = homeCamera(start, cy(3));
-  const rank = el('div.rank', el('div.big', rankName(state.rung)), el('p', climbText()));
+  const words = el('p', climbText());
+  const name = el('div.big', rankName(start));
+  const rank = el('div.rank', name, words);
+  const stones = ladderStones(start, { broken: state.broken && !broke });
   if (first || stage.size !== 19) {
-    stage.show(ladderStones(start), 19);
+    stage.show(stones, 19);
     Object.assign(stage.camera, homeCamera(Math.max(0, start - 3), cy(3)));
     stage.look(camera, first ? 1100 : 700, ease.out);
   } else {
     stage.look(camera, 950);
     await stage.wait(200);
-    stage.show(ladderStones(start), 19);
+    stage.show(stones, 19);
   }
   const { done } = day();
-  const { train } = await import('./train.js');
-  const { playGame } = await import('./play.js');
-  const { you } = await import('./you.js');
-  if (from !== null && from !== state.rung) {
-    await stage.wait(500);
-    await climb(stage, from, state.rung, { cy: cy(3) });
-    buzz(20);
-  }
-  show(rank);
-  const rows = slab([
-    ['Train', done >= SESSION ? `${done} today` : `${done} of ${SESSION}`, () => train()],
-    ['Play', rankName(state.rung), () => playGame()],
-    ['You', `reading ${rankOf(state.read.r)}`, () => you()],
+  const [{ train }, { playGame }, { you }] = await Promise.all([
+    import('./train.js'), import('./play.js'), import('./you.js'),
   ]);
-  show(rows);
-  layout.onchange = () => Object.assign(stage.camera, homeCamera(state.rung, cy(3)));
+  if (broke) {
+    await stage.wait(700);
+    await breakLadder(stage);
+    await stage.wait(700);
+    show(rank);
+    await stage.look(camera, 1400);
+  } else if (moved) {
+    /* the old rank stands until the new stone lands */
+    words.style.visibility = 'hidden';
+    show(rank);
+    await stage.wait(900);
+    await climb(stage, from, state.rung, {
+      cy: cy(3),
+      arrived: () => {
+        name.textContent = rankName(state.rung);
+        name.classList.remove('stamp');
+        void name.offsetWidth;
+        name.classList.add('stamp');
+      },
+    });
+    words.style.visibility = '';
+  } else show(rank);
+  show(slab([
+    ['Train', done >= SESSION ? `${done} today` : `${done} of ${SESSION}`, () => train()],
+    ['Play', state.game ? 'go on' : rankName(state.rung), () => playGame()],
+    ['You', `reads ${rankOf(state.read.r)}`, () => you()],
+  ]));
+  layout.onchange = () => {
+    Object.assign(stage.camera, homeCamera(state.rung, cy(3)));
+    stage.dirty();
+  };
+  let looking = false;
+  touch({
+    down: async (e) => {
+      const far = stage.project(BREAKER % 19, Math.floor(BREAKER / 19));
+      if (looking || Math.hypot(e.x - far.x, e.y - far.y) > 34) return;
+      looking = true;
+      await glimpse(stage, state.rung, cy(3), (k) => (name.textContent = rankName(k)));
+      looking = false;
+    },
+  });
 }
 
 /** First start: drag along the ladder to where you are. */

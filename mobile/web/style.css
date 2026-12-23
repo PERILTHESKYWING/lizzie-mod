@@ -190,6 +190,17 @@ button:active {
   margin-top: 8px;
 }
 
+/* a new rank lands with its stone */
+.stamp {
+  animation: stamp 0.42s cubic-bezier(0.2, 0.9, 0.25, 1);
+  transform-origin: 0 100%;
+}
+@keyframes stamp {
+  from {
+    transform: scale(1.35);
+  }
+}
+
 /* ---- top bar while training or playing ---- */
 .bar {
   left: 0;
@@ -258,6 +269,10 @@ button:active {
 }
 .say .ask {
   font-size: 34px;
+}
+.say .score {
+  font-size: min(48px, 12vw);
+  white-space: nowrap;
 }
 
 /* ---- the count slider: a stone on a line ---- */
