@@ -25,7 +25,7 @@ function resize() {
   if (layout.onchange) layout.onchange();
 }
 addEventListener('resize', resize);
-document.addEventListener('pointerdown', wake, { capture: true });
+for (const type of ['pointerdown', 'pointerup', 'click']) document.addEventListener(type, wake, { capture: true });
 document.addEventListener('visibilitychange', () => document.hidden && saveNow());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -34,7 +34,7 @@ resize();
 applyTheme();
 document.fonts.load('40px Dela').then(() => (state.rung === null ? welcome() : home({ first: true })));
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search === '?sw')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();

@@ -104,7 +104,7 @@ const SAY = 178;
 /** Words between the board and a slab of so many rows. */
 export function sayOver(rows, ...parts) {
   const node = el('div.say', ...parts);
-  node.style.bottom = `${72 * rows + safeBottom() + 18}px`;
+  node.style.bottom = `${72 * rows + safeBottom()}px`;
   return show(node);
 }
 const say = (...parts) => sayOver(1, ...parts);
@@ -264,6 +264,15 @@ function answer(kids, good) {
 }
 const size = (kids) => (Array.isArray(kids) ? kids.reduce((s, n) => s + 1 + size(n[2]), 0) : 0);
 
+/** Numbers a move; a later move on the same point replaces the number there. */
+function number(marks, p, n) {
+  const mark = label(p, String(n));
+  mark.at = p;
+  const old = marks.findIndex((m) => m.at === p);
+  if (old >= 0) marks.splice(old, 1);
+  marks.push(mark);
+}
+
 /** Plays the solution, numbered. */
 async function playLine(item, table, t, alive) {
   let nodes = item.t;
@@ -278,7 +287,7 @@ async function playLine(item, table, t, alive) {
     await stage.wait(n ? 520 : 250);
     if (!alive()) return;
     await table.move(t(node[0]));
-    marks.push(label(t(node[0]), String(++n)));
+    number(marks, t(node[0]), ++n);
     stage.marks = marks.slice();
     stage.dirty();
     nodes = Array.isArray(node[2]) ? node[2] : [];
@@ -412,7 +421,7 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
         await stage.wait(i ? 430 : 350);
         if (!alive()) return undefined;
         if (!(await scene.move(t(m), { volume: 0.6 }))) break;
-        if (m >= 0) marks.push(label(t(m), String(i + 1)));
+        if (m >= 0) number(marks, t(m), i + 1);
         stage.marks = marks.slice();
         stage.dirty();
       }
@@ -564,7 +573,7 @@ async function runCount(item, alive, result) {
   let guess = 0;
   const title = el('div.big.ask', 'Who is ahead?');
   const words = say(title);
-  words.style.bottom = `${72 + safeBottom() + 96}px`;
+  words.style.bottom = `${72 + safeBottom() + 78}px`;
   const slide = slider((v) => {
     guess = v;
     title.textContent = scoreText(v);

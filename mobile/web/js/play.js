@@ -375,7 +375,7 @@ async function passed(g, table, alive) {
   await new Promise((done) => {
     const title = el('div.big.ask', 'Who won?');
     const words = sayOver(1, title);
-    words.style.bottom = `${72 + safeBottom() + 96}px`;
+    words.style.bottom = `${72 + safeBottom() + 78}px`;
     let rows = null;
     const line = slider((v) => {
       guess = v;

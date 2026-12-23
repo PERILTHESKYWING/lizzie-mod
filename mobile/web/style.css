@@ -268,10 +268,27 @@ button:active {
   font-size: 21px;
 }
 
-/* ---- what the board says ---- */
+/* ---- what the board says: the board ends where the words begin ---- */
 .say {
-  left: 24px;
-  right: 24px;
+  left: 0;
+  right: 0;
+  padding: 14px 24px 18px;
+  background: var(--wood);
+  opacity: 0.999;
+}
+.say::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 50vh;
+  background: inherit;
+}
+.slab,
+.slide,
+.bar {
+  z-index: 1;
 }
 .say .big {
   font-size: 60px;
