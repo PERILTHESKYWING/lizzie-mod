@@ -1,0 +1,279 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.progress.Progress;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The wall of a Go club: everybody's plate under the plate of their grade, the strongest first.
+ * When the player's grade changes, their plate is taken down and hung in its new place.
+ */
+final class ProgressWallPage extends ProgressPage {
+  private static final int PLATE = 46;
+  private static final int GAP = 11;
+  private static final int TALL = 188;
+  private static final int RAIL = 244;
+  private static final int TOP = 40;
+
+  /** A plate and where it hangs; {@code plate} is null for the plate of a grade. */
+  private record Spot(Progress.Plate plate, String words, double x, double y) {}
+
+  private List<Spot> spots = List.of();
+  private int laidFor = -1;
+  private Point movedFrom;
+  private boolean knocked;
+  private double turned;
+  private boolean flipping;
+
+  ProgressWallPage(Host host) {
+    super(host);
+  }
+
+  @Override
+  void show(Progress progress) {
+    super.show(progress);
+    laidFor = -1;
+    if (isShowing()) enter();
+  }
+
+  /** What the plate of a grade says. */
+  static String gradeWords(int grade) {
+    if (grade >= 11) return "名人";
+    if (grade == 10) return "職業";
+    String numbers = "一二三四五六七八九";
+    if (grade >= 1) return grade == 1 ? "初段" : numbers.charAt(grade - 1) + "段";
+    int kyu = 1 - grade;
+    String n =
+        kyu < 10
+            ? numbers.substring(kyu - 1, kyu)
+            : kyu == 10
+                ? "十"
+                : kyu < 20 ? "十" + numbers.charAt(kyu - 11) : "二十" + (kyu > 20 ? "余" : "");
+    return n + "級";
+  }
+
+  static int grade(double level) {
+    return Math.min(11, ProgressTexts.gradeOf(level));
+  }
+
+  /**
+   * Hangs the plates.
+   *
+   * @param mine the grade to hang the player's own plate under
+   */
+  private List<Spot> hang(int width, int mine) {
+    List<Progress.Plate> plates = new ArrayList<>(data.wall());
+    int now = grade(data.level());
+    if (mine != now) {
+      Progress.Plate me = plates.stream().filter(Progress.Plate::me).findFirst().orElseThrow();
+      plates.remove(me);
+      int at = 0;
+      while (at < plates.size() && grade(plates.get(at).level()) >= mine) at++;
+      plates.add(at, me);
+    }
+    List<Spot> all = new ArrayList<>();
+    double left = ProgressStyle.PAD + 4;
+    double right = width - ProgressStyle.PAD - 4;
+    double x = left;
+    double y = TOP;
+    int last = Integer.MIN_VALUE;
+    for (Progress.Plate p : plates) {
+      int grade = p.me() ? mine : grade(p.level());
+      boolean first = grade != last;
+      double need = first ? 2 * PLATE + GAP + (x > left ? 20 : 0) : PLATE;
+      if (x + need > right) {
+        x = left;
+        y += RAIL;
+      } else if (first && x > left) {
+        x += 20;
+      }
+      if (first) {
+        all.add(new Spot(null, gradeWords(grade), x, y));
+        x += PLATE + GAP;
+        last = grade;
+      }
+      all.add(new Spot(p, p.name(), x, y));
+      x += PLATE + GAP;
+    }
+    return all;
+  }
+
+  private void lay(int width) {
+    if (laidFor == width) return;
+    spots = hang(width, grade(data.level()));
+    laidFor = width;
+  }
+
+  private Spot mine() {
+    return spots.stream().filter(s -> s.plate != null && s.plate.me()).findFirst().orElseThrow();
+  }
+
+  @Override
+  void enter() {
+    if (data == null) return;
+    int width = getWidth() > 0 ? getWidth() : 860;
+    lay(width);
+    int now = grade(data.level());
+    int then = (int) host.seen().number("wall.grade", now);
+    host.seen().put("wall.grade", now);
+    movedFrom = null;
+    if (then != now) {
+      for (Spot s : hang(width, then)) {
+        if (s.plate != null && s.plate.me()) movedFrom = new Point((int) s.x, (int) s.y);
+      }
+    }
+    Spot me = mine();
+    scrollRectToVisible(new Rectangle((int) me.x - 60, (int) me.y - 40, PLATE + 120, RAIL));
+    knocked = false;
+    flipping = false;
+    turned = 0;
+    play(movedFrom == null ? 520 : 1700);
+  }
+
+  @Override
+  void moving(double t) {
+    if (flipping) {
+      turned = t;
+      return;
+    }
+    if (!knocked && t >= (movedFrom == null ? 0.72 : 0.93)) {
+      knocked = true;
+      host.knock();
+    }
+  }
+
+  @Override
+  int heightFor(int width) {
+    lay(width);
+    double last = spots.isEmpty() ? TOP : spots.get(spots.size() - 1).y;
+    return (int) last + RAIL + 10;
+  }
+
+  /** The player's plate can be turned over, like any plate: the back says when it was first hung. */
+  @Override
+  void click(Point p, int count) {
+    super.click(p, count);
+    Spot me = mine();
+    if (p.x >= me.x && p.x < me.x + PLATE && p.y >= me.y && p.y < me.y + TALL && moved >= 1) {
+      boolean back = turned > 0.5;
+      flipping = true;
+      motion.play(
+          520,
+          t -> {
+            moved = 1;
+            turned = back ? 1 - t : t;
+            repaint();
+          },
+          () -> host.knock());
+    }
+  }
+
+  @Override
+  void paint(Graphics2D g, int width, int height) {
+    lay(width);
+    ProgressStyle.cover(g, ProgressStyle.picture("wall"), 0, 0, width, Math.max(height, 960), 0, 0);
+    double last = spots.get(spots.size() - 1).y;
+    for (double y = TOP; y <= Math.max(last, height); y += RAIL) rail(g, y, width);
+    Rectangle seen = g.getClipBounds();
+    Spot pointed = null;
+    for (Spot s : spots) {
+      if (seen != null && (s.y + RAIL < seen.y || s.y - 60 > seen.y + seen.height)) continue;
+      if (s.plate == null) {
+        ProgressPlates.paint(g, s.words, 3, s.x, s.y, PLATE, TALL, true, false);
+        continue;
+      }
+      boolean over = over(s.x - GAP / 2.0, s.y, PLATE + GAP, TALL);
+      if (over) pointed = s;
+      if (s.plate.me()) continue;
+      ProgressPlates.paint(
+          g, s.words, s.plate.id().hashCode(), s.x, s.y + (over ? 5 : 0), PLATE, TALL, false, false);
+    }
+    own(g, pointed != null && pointed.plate.me());
+    if (pointed != null && moved >= 1) tag(g, pointed, width);
+  }
+
+  private void rail(Graphics2D g, double y, int width) {
+    g.setColor(new Color(0, 0, 0, 90));
+    g.fill(new Rectangle2D.Double(0, y - 2, width, 12));
+    g.setColor(new Color(0x3A, 0x29, 0x1D));
+    g.fill(new Rectangle2D.Double(0, y - 12, width, 13));
+    g.setColor(new Color(0x55, 0x3E, 0x2C));
+    g.fill(new Rectangle2D.Double(0, y - 12, width, 1.6));
+  }
+
+  private void own(Graphics2D g, boolean over) {
+    Spot me = mine();
+    double x = me.x;
+    double y = me.y + (over && moved >= 1 ? 5 : 0);
+    double t = moved;
+    if (t < 1 && movedFrom == null) {
+      // put on its hook
+      double fall = StudyMotion.part(t, 0.15, 0.75);
+      y -= 26 * (1 - fall * fall);
+    } else if (t < 1) {
+      double out = StudyMotion.settle(StudyMotion.part(t, 0, 0.25));
+      double go = StudyMotion.part(t, 0.2, 0.8);
+      go = go * go * (3 - 2 * go);
+      double down = StudyMotion.part(t, 0.8, 0.94);
+      x = movedFrom.x + (me.x - movedFrom.x) * go;
+      y = movedFrom.y + (me.y - movedFrom.y) * go + 34 * out * (1 - down * down);
+    }
+    AffineTransform old = g.getTransform();
+    boolean back = turned > 0.5;
+    if (turned > 0 && turned < 1) {
+      double squeeze = Math.max(0.03, Math.abs(Math.cos(Math.PI * turned)));
+      g.translate(x + PLATE / 2.0, 0);
+      g.scale(squeeze, 1);
+      g.translate(-x - PLATE / 2.0, 0);
+    }
+    int grain = data.me().hashCode();
+    if (back) {
+      String day =
+          data.games().stream()
+              .map(featurecat.lizzie.progress.MyGame::day)
+              .filter(java.util.Objects::nonNull)
+              .findFirst()
+              .map(texts::dayAndYear)
+              .orElse("");
+      ProgressPlates.paint(g, day, grain + 1, x, y, PLATE, TALL, false, false);
+    } else {
+      ProgressPlates.paint(g, data.name(), grain, x, y, PLATE, TALL, false, true);
+    }
+    g.setTransform(old);
+  }
+
+  /** What is known about the player whose plate the mouse is on. */
+  private void tag(Graphics2D g, Spot s, int width) {
+    String level = texts.level(s.plate.level());
+    String games = texts.format("wall.games", s.plate.games());
+    String score =
+        s.plate.won() + s.plate.lost() == 0
+            ? ""
+            : texts.format("wall.score", s.plate.won(), s.plate.lost());
+    List<String> lines = new ArrayList<>(List.of(level, games));
+    if (!score.isEmpty()) lines.add(score);
+    double w = ProgressStyle.width(g, s.plate.name(), true, ProgressStyle.HEAD);
+    for (String l : lines) w = Math.max(w, ProgressStyle.width(g, l, false, ProgressStyle.BODY));
+    w = Math.min(w + 36, 330);
+    double h = 52 + lines.size() * 26;
+    double x = Math.min(s.x + PLATE + 12, width - w - 12);
+    if (x < s.x + PLATE + 12) x = s.x - w - 12;
+    double y = s.y + 26;
+    g.setColor(new Color(0, 0, 0, 80));
+    g.fill(new java.awt.geom.RoundRectangle2D.Double(x + 2, y + 6, w, h, 20, 20));
+    ProgressStyle.card(g, x, y, w, h, ProgressStyle.CARD);
+    ProgressStyle.fitted(
+        g, s.plate.name(), true, ProgressStyle.HEAD, ProgressStyle.TEXT, x + 18, y + 34, w - 30);
+    double at = y + 62;
+    for (String l : lines) {
+      ProgressStyle.text(g, l, false, ProgressStyle.BODY, ProgressStyle.MUTED, x + 18, at);
+      at += 26;
+    }
+  }
+}

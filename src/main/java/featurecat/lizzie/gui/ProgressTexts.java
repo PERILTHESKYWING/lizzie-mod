@@ -1,0 +1,114 @@
+package featurecat.lizzie.gui;
+
+import java.text.MessageFormat;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
+import java.util.Locale;
+import java.util.MissingResourceException;
+import java.util.ResourceBundle;
+
+/** The words of the progress window: levels, places, dates and the strings of the bundle. */
+final class ProgressTexts {
+  private final ResourceBundle bundle;
+
+  ProgressTexts(ResourceBundle bundle) {
+    this.bundle = bundle;
+  }
+
+  String get(String key) {
+    try {
+      return bundle.getString("Progress." + key);
+    } catch (MissingResourceException e) {
+      return key;
+    }
+  }
+
+  /** A string whose key comes from the model, with its prefix. */
+  String of(String fullKey) {
+    try {
+      return bundle.getString(fullKey);
+    } catch (MissingResourceException e) {
+      return fullKey;
+    }
+  }
+
+  String format(String key, Object... values) {
+    return new MessageFormat(get(key), locale()).format(values);
+  }
+
+  private Locale locale() {
+    Locale l = bundle.getLocale();
+    return l == null || l.getLanguage().isEmpty() ? Locale.getDefault() : l;
+  }
+
+  /** "3.8 dan", "2.4 kyu", "10.6 Professional". */
+  String level(double level) {
+    return PlayerStrengthRankFormatter.format(level, bundle);
+  }
+
+  /** The number of a level alone: 3.8, or 2.4 for a kyu. */
+  static String number(double level) {
+    if (!Double.isFinite(level)) return "-";
+    double v = level >= 1 ? level : 2 - level;
+    return String.format(Locale.US, "%.1f", v);
+  }
+
+  /** The words after the number. */
+  String unit(double level) {
+    return level(level).replace(number(level), "").trim();
+  }
+
+  /**
+   * The grade as players say it, without a fraction: "3 dan", "2 kyu".
+   *
+   * @param grade see {@link #gradeOf}
+   */
+  String grade(int grade) {
+    if (grade >= 10) return unit(grade);
+    // a kyu grade k stands at 2 - k, where the scale already turns to the next one
+    return level(grade >= 1 ? grade : grade + 1 - 1e-9).replace(".0", "");
+  }
+
+  /** The whole grade of a level: 3.8 is 3 for 3 dan; 1 kyu is 0, 2 kyu is -1 and so on. */
+  static int gradeOf(double level) {
+    return level >= 1 ? (int) Math.floor(level) : 1 - (int) Math.floor(2 - level);
+  }
+
+  static String one(double v) {
+    return String.format(Locale.US, "%.1f", v);
+  }
+
+  String day(LocalDate day) {
+    if (day == null) return "";
+    return day.format(DateTimeFormatter.ofPattern(get("dayPattern"), locale()));
+  }
+
+  String dayAndYear(LocalDate day) {
+    if (day == null) return "";
+    return day.format(DateTimeFormatter.ofPattern(get("datePattern"), locale()));
+  }
+
+  String month(YearMonth month) {
+    return month.format(DateTimeFormatter.ofPattern(get("monthPattern"), locale()));
+  }
+
+  String monthName(YearMonth month) {
+    return month.getMonth().getDisplayName(TextStyle.FULL_STANDALONE, locale());
+  }
+
+  /** "1st", "2nd", "11th", or the place as the language writes it. */
+  String place(int place) {
+    String key =
+        place % 100 >= 11 && place % 100 <= 13
+            ? "placeTh"
+            : switch (place % 10) {
+              case 1 -> "placeSt";
+              case 2 -> "placeNd";
+              case 3 -> "placeRd";
+              default -> "placeTh";
+            };
+    return format(key, Integer.toString(place));
+  }
+}

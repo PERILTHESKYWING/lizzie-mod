@@ -30,6 +30,7 @@ import java.util.Set;
  * @param stamps every seal earned
  * @param fresh the seals stamped just now
  * @param wall everybody whose level is known well enough for a name plate, strongest first
+ * @param peers what players at the player's own level do on average, for the averages that have it
  */
 public record Progress(
     LocalDate today,
@@ -42,6 +43,7 @@ public record Progress(
     Map<Seal, SealBook.Stamp> stamps,
     List<SealBook.Stamp> fresh,
     List<Plate> wall,
+    Map<Averages.Group, Averages.Bar> peers,
     Set<LocalDate> trained) {
 
   /** Folder in the library's folder for what is kept between openings. */
@@ -52,8 +54,16 @@ public record Progress(
 
   static final double PLATE_SD = 1.3;
 
-  /** A name plate. */
-  public record Plate(String id, String name, double level, int games, boolean me) {}
+  /** Others within this many ranks are the player's peers. */
+  static final double PEER = 1.0;
+
+  /**
+   * A name plate.
+   *
+   * @param won games the player won against them, {@code lost} the other way round
+   */
+  public record Plate(
+      String id, String name, double level, int games, boolean me, int won, int lost) {}
 
   /** A player the user can say they are. */
   public record Candidate(String id, String name, int games, double level) {}
@@ -174,13 +184,20 @@ public record Progress(
       SkillTrack track = tracks.get(me);
       if (track == null) return null;
       List<MyGame> mine = mine(me, track);
+      Map<String, int[]> score = new HashMap<>();
+      for (MyGame g : mine) {
+        if (g.outcome() == 0) continue;
+        score.computeIfAbsent(directory.id(g.opponent()), k -> new int[2])[g.won() ? 0 : 1]++;
+      }
       List<Rival> rivals = new ArrayList<>();
       List<Plate> wall = new ArrayList<>();
       tracks.forEach(
           (id, t) -> {
             boolean own = id.equals(me);
             if (own || t.points().size() >= PLATE_GAMES && t.sd() <= PLATE_SD) {
-              wall.add(new Plate(id, names.get(id), t.level(), t.points().size(), own));
+              int[] s = score.getOrDefault(id, new int[2]);
+              wall.add(
+                  new Plate(id, names.get(id), t.level(), t.points().size(), own, s[0], s[1]));
             }
             if (!own && t.points().size() >= LeagueWeek.RIVAL_GAMES) rivals.add(rival(id, t));
           });
@@ -203,7 +220,31 @@ public record Progress(
           book.stamps(),
           fresh,
           List.copyOf(wall),
+          peers(me, track.level()),
           trained);
+    }
+
+    private Map<Averages.Group, Averages.Bar> peers(String me, double level) {
+      List<Averages.Side> sides = new ArrayList<>();
+      tracks.forEach(
+          (id, t) -> {
+            if (id.equals(me)) return;
+            for (SkillTrack.Point p : t.points()) {
+              if (Math.abs(p.hindsight() - level) > PEER) continue;
+              PlayerRatings.Game g = games.get(p.gameId());
+              boolean black = directory.id(g.black()).equals(id);
+              int outcome = PlayerRatings.outcome(g.result());
+              sides.add(
+                  new Averages.Side(black, black ? outcome : -outcome, g.rating().story()));
+            }
+          });
+      Map<Averages.Group, Averages.Bar> peers = new java.util.EnumMap<>(Averages.Group.class);
+      for (Averages.Split split : List.of(Averages.Split.STAGE, Averages.Split.LEAD)) {
+        for (Averages.Bar b : Averages.sides(split, sides)) {
+          if (b.games() >= 20) peers.put(b.group(), b);
+        }
+      }
+      return peers;
     }
 
     private List<MyGame> mine(String me, SkillTrack track) {
