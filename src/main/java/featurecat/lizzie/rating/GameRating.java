@@ -12,6 +12,7 @@ import org.json.JSONObject;
  *     GameRater#MAX_MOVES})
  * @param totalMoves moves of the main line
  * @param visits visits per position the engine searched
+ * @param story how the game went move by move, or null when it was rated before stories were kept
  */
 public record GameRating(
     String digest,
@@ -20,7 +21,19 @@ public record GameRating(
     int visits,
     String network,
     Side black,
-    Side white) {
+    Side white,
+    GameStory story) {
+
+  public GameRating(
+      String digest,
+      int analysedMoves,
+      int totalMoves,
+      int visits,
+      String network,
+      Side black,
+      Side white) {
+    this(digest, analysedMoves, totalMoves, visits, network, black, white, null);
+  }
 
   /**
    * One side's play.
@@ -97,14 +110,17 @@ public record GameRating(
   }
 
   public JSONObject toJson() {
-    return new JSONObject()
-        .put("d", digest)
-        .put("a", analysedMoves)
-        .put("t", totalMoves)
-        .put("v", visits)
-        .put("net", network)
-        .put("b", black.toJson())
-        .put("w", white.toJson());
+    JSONObject o =
+        new JSONObject()
+            .put("d", digest)
+            .put("a", analysedMoves)
+            .put("t", totalMoves)
+            .put("v", visits)
+            .put("net", network)
+            .put("b", black.toJson())
+            .put("w", white.toJson());
+    if (story != null) story.toJson(o);
+    return o;
   }
 
   public static GameRating fromJson(JSONObject o) {
@@ -115,6 +131,7 @@ public record GameRating(
         o.optInt("v"),
         o.optString("net"),
         Side.fromJson(o.getJSONObject("b")),
-        Side.fromJson(o.getJSONObject("w")));
+        Side.fromJson(o.getJSONObject("w")),
+        GameStory.fromJson(o));
   }
 }

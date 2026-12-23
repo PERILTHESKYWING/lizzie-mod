@@ -226,7 +226,7 @@ public final class PlayerRatings {
   }
 
   /** 1 when Black won, -1 when White won, 0 for a draw or an unknown result. */
-  static int outcome(String result) {
+  public static int outcome(String result) {
     String r = result == null ? "" : result.trim().toUpperCase(Locale.ROOT);
     if (r.startsWith("B+") || r.startsWith("黑") && r.contains("胜")) return 1;
     if (r.startsWith("W+") || r.startsWith("白") && r.contains("胜")) return -1;
@@ -234,7 +234,7 @@ public final class PlayerRatings {
   }
 
   /** A sortable form of an SGF date ("2025-03-04", "2025/3/4 20:15", "2025-03-04,05"). */
-  static String dateKey(String date) {
+  public static String dateKey(String date) {
     if (date == null) return "";
     StringBuilder key = new StringBuilder();
     int field = 0;

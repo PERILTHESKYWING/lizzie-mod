@@ -97,7 +97,38 @@ public final class GameRater {
         visits,
         network,
         side(report.black),
-        side(report.white));
+        side(report.white),
+        story(game, turns, report));
+  }
+
+  /** The game move by move: the root's win rates and the estimator's own loss for each move. */
+  private static GameStory story(
+      KifuGame game, JSONObject[] turns, PlayerStrengthEstimator.Report report) {
+    int last = lastTurn(game);
+    double[] winrates = new double[last + 1];
+    double[] losses = new double[last];
+    Arrays.fill(winrates, Double.NaN);
+    Arrays.fill(losses, Double.NaN);
+    for (int t = 0; t <= last && t < turns.length; t++) {
+      JSONObject root = turns[t] == null ? null : turns[t].optJSONObject("rootInfo");
+      if (root == null || !root.has("winrate")) continue;
+      double mover = root.getDouble("winrate");
+      winrates[t] = blackToMove(game, t) ? mover : 1 - mover;
+    }
+    for (PlayerStrengthEstimator.SideReport side : List.of(report.black, report.white)) {
+      for (PlayerStrengthEstimator.Sample s : side.samples) {
+        if (s.moveNumber >= 1 && s.moveNumber <= last) {
+          losses[s.moveNumber - 1] = s.scoreEquivalentLoss;
+        }
+      }
+    }
+    return GameStory.of(winrates, losses);
+  }
+
+  private static boolean blackToMove(KifuGame game, int turn) {
+    List<String[]> moves = game.moves();
+    if (turn < moves.size()) return "B".equals(moves.get(turn)[0]);
+    return moves.isEmpty() || "W".equals(moves.get(moves.size() - 1)[0]);
   }
 
   private static GameRating.Side side(PlayerStrengthEstimator.SideReport r) {

@@ -1,0 +1,306 @@
+package featurecat.lizzie.rating;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Works out every player's level over time from the graded games of a library, all players at once.
+ *
+ * <p>A graded game says at which level each side played it, but one game is a poor witness: on
+ * 4,478 graded sides with known ranks (data/strength_calibration) a single grade misses by two to
+ * three ranks up to low professional level. Averaging the grades leaves four things on the table,
+ * which this model uses:
+ *
+ * <ul>
+ *   <li><b>The game itself.</b> A wild game reads low and a quiet one high for both players at once
+ *       (correlation {@link #SHARED} between the two sides). What the opponent showed against their
+ *       own level tells how the game read, and that part is taken out.
+ *   <li><b>Length.</b> Short games read high and say less.
+ *   <li><b>The result.</b> Winning against a strong player is evidence too, about as much as a
+ *       fifth of a grade.
+ *   <li><b>Time.</b> Players change, so old games fade.
+ * </ul>
+ *
+ * <p>Each player's level is a random walk read through noisy games (a Kalman filter and smoother);
+ * the players are solved in turn against each other's current levels until they settle. Every level
+ * comes with how unsure it is, so callers can tell progress from luck.
+ */
+public final class SkillModel {
+  /** The day of a game whose record has no date. */
+  public static final long NO_DAY = Long.MIN_VALUE;
+
+  /** How much of one side's surprise the other side of the same game shares. */
+  static final double SHARED = 0.42;
+
+  /** Variance a level gains per day: half a rank (one standard deviation) in half a year. */
+  static final double DRIFT_PER_DAY = 0.25 / 182;
+
+  /** Log-odds of winning per rank of difference: one rank better wins about 68% of even games. */
+  static final double RESULT_SLOPE = 0.75;
+
+  /** Uncertainty before the first game, with a rank in the record and without. */
+  static final double DECLARED_SD = 1.5;
+
+  static final double UNKNOWN_SD = 3.0;
+
+  /** A grade this many standard deviations off counts half: one collapse is not a new level. */
+  private static final double TAIL = 5;
+
+  private static final int ROUNDS = 10;
+
+  // The spread of one game's grade by level, from players with several games in the data.
+  private static final double[] LEVELS = {1, 3, 5, 7, 9, 10, 11};
+  private static final double[] SPREADS = {1.9, 2.2, 2.4, 2.3, 1.8, 1.0, 0.75};
+
+  // Judged moves of a side: how much higher the grade reads, and how much wider it spreads.
+  private static final double[] MOVES = {40, 57, 70, 80, 90};
+  private static final double[] LONGER = {1.3, 1.0, 0.25, 0.05, -0.2};
+  private static final double[] WIDER = {1.5, 1.34, 1.13, 1.1, 1.0};
+
+  /**
+   * A graded game.
+   *
+   * @param day epoch day, or {@link #NO_DAY}
+   * @param black the player's id, "" for nobody
+   * @param blackLevel the level Black's moves were graded at, NaN when they do not count
+   * @param blackMoves Black's judged moves
+   * @param declaredBlack the rank the record gives Black on the level scale, NaN for none
+   * @param outcome 1 when Black won, -1 when White won, 0 when unknown or drawn
+   */
+  public record Game(
+      int id,
+      long day,
+      String black,
+      String white,
+      double blackLevel,
+      double whiteLevel,
+      int blackMoves,
+      int whiteMoves,
+      double declaredBlack,
+      double declaredWhite,
+      int outcome) {}
+
+  /** One player's side of a game while the model runs. */
+  private static final class Entry {
+    final Game game;
+    final boolean black;
+    final long day;
+    final double grade;
+    final double wide;
+    Entry other;
+    double level; // hindsight, from the round before
+    double sd;
+    double shown;
+
+    Entry(Game game, boolean black, long day) {
+      this.game = game;
+      this.black = black;
+      this.day = day;
+      double g = black ? game.blackLevel : game.whiteLevel;
+      int moves = black ? game.blackMoves : game.whiteMoves;
+      grade = g - at(MOVES, LONGER, moves);
+      wide = at(MOVES, WIDER, moves);
+    }
+
+    int outcome() {
+      return black ? game.outcome : -game.outcome;
+    }
+  }
+
+  private static final class Player {
+    final List<Entry> games = new ArrayList<>();
+    double start;
+    double startSd;
+    SkillTrack.Point[] points;
+  }
+
+  private SkillModel() {}
+
+  /** Every player's track, in the order the players first appear. */
+  public static Map<String, SkillTrack> fit(Collection<Game> games) {
+    List<Game> ordered = new ArrayList<>(games);
+    // games without a date come first: whatever they say is old
+    ordered.sort(Comparator.comparingLong(Game::day));
+    Map<String, Player> players = new LinkedHashMap<>();
+    double sum = 0;
+    int count = 0;
+    long first = ordered.stream().mapToLong(Game::day).filter(d -> d != NO_DAY).min().orElse(0);
+    for (Game g : ordered) {
+      long day = g.day == NO_DAY ? first : g.day;
+      Entry b = entry(players, g, true, day);
+      Entry w = entry(players, g, false, day);
+      if (b != null && w != null) {
+        b.other = w;
+        w.other = b;
+      }
+      for (Entry e : Arrays.asList(b, w)) {
+        if (e == null) continue;
+        sum += e.grade;
+        count++;
+      }
+    }
+    if (count == 0) return Map.of();
+    double middle = sum / count;
+    for (Player p : players.values()) {
+      Entry e = p.games.get(0);
+      double declared = e.black ? e.game.declaredBlack : e.game.declaredWhite;
+      boolean known = Double.isFinite(declared);
+      p.start = known ? declared : middle;
+      p.startSd = known ? DECLARED_SD : UNKNOWN_SD;
+      double mean = p.games.stream().mapToDouble(x -> x.grade).average().orElse(middle);
+      double weight = p.games.size() / (p.games.size() + 4.5 / (p.startSd * p.startSd));
+      for (Entry x : p.games) {
+        x.level = weight * mean + (1 - weight) * p.start;
+        x.sd = p.startSd;
+      }
+    }
+    for (int round = 0; round < ROUNDS; round++) {
+      for (Player p : players.values()) solve(p);
+    }
+    Map<String, SkillTrack> tracks = new LinkedHashMap<>();
+    for (Map.Entry<String, Player> e : players.entrySet()) {
+      tracks.put(e.getKey(), new SkillTrack(Arrays.asList(e.getValue().points)));
+    }
+    return tracks;
+  }
+
+  private static Entry entry(Map<String, Player> players, Game g, boolean black, long day) {
+    String id = black ? g.black : g.white;
+    double grade = black ? g.blackLevel : g.whiteLevel;
+    if (id == null || id.isEmpty() || !Double.isFinite(grade)) return null;
+    Entry e = new Entry(g, black, day);
+    players.computeIfAbsent(id, k -> new Player()).games.add(e);
+    return e;
+  }
+
+  /** One player's levels, with every other player's as they stand. */
+  private static void solve(Player p) {
+    int n = p.games.size();
+    double[] before = new double[n];
+    double[] beforeVar = new double[n];
+    double[] after = new double[n];
+    double[] afterVar = new double[n];
+    double m = p.start;
+    double v = p.startSd * p.startSd;
+    for (int i = 0; i < n; i++) {
+      Entry e = p.games.get(i);
+      if (i > 0) v += DRIFT_PER_DAY * (e.day - p.games.get(i - 1).day);
+      before[i] = m;
+      beforeVar[i] = v;
+      double seen = e.grade;
+      double noise = spread(e.level) * e.wide;
+      noise *= noise;
+      Entry o = e.other;
+      if (o != null) {
+        double ratio = spread(e.level) / spread(o.level);
+        seen -= SHARED * ratio * (o.grade - o.level);
+        noise = noise * (1 - SHARED * SHARED) + SHARED * SHARED * ratio * ratio * o.sd * o.sd;
+      }
+      e.shown = seen;
+      double off = (seen - e.level) * (seen - e.level) / noise;
+      noise *= (TAIL + off) / (TAIL + 1);
+      double gain = v / (v + noise);
+      m += gain * (seen - m);
+      v *= 1 - gain;
+      if (o != null && e.outcome() != 0) {
+        double win = 1 / (1 + Math.exp(-RESULT_SLOPE * (e.level - o.level)));
+        win = Math.max(0.05, Math.min(0.95, win));
+        double info = RESULT_SLOPE * RESULT_SLOPE * win * (1 - win);
+        double wants = e.level + ((e.outcome() > 0 ? 1 : 0) - win) * RESULT_SLOPE / info;
+        double g = v / (v + 1 / info + o.sd * o.sd);
+        m += g * (wants - m);
+        v *= 1 - g;
+      }
+      after[i] = m;
+      afterVar[i] = v;
+    }
+    double hind = after[n - 1];
+    double hindVar = afterVar[n - 1];
+    p.points = new SkillTrack.Point[n];
+    for (int i = n - 1; i >= 0; i--) {
+      if (i < n - 1) {
+        double back = afterVar[i] / beforeVar[i + 1];
+        hind = after[i] + back * (hind - before[i + 1]);
+        hindVar = afterVar[i] + back * back * (hindVar - beforeVar[i + 1]);
+      }
+      Entry e = p.games.get(i);
+      e.level = hind;
+      e.sd = Math.sqrt(hindVar);
+      p.points[i] =
+          new SkillTrack.Point(
+              e.game.id,
+              e.game.day,
+              before[i],
+              after[i],
+              Math.sqrt(afterVar[i]),
+              hind,
+              e.sd,
+              e.shown);
+    }
+  }
+
+  /** The spread of one game's grade for a player of {@code level}. */
+  public static double spread(double level) {
+    return at(LEVELS, SPREADS, level);
+  }
+
+  /** Straight lines between the points, flat beyond both ends. */
+  private static double at(double[] x, double[] y, double v) {
+    if (!(v > x[0])) return y[0];
+    for (int i = 1; i < x.length; i++) {
+      if (v < x[i]) return y[i - 1] + (y[i] - y[i - 1]) * (v - x[i - 1]) / (x[i] - x[i - 1]);
+    }
+    return y[y.length - 1];
+  }
+
+  /**
+   * The rank a record gives a player on the level scale (1 dan is 1, 1 kyu is 0, professionals are
+   * 10), or NaN when it names none.
+   */
+  public static double declared(String rank) {
+    if (rank == null) return Double.NaN;
+    String r = rank.trim().toLowerCase(java.util.Locale.ROOT);
+    if (r.isEmpty()) return Double.NaN;
+    if (r.contains("p") || r.contains("职业") || r.contains("職業") || r.contains("프로")) return 10;
+    int number = number(r);
+    if (number <= 0) return Double.NaN;
+    if (r.contains("k") || r.contains("级") || r.contains("級") || r.contains("급")) {
+      return 1.0 - Math.min(number, 30);
+    }
+    if (r.contains("d") || r.contains("段") || r.contains("단")) return Math.min(number, 9);
+    return Double.NaN;
+  }
+
+  private static final Map<Character, Integer> CJK = digits();
+
+  private static Map<Character, Integer> digits() {
+    Map<Character, Integer> m = new HashMap<>();
+    String all = "初一二三四五六七八九十";
+    m.put('初', 1);
+    for (int i = 1; i < all.length(); i++) m.put(all.charAt(i), i);
+    return m;
+  }
+
+  private static int number(String r) {
+    int n = 0;
+    boolean any = false;
+    for (int i = 0; i < r.length(); i++) {
+      char c = r.charAt(i);
+      if (c >= '0' && c <= '9') {
+        n = Math.min(999, n * 10 + c - '0');
+        any = true;
+      } else if (any) {
+        break;
+      } else if (CJK.containsKey(c)) {
+        return CJK.get(c);
+      }
+    }
+    return any ? n : -1;
+  }
+}
