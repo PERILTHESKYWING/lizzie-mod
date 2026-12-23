@@ -11,6 +11,8 @@ the player's own moves. This page describes how it works and where the code is.
   Fox rank are the KataGo level (10 级 to 11 段, with the 强 half steps from 强1段 to 强10段) and
   the real-world grade, which also tell apart the levels that share a Fox rank. 等级对照表 opens
   the whole community table (`CoachRankTable`); a click on a row, or Enter, picks that level.
+- **棋风** (playing style): 自然 (default), 好战, 实地, 外势, 稳健 or 教学 (`OpponentStyles`); see
+  below.
 - **训练方式**: 边下边提醒 (default), 实战后复盘 or 边下边分析 (`TrainingMode.CHOICES`).
 - **执棋**: 执黑, 执白 or 随机. With a handicap the player always takes Black and receives the
   stones, and komi is 0.5.
@@ -25,27 +27,86 @@ model off the event thread (`HumanSlModelCheck`) and downloads it into a resumab
 
 ## The opponent
 
-`HumanSlAnalysisRunner.chooseMove` picks the AI's move with KataGo's analysis engine and the
-HumanSL model. Each level plays with the settings of the `gtp_human*_example.cfg` config the rank
-table was measured with (`HumanSlPlaySettings`):
+Each turn is one search (`OpponentTurn`, asked by `HumanSlAnalysisRunner.chooseMove`) that also
+looks at the moves people play. The move is drawn from:
 
-- **10 级 to 1 级** (野狐 17-18K to 1K): the move is sampled straight from the HumanSL policy of a
-  pre-AlphaZero profile, `preaz_20k` to `preaz_7k`, from two root symmetries
-  (`HumanPolicySampler`), as `gtp_human5k_example.cfg` plays. Repeated openings get different
-  replies, and the AI makes the mistakes players of the rank make.
-- **1 段 to 11 段** (野狐 1D to 10D): one search with the level's config: a `rank_` profile from
-  `rank_5k` to `rank_9d`, 60 to 400 visits, its PiKL lambda, human exploration and temperatures.
-  The analysis engine never chooses a move, so `HumanSlChosenMove` works out the move genmove
-  would choose, after KataGo's `getPlaySelectionValues`: every legal move's human odds times
-  exp((utility − best utility) / lambda), with moves the search did not reach at the average
-  utility; the pass keeps the share the search gives it; then the temperature sharpens the
-  result. A lower lambda lets KataGo, not the human model, decide. The search keeps genmove's
-  `wideRootNoise` of 0, which the analysis engine would otherwise raise. A search stops at its
-  visits or at the move budget; 强10段 and 11段, with 200 and 400 visits, get twice the budget
-  (`moveTimeFactor`). On an Apple Silicon Mac with the B11 network, 11段's 400 visits take about
-  11 seconds and 强10段's 200 between 5 and 9.
-- **Passing:** from 40% of the board on, or after the player passed. A kyu level asks a 40-visit
-  search; a dan level passes when its own search prefers to.
+1. the odds of the HumanSL profile, that is, how often players of the rank play each move;
+2. times exp((utility − best utility) / lambda), KataGo's PiKL, which cuts the odds of moves the
+   search dislikes, with moves the search did not reach at the average utility
+   (`HumanSlChosenMove`, after KataGo's `getPlaySelectionValues`; the pass keeps the share the
+   search gives it);
+3. what the playing style thinks of the move (`StyleWeights`).
+
+The levels (`CoachLevel`, `HumanSlPlaySettings`):
+
+- **10 级 to 9 段** (野狐 17-18K to 9D): the HumanSL profile of the level's own Fox rank,
+  `rank_17k` to `rank_9d`, 80 visits and a lambda of 2, which leaves the odds nearly alone and only
+  takes out the worst misreadings. The temperature damps moves under 1% and nothing else. A 强 half
+  step halves the lambda.
+- **10 段 to 11 段**: no profile is strong enough, so `rank_9d` with 100 to 400 visits and a lambda
+  from 0.95 down to 0.01, which hands the choice to KataGo step by step. 强10段 and 11段 get twice
+  the move budget (`moveTimeFactor`).
+- **Handicap:** the profile names both ranks, such as `rank_1k_3d` for a 3 dan who gives three
+  stones. Players who give a handicap play differently from an even game, and the model learned that
+  from real handicap games.
+
+The human network is evaluated once, at the root. The earlier settings also explored with it inside
+the tree, which cost a second network evaluation for every visit and most of a move's time.
+
+### How the levels were measured
+
+The levels were compared with what players really played, on 436 positions from 380 even 19×19 Fox
+games of 17 kyu to 9 dan, December 2026. "Before" is the level as it was until then. The chance
+of the real move is the geometric mean of the odds a level gives to the move the player chose, which
+rewards honest odds: a level that is too sure of itself scores badly. Points lost are per move, by
+the same KataGo search for players and levels. The earlier dan levels are worked out from that search
+too; where the exact old search was run as well, the two agreed.
+
+| Fox rank | Positions | Points lost: players | before | now | Chance of the real move: before | now |
+|---|---|---|---|---|---|---|
+| 11-17k | 115 | 1.55 | 1.91 | 1.80 | 20% | 21% |
+| 5-10k | 103 | 1.93 | 1.91 | 1.67 | 19% | 18% |
+| 1-4k | 66 | 0.90 | 1.08 | 0.88 | 20% | 21% |
+| 1-3d | 47 | 0.71 | 0.77 | 0.76 | 28% | 30% |
+| 4-6d | 60 | 0.72 | 0.56 | 0.49 | 19% | 28% |
+| 7-9d | 45 | 0.25 | 0.27 | 0.30 | 37% | 38% |
+
+What it says, so that it need not be found again:
+
+- The levels before December 2026 took a profile about five ranks weaker (3 段 played `rank_3k`) and
+  sharpened it with a low temperature. That gives about the right strength and the wrong moves.
+- A temperature below 1 on the usual moves, a penalty on points lost, or cutting rare bad moves all
+  make kyu levels less like kyu players. Kyu players do lose five points at once, one move in
+  thirteen.
+- The kyu profiles from before AlphaZero (`preaz_`) and the plain ones match equally well.
+- On the same positions every level loses less than the one before it. Half the lambda is worth half
+  a rank; a lambda of 0.7 already more than a whole one.
+
+### Playing styles
+
+A style (`featurecat.lizzie.opponent`) says how much it likes each move; `StyleWeights` applies it.
+Good moves (up to 2 points lost), small mistakes and big ones each keep their share of the odds, so
+a style changes which move is played and not how well. On the measured positions a style changes
+about one move in six, and the points lost per move stay the same:
+
+| Style | What changes, against 自然 |
+|---|---|
+| 好战 | contact moves 63% instead of 53%; more cuts |
+| 实地 | first 90 moves: third line or lower 73% instead of 58% |
+| 外势 | first 90 moves: third line or lower 44%, fifth or higher 24% instead of 19% |
+| 稳健 | fewer contact moves away from its own stones, fewer cuts, moves that settle the score |
+| 教学 | see below |
+
+**教学** looks one move further. For up to five good moves it asks what the player would face after
+each: how many players of the rank find a good answer, and what missing it costs (`Lesson`). It
+prefers moves where a fifth to three fifths find it and it matters. More than 12 points ahead it also
+takes moves that lose up to 3.5 points if they leave such a position. The questions are asked at once
+and only when the first search was quick; a slow computer plays on without them.
+
+A new style is a class of its own and one line in `OpponentStyles`, plus its two texts.
+
+- **Passing:** from 40% of the board on, or after the player passed, when the level's search prefers
+  to.
 - **Resigning:** as in the configs: a kyu level after 20 turns below 0.5% and 40 points behind, a
   dan level after 10 turns below 1% and 20 points behind (`AiResignation`).
 - **Ending:** two passes end the game, and KataGo counts it (`GameResult`).
@@ -55,9 +116,10 @@ verification of human candidates above (`HumanLikeMoveSelector`).
 
 `HumanThinkTime` paces each reply by how obvious it is for players of the rank.
 
-The engine runs with one analysis thread and eight search threads (`HumanSlLaunchProfile`). On
-Apple Silicon every GPU batch is padded to four (`metalPadBatch`), so Metal compiles one GPU
-program during 准备中 instead of one for each new batch size during the game.
+The engine runs with one analysis thread and eight search threads (`HumanSlLaunchProfile`); a level
+uses one of them for each 20 visits, since more would spread its visits over moves that deserve
+none. On Apple Silicon every GPU batch is padded to four (`metalPadBatch`), so Metal compiles one
+GPU program during 准备中 instead of one for each new batch size during the game.
 
 ## During the game
 
@@ -102,6 +164,11 @@ swing: about 18 points in the opening and a few points in the late endgame at 3 
 Once the game is decided, the win chance hardly moves, so points lost count too, but only big
 losses. Far ahead, giving a few points to play safe is sound; far behind, a few points change
 nothing.
+
+**A hard spot** is a position where at least half of the rank misses the good moves and that costs
+four points or more on average (`Lesson.isHardSpot`). The card says how many players of the level
+find a good move there, and the summary counts the ones the player solved. In real Fox games it is
+about one kyu position in eight and one dan position in twenty.
 
 **妙手** is KataGo's choice where fewer than 10% of players of the rank play it and their usual
 move loses at least 5%.
@@ -155,7 +222,8 @@ What it shows:
 The move card becomes a short summary (`CoachPanelState.Summary`). It shows:
 
 - 你赢了, 你输了 or 和棋, with the result;
-- one line of numbers: moves, key mistakes (恶手) and hints in 边下边提醒, and take-backs;
+- one line of numbers: moves, key mistakes (恶手), hard spots solved and hints in 边下边提醒, and
+  take-backs;
 - two buttons. 开始复盘 leaves AI 陪练 and the game is analysed in the usual view. 再来一盘
   ends the session and opens the setup sheet again with the same choices.
 
