@@ -51,7 +51,8 @@ class ChosenLanguageTest {
         for (String line : Files.readAllLines(file)) {
           int comment = line.indexOf("//");
           String code = comment < 0 ? line : line.substring(0, comment);
-          if (code.contains("getBundle(\"l10n")) own.add(file.getFileName().toString());
+          if (code.contains("getBundle(\"l10n.DisplayStrings\")"))
+            own.add(file.getFileName().toString());
         }
       }
     }
