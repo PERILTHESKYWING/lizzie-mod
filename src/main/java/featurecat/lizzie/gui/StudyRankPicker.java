@@ -1,13 +1,13 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.study.StudyRank;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
-import java.awt.BasicStroke;
-import java.awt.BorderLayout;
 import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JPanel;
@@ -24,8 +24,7 @@ final class StudyRankPicker extends JPanel {
     this.changed = changed;
     setOpaque(false);
     setToolTipText(StudyTexts.get("Study.yourRank"));
-    StudyText you = StudyText.muted(StudyTexts.get("Study.you"));
-    add(StudyRow.natural(2, you.oneLine(), down), BorderLayout.WEST);
+    add(down, BorderLayout.WEST);
     add(new Label(), BorderLayout.CENTER);
     add(up, BorderLayout.EAST);
     show(rank);

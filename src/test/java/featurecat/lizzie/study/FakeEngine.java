@@ -39,15 +39,15 @@ public final class FakeEngine implements StudyEngine.Link {
   /** The only first move a query allows, or "". */
   public static String only(JSONObject query) {
     JSONArray allowed = query.optJSONArray("allowMoves");
-    return allowed == null
-        ? ""
-        : allowed.getJSONObject(0).getJSONArray("moves").getString(0);
+    return allowed == null ? "" : allowed.getJSONObject(0).getJSONArray("moves").getString(0);
   }
 
   /** An answer with a lead and nothing else. */
   public static JSONObject lead(double lead) {
     return new JSONObject()
-        .put("rootInfo", new JSONObject().put("visits", 1).put("winrate", 0.5).put("scoreLead", lead))
+        .put(
+            "rootInfo",
+            new JSONObject().put("visits", 1).put("winrate", 0.5).put("scoreLead", lead))
         .put("moveInfos", new JSONArray());
   }
 

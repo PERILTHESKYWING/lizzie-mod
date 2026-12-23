@@ -15,8 +15,8 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.Scrollable;
 
 /**
- * The parts of a study view under each other, each as wide as the column and as high as it needs
- * at that width.
+ * The parts of a study view under each other, each as wide as the column and as high as it needs at
+ * that width.
  */
 final class StudyColumn extends JPanel implements Scrollable {
   /** A part whose height depends on its width, such as wrapped text. */
@@ -31,7 +31,9 @@ final class StudyColumn extends JPanel implements Scrollable {
     this(0);
   }
 
-  /** @param side the empty border left and right of the parts */
+  /**
+   * @param side the empty border left and right of the parts
+   */
   StudyColumn(int side) {
     this.side = side;
     setOpaque(false);

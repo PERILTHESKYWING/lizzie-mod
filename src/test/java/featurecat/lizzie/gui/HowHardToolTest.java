@@ -120,8 +120,33 @@ class HowHardToolTest {
               tool.tally().counts().stream().map(StudyTally.Count::number).toList());
           assertTrue(tool.grillButton().isVisible());
           tool.grillButton().doClick(0);
-          assertEquals(5, desk.grilled.get(0).number());
-          assertEquals(1, desk.grilled.size());
+          assertEquals(java.util.List.of(3, 5), grilled(), "both can be learned at this rank");
+          return null;
+        });
+  }
+
+  private java.util.List<Integer> grilled() {
+    return desk.grilled.stream().map(featurecat.lizzie.study.StudyMove::number).toList();
+  }
+
+  @Test
+  void aCountShowsOnlyItsMistakesAndGrillsThem() throws Exception {
+    open(HowHardToolTest::ranks);
+    until(() -> tool.rows().size() == 3 && tool.rows().stream().allMatch(r -> r.word() != null));
+    edt(
+        () -> {
+          tool.settle();
+          tool.open(3);
+          tool.filter(1);
+          assertEquals(1, tool.tally().chosen());
+          assertFalse(tool.rows().get(0).isShowing() || tool.rows().get(0).getParent() != null);
+          assertFalse(tool.rows().get(0).isOpen(), "a row that is gone is not open");
+          assertNotNull(tool.rows().get(1).getParent());
+          tool.grillButton().doClick(0);
+          assertEquals(java.util.List.of(5), grilled());
+          tool.filter(1);
+          assertEquals(-1, tool.tally().chosen());
+          assertNotNull(tool.rows().get(0).getParent());
           return null;
         });
   }
@@ -137,7 +162,9 @@ class HowHardToolTest {
           assertSame(before, desk.game.current);
           assertNotNull(desk.game.marks);
           assertTrue(tool.rows().get(0).isOpen());
-          assertEquals("Q4 was the move. Most 1d players find it.", tool.rows().get(0).detail());
+          assertEquals(
+              "You played C3. Q4 was the move. Most 1d players find it.",
+              tool.rows().get(0).detail());
           desk.game.current = root;
           tool.boardChanged();
           assertNull(desk.game.marks, "the marks belong to that position only");

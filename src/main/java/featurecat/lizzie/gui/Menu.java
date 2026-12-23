@@ -1042,7 +1042,6 @@ public class Menu extends JMenuBar {
     mainPanelSettings.add(showNewBoardConfirmDialog);
     mainPanelSettings.add(showReplaceFileConfirmDialog);
 
-
     final JFontCheckBoxMenuItem suggestion1 =
         new JFontCheckBoxMenuItem(resourceBundle.getString("Menu.winrate")); // ("胜率");
     suggestion1.addActionListener(

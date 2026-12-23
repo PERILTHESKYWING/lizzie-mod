@@ -2,7 +2,9 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.util.Utils;
 
-/** Everything of the study tools the main window holds: the panel beside the board and its tools. */
+/**
+ * Everything of the study tools the main window holds: the panel beside the board and its tools.
+ */
 final class StudyHome {
   private final StudyDesk desk;
   private final StudyPanel panel;

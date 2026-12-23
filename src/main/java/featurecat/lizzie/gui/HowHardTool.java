@@ -10,8 +10,6 @@ import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyRank;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -32,7 +30,7 @@ import javax.swing.Timer;
 final class HowHardTool implements StudyTool {
   static final String SIDE_KEY = "study-side";
 
-  private static final Color SLIP = StudyUi.WOOD;
+  private static final Color SLIP = StudyUi.RED;
   private static final Color STRETCH = StudyUi.GREEN;
   private static final Color BEYOND = StudyUi.QUIET;
 
@@ -40,6 +38,10 @@ final class HowHardTool implements StudyTool {
   private static final int LOOK_MILLIS = 700;
 
   private static final int BEAT_MILLIS = 70;
+
+  /** The kinds of mistakes counted at the top. */
+  private static final List<Difficulty> COUNTED =
+      List.of(Difficulty.SLIP, Difficulty.STRETCH, Difficulty.BEYOND);
 
   enum Page {
     MISTAKES,
@@ -69,7 +71,7 @@ final class HowHardTool implements StudyTool {
   private final StudyRankPicker rank;
   private final StudyButton mistakesTab;
   private final StudyButton nextTab;
-  private final StudyTally tally = new StudyTally();
+  private final StudyTally tally = new StudyTally(this::filter);
   private final StudyNotice notice;
   private final StudyColumn list = new StudyColumn();
   private final StudyButton grill;
@@ -84,6 +86,10 @@ final class HowHardTool implements StudyTool {
   private BoardHistoryNode root;
   private String seen = "";
   private Item chosen;
+
+  /** The one kind of mistake on show, or null for all. */
+  private Difficulty only;
+
   private boolean marked;
   private boolean open;
   private boolean findsAsked;
@@ -99,7 +105,7 @@ final class HowHardTool implements StudyTool {
     mistakesTab =
         StudyButton.choice(StudyTexts.get("Study.mistakes"), () -> showPage(Page.MISTAKES));
     nextTab = StudyButton.choice("", () -> showPage(Page.NEXT_RANK));
-    grill = StudyButton.main("", this::grillStretches);
+    grill = StudyButton.main("", this::grill);
     lookLater = new Timer(LOOK_MILLIS, event -> look());
     lookLater.setRepeats(false);
     build();
@@ -198,6 +204,7 @@ final class HowHardTool implements StudyTool {
     choose(null);
     unmark();
     seen = "";
+    only = null;
     findsAsked = false;
     stepsDone = false;
     notice.hide();
@@ -336,10 +343,7 @@ final class HowHardTool implements StudyTool {
             item.row.setWord(step.better(), StudyUi.TEXT);
             item.row.setDetail(
                 StudyTexts.get(
-                    "Study.step.why",
-                    next.label(),
-                    step.better(),
-                    step.move().played()));
+                    "Study.step.why", next.label(), step.better(), step.move().played()));
           }
           if (steps.isEmpty()) notice.show(StudyTexts.get("Study.noSteps", next.label()));
           else notice.hide();
@@ -385,9 +389,22 @@ final class HowHardTool implements StudyTool {
 
   private void layOut() {
     list.clear();
-    for (Item item : items.values()) list.put(item.row, 2);
+    for (Item item : items.values()) {
+      if (only == null || item.label != null && item.label.difficulty() == only) {
+        list.put(item.row, 2);
+      }
+    }
     count();
     StudyPanel.refresh(list);
+  }
+
+  /** A click on a count shows only those mistakes; another click shows all again. */
+  void filter(int count) {
+    if (page != Page.MISTAKES) return;
+    Difficulty picked = COUNTED.get(count);
+    only = only == picked ? null : picked;
+    if (chosen != null && only != null && chosen.label.difficulty() != only) choose(null);
+    layOut();
   }
 
   /** Writes the words that are known one after the other, from the top of the list. */
@@ -418,7 +435,9 @@ final class HowHardTool implements StudyTool {
               new StudyTally.Count(
                   items.size(),
                   StudyTexts.get("Study.steps", nextRank().label()),
-                  StudyUi.WOOD)));
+                  StudyUi.WOOD,
+                  null)));
+      tally.choose(-1);
       return;
     }
     int[] found = new int[Difficulty.values().length];
@@ -427,16 +446,19 @@ final class HowHardTool implements StudyTool {
     }
     tally.setVisible(items.values().stream().anyMatch(i -> i.find == null));
     tally.show(
-        List.of(
-            new StudyTally.Count(
-                found[Difficulty.SLIP.ordinal()], StudyTexts.get("Study.slip"), SLIP),
-            new StudyTally.Count(
-                found[Difficulty.STRETCH.ordinal()], StudyTexts.get("Study.stretch"), STRETCH),
-            new StudyTally.Count(
-                found[Difficulty.BEYOND.ordinal()], StudyTexts.get("Study.beyond"), BEYOND)));
-    int stretches = found[Difficulty.STRETCH.ordinal()];
-    grill.setVisible(stretches > 0);
-    grill.setText(StudyTexts.get("Study.grill"));
+        COUNTED.stream()
+            .map(
+                d ->
+                    new StudyTally.Count(
+                        found[d.ordinal()],
+                        word(d),
+                        color(d),
+                        StudyTexts.get(meaning(d), rank.rank().label())))
+            .toList());
+    tally.choose(only == null ? -1 : COUNTED.indexOf(only));
+    int moves = drill().size();
+    grill.setVisible(moves > 0);
+    grill.setText(StudyTexts.get(moves == 1 ? "Study.grill.one" : "Study.grill", moves));
   }
 
   List<StudyMoveRow> rows() {
@@ -520,30 +542,40 @@ final class HowHardTool implements StudyTool {
         finder -> {
           if (finder != null && finder.index() <= rank.rank().index()) return;
           item.row.setDetail(
-              why(item)
-                  + " "
-                  + (finder == null
+              StudyTexts.join(
+                  why(item),
+                  finder == null
                       ? StudyTexts.get("Study.finder.none")
                       : StudyTexts.get("Study.finder", finder.label())));
         });
   }
 
   private String why(Item item) {
-    return StudyTexts.get(
+    String key =
         switch (item.label.difficulty()) {
           case SLIP -> "Study.slip.why";
           case STRETCH -> "Study.stretch.why";
           case BEYOND -> "Study.beyond.why";
           case UNCLEAR -> "Study.unclear.why";
-        },
-        item.played.move().best(),
-        rank.rank().label());
+        };
+    StudyMove move = item.played.move();
+    return StudyTexts.join(
+        StudyTexts.get("Study.played", move.played()),
+        StudyTexts.get(key, move.best(), rank.rank().label()));
   }
 
   private String share(GameStudy.Label label) {
     if (label.difficulty() == Difficulty.UNCLEAR) return null;
     return StudyTexts.get(
         "Study.share", rank.rank().label(), (int) Math.round(100 * label.found()));
+  }
+
+  private static String meaning(Difficulty difficulty) {
+    return switch (difficulty) {
+      case SLIP -> "Study.slip.what";
+      case STRETCH -> "Study.stretch.what";
+      default -> "Study.beyond.what";
+    };
   }
 
   private static String word(Difficulty difficulty) {
@@ -569,15 +601,24 @@ final class HowHardTool implements StudyTool {
     return StudyUi.points(points);
   }
 
-  private void grillStretches() {
-    List<StudyMove> stretches = new ArrayList<>();
-    for (Item item : items.values()) {
-      if (item.label != null && item.label.difficulty() == Difficulty.STRETCH) {
-        stretches.add(item.played.move());
-      }
-    }
-    stretches.sort(Comparator.comparingInt(StudyMove::number));
+  /** The mistakes to drill: those picked, or all the player's rank can find. */
+  private List<StudyMove> drill() {
+    return items.values().stream()
+        .filter(item -> item.label != null && item.row.isWritten())
+        .filter(
+            item -> {
+              Difficulty difficulty = item.label.difficulty();
+              return only != null
+                  ? difficulty == only
+                  : difficulty == Difficulty.SLIP || difficulty == Difficulty.STRETCH;
+            })
+        .map(item -> item.played.move())
+        .toList();
+  }
+
+  private void grill() {
+    List<StudyMove> moves = drill();
     choose(null);
-    desk.grill(stretches);
+    desk.grill(moves);
   }
 }

@@ -10,8 +10,8 @@ import java.util.function.Consumer;
 
 /**
  * Compares a player's moves with what players of their rank, and of the next one, would have
- * played: how hard each missed move was, which moves were better than their rank finds, and where
- * a player one rank up would have gained points.
+ * played: how hard each missed move was, which moves were better than their rank finds, and where a
+ * player one rank up would have gained points.
  */
 public final class GameStudy {
   /** The ranks asked when looking for the weakest one that finds a move. */
@@ -78,8 +78,7 @@ public final class GameStudy {
   /** How hard the move {@code move} missed was for {@code rank}. */
   public CompletableFuture<Label> label(StudyMove move, StudyRank rank, StudyEngine.Job job) {
     return lens.view(move.before(), rank.profile(), job)
-        .thenApply(
-            view -> new Label(move, Difficulty.of(move, view), move.foundBy(view)));
+        .thenApply(view -> new Label(move, Difficulty.of(move, view), move.foundBy(view)));
   }
 
   /** The weakest rank that usually finds the move; null when even 9 dan players seldom do. */
@@ -167,9 +166,7 @@ public final class GameStudy {
 
   /** Asks about every item; {@code seen} hears each result that is not null as it comes. */
   static <T, R> CompletableFuture<List<R>> each(
-      List<T> items,
-      java.util.function.Function<T, CompletableFuture<R>> ask,
-      Consumer<R> seen) {
+      List<T> items, java.util.function.Function<T, CompletableFuture<R>> ask, Consumer<R> seen) {
     List<CompletableFuture<R>> asked = new ArrayList<>();
     for (T item : items) {
       asked.add(
@@ -182,8 +179,7 @@ public final class GameStudy {
     }
     return CompletableFuture.allOf(asked.toArray(CompletableFuture[]::new))
         .thenApply(
-            all ->
-                asked.stream().map(CompletableFuture::join).filter(r -> r != null).toList());
+            all -> asked.stream().map(CompletableFuture::join).filter(r -> r != null).toList());
   }
 
   /** Whether {@code failure} only says that the questions were dropped. */

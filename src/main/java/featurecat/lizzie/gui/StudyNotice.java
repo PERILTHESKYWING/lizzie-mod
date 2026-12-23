@@ -71,9 +71,7 @@ final class StudyNotice {
     }
     if (cause instanceof HumanLens.NoHumanNetwork) {
       show(
-          StudyTexts.get("Study.network"),
-          StudyTexts.get("Study.download"),
-          () -> download(again));
+          StudyTexts.get("Study.network"), StudyTexts.get("Study.download"), () -> download(again));
       return;
     }
     String reason = cause.getLocalizedMessage();

@@ -51,8 +51,7 @@ public final class HumanLens {
         .thenApply(
             answer -> {
               if (answer.human().length == 0) throw new NoHumanNetwork();
-              HumanView view =
-                  HumanView.of(answer.human(), position.width(), position.height());
+              HumanView view = HumanView.of(answer.human(), position.width(), position.height());
               store.put(key, view);
               return view;
             });

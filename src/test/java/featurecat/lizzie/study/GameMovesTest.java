@@ -33,7 +33,8 @@ public class GameMovesTest {
             0));
   }
 
-  public static MoveData candidate(String move, int order, int visits, double winrate, double lead) {
+  public static MoveData candidate(
+      String move, int order, int visits, double winrate, double lead) {
     MoveData data = new MoveData();
     data.coordinate = move;
     data.order = order;
@@ -127,15 +128,7 @@ public class GameMovesTest {
       moves.add(
           new GameMoves.Played(
               new StudyMove(
-                  i + 1,
-                  true,
-                  "D4",
-                  2 + i % 20,
-                  0,
-                  0.5,
-                  0.1,
-                  List.of(),
-                  StudyQueryTest.game()),
+                  i + 1, true, "D4", 2 + i % 20, 0, 0.5, 0.1, List.of(), StudyQueryTest.game()),
               root));
     }
     List<GameMoves.Played> mistakes = GameMoves.mistakes(moves);

@@ -35,10 +35,7 @@ class GameStudyTest {
   }
 
   private Difficulty label(Object... human) {
-    return study(q -> FakeEngine.human(human))
-        .label(move("D16", 5), DAN, job)
-        .join()
-        .difficulty();
+    return study(q -> FakeEngine.human(human)).label(move("D16", 5), DAN, job).join().difficulty();
   }
 
   @Test

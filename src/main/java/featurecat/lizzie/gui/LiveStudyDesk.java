@@ -115,7 +115,8 @@ final class LiveStudyDesk implements StudyDesk {
 
   @Override
   public StudyQuery query(BoardHistoryNode node) {
-    return StudyQuery.of(AnalysisRequestBuilder.buildRequest("study", node, 1, false, false, false));
+    return StudyQuery.of(
+        AnalysisRequestBuilder.buildRequest("study", node, 1, false, false, false));
   }
 
   @Override

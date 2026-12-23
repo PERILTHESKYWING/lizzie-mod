@@ -50,9 +50,7 @@ class HumanLensTest {
           assertThrows(
               CompletionException.class,
               () ->
-                  new HumanLens(engine, null)
-                      .view(QUERY, "rank_1d", new StudyEngine.Job())
-                      .join());
+                  new HumanLens(engine, null).view(QUERY, "rank_1d", new StudyEngine.Job()).join());
       assertInstanceOf(HumanLens.NoHumanNetwork.class, failure.getCause());
     }
   }

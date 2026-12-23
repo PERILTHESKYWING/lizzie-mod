@@ -24,4 +24,9 @@ final class StudyTexts {
   static String get(String key, Object... values) {
     return MessageFormat.format(get(key), values);
   }
+
+  /** Two sentences after each other; Chinese and Japanese put no space between them. */
+  static String join(String first, String second) {
+    return first + (first.endsWith("\u3002") ? "" : " ") + second;
+  }
 }

@@ -34,8 +34,7 @@ class StudyQueryTest {
     assertEquals("chinese", json.getString("rules"));
     assertEquals(2, json.getJSONArray("moves").length());
     assertEquals(
-        "SIDETOMOVE",
-        json.getJSONObject("overrideSettings").getString("reportAnalysisWinratesAs"));
+        "SIDETOMOVE", json.getJSONObject("overrideSettings").getString("reportAnalysisWinratesAs"));
   }
 
   @Test
@@ -58,7 +57,8 @@ class StudyQueryTest {
 
   @Test
   void limitsTheFirstMoveOfTheSideToMove() {
-    JSONObject allowed = game("Q16").only("D4", "D16").json().getJSONArray("allowMoves").getJSONObject(0);
+    JSONObject allowed =
+        game("Q16").only("D4", "D16").json().getJSONArray("allowMoves").getJSONObject(0);
     assertEquals("W", allowed.getString("player"));
     assertEquals("[\"D4\",\"D16\"]", allowed.getJSONArray("moves").toString());
     assertEquals(1, allowed.getInt("untilDepth"));

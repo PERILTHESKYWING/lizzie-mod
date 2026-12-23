@@ -149,9 +149,7 @@ public final class StudyQuery {
   /** The position after {@code move} by the side to move. */
   public StudyQuery play(String move) {
     StudyQuery next = copy();
-    next.json
-        .getJSONArray("moves")
-        .put(new JSONArray().put(blackToMove() ? "B" : "W").put(move));
+    next.json.getJSONArray("moves").put(new JSONArray().put(blackToMove() ? "B" : "W").put(move));
     return next;
   }
 
