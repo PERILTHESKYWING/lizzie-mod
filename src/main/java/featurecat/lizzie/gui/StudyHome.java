@@ -17,6 +17,7 @@ final class StudyHome {
   private final ThinkFirst thinkFirst;
   private HowHardTool howHard;
   private WorthTool worth;
+  private AgesTool ages;
 
   StudyHome(StudyDesk desk) {
     this.desk = desk;
@@ -55,6 +56,12 @@ final class StudyHome {
   void worth() {
     if (worth == null) worth = new WorthTool(desk);
     open(worth);
+  }
+
+  /** "What would they play?" in the position on the board. */
+  void ages() {
+    if (ages == null) ages = new AgesTool(desk);
+    open(ages);
   }
 
   StudyCaption caption() {

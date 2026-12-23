@@ -39,4 +39,25 @@ class StudyBoardTest {
     assertEquals(Color.RED.getRGB(), at(picture, STONE, 0, 0));
     assertEquals(black, at(picture, EMPTY + 40, 0, 0));
   }
+
+  @Test
+  void aWidePlateLeavesTheStoneBesideItAlone() throws Exception {
+    BufferedImage picture = new BufferedImage(400, 400, BufferedImage.TYPE_INT_RGB);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          StudyBoard board =
+              new StudyBoard(() -> new StudyBoard.Grid(20, 20, 20, 20, 19), (black, size) -> null)
+                  .over(point -> point == STONE);
+          board.setSize(400, 400);
+          board.tag(EMPTY, "1850", Color.RED, Color.RED, 0);
+          board.tag(EMPTY + 38, "1850", Color.RED, Color.RED, 0).settle();
+          Graphics2D g = picture.createGraphics();
+          board.paint(g);
+          g.dispose();
+        });
+    int black = Color.BLACK.getRGB();
+    assertEquals(Color.RED.getRGB(), at(picture, EMPTY, 0, 0));
+    assertEquals(black, at(picture, EMPTY, 12, 0), "nothing on the stone");
+    assertNotEquals(black, at(picture, EMPTY + 38, 12, 0), "a free plate is as wide as its word");
+  }
 }
