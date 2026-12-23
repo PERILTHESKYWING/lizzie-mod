@@ -1,1 +1,0 @@
-- **Next critical moment** (Train menu, Alt+Down, and Alt+Up for the one before) jumps to the next position of the game where one move is far better than any other, and hides the engine's moves and the move played for a few seconds so you can look for it. **Think first** (Train menu, off by default) does the same in every new position.
