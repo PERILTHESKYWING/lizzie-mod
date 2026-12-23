@@ -128,18 +128,17 @@ final class FoxImportDialog {
       List<String> names = accountNames(accounts.getText());
       Object selected = collection.getEditor().getItem();
       String collectionName = selected == null ? "" : selected.toString().trim();
-      if (names.isEmpty() || collectionName.isEmpty()) return null;
+      if (names.isEmpty() || collectionName.isEmpty()) {
+        warn(parent, text.apply("foxMissing"));
+        continue;
+      }
       LocalDate first;
       LocalDate last;
       try {
         first = parseDate(from.getText());
         last = parseDate(to.getText());
       } catch (DateTimeParseException e) {
-        JOptionPane.showMessageDialog(
-            parent,
-            format("foxBadDate", e.getParsedString()),
-            text.apply("importFox"),
-            JOptionPane.WARNING_MESSAGE);
+        warn(parent, format("foxBadDate", e.getParsedString()));
         continue;
       }
       if (first != null && last != null && first.isAfter(last)) {
@@ -158,6 +157,11 @@ final class FoxImportDialog {
       return new Choice(
           FoxNicknames.expand(names, settings.foxNicknames), collectionName, options(settings));
     }
+  }
+
+  private void warn(Component parent, String message) {
+    JOptionPane.showMessageDialog(
+        parent, message, text.apply("importFox"), JOptionPane.WARNING_MESSAGE);
   }
 
   /** Edits the nickname list; null when cancelled. */

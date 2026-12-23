@@ -523,9 +523,17 @@ public class SGFParser {
   }
 
   private static boolean parse(String value) {
-    // Drop anything outside "(;...)"
     boolean oriPlaySound = Lizzie.config.playSound;
     Lizzie.config.playSound = false;
+    try {
+      return parseGame(value);
+    } finally {
+      Lizzie.config.playSound = oriPlaySound;
+    }
+  }
+
+  private static boolean parseGame(String value) {
+    // Drop anything outside "(;...)"
     final Pattern SGF_PATTERN = Pattern.compile("(?s).*?(\\(\\s*;{0,1}.*\\))(?s).*?");
     Matcher sgfMatcher = SGF_PATTERN.matcher(value);
     if (sgfMatcher.matches()) {
@@ -575,8 +583,6 @@ public class SGFParser {
 
     String blackPlayer = "", whitePlayer = "";
     String result = "";
-    // boolean isChineseRule = true;
-    // boolean hasHandicap = false;
     Double komi = Lizzie.board.getHistory().getGameInfo().getKomi();
     boolean parsedKomiTag = false;
     // Support unicode characters (UTF-8)
@@ -800,26 +806,7 @@ public class SGFParser {
             } catch (NumberFormatException e) {
               e.printStackTrace();
             }
-          }
-          //          else if (tag.equals("HA")) {
-          //            try {
-          //              if (!tagContent.trim().isEmpty()) {
-          //                if (Integer.parseInt(tagContent.trim()) > 0) hasHandicap = true;
-          //              }
-          //            } catch (NumberFormatException e) {
-          //              e.printStackTrace();
-          //            }
-          //          }
-          //          else if (tag.equals("RU")) {
-          //            if (!tagContent.trim().isEmpty()) {
-          //              String rules = tagContent.toLowerCase();
-          //              if (rules.contains("japanese")
-          //                  || rules.contains("jp")
-          //                  || rules.contains("korean")
-          //                  || rules.contains("kr")) isChineseRule = false;
-          //            }
-          //          }
-          else {
+          } else {
             if (moveStart) {
               // Other SGF node properties
               if ("AE".equals(tag)) {
@@ -950,10 +937,6 @@ public class SGFParser {
         && (Lizzie.config.readKomi
             || isSetupOrHandicapGame(Lizzie.board.getHistory())
             || parseHandicapProperty(gameProperties.get("HA")) > 0)) {
-      //      if (!hasHandicap && komi == 0) {
-      //        if (isChineseRule) komi = 7.5;
-      //        else komi = 6.5;
-      //      }
       Lizzie.board.getHistory().getGameInfo().setKomi(parsedKomi.get());
     }
     Lizzie.frame.setPlayers(whitePlayer, blackPlayer);
@@ -975,7 +958,6 @@ public class SGFParser {
       Lizzie.board.addNodeProperties(gameProperties);
     }
     stabilizeRootSetupSideToPlay(Lizzie.board.getHistory());
-    Lizzie.config.playSound = oriPlaySound;
     return true;
   }
 

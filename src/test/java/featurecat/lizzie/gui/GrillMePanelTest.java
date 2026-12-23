@@ -260,4 +260,25 @@ class GrillMePanelTest {
       throw new AssertionError(e);
     }
   }
+
+  @Test
+  void aNewRoundShowsItsFirstRevealedAnswerToo() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          GrillMeControllerTest.FakeHost host = new GrillMeControllerTest.FakeHost();
+          GrillMeControllerTest.analysePuzzle(host);
+          GrillMePanel panel = panel(host, new GrillMeSettings(() -> null));
+          panel.open();
+          for (int round = 1; round <= 2; round++) {
+            panel.controller().start(GrillPicker.Side.WHITE);
+            panel.sync();
+            assertFalse(panel.popup().showing(), "round " + round + " starts without a pop-up");
+            panel.controller().reveal();
+            panel.sync();
+            assertTrue(panel.popup().showing(), "round " + round);
+          }
+          panel.controller().close();
+          panel.sync();
+        });
+  }
 }

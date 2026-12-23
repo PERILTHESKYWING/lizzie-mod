@@ -10,6 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.MultipleGradientPaint;
 import java.awt.Paint;
 import java.awt.RadialGradientPaint;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
 
@@ -22,6 +23,18 @@ final class WinrateGraphStyle {
   static final Color LABEL_EDGE = new Color(255, 255, 255, 42);
 
   private WinrateGraphStyle() {}
+
+  /** Side padding of a label's backdrop. */
+  static final int LABEL_PAD = 3;
+
+  /** How far a score label's baseline stays above its point, so the marker does not cover it. */
+  static final int SCORE_LABEL_GAP = 8;
+
+  /** Where labels may go in the graph (x, y, width, height): their backdrops stay inside it. */
+  static Rectangle labelBounds(int[] graph) {
+    return new Rectangle(
+        graph[0] + LABEL_PAD + 1, graph[1] + 1, graph[2] - 2 * LABEL_PAD - 2, graph[3] - 2);
+  }
 
   /** A curve stroke with round ends and joins, so segments meet without notches or gaps. */
   static Stroke curve(float width) {
@@ -51,7 +64,7 @@ final class WinrateGraphStyle {
   static void label(Graphics2D g, Graphics2D backdrop, String text, int x, int baselineY) {
     if (backdrop != null) {
       FontMetrics metrics = g.getFontMetrics();
-      int padX = 3;
+      int padX = LABEL_PAD;
       int padY = 1;
       int width = metrics.stringWidth(text) + padX * 2;
       int height = metrics.getAscent() + metrics.getDescent() + padY * 2;

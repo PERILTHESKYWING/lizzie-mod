@@ -93,7 +93,7 @@ public class Menu extends JMenuBar {
         : Double.parseDouble(txtKomi.getText().trim());
   }
 
-  private static void applyOrdinaryKomi(double value, boolean updateMenu) {
+  static void applyOrdinaryKomi(double value, boolean updateMenu) {
     Leelaz engine = Lizzie.leelaz;
     if (engine != null) {
       if (updateMenu) engine.komi(value);

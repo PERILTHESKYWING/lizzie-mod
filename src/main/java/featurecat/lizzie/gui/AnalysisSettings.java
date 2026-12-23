@@ -707,7 +707,10 @@ public class AnalysisSettings extends JDialog {
     Lizzie.config.analysisEnginePreLoad = newAnalysisEnginePreLoad;
     Lizzie.config.analysisReuseCurrentEngine = reuseCurrentEngine;
     Lizzie.config.analysisAlwaysOverride = newAnalysisAlwaysOverride;
-    Lizzie.config.analysisUseCurrentRules = newAnalysisUseCurrentRules;
+    AnalysisRulesChange.apply(
+        Lizzie.config,
+        Lizzie.board,
+        () -> Lizzie.config.analysisUseCurrentRules = newAnalysisUseCurrentRules);
     if ((!previousCommand.equals(Lizzie.config.analysisEngineCommand)
             || previousReuse != reuseCurrentEngine)
         && Lizzie.frame != null

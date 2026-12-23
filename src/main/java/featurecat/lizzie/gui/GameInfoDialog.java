@@ -6,6 +6,7 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.GameInfo;
+import featurecat.lizzie.rules.BoardHistoryList;
 import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -256,6 +257,10 @@ public class GameInfoDialog extends JDialog {
     super.setVisible(visible);
   }
 
+  void setKomiTextForTest(String komi) {
+    textFieldKomi.setText(komi);
+  }
+
   public void apply() {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     if (gameInfo != Lizzie.board.getHistory().getGameInfo()) {
@@ -270,37 +275,16 @@ public class GameInfoDialog extends JDialog {
     gameInfo.setPlayerBlack(playerBlack);
     gameInfo.setPlayerWhite(playerWhite);
     double requestedKomi = Double.parseDouble(textFieldKomi.getText());
-    boolean engineGameKomi = Menu.submitEngineGameKomi(requestedKomi);
-    if (!engineGameKomi) {
+    boolean komiChanged = Math.abs(requestedKomi - gameInfo.getKomi()) > 1e-6;
+    BoardHistoryList history = Lizzie.board.getHistory();
+    if (!Menu.submitEngineGameKomi(requestedKomi) && komiChanged) {
+      // The game keeps the komi even when the engine cannot take it now; results of the old
+      // komi are stale either way.
       gameInfo.setKomi(requestedKomi);
-      if (Lizzie.leelaz != null) Lizzie.leelaz.sendCommand("komi " + requestedKomi);
+      Lizzie.board.clearBestMovesAfter(history.getStart());
+      Menu.applyOrdinaryKomi(requestedKomi, true);
     }
-    //    if (!Lizzie.frame.komi.equals(textFieldKomi.getText())) {
-    //      Lizzie.leelaz.sendCommand("komi " + textFieldKomi.getText());
-    //      Lizzie.board.clearbestmovesafter(Lizzie.board.getHistory().getStart());
-    //      Lizzie.frame.komi = textFieldKomi.getText();
-    //      gameInfo.setKomi(Double.parseDouble(textFieldKomi.getText()));
-    //      if (Lizzie.frame.toolbar.setkomi != null)
-    //        Lizzie.frame.toolbar.setkomi.textFieldKomi.setText(textFieldKomi.getText());
-    //      if (Lizzie.frame.toolbar.setkomi != null)
-    //        Lizzie.frame.toolbar.setkomi.textFieldKomi.setText(textFieldKomi.getText());
-    //    }
-    Lizzie.board.getHistory().setGameInfo(gameInfo);
-    //    if (Lizzie.movelistframe != null)
-    //      Lizzie.movelistframe.setTitle(
-    //          resourceBundle.getString("Movelistframe.title1") // "超级鹰眼,"
-    //              + resourceBundle.getString("Movelistframe.titleBlack")
-    //              + "["
-    //              + Lizzie.board.getHistory().getGameInfo().getPlayerBlack()
-    //              + "]"
-    //              + resourceBundle.getString("Movelistframe.titleWhite")
-    //              + "["
-    //              + Lizzie.board.getHistory().getGameInfo().getPlayerWhite()
-    //              + "]"
-    //              + resourceBundle.getString("Movelistframe.titleLast"));
-    if (!engineGameKomi && Lizzie.leelaz != null && Lizzie.leelaz.isPondering()) {
-      Lizzie.leelaz.ponder();
-    }
+    history.setGameInfo(gameInfo);
     // close window
     setVisible(false);
   }

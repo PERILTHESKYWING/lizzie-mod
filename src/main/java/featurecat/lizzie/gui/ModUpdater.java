@@ -17,9 +17,12 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.text.MessageFormat;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -41,6 +44,9 @@ import org.slf4j.LoggerFactory;
 final class ModUpdater {
   private static final Logger LOGGER = LoggerFactory.getLogger(ModUpdater.class);
   private static final int MANIFEST_LIMIT = 64 * 1024;
+  private static final Pattern UPDATE_JAR =
+      Pattern.compile(
+          Pattern.quote(ModUpdateManifest.JAR_NAME) + "|lizzie-mod-[0-9a-f]{7,40}\\.jar");
 
   private final Window owner;
   private final ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
@@ -108,7 +114,9 @@ final class ModUpdater {
       Path target = jar.resolveSibling(versionedJarName(offer.commit()));
       background(
           () -> {
-            download(ModUpdateManifest.jarUrl(build), offer, target);
+            // Asked again before the restart: the build is already here and checked.
+            boolean waiting = names(cfg, target) && Files.size(target) == offer.jarSize();
+            if (!waiting) download(ModUpdateManifest.jarUrl(build), offer, target);
             SwingUtilities.invokeLater(() -> repointAndRestart(cfg, jar, target, offer.commit()));
           });
       return;
@@ -123,7 +131,7 @@ final class ModUpdater {
   /** Points the launcher at {@code target}, remembers what to expect, and offers a restart. */
   private void repointAndRestart(Path cfg, Path jar, Path target, String commit) {
     try {
-      repointLauncher(cfg, jar.getFileName().toString(), target.getFileName().toString());
+      repointLauncher(cfg, jar, target);
       ModUpdateNotice.expect(commit);
       removeOldVersionedJars(jar, target);
     } catch (IOException e) {
@@ -180,38 +188,60 @@ final class ModUpdater {
   }
 
   static boolean isUpdateJarName(String name) {
-    return name.equals(ModUpdateManifest.JAR_NAME)
-        || name.matches("lizzie-mod-[0-9a-f]{7,40}\\.jar");
+    return UPDATE_JAR.matcher(name).matches();
   }
 
-  /** The launcher config ({@code <App>.cfg}) next to {@code jar} that names it, or null. */
+  /**
+   * The launcher config ({@code <App>.cfg}) next to {@code jar}, or null: the one that names it, or
+   * another build when an update is waiting for the restart.
+   */
   static Path launcherConfig(Path jar) {
     Path dir = jar.getParent();
     if (dir == null) return null;
-    String name = jar.getFileName().toString();
     try (Stream<Path> files = Files.list(dir)) {
-      return files
-          .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".cfg"))
-          .filter(p -> readLatin1(p).contains(name))
+      List<Path> configs =
+          files
+              .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".cfg"))
+              .filter(p -> configuredJar(p) != null)
+              .toList();
+      return configs.stream()
+          .filter(p -> names(p, jar))
           .findFirst()
-          .orElse(null);
+          .orElse(configs.isEmpty() ? null : configs.get(0));
     } catch (IOException e) {
       return null;
     }
   }
 
+  /** The file name of the application jar the config starts, or null when it names none. */
+  static String configuredJar(Path cfg) {
+    Matcher named = UPDATE_JAR.matcher(readLatin1(cfg));
+    return named.find() ? named.group() : null;
+  }
+
+  private static boolean names(Path cfg, Path jar) {
+    return jar.getFileName().toString().equals(configuredJar(cfg));
+  }
+
   /**
-   * Replaces the jar file name in the launcher config (its {@code app.classpath}/{@code
-   * app.mainjar} lines) and keeps the previous config as {@code .bak}. Bytes are kept as they are.
+   * Makes the launcher config start {@code target} (its {@code app.classpath}/{@code app.mainjar}
+   * lines). Bytes are kept as they are. The {@code .bak} copy starts the running version, the one
+   * to restore, also when the config already named an update waiting for the restart.
    */
-  static void repointLauncher(Path cfg, String oldJar, String newJar) throws IOException {
+  static void repointLauncher(Path cfg, Path running, Path target) throws IOException {
+    String configured = configuredJar(cfg);
+    if (configured == null) throw new IOException("the launcher config names no application jar");
+    String wanted = target.getFileName().toString();
+    if (configured.equals(wanted)) return;
     String text = readLatin1(cfg);
-    String updated = text.replace(oldJar, newJar);
-    if (updated.equals(text)) throw new IOException("the launcher config does not name " + oldJar);
-    Files.copy(cfg, sibling(cfg, ".bak"), StandardCopyOption.REPLACE_EXISTING);
-    Path tmp = sibling(cfg, ".tmp");
-    Files.write(tmp, updated.getBytes(StandardCharsets.ISO_8859_1));
-    Files.move(tmp, cfg, StandardCopyOption.REPLACE_EXISTING);
+    writeLatin1(sibling(cfg, ".bak"), text.replace(configured, running.getFileName().toString()));
+    writeLatin1(cfg, text.replace(configured, wanted));
+  }
+
+  private static void writeLatin1(Path file, String text) throws IOException {
+    Path tmp = sibling(file, ".tmp");
+    Files.write(tmp, text.getBytes(StandardCharsets.ISO_8859_1));
+    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
   }
 
   /** The jar the backup config names, when it still exists (the version to restore), or null. */
@@ -266,6 +296,16 @@ final class ModUpdater {
   /** Downloads to {@code .download}, verifies size and SHA-256, then renames to {@code target}. */
   static void download(String url, ModUpdateManifest.Offer offer, Path target) throws Exception {
     Path part = target.resolveSibling(target.getFileName() + ".download");
+    try {
+      downloadTo(part, url, offer);
+      Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
+    } finally {
+      Files.deleteIfExists(part);
+    }
+  }
+
+  private static void downloadTo(Path part, String url, ModUpdateManifest.Offer offer)
+      throws Exception {
     MessageDigest digest = MessageDigest.getInstance("SHA-256");
     long total = 0;
     URLConnection c = NetworkProxy.openConnection(URI.create(url).toURL());
@@ -284,10 +324,8 @@ final class ModUpdater {
     }
     String sha = HexFormat.of().formatHex(digest.digest());
     if (total != offer.jarSize() || !sha.equals(offer.jarSha256())) {
-      Files.deleteIfExists(part);
       throw new IOException("downloaded file failed the SHA-256/size check; nothing was changed");
     }
-    Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
   }
 
   private void restore(Path jar) {
@@ -295,7 +333,7 @@ final class ModUpdater {
     Path previous = cfg == null ? null : previousJar(cfg);
     if (previous != null) {
       try {
-        repointLauncher(cfg, jar.getFileName().toString(), previous.getFileName().toString());
+        repointLauncher(cfg, jar, previous);
         ModUpdateNotice.clear();
       } catch (IOException e) {
         message(format("failed", e.getMessage()), JOptionPane.WARNING_MESSAGE);
@@ -373,7 +411,8 @@ final class ModUpdater {
   static String windowsHelperScript(Path jar, Path launcherExe) {
     String j = jar.toString();
     StringBuilder s = new StringBuilder();
-    s.append("@echo off\r\nsetlocal\r\nset N=0\r\n:wait\r\nset /a N+=1\r\n");
+    // The script is UTF-8: without this a folder such as D:/围棋 is read as other characters.
+    s.append("@echo off\r\nchcp 65001 >nul\r\nsetlocal\r\nset N=0\r\n:wait\r\nset /a N+=1\r\n");
     s.append("if %N% gtr 180 exit /b 1\r\nping -n 2 127.0.0.1 >nul\r\n");
     s.append("move /Y \"")
         .append(j)

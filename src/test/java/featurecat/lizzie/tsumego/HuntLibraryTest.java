@@ -70,6 +70,23 @@ class HuntLibraryTest {
   }
 
   @Test
+  void aProblemFromAnEarlierRunOfTheAppIsNotSavedAgain(@TempDir Path dir) throws IOException {
+    int n = ShapeMiner.SIZE;
+    byte[] stones = new byte[n * n];
+    stones[1] = TsumegoPosition.WHITE;
+    stones[n] = TsumegoPosition.BLACK;
+    byte[] moved = stones.clone();
+    moved[n + 4] = TsumegoPosition.WHITE;
+    assertTrue(library(dir).save(fromSample(stones, stones, 5, 6, 7), "new"));
+
+    HuntLibrary next = library(dir);
+    assertFalse(next.save(fromSample(stones, stones, 5, 6, 7), "new"), "the same problem");
+    assertFalse(next.save(fromSample(moved, stones, 5, 6, 7), "new"), "the same tesuji");
+    assertTrue(next.save(found(stones, false), "new"));
+    assertEquals(2, count(dir.resolve("new")));
+  }
+
+  @Test
   void theSameTesujiFromTheSameSampleWithAStoneMovedIsSavedOnce(@TempDir Path dir)
       throws IOException {
     HuntLibrary library = library(dir);
@@ -127,6 +144,36 @@ class HuntLibraryTest {
     try (java.util.stream.Stream<Path> files = Files.list(dir)) {
       return files.count();
     }
+  }
+
+  @Test
+  @Timeout(60)
+  void stoppingIsToldApartFromRunningUntilTheEngineIsDone(@TempDir Path dir) throws Exception {
+    CountDownLatch busy = new CountDownLatch(1);
+    CountDownLatch ended = new CountDownLatch(1);
+    HuntLibrary lib =
+        new HuntLibrary(
+            dir,
+            () -> {
+              while (busy.getCount() > 0) { // an engine that does not mind the interrupt
+                try {
+                  busy.await();
+                } catch (InterruptedException e) {
+                  // still starting
+                }
+              }
+              throw new IOException("stopped while starting");
+            },
+            f -> "",
+            TrapHunt.Settings.standard());
+    assertFalse(lib.stopping());
+    lib.start((stats, found, error) -> ended.countDown());
+    assertTrue(lib.running() && !lib.stopping());
+    lib.stop();
+    assertTrue(lib.running() && lib.stopping());
+    busy.countDown();
+    assertTrue(ended.await(30, TimeUnit.SECONDS));
+    assertFalse(lib.running() || lib.stopping());
   }
 
   @Test

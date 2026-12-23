@@ -10,6 +10,8 @@ import featurecat.lizzie.util.KataGoModelAdvisor;
 import featurecat.lizzie.util.KataGoRuntimeHelper;
 import java.awt.BorderLayout;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,6 +53,9 @@ final class KataGoModelUpgradeFlow {
   private JProgressBar progressBar;
   private volatile DownloadSession session;
 
+  /** Set on the event thread when the user presses Cancel; nothing is offered after that. */
+  private boolean cancelled;
+
   KataGoModelUpgradeFlow(Window owner, Consumer<Path> switcher) {
     this.owner = owner;
     this.switcher = switcher;
@@ -64,10 +69,12 @@ final class KataGoModelUpgradeFlow {
           SetupSnapshot snapshot = KataGoAutoSetupHelper.inspectLocalSetup();
           if (!snapshot.hasEngine()) {
             onEdt(
-                () -> {
-                  closeProgress();
-                  message(text("noLocalEngine"), JOptionPane.INFORMATION_MESSAGE);
-                });
+                () ->
+                    unlessCancelled(
+                        () -> {
+                          closeProgress();
+                          message(text("noLocalEngine"), JOptionPane.INFORMATION_MESSAGE);
+                        }));
             return;
           }
           String version = "";
@@ -101,7 +108,7 @@ final class KataGoModelUpgradeFlow {
                   usable);
           KataGoModelAdvisor.Outcome outcome = KataGoModelAdvisor.outcome(rows, advice, current);
           String reason = failures.isEmpty() ? "" : describeFailure(failures.get(0));
-          onEdt(() -> offer(snapshot, current, advice, outcome, reason));
+          onEdt(() -> unlessCancelled(() -> offer(snapshot, current, advice, outcome, reason)));
         });
   }
 
@@ -149,7 +156,7 @@ final class KataGoModelUpgradeFlow {
           Path file =
               KataGoAutoSetupHelper.downloadWeight(
                   target, (status, done, total) -> onEdt(() -> setProgress(done, total)), current);
-          onEdt(() -> showProgress(format("benchmarking", name)));
+          onEdt(() -> unlessCancelled(() -> showProgress(format("benchmarking", name))));
           double visits;
           try {
             visits =
@@ -162,13 +169,16 @@ final class KataGoModelUpgradeFlow {
             LOGGER.warn("Benchmark of {} failed", file, e);
             String reason = e.getMessage() == null ? e.toString() : e.getMessage();
             onEdt(
-                () -> {
-                  closeProgress();
-                  message(format("benchmarkFailed", name, reason), JOptionPane.WARNING_MESSAGE);
-                });
+                () ->
+                    unlessCancelled(
+                        () -> {
+                          closeProgress();
+                          message(
+                              format("benchmarkFailed", name, reason), JOptionPane.WARNING_MESSAGE);
+                        }));
             return;
           }
-          onEdt(() -> decide(snapshot, advice, target, file, visits));
+          onEdt(() -> unlessCancelled(() -> decide(snapshot, advice, target, file, visits)));
         });
   }
 
@@ -255,10 +265,12 @@ final class KataGoModelUpgradeFlow {
                 LOGGER.warn("AI model update failed", e);
                 String reason = e.getMessage() == null ? e.toString() : e.getMessage();
                 onEdt(
-                    () -> {
-                      closeProgress();
-                      message(format("failed", reason), JOptionPane.WARNING_MESSAGE);
-                    });
+                    () ->
+                        unlessCancelled(
+                            () -> {
+                              closeProgress();
+                              message(format("failed", reason), JOptionPane.WARNING_MESSAGE);
+                            }));
               }
             },
             "katago-model-update");
@@ -270,6 +282,18 @@ final class KataGoModelUpgradeFlow {
     SwingUtilities.invokeLater(r);
   }
 
+  /** Stops the check, the download or the benchmark, whichever runs. */
+  void cancel() {
+    cancelled = true;
+    DownloadSession s = session;
+    if (s != null) s.cancel();
+    closeProgress();
+  }
+
+  void unlessCancelled(Runnable step) {
+    if (!cancelled) step.run();
+  }
+
   private void showProgress(String status) {
     if (progressDialog == null) {
       progressDialog = new JDialog(owner, text("title"));
@@ -277,11 +301,15 @@ final class KataGoModelUpgradeFlow {
       progressBar = new JProgressBar();
       progressBar.setIndeterminate(true);
       JButton cancel = new JButton(text("cancel"));
-      cancel.addActionListener(
-          e -> {
-            DownloadSession s = session;
-            if (s != null) s.cancel();
-            closeProgress();
+      cancel.addActionListener(e -> cancel());
+      // Closing the window means the same; hidden, it would go on with nothing to stop it.
+      progressDialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+      progressDialog.addWindowListener(
+          new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+              cancel();
+            }
           });
       JPanel panel = new JPanel(new BorderLayout(8, 8));
       panel.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));

@@ -681,32 +681,13 @@ public class FoxKifuDownload extends JFrame {
     isComplete = jsonArray.length() < 100;
     String detectedNickname = null;
     for (int i = 0; i < jsonArray.length(); i++) {
-      JSONObject jsonObject = jsonArray.getJSONObject(i);
-      KifuInfo kifuInfo = new KifuInfo();
+      KifuInfo kifuInfo = readGame(jsonArray.optJSONObject(i));
+      if (kifuInfo == null) continue;
       kifuInfo.index = foxKifuInfos.size() + 1;
-      kifuInfo.playTime = jsonObject.getString("starttime");
-      kifuInfo.blackUid = jsonObject.optString("blackuid", "").trim();
-      if (kifuInfo.blackUid.isEmpty()) {
-        kifuInfo.blackUid = String.valueOf(jsonObject.optLong("blackuid"));
-      }
-      kifuInfo.whiteUid = jsonObject.optString("whiteuid", "").trim();
-      if (kifuInfo.whiteUid.isEmpty()) {
-        kifuInfo.whiteUid = String.valueOf(jsonObject.optLong("whiteuid"));
-      }
-      kifuInfo.blackName =
-          resolveFoxName(jsonObject, "blacknick", "blacknickname", "blackname", "blackenname");
-      kifuInfo.whiteName =
-          resolveFoxName(jsonObject, "whitenick", "whitenickname", "whitename", "whiteenname");
       if (detectedNickname == null) {
         if (kifuInfo.blackUid.equals(myUid)) detectedNickname = kifuInfo.blackName;
         else if (kifuInfo.whiteUid.equals(myUid)) detectedNickname = kifuInfo.whiteName;
       }
-      kifuInfo.blackRank = formatFoxRank(jsonObject.getInt("blackdan"), Lizzie.resourceBundle);
-      kifuInfo.whiteRank = formatFoxRank(jsonObject.getInt("whitedan"), Lizzie.resourceBundle);
-      kifuInfo.chessid = jsonObject.getString("chessid");
-      kifuInfo.totalMoves = jsonObject.getInt("movenum");
-      kifuInfo.isWin = isCurrentUserWin(jsonObject);
-      kifuInfo.result = buildResultText(jsonObject, kifuInfo.isWin);
       foxKifuInfos.add(kifuInfo);
     }
 
@@ -796,12 +777,49 @@ public class FoxKifuDownload extends JFrame {
     }
   }
 
+  /**
+   * One game of the list, or null when Fox sent it without what is needed to show and open it: one
+   * odd game must not hide the others or end the list.
+   */
+  KifuInfo readGame(JSONObject jsonObject) {
+    if (jsonObject == null || jsonObject.optString("chessid", "").isBlank()) return null;
+    try {
+      KifuInfo kifuInfo = new KifuInfo();
+      kifuInfo.playTime = jsonObject.optString("starttime", "");
+      kifuInfo.blackUid = jsonObject.optString("blackuid", "").trim();
+      if (kifuInfo.blackUid.isEmpty()) {
+        kifuInfo.blackUid = String.valueOf(jsonObject.optLong("blackuid"));
+      }
+      kifuInfo.whiteUid = jsonObject.optString("whiteuid", "").trim();
+      if (kifuInfo.whiteUid.isEmpty()) {
+        kifuInfo.whiteUid = String.valueOf(jsonObject.optLong("whiteuid"));
+      }
+      kifuInfo.blackName =
+          resolveFoxName(jsonObject, "blacknick", "blacknickname", "blackname", "blackenname");
+      kifuInfo.whiteName =
+          resolveFoxName(jsonObject, "whitenick", "whitenickname", "whitename", "whiteenname");
+      kifuInfo.blackRank = rankOf(jsonObject, "blackdan");
+      kifuInfo.whiteRank = rankOf(jsonObject, "whitedan");
+      kifuInfo.chessid = jsonObject.optString("chessid");
+      kifuInfo.totalMoves = jsonObject.optInt("movenum");
+      kifuInfo.isWin = isCurrentUserWin(jsonObject);
+      kifuInfo.result = buildResultText(jsonObject, kifuInfo.isWin);
+      return kifuInfo;
+    } catch (JSONException e) {
+      return null;
+    }
+  }
+
+  private static String rankOf(JSONObject jsonObject, String key) {
+    return jsonObject.has(key) ? formatFoxRank(jsonObject.optInt(key), Lizzie.resourceBundle) : "";
+  }
+
   private String buildResultText(JSONObject jsonObject, boolean isCurrentUserWin)
       throws JSONException {
     String result = "";
-    int winner = jsonObject.getInt("winner");
-    int point = jsonObject.getInt("point");
-    int rule = jsonObject.getInt("rule");
+    int winner = jsonObject.optInt("winner", -1);
+    int point = jsonObject.optInt("point", -3); // -3: won, no margin given
+    int rule = jsonObject.optInt("rule", -1);
     if (winner == 1 || winner == 2) {
       if (winner == 1) {
         result = Lizzie.resourceBundle.getString("FoxKifuDownload.black");
@@ -847,7 +865,7 @@ public class FoxKifuDownload extends JFrame {
   }
 
   private boolean isCurrentUserWin(JSONObject jsonObject) throws JSONException {
-    int winner = jsonObject.getInt("winner");
+    int winner = jsonObject.optInt("winner");
     if (winner == 1) return String.valueOf(jsonObject.optLong("blackuid")).equals(myUid);
     if (winner == 2) return String.valueOf(jsonObject.optLong("whiteuid")).equals(myUid);
     return false;

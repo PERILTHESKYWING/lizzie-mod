@@ -78,4 +78,11 @@ class TsumegoReportTest {
     assertEquals("J1", TsumegoReport.coordinate(8, 18, 19));
     assertEquals("T10", TsumegoReport.coordinate(18, 9, 19));
   }
+
+  @Test
+  void columnsPastZAreNumberedAsOnLizziesBoard() {
+    assertEquals("J10", TsumegoReport.coordinate(8, 9, 19));
+    assertEquals("Z1", TsumegoReport.coordinate(24, 28, 29));
+    assertEquals("29-1", TsumegoReport.coordinate(28, 28, 29));
+  }
 }

@@ -34,6 +34,16 @@ class WinrateGraphStyleTest {
   }
 
   @Test
+  void aLabelAtTheLastMoveKeepsItsBackdropInsideTheGraph() {
+    java.awt.Rectangle bounds = WinrateGraphStyle.labelBounds(new int[] {0, 0, 200, 120});
+    java.awt.Rectangle atTheEdge = new java.awt.Rectangle(180, 118, 40, 16);
+    java.awt.Rectangle placed =
+        WinrateGraph.placeGraphLabelBox(atTheEdge, bounds, new java.util.ArrayList<>());
+    assertTrue(placed.x + placed.width + WinrateGraphStyle.LABEL_PAD < 200, placed.toString());
+    assertTrue(placed.y + placed.height < 120, placed.toString());
+  }
+
+  @Test
   void withoutABackdropLayerOnlyTheTextIsDrawn() {
     BufferedImage curves = new BufferedImage(120, 40, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g = curves.createGraphics();

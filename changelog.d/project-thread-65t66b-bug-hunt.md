@@ -1,0 +1,13 @@
+- Bug hunt over the features the mod already had:
+  - Player strength: grading a big library no longer freezes the window, the game or player you selected stays selected while grades come in, and the game table sorts dates, levels, shares and results by their value (it sorted them as text). Closing the window during a run stops it cleanly.
+  - AI Coach: handicap stones work on every board from 7x7 up (only 19x19 worked), and a handicap no longer slips into a game that starts from the position on the board.
+  - Changing the komi in the game info window, or the rules while a game is analysed, marks the old analysis as out of date, so Continue analysis and Re-analyse redo it. Saved analysis also fills in when the engine starts later than the game is opened.
+  - Undo brings back a game whose very first move was deleted, inserting a move is one undo step, and move sounds are no longer lost after a kifu that could not be read.
+  - Update mod keeps a waiting update instead of downloading it again, always keeps a working way back to the running version, and copes with Chinese folder names. The AI model update can be cancelled by closing its window, and says why when another task keeps it waiting.
+  - Yike live: the status line is in your language, and an answer that comes in late from the room you just left no longer overwrites the new room's game. The Yike names that were machine-translated as "Yikes!" are fixed.
+  - Fox live says when following stopped and when a record could not be loaded, instead of "Loading…" forever.
+  - Fox kifu list: one odd game in the list no longer hides the others or ends the list.
+  - Opening explorer: importing into a collection with a long name adds to it instead of making a second one, two collections can no longer get the same name (it offers to combine them), a failed import leaves no games behind, and Fox import says what is missing instead of closing.
+  - Grill Me: a new round shows its pop-ups again when the last round ended on the same question, and stops the analysis it started after you switched engines.
+  - Winrate graph: with "score lead with komi" the score curve is no longer cut off at the top, and the numbers at the current move stay clear of its marker and inside the graph.
+  - Find big problems: opening the window no longer restarts a hunt you stopped, Stop says "Stopping…" until KataGo is done, the status line only says what matters, and a problem found in an earlier session is not saved again.

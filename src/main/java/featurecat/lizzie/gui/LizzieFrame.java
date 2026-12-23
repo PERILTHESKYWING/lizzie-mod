@@ -16999,10 +16999,10 @@ public class LizzieFrame extends JFrame {
     GameInfo gameInfo = board.getHistory().getGameInfo();
     boolean oriPlaySound = Lizzie.config.playSound;
     Lizzie.config.playSound = false;
-    board.saveListForEdit();
     BoardHistoryNode current = board.getHistory().getCurrentHistoryNode();
     MoveLinkedList listHead = board.getMoveLinkedListAfter(current);
     if (listHead == null) {
+      board.saveListForEdit(); // the delete below saves it itself
       board.place(coords[0], coords[1], isBlack ? Stone.BLACK : Stone.WHITE);
     } else {
       InsertedMoveAnalysis keptAnalysis = InsertedMoveAnalysis.capture(current);

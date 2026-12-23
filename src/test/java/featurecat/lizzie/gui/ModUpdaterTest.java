@@ -96,6 +96,10 @@ class ModUpdaterTest {
     assertEquals(exe, ModUpdater.launcher(jar));
     String script = ModUpdater.windowsHelperScript(jar, exe);
     assertTrue(script.contains("|| goto wait"));
+    assertTrue(
+        script.indexOf("chcp 65001") >= 0
+            && script.indexOf("chcp 65001") < script.indexOf(jar.toString()),
+        "the script is UTF-8, so a folder with Chinese characters needs the UTF-8 code page");
     assertTrue(script.contains(jar + ".new"));
     assertTrue(script.contains("start \"\" \"" + exe + "\""));
     assertTrue(script.contains("\r\n"));
@@ -121,7 +125,7 @@ class ModUpdaterTest {
     assertFalse(ModUpdater.isUpdateJarName("evil.jar"));
     Files.writeString(target, "new");
 
-    ModUpdater.repointLauncher(cfg, jar.getFileName().toString(), target.getFileName().toString());
+    ModUpdater.repointLauncher(cfg, jar, target);
 
     String now = Files.readString(cfg, java.nio.charset.StandardCharsets.ISO_8859_1);
     assertEquals(cfgText.replace(ModUpdateManifest.JAR_NAME, target.getFileName().toString()), now);
@@ -130,7 +134,54 @@ class ModUpdaterTest {
             .contains(ModUpdateManifest.JAR_NAME));
     assertEquals(jar, ModUpdater.previousJar(cfg), "the old jar can be restored");
     assertEquals(target, ModUpdater.launcherConfig(target).resolveSibling(target.getFileName()));
-    assertThrows(IOException.class, () -> ModUpdater.repointLauncher(cfg, "missing.jar", "x.jar"));
+    Path unrelated = app.resolve("other.cfg");
+    assertThrows(IOException.class, () -> ModUpdater.repointLauncher(unrelated, jar, target));
+  }
+
+  @Test
+  void aSecondUpdateBeforeTheRestartReplacesTheOneThatIsWaiting() throws Exception {
+    Path app = Files.createDirectories(tmp.resolve("app3"));
+    Path running = Files.writeString(app.resolve("lizzie-mod-aaaaaaaaaaaa.jar"), "running");
+    Path waiting = Files.writeString(app.resolve("lizzie-mod-bbbbbbbbbbbb.jar"), "waiting");
+    Path newest = Files.writeString(app.resolve("lizzie-mod-cccccccccccc.jar"), "newest");
+    Path cfg =
+        Files.writeString(
+            app.resolve("LizzieYzy Next.cfg"),
+            "[Application]\r\napp.mainjar=$APPDIR\\" + running.getFileName() + "\r\n");
+    ModUpdater.repointLauncher(cfg, running, waiting);
+
+    assertEquals(cfg, ModUpdater.launcherConfig(running), "still this app's config");
+    ModUpdater.repointLauncher(cfg, running, newest);
+    ModUpdater.removeOldVersionedJars(running, newest);
+
+    assertEquals(newest.getFileName().toString(), ModUpdater.configuredJar(cfg));
+    assertFalse(Files.exists(waiting));
+    assertEquals(running, ModUpdater.previousJar(cfg), "the running version can be restored");
+  }
+
+  @Test
+  void aDownloadThatBreaksOffLeavesNothingBehind() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/jar",
+        ex -> {
+          ex.sendResponseHeaders(200, 2_000_000);
+          ex.getResponseBody().write(new byte[1000]);
+          ex.close();
+        });
+    server.start();
+    try {
+      String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/jar";
+      Path target = tmp.resolve("cut.jar");
+      assertThrows(
+          IOException.class,
+          () ->
+              ModUpdater.download(
+                  url, ModUpdateManifest.parse(manifest("a".repeat(64), 2_000_000)), target));
+      assertFalse(Files.exists(tmp.resolve("cut.jar.download")));
+    } finally {
+      server.stop(0);
+    }
   }
 
   @Test
