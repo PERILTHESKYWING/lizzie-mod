@@ -208,6 +208,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   after leaving it. `study/PointLoss` finds where a mistake's points went (ownership after the best move against after the
   move played), drawn by `gui/StudyBoard`, the one layer every study tool draws over the board: areas are green or red
   with a dark edge and chosen tags light text on a dark plate, since the wood accent is lost on a wooden board.
+- What would they play? (Train menu, `gui/AgesTool`): the human network's first choices on the board's position as
+  `proyear_1850/1935/1990/2015/2023` or as `rank_15k` to `rank_9d` (`HumanLens`), checked once with KataGo; a chosen
+  player's moves are drawn with their share, and "Play on as ..." follows its favourite moves for 12 plies.
 - Next critical moment (Train menu, Alt+Down / Alt+Up; `study/CriticalMoments`, `StudyHome.critical`): the next main-line
   position whose best move is 3+ points and 5%+ better than the second and is not one KataGo's instinct plays 70% of the
   time (taking back a stone). Think first (`gui/ThinkFirst`, `think-first` in the ui config): the engine's moves stay
