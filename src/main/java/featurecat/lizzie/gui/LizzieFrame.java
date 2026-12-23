@@ -1650,8 +1650,7 @@ public class LizzieFrame extends JFrame {
     basePanel.add(coachPanel, Integer.valueOf(13));
     basePanel.add(grillMePanel, Integer.valueOf(13));
     basePanel.add(grillMePanel.popup(), Integer.valueOf(14));
-    basePanel.add(study.panel(), Integer.valueOf(13));
-    basePanel.add(study.caption(), Integer.valueOf(14));
+    study.addTo(basePanel);
     basePanel.add(openingExplorer, Integer.valueOf(13));
     leftoverDragHandles = new InFrameLeftoverDragHandles(this);
     leftoverDragHandles.install(basePanel);
