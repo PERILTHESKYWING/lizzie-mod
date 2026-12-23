@@ -40,7 +40,7 @@ final class PlayerStrengthStyle {
     b.setForeground(Color.WHITE);
     b.setOpaque(true);
     b.setBorder(BorderFactory.createEmptyBorder(7, 16, 7, 16));
-    hover(b, PlayerStrengthRows.SELECTED, new Color(0x37, 0x7D, 0x6E));
+    hover(b, PlayerStrengthRows.SELECTED, XianjingStyle.room(new Color(0x37, 0x7D, 0x6E)));
     return b;
   }
 

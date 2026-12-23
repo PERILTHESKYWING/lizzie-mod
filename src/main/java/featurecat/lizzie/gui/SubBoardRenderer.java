@@ -1355,6 +1355,7 @@ public class SubBoardRenderer {
         cachedBoardImage = config.theme.defaultBoard();
       }
       drawTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight);
+      XianjingStyle.shadeWood(g, boardWidth, boardHeight);
 
       g.setStroke(new BasicStroke(1));
     }

@@ -10,19 +10,19 @@ import java.awt.Graphics2D;
 import javax.swing.JButton;
 
 /**
- * A chunky, flat button of Grill Me: a solid face on a darker lip that sinks when pressed, with a
- * big rounded label. It never takes keyboard focus, so Space and the board's shortcuts stay with
- * the board.
+ * A flat button of Grill Me with a big label: jade for the main action, a dark card with a hairline
+ * for the others. It never takes keyboard focus, so Space and the board's shortcuts stay with the
+ * board.
  */
 final class GrillButton extends JButton {
   enum Kind {
-    /** The one main action, such as Next: porcelain blue. */
+    /** The one main action, such as Next: jade. */
     PRIMARY,
-    /** White, for actions beside the main one, such as Try again. */
+    /** A dark card, for actions beside the main one, such as Try again. */
     SECONDARY,
     /** Text only, for minor actions such as Skip. */
     GHOST,
-    /** Jade, for going back to the puzzle. */
+    /** A dark card with celadon text, for going back to the puzzle. */
     ACCENT
   }
 
@@ -84,40 +84,30 @@ final class GrillButton extends JButton {
       }
       int width = getWidth();
       int height = getHeight();
-      int lip = GrillMeStyle.LIP;
-      Color text;
-      int sink = 0;
+      Color text = GrillMeStyle.TEXT;
       if (kind == Kind.GHOST) {
-        // A frosted pill, so the label reads over any part of the painting behind it.
-        g.setColor(GrillMeStyle.alpha(Color.WHITE, pressed ? 235 : hover ? 215 : 170));
-        g.fillRoundRect(0, 0, width, height, height, height);
-        text = GrillMeStyle.BODY;
-      } else {
-        Color face;
-        switch (kind) {
-          case PRIMARY:
-            face = hover && !pressed ? GrillMeStyle.BLUE_HOVER : GrillMeStyle.BLUE;
-            text = GrillMeStyle.ON_COLOR;
-            break;
-          case ACCENT:
-            face = GrillMeStyle.GREAT;
-            text = GrillMeStyle.ON_COLOR;
-            break;
-          case SECONDARY:
-          default:
-            face =
-                pressed
-                    ? GrillMeStyle.CARD_PRESSED
-                    : hover ? GrillMeStyle.CARD_HOVER : GrillMeStyle.CARD;
-            text = GrillMeStyle.TEXT;
-            break;
+        // Text on the painting; the key only shows under the pointer.
+        if (hover || pressed) {
+          g.setColor(GrillMeStyle.CARD);
+          g.fillRoundRect(0, 0, width, height, GrillMeStyle.ARC, GrillMeStyle.ARC);
         }
-        sink = pressed ? lip - 1 : 0;
-        Color base = kind == Kind.PRIMARY ? GrillMeStyle.BLUE : face;
-        g.setColor(kind == Kind.SECONDARY ? GrillMeStyle.CARD_EDGE : GrillMeStyle.edge(base));
-        g.fillRoundRect(0, sink, width, height - sink, GrillMeStyle.ARC, GrillMeStyle.ARC);
-        g.setColor(face);
-        g.fillRoundRect(0, sink, width, height - lip, GrillMeStyle.ARC, GrillMeStyle.ARC);
+      } else if (kind == Kind.PRIMARY) {
+        g.setColor(
+            pressed
+                ? GrillMeStyle.JADE_PRESSED
+                : hover ? GrillMeStyle.JADE_HOVER : GrillMeStyle.JADE);
+        g.fillRoundRect(0, 0, width, height, GrillMeStyle.ARC, GrillMeStyle.ARC);
+      } else {
+        GrillMeStyle.paintCard(
+            g,
+            0,
+            0,
+            width,
+            height,
+            pressed
+                ? GrillMeStyle.CARD_PRESSED
+                : hover ? GrillMeStyle.CARD_HOVER : GrillMeStyle.CARD);
+        text = kind == Kind.ACCENT ? GrillMeStyle.ACCENT : GrillMeStyle.TEXT;
       }
       String label = getText() == null ? "" : getText();
       int size = textSize(kind);
@@ -127,12 +117,11 @@ final class GrillButton extends JButton {
       }
       g.setFont(font);
       FontMetrics metrics = g.getFontMetrics();
-      int faceHeight = kind == Kind.GHOST ? height : height - lip;
       g.setColor(text);
       g.drawString(
           GrillChoiceCard.fit(label, metrics, width - 12),
           (width - Math.min(width - 12, metrics.stringWidth(label))) / 2,
-          sink + (faceHeight - metrics.getHeight()) / 2 + metrics.getAscent());
+          (height - metrics.getHeight()) / 2 + metrics.getAscent());
     } finally {
       g.dispose();
     }

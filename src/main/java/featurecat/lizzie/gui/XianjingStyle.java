@@ -14,105 +14,98 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import javax.imageio.ImageIO;
+import javax.swing.BorderFactory;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The optional 仙境 (celestial realm) look: a painted lake under a blue sky, misty peaks and pines
- * behind the window, misty white panels with ink-blue text, and one calm azure for what can be
- * pressed. It is built on the light (classic) chrome, so everything that works there works here.
- * While it is off every method hands back the colour its caller already used, so the other looks
- * stay exactly as they were.
+ * The optional 仙境 (celestial) look: a Go room at dusk. Ink-wash mountains in mist lie behind the
+ * whole window, the panels are dark lacquer that lets a little of them through, text is the white
+ * of paper, and celadon marks what can be pressed. It is built on the dark (Apple-style) chrome, so
+ * everything that works there works here. While it is off every method hands back the colour its
+ * caller already used, so the other looks stay exactly as they were.
  */
 public final class XianjingStyle {
   /** The switch in the ui section of config.txt. */
   public static final String CONFIG_KEY = "xianjing-style";
 
-  static final String BACKDROP = "/assets/xianjing/lake-sky.jpg";
+  static final String BACKDROP = "/assets/xianjing/misty-peaks.jpg";
   private static final Logger LOG = LoggerFactory.getLogger(XianjingStyle.class);
 
-  /** Main text: ink with a little blue in it, never pure black on the mist. */
-  static final Color INK = new Color(31, 49, 71);
+  /** Main text: paper, never pure white. */
+  static final Color PAPER = new Color(236, 232, 221);
 
-  /** Secondary text, still above 4.5:1 on the mist. */
-  static final Color INK_SOFT = new Color(56, 72, 94);
+  /** Secondary text, still above 4.5:1 on every dark surface here. */
+  static final Color PAPER_SOFT = new Color(186, 181, 167);
 
-  /** Toolbar strips and dialog surfaces. */
-  static final Color MIST = new Color(247, 250, 253);
+  /** Dialog surfaces, and the toolbar strips when the painting is missing. */
+  static final Color LACQUER = new Color(30, 28, 24);
 
-  /** Menus, fields and resting buttons. */
-  static final Color CLOUD = Color.WHITE;
+  /** Menus, lists and fields: one step nearer than the dialog they open over. */
+  static final Color LACQUER_RAISED = new Color(41, 38, 33);
 
-  /** Resting keys (secondary buttons): a pale sky between the mist and the selection. */
-  static final Color KEY = new Color(236, 243, 250);
+  /** The selected row of a list or menu. */
+  static final Color SELECTED = new Color(58, 68, 59);
 
-  /** Selection and hover. */
-  static final Color SKY = new Color(222, 234, 247);
+  /** Resting, hovered and pressed keys: paper laid thinly over the lacquer. */
+  static final Color KEY = new Color(236, 232, 221, 18);
 
-  /** Pressed. */
-  static final Color SKY_DEEP = new Color(204, 222, 242);
+  static final Color KEY_HOVER = new Color(236, 232, 221, 36);
 
-  /** What can be pressed first (primary buttons, accents, the win-rate line). */
-  static final Color AZURE = new Color(58, 108, 162);
+  static final Color KEY_PRESSED = new Color(236, 232, 221, 56);
 
-  static final Color AZURE_DEEP = new Color(46, 90, 138);
+  /** Accent text and lines: celadon glaze. */
+  static final Color CELADON = new Color(150, 190, 167);
 
-  /** Destructive actions: the red of a seal stamp. */
-  static final Color SEAL = new Color(172, 72, 56);
+  /** What can be pressed first: the same green in the shade, under paper-white text. */
+  static final Color JADE = new Color(56, 88, 73);
 
-  /** The score line in the graph: old gold beside the azure win rate. */
-  static final Color GOLD = new Color(168, 130, 66);
+  static final Color JADE_HOVER = new Color(66, 102, 85);
 
-  static final Color HAIRLINE = new Color(31, 49, 71, 38);
+  static final Color JADE_PRESSED = new Color(46, 74, 61);
 
-  /** Graph chips keep their white text on ink. */
-  static final Color CHIP = new Color(31, 49, 71, 218);
+  /** Destructive actions: the red of a seal stamp, readable as text on lacquer. */
+  static final Color SEAL = new Color(226, 142, 122);
+
+  /** The score line in the graph: brass beside the celadon win rate. */
+  static final Color BRASS = new Color(214, 170, 98);
+
+  static final Color HAIRLINE = new Color(236, 232, 221, 34);
+
+  /** Outlines of fields, keys and pop-ups. */
+  static final Color EDGE = new Color(236, 232, 221, 52);
+
+  /** Chips under the graph's numbers. */
+  static final Color CHIP = new Color(17, 15, 12, 214);
 
   /** Graph grid lines. */
-  static final Color GRID = new Color(31, 49, 71, 72);
+  static final Color GRID = new Color(236, 232, 221, 58);
 
-  /**
-   * The graph's own card over the painting: nearly solid, so thin curves never cross the painting's
-   * trees and shadows (XIAO found the curves hard to read over a lighter card).
-   */
-  static final Color GRAPH = new Color(248, 250, 253, 244);
+  /** The graph's own card: closed enough that no tree or ridge reads as a curve. */
+  static final Color GRAPH = new Color(24, 22, 18, 196);
 
-  /**
-   * Laid over the painting under every side panel: the painting only tints it, text sits on even
-   * mist.
-   */
-  static final Color VEIL = new Color(246, 249, 253, 234);
+  /** Laid over the painting under the side panels. */
+  static final Color VEIL = new Color(22, 20, 17, 138);
 
   /** Small labels over the board area need a nearly solid card. */
-  static final Color LABEL_VEIL = new Color(250, 252, 254, 246);
+  static final Color LABEL_VEIL = new Color(24, 22, 18, 224);
 
-  /** The toolbar strips: the painting shows through this much mist. */
-  static final Color STRIP_VEIL = new Color(247, 250, 253, 212);
+  /** The toolbar strips: the painting shows faintly through the lacquer. */
+  static final Color STRIP_VEIL = new Color(24, 22, 18, 170);
 
-  /** The win-rate curve and the score curve on the light graph card. */
-  static final Color LINE_BLUE = new Color(28, 84, 152);
+  /** The comment pane: mostly empty, so the mountains stay visible under it. */
+  static final Color COMMENT = new Color(22, 20, 17, 112);
 
-  static final Color LINE_AMBER = new Color(138, 84, 14);
+  /** The win-rate bar: slate and shell, like the stones. */
+  static final Color BAR_BLACK = new Color(20, 18, 15);
 
-  /** The thinnest graph curve while on: a 1 px curve washes out to a pale line on the mist. */
-  static final float MIN_CURVE = 1.6f;
+  static final Color BAR_WHITE = new Color(226, 220, 205);
 
-  /** The comment pane: as calm as the other panels. */
-  static final Color COMMENT = new Color(246, 249, 253, 236);
-
-  /** The win-rate bar: Black's share in slate ink, White's in mist. */
-  static final Color BAR_BLACK = new Color(50, 80, 122);
-
-  static final Color BAR_WHITE = new Color(250, 252, 255);
-
-  /** The darkest the mist under the variation tree gets: {@link #VEIL} over black. */
-  static final Color NODE_PANE = new Color(225, 228, 232);
-
-  static final double NODE_CONTRAST = 3.0;
-
-  /** Laid over the wood so the board sits in the same light as the painting. */
-  static final Color WOOD_MIST = new Color(248, 244, 236, 46);
+  /** Laid over the wood: the board stands in the same evening light as the room. */
+  static final Color WOOD_SHADE = new Color(46, 28, 12, 34);
 
   private static BufferedImage painting;
   private static boolean paintingLoaded;
@@ -128,9 +121,40 @@ public final class XianjingStyle {
     return config != null && config.xianjingStyle;
   }
 
-  /** A graph curve's width: never thinner than {@link #MIN_CURVE} while on. */
-  static float curveWidth(float width) {
-    return isOn() ? Math.max(width, MIN_CURVE) : width;
+  /** A colour of the dark chrome in this room's light, or {@code colour} while the look is off. */
+  static Color room(Color colour) {
+    return isOn() ? toRoom(colour) : colour;
+  }
+
+  /**
+   * The slate greys and teals of the dark chrome as lacquer, paper and celadon of the same
+   * brightness; any other hue is left alone.
+   */
+  static Color toRoom(Color colour) {
+    float[] hsb = Color.RGBtoHSB(colour.getRed(), colour.getGreen(), colour.getBlue(), null);
+    int spread =
+        Math.max(colour.getRed(), Math.max(colour.getGreen(), colour.getBlue()))
+            - Math.min(colour.getRed(), Math.min(colour.getGreen(), colour.getBlue()));
+    if (spread <= 24) {
+      double light =
+          0.2126 * colour.getRed() + 0.7152 * colour.getGreen() + 0.0722 * colour.getBlue();
+      double cool = 1 - light / 255;
+      return new Color(
+          clamp(light * (1.02 + 0.05 * cool)),
+          clamp(light * (1.0 - 0.01 * cool)),
+          clamp(light * (0.95 - 0.1 * cool)),
+          colour.getAlpha());
+    }
+    if (hsb[0] > 0.40f && hsb[0] < 0.53f) {
+      Color celadon = Color.getHSBColor(0.404f, hsb[1] * 0.45f, hsb[2] * 0.96f);
+      return new Color(
+          celadon.getRed(), celadon.getGreen(), celadon.getBlue(), colour.getAlpha());
+    }
+    return colour;
+  }
+
+  private static int clamp(double value) {
+    return (int) Math.round(Math.max(0, Math.min(255, value)));
   }
 
   /** The panel veil, or {@code fallback} while the look is off. */
@@ -145,15 +169,15 @@ public final class XianjingStyle {
 
   /** Panel text, or {@code fallback} while the look is off. */
   static Color text(Color fallback) {
-    return isOn() ? INK : fallback;
+    return isOn() ? PAPER : fallback;
   }
 
   /** Secondary panel text, or {@code fallback} while the look is off. */
   static Color softText(Color fallback) {
-    return isOn() ? INK_SOFT : fallback;
+    return isOn() ? PAPER_SOFT : fallback;
   }
 
-  /** Value chips on the graph: ink-blue under white text, or {@code fallback} while off. */
+  /** Value chips on the graph, or {@code fallback} while the look is off. */
   static Color chip(Color fallback) {
     return isOn() ? CHIP : fallback;
   }
@@ -168,74 +192,39 @@ public final class XianjingStyle {
     return isOn() ? HAIRLINE : fallback;
   }
 
-  /** A white disc for the side panels; on the mist it gets a hairline so it does not vanish. */
-  static void whiteDisc(Graphics2D g, int x, int y, int diameter) {
+  /** A plain table in the room's colours instead of the system's white. Nothing while off. */
+  static void table(JTable table, JScrollPane pane) {
+    if (!isOn()) return;
+    table.setBackground(LACQUER_RAISED);
+    table.setForeground(PAPER);
+    table.setGridColor(HAIRLINE);
+    table.setSelectionBackground(SELECTED);
+    table.setSelectionForeground(PAPER);
+    table.getTableHeader().setBackground(LACQUER);
+    table.getTableHeader().setForeground(PAPER_SOFT);
+    pane.getViewport().setBackground(LACQUER_RAISED);
+    pane.setBorder(BorderFactory.createLineBorder(HAIRLINE));
+  }
+
+  /** A black disc for the side panels; on the lacquer it gets a hairline so it does not vanish. */
+  static void blackDisc(Graphics2D g, int x, int y, int diameter) {
     g.fillOval(x, y, diameter, diameter);
     if (isOn()) {
       Color previous = g.getColor();
-      g.setColor(new Color(31, 49, 71, 90));
+      g.setColor(new Color(236, 232, 221, 84));
       g.drawOval(x, y, diameter - 1, diameter - 1);
       g.setColor(previous);
     }
   }
 
   /**
-   * The engine notice button's fill in the 仙境 look (deep azure, its text stays white), or null
-   * while the look is off.
+   * The engine notice button's fill in the 仙境 look (its text stays white), or null while the look
+   * is off.
    */
   static Color notice(boolean enabled, boolean rollover) {
     if (!isOn()) return null;
-    if (!enabled) return new Color(110, 132, 158);
-    return rollover ? AZURE_DEEP : AZURE;
-  }
-
-  /** Gain and loss colours deep enough for the mist, or {@code fallback} while off. */
-  static Color change(boolean gain, Color fallback) {
-    if (!isOn()) return fallback;
-    return gain ? new Color(22, 92, 58) : SEAL;
-  }
-
-  /**
-   * A variation-tree node colour with its own hue, made just deep enough to read on the mist (3:1,
-   * the WCAG minimum for graphics), or {@code colour} itself while the look is off. The node
-   * colours were chosen for a dark pane: bright green, yellow and white dots vanished on the light
-   * one.
-   */
-  static Color node(Color colour) {
-    if (!isOn() || contrast(colour, NODE_PANE) >= NODE_CONTRAST) return colour;
-    float low = 0f;
-    float high = 1f;
-    for (int i = 0; i < 12; i++) {
-      float mid = (low + high) / 2;
-      if (contrast(scaled(colour, mid), NODE_PANE) >= NODE_CONTRAST) low = mid;
-      else high = mid;
-    }
-    return scaled(colour, low);
-  }
-
-  private static Color scaled(Color colour, float factor) {
-    return new Color(
-        Math.round(colour.getRed() * factor),
-        Math.round(colour.getGreen() * factor),
-        Math.round(colour.getBlue() * factor),
-        colour.getAlpha());
-  }
-
-  static double contrast(Color a, Color b) {
-    double la = luminance(a);
-    double lb = luminance(b);
-    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-  }
-
-  private static double luminance(Color c) {
-    return 0.2126 * channel(c.getRed())
-        + 0.7152 * channel(c.getGreen())
-        + 0.0722 * channel(c.getBlue());
-  }
-
-  private static double channel(int value) {
-    double v = value / 255.0;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    if (!enabled) return new Color(52, 50, 44, 240);
+    return rollover ? JADE_HOVER : JADE;
   }
 
   /**
@@ -248,13 +237,13 @@ public final class XianjingStyle {
       return;
     }
     config.usePureBackground = false;
-    config.commentFontColor = INK;
+    config.commentFontColor = PAPER;
     config.commentBackgroundColor = COMMENT;
-    config.winrateLineColor = LINE_BLUE;
-    config.scoreMeanLineColor = LINE_AMBER;
-    config.winrateMissLineColor = new Color(98, 130, 172);
-    config.blunderBarColor = new Color(214, 128, 110);
-    config.commentNodeColor = AZURE;
+    config.winrateLineColor = CELADON;
+    config.scoreMeanLineColor = BRASS;
+    config.winrateMissLineColor = new Color(112, 128, 116);
+    config.blunderBarColor = new Color(172, 84, 66);
+    config.commentNodeColor = CELADON;
   }
 
   /**
@@ -322,8 +311,8 @@ public final class XianjingStyle {
   }
 
   /**
-   * A toolbar strip: its part of the window's painting under a sheet of mist, with one hairline
-   * toward the board.
+   * A toolbar strip: its part of the window's painting under dark lacquer, with one hairline toward
+   * the board.
    */
   static void paintStrip(Graphics2D graphics, Component strip, boolean top) {
     int width = strip.getWidth();
@@ -341,7 +330,7 @@ public final class XianjingStyle {
         g.clipRect(0, 0, width, height);
         g.drawImage(full, -at.x, -at.y, null);
       }
-      g.setColor(full != null ? STRIP_VEIL : MIST);
+      g.setColor(full != null ? STRIP_VEIL : LACQUER);
       g.fillRect(0, 0, width, height);
       g.setColor(HAIRLINE);
       g.drawLine(0, top ? height - 1 : 0, width, top ? height - 1 : 0);
@@ -351,8 +340,8 @@ public final class XianjingStyle {
   }
 
   /**
-   * Lets the board float on the painting: a breath of mist over the wood, a thin band around it
-   * cleared so the window's painting shows there, and one hairline where the wood starts. Nothing
+   * Sets the board into the room: a little evening shade over the wood, a thin band around it
+   * cleared so the window's painting shows there, and one dark line where the wood starts. Nothing
    * while the look is off.
    */
   static void frameBoard(Graphics2D g, int width, int height) {
@@ -360,9 +349,7 @@ public final class XianjingStyle {
       return;
     }
     int band = boardBand(width, height);
-    // A breath of mist over the wood: orange kaya reads as honey kaya beside the sky.
-    g.setColor(WOOD_MIST);
-    g.fillRect(0, 0, width, height);
+    shadeWood(g, width, height);
     Composite previous = g.getComposite();
     g.setComposite(AlphaComposite.Clear);
     g.fillRect(0, 0, width, band);
@@ -370,8 +357,15 @@ public final class XianjingStyle {
     g.fillRect(0, band, band, height - 2 * band);
     g.fillRect(width - band, band, band, height - 2 * band);
     g.setComposite(previous);
-    g.setColor(new Color(31, 49, 71, 72));
+    g.setColor(new Color(20, 12, 4, 120));
     g.drawRect(band, band, width - 2 * band - 1, height - 2 * band - 1);
+  }
+
+  /** The evening shade over a board's wood. Nothing while the look is off. */
+  static void shadeWood(Graphics2D g, int width, int height) {
+    if (!isOn()) return;
+    g.setColor(WOOD_SHADE);
+    g.fillRect(0, 0, width, height);
   }
 
   /** The width of that band: 6 px on a normal board, never more than 1/120 of the board. */

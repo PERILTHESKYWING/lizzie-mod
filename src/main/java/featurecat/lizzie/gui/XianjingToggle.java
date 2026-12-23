@@ -8,9 +8,9 @@ import javax.swing.JMenu;
 import javax.swing.SwingUtilities;
 
 /**
- * View → Appearance → the 仙境 look. Turning it on moves to the light chrome it is built on (so the
- * Apple-style and Morandi switches go off, and come back when it is turned off again); turning one
- * of those on turns it off.
+ * View → Appearance → the 仙境 look. Turning it on moves to the dark (Apple-style) chrome it is built
+ * on (that switch goes on and Morandi off, and both come back as they were when it is turned off
+ * again); turning Apple-style off or picking classic turns it off.
  */
 final class XianjingToggle {
   /** uiConfig keys keeping the Apple-style and Morandi switches as they were before the look. */
@@ -96,24 +96,25 @@ final class XianjingToggle {
       JMenu menu, ResourceBundle bundle, AbstractButton apple, AbstractButton classic, Host host) {
     JFontCheckBoxMenuItem item = new JFontCheckBoxMenuItem(bundle.getString("Menu.xianjingStyle"));
     item.setSelected(host.config().xianjingStyle);
+    showOthers(host.config(), apple, classic);
     item.addActionListener(
         e -> {
           set(host, item.isSelected());
-          apple.setSelected(host.config().isAppleStyle);
-          classic.setSelected(!host.config().useMorandiColors);
+          showOthers(host.config(), apple, classic);
         });
     // Swing calls the newest listener first: the Apple-style or classic switch has not run yet,
     // so only the 仙境 part changes here and that switch restyles the window itself.
     apple.addActionListener(
         e -> {
-          if (apple.isSelected() && host.config().xianjingStyle) {
+          if (!apple.isSelected() && host.config().xianjingStyle) {
             turnOffForAnotherLook(host);
             item.setSelected(false);
+            classic.setSelected(!host.config().useMorandiColors);
           }
         });
     classic.addActionListener(
         e -> {
-          if (!classic.isSelected() && host.config().xianjingStyle) {
+          if (host.config().xianjingStyle) {
             turnOffForAnotherLook(host);
             item.setSelected(false);
           }
@@ -122,7 +123,13 @@ final class XianjingToggle {
     return item;
   }
 
-  /** The Apple-style or Morandi switch was turned on: that switch restyles the window itself. */
+  /** The other switches as the menu shows them: the look is dark, so it never reads as classic. */
+  private static void showOthers(Config config, AbstractButton apple, AbstractButton classic) {
+    apple.setSelected(config.isAppleStyle);
+    classic.setSelected(!config.useMorandiColors && !config.xianjingStyle);
+  }
+
+  /** Apple-style went off or classic was picked: that switch restyles the window itself. */
   private static void turnOffForAnotherLook(Host host) {
     Config config = host.config();
     config.xianjingStyle = false;
@@ -147,15 +154,13 @@ final class XianjingToggle {
     config.xianjingStyle = on;
     config.uiConfig.put(XianjingStyle.CONFIG_KEY, on);
     if (on) {
-      config.isAppleStyle = false;
-      config.uiConfig.put("is-apple-style", false);
+      config.isAppleStyle = true;
+      config.uiConfig.put("is-apple-style", true);
       config.useMorandiColors = false;
       config.uiConfig.put("use-morandi-colors", false);
     } else {
-      if (config.uiConfig.has(APPLE_BEFORE_KEY)) {
-        config.isAppleStyle = config.uiConfig.optBoolean(APPLE_BEFORE_KEY, false);
-        config.uiConfig.put("is-apple-style", config.isAppleStyle);
-      }
+      config.isAppleStyle = config.uiConfig.optBoolean(APPLE_BEFORE_KEY, false);
+      config.uiConfig.put("is-apple-style", config.isAppleStyle);
       if (config.uiConfig.has(MORANDI_BEFORE_KEY)) {
         config.useMorandiColors = config.uiConfig.optBoolean(MORANDI_BEFORE_KEY, false);
         config.uiConfig.put("use-morandi-colors", config.useMorandiColors);

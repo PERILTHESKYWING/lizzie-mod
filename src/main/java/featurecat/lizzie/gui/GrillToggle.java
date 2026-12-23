@@ -11,12 +11,15 @@ import javax.swing.JButton;
 import javax.swing.Timer;
 
 /**
- * One switch of Grill Me's settings: a white row with a big label and a sliding switch. The whole
+ * One switch of Grill Me's settings: a dark row with a big label and a sliding switch. The whole
  * row is the button; it never takes keyboard focus.
  */
 final class GrillToggle extends JButton {
   static final int HEIGHT = 66;
   private static final long SLIDE_MILLIS = 160;
+
+  /** The switch's groove while off. */
+  private static final java.awt.Color OFF = new java.awt.Color(66, 62, 54);
 
   private final LongSupplier clock;
   private final Timer timer;
@@ -85,9 +88,7 @@ final class GrillToggle extends JButton {
       boolean hover = getModel().isRollover();
       int w = getWidth();
       int h = getHeight();
-      int lip = GrillMeStyle.LIP;
-      GrillMeStyle.paintCard(
-          g, 0, 0, w, h, hover ? GrillMeStyle.CARD_HOVER : GrillMeStyle.CARD, lip);
+      GrillMeStyle.paintCard(g, 0, 0, w, h, hover ? GrillMeStyle.CARD_HOVER : GrillMeStyle.CARD);
       String label = getText() == null ? "" : getText();
       int switchWidth = 58;
       int switchHeight = 32;
@@ -99,7 +100,7 @@ final class GrillToggle extends JButton {
       }
       g.setFont(font);
       FontMetrics metrics = g.getFontMetrics();
-      int cy = (h - lip) / 2;
+      int cy = h / 2;
       g.setColor(GrillMeStyle.TEXT);
       g.drawString(
           GrillChoiceCard.fit(label, metrics, room),
@@ -108,11 +109,11 @@ final class GrillToggle extends JButton {
       int sx = w - 20 - switchWidth;
       int sy = cy - switchHeight / 2;
       double t = knob();
-      g.setColor(mix(GrillMeStyle.CARD_EDGE, GrillMeStyle.BLUE, t));
+      g.setColor(mix(OFF, GrillMeStyle.JADE_HOVER, t));
       g.fillRoundRect(sx, sy, switchWidth, switchHeight, switchHeight, switchHeight);
       int knob = switchHeight - 8;
       int kx = (int) Math.round(sx + 4 + (switchWidth - 8 - knob) * t);
-      g.setColor(GrillMeStyle.ON_COLOR);
+      g.setColor(mix(GrillMeStyle.MUTED, GrillMeStyle.TEXT, t));
       g.fillOval(kx, sy + 4, knob, knob);
     } finally {
       g.dispose();

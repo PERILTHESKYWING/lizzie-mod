@@ -1552,8 +1552,8 @@ public class Config {
     allowMoveNumber = uiConfig.optInt("allow-move-number", allowMoveNumber);
     newMoveNumberInBranch = uiConfig.optBoolean("new-move-number-in-branch", true);
     isClassicMode = uiConfig.optBoolean("is-classic-mode", false);
-    isAppleStyle = uiConfig.optBoolean("is-apple-style", false);
     xianjingStyle = uiConfig.optBoolean(featurecat.lizzie.gui.XianjingStyle.CONFIG_KEY, false);
+    isAppleStyle = xianjingStyle || uiConfig.optBoolean("is-apple-style", false);
     showStatus = isClassicMode ? false : uiConfig.getBoolean("show-status");
     // changedStatus = uiConfig.optBoolean("changed-status", false);
     showBranch = uiConfig.getBoolean("show-leelaz-variation");

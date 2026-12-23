@@ -8,9 +8,6 @@ import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.io.IOException;
-import javax.imageio.ImageIO;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JScrollBar;
@@ -78,7 +75,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
     // //      }
     //
     //    g2.setPaint(gp);
-    g2.setColor(XianjingStyle.isOn() ? new Color(226, 235, 245) : new Color(0, 0, 0));
+    g2.setColor(XianjingStyle.isOn() ? new Color(20, 18, 15) : new Color(0, 0, 0));
     // 填充Track
 
     g2.fillRect(trackBounds.x, trackBounds.y, trackBounds.width, trackBounds.height);
@@ -104,7 +101,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
 
     // 设置把手颜色
 
-    g.setColor(XianjingStyle.isOn() ? new Color(150, 176, 204) : new Color(230, 230, 250));
+    g.setColor(XianjingStyle.isOn() ? new Color(112, 108, 97) : new Color(230, 230, 250));
 
     // 画一个圆角矩形
 
@@ -157,28 +154,14 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
   @Override
   protected JButton createIncreaseButton(int orientation) {
     if (this.scrollbar.getOrientation() == JScrollBar.VERTICAL) {
-      ImageIcon down = new ImageIcon();
-      try {
-        down.setImage(ImageIO.read(getClass().getResourceAsStream("/assets/smallDown.png")));
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
-      JButton button = new JButton(down);
+      JButton button = new JButton(new ScrollArrowIcon("smallDown"));
       button.setMargin(new Insets(0, 0, -2, 0));
       button.setBorderPainted(false);
 
       button.setContentAreaFilled(false);
       return button;
     } else {
-      ImageIcon down = new ImageIcon();
-      try {
-        down.setImage(ImageIO.read(getClass().getResourceAsStream("/assets/smallRight.png")));
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
-      JButton button = new JButton(down);
+      JButton button = new JButton(new ScrollArrowIcon("smallRight"));
       button.setMargin(new Insets(0, 0, 0, -2));
       button.setBorderPainted(false);
 
@@ -194,14 +177,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
   @Override
   protected JButton createDecreaseButton(int orientation) {
     if (this.scrollbar.getOrientation() == JScrollBar.VERTICAL) {
-      ImageIcon up = new ImageIcon();
-      try {
-        up.setImage(ImageIO.read(getClass().getResourceAsStream("/assets/smallUp.png")));
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
-      JButton button = new JButton(up);
+      JButton button = new JButton(new ScrollArrowIcon("smallUp"));
       button.setMargin(new Insets(-2, 0, 0, 0));
 
       button.setBorderPainted(false);
@@ -212,14 +188,7 @@ public class DemoScrollBarUI extends BasicScrollBarUI {
 
       return button;
     } else {
-      ImageIcon up = new ImageIcon();
-      try {
-        up.setImage(ImageIO.read(getClass().getResourceAsStream("/assets/smallLeft.png")));
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
-      JButton button = new JButton(up);
+      JButton button = new JButton(new ScrollArrowIcon("smallLeft"));
       button.setMargin(new Insets(0, -2, 0, 0));
 
       button.setBorderPainted(false);

@@ -484,7 +484,7 @@ final class GrillPopup extends JComponent {
   }
 
   /**
-   * The sword's cut: a white crescent across the board with a thin blue edge, drawn as far as
+   * The sword's cut: a white crescent across the board with a thin steel edge, drawn as far as
    * {@code progress} and faded by {@code alpha}.
    */
   private void paintSlash(Graphics2D g, double progress, double alpha) {
@@ -546,7 +546,7 @@ final class GrillPopup extends JComponent {
     }
   }
 
-  private static final Color SLASH_EDGE = new Color(0x7f, 0xb8, 0xf0);
+  private static final Color SLASH_EDGE = new Color(0x9f, 0xb4, 0xa8);
 
   /** Rings spreading out from a point: {@code spread} from 0 to 1, out to {@code reach} radii. */
   private static void paintRings(
@@ -611,7 +611,6 @@ final class GrillPopup extends JComponent {
       int y,
       int width,
       int height,
-      int puff,
       int edge,
       int textSize,
       int padding,
@@ -642,11 +641,10 @@ final class GrillPopup extends JComponent {
       int lineHeight = (int) Math.round(textSize * 1.32);
       int width = padding * 3 + icon * 2 + textWidth;
       int height = Math.max(icon * 2 + padding * 2, lines.size() * lineHeight + 30);
-      int puff = (int) Math.round(height * 0.42);
       int x = board.x + (board.width - width) / 2;
       int y =
           onTop
-              ? board.y + (int) (board.height * 0.1) + puff
+              ? board.y + (int) (board.height * 0.1)
               : board.y + (int) (board.height * 0.9) - height;
       int edge = Math.max(3, (int) Math.round(4 * scale));
       return new Card(
@@ -654,7 +652,6 @@ final class GrillPopup extends JComponent {
           y,
           width,
           height,
-          puff,
           edge,
           textSize,
           padding,
@@ -664,9 +661,9 @@ final class GrillPopup extends JComponent {
           lines);
     }
 
-    /** Everything the card paints: puffs above it, the band and shadow below. */
+    /** Everything the card paints: itself and the shadow below. */
     Rectangle bounds() {
-      int above = puff + 4;
+      int above = 4;
       int below = edge + 3 + drop + 6;
       return new Rectangle(x - 6, y - above, width + 12, height + above + below);
     }
@@ -700,7 +697,6 @@ final class GrillPopup extends JComponent {
           y + shiftY,
           width,
           height,
-          puff,
           edge,
           textSize,
           padding,
@@ -714,14 +710,11 @@ final class GrillPopup extends JComponent {
   private void paintCard(Graphics2D g) {
     int x = card.x();
     int y = card.y();
-    Shape cloud = cloud(x, y, card.width(), card.height(), card.puff());
-    // A white cloud resting on a band of the rating's colour, with a soft shadow on the board.
-    g.setColor(new Color(16, 44, 86, 54));
-    g.fill(AffineTransform.getTranslateInstance(0, card.edge() + 3).createTransformedShape(cloud));
-    g.setColor(content.color());
-    g.fill(AffineTransform.getTranslateInstance(0, card.edge()).createTransformedShape(cloud));
-    g.setColor(GrillMeStyle.CARD);
-    g.fill(cloud);
+    // A dark card with the rating down its edge, and its shadow on the board.
+    g.setColor(new Color(12, 8, 4, 70));
+    g.fillRoundRect(
+        x, y + card.edge(), card.width(), card.height(), GrillMeStyle.ARC, GrillMeStyle.ARC);
+    GrillMeStyle.paintRatedCard(g, x, y, card.width(), card.height(), content.color());
     int iconX = x + card.padding() + card.icon();
     int iconY = y + card.height() / 2;
     paintIcon(g, iconX, iconY, card.icon());
@@ -736,20 +729,6 @@ final class GrillPopup extends JComponent {
         card.lineHeight());
   }
 
-  /** The card's outline: a rounded body with puffs of cloud along its top. */
-  static Shape cloud(int x, int y, int width, int height, int puff) {
-    Area area =
-        new Area(new RoundRectangle2D.Float(x, y, width, height, height * 0.8f, height * 0.8f));
-    double[][] puffs = {{0.2, 0.72}, {0.42, 1.0}, {0.66, 0.84}, {0.86, 0.66}};
-    for (double[] p : puffs) {
-      double r = puff * p[1];
-      double cx = x + width * p[0];
-      double cy = y + r * 0.35;
-      area.add(new Area(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2)));
-    }
-    return area;
-  }
-
   private void paintIcon(Graphics2D g, int cx, int cy, int radius) {
     if (content.verdict() != null) {
       GrillMeStyle.paintVerdictIcon(g, content.verdict(), content.gameMove(), cx, cy, radius);
@@ -758,7 +737,7 @@ final class GrillPopup extends JComponent {
     // Shown before any try: the engine's move, an "AI" disc.
     g.setColor(content.color());
     g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
-    g.setColor(Color.WHITE);
+    g.setColor(GrillMeStyle.ON_COLOR);
     g.setStroke(new BasicStroke(Math.max(1.5f, radius / 8f)));
     String text = "AI";
     g.setFont(GrillMeStyle.font(text, Font.BOLD, Math.max(10, radius)));
