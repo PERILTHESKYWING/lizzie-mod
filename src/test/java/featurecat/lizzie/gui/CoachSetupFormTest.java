@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlTrainingConfig;
 import featurecat.lizzie.training.HumanThinkTime;
@@ -38,7 +39,8 @@ class CoachSetupFormTest {
     HumanSlTrainingConfig config = form(false).config();
 
     assertEquals(CoachLevel.DAN_3, config.level);
-    assertEquals("rank_3k", config.humanSlProfile(), "3 dan is rank_3k with search");
+    assertEquals("rank_3d", config.humanSlProfile());
+    assertEquals(OpponentStyles.NATURAL, config.style);
     assertEquals(TrainingMode.LIVE_FEEDBACK, config.mode);
     assertEquals(HumanThinkTime.Pace.NATURAL, config.pace);
     assertEquals(OpponentPreset.RANK, config.opponentPreset);
@@ -68,12 +70,14 @@ class CoachSetupFormTest {
             .level(CoachLevel.STRONG_DAN_4)
             .playerColor(HumanSlTrainingConfig.PlayerColor.WHITE)
             .pace(HumanThinkTime.Pace.SLOW)
+            .style(OpponentStyles.TEACHER)
             .build();
 
     form.restore(saved, true);
     HumanSlTrainingConfig config = form.config();
 
     assertEquals(CoachLevel.STRONG_DAN_4, config.level);
+    assertEquals(OpponentStyles.TEACHER, config.style);
     assertEquals(TrainingMode.POST_GAME_REVIEW, config.mode);
     assertEquals(HumanSlTrainingConfig.PlayerColor.WHITE, config.playerColor);
     assertEquals(HumanThinkTime.Pace.SLOW, config.pace);

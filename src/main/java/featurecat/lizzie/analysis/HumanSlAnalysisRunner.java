@@ -54,8 +54,6 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   static final double PASS_BOARD_SHARE = 0.4;
   // When the human policy is mostly pass, the game is over for players of that rank.
   static final double HUMAN_PASS_SHARE = 0.5;
-  // After the opponent passed, passing too ends the game if it gives up at most this many points.
-  static final double PASS_TOLERANCE_POINTS = 1.0;
   private static final int HUMAN_LIKE_PLAY_VISITS = 64;
   private static final int MAX_ADAPTIVE_VERIFICATION_VISITS = 4_096;
   private static final int MAX_ADAPTIVE_VERIFICATION_ROUNDS = 4;
@@ -335,7 +333,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
           allowPass);
       addVerificationMoves(
           verificationMoves, HumanLikeMoveSelector.candidatePool(selectableMoves), allowPass);
-      addVerificationMove(verificationMoves, searchTopMove(probeResponse), allowPass);
+      addVerificationMove(verificationMoves, SearchView.topMove(probeResponse), allowPass);
       addVerificationMove(
           verificationMoves,
           argmaxPolicyMove(probeResponse.opt("policy"), Board.boardWidth, Board.boardHeight),
@@ -358,7 +356,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
       JSONObject verifiedResponse =
           requestHumanMove(verificationRequest, remainingRequestTime(deadlineNanos));
       long verificationElapsedNanos = Math.max(1L, System.nanoTime() - verificationStartedNanos);
-      if (allowPass && isSearchTopMovePass(verifiedResponse)) {
+      if (allowPass && SearchView.prefersPass(verifiedResponse)) {
         return Optional.of(SearchView.of(verifiedResponse).choice("pass", topShare));
       }
 
@@ -431,38 +429,48 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     }
   }
 
-  /**
-   * Chooses the AI's move at an AI 陪练 level. A policy level samples the raw HumanSL policy of its
-   * profile, as gtp_human5k_example.cfg plays; a search level searches with the level's settings
-   * and plays the move KataGo's genmove would choose with them, see {@link HumanSlChosenMove}.
-   */
+  /** Chooses the AI's move at an AI 陪练 level, see {@link OpponentTurn}. */
   public Optional<HumanMoveChoice> chooseMove(
       BoardHistoryNode positionNode, HumanSlPlaySettings play, Duration timeout) {
-    if (positionNode == null || play == null) {
-      return Optional.empty();
-    }
-    if (!ensureStarted()) {
+    if (positionNode == null || play == null || !ensureStarted()) {
       return Optional.empty();
     }
     int generation = activeProcessGeneration;
-    boolean allowPass = mayPass(positionNode);
     Duration effectiveTimeout = timeout == null ? Duration.ofSeconds(30) : timeout;
-    long deadlineNanos = System.nanoTime() + Math.max(1L, effectiveTimeout.toNanos());
     try {
-      return play.searches()
-          ? chooseSearchedMove(positionNode, play, allowPass, deadlineNanos)
-          : choosePolicyMove(
-              positionNode,
-              play.profile(),
-              HumanSlPlaySettings.ROOT_SYMMETRIES,
-              allowPass,
-              deadlineNanos);
+      return new OpponentTurn(new TurnEngine(generation), positionNode, play)
+          .choose(mayPass(positionNode), effectiveTimeout, ThreadLocalRandom.current()::nextDouble);
     } catch (TimeoutException | IOException e) {
       stopActiveProcess(
           generation,
           false,
           withStartupDiagnostics(usefulMessage(e, "HumanSL move request failed.")));
       return Optional.empty();
+    }
+  }
+
+  /** This engine as {@link OpponentTurn} asks it. */
+  private final class TurnEngine implements OpponentTurn.Engine {
+    private final int generation;
+
+    TurnEngine(int generation) {
+      this.generation = generation;
+    }
+
+    @Override
+    public String newId(String purpose) {
+      return "humansl-" + purpose + "-" + nextRequestId.getAndIncrement();
+    }
+
+    @Override
+    public JSONObject ask(JSONObject request, Duration timeout)
+        throws IOException, TimeoutException {
+      return requestHumanMove(request, timeout);
+    }
+
+    @Override
+    public List<JSONObject> askAll(List<JSONObject> requests, Duration timeout) throws IOException {
+      return requestTogether(requests, timeout, generation);
     }
   }
 
@@ -534,60 +542,6 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
             Board.boardHeight,
             ThreadLocalRandom.current().nextDouble());
     return Optional.ofNullable(sampled).map(move -> view.choice(move, topShare));
-  }
-
-  /** One search with the level's settings, then the move genmove would choose from it. */
-  private Optional<HumanMoveChoice> chooseSearchedMove(
-      BoardHistoryNode positionNode,
-      HumanSlPlaySettings play,
-      boolean allowPass,
-      long deadlineNanos)
-      throws IOException, TimeoutException {
-    String id = "humansl-play-" + nextRequestId.getAndIncrement();
-    JSONObject response =
-        requestHumanMove(
-            buildHumanSlPlayRequest(id, positionNode, play), remainingRequestTime(deadlineNanos));
-    Object policy = extractHumanPolicy(response);
-    if (policy == null) {
-      return Optional.empty();
-    }
-    Stone[] stones = positionNode.getData().stones;
-    double topShare =
-        HumanPolicySampler.topShare(
-            policyMoves(policy, Board.boardWidth, Board.boardHeight, stones, false));
-    SearchView view = SearchView.of(response);
-    if (allowPass && view.passEnds(positionNode)) {
-      return Optional.of(view.choice("pass", topShare));
-    }
-    String move =
-        HumanSlChosenMove.choose(
-            response.optJSONArray("moveInfos"),
-            policyMoves(policy, Board.boardWidth, Board.boardHeight, stones, allowPass),
-            play,
-            positionNode.getData().moveNumber,
-            Board.boardWidth,
-            Board.boardHeight,
-            allowPass,
-            ThreadLocalRandom.current().nextDouble());
-    return Optional.ofNullable(move).map(chosen -> view.choice(chosen, topShare));
-  }
-
-  /** An analysis query that searches with every setting of a search level. */
-  static JSONObject buildHumanSlPlayRequest(
-      String id, BoardHistoryNode positionNode, HumanSlPlaySettings play) {
-    JSONObject request =
-        AnalysisRequestBuilder.buildRequest(
-            id, positionNode, play.maxVisits(), false, false, false);
-    request.put("includePolicy", true);
-    JSONObject overrideSettings = request.optJSONObject("overrideSettings");
-    if (overrideSettings == null) {
-      overrideSettings = new JSONObject();
-    }
-    for (Map.Entry<String, Object> setting : play.searchOverrides().entrySet()) {
-      overrideSettings.put(setting.getKey(), setting.getValue());
-    }
-    request.put("overrideSettings", overrideSettings);
-    return request;
   }
 
   /**
@@ -753,6 +707,46 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
 
   public JSONObject request(JSONObject request, Duration timeout)
       throws IOException, TimeoutException {
+    String id = request.optString("id", "");
+    try {
+      return await(id, send(request), timeout);
+    } finally {
+      pendingResponses.remove(id);
+    }
+  }
+
+  /**
+   * Sends {@code requests} at once, so that the engine searches them side by side, and waits until
+   * all are answered or the time is up.
+   *
+   * @return the answers in the order of the requests, null for one that did not come in time
+   */
+  private List<JSONObject> requestTogether(
+      List<JSONObject> requests, Duration timeout, int generation) throws IOException {
+    long deadlineNanos = System.nanoTime() + timeout.toNanos();
+    List<CompletableFuture<JSONObject>> futures = new ArrayList<CompletableFuture<JSONObject>>();
+    List<JSONObject> answers = new ArrayList<JSONObject>();
+    try {
+      for (JSONObject request : requests) {
+        futures.add(send(request));
+      }
+      for (int i = 0; i < requests.size(); i++) {
+        String id = requests.get(i).getString("id");
+        try {
+          long left = Math.max(0L, deadlineNanos - System.nanoTime());
+          answers.add(await(id, futures.get(i), Duration.ofNanos(left)));
+        } catch (TimeoutException late) {
+          terminateRequestBestEffort(generation, id);
+          answers.add(null);
+        }
+      }
+      return answers;
+    } finally {
+      requests.forEach(request -> pendingResponses.remove(request.getString("id")));
+    }
+  }
+
+  private CompletableFuture<JSONObject> send(JSONObject request) throws IOException {
     if (!ensureStarted()) {
       throw new IOException(
           unavailableReason == null
@@ -765,25 +759,29 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     }
     CompletableFuture<JSONObject> future = new CompletableFuture<JSONObject>();
     pendingResponses.put(id, future);
+    BufferedOutputStream activeOutput;
+    int generation;
+    synchronized (this) {
+      if (!started || outputStream == null || process == null || !process.isAlive()) {
+        throw new IOException("HumanSL analysis engine stopped before the request was sent.");
+      }
+      activeOutput = outputStream;
+      generation = activeProcessGeneration;
+    }
+    synchronized (activeOutput) {
+      if (!started || generation != activeProcessGeneration) {
+        throw new IOException("HumanSL analysis engine restarted before the request was sent.");
+      }
+      activeOutput.write((request.toString() + "\n").getBytes(StandardCharsets.UTF_8));
+      activeOutput.flush();
+    }
+    return future;
+  }
+
+  private static JSONObject await(String id, CompletableFuture<JSONObject> future, Duration timeout)
+      throws IOException, TimeoutException {
     try {
-      BufferedOutputStream activeOutput;
-      int generation;
-      synchronized (this) {
-        if (!started || outputStream == null || process == null || !process.isAlive()) {
-          throw new IOException("HumanSL analysis engine stopped before the request was sent.");
-        }
-        activeOutput = outputStream;
-        generation = activeProcessGeneration;
-      }
-      synchronized (activeOutput) {
-        if (!started || generation != activeProcessGeneration) {
-          throw new IOException("HumanSL analysis engine restarted before the request was sent.");
-        }
-        activeOutput.write((request.toString() + "\n").getBytes(StandardCharsets.UTF_8));
-        activeOutput.flush();
-      }
-      long timeoutMillis = Math.max(1L, timeout.toMillis());
-      return future.get(timeoutMillis, TimeUnit.MILLISECONDS);
+      return future.get(Math.max(1L, timeout.toMillis()), TimeUnit.MILLISECONDS);
     } catch (java.util.concurrent.TimeoutException e) {
       throw new TimeoutException("Timed out waiting for HumanSL response " + id + ".");
     } catch (InterruptedException e) {
@@ -795,8 +793,6 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
         throw (IOException) cause;
       }
       throw new IOException(cause);
-    } finally {
-      pendingResponses.remove(id);
     }
   }
 
@@ -1135,66 +1131,6 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     }
   }
 
-  /**
-   * What one KataGo search says about the side to move: its top move, whether that is a pass, its
-   * winrate and score lead, and what passing would cost in points.
-   */
-  private record SearchView(
-      String topMove, boolean prefersPass, double winrate, double scoreLead, double passCost) {
-    static final SearchView NONE = new SearchView(null, false, Double.NaN, Double.NaN, Double.NaN);
-
-    static SearchView of(JSONObject response) {
-      JSONObject rootInfo = response == null ? null : response.optJSONObject("rootInfo");
-      String top = response == null ? null : searchTopMove(response);
-      boolean pass = isSearchTopMovePass(response);
-      return new SearchView(
-          pass || top == null || top.isEmpty() ? null : top,
-          pass,
-          rootInfo == null ? Double.NaN : rootInfo.optDouble("winrate", Double.NaN),
-          rootInfo == null ? Double.NaN : rootInfo.optDouble("scoreLead", Double.NaN),
-          passCost(response == null ? null : response.optJSONArray("moveInfos")));
-    }
-
-    /** Points the top move gains over passing, NaN when the search did not look at passing. */
-    private static double passCost(JSONArray moveInfos) {
-      double best = Double.NaN;
-      double pass = Double.NaN;
-      if (moveInfos != null) {
-        for (int i = 0; i < moveInfos.length(); i++) {
-          JSONObject info = moveInfos.optJSONObject(i);
-          if (info == null) {
-            continue;
-          }
-          double lead = info.optDouble("scoreLead", Double.NaN);
-          if (info.optInt("order", i) == 0) {
-            best = lead;
-          }
-          if ("pass".equalsIgnoreCase(info.optString("move", "").trim())) {
-            pass = lead;
-          }
-        }
-      }
-      return best - pass;
-    }
-
-    /**
-     * Whether the AI should pass now: KataGo's top move is a pass, or the opponent just passed and
-     * passing too gives up at most a point, which ends the game. Between equal moves, such as
-     * filling one's own territory under area scoring, KataGo would otherwise play on forever.
-     */
-    boolean passEnds(BoardHistoryNode positionNode) {
-      boolean opponentPassed =
-          positionNode != null
-              && positionNode.getData() != null
-              && positionNode.getData().isPassNode();
-      return prefersPass || (opponentPassed && passCost <= PASS_TOLERANCE_POINTS);
-    }
-
-    HumanMoveChoice choice(String move, double topShare) {
-      return new HumanMoveChoice(move, topShare, winrate, scoreLead);
-    }
-  }
-
   private JSONObject requestHumanMove(JSONObject request, Duration timeout)
       throws IOException, TimeoutException {
     // maxVisits alone is not a clock, especially with HumanSL's weightless exploration.
@@ -1424,32 +1360,6 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
         : normalized.toUpperCase(java.util.Locale.ROOT);
   }
 
-  private static boolean isSearchTopMovePass(JSONObject response) {
-    return "pass".equalsIgnoreCase(searchTopMove(response));
-  }
-
-  private static String searchTopMove(JSONObject response) {
-    JSONArray moveInfos = response == null ? null : response.optJSONArray("moveInfos");
-    if (moveInfos == null || moveInfos.length() == 0) {
-      return null;
-    }
-    JSONObject topMove = null;
-    for (int i = 0; i < moveInfos.length(); i++) {
-      JSONObject moveInfo = moveInfos.optJSONObject(i);
-      if (moveInfo == null) {
-        continue;
-      }
-      if (moveInfo.optInt("order", i) == 0) {
-        topMove = moveInfo;
-        break;
-      }
-    }
-    if (topMove == null) {
-      topMove = moveInfos.optJSONObject(0);
-    }
-    return topMove == null ? null : topMove.optString("move", null);
-  }
-
   static Object extractHumanPolicy(JSONObject response) {
     if (response.has("humanPolicy")) {
       return response.get("humanPolicy");
@@ -1466,7 +1376,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     return policyMoves(policy, boardWidth, boardHeight, null, allowPass);
   }
 
-  private static List<HumanLikeMoveSelector.Candidate> policyMoves(
+  static List<HumanLikeMoveSelector.Candidate> policyMoves(
       Object policy, int boardWidth, int boardHeight, Stone[] stones, boolean allowPass) {
     ArrayList<HumanLikeMoveSelector.Candidate> moves =
         new ArrayList<HumanLikeMoveSelector.Candidate>();
