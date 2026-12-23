@@ -24,14 +24,14 @@ export function label(point, text, { live = false } = {}) {
     const { x, y, scale } = spot(stage, point);
     const c = onStone(stage, point);
     if (!c && !live) {
-      ink.fillStyle = css('--wood');
+      ink.fillStyle = css('--board');
       ink.beginPath();
       ink.arc(x, y, scale * 0.42, 0, 7);
       ink.fill();
     }
     if (!c && live) return;
     const size = scale * (text.length > 2 ? 0.44 : text.length > 1 ? 0.52 : /\d/.test(text) ? 0.62 : 0.86);
-    word(ink, text, x, y, size, c === 1 ? '#f8f2e4' : c === 2 ? '#1b150b' : css('--ink'));
+    word(ink, text, x, y, size, c === 1 ? '#f8f2e4' : c === 2 ? '#1b150b' : css('--line'));
   };
 }
 

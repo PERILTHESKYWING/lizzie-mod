@@ -6,15 +6,12 @@ import { home, welcome } from './home.js';
 
 export const stage = new Stage(document.getElementById('board'), document.getElementById('ink'));
 
-const dark = matchMedia('(prefers-color-scheme: dark)');
 export function applyTheme() {
-  const want = state.set.theme;
-  const name = want === 'auto' ? (dark.matches ? 'night' : 'day') : want;
+  const name = state.set.theme === 'day' ? 'day' : 'evening';
   document.documentElement.dataset.theme = name;
-  document.querySelector('meta[name=theme-color]').content = name === 'night' ? '#2f2417' : '#e3b45c';
+  document.querySelector('meta[name=theme-color]').content = name === 'day' ? '#e3b45c' : '#1d150e';
   stage.setTheme(name);
 }
-dark.addEventListener('change', applyTheme);
 
 /** Screens that care about the size of the phone listen here. */
 export const layout = { onchange: null };

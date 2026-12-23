@@ -7,7 +7,7 @@ import { safeBottom, safeTop } from './ui.js';
 export function frame(box, below, size = 19) {
   const top = safeTop() + 56;
   const height = innerHeight - top - below - safeBottom();
-  const pad = size < 13 ? 0.95 : 0.8;
+  const pad = size < 13 ? 1.05 : 0.95;
   const x0 = Math.max(-pad, box.x0 - pad);
   const y0 = Math.max(-pad, box.y0 - pad);
   const x1 = Math.min(size - 1 + pad, box.x1 + pad);

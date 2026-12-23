@@ -224,7 +224,7 @@ async function run(g, alive) {
   const { game } = table;
   const them = 3 - g.me;
   show(el('div.bar', backButton(() => leave()),
-    el('span.tag', el(them === 1 ? 'i.won' : 'i.lost'), longName(opponents[g.opp].name))));
+    el('span.tag', el(them === 1 ? 'i.black' : 'i.white'), longName(opponents[g.opp].name))));
   const keep = (move, look) => {
     g.moves.push(move);
     if (look) g.looks[g.moves.length] = [round(look.blackWin, 3), round(look.blackLead, 1)];

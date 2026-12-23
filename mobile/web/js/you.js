@@ -270,7 +270,7 @@ function switches() {
     }, el('span', name), value));
   };
   const flag = (key) => [() => String(state.set[key]), (v) => (state.set[key] = v === 'true')];
-  row('Light', { auto: 'As the phone', day: 'Day', night: 'Night' }, () => state.set.theme, (v) => {
+  row('Light', { evening: 'Evening', day: 'Day' }, () => (state.set.theme === 'day' ? 'day' : 'evening'), (v) => {
     state.set.theme = v;
     applyTheme();
   });

@@ -672,9 +672,9 @@ export function slider(changed) {
       <path d="M${middle - reach} 42H${middle + reach}"/>
       ${ticks.map((v) => `<path d="M${toX(v)} ${v ? 34 : 26}V${v ? 50 : 58}"/>`).join('')}
     </g>
-    <circle cx="${middle - reach - 20}" cy="42" r="10" fill="#15120d"/>
+    <circle cx="${middle - reach - 20}" cy="42" r="10" fill="#15120d" stroke="currentColor" stroke-width="2"/>
     <circle cx="${middle + reach + 20}" cy="42" r="10" fill="#f8f2e4"/>
-    <circle class="stone" cx="${middle}" cy="42" r="21" fill="#b9b2a2"/>
+    <circle class="stone" cx="${middle}" cy="42" r="21" fill="#b9b2a2" stroke="currentColor" stroke-width="2.5"/>
   </svg>`));
   const stone = node.querySelector('.stone');
   let value = 0;

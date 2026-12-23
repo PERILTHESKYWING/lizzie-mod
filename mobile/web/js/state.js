@@ -27,7 +27,7 @@ const FRESH = {
   game: null,
   mine: {},
   spent: { ai: 0 },
-  set: { theme: 'auto', sound: true, buzz: true, confirm: true, size: 19 },
+  set: { theme: 'evening', sound: true, buzz: true, confirm: true, size: 19 },
 };
 
 function load() {

@@ -7,6 +7,9 @@
  */
 const RADIUS = 0.478;
 const HALF_HEIGHT = 0.205;
+/** How far the board goes on past its outer lines, and how thick it is. */
+const MARGIN = 0.74;
+const THICK = 1.5;
 
 export const ease = {
   linear: (t) => t,
@@ -30,13 +33,18 @@ void main() {
 const PLANE_FS = `#version 300 es
 precision highp float;
 in vec2 at;
-uniform vec3 ground, ink;
-uniform float size, fade;
+uniform vec3 room, wood, ink;
+uniform float size, fade, grain;
 uniform vec3 eye;
 uniform vec2 reach;
 out vec4 color;
 float line(float d, float w, float px) {
   return clamp((w - d) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px + 0.15);
+}
+float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+float noise(float x) {
+  float i = floor(x), f = fract(x);
+  return mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f));
 }
 void main() {
   vec2 px = fwidth(at);
@@ -57,9 +65,38 @@ void main() {
   if (abs(at.x - n * 0.5) < 1.0 && abs(at.y - n * 0.5) < 1.0) star = vec2(n * 0.5);
   float r = distance(at, star);
   a = max(a, clamp((0.095 - r) / max(px.x, px.y) + 0.5, 0.0, 1.0));
-  float far = distance(at, eye.xy);
-  a *= 1.0 - smoothstep(reach.x, reach.y, far);
-  color = vec4(mix(ground, ink, a * fade), 1.0);
+  float far = smoothstep(reach.x, reach.y, distance(at, eye.xy));
+  a *= 1.0 - far;
+  /* straight grain from top to bottom, wandering a little */
+  float along = at.x + 0.3 * sin(at.y * 0.17 + 1.3) + 0.05 * sin(at.y * 0.8);
+  float rough = noise(along * 1.9) * 0.5 + noise(along * 6.3) * 0.32 * clamp(1.7 - px.x * 12.0, 0.0, 1.0)
+      + noise(along * 17.0) * 0.18 * clamp(1.6 - px.x * 26.0, 0.0, 1.0);
+  vec3 board = wood * (1.0 + grain * (rough - 0.45));
+  vec2 out2 = max(-${MARGIN.toFixed(2)} - at, at - n - ${MARGIN.toFixed(2)});
+  float rim = max(out2.x, out2.y), rx = max(px.x, px.y);
+  board *= 1.0 + grain * 1.6 * smoothstep(-0.09 - rx, -0.05, rim);
+  vec3 lit = mix(mix(board, ink, a * fade), room, far * 0.86);
+  color = vec4(mix(lit, room, clamp(rim / rx + 0.5, 0.0, 1.0)), 1.0);
+}`;
+
+/* The sides of the board, where the camera can see them. */
+const SIDE_VS = `#version 300 es
+uniform mat4 view;
+uniform vec4 edge;
+out vec2 at;
+void main() {
+  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  at = vec2(c.x * distance(edge.xy, edge.zw), c.y);
+  gl_Position = view * vec4(mix(edge.xy, edge.zw, c.x), -c.y * ${THICK.toFixed(2)}, 1.0);
+}`;
+const SIDE_FS = `#version 300 es
+precision highp float;
+in vec2 at;
+uniform vec3 room, wood;
+uniform float shade;
+out vec4 color;
+void main() {
+  color = vec4(mix(wood * shade, room, at.y * 0.55), 1.0);
 }`;
 
 const SHADOW_VS = `#version 300 es
@@ -154,13 +191,15 @@ void main() {
 }`;
 
 const THEMES = {
-  day: {
-    ground: [0.89, 0.706, 0.361], ink: [0.12, 0.085, 0.03], shadow: 0.42,
-    dark: [0.085, 0.088, 0.095], pale: [0.985, 0.97, 0.925], rim: [0.02, 0.02, 0.02],
+  /* a board under a lamp in a dark room */
+  evening: {
+    room: [0.114, 0.082, 0.055], wood: [0.79, 0.6, 0.335], ink: [0.13, 0.085, 0.035], grain: 0.11, shadow: 0.5,
+    dark: [0.062, 0.062, 0.066], pale: [0.955, 0.935, 0.885], rim: [0.05, 0.045, 0.04],
   },
-  night: {
-    ground: [0.184, 0.141, 0.09], ink: [0.62, 0.49, 0.26], shadow: 0.62,
-    dark: [0.035, 0.036, 0.04], pale: [0.86, 0.84, 0.785], rim: [0.26, 0.25, 0.235],
+  /* one flat colour, easy to read in the sun */
+  day: {
+    room: [0.89, 0.706, 0.361], wood: [0.89, 0.706, 0.361], ink: [0.12, 0.085, 0.03], grain: 0, shadow: 0.42,
+    dark: [0.085, 0.088, 0.095], pale: [0.985, 0.97, 0.925], rim: [0.02, 0.02, 0.02],
   },
 };
 
@@ -217,7 +256,7 @@ export class Stage {
     this.marks = [];
     this.ghost = null;
     this.tweens = new Set();
-    this.theme = THEMES.day;
+    this.theme = THEMES.evening;
     /* Where the camera looks. span: board lines across the screen; tilt and turn in degrees;
        cx, cy: where on the screen (0..1) the looked-at point sits. */
     this.camera = { x: 9, y: 9, span: 20.4, tilt: 0, turn: 0, cx: 0.5, cy: 0.42, lines: 1 };
@@ -239,6 +278,7 @@ export class Stage {
     if (!gl) throw new Error('This phone has no WebGL 2.');
     this.gl = gl;
     this.plane = program(gl, PLANE_VS, PLANE_FS);
+    this.side = program(gl, SIDE_VS, SIDE_FS);
     this.shadow = program(gl, SHADOW_VS, SHADOW_FS);
     this.stone = program(gl, STONE_VS, STONE_FS);
     this.empty = gl.createVertexArray();
@@ -414,16 +454,18 @@ export class Stage {
     const { theme } = this;
     const light = unit([-0.42, -0.62, 1.0]);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(...theme.ground, 1);
+    gl.clearColor(...theme.room, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.disable(gl.BLEND);
 
+    gl.bindVertexArray(this.empty);
+    if (theme.grain) this.sides(view, theme);
     const { p, u } = this.plane;
     gl.useProgram(p);
-    gl.bindVertexArray(this.empty);
     gl.uniformMatrix4fv(u.view, false, view.m);
     gl.uniform4f(u.area, -1, -1, this.size, this.size);
-    gl.uniform3fv(u.ground, theme.ground);
+    for (const name of ['room', 'wood']) gl.uniform3fv(u[name], theme[name]);
+    gl.uniform1f(u.grain, theme.grain);
     gl.uniform3fv(u.ink, theme.ink);
     gl.uniform1f(u.size, this.size);
     gl.uniform1f(u.fade, this.camera.lines);
@@ -467,6 +509,27 @@ export class Stage {
     if (this.inked) ink.clearRect(0, 0, this.width, this.height);
     this.inked = this.marks.length > 0;
     for (const mark of this.marks) mark(ink, this);
+  }
+
+  /** The two sides of the board that face the camera. */
+  sides(view, theme) {
+    const { gl } = this;
+    const { p, u } = this.side;
+    const lo = -MARGIN;
+    const hi = this.size - 1 + MARGIN;
+    const [x, y] = view.eye;
+    gl.useProgram(p);
+    gl.uniformMatrix4fv(u.view, false, view.m);
+    for (const name of ['room', 'wood']) gl.uniform3fv(u[name], theme[name]);
+    for (const [seen, edge, shade] of [
+      [y > hi, [lo, hi, hi, hi], 0.62], [y < lo, [lo, lo, hi, lo], 0.62],
+      [x > hi, [hi, lo, hi, hi], 0.46], [x < lo, [lo, lo, lo, hi], 0.46],
+    ]) {
+      if (!seen) continue;
+      gl.uniform4f(u.edge, ...edge);
+      gl.uniform1f(u.shade, shade);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
   }
 
   /* ---- stones ---- */

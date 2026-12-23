@@ -14,22 +14,30 @@
 }
 
 :root {
-  --wood: #e3b45c;
-  --ink: #1b150b;
-  --slab: #14110c;
-  --on-slab: #e3b45c;
-  --shell: #f8f2e4;
+  /* the room, the board, words, lines on the board */
+  --room: #1d150e;
+  --board: #c99955;
+  --ink: #ead3a2;
+  --line: #21160a;
+  --slab: #0d0906;
+  --on-slab: #ead3a2;
+  --shell: #f4eee1;
   --red: #b3261a;
+  --miss: #c4432c;
+  --rule: #3b2c1b;
   --top: max(env(safe-area-inset-top), 18px);
   --bottom: max(env(safe-area-inset-bottom), 16px);
 }
-:root[data-theme='night'] {
-  --wood: #2f2417;
-  --ink: #dcb468;
-  --slab: #0d0b08;
-  --on-slab: #dcb468;
-  --shell: #dbd6c8;
-  --red: #ff7a5c;
+:root[data-theme='day'] {
+  --room: #e3b45c;
+  --board: #e3b45c;
+  --ink: #1b150b;
+  --line: #1b150b;
+  --slab: #14110c;
+  --on-slab: #e3b45c;
+  --shell: #f8f2e4;
+  --miss: #b3261a;
+  --rule: #e3b45c;
 }
 
 * {
@@ -42,7 +50,7 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: var(--wood);
+  background: var(--room);
   color: var(--ink);
   font: 500 19px/1.35 Zen, sans-serif;
   -webkit-user-select: none;
@@ -145,7 +153,7 @@ button:active {
   padding: 0 24px;
 }
 .slab button + button {
-  border-top: 2px solid var(--wood);
+  border-top: 2px solid var(--rule);
 }
 .slab .big {
   font-size: 32px;
@@ -162,7 +170,7 @@ button:active {
 }
 .slab.pair button + button {
   border-top: 0;
-  border-left: 2px solid var(--wood);
+  border-left: 2px solid var(--rule);
 }
 .slab.pair .big {
   font-size: 26px;
@@ -173,9 +181,6 @@ button:active {
 }
 .slab button:disabled {
   opacity: 0.35;
-}
-:root[data-theme='night'] .slab button + button {
-  border-color: #2f2417;
 }
 
 /* ---- home ---- */
@@ -238,7 +243,7 @@ button:active {
   justify-content: space-between;
   padding: var(--top) 20px 0 8px;
   /* the board slides under it */
-  background: var(--wood);
+  background: var(--room);
   opacity: 0.999;
 }
 .back {
@@ -268,7 +273,8 @@ button:active {
   background: var(--ink);
 }
 .dots i.no {
-  background: var(--shell);
+  border-color: var(--miss);
+  background: var(--miss);
 }
 .dots i.now {
   border-width: 5px;
@@ -277,6 +283,8 @@ button:active {
   font-weight: 900;
   font-size: 21px;
 }
+i.black,
+i.white,
 i.won,
 i.lost {
   display: inline-block;
@@ -293,10 +301,13 @@ i.lost {
   margin-right: 8px;
 }
 i.won {
+  background: var(--ink);
+}
+i.black {
   background: #15120d;
 }
-i.lost {
-  background: var(--shell);
+i.white {
+  background: #f4eee1;
 }
 .slab.sizes .big {
   font-size: 22px;
@@ -307,7 +318,7 @@ i.lost {
   left: 0;
   right: 0;
   padding: 14px 24px 18px;
-  background: var(--wood);
+  background: var(--room);
   opacity: 0.999;
 }
 .say::after {
@@ -360,7 +371,7 @@ i.lost {
 .page {
   inset: 0;
   overflow-y: auto;
-  background: var(--wood);
+  background: var(--room);
   pointer-events: auto;
   padding: calc(var(--top) + 52px) 24px calc(var(--bottom) + 24px);
   -webkit-overflow-scrolling: touch;
@@ -440,7 +451,7 @@ i.lost {
     z-index: 9;
     display: grid;
     place-items: center;
-    background: var(--wood);
+    background: var(--room);
     font: 400 40px/1 Dela, sans-serif;
   }
 }
