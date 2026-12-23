@@ -76,6 +76,15 @@ class TeacherStyleTest {
     assertEquals(
         List.of(best, gift),
         TeacherStyle.candidates(turn(board(""), 25.0, Lookahead.NONE, best, gift)));
+
+    Turn ahead =
+        turn(
+            board(""),
+            25.0,
+            moves -> Map.of("Q10", problem(0.95, 8.0), "R14", problem(0.4, 8.0)),
+            best,
+            gift);
+    assertTrue(StyleWeights.apply(teacher, ahead, new double[] {0.6, 0.4})[1] > 0.7);
   }
 
   @Test

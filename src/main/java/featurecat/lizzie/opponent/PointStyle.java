@@ -4,6 +4,9 @@ import java.util.List;
 
 /** A style that only looks at where a move goes, without asking the engine anything. */
 abstract class PointStyle implements OpponentStyle {
+  /** How far the score's openness usually differs between the moves of one position. */
+  private static final double USUAL_SPREAD = 0.4;
+
   private final String id;
 
   PointStyle(String id) {
@@ -27,7 +30,7 @@ abstract class PointStyle implements OpponentStyle {
       double liking = point == null ? 0.0 : liking(turn.board(), point);
       double openness =
           Double.isFinite(option.scoreStdev()) && Double.isFinite(usualStdev)
-              ? Math.max(-1.0, Math.min(1.0, (option.scoreStdev() - usualStdev) / 2.0))
+              ? Math.max(-1.0, Math.min(1.0, (option.scoreStdev() - usualStdev) / USUAL_SPREAD))
               : 0.0;
       appeal[i] = Math.exp(strength * (liking + openness * likesOpenGames()));
     }

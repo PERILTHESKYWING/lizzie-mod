@@ -21,15 +21,15 @@ final class SolidStyle extends PointStyle {
     double liking = 0.0;
     int own = board.stepsToOwn(point);
     if (own <= 2) {
-      liking += 0.6;
-    } else if (own <= 4) {
-      liking += 0.3;
-    }
-    if (board.splitsPlayer(point)) {
+      liking += 1.2;
+    } else if (own > 4) {
       liking -= 0.6;
     }
+    if (board.splitsPlayer(point)) {
+      liking -= 1.0;
+    }
     if (board.touchesPlayer(point) > 0 && board.touchesOwn(point) == 0) {
-      liking -= 0.7;
+      liking -= 1.4;
     }
     return liking;
   }

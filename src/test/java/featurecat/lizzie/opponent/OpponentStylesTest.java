@@ -69,19 +69,35 @@ class OpponentStylesTest {
   }
 
   @Test
-  void aStyleNeverFavoursAMoveThatLosesMoreThanALittle() {
-    Turn turn = turn(board(STONES), option("R10", 0.5, 0.0), option("E4", 0.5, 6.0));
+  void aStylePicksAmongGoodMovesAndAmongMistakesButPlaysNoWorse() {
+    // E4 and D5 touch the player's stones, the others are far away.
+    Turn turn =
+        turn(
+            board(STONES),
+            option("R10", 0.4, 0.0),
+            option("E4", 0.2, 1.0),
+            option("K10", 0.2, 3.0),
+            option("D5", 0.1, 4.0),
+            option("L10", 0.1, 9.0));
+    double[] plain = {0.4, 0.2, 0.2, 0.1, 0.1};
 
-    double[] odds = StyleWeights.apply(OpponentStyles.FIGHTER, turn, new double[] {0.5, 0.5});
+    double[] odds = StyleWeights.apply(OpponentStyles.FIGHTER, turn, plain);
 
-    double fair =
+    assertEquals(0.6, odds[0] + odds[1], 1e-12, "the good moves keep their odds");
+    assertEquals(0.3, odds[2] + odds[3], 1e-12, "the small mistakes too");
+    assertEquals(0.1, odds[4], 1e-12, "and the big ones");
+    assertTrue(odds[1] > odds[0] && odds[3] > odds[2], "contact wins within its kind");
+  }
+
+  @Test
+  void onRealBoardsAMoveFarFromTheFightStaysPossible() {
+    double[] odds =
         StyleWeights.apply(
             OpponentStyles.FIGHTER,
             turn(board(STONES), option("R10", 0.5, 0.0), option("E4", 0.5, 0.0)),
-            new double[] {0.5, 0.5})[1];
-    assertTrue(odds[1] < fair, "the losing contact move gains less");
-    double[] appeal = OpponentStyles.FIGHTER.appeal(turn);
-    assertEquals(1.0 / appeal[0], odds[1] / odds[0], 1e-9, "its own liking is capped at 1");
+            new double[] {0.5, 0.5});
+
+    assertTrue(odds[0] > 0.01, "a liking has a limit: " + odds[0]);
   }
 
   @Test

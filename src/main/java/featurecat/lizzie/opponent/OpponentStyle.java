@@ -2,8 +2,8 @@ package featurecat.lizzie.opponent;
 
 /**
  * The character of the AI in a coaching game: which of the moves that players of its rank play it
- * likes more. Its strength stays with the level: {@link StyleWeights} keeps a style from favouring
- * moves that lose more than a little.
+ * likes more. Its strength stays with the level: with every style {@link StyleWeights} keeps good
+ * moves as likely as they are for the rank, and mistakes too.
  *
  * <p>A new style is a class of its own and one line in {@link OpponentStyles}.
  */
@@ -17,4 +17,9 @@ public interface OpponentStyle {
    * Called on the game's worker thread, so it may block on {@link Turn#lookahead()}.
    */
   double[] appeal(Turn turn);
+
+  /** Points a move may lose and still count as a good one, which the style may pick freely. */
+  default double goodUpTo(Turn turn) {
+    return 2.0;
+  }
 }

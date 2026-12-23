@@ -21,14 +21,14 @@ final class FighterStyle extends PointStyle {
     double liking = 0.0;
     int near = board.stepsToPlayer(point);
     if (board.touchesPlayer(point) > 0) {
-      liking += 0.8;
+      liking += 2.0;
     } else if (near == 2) {
-      liking += 0.5;
+      liking += 1.0;
     } else if (near > 4) {
-      liking -= 0.7;
+      liking -= 1.6;
     }
     if (board.splitsPlayer(point)) {
-      liking += 0.6;
+      liking += 1.0;
     }
     return liking;
   }

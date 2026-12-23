@@ -29,6 +29,12 @@ final class TeacherStyle implements OpponentStyle {
     return "teacher";
   }
 
+  /** Ahead by a lot it may give points away, as long as there is something to learn from it. */
+  @Override
+  public double goodUpTo(Turn turn) {
+    return turn.lead() > COMFORTABLE_LEAD ? GIFT_LOSS : OpponentStyle.super.goodUpTo(turn);
+  }
+
   @Override
   public double[] appeal(Turn turn) {
     double[] appeal = new double[turn.options().size()];
