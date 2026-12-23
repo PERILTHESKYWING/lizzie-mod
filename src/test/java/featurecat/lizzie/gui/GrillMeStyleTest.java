@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import featurecat.lizzie.training.GrillVerdict;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -18,23 +17,35 @@ class GrillMeStyleTest {
   }
 
   @Test
-  void textReadsOnTheGroundTheCardsAndEveryRating() {
-    for (Color ground : List.of(GrillMeStyle.GROUND, GrillMeStyle.CARD)) {
-      assertContrast(7, GrillMeStyle.TEXT, ground);
-      assertContrast(4.5, GrillMeStyle.MUTED, ground);
+  void thePaintingShipsAndCoversThePanelKeepingItsBottom() {
+    BufferedImage painting = GrillScenery.painting();
+    assertTrue(painting != null && painting.getWidth() > 300, "the fairyland painting loads");
+
+    BufferedImage source = new BufferedImage(40, 80, BufferedImage.TYPE_INT_RGB);
+    for (int y = 0; y < 80; y++) {
+      for (int x = 0; x < 40; x++) {
+        source.setRGB(x, y, y < 40 ? 0x2040ff : 0x20c040);
+      }
     }
-    assertContrast(7, GrillMeStyle.ON_COLOR, GrillMeStyle.INK);
-    for (GrillVerdict verdict : GrillVerdict.values()) {
-      // Large bold text only.
-      assertContrast(3, GrillMeStyle.ON_COLOR, GrillMeStyle.verdictColor(verdict, false));
-    }
+    BufferedImage wide = GrillScenery.cover(source, 360, 300);
+    assertEquals(360, wide.getWidth());
+    assertEquals(300, wide.getHeight());
+    assertEquals(0x20c040, wide.getRGB(180, 299) & 0xffffff, "the bottom stays in view");
+    BufferedImage tall = GrillScenery.cover(source, 360, 1000);
+    assertEquals(0x20c040, tall.getRGB(5, 990) & 0xffffff, "covers the full width");
   }
 
-  private static void assertContrast(double least, Color text, Color ground) {
-    double a = luminance(text) + 0.05;
-    double b = luminance(ground) + 0.05;
-    double contrast = Math.max(a, b) / Math.min(a, b);
-    assertTrue(contrast >= least, text + " on " + ground + ": " + contrast);
+  @Test
+  void theTextReadsOverTheSkyOfThePainting() {
+    BufferedImage panel = GrillScenery.cover(360, 960);
+    double darkest = 1;
+    for (int y = 20; y < 400; y += 10) {
+      for (int x = 0; x < 360; x += 10) {
+        darkest = Math.min(darkest, luminance(new Color(panel.getRGB(x, y))));
+      }
+    }
+    double contrast = (darkest + 0.05) / (luminance(GrillMeStyle.TEXT) + 0.05);
+    assertTrue(contrast >= 4.5, "the header text keeps 4.5:1 over the sky: " + contrast);
   }
 
   private static double luminance(Color color) {

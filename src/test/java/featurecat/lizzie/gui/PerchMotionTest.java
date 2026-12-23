@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.gui.PerchMotion.Act;
 import featurecat.lizzie.gui.PerchMotion.Clip;
+import featurecat.lizzie.gui.PerchMotion.Frame;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +40,23 @@ class PerchMotionTest {
   }
 
   @Test
+  void theCloudIsNeverShownCutOffByTheFloor() {
+    Clip clip = PerchMotion.clip(Act.CLOUD, 100, 100, null);
+    boolean floated = false;
+    for (long t = 0; t <= clip.total; t += 5) {
+      Frame frame = clip.at(t);
+      if (frame.kit() == ClawdKit.Kit.CLOUD) {
+        assertTrue(
+            frame.pose().lift() >= PerchMotion.CLOUD_FLOOR,
+            "the cloud at " + t + " ms is " + frame.pose().lift() + " px up");
+        floated |= frame.pose().lift() > PerchMotion.CLOUD_FLOOR;
+      }
+    }
+    assertTrue(floated, "he floats up on it");
+    assertEquals(0, clip.at(clip.total).pose().lift(), "and lands on the perch again");
+  }
+
+  @Test
   void restingAndSleepingLoopUntilSomethingHappens() {
     Clip rest = PerchMotion.rest(90);
     Clip sleep = PerchMotion.sleep(90);
@@ -53,7 +71,7 @@ class PerchMotionTest {
     for (Act act : PerchMotion.PASTIMES) {
       assertTrue(act.pastime(), act + " is a pastime");
     }
-    for (Act calm : new Act[] {Act.TEA, Act.SCROLL}) {
+    for (Act calm : new Act[] {Act.TEA, Act.SCROLL, Act.TAICHI, Act.CLOUD}) {
       assertEquals(2, Collections.frequency(PerchMotion.PASTIMES, calm), calm.toString());
     }
     for (Act other : new Act[] {Act.SWEEP, Act.STRETCH, Act.JUGGLE}) {

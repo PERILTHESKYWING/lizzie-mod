@@ -30,7 +30,50 @@ final class CandidateTableStyle {
 
   private CandidateTableStyle() {}
 
+  // The same table on mist for the 仙境 look (XianjingStyle).
+  private static final Color MIST_SURFACE = new Color(236, 241, 247);
+  private static final Color MIST_SURFACE_ALT = new Color(230, 237, 245);
+  private static final Color MIST_HEADER = new Color(222, 231, 242);
+  private static final Color MIST_BORDER = new Color(200, 213, 229);
+  private static final Color MIST_SELECTED = new Color(58, 108, 162, 34);
+  private static final Color MIST_TRACK = new Color(214, 225, 238);
+  private static final Color MIST_SHARE = new Color(126, 162, 199);
+  private static final Color MIST_WINRATE = new Color(84, 128, 180);
+
+  static Color surface() {
+    return XianjingStyle.isOn() ? MIST_SURFACE : SURFACE;
+  }
+
+  static Color header() {
+    return XianjingStyle.isOn() ? MIST_HEADER : HEADER;
+  }
+
+  static Color headerText() {
+    return XianjingStyle.text(HEADER_TEXT);
+  }
+
+  static Color text() {
+    return XianjingStyle.text(TEXT);
+  }
+
+  static Color border() {
+    return XianjingStyle.isOn() ? MIST_BORDER : BORDER;
+  }
+
+  static Color selected() {
+    return XianjingStyle.isOn() ? MIST_SELECTED : SELECTED;
+  }
+
+  static Color selectedText() {
+    return XianjingStyle.isOn() ? XianjingStyle.AZURE_DEEP : SELECTED_TEXT;
+  }
+
+  static Color changedText() {
+    return XianjingStyle.isOn() ? XianjingStyle.SEAL : CHANGED_TEXT;
+  }
+
   static Color rowBackground(int row) {
+    if (XianjingStyle.isOn()) return row % 2 == 0 ? MIST_SURFACE : MIST_SURFACE_ALT;
     return row % 2 == 0 ? SURFACE : SURFACE_ALT;
   }
 
@@ -96,14 +139,18 @@ final class CandidateTableStyle {
     int tagX = left + rankMetrics.stringWidth(rank) + gap;
     int tagHeight = tagMetrics.getHeight() + 2;
     int tagY = (height - tagHeight) / 2;
-    g.setColor(TAG);
+    g.setColor(XianjingStyle.isOn() ? XianjingStyle.AZURE : TAG);
     g.fillRoundRect(tagX, tagY, tagWidth, tagHeight, 6, 6);
     g.setFont(tagFont);
-    g.setColor(TAG_TEXT);
+    g.setColor(XianjingStyle.isOn() ? Color.WHITE : TAG_TEXT);
     g.drawString(tag, tagX + 4, tagY + 1 + tagMetrics.getAscent());
   }
 
   private static final Color WINRATE_FILL = new Color(0x5B, 0x9B, 0xE8);
+
+  private static Color winrateFill(boolean mist) {
+    return mist ? MIST_WINRATE : WINRATE_FILL;
+  }
 
   /** Column of the win rate and of the share of visits in the candidate table. */
   /** Space added to the font height for a row, leaving room for the bar under the text. */
@@ -134,7 +181,9 @@ final class CandidateTableStyle {
     if (column != WINRATE_COLUMN && column != SHARE_COLUMN) return;
     double percent = leadingNumber(cell);
     if (Double.isNaN(percent)) return;
-    paintBar(g, percent, width, height, column == WINRATE_COLUMN ? WINRATE_FILL : SHARE_FILL);
+    boolean mist = XianjingStyle.isOn();
+    Color share = mist ? MIST_SHARE : SHARE_FILL;
+    paintBar(g, percent, width, height, column == WINRATE_COLUMN ? winrateFill(mist) : share);
   }
 
   /** A rounded bar along the bottom of a cell, as long as {@code percent} of the cell. */
@@ -144,7 +193,7 @@ final class CandidateTableStyle {
     int barHeight = 4;
     int y = height - barHeight - 3;
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g.setColor(SHARE_TRACK);
+    g.setColor(XianjingStyle.isOn() ? MIST_TRACK : SHARE_TRACK);
     g.fillRoundRect(left, y, track, barHeight, barHeight, barHeight);
     int length = (int) Math.round(track * Math.max(0, Math.min(100, percent)) / 100);
     if (length > 0) {
@@ -155,6 +204,6 @@ final class CandidateTableStyle {
 
   /** The share bar alone (kept for callers that draw only the share of visits). */
   static void paintShareBar(Graphics2D g, double percent, int width, int height) {
-    paintBar(g, percent, width, height, SHARE_FILL);
+    paintBar(g, percent, width, height, XianjingStyle.isOn() ? MIST_SHARE : SHARE_FILL);
   }
 }

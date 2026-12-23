@@ -7,8 +7,9 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 
 /**
- * Draws what some of Clawd's scenes add behind him, in the same blocky cells as Clawd: his arm
- * reaching down to the board and the little catapult.
+ * Draws what some of Clawd's scenes add around him, in the same blocky cells as Clawd: his arm
+ * reaching down to the board, the little catapult and the cloud he rides. The catapult and the arm
+ * go behind him, the cloud in front, so his feet sink into it.
  */
 final class ClawdRigs {
   static final Color WOOD = new Color(0xb0, 0x7a, 0x45);
@@ -16,6 +17,19 @@ final class ClawdRigs {
   static final Color WOOD_DARK = new Color(0x6b, 0x4a, 0x2f);
   static final Color IRON = new Color(0x5d, 0x66, 0x70);
   static final Color IRON_LIGHT = new Color(0x9a, 0xa6, 0xb2);
+  static final Color CLOUD = new Color(0xfb, 0xfd, 0xff);
+  static final Color CLOUD_SHADE = new Color(0xcd, 0xe2, 0xf6);
+  static final Color CLOUD_EDGE = new Color(0xa8, 0xc8, 0xe8);
+
+  /** The cloud, row by row from its top: {@code #} white, {@code ~} its shaded underside. */
+  static final String[] CLOUD_CELLS = {
+    ".....####.......",
+    "..#######..###..",
+    ".##############.",
+    "################",
+    "~##############~",
+    ".~~~~~~~~~~~~~~."
+  };
 
   /** A wheel, 4 cells across; {@code +} is its hub. */
   private static final String[] WHEEL = {".##.", "#+.#", "#.+#", ".##."};
@@ -24,7 +38,8 @@ final class ClawdRigs {
 
   private ClawdRigs() {}
 
-  static void paint(Graphics2D graphics, Frame f) {
+  /** The parts behind Clawd: the reaching arm and the catapult. */
+  static void paintBehind(Graphics2D graphics, Frame f) {
     Rig rig = f.rig();
     if (!rig.reaching() && !rig.catapult()) {
       return;
@@ -40,6 +55,39 @@ final class ClawdRigs {
       if (rig.catapult()) {
         paintCatapult(g, rig, c);
       }
+    } finally {
+      g.dispose();
+    }
+  }
+
+  /** The parts in front of Clawd: the cloud under his feet. */
+  static void paintFront(Graphics2D graphics, Frame f) {
+    Rig rig = f.rig();
+    if (!rig.cloud()) {
+      return;
+    }
+    Graphics2D g = (Graphics2D) graphics.create();
+    try {
+      g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+      double c = f.cell();
+      double left = rig.cloudX();
+      double top = rig.cloudY();
+      for (int row = 0; row < CLOUD_CELLS.length; row++) {
+        String cells = CLOUD_CELLS[row];
+        for (int col = 0; col < cells.length(); col++) {
+          char cell = cells.charAt(col);
+          if (cell == '.') {
+            continue;
+          }
+          g.setColor(cell == '~' ? CLOUD_SHADE : CLOUD);
+          fill(g, left + col * c, top + row * c, left + (col + 1) * c, top + (row + 1) * c);
+        }
+      }
+      // A thin edge under it, so the white reads on a pale board too.
+      g.setColor(CLOUD_EDGE);
+      double edge = Math.max(1, c * 0.25);
+      double bottom = top + CLOUD_CELLS.length * c;
+      fill(g, left + 2 * c, bottom, left + (CLOUD_CELLS[0].length() - 2) * c, bottom + edge);
     } finally {
       g.dispose();
     }

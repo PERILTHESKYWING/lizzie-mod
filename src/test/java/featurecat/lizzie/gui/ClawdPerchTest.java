@@ -93,7 +93,7 @@ class ClawdPerchTest {
             seen.add(pick);
           });
     }
-    assertTrue(seen.containsAll(EnumSet.of(Act.TEA, Act.SCROLL, Act.SWEEP, Act.JUGGLE)), "" + seen);
+    assertTrue(seen.containsAll(EnumSet.of(Act.TEA, Act.SCROLL, Act.TAICHI, Act.CLOUD)), "" + seen);
   }
 
   @Test

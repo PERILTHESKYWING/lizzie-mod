@@ -38,9 +38,9 @@ import org.slf4j.LoggerFactory;
  * the right of the menu strip and the toolbar, and watches the game. When a move appears on the
  * board he looks down at it; he startles at a blunder, cheers the only good move, holds up taken
  * stones, shrugs at a pass, bows at the end of a game and stamps a seal when the whole game has
- * been analysed. While the player is away he has tea, reads a scroll or sweeps the floor, and after
- * a long while he dozes off. Click him to say hi; right-click to hide him (View → Appearance shows
- * him again).
+ * been analysed. While the player is away he has tea, reads a scroll, does tai chi or floats on a
+ * cloud, and after a long while he dozes off. Click him to say hi; right-click to hide him (View →
+ * Appearance shows him again).
  *
  * <p>Moves are judged only once the stepping stops ({@link #SETTLE_MS}) and only one move forward,
  * so holding an arrow key or jumping around the game never sets him off. One single-shot timer

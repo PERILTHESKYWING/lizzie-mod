@@ -8,7 +8,6 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
-import java.awt.geom.Area;
 import java.awt.geom.Path2D;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,37 +15,44 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Colours, fonts and small drawings of Grill Me, taken from the Go set on the table: white and
- * black like the stones on a plain, warm grey, and colour only where it says how an answer went. A
- * rounded game font, big numbers, and every icon drawn here.
+ * Colours, fonts and small drawings of Grill Me: a calm sky of white clouds and porcelain blue,
+ * white cards with a soft lip below them, a rounded game font and big numbers. Every icon is drawn
+ * here.
  */
 final class GrillMeStyle {
-  /** The plain ground of the panel. */
-  static final Color GROUND = new Color(0xec, 0xea, 0xe5);
-
+  // The sky behind the cards: flat bands, with white clouds drawn over them.
+  static final Color BACKGROUND = new Color(0xdc, 0xee, 0xfa);
+  static final Color SKY_HIGH = new Color(0xcf, 0xe7, 0xf8);
+  static final Color CLOUD = Color.WHITE;
+  static final Color CLOUD_FAR = new Color(0xee, 0xf7, 0xfd);
   // White cards and their lip.
   static final Color CARD = Color.WHITE;
-  static final Color CARD_HOVER = new Color(0xf9, 0xf8, 0xf5);
-  static final Color CARD_PRESSED = new Color(0xf0, 0xee, 0xe9);
-  static final Color CARD_EDGE = new Color(0xc9, 0xc5, 0xbc);
-  static final Color TRACK = new Color(0xd6, 0xd2, 0xc9);
-  static final Color TEXT = new Color(0x24, 0x22, 0x1f);
-  static final Color MUTED = new Color(0x57, 0x52, 0x4a);
+  static final Color CARD_HOVER = new Color(0xf6, 0xfb, 0xff);
+  static final Color CARD_PRESSED = new Color(0xea, 0xf3, 0xfb);
+  static final Color CARD_EDGE = new Color(0xbc, 0xd6, 0xec);
+  static final Color TRACK = new Color(0xff, 0xff, 0xff, 170);
+  // Ink: a deep celestial blue rather than black.
+  static final Color TEXT = new Color(0x1d, 0x36, 0x5c);
+  static final Color BODY = new Color(0x2c, 0x4a, 0x72);
+  static final Color MUTED = new Color(0x55, 0x74, 0x98);
   static final Color ON_COLOR = Color.WHITE;
-  // The main action is black, like a stone; gold for scores and stars, a warm flame for streaks.
-  static final Color INK = new Color(0x2b, 0x29, 0x27);
-  static final Color INK_EDGE = new Color(0x0c, 0x0b, 0x0a);
-  static final Color INK_HOVER = new Color(0x40, 0x3d, 0x3a);
-  static final Color GOLD = new Color(0xe8, 0xa8, 0x2c);
-  static final Color FLAME = new Color(0xe5, 0x6b, 0x2a);
-  static final Color CHECKING = new Color(0x9b, 0x96, 0x8c);
-  // Ratings, green to red: each takes white text at the sizes Grill Me uses.
-  static final Color PERFECT = new Color(0x10, 0x82, 0x5c);
-  static final Color GREAT = new Color(0x3d, 0x97, 0x43);
-  static final Color GOOD = new Color(0x7b, 0x8c, 0x22);
-  static final Color BETTER = new Color(0xb5, 0x78, 0x1c);
-  static final Color MISS = new Color(0xcf, 0x48, 0x36);
-  static final Color STAR_EMPTY = new Color(0xd3, 0xcf, 0xc6);
+  // Porcelain blue for the main actions, gold for scores and stars, a warm flame for streaks.
+  static final Color BLUE = new Color(0x2d, 0x63, 0xc8);
+  static final Color BLUE_EDGE = new Color(0x1d, 0x47, 0x98);
+  static final Color BLUE_HOVER = new Color(0x3a, 0x72, 0xd6);
+  static final Color GOLD = new Color(0xf2, 0xb5, 0x3a);
+  static final Color GOLD_EDGE = new Color(0xc8, 0x86, 0x14);
+  static final Color FLAME = new Color(0xff, 0x8a, 0x3d);
+  static final Color FLAME_HOT = new Color(0xff, 0xc4, 0x4f);
+  static final Color CHECKING = new Color(0x8f, 0xa8, 0xc6);
+  // Ratings: each takes white text at the sizes Grill Me uses.
+  static final Color PERFECT = new Color(0x2d, 0x63, 0xc8);
+  static final Color GREAT = new Color(0x1f, 0x9a, 0x68);
+  static final Color GOOD = new Color(0x5e, 0x9a, 0x36);
+  static final Color BETTER = new Color(0x6f, 0x86, 0xab);
+  static final Color MISS = new Color(0xd9, 0x50, 0x3c);
+  static final Color PENDING = new Color(0xff, 0xff, 0xff, 150);
+  static final Color STAR_EMPTY = new Color(0xb4, 0xcf, 0xea);
 
   private static final Map<String, Font> FONTS = new HashMap<>();
 
@@ -85,7 +91,7 @@ final class GrillMeStyle {
         return CHECKING;
       case PENDING:
       default:
-        return TRACK;
+        return PENDING;
     }
   }
 
@@ -94,13 +100,20 @@ final class GrillMeStyle {
     if (color.equals(CARD)) {
       return CARD_EDGE;
     }
-    if (color.equals(INK) || color.equals(INK_HOVER)) {
-      return INK_EDGE;
+    if (color.equals(BLUE)) {
+      return BLUE_EDGE;
+    }
+    if (color.equals(GOLD)) {
+      return GOLD_EDGE;
     }
     return new Color(
         (int) (color.getRed() * 0.74),
         (int) (color.getGreen() * 0.74),
         (int) (color.getBlue() * 0.74));
+  }
+
+  static Color alpha(Color color, int alpha) {
+    return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
   }
 
   static void smooth(Graphics2D g) {
@@ -127,6 +140,61 @@ final class GrillMeStyle {
     g.fillRoundRect(x, y, width, height, ARC, ARC);
     g.setColor(fill);
     g.fillRoundRect(x, y, width, height - lip, ARC, ARC);
+  }
+
+  /**
+   * The panel's sky: flat bands of blue with banks of white clouds along the bottom and a few small
+   * clouds high up. Drawn once per size.
+   */
+  static java.awt.image.BufferedImage sky(int width, int height) {
+    java.awt.image.BufferedImage image =
+        new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = image.createGraphics();
+    try {
+      smooth(g);
+      g.setColor(BACKGROUND);
+      g.fillRect(0, 0, width, height);
+      g.setColor(SKY_HIGH);
+      g.fillRect(0, 0, width, Math.min(height, 72));
+      paintCloud(g, width * 0.78f, 40, 26, CLOUD_FAR);
+      paintCloud(g, width * 0.12f, 30, 16, CLOUD_FAR);
+      // Two banks of clouds rest on the bottom edge: a far, paler one and a near, white one.
+      float far = height - 70;
+      for (float x = -30; x < width + 60; x += 74) {
+        paintCloud(g, x, far + (((int) x / 74) % 2 == 0 ? 0 : 14), 46, CLOUD_FAR);
+      }
+      float near = height - 26;
+      for (float x = 10; x < width + 60; x += 92) {
+        paintCloud(g, x, near + (((int) x / 92) % 2 == 0 ? 6 : -8), 52, CLOUD);
+      }
+    } finally {
+      g.dispose();
+    }
+    return image;
+  }
+
+  /** A soft cloud of overlapping round puffs on a flat base, {@code size} high, centred on x. */
+  static void paintCloud(Graphics2D g, float cx, float baseY, float size, Color color) {
+    Path2D cloud = cloudShape(cx, baseY, size);
+    g.setColor(color);
+    g.fill(cloud);
+  }
+
+  static Path2D cloudShape(float cx, float baseY, float size) {
+    java.awt.geom.Area area = new java.awt.geom.Area();
+    float w = size * 2.4f;
+    area.add(
+        new java.awt.geom.Area(
+            new java.awt.geom.RoundRectangle2D.Float(
+                cx - w / 2, baseY - size * 0.46f, w, size * 0.46f, size * 0.46f, size * 0.46f)));
+    area.add(circle(cx - w * 0.22f, baseY - size * 0.42f, size * 0.38f));
+    area.add(circle(cx + w * 0.02f, baseY - size * 0.6f, size * 0.5f));
+    area.add(circle(cx + w * 0.26f, baseY - size * 0.38f, size * 0.34f));
+    return new Path2D.Float(area);
+  }
+
+  private static java.awt.geom.Area circle(float cx, float cy, float r) {
+    return new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(cx - r, cy - r, 2 * r, 2 * r));
   }
 
   /** A pill with {@code text} centred in it; returns its width. */
@@ -391,7 +459,7 @@ final class GrillMeStyle {
     g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
   }
 
-  /** The flame of Grill Me and of the streak counter: one colour, its heart cut out. */
+  /** The flame of Grill Me and of the streak counter. */
   static void paintFlame(Graphics2D g, float cx, float bottom, float height) {
     float w = height * 0.72f;
     Path2D outer = new Path2D.Float();
@@ -420,6 +488,8 @@ final class GrillMeStyle {
         cx,
         bottom - height);
     outer.closePath();
+    g.setColor(FLAME);
+    g.fill(outer);
     Path2D inner = new Path2D.Float();
     float ih = height * 0.48f;
     float iw = w * 0.46f;
@@ -428,16 +498,25 @@ final class GrillMeStyle {
         cx + iw * 0.6f, bottom - ih * 0.55f, cx + iw * 0.55f, bottom, cx, bottom - ih * 0.04f);
     inner.curveTo(cx - iw * 0.55f, bottom, cx - iw * 0.6f, bottom - ih * 0.55f, cx, bottom - ih);
     inner.closePath();
-    Area flame = new Area(outer);
-    flame.subtract(new Area(inner));
-    g.setColor(FLAME);
-    g.fill(flame);
+    g.setColor(FLAME_HOT);
+    g.fill(inner);
   }
 
-  /** A five-pointed star: gold when earned, a pale shape when not. */
+  /** A five-pointed star: gold on a darker lip when earned, a pale shape when not. */
   static void paintStar(Graphics2D g, float cx, float cy, float radius, boolean filled) {
-    g.setColor(filled ? GOLD : STAR_EMPTY);
-    g.fill(starShape(cx, cy, radius));
+    Path2D star = starShape(cx, cy, radius);
+    if (filled) {
+      g.setColor(GOLD_EDGE);
+      g.fill(starShape(cx, cy + Math.max(2f, radius / 9f), radius));
+      g.setColor(GOLD);
+      g.fill(star);
+    } else {
+      // Not earned: a pale blue star sunk into a white one, so it reads over clouds too.
+      g.setColor(Color.WHITE);
+      g.fill(starShape(cx, cy + Math.max(2f, radius / 9f), radius));
+      g.setColor(STAR_EMPTY);
+      g.fill(star);
+    }
   }
 
   static Path2D starShape(float cx, float cy, float radius) {

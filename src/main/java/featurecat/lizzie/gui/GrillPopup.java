@@ -9,6 +9,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
@@ -23,7 +24,7 @@ import javax.swing.JComponent;
 import javax.swing.Timer;
 
 /**
- * The pop-up Grill Me shows on the board after an answer: a white card with one of Clawd's lines
+ * The pop-up Grill Me shows on the board after an answer: a white cloud with one of Clawd's lines
  * and the rating's icon. With Clawd on, he steps out of the panel into the board and acts the
  * result out in a short scene ({@link ClawdScene}): a sword slash, a stone of his own, a knock on
  * the screen or a peek in from the edge. It rises in, rests long enough to read and fades out; it
@@ -447,7 +448,7 @@ final class GrillPopup extends JComponent {
     if (f.ripple() >= 0) {
       paintRings(g, f.stoneX(), f.stoneY(), f.stoneRadius(), f.ripple(), 2.6);
     }
-    ClawdRigs.paint(g, f);
+    ClawdRigs.paintBehind(g, f);
     if (f.clawd()) {
       Graphics2D clawd = (Graphics2D) g.create();
       try {
@@ -460,6 +461,7 @@ final class GrillPopup extends JComponent {
         clawd.dispose();
       }
     }
+    ClawdRigs.paintFront(g, f);
     // The loose stone flies in front of him.
     if (f.stoneAlpha() > 0) {
       Graphics2D stone = (Graphics2D) g.create();
@@ -482,7 +484,7 @@ final class GrillPopup extends JComponent {
   }
 
   /**
-   * The sword's cut: a white crescent across the board with a thin steel edge, drawn as far as
+   * The sword's cut: a white crescent across the board with a thin blue edge, drawn as far as
    * {@code progress} and faded by {@code alpha}.
    */
   private void paintSlash(Graphics2D g, double progress, double alpha) {
@@ -544,7 +546,7 @@ final class GrillPopup extends JComponent {
     }
   }
 
-  private static final Color SLASH_EDGE = new Color(0xa6, 0xa9, 0xae);
+  private static final Color SLASH_EDGE = new Color(0x7f, 0xb8, 0xf0);
 
   /** Rings spreading out from a point: {@code spread} from 0 to 1, out to {@code reach} radii. */
   private static void paintRings(
@@ -609,6 +611,7 @@ final class GrillPopup extends JComponent {
       int y,
       int width,
       int height,
+      int puff,
       int edge,
       int textSize,
       int padding,
@@ -639,10 +642,11 @@ final class GrillPopup extends JComponent {
       int lineHeight = (int) Math.round(textSize * 1.32);
       int width = padding * 3 + icon * 2 + textWidth;
       int height = Math.max(icon * 2 + padding * 2, lines.size() * lineHeight + 30);
+      int puff = (int) Math.round(height * 0.42);
       int x = board.x + (board.width - width) / 2;
       int y =
           onTop
-              ? board.y + (int) (board.height * 0.1)
+              ? board.y + (int) (board.height * 0.1) + puff
               : board.y + (int) (board.height * 0.9) - height;
       int edge = Math.max(3, (int) Math.round(4 * scale));
       return new Card(
@@ -650,6 +654,7 @@ final class GrillPopup extends JComponent {
           y,
           width,
           height,
+          puff,
           edge,
           textSize,
           padding,
@@ -659,16 +664,11 @@ final class GrillPopup extends JComponent {
           lines);
     }
 
-    /** Everything the card paints: the band and shadow below it, and its way up. */
+    /** Everything the card paints: puffs above it, the band and shadow below. */
     Rectangle bounds() {
+      int above = puff + 4;
       int below = edge + 3 + drop + 6;
-      return new Rectangle(x - 6, y - 4, width + 12, height + 4 + below);
-    }
-
-    /** The card's outline. */
-    Shape outline() {
-      double arc = GrillMeStyle.ARC * edge / 4.0 * 1.5;
-      return new RoundRectangle2D.Double(x, y, width, height, arc, arc);
+      return new Rectangle(x - 6, y - above, width + 12, height + above + below);
     }
 
     /**
@@ -700,6 +700,7 @@ final class GrillPopup extends JComponent {
           y + shiftY,
           width,
           height,
+          puff,
           edge,
           textSize,
           padding,
@@ -713,14 +714,14 @@ final class GrillPopup extends JComponent {
   private void paintCard(Graphics2D g) {
     int x = card.x();
     int y = card.y();
-    Shape body = card.outline();
-    // A white card on a lip of the rating's colour, with a soft shadow on the board.
-    g.setColor(new Color(0, 0, 0, 54));
-    g.fill(AffineTransform.getTranslateInstance(0, card.edge() + 3).createTransformedShape(body));
+    Shape cloud = cloud(x, y, card.width(), card.height(), card.puff());
+    // A white cloud resting on a band of the rating's colour, with a soft shadow on the board.
+    g.setColor(new Color(16, 44, 86, 54));
+    g.fill(AffineTransform.getTranslateInstance(0, card.edge() + 3).createTransformedShape(cloud));
     g.setColor(content.color());
-    g.fill(AffineTransform.getTranslateInstance(0, card.edge()).createTransformedShape(body));
+    g.fill(AffineTransform.getTranslateInstance(0, card.edge()).createTransformedShape(cloud));
     g.setColor(GrillMeStyle.CARD);
-    g.fill(body);
+    g.fill(cloud);
     int iconX = x + card.padding() + card.icon();
     int iconY = y + card.height() / 2;
     paintIcon(g, iconX, iconY, card.icon());
@@ -733,6 +734,20 @@ final class GrillPopup extends JComponent {
         textX,
         textTop + (int) Math.round(card.lineHeight() * 0.76),
         card.lineHeight());
+  }
+
+  /** The card's outline: a rounded body with puffs of cloud along its top. */
+  static Shape cloud(int x, int y, int width, int height, int puff) {
+    Area area =
+        new Area(new RoundRectangle2D.Float(x, y, width, height, height * 0.8f, height * 0.8f));
+    double[][] puffs = {{0.2, 0.72}, {0.42, 1.0}, {0.66, 0.84}, {0.86, 0.66}};
+    for (double[] p : puffs) {
+      double r = puff * p[1];
+      double cx = x + width * p[0];
+      double cy = y + r * 0.35;
+      area.add(new Area(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2)));
+    }
+    return area;
   }
 
   private void paintIcon(Graphics2D g, int cx, int cy, int radius) {

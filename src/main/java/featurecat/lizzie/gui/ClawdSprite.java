@@ -52,7 +52,9 @@ final class ClawdSprite {
     /** Held out long and level with the eyes, pointing away from the body. */
     POINT(new int[][] {{-3, 3, 5, 2}}),
     /** Bent up at the elbow, the hand beside the head: holding a cup or a stone up. */
-    LIFT(new int[][] {{0, 4, 2, 2}, {-1, 2, 2, 2}});
+    LIFT(new int[][] {{0, 4, 2, 2}, {-1, 2, 2, 2}}),
+    /** Raised in a slow arc, the hand turned in over the head: holding the sky in tai chi. */
+    REACH(new int[][] {{0, 3, 2, 1}, {0, 0, 1, 3}, {1, -1, 1, 1}});
 
     final int[][] cells;
 

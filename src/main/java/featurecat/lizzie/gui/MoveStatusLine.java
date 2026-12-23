@@ -96,7 +96,7 @@ final class MoveStatusLine {
   /** Green for a gain, red for a loss, and {@code even} when the change rounds to zero. */
   static Color color(double change, Color even) {
     if ("0.0".equals(String.format(Locale.ENGLISH, "%.1f", Math.abs(change)))) return even;
-    return change > 0 ? GAIN : LOSS;
+    return XianjingStyle.change(change > 0, change > 0 ? GAIN : LOSS);
   }
 
   private static Font fit(

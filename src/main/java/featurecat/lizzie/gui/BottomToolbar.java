@@ -313,7 +313,7 @@ public class BottomToolbar extends JPanel {
     super.paintComponent(g);
     if (AppleStyleSupport.isAppleStyleEnabled() || !Lizzie.config.useMorandiColors) {
       Graphics2D g2 = (Graphics2D) g.create();
-      AppleStyleSupport.paintToolbarSurface(g2, getWidth(), getHeight(), false);
+      AppleStyleSupport.paintToolbarSurface(g2, this, false);
       g2.dispose();
       return;
     }

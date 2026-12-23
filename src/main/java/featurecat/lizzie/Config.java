@@ -73,6 +73,7 @@ public class Config {
   public boolean showStatus = true;
   public boolean isClassicMode = false;
   public boolean isAppleStyle = false;
+  public boolean xianjingStyle = false;
   public boolean showBranch = true;
   public boolean showBestMoves = true;
   public boolean showNextMoves = true;
@@ -1551,8 +1552,8 @@ public class Config {
     allowMoveNumber = uiConfig.optInt("allow-move-number", allowMoveNumber);
     newMoveNumberInBranch = uiConfig.optBoolean("new-move-number-in-branch", true);
     isClassicMode = uiConfig.optBoolean("is-classic-mode", false);
-    RetiredLook.migrate(uiConfig);
     isAppleStyle = uiConfig.optBoolean("is-apple-style", false);
+    xianjingStyle = uiConfig.optBoolean(featurecat.lizzie.gui.XianjingStyle.CONFIG_KEY, false);
     showStatus = isClassicMode ? false : uiConfig.getBoolean("show-status");
     // changedStatus = uiConfig.optBoolean("changed-status", false);
     showBranch = uiConfig.getBoolean("show-leelaz-variation");
@@ -2221,6 +2222,7 @@ public class Config {
     usePureBoard = theme.usePureBoard(true);
     pureBoardColor = theme.pureBoardColor();
     usePureStone = theme.usePureStone(true);
+    featurecat.lizzie.gui.XianjingStyle.overrideTheme(this);
     String oriBlackStoneImageString = blackStoneImageString;
     String oriWhiteStoneImageString = whiteStoneImageString;
     String oriBoardImageString = boardImageString;

@@ -25,7 +25,8 @@ final class WinrateGraphStyle {
 
   /** A curve stroke with round ends and joins, so segments meet without notches or gaps. */
   static Stroke curve(float width) {
-    return new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    return new BasicStroke(
+        XianjingStyle.curveWidth(width), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
   }
 
   /**
@@ -58,7 +59,7 @@ final class WinrateGraphStyle {
       Paint previousPaint = backdrop.getPaint();
       Object antialiasing = backdrop.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
       backdrop.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-      backdrop.setColor(LABEL_BACKDROP);
+      backdrop.setColor(XianjingStyle.chip(LABEL_BACKDROP));
       backdrop.fillRoundRect(x - padX, top, width, height, height / 2, height / 2);
       backdrop.setColor(LABEL_EDGE);
       backdrop.drawRoundRect(x - padX, top, width - 1, height - 1, height / 2, height / 2);

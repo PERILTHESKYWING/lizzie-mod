@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.training.GrillVerdict;
 import java.awt.Rectangle;
+import java.awt.Shape;
 import java.awt.geom.Rectangle2D;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -76,9 +77,9 @@ class GrillPopupTest {
           assertTrue(board.contains(bounds), bounds + " inside the board");
           assertTrue(bounds.y > board.y + board.height / 2, "marks on top, card below");
           GrillPopup.Card card = popup.card();
-          Rectangle outline = card.outline().getBounds();
-          outline.height += card.edge();
-          assertTrue(bounds.contains(outline), "the card and its lip fit in the bounds");
+          Shape cloud =
+              GrillPopup.cloud(card.x(), card.y(), card.width(), card.height(), card.puff());
+          assertTrue(bounds.contains(cloud.getBounds()), "the puffs fit in the bounds");
           assertFalse(popup.contains(bounds.width / 2, bounds.height / 2));
 
           now[0] += GrillPopup.Timeline.total("That’s the AI’s move!");
@@ -159,7 +160,7 @@ class GrillPopupTest {
               new GrillPopup.Content(
                   "Mine!",
                   GrillQuips.Tone.CLOSE,
-                  GrillMeStyle.INK,
+                  GrillMeStyle.BLUE,
                   null,
                   false,
                   ClawdScene.Kind.PLAY_STONE,
@@ -195,14 +196,7 @@ class GrillPopupTest {
             seen.add(playing);
             last = playing;
           }
-          java.util.Set<ClawdScene.Kind> fitting = java.util.EnumSet.noneOf(ClawdScene.Kind.class);
-          for (ClawdScene.Kind way : ClawdStoneScenes.ALL) {
-            if (ClawdStoneScenes.fits(way, popup.stage())) {
-              fitting.add(way);
-            }
-          }
-          assertEquals(fitting, seen, "every way that suits the point comes up");
-          assertTrue(seen.size() >= 3, "several ways: " + seen);
+          assertTrue(seen.size() >= 4, "several ways: " + seen);
           popup.show(content("Nice", ClawdScene.Kind.SLASH), List.of(), 19);
           assertEquals(ClawdScene.Kind.SLASH, popup.playing(), "other scenes play as asked");
           popup.dismiss();

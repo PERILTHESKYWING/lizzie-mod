@@ -17,14 +17,14 @@ import java.util.Random;
 /**
  * The ways Clawd plays a stone, so the same scene does not come back every time: he carries it over
  * and tosses it ({@link Kind#PLAY_STONE}), leans in from across the board and sets it down by hand
- * like a player, launches it with a little catapult, or leaps over the point and slams it down.
- * Each lands the stone exactly on its point at {@link ClawdScene#LAND}, and each is only picked
- * where it makes sense for that point ({@link #fits}): no leaning in to a point right at the top
- * edge, no catapult shot of a few lines.
+ * like a player, launches it with a little catapult, drops it from a cloud, or leaps over the point
+ * and slams it down. Each lands the stone exactly on its point at {@link ClawdScene#LAND}, and each
+ * is only picked where it makes sense for that point ({@link #fits}): no leaning in to a point
+ * right at the top edge, no catapult shot of a few lines, no cloud above the top of the board.
  */
 final class ClawdStoneScenes {
   static final List<Kind> ALL =
-      List.of(Kind.PLAY_STONE, Kind.PLACE_BY_HAND, Kind.CATAPULT, Kind.DUNK);
+      List.of(Kind.PLAY_STONE, Kind.PLACE_BY_HAND, Kind.CATAPULT, Kind.CLOUD_DROP, Kind.DUNK);
 
   /**
    * The catapult, in cells of Clawd's art, as it throws to the right: its frame's width, and the
@@ -50,6 +50,11 @@ final class ClawdStoneScenes {
   static final long FIRE = 900;
 
   static final long RELEASE = 930;
+
+  /** The cloud, in cells. */
+  static final int CLOUD_WIDTH = 16;
+
+  static final int CLOUD_HEIGHT = 6;
 
   private ClawdStoneScenes() {}
 
@@ -94,6 +99,12 @@ final class ClawdStoneScenes {
                       s.targetY() - s.square(),
                       s.square() * 2,
                       s.square() * 2);
+        }
+      case CLOUD_DROP:
+        {
+          // Room above the point for the drop, with his head on the board.
+          double c = ClawdScene.cell(kind, s.width());
+          return cloudFloor(s, c) - ClawdSprite.ROWS * c >= -c;
         }
       case DUNK:
         {
@@ -189,7 +200,16 @@ final class ClawdStoneScenes {
     double alpha = t < exit ? 1 : Math.max(0, 1 - (t - exit) / 300.0);
     Rig rig =
         reaching
-            ? new Rig(stoneX - c, armTop, hand, Double.NaN, Double.NaN, Double.NaN, false)
+            ? new Rig(
+                stoneX - c,
+                armTop,
+                hand,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                false,
+                Double.NaN,
+                Double.NaN)
             : Rig.NONE;
     return new Frame(
         true, x, floor, c, pose, Prop.NONE, -1, 0, stoneX, stoneY, radius, alpha, ripple, -1, 0, 0,
@@ -351,11 +371,125 @@ final class ClawdStoneScenes {
         pose = pose.eyes(Eyes.HAPPY).arms(up ? Arm.UP : Arm.HIGH, up ? Arm.HIGH : Arm.UP);
       }
     }
-    Rig rig = new Rig(Double.NaN, Double.NaN, Double.NaN, frameX, floor, angle, left);
+    Rig rig =
+        new Rig(
+            Double.NaN, Double.NaN, Double.NaN, frameX, floor, angle, left, Double.NaN, Double.NaN);
     return new Frame(
         true,
         clawdRest + shift,
         floor - lift,
+        c,
+        pose,
+        Prop.NONE,
+        -1,
+        0,
+        stoneX,
+        stoneY,
+        radius,
+        alpha,
+        ripple,
+        -1,
+        0,
+        0,
+        card,
+        rig);
+  }
+
+  // ---- cloud ----
+
+  /** Whether he holds the stone out to his right: his body then floats on the point's left. */
+  private static boolean holdsRight(Stage s) {
+    return s.targetX() >= s.width() / 2;
+  }
+
+  /** How far the stone drops. */
+  private static double drop(Stage s, double c) {
+    return Math.max(2.6 * s.square(), 9 * c);
+  }
+
+  private static double cloudStone(Stage s) {
+    return landed(s) * 1.15;
+  }
+
+  /** His feet on the cloud at rest: the stone in his outstretched hand is right over the point. */
+  private static double cloudFloor(Stage s, double c) {
+    return s.targetY() - drop(s, c) + 6 * c - 0.6 * cloudStone(s);
+  }
+
+  /**
+   * He glides in standing on a cloud, holding the stone out past its edge right over the point,
+   * lets go, and the stone drops straight onto it; he waves and the cloud carries him up and away.
+   */
+  static Frame cloud(Stage s, long t, long total, double card) {
+    double c = ClawdScene.cell(Kind.CLOUD_DROP, s.width());
+    boolean holdRight = holdsRight(s);
+    // The tip of his pointing arm is over the point.
+    double x = holdRight ? s.targetX() - 18.5 * c : s.targetX() + 2.5 * c;
+    double held = cloudStone(s);
+    double floor = cloudFloor(s, c);
+    double heldY = floor - 6 * c + 0.6 * held;
+    double offstage = holdRight ? -(x + 19 * c + held) - c : s.width() + c - (x - 2.5 * c - held);
+    long exit = total - 500;
+    double shiftX = 0;
+    double shiftY = 0;
+    if (t < 700) {
+      shiftX = (1 - ClawdScene.easeOut(t / 700.0)) * offstage;
+    } else if (t >= exit) {
+      double u = ClawdScene.easeIn((t - exit) / 500.0);
+      shiftY = -u * (floor + (CLOUD_HEIGHT + 2) * c);
+      shiftX = -u * offstage * 0.25;
+    }
+    double bob = Math.sin(t / 260.0) * 0.35 * c;
+    double landed = landed(s);
+    double stoneX;
+    double stoneY;
+    double radius = held;
+    double alpha = 1;
+    double ripple = -1;
+    Eyes facing = holdRight ? Eyes.RIGHT : Eyes.LEFT;
+    Pose pose = Pose.REST.eyes(facing);
+    long letGo = 1050;
+    if (t < letGo) {
+      stoneX = s.targetX() + shiftX;
+      stoneY = heldY + bob;
+      pose =
+          pose.arms(holdRight ? Arm.SIDE : Arm.POINT, holdRight ? Arm.POINT : Arm.SIDE)
+              .eyes(t < 700 ? facing : Eyes.DOWN);
+    } else if (t < ClawdScene.LAND) {
+      double u = (t - letGo) / (double) (ClawdScene.LAND - letGo);
+      double from = heldY + Math.sin(letGo / 260.0) * 0.35 * c;
+      stoneX = s.targetX();
+      stoneY = ClawdScene.lerp(from, s.targetY(), u * u);
+      radius = ClawdScene.lerp(held, landed, u);
+      pose = pose.eyes(Eyes.DOWN);
+    } else {
+      stoneX = s.targetX();
+      stoneY = s.targetY();
+      radius = landed;
+      ripple = t < ClawdScene.LAND + 450 ? (t - ClawdScene.LAND) / 450.0 : -1;
+      alpha = t < exit ? 1 : Math.max(0, 1 - (t - exit) / 300.0);
+      if (t < 2100) {
+        Arm waving = ((t - ClawdScene.LAND) / 220) % 2 == 0 ? Arm.HIGH : Arm.UP;
+        pose =
+            pose.eyes(Eyes.HAPPY)
+                .arms(holdRight ? Arm.SIDE : waving, holdRight ? waving : Arm.SIDE);
+      }
+    }
+    Rig rig =
+        new Rig(
+            Double.NaN,
+            Double.NaN,
+            Double.NaN,
+            Double.NaN,
+            Double.NaN,
+            Double.NaN,
+            false,
+            x + shiftX,
+            floor - 2.6 * c + bob + shiftY);
+    return new Frame(
+        true,
+        x + shiftX,
+        floor + bob + shiftY,
         c,
         pose,
         Prop.NONE,
@@ -543,6 +677,12 @@ final class ClawdStoneScenes {
               (CATAPULT_WIDTH + 2) * c,
               (PIVOT_Y + CATAPULT_ARM + 2.5) * c);
       out = out == null ? frame : out.createUnion(frame);
+    }
+    if (rig.cloud()) {
+      Rectangle2D cloud =
+          new Rectangle2D.Double(
+              rig.cloudX() - c, rig.cloudY() - c, (CLOUD_WIDTH + 2) * c, (CLOUD_HEIGHT + 2) * c);
+      out = out == null ? cloud : out.createUnion(cloud);
     }
     return out;
   }
