@@ -14,7 +14,7 @@
     "src/main/java/featurecat/lizzie/gui/ConfigDialog2.java": 6877,
     "src/main/java/featurecat/lizzie/gui/BottomToolbar.java": 5220,
     "src/main/java/featurecat/lizzie/rules/SGFParser.java": 5015,
-    "src/main/java/featurecat/lizzie/gui/BoardRenderer.java": 4604,
+    "src/main/java/featurecat/lizzie/gui/BoardRenderer.java": 4601,
     "src/main/java/featurecat/lizzie/gui/OnlineDialog.java": 4552,
     "src/main/java/featurecat/lizzie/util/KataGoAutoSetupHelper.java": 3995,
     "src/main/java/featurecat/lizzie/Config.java": 4027,
@@ -28,7 +28,7 @@
     "src/main/java/featurecat/lizzie/gui/NewHumanSlGameDialog.java": 1651
   },
   "max_static_references": {
-    "Lizzie.config": 6648,
+    "Lizzie.config": 6647,
     "Lizzie.frame": 3156,
     "Lizzie.board": 1874,
     "Lizzie.leelaz": 1041,

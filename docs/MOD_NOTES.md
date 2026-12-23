@@ -209,6 +209,11 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   is a Slip when 45% of the player's rank find a move within 1 point of the best, Stretch from 12%, else Beyond, and
   Unclear when the network's favourite has under 6%. A Find is a move the rank plays under 5% of the time that beats its
   usual move by 2+ points. "To 2d" lists up to 5 moves where the next rank plays something else (20%+) worth 2+ points.
+- Next critical moment (Train menu, Alt+Down / Alt+Up; `study/CriticalMoments`, `StudyHome.critical`): the next main-line
+  position whose best move is 3+ points and 5%+ better than the second and is not one KataGo's instinct plays 70% of the
+  time (taking back a stone). Think first (`gui/ThinkFirst`, `think-first` in the ui config): the engine's moves stay
+  hidden for 5 s in every new position, through `WholeGameAnalysisResultView.isHidden` like Grill Me. `gui/StudyCaption`
+  is one line at the foot of the board (`StudyHome.say`), for things a tool says once; it never takes the mouse.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

@@ -243,14 +243,18 @@ public class SubBoardRenderer {
   }
 
   private boolean maybeCleanBranch() {
-    // TODO Auto-generated method stub
-    if ((Lizzie.board.getHistory().isBlacksTurn() && !Lizzie.config.showBlackCandidates)
+    if (thinkingFirst()
+        || (Lizzie.board.getHistory().isBlacksTurn() && !Lizzie.config.showBlackCandidates)
         || (!Lizzie.board.getHistory().isBlacksTurn() && !Lizzie.config.showWhiteCandidates)) {
       clearBranch();
       showingBranch = false;
       return true;
     }
     return false;
+  }
+
+  private static boolean thinkingFirst() {
+    return Lizzie.frame.wholeGameAnalysisResultView().isHidden();
   }
 
   private boolean isShowingEstimate = false;

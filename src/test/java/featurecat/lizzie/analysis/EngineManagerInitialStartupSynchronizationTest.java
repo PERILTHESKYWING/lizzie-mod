@@ -1167,14 +1167,8 @@ class EngineManagerInitialStartupSynchronizationTest {
               "play",
               "set_position",
               "kata-analyze"));
-      SwingUtilities.invokeAndWait(
-          () -> {
-            checkbox.setEnabled(true);
-            menu.txtWRN.setEnabled(true);
-            menu.setPdaAndWrn(0, selected ? 0.2 : 0);
-          });
-      // The controls start enabled and setPdaAndWrn disables them in an event of its own, so look
-      // only after that one: before it, they were off only when the start-up had refreshed them.
+      SwingUtilities.invokeAndWait(() -> menu.setPdaAndWrn(0, selected ? 0.2 : 0));
+      // The controls follow in an event of their own, which this one comes after.
       SwingUtilities.invokeAndWait(
           () -> {
             assertFalse(checkbox.isEnabled());

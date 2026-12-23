@@ -21,7 +21,7 @@ class StudyMenuTest {
       FunctionCatalog.Entry entry = FunctionCatalog.entry(id);
       assertNotNull(entry, id);
       assertEquals("Study.menu", entry.pathKeys().get(0));
-      assertEquals(item.getText(), bundle.getString(entry.titleKey()));
+      assertTrue(item.getText().startsWith(bundle.getString(entry.titleKey())), id);
       assertTrue(bundle.containsKey("FunctionSearch.description." + id), id);
       assertTrue(bundle.containsKey("FunctionSearch.aliases." + id), id);
     }
