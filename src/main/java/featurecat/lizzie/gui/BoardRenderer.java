@@ -4181,6 +4181,12 @@ public class BoardRenderer {
     return new Point(x, y);
   }
 
+  /** The first crossing and the gaps between the lines, in the pixels the board is painted in. */
+  java.awt.Rectangle grid() {
+    return new java.awt.Rectangle(
+        x + scaledMarginWidth, y + scaledMarginHeight, squareWidth, squareHeight);
+  }
+
   void setCoachMarks(BoardMarks marks) {
     coachMarks = marks;
   }
@@ -4223,11 +4229,8 @@ public class BoardRenderer {
    *     BOARD_SIZE - 1. Otherwise, returns Optional.empty
    */
   public Optional<int[]> convertScreenToCoordinates(int x, int y) {
-    int marginWidth; // the pixel width of the margins
-    int marginHeight; // the pixel height of the margins
-
-    marginWidth = this.scaledMarginWidth;
-    marginHeight = this.scaledMarginHeight;
+    int marginWidth = this.scaledMarginWidth;
+    int marginHeight = this.scaledMarginHeight;
     int oriX = x;
     int oriY = y;
 
@@ -4251,11 +4254,8 @@ public class BoardRenderer {
   }
 
   public Optional<int[]> convertScreenToCoordinatesForSelect(int x, int y) {
-    int marginWidth; // the pixel width of the margins
-    int marginHeight; // the pixel height of the margins
-
-    marginWidth = this.scaledMarginWidth;
-    marginHeight = this.scaledMarginHeight;
+    int marginWidth = this.scaledMarginWidth;
+    int marginHeight = this.scaledMarginHeight;
     if (x > this.x + boardWidth - marginHeight) x = this.x + boardWidth - marginHeight;
     if (x < this.x + marginHeight) x = this.x + marginHeight;
     if (y > this.y + boardHeight - marginWidth) y = this.y + boardHeight - marginWidth;

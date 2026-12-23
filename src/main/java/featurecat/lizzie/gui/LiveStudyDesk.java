@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.AnalysisRequestBuilder;
 import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
@@ -10,6 +11,7 @@ import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
+import featurecat.lizzie.theme.Theme;
 import featurecat.lizzie.training.GrillPuzzle;
 import featurecat.lizzie.tsumego.HuntEngineCommand;
 import featurecat.lizzie.util.AnalysisEngineCommandHelper;
@@ -17,10 +19,13 @@ import featurecat.lizzie.util.KataGoAutoSetupHelper;
 import featurecat.lizzie.util.Utils;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
@@ -38,6 +43,11 @@ final class LiveStudyDesk implements StudyDesk {
   private final StudySettings settings;
   private final StudyEngine engine;
   private final HumanLens lens;
+  private final StudyBoard drawing = new StudyBoard(this::grid, this::stone);
+  private final Supplier<Config> config;
+  private final Set<Object> hiding = new HashSet<>();
+  private ThemedStones stones;
+  private Theme stonesOf;
 
   LiveStudyDesk(
       LizzieFrame frame,
@@ -45,8 +55,10 @@ final class LiveStudyDesk implements StudyDesk {
       Supplier<Leelaz> boardEngine,
       Supplier<Config> config) {
     this.frame = frame;
+    this.config = config;
     this.game = new LiveGrillMeHost(frame, board, boardEngine, config);
     this.settings = new StudySettings(config);
+    drawing.over(p -> game.occupied(p % game.boardWidth(), p / game.boardWidth()));
     this.engine = new StudyEngine(() -> start(config.get()));
     this.lens = new HumanLens(engine, folder().resolve("human-views.jsonl"));
   }
@@ -134,8 +146,40 @@ final class LiveStudyDesk implements StudyDesk {
   }
 
   @Override
-  public void hideSuggestions(boolean hidden) {
-    frame.wholeGameAnalysisResultView().hideForThinking(hidden);
+  public StudyBoard drawing() {
+    return drawing;
+  }
+
+  /** The board's lines inside {@link #boardArea}. */
+  private StudyBoard.Grid grid() {
+    BoardRenderer renderer = LizzieFrame.boardRenderer;
+    if (renderer == null) return null;
+    Rectangle lines = renderer.grid();
+    Point at = renderer.getLocation();
+    double scale = Config.isScaled ? Lizzie.javaScaleFactor : 1;
+    return new StudyBoard.Grid(
+        (lines.x - at.x) / scale,
+        (lines.y - at.y) / scale,
+        lines.width / scale,
+        lines.height / scale,
+        Board.boardWidth);
+  }
+
+  private BufferedImage stone(boolean black, int size) {
+    Config current = config.get();
+    if (current == null || current.theme == null || size <= 0) return null;
+    if (stones == null || stonesOf != current.theme) {
+      stonesOf = current.theme;
+      stones = ThemedStones.of(stonesOf);
+    }
+    return stones.stone(black, size, 0);
+  }
+
+  @Override
+  public void hideSuggestions(Object who, boolean hidden) {
+    boolean changed = hidden ? hiding.add(who) : hiding.remove(who);
+    if (!changed) return;
+    frame.wholeGameAnalysisResultView().hideForThinking(!hiding.isEmpty());
     frame.refresh(); // the moves themselves are drawn or left out, not only shown again
   }
 
