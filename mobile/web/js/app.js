@@ -31,7 +31,12 @@ resize();
 applyTheme();
 document.fonts.load('40px Dela').then(() => (state.rung === null ? welcome() : home({ first: true })));
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search === '?sw')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+if (location.protocol === 'https:' || location.search === '?sw') {
+  /* inside another page the browser may refuse all of this; the app runs all the same */
+  try {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.storage.persist().catch(() => {});
+  } catch {
+    /* no copy for later, then */
+  }
 }
-if (navigator.storage && navigator.storage.persist) navigator.storage.persist();

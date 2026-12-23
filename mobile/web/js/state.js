@@ -52,7 +52,12 @@ export function save() {
 }
 export function saveNow() {
   clearTimeout(saving);
-  if (!replaced) localStorage.setItem(KEY, JSON.stringify(state));
+  if (replaced) return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    /* a private window or a full phone: it goes on without saving */
+  }
 }
 addEventListener('pagehide', saveNow);
 

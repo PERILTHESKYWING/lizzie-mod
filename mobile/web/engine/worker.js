@@ -64,6 +64,7 @@ const jobs = {
     return true;
   },
   async has({ url }) {
+    if (loaded[url] !== undefined) return true;
     const kept = await store();
     return !!(kept && (await kept.match(url)));
   },
