@@ -76,7 +76,7 @@ void main() {
   float rim = max(out2.x, out2.y), rx = max(px.x, px.y);
   board *= 1.0 + grain * 1.6 * smoothstep(-0.09 - rx, -0.05, rim);
   vec3 lit = mix(mix(board, ink, a * fade), room, far * 0.86);
-  color = vec4(mix(lit, room, clamp(rim / rx + 0.5, 0.0, 1.0)), 1.0);
+  color = vec4(lit, 1.0 - clamp(rim / rx + 0.5, 0.0, 1.0));
 }`;
 
 /* The sides of the board, where the camera can see them. */
@@ -473,6 +473,8 @@ export class Stage {
     const reach = Math.hypot(view.eye[0] - this.camera.x, view.eye[1] - this.camera.y);
     const tilted = this.camera.tilt > 20;
     gl.uniform2f(u.reach, tilted ? reach + 6 : 900, tilted ? reach + 17 : 1000);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     const all = this.ghost ? [...this.stones, this.ghost] : this.stones.slice();
@@ -487,8 +489,6 @@ export class Stage {
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(this.shadow.p);
       gl.uniformMatrix4fv(this.shadow.u.view, false, view.m);
       gl.uniform3fv(this.shadow.u.light, light);
