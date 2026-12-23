@@ -1,0 +1,116 @@
+package featurecat.lizzie.gui;
+
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import javax.swing.JButton;
+
+/**
+ * A button of the study tools: solid wood for the one main action, a plain surface for the others,
+ * one of several choices, or only its words. It never takes the keyboard focus, so the board keeps
+ * its shortcuts.
+ */
+final class StudyButton extends JButton {
+  enum Kind {
+    MAIN,
+    PLAIN,
+    CHOICE,
+    WORDS
+  }
+
+  private final Kind kind;
+  private boolean chosen;
+
+  StudyButton(String label, Kind kind, Runnable action) {
+    super(label);
+    this.kind = kind;
+    setFocusable(false);
+    setContentAreaFilled(false);
+    setBorderPainted(false);
+    setFocusPainted(false);
+    setOpaque(false);
+    setRolloverEnabled(true);
+    setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    addActionListener(event -> action.run());
+  }
+
+  static StudyButton main(String label, Runnable action) {
+    return new StudyButton(label, Kind.MAIN, action);
+  }
+
+  static StudyButton plain(String label, Runnable action) {
+    return new StudyButton(label, Kind.PLAIN, action);
+  }
+
+  static StudyButton choice(String label, Runnable action) {
+    return new StudyButton(label, Kind.CHOICE, action);
+  }
+
+  static StudyButton words(String label, Runnable action) {
+    return new StudyButton(label, Kind.WORDS, action);
+  }
+
+  /** Marks the picked one of a row of choices. */
+  StudyButton chosen(boolean value) {
+    chosen = value;
+    repaint();
+    return this;
+  }
+
+  boolean isChosen() {
+    return chosen;
+  }
+
+  private int textSize() {
+    return kind == Kind.WORDS ? StudyUi.BODY : 19;
+  }
+
+  @Override
+  public Dimension getPreferredSize() {
+    String label = getText();
+    FontMetrics metrics = getFontMetrics(StudyUi.font(label, kind != Kind.WORDS, textSize()));
+    int side = kind == Kind.WORDS ? 4 : 18;
+    return new Dimension(metrics.stringWidth(label) + 2 * side, kind == Kind.WORDS ? 30 : 44);
+  }
+
+  @Override
+  protected void paintComponent(Graphics graphics) {
+    Graphics2D g = (Graphics2D) graphics.create();
+    try {
+      StudyUi.smooth(g);
+      boolean hover = isEnabled() && getModel().isRollover();
+      boolean pressed = isEnabled() && getModel().isArmed() && getModel().isPressed();
+      Color text = StudyUi.TEXT;
+      if (kind != Kind.WORDS) {
+        Color face =
+            kind == Kind.MAIN
+                ? hover ? StudyUi.mix(StudyUi.WOOD, Color.WHITE, 0.15) : StudyUi.WOOD
+                : hover ? StudyUi.LINE : StudyUi.RAISED;
+        if (pressed) face = StudyUi.mix(face, Color.BLACK, 0.15);
+        g.setColor(isEnabled() ? face : StudyUi.RAISED);
+        if (kind != Kind.CHOICE || chosen || hover) {
+          g.fillRoundRect(0, 0, getWidth(), getHeight(), StudyUi.ARC, StudyUi.ARC);
+        }
+        if (kind == Kind.MAIN) text = StudyUi.ON_WOOD;
+        if (kind == Kind.CHOICE && !chosen && !hover) text = StudyUi.MUTED;
+      } else {
+        text = hover ? StudyUi.TEXT : chosen ? StudyUi.WOOD : StudyUi.MUTED;
+      }
+      if (!isEnabled()) text = StudyUi.alpha(StudyUi.MUTED, 0.6);
+      String label = getText();
+      g.setFont(StudyUi.font(label, kind != Kind.WORDS, textSize()));
+      FontMetrics metrics = g.getFontMetrics();
+      String shown = StudyUi.fit(metrics, label, getWidth() - 8);
+      g.setColor(text);
+      g.drawString(
+          shown,
+          (getWidth() - metrics.stringWidth(shown)) / 2f,
+          StudyUi.baseline(metrics, getHeight() / 2f));
+    } finally {
+      g.dispose();
+    }
+  }
+}

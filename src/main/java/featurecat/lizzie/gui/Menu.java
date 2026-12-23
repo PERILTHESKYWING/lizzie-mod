@@ -40,6 +40,7 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.JToolBar.Separator;
@@ -219,7 +220,8 @@ public class Menu extends JMenuBar {
   JFontButton more2;
 
   JFontButton tsumeGo;
-  private final TsumegoMenu.Actions tsumego = TsumegoMenu.of(() -> Lizzie.frame, resourceBundle);
+  private final Supplier<LizzieFrame> window = () -> Lizzie.frame;
+  private final TsumegoMenu.Actions tsumego = TsumegoMenu.of(window, resourceBundle);
   JFontButton setRules;
   JFontButton setLzSaiParam;
   JFontButton setBoardSize;
@@ -512,7 +514,6 @@ public class Menu extends JMenuBar {
     viewMenu.setFont(baseMenuFont);
     this.add(viewMenu);
     viewMenu.setForeground(MorandiPalette.MENU_ITEM_TEXT);
-    // viewMenu.setFont(headFont);
     final JFontMenu panel = new JFontMenu(resourceBundle.getString("Menu.panel")); // ("面板");
     viewMenu.add(panel);
 
@@ -1041,7 +1042,6 @@ public class Menu extends JMenuBar {
     mainPanelSettings.add(showNewBoardConfirmDialog);
     mainPanelSettings.add(showReplaceFileConfirmDialog);
 
-    // viewMenu.addSeparator();
 
     final JFontCheckBoxMenuItem suggestion1 =
         new JFontCheckBoxMenuItem(resourceBundle.getString("Menu.winrate")); // ("胜率");
@@ -3315,10 +3315,10 @@ public class Menu extends JMenuBar {
     final JFontMenu analyzeMenu = new JFontMenu(resourceBundle.getString("Menu.analyze"));
     analyzeMenu.setFont(baseMenuFont);
     analyzeMenu.setForeground(MorandiPalette.MENU_ITEM_TEXT);
-    // analyMenu.setFont(headFont);
     this.add(analyzeMenu);
     this.add(
         TsumegoMenu.menu(resourceBundle, baseMenuFont, MorandiPalette.MENU_ITEM_TEXT, tsumego));
+    this.add(StudyMenu.menu(resourceBundle, baseMenuFont, MorandiPalette.MENU_ITEM_TEXT, window));
 
     final JFontMenuItem togglePonder =
         new JFontMenuItem(resourceBundle.getString("Menu.togglePonder")); // ("开始/停止 分析(空格)");
