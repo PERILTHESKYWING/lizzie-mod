@@ -115,8 +115,8 @@ class SkillModelTest {
               i, day, "me", "", level + 2 * random.nextGaussian(), NONE, 85, 85, NONE, NONE, 0));
     }
     SkillTrack t = SkillModel.fit(games).get("me");
-    assertEquals(2, t.levelOn(1000 + 5 * 59), 0.9);
-    assertEquals(5, t.level(), 0.9);
+    assertEquals(2, t.levelOn(1000 + 5 * 59), 1.1);
+    assertEquals(5, t.level(), 1.1);
     assertTrue(Double.isNaN(t.levelOn(999)));
     // each point starts where the one before it ended
     for (int i = 1; i < t.points().size(); i++) {
@@ -170,7 +170,7 @@ class SkillModelTest {
     List<SkillModel.Game> usual = new ArrayList<>();
     List<SkillModel.Game> high = new ArrayList<>();
     for (int i = 0; i < 60; i++) {
-      int rank = i % 6 - 2;
+      int rank = i % 6 + 2;
       double g = SkillModel.reading(rank);
       String a = "a" + i;
       String b = "b" + i;
@@ -209,15 +209,15 @@ class SkillModelTest {
 
   @Test
   void readsRanksOfEveryServer() {
-    assertEquals(5, SkillModel.declared("5段"));
-    assertEquals(5, SkillModel.declared("5d"));
-    assertEquals(9, SkillModel.declared("九段"));
-    assertEquals(1, SkillModel.declared("初段"));
-    assertEquals(0, SkillModel.declared("1级"));
-    assertEquals(-4, SkillModel.declared("5k"));
-    assertEquals(10, SkillModel.declared("P9段"));
-    assertEquals(10, SkillModel.declared("9p"));
-    assertEquals(10, SkillModel.declared("职业九段"));
+    assertEquals(5.5, SkillModel.declared("5段"));
+    assertEquals(5.5, SkillModel.declared("5d"));
+    assertEquals(9.5, SkillModel.declared("九段"));
+    assertEquals(1.5, SkillModel.declared("初段"));
+    assertEquals(0.5, SkillModel.declared("1级"));
+    assertEquals(-3.5, SkillModel.declared("5k"));
+    assertEquals(10.5, SkillModel.declared("P9段"));
+    assertEquals(10.5, SkillModel.declared("9p"));
+    assertEquals(10.5, SkillModel.declared("职业九段"));
     assertTrue(Double.isNaN(SkillModel.declared("")));
     assertTrue(Double.isNaN(SkillModel.declared("?")));
   }

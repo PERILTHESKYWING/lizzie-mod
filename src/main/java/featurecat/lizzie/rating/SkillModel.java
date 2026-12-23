@@ -46,8 +46,9 @@ public final class SkillModel {
   /** How much of one side's surprise the other side of the same game shares. */
   static final double SHARED = 0.42;
 
-  /** Variance a level gains per day: half a rank (one standard deviation) in half a year. */
-  static final double DRIFT_PER_DAY = 0.25 / 182;
+  // Ranks a level drifts in half a year (one standard deviation): kyu players climb fast.
+  private static final double[] CLIMBS = {-8, -2, 1, 4.5};
+  private static final double[] RANKS = {4, 3, 1, 0.5};
 
   /** Log-odds of winning per rank of difference: one rank better wins about 68% of even games. */
   static final double RESULT_SLOPE = 0.75;
@@ -57,17 +58,25 @@ public final class SkillModel {
 
   static final double UNKNOWN_SD = 3.0;
 
+  /** How far a server's rank is off for a player it has known for a while. */
+  static final double SERVER_SD = 1.2;
+
+  /** Games after which a rank that did not change is taken as said again. */
+  private static final int AGAIN = 12;
+
   /** A grade this many standard deviations off counts half: one collapse is not a new level. */
   private static final double TAIL = 5;
 
   private static final int ROUNDS = 10;
 
   // The spread of one game's grade by level, from players with several games in the data.
-  private static final double[] LEVELS = {-6, 1, 3, 5, 7, 9, 10, 11};
+  private static final double[] LEVELS = {-6, 1.5, 3.5, 5.5, 7.5, 9.5, 10.5, 11.5};
   private static final double[] SPREADS = {1.5, 1.9, 2.2, 2.4, 2.3, 1.8, 1.0, 0.75};
 
   // The grade that players of a level get on average.
-  private static final double[] STEPS = {-20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+  private static final double[] STEPS = {
+    -19.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5
+  };
   private static final double[] READS = {
     -2.0, 2.1, 2.55, 3.4, 4.3, 5.35, 6.5, 7.5, 8.35, 9.2, 9.9, 10.9, 11.9
   };
@@ -87,7 +96,7 @@ public final class SkillModel {
    * @param black the player's id, "" for nobody
    * @param blackLevel the level Black's moves were graded at, NaN when they do not count
    * @param blackMoves Black's judged moves
-   * @param declaredBlack the rank the record gives Black on the level scale, NaN for none
+   * @param declaredBlack the rank the record gives Black, see {@link #declared(String)}
    * @param outcome 1 when Black won, -1 when White won, 0 when unknown or drawn
    */
   public record Game(
@@ -204,7 +213,7 @@ public final class SkillModel {
       int n = 0;
       for (Entry e : p.games) {
         double declared = e.declared();
-        if (!(declared <= 9)) continue;
+        if (!(declared < 10)) continue; // professionals are measured otherwise
         off += e.grade - reading(declared);
         n++;
       }
@@ -233,17 +242,23 @@ public final class SkillModel {
     double[] afterVar = new double[n];
     double m = p.start;
     double v = p.startSd * p.startSd;
+    int heard = 0;
     for (int i = 0; i < n; i++) {
       Entry e = p.games.get(i);
-      if (i > 0) v += DRIFT_PER_DAY * (e.day - p.games.get(i - 1).day);
+      if (i > 0) {
+        double ranks = at(CLIMBS, RANKS, e.level);
+        v += ranks * ranks / 182 * (e.day - p.games.get(i - 1).day);
+      }
       before[i] = m;
       beforeVar[i] = v;
       double declared = e.declared();
-      if (i > 0 && Double.isFinite(declared) && declared != p.games.get(i - 1).declared()) {
-        // a new rank on the server is news
-        double gain = v / (v + DECLARED_SD * DECLARED_SD);
+      if (Double.isFinite(declared)
+          && (declared != p.games.get(heard).declared() || i >= heard + AGAIN)) {
+        // a new rank on the server is news, and so is one that has held
+        double gain = v / (v + SERVER_SD * SERVER_SD);
         m += gain * (declared - m);
         v *= 1 - gain;
+        heard = i;
       }
       double seen = e.grade;
       double noise = spread(e.level) * e.wide;
@@ -331,20 +346,21 @@ public final class SkillModel {
   }
 
   /**
-   * The rank a record gives a player on the level scale (1 dan is 1, 1 kyu is 0, professionals are
-   * 10), or NaN when it names none.
+   * The rank a record gives a player on the level scale, or NaN when it names none. A rank goes from
+   * one whole number to the next: a 3 dan is anybody from 3 to 4 and most likely in the middle, a 1
+   * kyu is from 0 to 1, professionals start at 10.
    */
   public static double declared(String rank) {
     if (rank == null) return Double.NaN;
     String r = rank.trim().toLowerCase(java.util.Locale.ROOT);
     if (r.isEmpty()) return Double.NaN;
-    if (r.contains("p") || r.contains("职业") || r.contains("職業") || r.contains("프로")) return 10;
+    if (r.contains("p") || r.contains("职业") || r.contains("職業") || r.contains("프로")) return 10.5;
     int number = number(r);
     if (number <= 0) return Double.NaN;
     if (r.contains("k") || r.contains("级") || r.contains("級") || r.contains("급")) {
-      return 1.0 - Math.min(number, 30);
+      return 1.5 - Math.min(number, 30);
     }
-    if (r.contains("d") || r.contains("段") || r.contains("단")) return Math.min(number, 9);
+    if (r.contains("d") || r.contains("段") || r.contains("단")) return Math.min(number, 9) + 0.5;
     return Double.NaN;
   }
 

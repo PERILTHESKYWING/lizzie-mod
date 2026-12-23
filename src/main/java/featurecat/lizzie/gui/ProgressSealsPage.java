@@ -244,7 +244,12 @@ final class ProgressSealsPage extends ProgressPage {
   private void next(Graphics2D g, double x, double y, double room) {
     List<NextSeals.Goal> goals =
         NextSeals.of(
-            data.stamps().keySet(), data.level(), data.games(), data.streak().days(), NEXT);
+            data.stamps().keySet(),
+            data.level(),
+            data.track().points().get(0).hindsight(),
+            data.games(),
+            data.streak().days(),
+            NEXT);
     if (goals.isEmpty()) return;
     ProgressStyle.text(
         g, texts.get("seals.next"), true, ProgressStyle.HEAD, ProgressStyle.TEXT, x, y + 20);

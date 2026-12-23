@@ -22,7 +22,7 @@ class NextSealsTest {
   @Test
   void theNextGradeStandsFirst() {
     List<NextSeals.Goal> goals =
-        NextSeals.of(EnumSet.of(Seal.DAN_1), 1.7, games(1, -1, 1, 1), 5, 3);
+        NextSeals.of(EnumSet.of(Seal.DAN_1), 1.7, -4, games(1, -1, 1, 1), 5, 3);
     assertEquals(Seal.DAN_2, goals.get(0).seal());
     assertEquals(0.7, goals.get(0).share(), 1e-9);
     assertEquals(Seal.DAYS_7, goals.get(1).seal());
@@ -32,14 +32,16 @@ class NextSealsTest {
   }
 
   @Test
-  void farBelowAGradeNothingIsDoneYet() {
-    NextSeals.Goal goal = NextSeals.of(Set.of(), -3.2, games(-1), 0, 1).get(0);
+  void theWayToTheFirstDanIsCountedFromTheFirstGame() {
+    NextSeals.Goal goal = NextSeals.of(Set.of(), -3, -5, games(-1), 0, 1).get(0);
     assertEquals(Seal.DAN_1, goal.seal());
-    assertEquals(0, goal.share(), 1e-9);
+    assertEquals(2 / 6.0, goal.share(), 1e-9);
+    // nothing is taken away for a bad start
+    assertEquals(0, NextSeals.of(Set.of(), -6, -5, games(-1), 0, 1).get(0).share(), 1e-9);
   }
 
   @Test
   void everythingEarnedLeavesNothing() {
-    assertTrue(NextSeals.of(EnumSet.allOf(Seal.class), 9.5, games(1), 1, 3).isEmpty());
+    assertTrue(NextSeals.of(EnumSet.allOf(Seal.class), 9.5, 2, games(1), 1, 3).isEmpty());
   }
 }

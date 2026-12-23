@@ -230,12 +230,11 @@ final class ProgressFilm extends JComponent {
     double top = (h - cell * (rows.lines() - 1)) / 2;
     g.setColor(new Color(0x24, 0x15, 0x08));
     g.setStroke(new BasicStroke((float) Math.max(1.2, cell * 0.035)));
+    // the board begins with the stones; what is counted stands beside it on bare wood
     for (double y = top - cell * Math.ceil(top / cell); y < h + cell; y += cell) {
-      g.draw(new Line2D.Double(0, y, w, y));
+      g.draw(new Line2D.Double(left, y, w, y));
     }
-    for (double x = left - cell * Math.ceil(left / cell); x < w + cell; x += cell) {
-      g.draw(new Line2D.Double(x, 0, x, h));
-    }
+    for (double x = left; x < w + cell; x += cell) g.draw(new Line2D.Double(x, 0, x, h));
     int each = each();
     int[] placed = new int[2];
     int[] down = new int[2];

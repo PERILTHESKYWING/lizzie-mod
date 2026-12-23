@@ -23,14 +23,22 @@ public final class NextSeals {
   /**
    * The next grade first, then the roads by how much of them is done.
    *
-   * @param level the level now; a dan seal counts the last rank before it
+   * @param level the level now
+   * @param began the level at the first game: the way to a first dan is counted from there
    */
   public static List<Goal> of(
-      Collection<Seal> earned, double level, List<MyGame> games, int daysInARow, int most) {
+      Collection<Seal> earned,
+      double level,
+      double began,
+      List<MyGame> games,
+      int daysInARow,
+      int most) {
     List<Goal> goals = new ArrayList<>();
     for (Seal s : Seal.values()) {
       if (s.dan() == 0 || earned.contains(s)) continue;
-      goals.add(new Goal(s, 1 - Math.min(1, s.dan() - level), 1));
+      double from = Math.min(began, s.dan() - 1);
+      if (s.dan() > 1 && earned.contains(Seal.values()[s.ordinal() - 1])) from = s.dan() - 1;
+      goals.add(new Goal(s, Math.max(0, level - from), s.dan() - from));
       break;
     }
     int row = 0;

@@ -280,8 +280,8 @@ final class ProgressRidge {
     Composite old = g.getComposite();
     double step = 4;
     for (double x = front - soft; x < front; x += step) {
-      double t = (x + step / 2 - (front - soft)) / soft;
-      float a = (float) Math.max(0, 1 - t * t * (3 - 2 * t));
+      double t = Math.min(1, (x + step / 2 - (front - soft)) / soft);
+      float a = (float) (1 - t * t * (3 - 2 * t));
       g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
       strip(g, area, scale, x, Math.min(step, front - x));
     }
