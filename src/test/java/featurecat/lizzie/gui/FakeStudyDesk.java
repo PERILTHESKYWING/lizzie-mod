@@ -19,8 +19,11 @@ final class FakeStudyDesk implements StudyDesk {
   final StudySettings settings = new StudySettings(() -> null);
   final StudyEngine engine;
   final HumanLens lens;
+  final StudyBoard drawing =
+      new StudyBoard(() -> new StudyBoard.Grid(40, 40, 40, 40, 19), (black, size) -> null);
   boolean taken;
   boolean suggestionsHidden;
+  private final java.util.Set<Object> hiding = new java.util.HashSet<>();
   List<StudyMove> grilled = List.of();
   String downloadProblem;
   int downloads;
@@ -77,8 +80,15 @@ final class FakeStudyDesk implements StudyDesk {
   }
 
   @Override
-  public void hideSuggestions(boolean hidden) {
-    suggestionsHidden = hidden;
+  public StudyBoard drawing() {
+    return drawing;
+  }
+
+  @Override
+  public void hideSuggestions(Object who, boolean hidden) {
+    if (hidden) hiding.add(who);
+    else hiding.remove(who);
+    suggestionsHidden = !hiding.isEmpty();
   }
 
   @Override

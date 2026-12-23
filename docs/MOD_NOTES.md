@@ -209,6 +209,14 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   is a Slip when 45% of the player's rank find a move within 1 point of the best, Stretch from 12%, else Beyond, and
   Unclear when the network's favourite has under 6%. A Find is a move the rank plays under 5% of the time that beats its
   usual move by 2+ points. "To 2d" lists up to 5 moves where the next rank plays something else (20%+) worth 2+ points.
+- How big is it? (Train menu, `gui/WorthTool`, `study/Worth`, `study/Tenuki`, `study/Region`): the player answers first,
+  then the numbers show. An area's size is the ownership difference between the player moving first there and the opponent
+  moving first (deiri, as players count), sente when leaving the move unanswered costs 1+ point; candidates are the
+  search's moves plus what either side's raw policy wants, since a search alone spends every visit on one or two areas.
+  "Can I tenuki?" compares the best answer near the last move with the best move elsewhere and plays out what happens
+  after leaving it. `study/PointLoss` finds where a mistake's points went (ownership after the best move against after the
+  move played), drawn by `gui/StudyBoard`, the one layer every study tool draws over the board: areas are green or red
+  with a dark edge and chosen tags light text on a dark plate, since the wood accent is lost on a wooden board.
 - Next critical moment (Train menu, Alt+Down / Alt+Up; `study/CriticalMoments`, `StudyHome.critical`): the next main-line
   position whose best move is 3+ points and 5%+ better than the second and is not one KataGo's instinct plays 70% of the
   time (taking back a stone). Think first (`gui/ThinkFirst`, `think-first` in the ui config): the engine's moves stay

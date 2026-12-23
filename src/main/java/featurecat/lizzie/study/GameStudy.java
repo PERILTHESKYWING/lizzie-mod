@@ -42,7 +42,7 @@ public final class GameStudy {
   /** ... where the rank's usual move gives away at least this much. */
   static final double FIND_GAIN = 2.0;
 
-  private static final int CHECK_VISITS = 80;
+  private static final int CHECK_VISITS = 40;
 
   /**
    * How hard a missed move was.
@@ -177,6 +177,11 @@ public final class GameStudy {
                     return result;
                   }));
     }
+    return all(asked);
+  }
+
+  /** Every answer that is not null, once all are there. */
+  static <T> CompletableFuture<List<T>> all(List<CompletableFuture<T>> asked) {
     return CompletableFuture.allOf(asked.toArray(CompletableFuture[]::new))
         .thenApply(
             all -> asked.stream().map(CompletableFuture::join).filter(r -> r != null).toList());
