@@ -1651,6 +1651,7 @@ public class LizzieFrame extends JFrame {
     basePanel.add(grillMePanel, Integer.valueOf(13));
     basePanel.add(grillMePanel.popup(), Integer.valueOf(14));
     basePanel.add(study.panel(), Integer.valueOf(13));
+    basePanel.add(study.caption(), Integer.valueOf(14));
     basePanel.add(openingExplorer, Integer.valueOf(13));
     leftoverDragHandles = new InFrameLeftoverDragHandles(this);
     leftoverDragHandles.install(basePanel);
@@ -13545,7 +13546,6 @@ public class LizzieFrame extends JFrame {
                   try {
                     Thread.sleep(1000);
                   } catch (InterruptedException e1) {
-                    // TODO Auto-generated catch block
                     e1.printStackTrace();
                   }
                   jScrollBarH.setValue(9999);
@@ -14259,7 +14259,7 @@ public class LizzieFrame extends JFrame {
       }
 
       public int getRowCount() {
-        if (isInPlayMode()) return 0;
+        if (isInPlayMode() || wholeGameAnalysisResultView().isHidden()) return 0;
         data2 = new ArrayList<MoveData>();
         if (featurecat.lizzie.fox.FoxLiveSession.isActive()) bestMoves = getBestMoves();
         else if (EngineGamePresentation.current().playing()

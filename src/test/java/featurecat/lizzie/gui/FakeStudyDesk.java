@@ -5,6 +5,7 @@ import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
+import java.awt.Rectangle;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -19,6 +20,7 @@ final class FakeStudyDesk implements StudyDesk {
   final StudyEngine engine;
   final HumanLens lens;
   boolean taken;
+  boolean suggestionsHidden;
   List<StudyMove> grilled = List.of();
   String downloadProblem;
   int downloads;
@@ -70,6 +72,16 @@ final class FakeStudyDesk implements StudyDesk {
   }
 
   @Override
+  public Rectangle boardArea() {
+    return new Rectangle(0, 0, 800, 800);
+  }
+
+  @Override
+  public void hideSuggestions(boolean hidden) {
+    suggestionsHidden = hidden;
+  }
+
+  @Override
   public boolean boardTaken() {
     return taken;
   }
@@ -92,6 +104,10 @@ final class FakeStudyDesk implements StudyDesk {
     BoardHistoryNode root;
     BoardHistoryNode current;
     BoardMarks marks;
+
+    /** The position on the board when it was last redrawn. */
+    BoardHistoryNode redrawn;
+
     int layouts;
     int analyses;
     boolean analysing;
@@ -169,7 +185,9 @@ final class FakeStudyDesk implements StudyDesk {
     }
 
     @Override
-    public void refreshBoard() {}
+    public void refreshBoard() {
+      redrawn = current;
+    }
 
     @Override
     public void relayout() {
