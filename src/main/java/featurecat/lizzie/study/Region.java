@@ -51,6 +51,10 @@ public record Region(List<Integer> points, double sum) {
    * or diagonal to it.
    */
   public static Region around(double[] values, int width, int from, double least) {
+    return flood(values, width, from, least).withoutStrays(width);
+  }
+
+  private static Region flood(double[] values, int width, int from, double least) {
     boolean[] seen = new boolean[values.length];
     List<Integer> points = new ArrayList<>();
     double sum = 0;
@@ -71,6 +75,20 @@ public record Region(List<Integer> points, double sum) {
     return new Region(points, sum);
   }
 
+  /** Leaves out points that only touch the others with a corner; they say nothing to the eye. */
+  private Region withoutStrays(int width) {
+    List<Integer> joined =
+        points.stream()
+            .filter(
+                p ->
+                    p % width > 0 && points.contains(p - 1)
+                        || p % width < width - 1 && points.contains(p + 1)
+                        || points.contains(p - width)
+                        || points.contains(p + width))
+            .toList();
+    return joined.isEmpty() ? this : new Region(joined, sum);
+  }
+
   /**
    * Every area with values of at least {@code least} that is worth {@code worth}, biggest first.
    */
@@ -79,9 +97,9 @@ public record Region(List<Integer> points, double sum) {
     List<Region> regions = new ArrayList<>();
     for (int i = 0; i < values.length; i++) {
       if (used[i] || values[i] < least) continue;
-      Region region = around(values, width, i, least);
+      Region region = flood(values, width, i, least);
       for (int point : region.points()) used[point] = true;
-      if (region.sum() >= worth) regions.add(region);
+      if (region.sum() >= worth) regions.add(region.withoutStrays(width));
     }
     regions.sort((a, b) -> Double.compare(b.sum(), a.sum()));
     return regions;

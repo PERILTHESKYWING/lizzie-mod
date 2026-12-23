@@ -100,4 +100,17 @@ class WorthTest {
     assertEquals(0, region.overlap(all.get(1)));
     assertEquals(1, region.overlap(all.get(0)));
   }
+
+  @Test
+  void aPointThatOnlyTouchesWithACornerIsNotShown() {
+    double[] values = new double[361];
+    for (int p : new int[] {40, 41, 60, 61, 78}) values[p] = 0.5; // 78 is diagonal to 60 only
+    assertEquals(List.of(40, 41, 60, 61), Region.around(values, 19, 60, 0.2).points());
+    List<Region> all = Region.all(values, 19, 0.2, 0.5);
+    assertEquals(1, all.size(), "and is no area of its own");
+    assertEquals(2.5, all.get(0).sum(), 1e-9);
+    values = new double[361];
+    values[100] = 0.9;
+    assertEquals(List.of(100), Region.around(values, 19, 100, 0.2).points());
+  }
 }

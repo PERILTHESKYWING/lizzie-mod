@@ -7,7 +7,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.geom.Area;
+import java.awt.Shape;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
@@ -115,15 +115,11 @@ final class StudyBoard extends JComponent {
         at,
         260,
         (g, grid, t) -> {
-          Area area = new Area();
-          double w = grid.across() * 1.02;
-          double h = grid.down() * 1.02;
-          for (int point : all) {
-            area.add(
-                new Area(
-                    new RoundRectangle2D.Double(
-                        grid.x(point) - w / 2, grid.y(point) - h / 2, w, h, w * 0.5, h * 0.5)));
-          }
+          double across = grid.across();
+          double down = grid.down();
+          Shape area =
+              StudyOutline.of(
+                  all, grid.columns(), grid.x(0) - across / 2, grid.y(0) - down / 2, across, down);
           g.setColor(StudyUi.alpha(color, 0.36 * t));
           g.fill(area);
           g.setColor(StudyUi.alpha(StudyUi.mix(color, Color.BLACK, 0.45), 0.8 * t));
