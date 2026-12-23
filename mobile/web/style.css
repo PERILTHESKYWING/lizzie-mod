@@ -430,3 +430,17 @@ i.lost {
   font-size: 22px;
   font-weight: 900;
 }
+
+/* ---- a phone on its side: the board needs the height ---- */
+@media (orientation: landscape) and (max-height: 520px) {
+  body::after {
+    content: 'Turn the phone.';
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+    display: grid;
+    place-items: center;
+    background: var(--wood);
+    font: 400 40px/1 Dela, sans-serif;
+  }
+}
