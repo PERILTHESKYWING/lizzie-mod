@@ -113,6 +113,21 @@ class ProgressTest {
   }
 
   @Test
+  void inASmallLibraryThePeopleMetLastHangOnTheWall() {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    for (int i = 0; i < 60; i++) {
+      games.add(Games.game(i, TODAY.minusDays(60 - i), "me", "p" + i, 3, 3, "B+R"));
+    }
+    Progress p =
+        new Progress.Library(games, PlayerDirectory.of(List.of(), List.of()))
+            .of("me", TODAY, folder);
+    assertEquals(Progress.PLATES, p.wall().size());
+    assertEquals(1, p.wall().stream().filter(Progress.Plate::me).count());
+    assertTrue(p.wall().stream().anyMatch(w -> w.name().equals("p59")));
+    assertTrue(p.wall().stream().noneMatch(w -> w.name().equals("p3")));
+  }
+
+  @Test
   void datesOfRecords() {
     assertEquals(LocalDate.of(2025, 3, 4), Progress.day("2025-03-04"));
     assertEquals(LocalDate.of(2025, 3, 4), Progress.day("2025/3/4 20:15"));

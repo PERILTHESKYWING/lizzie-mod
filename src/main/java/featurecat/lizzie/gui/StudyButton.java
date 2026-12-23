@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.font.FontRenderContext;
 import javax.swing.JButton;
 
 /**
@@ -80,9 +81,13 @@ final class StudyButton extends JButton {
   @Override
   public Dimension getPreferredSize() {
     String label = getText();
-    FontMetrics metrics = getFontMetrics(StudyUi.font(label, kind != Kind.WORDS, textSize()));
+    // as smooth() draws it: whole-pixel letters are narrower, and the label would be cut
+    double width =
+        StudyUi.font(label, kind != Kind.WORDS, textSize())
+            .getStringBounds(label, new FontRenderContext(null, true, true))
+            .getWidth();
     int side = kind == Kind.WORDS ? 4 : 18;
-    return new Dimension(metrics.stringWidth(label) + 2 * side, kind == Kind.WORDS ? 30 : 44);
+    return new Dimension((int) Math.ceil(width) + 2 * side, kind == Kind.WORDS ? 30 : 44);
   }
 
   @Override
@@ -112,7 +117,7 @@ final class StudyButton extends JButton {
       String label = getText();
       g.setFont(StudyUi.font(label, kind != Kind.WORDS, textSize()));
       FontMetrics metrics = g.getFontMetrics();
-      String shown = StudyUi.fit(metrics, label, getWidth() - 8);
+      String shown = StudyUi.fit(metrics, label, getWidth() - 7);
       g.setColor(text);
       g.drawString(
           shown,

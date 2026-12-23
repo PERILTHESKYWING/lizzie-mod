@@ -39,7 +39,9 @@ final class ProgressWallPage extends ProgressPage {
   void show(Progress progress) {
     super.show(progress);
     laidFor = -1;
-    if (isShowing()) enter();
+    if (!isShowing()) return;
+    if (host.seen().number("wall.grade", grade(data.level())) != grade(data.level())) enter();
+    else motion.finish();
   }
 
   /** What the plate of a grade says. */

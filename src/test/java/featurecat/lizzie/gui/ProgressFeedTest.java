@@ -37,6 +37,8 @@ class ProgressFeedTest {
   private final List<OpeningDatabase.GameRef> games = new ArrayList<>();
   private final Heard view = new Heard();
   private final Library library = new Library();
+  private long now;
+  private long loadTakes;
   private RatingRun.EngineStarter engine = () -> new GameEngine(new FakeKataGo());
 
   /** What the window was told last. */
@@ -48,6 +50,7 @@ class ProgressFeedTest {
     boolean nobody;
     int shown;
     final List<ProgressFeed.Status> statuses = new ArrayList<>();
+    final List<Double> searched = java.util.Collections.synchronizedList(new ArrayList<>());
     Runnable onStatus = () -> {};
 
     @Override
@@ -79,6 +82,11 @@ class ProgressFeedTest {
       onStatus.run();
     }
 
+    @Override
+    public void searched(double games) {
+      searched.add(games);
+    }
+
     ProgressFeed.Status last() {
       return statuses.get(statuses.size() - 1);
     }
@@ -106,6 +114,7 @@ class ProgressFeedTest {
 
     @Override
     public String load(int gameId) {
+      now += loadTakes;
       return records.get(gameId);
     }
 
@@ -148,7 +157,7 @@ class ProgressFeedTest {
         () -> PlayerDirectory.of(List.of(), List.of()),
         () -> new ProgressFeed.Grading(48, engine, () -> "net"),
         () -> TODAY,
-        () -> 0,
+        () -> now,
         Runnable::run,
         Runnable::run,
         view);
@@ -307,5 +316,32 @@ class ProgressFeedTest {
     feed.close();
     feed.open("me");
     assertTrue(view.statuses.isEmpty());
+  }
+
+  @Test
+  void theMinutesLeftComeFromWhatWasSearchedInSteadySteps() {
+    assertEquals("", ProgressFeed.minutesLeft(60_000, 0.5, 78)); // too early to say
+    assertEquals("20", ProgressFeed.minutesLeft(30_000, 2, 78)); // 19 minutes
+    assertEquals("4", ProgressFeed.minutesLeft(120_000, 4, 12));
+    assertEquals("1", ProgressFeed.minutesLeft(120_000, 12, 12));
+    assertEquals("120", ProgressFeed.minutesLeft(60_000, 2, 250)); // 124 minutes
+  }
+
+  @Test
+  void aLargeLibraryShowsThePlayersOwnGamesBeforeAllOthersAreRead() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    for (int i = 2; i < 8; i++) add(i, "2026-12-0" + i, "Park", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    view.shown = 0;
+
+    feed().open("me");
+    assertEquals(1, view.shown, "read at once, shown once");
+
+    view.shown = 0;
+    loadTakes = 1000;
+    feed().open("me");
+    assertEquals(2, view.shown, "shown early, and again with everybody");
   }
 }

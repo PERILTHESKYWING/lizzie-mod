@@ -29,7 +29,8 @@ import java.util.Set;
  * @param weeks their league weeks, oldest first; the last one is this week
  * @param stamps every seal earned
  * @param fresh the seals stamped just now
- * @param wall everybody whose level is known well enough for a name plate, strongest first
+ * @param wall everybody whose level is known well enough for a name plate, and in a small library
+ *     the people the player met last; strongest first
  * @param peers what players at the player's own level do on average, for the averages that have it
  */
 public record Progress(
@@ -53,6 +54,9 @@ public record Progress(
   static final int PLATE_GAMES = 3;
 
   static final double PLATE_SD = 1.3;
+
+  /** With fewer plates than this, the people the player met last hang there as well. */
+  static final int PLATES = 40;
 
   /** Others within this many ranks are the player's peers. */
   static final double PEER = 1.0;
@@ -181,6 +185,13 @@ public record Progress(
      * @param folder where leagues and seals are kept
      */
     public Progress of(String me, LocalDate today, Path folder) {
+      return of(me, today, folder, true);
+    }
+
+    /**
+     * @param keep false while more games are being graded (see {@link LeagueBook#upTo})
+     */
+    public Progress of(String me, LocalDate today, Path folder, boolean keep) {
       SkillTrack track = tracks.get(me);
       if (track == null) return null;
       List<MyGame> mine = mine(me, track);
@@ -190,22 +201,31 @@ public record Progress(
         score.computeIfAbsent(directory.id(g.opponent()), k -> new int[2])[g.won() ? 0 : 1]++;
       }
       List<Rival> rivals = new ArrayList<>();
-      List<Plate> wall = new ArrayList<>();
+      Set<String> hung = new java.util.LinkedHashSet<>(List.of(me));
       tracks.forEach(
           (id, t) -> {
-            boolean own = id.equals(me);
-            if (own || t.points().size() >= PLATE_GAMES && t.sd() <= PLATE_SD) {
-              int[] s = score.getOrDefault(id, new int[2]);
-              wall.add(new Plate(id, names.get(id), t.level(), t.points().size(), own, s[0], s[1]));
+            if (t.points().size() >= PLATE_GAMES && t.sd() <= PLATE_SD) hung.add(id);
+            if (!id.equals(me) && t.points().size() >= LeagueWeek.RIVAL_GAMES) {
+              rivals.add(rival(id, t));
             }
-            if (!own && t.points().size() >= LeagueWeek.RIVAL_GAMES) rivals.add(rival(id, t));
           });
+      for (int i = mine.size() - 1; i >= 0 && hung.size() < PLATES; i--) {
+        String id = directory.id(mine.get(i).opponent());
+        if (tracks.containsKey(id)) hung.add(id);
+      }
+      List<Plate> wall = new ArrayList<>();
+      for (String id : hung) {
+        SkillTrack t = tracks.get(id);
+        int[] s = score.getOrDefault(id, new int[2]);
+        int count = t.points().size();
+        wall.add(new Plate(id, names.get(id), t.level(), count, id.equals(me), s[0], s[1]));
+      }
       wall.sort(Comparator.comparingDouble((Plate p) -> -p.level()).thenComparing(Plate::name));
       Set<LocalDate> trained = PlayDays.open(folder).days();
       Set<LocalDate> active = new java.util.HashSet<>(trained);
       for (MyGame g : mine) if (g.day() != null) active.add(g.day());
       List<LeagueBook.Result> weeks =
-          LeagueBook.open(folder).upTo(today, me, track.level(), mine, rivals);
+          LeagueBook.open(folder).upTo(today, me, track.level(), mine, rivals, keep);
       SealBook book = SealBook.open(folder);
       List<SealBook.Stamp> fresh = book.stamp(me, SealRules.of(mine, trained));
       return new Progress(

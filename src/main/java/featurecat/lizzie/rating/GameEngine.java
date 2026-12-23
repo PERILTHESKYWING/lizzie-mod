@@ -148,11 +148,13 @@ public final class GameEngine implements AutoCloseable {
   private static final class Pending {
     final JSONObject[] turns;
     final CompletableFuture<JSONObject[]> done = new CompletableFuture<>();
+    final Runnable answered;
     int missing;
 
-    Pending(int lastTurn) {
+    Pending(int lastTurn, Runnable answered) {
       turns = new JSONObject[lastTurn + 1];
       missing = turns.length;
+      this.answered = answered;
     }
   }
 
@@ -164,8 +166,16 @@ public final class GameEngine implements AutoCloseable {
    * when the engine stops. Answers are read on a thread of their own.
    */
   public Future<JSONObject[]> submit(JSONObject query, int lastTurn) throws IOException {
+    return submit(query, lastTurn, () -> {});
+  }
+
+  /**
+   * @param answered told of every turn that comes in, on the thread that reads the answers
+   */
+  public Future<JSONObject[]> submit(JSONObject query, int lastTurn, Runnable answered)
+      throws IOException {
     synchronized (sending) {
-      Pending p = new Pending(lastTurn);
+      Pending p = new Pending(lastTurn, answered);
       String id;
       synchronized (pending) {
         if (goneWhy != null) throw new IOException(goneWhy);
@@ -231,6 +241,7 @@ public final class GameEngine implements AutoCloseable {
     }
     String id = answer.optString("id");
     Pending p;
+    boolean whole = false;
     synchronized (pending) {
       p = pending.get(id);
       if (p == null) return;
@@ -242,15 +253,16 @@ public final class GameEngine implements AutoCloseable {
         int turn = answer.getInt("turnNumber");
         if (turn < 0 || turn >= p.turns.length || p.turns[turn] != null) return;
         p.turns[turn] = answer;
-        if (--p.missing > 0) return;
-        pending.remove(id);
+        whole = --p.missing == 0;
+        if (whole) pending.remove(id);
       }
     }
     if (answer.has("error")) {
       p.done.completeExceptionally(new Rejected("KataGo: " + answer.optString("error")));
-    } else {
-      p.done.complete(p.turns);
+      return;
     }
+    p.answered.run();
+    if (whole) p.done.complete(p.turns);
   }
 
   @Override

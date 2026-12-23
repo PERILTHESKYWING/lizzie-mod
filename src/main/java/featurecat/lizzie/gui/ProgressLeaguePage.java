@@ -45,7 +45,7 @@ final class ProgressLeaguePage extends ProgressPage {
     super.show(progress);
     back = Math.min(back, progress.weeks().size() - 1);
     table = progress.table(week());
-    if (isShowing()) enter();
+    if (isShowing() && back == 0) enter();
   }
 
   private LeagueBook.Result week() {
@@ -53,7 +53,7 @@ final class ProgressLeaguePage extends ProgressPage {
   }
 
   private static String key(LeagueWeek.Line l) {
-    return l.me() ? "" : l.name() + "/" + l.level();
+    return l.me() ? "" : l.name() + "/" + l.self() + "/" + l.level();
   }
 
   @Override
@@ -75,13 +75,13 @@ final class ProgressLeaguePage extends ProgressPage {
       for (LeagueWeek.Line l : w.table("", 0, List.of(), day)) {
         then.add(
             new LeagueWeek.Line(
-                0, l.name(), l.level(), l.me() ? mine : l.points(), l.games(), l.me()));
+                0, l.name(), l.level(), l.me() ? mine : l.points(), l.games(), l.me(), l.self()));
       }
       place(then);
     } else {
       List<LeagueWeek.Line> then = new ArrayList<>();
       for (LeagueWeek.Line l : table) {
-        then.add(new LeagueWeek.Line(0, l.name(), l.level(), 0, 0, l.me()));
+        then.add(new LeagueWeek.Line(0, l.name(), l.level(), 0, 0, l.me(), l.self()));
       }
       place(then);
     }
@@ -108,7 +108,9 @@ final class ProgressLeaguePage extends ProgressPage {
     int at = 1;
     for (LeagueWeek.Line l : lines) {
       earlier.put(
-          key(l), new LeagueWeek.Line(at++, l.name(), l.level(), l.points(), l.games(), l.me()));
+          key(l),
+          new LeagueWeek.Line(
+              at++, l.name(), l.level(), l.points(), l.games(), l.me(), l.self()));
     }
   }
 
@@ -193,7 +195,10 @@ final class ProgressLeaguePage extends ProgressPage {
     }
     ProgressStyle.lines(
         g,
-        texts.get("league.about"),
+        texts.get(
+            week().week().seats().stream().anyMatch(LeagueWeek.Seat::standIn)
+                ? "league.aboutStandIns"
+                : "league.about"),
         false,
         ProgressStyle.SMALL,
         ProgressStyle.MUTED,
@@ -221,6 +226,7 @@ final class ProgressLeaguePage extends ProgressPage {
         x + 40,
         base);
     String name = l.me() ? data.name() : l.name();
+    if (l.self() != null) name = texts.format("league.self", texts.day(l.self()));
     if (name.isEmpty()) name = texts.get("league.standIn");
     double nw =
         ProgressStyle.fitted(

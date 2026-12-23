@@ -34,7 +34,6 @@ final class ProgressAveragesPage extends ProgressPage {
   void show(Progress progress) {
     super.show(progress);
     if (games().size() < 10) range = ProgressLevelPage.RANGES.length - 1;
-    if (isShowing()) enter();
   }
 
   @Override
@@ -186,9 +185,9 @@ final class ProgressAveragesPage extends ProgressPage {
   }
 
   private String opponentWords(List<Bar> bars) {
-    Bar weak = bars.get(0).enough() ? bars.get(0) : bars.get(1);
-    Bar strong = bars.get(2).enough() ? bars.get(2) : bars.get(1);
-    if (weak == strong || !weak.enough() || !strong.enough()) return texts.get("averages.few");
+    Bar weak = bars.get(0);
+    Bar strong = bars.get(2);
+    if (!weak.enough() || !strong.enough()) return texts.get("averages.few");
     if (Math.abs(weak.apart(strong)) < REAL) return texts.get("opponent.same");
     return texts.format(
         strong.value() > weak.value() ? "opponent.up" : "opponent.down",

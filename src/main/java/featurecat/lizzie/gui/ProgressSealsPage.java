@@ -18,6 +18,7 @@ final class ProgressSealsPage extends ProgressPage {
 
   private List<Seal> stamping = List.of();
   private int knocked;
+  private int unroll = UNROLL_MILLIS;
 
   ProgressSealsPage(Host host) {
     super(host);
@@ -48,7 +49,11 @@ final class ProgressSealsPage extends ProgressPage {
       for (Seal s : progress.stamps().keySet()) if (!seen.contains(s.name())) fresh.add(s);
     }
     stamping = fresh.size() > 6 ? fresh.subList(fresh.size() - 6, fresh.size()) : fresh;
-    if (isShowing()) enter();
+    if (!isShowing() || stamping.isEmpty()) return;
+    enter();
+    // the scroll lies open already
+    unroll = 0;
+    play(length());
   }
 
   boolean hasNews() {
@@ -62,22 +67,24 @@ final class ProgressSealsPage extends ProgressPage {
     for (Seal s : data.stamps().keySet()) all.append(all.isEmpty() ? "" : ",").append(s.name());
     host.seen().put("seals", all.isEmpty() ? "-" : all.toString());
     knocked = 0;
+    unroll = UNROLL_MILLIS;
     play(length());
   }
 
   private int length() {
-    return UNROLL_MILLIS + STAMP_MILLIS * stamping.size();
+    return Math.max(1, unroll + STAMP_MILLIS * stamping.size());
   }
 
   /** How far the scroll is open. */
   private double unrolled() {
-    double t = StudyMotion.part(moved * length(), 0, UNROLL_MILLIS - 100);
-    return moved >= 1 ? 1 : t * t * (3 - 2 * t);
+    if (moved >= 1 || unroll == 0) return 1;
+    double t = StudyMotion.part(moved * length(), 0, unroll - 100);
+    return t * t * (3 - 2 * t);
   }
 
   @Override
   void moving(double t) {
-    double millis = t * length() - UNROLL_MILLIS;
+    double millis = t * length() - unroll;
     int down = (int) Math.floor((millis - STAMP_MILLIS * 0.45) / STAMP_MILLIS) + 1;
     if (down > knocked && knocked < stamping.size()) {
       knocked = down;
@@ -96,7 +103,7 @@ final class ProgressSealsPage extends ProgressPage {
   private double stamped(Seal seal) {
     int at = stamping.indexOf(seal);
     if (at < 0 || moved >= 1) return 2;
-    double millis = moved * length() - UNROLL_MILLIS;
+    double millis = moved * length() - unroll;
     return (millis - at * STAMP_MILLIS) / (STAMP_MILLIS * 0.45);
   }
 

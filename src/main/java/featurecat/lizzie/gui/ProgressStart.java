@@ -1,10 +1,8 @@
 package featurecat.lizzie.gui;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -25,7 +23,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ListCellRenderer;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
@@ -34,7 +31,9 @@ import javax.swing.event.DocumentListener;
  * that is not there can be fetched from Fox.
  */
 final class ProgressStart extends JPanel {
-  private static final int SCENE = 250;
+  private static final int COLUMN = 480;
+  private static final int FIELD = 162;
+  private static final int FIELD_HEIGHT = 54;
   private static final int ROW = 54;
   private static final int MOST = 200;
 
@@ -47,22 +46,20 @@ final class ProgressStart extends JPanel {
   private final DefaultListModel<Line> model = new DefaultListModel<>();
   private final JList<Line> list = new JList<>(model);
   private final JTextField field;
+  private final JScrollPane scroll;
+  private final ProgressMist mountains = new ProgressMist("peaks", 0.35, 0.6);
   private List<ProgressFeed.Name> names = List.of();
   private String said = "";
 
   ProgressStart(ProgressTexts texts, Consumer<String> pick, Consumer<String> fetch) {
-    super(new BorderLayout());
+    super(null);
     this.texts = texts;
     this.pick = pick;
     this.fetch = fetch;
     setBackground(ProgressStyle.GROUND);
-    add(new Scene(), BorderLayout.NORTH);
     field = field();
-    JPanel below = new JPanel(new BorderLayout(0, 14));
-    below.setOpaque(false);
-    below.setBorder(BorderFactory.createEmptyBorder(26, ProgressStyle.PAD, 0, ProgressStyle.PAD));
-    below.add(field, BorderLayout.NORTH);
-    list.setBackground(ProgressStyle.GROUND);
+    add(field);
+    list.setOpaque(false);
     list.setCellRenderer(new Lines());
     list.setFixedCellHeight(ROW);
     list.setFocusable(false);
@@ -82,18 +79,9 @@ final class ProgressStart extends JPanel {
         };
     list.addMouseListener(mice);
     list.addMouseMotionListener(mice);
-    JScrollPane scroll =
-        new JScrollPane(
-            list,
-            ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-    scroll.setBorder(null);
-    scroll.getViewport().setBackground(ProgressStyle.GROUND);
-    scroll.getVerticalScrollBar().setUI(new SlimScrollBarUI(ProgressStyle.LINE));
-    scroll.getVerticalScrollBar().setBackground(ProgressStyle.GROUND);
+    scroll = new ProgressScroll(list);
     scroll.getVerticalScrollBar().setUnitIncrement(ROW);
-    below.add(scroll, BorderLayout.CENTER);
-    add(below, BorderLayout.CENTER);
+    add(scroll);
     fill();
   }
 
@@ -236,41 +224,28 @@ final class ProgressStart extends JPanel {
     return list;
   }
 
-  /** The mountains with the question over them. */
-  private final class Scene extends JComponent {
-    @Override
-    public Dimension getPreferredSize() {
-      return new Dimension(400, SCENE);
-    }
+  @Override
+  public void doLayout() {
+    int w = Math.min(COLUMN, getWidth() - 2 * ProgressStyle.PAD);
+    field.setBounds(ProgressStyle.PAD, FIELD, w, FIELD_HEIGHT);
+    int top = FIELD + FIELD_HEIGHT + 14;
+    int room = Math.max(ROW, getHeight() - top - ProgressStyle.PAD);
+    scroll.setBounds(ProgressStyle.PAD, top, w, room);
+  }
 
-    @Override
-    protected void paintComponent(Graphics graphics) {
-      Graphics2D g = (Graphics2D) graphics.create();
-      StudyUi.smooth(g);
-      ProgressStyle.cover(
-          g, ProgressStyle.picture("peaks"), 0, 0, getWidth(), getHeight(), 0.5, 0.35);
-      double y = said.isEmpty() ? getHeight() - 34 : getHeight() - 66;
-      ProgressStyle.text(
-          g,
-          texts.get("who.title"),
-          true,
-          ProgressStyle.BIG + 4,
-          ProgressStyle.TEXT,
-          ProgressStyle.PAD,
-          y);
-      if (!said.isEmpty()) {
-        ProgressStyle.fitted(
-            g,
-            said,
-            false,
-            ProgressStyle.BODY + 2,
-            ProgressStyle.TEXT,
-            ProgressStyle.PAD,
-            y + 36,
-            getWidth() - 2.0 * ProgressStyle.PAD);
-      }
-      g.dispose();
-    }
+  /** The mountains, and the question before them. */
+  @Override
+  protected void paintComponent(Graphics graphics) {
+    super.paintComponent(graphics);
+    Graphics2D g = (Graphics2D) graphics.create();
+    StudyUi.smooth(g);
+    mountains.paint(g, getWidth(), getHeight(), 1);
+    int pad = ProgressStyle.PAD;
+    ProgressStyle.text(
+        g, texts.get("who.title"), true, ProgressStyle.BIG + 4, ProgressStyle.TEXT, pad, 82);
+    double room = getWidth() - 2.0 * pad;
+    ProgressStyle.fitted(g, said, false, 22, ProgressStyle.TEXT, pad, 126, room);
+    g.dispose();
   }
 
   private final class Lines extends JComponent implements ListCellRenderer<Line> {

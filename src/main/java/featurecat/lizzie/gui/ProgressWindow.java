@@ -22,7 +22,6 @@ import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.WindowConstants;
 
 /**
@@ -77,14 +76,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     side.setBackground(ProgressStyle.SIDE);
     side.add(nav, BorderLayout.CENTER);
     side.add(foot, BorderLayout.SOUTH);
-    scroll =
-        new JScrollPane(
-            ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-    scroll.setBorder(null);
-    scroll.getViewport().setBackground(ProgressStyle.GROUND);
-    scroll.getVerticalScrollBar().setUI(new SlimScrollBarUI(ProgressStyle.LINE));
-    scroll.getVerticalScrollBar().setBackground(ProgressStyle.GROUND);
+    scroll = new ProgressScroll(null);
     stage.setBackground(ProgressStyle.GROUND);
     stage.add(scroll, PAGE);
     stage.add(start, START);
@@ -310,6 +302,12 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     if (scroll.getViewport().getView() instanceof Ungraded page) page.show(status);
   }
 
+  @Override
+  public void searched(double games) {
+    foot.searched(games);
+    if (scroll.getViewport().getView() instanceof Ungraded page) page.searched(games);
+  }
+
   // ---- a page asks
 
   @Override
@@ -355,7 +353,12 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
           s.done() == 0
               ? texts.get("fetching")
               : texts.format(s.done() == 1 ? "newGame" : "newGames", s.done());
-      case GRADING -> texts.format("grading", Math.min(s.done() + 1, s.total()), s.total());
+      case GRADING -> {
+        int at = Math.min(s.done() + 1, s.total());
+        yield s.detail().isEmpty()
+            ? texts.format("grading", at, s.total())
+            : texts.format("gradingLeft", at, s.total(), s.detail());
+      }
       case IDLE ->
           switch (s.end()) {
             case UP_TO_DATE -> texts.get("upToDate");
@@ -369,11 +372,18 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     };
   }
 
-  /** The player has games here, but none is graded: the mountains, and the one thing to do. */
+  /**
+   * The player has games here, but none is graded: the one thing to do, in front of mountains in
+   * the mist. It clears as the engine goes through the first game.
+   */
   private final class Ungraded extends JPanel {
+    private static final double MISTY = 0.3;
+
     private final String name;
     private final StudyButton button;
     private final int waiting;
+    private final ProgressMist mountains = new ProgressMist("ridges", 0.35, 1);
+    private double clear = MISTY;
     private boolean busy;
     private String said = texts.get("noneGraded");
 
@@ -386,7 +396,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       add(button);
       StudyButton other = StudyButton.words(texts.get("who.change"), ProgressWindow.this::ask);
       Dimension size = other.getPreferredSize();
-      other.setBounds(ProgressStyle.PAD, 216, size.width, size.height);
+      other.setBounds(ProgressStyle.PAD - 4, 218, size.width, size.height);
       add(other);
       show(ProgressFeed.Status.idle(ProgressFeed.End.NONE, ""));
     }
@@ -407,13 +417,17 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       repaint();
     }
 
+    void searched(double games) {
+      clear = MISTY + (1 - MISTY) * Math.min(1, games);
+      repaint();
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
       super.paintComponent(graphics);
       Graphics2D g = (Graphics2D) graphics.create();
       StudyUi.smooth(g);
-      ProgressStyle.cover(
-          g, ProgressStyle.picture("ridges"), 0, 0, getWidth(), getHeight(), 0.35, 1);
+      mountains.paint(g, getWidth(), getHeight(), clear);
       int pad = ProgressStyle.PAD;
       double room = getWidth() - 2.0 * pad;
       ProgressStyle.fitted(g, name, true, ProgressStyle.BIG + 4, ProgressStyle.TEXT, pad, 82, room);
@@ -428,6 +442,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     private final Line line = new Line();
     private String words = "";
     private boolean busy;
+    private int games;
     private double share = -1;
 
     Foot() {
@@ -448,10 +463,18 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     void show(ProgressFeed.Status s) {
       busy = s.busy();
       words = words(texts, s);
-      share = s.work() == ProgressFeed.Work.GRADING ? s.done() / (double) s.total() : -1;
+      games = s.total();
+      double done = s.done() / (double) Math.max(1, games);
+      share = s.work() != ProgressFeed.Work.GRADING ? -1 : s.done() == 0 ? 0 : Math.max(share, done);
       button.setText(texts.get(busy ? "stop" : "update"));
       revalidate();
       repaint();
+    }
+
+    void searched(double searched) {
+      if (share < 0) return;
+      share = Math.max(share, Math.min(1, searched / games));
+      line.repaint();
     }
 
     /** The words, and while games are graded a line that fills. */

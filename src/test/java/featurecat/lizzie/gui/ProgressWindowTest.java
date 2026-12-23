@@ -83,7 +83,7 @@ class ProgressWindowTest {
         ProgressSeen.nowhere());
   }
 
-  private static void paint(Component c) {
+  private static BufferedImage paint(Component c) {
     lay(c);
     lay(c);
     BufferedImage image =
@@ -91,6 +91,7 @@ class ProgressWindowTest {
     Graphics2D g = image.createGraphics();
     c.paint(g);
     g.dispose();
+    return image;
   }
 
   private static void lay(Component c) {
@@ -160,6 +161,34 @@ class ProgressWindowTest {
           assertEquals(3.2, w.seen().number("level", 0), "the same player keeps what they saw");
           w.page().leave();
         });
+  }
+
+  @Test
+  void theMistClearsWhileTheFirstGameIsSearched() throws Exception {
+    onEvents(
+        () -> {
+          ProgressWindow w = window("en-US");
+          w.nothingGraded("me", 5);
+          w.status(new ProgressFeed.Status(ProgressFeed.Work.GRADING, 0, 5, ProgressFeed.End.NONE, ""));
+          w.content().setSize(1200, 820);
+          BufferedImage before = paint(w.content());
+          w.searched(1);
+          BufferedImage after = paint(w.content());
+          assertTrue(contrast(after) > 2 * contrast(before), "the mountains come out");
+        });
+  }
+
+  /** How much light changes along the foot of the picture, where the mountains stand. */
+  private static double contrast(BufferedImage im) {
+    int y = im.getHeight() - 20;
+    int low = 255;
+    int high = 0;
+    for (int x = 20; x < im.getWidth() - 20; x++) {
+      int green = im.getRGB(x, y) >> 8 & 0xff;
+      low = Math.min(low, green);
+      high = Math.max(high, green);
+    }
+    return high - low;
   }
 
   @Test

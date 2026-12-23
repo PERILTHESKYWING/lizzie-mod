@@ -17,8 +17,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Every league week so far, kept in a file. The tables are dealt once and stay; the player's own
- * points always come from their games, so a game added late still counts in the week it was played.
+ * Every league week so far, kept in a file. The tables are dealt once and stay (only stand-ins give
+ * up their seats of the running week once there is somebody real); the player's own points always come from their games, so a game added late still counts in the week it was played.
  * The first {@link LeagueWeek#UP} places move up, nobody ever moves down.
  */
 public final class LeagueBook {
@@ -89,10 +89,17 @@ public final class LeagueBook {
    * @param me the player's id; another player starts a new book
    * @param mine all of the player's games
    * @param level their level now
+   * @param keep false while games are still being graded: the tables are only written down once
+   *     everybody who could sit at them is known
    * @return every week, oldest first; the last one is this week
    */
   public List<Result> upTo(
-      LocalDate today, String me, double level, List<MyGame> mine, List<Rival> rivals) {
+      LocalDate today,
+      String me,
+      double level,
+      List<MyGame> mine,
+      List<Rival> rivals,
+      boolean keep) {
     LocalDate now = mondayOf(today);
     boolean changed = false;
     if (!me.equals(player)) {
@@ -100,16 +107,25 @@ public final class LeagueBook {
       player = me;
       changed = true;
     }
-    if (weeks.isEmpty()) {
-      LocalDate from = now;
-      for (int back = FIRST_WEEKS; back > 0; back--) {
-        if (playedIn(now.minusWeeks(back), mine)) {
-          from = now.minusWeeks(back);
-          break;
-        }
+    LocalDate from = now;
+    for (int back = FIRST_WEEKS; back > 0; back--) {
+      if (playedIn(now.minusWeeks(back), mine)) {
+        from = now.minusWeeks(back);
+        break;
       }
-      weeks.add(LeagueWeek.deal(from, League.HUMBLE, levelAt(from, mine, level), rivals, seed(me)));
+    }
+    if (weeks.isEmpty()) {
+      weeks.add(deal(from, League.HUMBLE, level, mine, rivals));
       changed = true;
+    }
+    // weeks graded after the book was begun
+    LocalDate first = weeks.get(0).monday();
+    for (LocalDate monday = first.minusWeeks(1); !monday.isBefore(from); ) {
+      if (playedIn(monday, mine)) {
+        weeks.add(0, deal(monday, League.HUMBLE, level, mine, rivals));
+        changed = true;
+      }
+      monday = monday.minusWeeks(1);
     }
     List<Result> results = results(today, mine);
     while (weeks.get(weeks.size() - 1).monday().isBefore(now)) {
@@ -118,12 +134,27 @@ public final class LeagueBook {
       LocalDate monday = last.week().monday().plusWeeks(1);
       // weeks nobody played or looked at are not worth a table
       while (monday.isBefore(now) && !playedIn(monday, mine)) monday = monday.plusWeeks(1);
-      weeks.add(LeagueWeek.deal(monday, next, levelAt(monday, mine, level), rivals, seed(me)));
+      weeks.add(deal(monday, next, level, mine, rivals));
       changed = true;
       results = results(today, mine);
     }
-    if (changed) save();
+    LeagueWeek week = weeks.get(weeks.size() - 1);
+    if (week.hasStandIns()) {
+      LeagueWeek filled = week.filled(deal(week.monday(), week.league(), level, mine, rivals));
+      if (!filled.equals(week)) {
+        weeks.set(weeks.size() - 1, filled);
+        changed = true;
+        results = results(today, mine);
+      }
+    }
+    if (changed && keep) save();
     return results;
+  }
+
+  private LeagueWeek deal(
+      LocalDate monday, League league, double now, List<MyGame> mine, List<Rival> rivals) {
+    double level = levelAt(monday, mine, now);
+    return LeagueWeek.deal(monday, league, level, rivals, mine, player.hashCode());
   }
 
   /** How each week stands; the leagues follow from the places, so late games can still move up. */
@@ -154,9 +185,5 @@ public final class LeagueBook {
     double level = Double.NaN;
     for (MyGame g : mine) if (g.day() != null && g.day().isBefore(day)) level = g.after();
     return Double.isNaN(level) ? now : level;
-  }
-
-  private static long seed(String me) {
-    return me.hashCode();
   }
 }

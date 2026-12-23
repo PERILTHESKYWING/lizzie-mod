@@ -51,6 +51,12 @@ final class ProgressFeed {
   /** Pause between two looks at a run's figures. */
   static final long REFRESH_MILLIS = 5000;
 
+  /** Reading this long, the window shows the player's own figures before it has all others'. */
+  static final long PATIENCE_MILLIS = 1500;
+
+  /** Pause between two signs that the engine is getting on. */
+  static final long SIGN_MILLIS = 150;
+
   /** The library the games come from; asked on the worker thread, so it may wait. */
   interface Source extends RatingRun.Records {
     Path folder();
@@ -99,7 +105,7 @@ final class ProgressFeed {
    *
    * @param done of {@code total}, while something is counted
    * @param end how it ended, once idle; {@code detail} says the number of new games, the name
-   *     nobody has, or the error
+   *     nobody has, or the error, and while grading the minutes left ("" when not known yet)
    */
   record Status(Work work, int done, int total, End end, String detail) {
     static final Status READING = new Status(Work.READING, 0, 0, End.NONE, "");
@@ -136,6 +142,13 @@ final class ProgressFeed {
     void nobody();
 
     void status(Status status);
+
+    /**
+     * Games are being graded.
+     *
+     * @param games the positions searched so far, counted in games
+     */
+    void searched(double games);
   }
 
   /** What makes the feed's grading go: visits for each move, the engine and its network. */
@@ -306,16 +319,29 @@ final class ProgressFeed {
     idle(End.STOPPED, "");
   }
 
-  /** Reads the list of games, and the grades of those not looked at before. */
+  /**
+   * Reads the list of games, and the grades of those not looked at before: the player's own first,
+   * so that a very large library does not keep them waiting for everybody else's.
+   */
   private void read() {
     status(Status.READING);
+    long startedAt = clock.getAsLong();
+    boolean early = false;
     directory = people.get();
     ids.clear();
     try {
       games = source.games();
       int done = 0;
-      for (OpeningDatabase.GameRef g : games) {
+      Set<OpeningDatabase.GameRef> order = new LinkedHashSet<>(mine());
+      int own = order.size();
+      order.addAll(games);
+      int at = 0;
+      for (OpeningDatabase.GameRef g : order) {
         if (closed) return;
+        if (at++ >= own && own > 0 && !early && clock.getAsLong() - startedAt > PATIENCE_MILLIS) {
+          early = true;
+          show();
+        }
         if (!g.hasRecord() || digests.containsKey(g.id())) continue;
         String record = source.load(g.id());
         if (record == null) continue;
@@ -488,6 +514,20 @@ final class ProgressFeed {
                 counted();
               }
 
+              private volatile double searched;
+              private volatile long startedAt = -1;
+              private long toldAt;
+
+              @Override
+              public void searched(double games) {
+                long now = clock.getAsLong();
+                if (startedAt < 0) startedAt = now;
+                searched = games;
+                if (now - toldAt < SIGN_MILLIS) return;
+                toldAt = now;
+                tell(() -> view.searched(games));
+              }
+
               @Override
               public void pending(int gameId) {}
 
@@ -498,7 +538,8 @@ final class ProgressFeed {
 
               private void counted() {
                 done[0]++;
-                status(new Status(Work.GRADING, done[0], ids.size(), End.NONE, ""));
+                String left = minutesLeft(clock.getAsLong() - startedAt, searched, ids.size());
+                status(new Status(Work.GRADING, done[0], ids.size(), End.NONE, left));
               }
             },
             true);
@@ -522,6 +563,14 @@ final class ProgressFeed {
     return true;
   }
 
+  /** The minutes the rest will take, in steps that do not flicker; "" when it cannot be said. */
+  static String minutesLeft(long millis, double searched, int games) {
+    if (searched < 0.9 || millis < 5000) return "";
+    double minutes = millis / searched * Math.max(0, games - searched) / 60000;
+    long step = minutes > 60 ? 10 : minutes > 15 ? 5 : 1;
+    return Long.toString(Math.max(1, Math.round(minutes / step) * step));
+  }
+
   /** Works the figures out again and shows them. */
   private void show() {
     if (closed) return;
@@ -530,7 +579,8 @@ final class ProgressFeed {
       tell(view::nobody);
       return;
     }
-    Progress p = library().of(id, today.get(), source.folder().resolve(Progress.FOLDER));
+    Path kept = source.folder().resolve(Progress.FOLDER);
+    Progress p = library().of(id, today.get(), kept, run == null);
     shownAt = clock.getAsLong();
     String name = player;
     if (p != null) {

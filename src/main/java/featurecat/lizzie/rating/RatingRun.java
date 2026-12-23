@@ -5,6 +5,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.DoubleAdder;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +45,13 @@ public final class RatingRun {
 
     void unrated(int gameId, GameRater.Unrated why);
 
+    /**
+     * How far the engine is, on the thread that reads its answers.
+     *
+     * @param games the positions searched so far, counted in games
+     */
+    default void searched(double games) {}
+
     /** A scan found a game that still needs analysing. */
     void pending(int gameId);
 
@@ -64,6 +72,7 @@ public final class RatingRun {
   private volatile boolean stopped;
   private volatile GameEngine engine;
   private final Deque<InFlight> inFlight = new ArrayDeque<>();
+  private final DoubleAdder searched = new DoubleAdder();
 
   /** A game in the engine. */
   private record InFlight(int id, KifuGame game, String digest, Future<JSONObject[]> answers) {}
@@ -157,12 +166,16 @@ public final class RatingRun {
       engine = starter.start();
       if (stopped) return;
     }
+    int last = GameRater.lastTurn(game);
+    Runnable answered = () -> searched(1.0 / (last + 1));
     inFlight.add(
         new InFlight(
-            id,
-            game,
-            digest,
-            engine.submit(GameRater.query(game, visits), GameRater.lastTurn(game))));
+            id, game, digest, engine.submit(GameRater.query(game, visits), last, answered)));
+  }
+
+  private void searched(double part) {
+    searched.add(part);
+    listener.searched(searched.sum());
   }
 
   /** Waits for a game's answers and rates it. */

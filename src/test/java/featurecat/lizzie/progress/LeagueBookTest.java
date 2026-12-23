@@ -42,7 +42,7 @@ class LeagueBookTest {
     LocalDate monday = LocalDate.of(2026, 12, 21);
     for (int back = 4; back >= 0; back--) mine.addAll(week(monday.minusWeeks(back), 5, 6));
     List<LeagueBook.Result> weeks =
-        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10));
+        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10), true);
     assertEquals(5, weeks.size());
     assertEquals(League.HUMBLE, weeks.get(0).week().league());
     assertTrue(weeks.get(0).up());
@@ -56,7 +56,7 @@ class LeagueBookTest {
     List<MyGame> mine = new ArrayList<>(week(monday.minusWeeks(2), 5, 6));
     mine.addAll(week(monday.minusWeeks(1), 1, 0));
     List<LeagueBook.Result> weeks =
-        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10));
+        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10), true);
     assertEquals(3, weeks.size());
     assertTrue(weeks.get(0).up());
     assertFalse(weeks.get(1).up());
@@ -70,12 +70,12 @@ class LeagueBookTest {
     LocalDate monday = LocalDate.of(2026, 12, 21);
     List<MyGame> mine = new ArrayList<>(week(monday, 1, 3));
     LeagueBook.Result before =
-        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10)).get(0);
+        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10), true).get(0);
     assertTrue(Files.isRegularFile(folder.resolve(LeagueBook.FILE)));
     mine.addAll(week(monday, 5, 7));
     // other players now: the table must not change
     LeagueBook.Result after =
-        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(9, 26)).get(0);
+        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(9, 26), true).get(0);
     assertEquals(before.week().seats(), after.week().seats());
     assertTrue(after.points() > before.points());
   }
@@ -83,7 +83,7 @@ class LeagueBookTest {
   @Test
   void onlyTheBestFiveGamesCount() {
     LocalDate monday = LocalDate.of(2026, 12, 21);
-    LeagueWeek week = LeagueWeek.deal(monday, League.HUMBLE, 3, rivals(20, 10), 1);
+    LeagueWeek week = LeagueWeek.deal(monday, League.HUMBLE, 3, rivals(20, 10), List.of(), 1);
     LeagueWeek.Line five = me(week.table("me", 3, week(monday, 5, 3), WEDNESDAY));
     LeagueWeek.Line nine = me(week.table("me", 3, week(monday, 9, 3), WEDNESDAY));
     assertEquals(5 * (Points.EVEN + Points.WIN), five.points());
@@ -94,19 +94,82 @@ class LeagueBookTest {
   @Test
   void aSmallLibraryGetsStandIns() {
     LeagueWeek week =
-        LeagueWeek.deal(LocalDate.of(2026, 12, 21), League.HUMBLE, 3, rivals(2, 10), 7);
+        LeagueWeek.deal(
+            LocalDate.of(2026, 12, 21), League.HUMBLE, 3, rivals(2, 10), List.of(), 7);
     assertEquals(LeagueWeek.TABLE - 1, week.seats().size());
     assertEquals(7, week.seats().stream().filter(s -> s.name().isEmpty()).count());
     assertEquals(LeagueWeek.fromJson(week.toJson()), week);
   }
 
   @Test
+  void aPlayerAloneInTheLibraryMeetsTheirOwnEarlierWeeks() {
+    LocalDate monday = LocalDate.of(2026, 12, 21);
+    List<MyGame> mine = new ArrayList<>();
+    for (int back = 12; back > 0; back--) mine.addAll(week(monday.minusWeeks(back), 4, 3));
+    mine.addAll(week(monday, 1, 3));
+
+    LeagueWeek week = LeagueWeek.deal(monday, League.HUMBLE, 3, List.of(), mine, 7);
+
+    assertFalse(week.hasStandIns());
+    assertEquals(9, week.seats().stream().map(LeagueWeek.Seat::self).distinct().count());
+    for (LeagueWeek.Seat s : week.seats()) {
+      assertTrue(s.self().isBefore(monday));
+      assertEquals(4 * (Points.EVEN + Points.WIN), s.points(monday, monday.plusDays(6)));
+      // on Monday they had played as much as they had on that Monday
+      assertEquals(2 * (Points.EVEN + Points.WIN), s.points(monday, monday));
+    }
+    assertEquals(LeagueWeek.fromJson(week.toJson()), week);
+  }
+
+  @Test
+  void standInsMakeRoomOnceThereIsSomebodyReal() {
+    LocalDate monday = LocalDate.of(2026, 12, 21);
+    List<MyGame> mine = week(monday, 1, 3);
+    LeagueWeek before =
+        LeagueBook.open(folder)
+            .upTo(WEDNESDAY, "me", 3, mine, rivals(2, 10), true)
+            .get(0)
+            .week();
+    LeagueWeek after =
+        LeagueBook.open(folder)
+            .upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10), true)
+            .get(0)
+            .week();
+    assertTrue(before.hasStandIns());
+    assertFalse(after.hasStandIns());
+    for (LeagueWeek.Seat s : before.seats()) {
+      if (!s.standIn()) assertTrue(after.seats().contains(s), "whoever sat there stays");
+    }
+  }
+
+  @Test
+  void gamesGradedLaterBringTheirWeeksIntoTheBook() {
+    LocalDate monday = LocalDate.of(2026, 12, 21);
+    List<MyGame> mine = new ArrayList<>(week(monday, 5, 3));
+    LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10), true);
+    mine.addAll(0, week(monday.minusWeeks(1), 5, 6));
+    mine.addAll(0, week(monday.minusWeeks(3), 5, 6));
+    List<LeagueBook.Result> weeks =
+        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10), true);
+    assertEquals(3, weeks.size());
+    assertEquals(monday.minusWeeks(3), weeks.get(0).week().monday());
+    assertEquals(League.FIGHTER, weeks.get(2).week().league());
+  }
+
+  @Test
+  void nothingIsWrittenDownWhileGamesAreStillGraded() {
+    LocalDate monday = LocalDate.of(2026, 12, 21);
+    LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, week(monday, 5, 6), rivals(20, 10), false);
+    assertFalse(Files.exists(folder.resolve(LeagueBook.FILE)));
+  }
+
+  @Test
   void anotherPlayerStartsAgain() {
     LocalDate monday = LocalDate.of(2026, 12, 21);
-    LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, week(monday, 5, 6), rivals(20, 10));
+    LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, week(monday, 5, 6), rivals(20, 10), true);
     List<LeagueBook.Result> other =
         LeagueBook.open(folder)
-            .upTo(WEDNESDAY, "you", 3, week(monday.minusWeeks(1), 5, 6), rivals(20, 10));
+            .upTo(WEDNESDAY, "you", 3, week(monday.minusWeeks(1), 5, 6), rivals(20, 10), true);
     assertEquals(2, other.size());
   }
 
@@ -114,7 +177,7 @@ class LeagueBookTest {
   void aBrokenFileIsStartedAnew() throws Exception {
     Files.writeString(folder.resolve(LeagueBook.FILE), "{\"weeks\":[{\"monday\":\"x\"}]}");
     assertEquals(
-        1, LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, List.of(), rivals(20, 10)).size());
+        1, LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, List.of(), rivals(20, 10), true).size());
   }
 
   private static LeagueWeek.Line me(List<LeagueWeek.Line> table) {

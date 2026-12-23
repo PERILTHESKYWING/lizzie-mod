@@ -32,6 +32,7 @@ final class ProgressLevelPage extends ProgressPage {
   private boolean all;
   private ProgressRidge ridge;
   private double before = Double.NaN;
+  private boolean grows;
 
   ProgressLevelPage(Host host, Consumer<ProgressNav.Place> go) {
     super(host);
@@ -41,11 +42,15 @@ final class ProgressLevelPage extends ProgressPage {
   @Override
   void show(Progress progress) {
     before = data == null ? host.seen().number("level", progress.level()) : data.level();
-    boolean moved = data != null && progress.games().size() != data.games().size();
+    boolean more = data != null && progress.games().size() != data.games().size();
     super.show(progress);
     if (data.games().stream().noneMatch(g -> in(g, RANGES[range]))) range = RANGES.length - 1;
     build();
-    if (moved && isShowing()) enter();
+    if (!more || !isShowing()) return;
+    // grades come in every few seconds: the number counts on, the ridge stands
+    grows = false;
+    play(700);
+    host.seen().put("level", data.level());
   }
 
   private boolean in(MyGame g, int days) {
@@ -59,14 +64,17 @@ final class ProgressLevelPage extends ProgressPage {
             .filter(java.util.Objects::nonNull)
             .findFirst()
             .orElse(data.today().minusDays(30));
-    LocalDate from =
-        RANGES[range] == 0 ? first.minusDays(2) : data.today().minusDays(RANGES[range]);
+    LocalDate from = first.minusDays(2);
+    LocalDate wanted = data.today().minusDays(RANGES[range]);
+    // a player who began later than that has no ground before
+    if (RANGES[range] > 0 && wanted.isAfter(from)) from = wanted;
     ridge = new ProgressRidge(data.track(), from, data.today());
   }
 
   @Override
   void enter() {
     if (data == null) return;
+    grows = true;
     play(1500);
     host.seen().put("level", data.level());
   }
@@ -75,6 +83,7 @@ final class ProgressLevelPage extends ProgressPage {
     range = index;
     build();
     before = data.level();
+    grows = true;
     play(700);
   }
 
@@ -112,7 +121,7 @@ final class ProgressLevelPage extends ProgressPage {
     int pad = ProgressStyle.PAD;
     Rectangle2D area = new Rectangle2D.Double(0, 0, width, HERO);
     ProgressStyle.cover(g, ProgressStyle.picture("ridges"), 0, 0, width, HERO, 0.35, 1);
-    double drawn = StudyMotion.settle(StudyMotion.part(moved, 0, 0.85));
+    double drawn = grows ? StudyMotion.settle(StudyMotion.part(moved, 0, 0.85)) : 1;
     int game = ridge.paint(g, texts, area, 190, HERO - 74, drawn, mouse);
     // the number
     double t = StudyMotion.settle(StudyMotion.part(moved, 0.35, 1));
@@ -145,11 +154,12 @@ final class ProgressLevelPage extends ProgressPage {
     double level = data.level();
     if (level >= 11) return texts.format("give", ProgressTexts.one(data.sd()));
     int next = (int) Math.floor(level) + 1;
-    return texts.format(
-        "toNext",
-        ProgressTexts.one(Math.max(0.1, next - level)),
-        texts.grade(ProgressTexts.gradeOf(next + 1e-6)),
-        ProgressTexts.one(data.sd()));
+    String grade = texts.grade(ProgressTexts.gradeOf(next + 1e-6));
+    String sd = ProgressTexts.one(data.sd());
+    // kyu count down: 2 kyu is 2.9 to 2.0, so what is missing does not add up to "1 kyu"
+    return next < 1
+        ? texts.format("toNextKyu", ProgressTexts.number(next), grade, sd)
+        : texts.format("toNext", ProgressTexts.one(Math.max(0.1, next - level)), grade, sd);
   }
 
   private void change(Graphics2D g, double x, double base) {
