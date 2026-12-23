@@ -326,8 +326,8 @@ export class Stage {
 
   /* ---- camera ---- */
 
-  matrices() {
-    const { x, y, span, tilt, turn, cx, cy } = this.camera;
+  matrices(camera = this.camera) {
+    const { x, y, span, tilt, turn, cx, cy } = camera;
     const aspect = this.height / this.width;
     const tan = Math.tan((17 * Math.PI) / 180);
     const far = span / 2 / tan;
@@ -367,13 +367,13 @@ export class Stage {
   }
 
   /** Board position (in lines, may be fractional) to screen pixels. */
-  project(bx, by, bz = 0) {
-    const m = this.view.m;
+  project(bx, by, bz = 0, view = this.view) {
+    const { m } = view;
     const v = [0, 1, 3].map((r) => m[r] * bx + m[4 + r] * by + m[8 + r] * bz + m[12 + r]);
     return {
       x: ((v[0] / v[2]) * 0.5 + 0.5) * this.width,
       y: (0.5 - (v[1] / v[2]) * 0.5) * this.height,
-      scale: ((this.view.sx / v[2]) * this.width) / 2,
+      scale: ((view.sx / v[2]) * this.width) / 2,
     };
   }
 

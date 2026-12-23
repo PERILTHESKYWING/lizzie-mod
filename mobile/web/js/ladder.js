@@ -43,12 +43,12 @@ export const homeCamera = (k, cy = 0.5) => ({
  * Extends the ladder from rung `from` to `to` (up or down), the camera following the last stone.
  * Going up fast is a run; the last step is set down slowly.
  */
-export async function climb(stage, from, to, { cy = 0.5, slow = false, arrived = () => {} } = {}) {
+export async function climb(stage, from, to, { camera = homeCamera, slow = false, arrived = () => {} } = {}) {
   if (to > from) {
     for (let k = from + 1; k <= to; k++) {
       const last = k === to;
       const pace = slow || last ? 760 : Math.max(70, 260 - (k - from) * 40);
-      stage.look(homeCamera(k, cy), pace * 1.25, last ? ease.inOut : ease.linear);
+      stage.look(camera(k), pace * 1.25, last ? ease.inOut : ease.linear);
       if (!stage.at.has(runner(k))) {
         await stage.place(runner(k), BLACK, {
           from: last ? 5 : 1.4, length: last ? 420 : pace * 0.5,
@@ -71,7 +71,7 @@ export async function climb(stage, from, to, { cy = 0.5, slow = false, arrived =
     }
   } else {
     for (let k = from; k > to; k--) {
-      stage.look(homeCamera(k - 1, cy), 420);
+      stage.look(camera(k - 1), 420);
       buzz(4);
       await stage.capture([runner(k), chaser(k)], runner(k), 1);
     }
@@ -100,11 +100,10 @@ export async function breakLadder(stage) {
 }
 
 /** A look ahead: up the whole ladder to the stone that waits there, and back. */
-export async function glimpse(stage, k, cy, passing) {
+export async function glimpse(stage, k, home, passing) {
   const steps = LAST - k;
   let shown = k;
-  const home = homeCamera(k, cy);
-  const end = { ...homeCamera(LAST, cy), x: 16.2, y: 1.8, span: 5.2, tilt: 66 };
+  const end = { ...home, x: 16.2, y: 1.8, span: 5.2, tilt: 66 };
   await stage.tween(700 + steps * 150, (t) => {
     for (const key of ['x', 'y', 'span', 'tilt']) stage.camera[key] = home[key] + (end[key] - home[key]) * t;
     const now = Math.round(k + steps * t);

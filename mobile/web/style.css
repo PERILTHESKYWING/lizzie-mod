@@ -190,6 +190,22 @@ button:active {
   margin-top: 8px;
 }
 
+.rank.sum {
+  top: calc(var(--top) + 62px);
+}
+.rank.sum .big {
+  font-size: 64px;
+  margin-left: -2px;
+}
+.rank.sum p + p {
+  margin-top: 0;
+}
+@media (max-height: 719px) {
+  .rank .big {
+    font-size: 76px;
+  }
+}
+
 /* a new rank lands with its stone */
 .stamp {
   animation: stamp 0.42s cubic-bezier(0.2, 0.9, 0.25, 1);

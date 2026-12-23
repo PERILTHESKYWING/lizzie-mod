@@ -1,6 +1,6 @@
 import { stage, layout } from './app.js';
 import { home, SESSION } from './home.js';
-import { state, day, due, rate, remember, save, rankOf, RANKS } from './state.js';
+import { state, day, due, rate, remember, save, RANKS } from './state.js';
 import { el, show, hide, clear, slab, backButton, safeBottom, svg } from './ui.js';
 import { Table } from './table.js';
 import { Game } from './board.js';
@@ -11,7 +11,7 @@ import { aim } from './aim.js';
 import { touch } from './input.js';
 import { frame, whole, boxOf, turned } from './view.js';
 import { cost, label, territory } from './marks.js';
-import { buzz, play } from './sound.js';
+import { buzz, play, stoneDown } from './sound.js';
 import { ease } from './stage.js';
 
 const packs = {};
@@ -389,7 +389,7 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
     line = `${inTen(known[2])} ${groupName(near(item.s, state.choose.r)[0])} play there too.`;
   } else line = crowd(item.s, state.choose.r, 'find the best move');
   const verdict = ok ? (loss < 0.25 ? 'Best.' : 'Good.') : loss === null ? 'No.' : `${points(loss)} points`;
-  let after = say(el('div.big', verdict), el('p', line));
+  let after = say(el('div.big.score', verdict), el('p', line));
   for (;;) {
     const next = await choice([['Why', 'why'], ['Next', 'next']]);
     if (!alive()) return undefined;
@@ -422,7 +422,7 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
     }
     table.show();
     reveal();
-    after = say(el('div.big', verdict), el('p', line));
+    after = say(el('div.big.score', verdict), el('p', line));
   }
   hide(after);
   stage.marks = [];
@@ -646,19 +646,28 @@ export function slider(changed) {
 
 /* ---------------------------------------------------------------- the end of a sitting */
 
+/** Twelve answers, twelve stones up the middle of the board: black where you saw it. */
 async function finish(results, leave, alive) {
   const right = results.filter(Boolean).length;
+  const missed = results.length - right;
   const days = Object.entries(state.days).sort();
   const before = days.length > 1 ? days[Math.max(0, days.length - 8)][1] : null;
-  const change = before ? Math.round((state.read.r - before.read) / 10) / 10 : 0;
-  stage.look({ x: 9, y: 9, span: 14, tilt: 48, turn: 45, cy: 0.42 }, 900);
-  await stage.wait(300);
+  const change = before ? (state.read.r - before.read) / 100 : 0;
+  stage.stones = [];
+  stage.at.clear();
+  await stage.look({ x: 7.6, y: 10.4, span: 8.6, tilt: 60, turn: 45, cx: 0.5, cy: 0.5 }, 900);
   if (!alive()) return;
-  const words = say(
-    el('div.big', `${right} of ${results.length}`),
-    el('p', change > 0.15
-      ? `Reading: ${rankOf(state.read.r)}, up ${change.toFixed(1)} ranks this week.`
-      : `Reading: ${rankOf(state.read.r)}.`));
+  for (const [i, ok] of results.slice(-SESSION).entries()) {
+    stage.place((15 - i) * 19 + 3 + i, ok ? 1 : 2, {
+      from: 2.4, length: 170, landed: () => stoneDown(ok ? 0.8 : 0.35),
+    });
+    await stage.wait(105);
+  }
+  await stage.wait(320);
+  if (!alive()) return;
+  const words = show(el('div.rank.sum', el('div.big', `${right} of ${results.length}`),
+    el('p', missed ? `${missed === 1 ? 'One comes' : `${missed} come`} back tomorrow.` : 'Nothing left over.'),
+    change >= 0.2 ? el('p', `Reading is up ${change.toFixed(1)} ranks this week.`) : null));
   const next = await choice([['More', 'more'], ['Done', 'done']]);
   hide(words);
   if (!alive()) return;

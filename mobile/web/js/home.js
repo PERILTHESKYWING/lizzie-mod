@@ -1,6 +1,6 @@
 import { stage, layout } from './app.js';
 import { state, begin, day, giveText, rankOf } from './state.js';
-import { el, show, hide, slab, clear, slabHeight } from './ui.js';
+import { el, show, hide, slab, clear, slabHeight, safeTop } from './ui.js';
 import {
   LAST, BREAKER, breakLadder, chaser, climb, glimpse, homeCamera, ladderStones, rankName, runner,
 } from './ladder.js';
@@ -12,6 +12,17 @@ export const SESSION = 12;
 
 /** The board fills what the slab leaves; the current stone sits a little below its middle. */
 const cy = (rows) => (0.62 * (innerHeight - slabHeight(rows))) / innerHeight;
+
+/** The home view of a rung, tilted just enough that the far stone stays clear of the words. */
+function view(k, rows) {
+  const camera = homeCamera(k, cy(rows));
+  const clear = safeTop() + (innerHeight < 720 ? 150 : 184);
+  for (; camera.tilt < 74; camera.tilt += 0.5) {
+    const far = stage.project(BREAKER % 19, Math.floor(BREAKER / 19), 0, stage.matrices(camera));
+    if (far.y > clear) break;
+  }
+  return camera;
+}
 
 function climbText() {
   if (state.broken) return giveText(state.give);
@@ -27,14 +38,14 @@ export async function home({ first = false, from = null, broke = false } = {}) {
   stage.marks = [];
   const start = from ?? state.rung;
   const moved = from !== null && from !== state.rung;
-  const camera = homeCamera(start, cy(3));
+  const camera = view(start, 3);
   const words = el('p', climbText());
   const name = el('div.big', rankName(start));
   const rank = el('div.rank', name, words);
   const stones = ladderStones(start, { broken: state.broken && !broke });
   if (first || stage.size !== 19) {
     stage.show(stones, 19);
-    Object.assign(stage.camera, homeCamera(Math.max(0, start - 3), cy(3)));
+    Object.assign(stage.camera, view(Math.max(0, start - 3), 3));
     stage.look(camera, first ? 1100 : 700, ease.out);
   } else {
     stage.look(camera, 950);
@@ -57,7 +68,7 @@ export async function home({ first = false, from = null, broke = false } = {}) {
     show(rank);
     await stage.wait(900);
     await climb(stage, from, state.rung, {
-      cy: cy(3),
+      camera: (k) => view(k, 3),
       arrived: () => {
         name.textContent = rankName(state.rung);
         name.classList.remove('stamp');
@@ -73,7 +84,7 @@ export async function home({ first = false, from = null, broke = false } = {}) {
     ['You', `reads ${rankOf(state.read.r)}`, () => you()],
   ]));
   layout.onchange = () => {
-    Object.assign(stage.camera, homeCamera(state.rung, cy(3)));
+    Object.assign(stage.camera, view(state.rung, 3));
     stage.dirty();
   };
   let looking = false;
@@ -82,7 +93,7 @@ export async function home({ first = false, from = null, broke = false } = {}) {
       const far = stage.project(BREAKER % 19, Math.floor(BREAKER / 19));
       if (looking || Math.hypot(e.x - far.x, e.y - far.y) > 34) return;
       looking = true;
-      await glimpse(stage, state.rung, cy(3), (k) => (name.textContent = rankName(k)));
+      await glimpse(stage, state.rung, view(state.rung, 3), (k) => (name.textContent = rankName(k)));
       looking = false;
     },
   });
@@ -94,9 +105,8 @@ export function welcome() {
   let k = 0;
   let shown = 0;
   stage.show(ladderStones(0), 19);
-  const view = () => homeCamera(k, cy(1));
-  Object.assign(stage.camera, homeCamera(LAST - 4, cy(1)), { span: 12 });
-  stage.look(view(), 2200);
+  Object.assign(stage.camera, view(LAST - 4, 1), { span: 12 });
+  stage.look(view(k, 1), 2200);
   const name = el('div.big', rankName(k));
   const head = show(el('div.rank', name, el('p', 'How strong are you? Drag up.')));
   const go = show(slab([['That’s me', '', () => done()]]));
@@ -116,7 +126,7 @@ export function welcome() {
       buzz(4);
     }
     name.textContent = rankName(shown);
-    stage.look(homeCamera(shown, cy(1)), 260, ease.out);
+    stage.look(view(shown, 1), 260, ease.out);
     setTimeout(follow, Math.max(28, 90 - Math.abs(k - shown) * 12));
   };
   touch({
