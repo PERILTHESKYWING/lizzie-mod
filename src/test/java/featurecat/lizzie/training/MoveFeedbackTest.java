@@ -61,15 +61,15 @@ class MoveFeedbackTest {
   }
 
   @Test
-  void whereTheUsualMoveFailsTheMoveWasAProblemSolvedByWhoeverFindsAGoodOne() {
+  void whereTheUsualMoveFailsItWasAHardSpotSolvedByWhoeverFindsAGoodMove() {
     MoveFeedback found = MoveFeedback.judge(31, "Q16", before(-6.0), null).orElseThrow();
     MoveFeedback missed = MoveFeedback.judge(31, "D4", before(-6.0), null).orElseThrow();
     MoveFeedback easy = MoveFeedback.judge(31, "Q16", before(0.2), null).orElseThrow();
 
-    assertTrue(found.wasProblem() && found.solved());
-    assertTrue(missed.wasProblem());
+    assertTrue(found.wasHardSpot() && found.solved());
+    assertTrue(missed.wasHardSpot());
     assertFalse(missed.solved());
-    assertFalse(easy.wasProblem() || easy.solved(), "the usual move was fine");
+    assertFalse(easy.wasHardSpot() || easy.solved(), "the usual move was fine");
   }
 
   @Test

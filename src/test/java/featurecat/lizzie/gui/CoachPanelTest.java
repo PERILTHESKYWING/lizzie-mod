@@ -95,7 +95,7 @@ class CoachPanelTest {
   }
 
   @Test
-  void aProblemSaysHowManyPlayersOfTheRankSolveIt() {
+  void aHardSpotSaysHowManyPlayersOfTheRankFindAGoodMove() {
     java.util.function.BinaryOperator<String> text = (key, fallback) -> fallback;
     featurecat.lizzie.training.Lesson lesson = new featurecat.lizzie.training.Lesson(0.38, 6.0);
     featurecat.lizzie.training.MoveFeedback solved =
@@ -127,10 +127,10 @@ class CoachPanelTest {
 
     assertTrue(
         CoachPanelState.explanation(solved, "3 dan", text)
-            .endsWith("This was a problem 38% of players at this level solve, and you did."));
+            .endsWith("A hard spot: 38% of players at this level find a good move, and you did."));
     assertEquals(
         "At 3 dan level your win chance fell from 52% to 30%."
-            + " This was a problem: 38% of players at this level solve it.",
+            + " A hard spot: 38% of players at this level find a good move.",
         CoachPanelState.explanation(missed, "3 dan", text));
   }
 

@@ -38,13 +38,13 @@ public record MoveFeedback(
   }
 
   /** Whether the position had something to find that many players of the rank miss. */
-  public boolean wasProblem() {
-    return lesson != null && lesson.isProblem();
+  public boolean wasHardSpot() {
+    return lesson != null && lesson.isHardSpot();
   }
 
   /** Whether the player found a good enough move in it. */
   public boolean solved() {
-    return wasProblem() && pointsLost <= Lesson.GOOD_POINTS;
+    return wasHardSpot() && pointsLost <= Lesson.GOOD_POINTS;
   }
 
   /**

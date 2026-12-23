@@ -143,8 +143,8 @@ class MoveReviewerTest {
     reviewer.judge(second, node(13), "D4").get();
     reviewer.judge(third, node(15), "Q16").get();
 
-    assertEquals(2, reviewer.problems(), "nine in ten players find the third move");
-    assertEquals(1, reviewer.problemsSolved());
+    assertEquals(2, reviewer.hardSpots(), "nine in ten players find the third move");
+    assertEquals(1, reviewer.hardSpotsSolved());
   }
 
   @Test

@@ -68,7 +68,7 @@ public record Lesson(double found, double stake) {
    * eight and one dan position in twenty; at 60% and two points it was 40% of a kyu game, and a
    * note on every other move says nothing.
    */
-  public boolean isProblem() {
+  public boolean isHardSpot() {
     return found <= 0.5 && stake >= 4.0;
   }
 }

@@ -106,9 +106,9 @@ class TeacherStyleTest {
 
   @Test
   void aProblemHasSomethingToFindAndSomethingToLose() {
-    assertTrue(Lesson.of(problem(0.4, 5.0)).isProblem());
-    assertFalse(Lesson.of(problem(0.8, 5.0)).isProblem());
-    assertFalse(Lesson.of(problem(0.4, 1.5)).isProblem());
+    assertTrue(Lesson.of(problem(0.4, 5.0)).isHardSpot());
+    assertFalse(Lesson.of(problem(0.8, 5.0)).isHardSpot());
+    assertFalse(Lesson.of(problem(0.4, 1.5)).isHardSpot());
     assertNull(Lesson.of(null));
     assertNull(Lesson.of(new PositionReview(0.0, 1.0, List.of(), Map.of())));
   }

@@ -173,15 +173,14 @@ record CoachPanelState(
     boolean over = game.isGameOver();
     MoveReviewer reviewer = game.moveReviewer();
     return new CoachPanelState(
-        title(game, opponent, text),
+        MessageFormat.format(text.apply("CoachPanel.opponent", "{0} AI"), opponent),
         (humanBlack
                 ? text.apply("CoachPanel.aiWhite", "Plays White")
                 : text.apply("CoachPanel.aiBlack", "Plays Black"))
             + " · "
             + (game.isAwaitingDecision()
                 ? text.apply("CoachPanel.waitsForYou", "Waits for your decision")
-                : MessageFormat.format(
-                    text.apply("CoachPanel.imitates", "Plays like a {0} player"), opponent)),
+                : character(game, opponent, text)),
         status,
         tone,
         !humanBlack,
@@ -201,12 +200,14 @@ record CoachPanelState(
         reviewer == null ? null : history(reviewer, over, text));
   }
 
-  /** "Fox 3D AI", with the playing style behind it when the opponent has one. */
-  private static String title(
+  /** How it plays: its style, or when that is natural, like a player of the rank. */
+  private static String character(
       HumanSlGameController game, String opponent, BinaryOperator<String> text) {
-    String title = MessageFormat.format(text.apply("CoachPanel.opponent", "{0} AI"), opponent);
     String style = game.opponentStyle();
-    return style == null ? title : title + " · " + style;
+    return style != null
+        ? style
+        : MessageFormat.format(
+            text.apply("CoachPanel.imitates", "Plays like a {0} player"), opponent);
   }
 
   private static WinChance winChance(
@@ -444,12 +445,12 @@ record CoachPanelState(
       stats.add(
           MessageFormat.format(
               text.apply("CoachPanel.stat.mistakes", "{0} key mistakes"), reviewer.keyMistakes()));
-      if (reviewer.problems() > 0) {
+      if (reviewer.hardSpots() > 0) {
         stats.add(
             MessageFormat.format(
-                text.apply("CoachPanel.stat.problems", "{0} of {1} problems solved"),
-                reviewer.problemsSolved(),
-                reviewer.problems()));
+                text.apply("CoachPanel.stat.hard", "{0} of {1} hard spots solved"),
+                reviewer.hardSpotsSolved(),
+                reviewer.hardSpots()));
       }
       stats.add(
           MessageFormat.format(
@@ -581,19 +582,19 @@ record CoachPanelState(
   }
 
   /**
-   * How players of the level do here: how many solve the position when it was a problem, otherwise
-   * how many play the move.
+   * How players of the level do here: how many find a good move when it was a hard spot, otherwise
+   * how many play this one.
    */
   private static String share(MoveFeedback feedback, BinaryOperator<String> text) {
-    if (feedback.wasProblem()) {
+    if (feedback.wasHardSpot()) {
       return MessageFormat.format(
           feedback.solved()
               ? text.apply(
-                  "CoachPanel.why.solved",
-                  "This was a problem {0} of players at this level solve, and you did.")
+                  "CoachPanel.why.hardSolved",
+                  "A hard spot: {0} of players at this level find a good move, and you did.")
               : text.apply(
-                  "CoachPanel.why.missed",
-                  "This was a problem: {0} of players at this level solve it."),
+                  "CoachPanel.why.hardMissed",
+                  "A hard spot: {0} of players at this level find a good move."),
           percent(feedback.lesson().found()));
     }
     return Double.isNaN(feedback.humanShare())

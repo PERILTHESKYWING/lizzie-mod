@@ -28,7 +28,7 @@ class LessonTest {
 
     assertEquals(0.3 / 0.8, lesson.found(), 1e-9, "the rank's odds add up to 80% here");
     assertEquals(8.0, lesson.stake(), 1e-9);
-    assertTrue(lesson.isProblem());
+    assertTrue(lesson.isHardSpot());
   }
 
   @Test
@@ -36,12 +36,12 @@ class LessonTest {
     Lesson lesson = Lesson.of(position(0.3, 0.0, 0.0, 0.7));
 
     assertEquals(3.0, lesson.stake(), 1e-9);
-    assertFalse(lesson.isProblem(), "nothing the search saw says it was costly");
+    assertFalse(lesson.isHardSpot(), "nothing the search saw says it was costly");
   }
 
   @Test
-  void aMoveMostPlayersFindIsNoProblem() {
-    assertFalse(Lesson.of(position(0.6, 0.0, 0.4, 0.0)).isProblem());
+  void aMoveMostPlayersFindIsNoHardSpot() {
+    assertFalse(Lesson.of(position(0.6, 0.0, 0.4, 0.0)).isHardSpot());
   }
 
   @Test

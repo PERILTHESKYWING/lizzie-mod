@@ -65,10 +65,13 @@ public record HumanSlPlaySettings(
 
   private static final Pattern RANK_PROFILE = Pattern.compile("(rank|preaz)_(\\d+)([kd])");
 
-  /** A player of the Fox rank {@code profile} names. */
+  /**
+   * A player of the Fox rank {@code profile} names. The temperature only damps moves under 1%: any
+   * lower temperature on the usual moves plays unlike the rank.
+   */
   static HumanSlPlaySettings person(String profile) {
     return new HumanSlPlaySettings(
-        profile, 80, 2.0, 0.5, 2.0, 1.0, 1.0, 1.0, 0.1, 0.3, 1, OpponentStyles.NATURAL);
+        profile, 80, 2.0, 0.5, 2.0, 0.85, 0.70, 0.01, 0.1, 0.3, 1, OpponentStyles.NATURAL);
   }
 
   /** A level above 9 dan, with the values of gtp_human9d_search_example.cfg's family. */
@@ -90,14 +93,6 @@ public record HumanSlPlaySettings(
         draft -> {
           draft.rootExploreWeightless = rootWeightless;
           draft.cpuctPermanent = permanent;
-        });
-  }
-
-  HumanSlPlaySettings temperature(double early, double late) {
-    return changed(
-        draft -> {
-          draft.temperatureEarly = early;
-          draft.temperature = late;
         });
   }
 
@@ -183,8 +178,8 @@ public record HumanSlPlaySettings(
         draft.piklLambda,
         draft.rootExploreWeightless,
         draft.cpuctPermanent,
-        draft.temperatureEarly,
-        draft.temperature,
+        temperatureEarly,
+        temperature,
         temperatureOnlyBelowProb,
         staticScoreUtility,
         dynamicScoreUtility,
@@ -199,8 +194,6 @@ public record HumanSlPlaySettings(
     private double piklLambda;
     private double rootExploreWeightless;
     private double cpuctPermanent;
-    private double temperatureEarly;
-    private double temperature;
     private int moveTimeFactor;
     private OpponentStyle style;
 
@@ -210,8 +203,6 @@ public record HumanSlPlaySettings(
       piklLambda = from.piklLambda;
       rootExploreWeightless = from.rootExploreWeightless;
       cpuctPermanent = from.cpuctPermanent;
-      temperatureEarly = from.temperatureEarly;
-      temperature = from.temperature;
       moveTimeFactor = from.moveTimeFactor;
       style = from.style;
     }

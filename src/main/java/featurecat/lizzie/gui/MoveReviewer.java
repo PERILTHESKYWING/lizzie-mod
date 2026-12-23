@@ -227,12 +227,12 @@ final class MoveReviewer {
   }
 
   /** The positions with something to find that many players of the rank miss. */
-  int problems() {
-    return (int) judged.stream().filter(entry -> entry.feedback().wasProblem()).count();
+  int hardSpots() {
+    return (int) judged.stream().filter(entry -> entry.feedback().wasHardSpot()).count();
   }
 
-  /** How many of {@link #problems()} the player solved. */
-  int problemsSolved() {
+  /** How many of {@link #hardSpots()} the player solved. */
+  int hardSpotsSolved() {
     return (int) judged.stream().filter(entry -> entry.feedback().solved()).count();
   }
 

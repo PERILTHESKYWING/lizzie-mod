@@ -6,9 +6,12 @@ import static featurecat.lizzie.training.HumanSlPlaySettings.person;
 /**
  * The opponent strengths of AI 陪练, weakest first: the rows of the community table that lines
  * KataGo's human-style levels up with Fox / Tygem ranks and real-world (Chinese amateur) grades,
- * each with the KataGo settings that play it. Up to 1 kyu the AI plays the raw HumanSL policy of a
- * pre-AlphaZero profile; from 1 dan it searches, and each 强 half step sits between two dan levels.
- * The settings are those of the gtp_human*_example.cfg configs the table was measured with.
+ * each with the settings that play it. Up to 9 dan a level plays the HumanSL profile of its own Fox
+ * rank, and each 强 half step sits between two dan levels.
+ *
+ * <p>The settings were measured on positions from real Fox games of 17 kyu to 9 dan ({@code
+ * docs/ai-coach.md}): they predict what players of the rank play, and lose as many points a move as
+ * they do. Judged on the same positions, every level loses less than the one before it.
  */
 public enum CoachLevel {
   KYU_10(Kind.KYU, 10, "17-18K", Grade.AMATEUR_KYU, 10, person("rank_17k")),
@@ -39,7 +42,7 @@ public enum CoachLevel {
   STRONG_DAN_8(Kind.STRONG_DAN, 8, "8-9D", Grade.AMATEUR_DAN, 5, halfStep("rank_8d")),
   DAN_9(Kind.DAN, 9, "9D", Grade.AMATEUR_DAN, 6, person("rank_9d")),
   STRONG_DAN_9(Kind.STRONG_DAN, 9, "9D", Grade.TOP_AMATEUR, 0, halfStep("rank_9d")),
-  DAN_10(Kind.DAN, 10, "9D", Grade.PRO, 0, beyond("rank_9d").pikl(0.5)),
+  DAN_10(Kind.DAN, 10, "9D", Grade.PRO, 0, beyond("rank_9d")),
   STRONG_DAN_10(
       Kind.STRONG_DAN,
       10,
@@ -92,9 +95,12 @@ public enum CoachLevel {
     this.play = play;
   }
 
-  /** 强: a player of the rank who misreads less, which is worth about half a rank. */
+  /**
+   * 强: a player of the rank who misreads less. On the measured positions half the lambda is worth
+   * half a rank, and a lambda of 0.7 already more than a whole one.
+   */
   private static HumanSlPlaySettings halfStep(String profile) {
-    return person(profile).pikl(0.7);
+    return person(profile).pikl(1.0);
   }
 
   public Kind kind() {
