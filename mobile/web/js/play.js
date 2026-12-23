@@ -96,16 +96,17 @@ function anyone(alive) {
   let k = state.rung;
   let size = 19;
   const name = el('div.big', longName(opponents[k].name));
-  const note = el('p', 'Drag to choose.');
+  const note = el('p', 'Drag for someone else.');
   const words = sayOver(1, name, note);
   const rows = show(slab([
-    ...[9, 13, 19].map((s) => [String(s), '', () => {
+    ...[9, 13, 19].map((s) => [`${s} × ${s}`, '', () => {
       if (!alive()) return;
       size = s;
       hide(words, rows);
       begin({ size, opp: k }, alive);
     }]),
   ], { pair: true }));
+  rows.classList.add('sizes');
   let from = null;
   touch({
     down: (e) => (from = { x: e.x, y: e.y, k }),
@@ -126,7 +127,7 @@ function anyone(alive) {
 /** The network has to come once. Its arrival is a row of stones across the middle of the board. */
 async function arrive(alive) {
   if (await brain.has().catch(() => false)) {
-    brain.load();
+    brain.load().catch(() => {});
     return true;
   }
   const words = sayOver(0, el('div.big.ask', 'Your opponent is on the way.'),
@@ -194,7 +195,7 @@ async function resume(alive) {
   if (!alive()) return;
   table.show();
   if (!(await brain.has().catch(() => false)) && !(await arrive(alive))) return;
-  brain.load();
+  brain.load().catch(() => {});
   run(g, alive);
 }
 
@@ -222,7 +223,8 @@ async function run(g, alive) {
   table.show();
   const { game } = table;
   const them = 3 - g.me;
-  show(el('div.bar', backButton(() => leave()), el('span.tag', longName(opponents[g.opp].name))));
+  show(el('div.bar', backButton(() => leave()),
+    el('span.tag', el(them === 1 ? 'i.won' : 'i.lost'), longName(opponents[g.opp].name))));
   const keep = (move, look) => {
     g.moves.push(move);
     if (look) g.looks[g.moves.length] = [round(look.blackWin, 3), round(look.blackLead, 1)];
@@ -241,7 +243,7 @@ async function run(g, alive) {
       }
       const move = await yourMove(g, table, alive);
       if (!alive()) return;
-      if (move === 'resign') return finished(g, table, { won: false, how: 'You gave up.' }, alive);
+      if (move === 'resign') return finished(g, table, { won: false, how: '' }, alive);
       if (move === 'undo') {
         const n = game.toMove === g.me && game.moves.length > 1 ? 2 : 1;
         table.undo(n);
@@ -260,11 +262,7 @@ async function run(g, alive) {
       try {
         answer = await choose(game, g.opp, them);
       } catch {
-        if (!alive()) return;
-        const words = sayOver(1, el('div.big.ask', 'The opponent fell asleep.'));
-        await new Promise((ok) => {
-          const rows = show(slab([['Wake up', '', () => (hide(words, rows), ok())]]));
-        });
+        await asleep();
         continue;
       }
       if (!alive()) return;
@@ -296,6 +294,14 @@ async function run(g, alive) {
   }
 }
 const round = (v, n) => Number(v.toFixed(n));
+
+/** The engine stopped, most likely because the phone took its memory back. */
+async function asleep() {
+  const words = sayOver(1, el('div.big.ask', 'The opponent fell asleep.'));
+  await new Promise((ok) => {
+    const rows = show(slab([['Wake up', '', () => (hide(words, rows), ok())]]));
+  });
+}
 
 /** The rare moments worth a word. */
 async function notice(g, table, alive) {
@@ -354,6 +360,9 @@ function yourMove(g, table, alive) {
           if (p !== null && !up) {
             up = true;
             put([['Here', '', () => a.commit()]]);
+          } else if (p === null && up) {
+            up = false;
+            calm();
           }
         },
       });
@@ -366,8 +375,12 @@ function yourMove(g, table, alive) {
 
 /** Both passed. You say who won first; then the dead leave the board and the area is counted. */
 async function passed(g, table, alive) {
-  const look = await brain.look(table.game, JUDGE);
-  if (!alive()) return;
+  let look = null;
+  while (!look) {
+    look = await brain.look(table.game, JUDGE).catch(() => null);
+    if (!alive()) return;
+    if (!look) await asleep();
+  }
   const result = count(look, table.game);
   stage.marks = [];
   stage.look(frame(full(g.size), 72 + 150, g.size), 600);
@@ -400,7 +413,7 @@ async function passed(g, table, alive) {
   const off = Math.abs(guess - result.margin);
   const won = result.margin > 0 === (g.me === 1);
   finished(g, table, {
-    won, how: off < 0.75 ? 'Counted exactly.' : `Your count was ${String(Math.round(off * 2) / 2)} off.`,
+    won, how: off < 0.75 ? 'Your count was exact.' : `Your count was ${String(Math.round(off * 2) / 2)} off.`,
     margin: result.margin, off,
   }, alive);
 }
@@ -429,8 +442,8 @@ async function finished(g, table, { won, how, margin = null, off = null }, alive
   buzz(won ? 25 : 12);
   stage.look(frame(full(g.size), 72 * (slips.length ? 2 : 1) + 106, g.size), 600);
   const words = sayOver(slips.length ? 2 : 1,
-    el(margin === null ? 'div.big' : 'div.big.score', margin === null ? (won ? 'You win.' : 'You lose.') : scoreText(margin)),
-    el('p', margin === null ? how : `${won ? 'You win.' : 'You lose.'} ${how}`));
+    el(margin === null ? 'div.big' : 'div.big.score', margin === null ? (won ? 'You win.' : 'You resigned.') : scoreText(margin)),
+    margin === null && !how ? null : el('p', margin === null ? how : `${won ? 'You win.' : 'You lose.'} ${how}`));
   const rows = show(slab([
     ...(slips.length ? [['Look back', `${slips.length} move${slips.length > 1 ? 's' : ''}`, async () => {
       hide(words, rows);

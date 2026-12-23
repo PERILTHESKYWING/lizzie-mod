@@ -1,3 +1,5 @@
+import { scene } from './stage.js';
+
 /** Small helpers for the few words that sit over the board. */
 const screen = () => document.getElementById('screen');
 
@@ -36,12 +38,13 @@ export function hide(...nodes) {
     if (!node || !node.isConnected) continue;
     node.classList.remove('in');
     node.classList.add('out');
-    node.style.pointerEvents = 'none';
     setTimeout(() => node.remove(), 210);
   }
 }
 
+/** A new screen begins. */
 export function clear() {
+  scene.id++;
   hide(...screen().children);
 }
 

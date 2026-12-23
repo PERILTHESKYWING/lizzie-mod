@@ -196,6 +196,16 @@ const unit = (a) => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
+/**
+ * The screen being shown. What a screen was still waiting for when it was left never comes, so its
+ * unfinished business ends there instead of reaching into the next screen.
+ */
+export const scene = { id: 0 };
+export const here = (resolve) => {
+  const { id } = scene;
+  return (value) => id === scene.id && resolve(value);
+};
+
 export class Stage {
   constructor(glCanvas, inkCanvas) {
     this.canvas = glCanvas;
@@ -285,43 +295,50 @@ export class Stage {
   }
 
   /** Runs step(eased 0..1) over a time; resolves at the end. */
-  tween(length, step, { curve = ease.out, delay = 0 } = {}) {
+  tween(length, step, { curve = ease.out, delay = 0, camera = false } = {}) {
+    if (camera) this.letGo();
     if (this.still) {
       step(1, 1);
       this.dirty();
       return Promise.resolve();
     }
-    return new Promise((done) => {
-      this.tweens.add({ start: null, delay, length: Math.max(1, length), step, ease: curve, done });
+    return new Promise((resolve) => {
+      const done = here(resolve);
+      const tween = { start: null, delay, length: Math.max(1, length), step, ease: curve, done };
+      this.tweens.add(tween);
+      if (camera) this.cameraMove = tween;
       this.dirty();
     });
   }
 
+  /** The camera is free for the next move; whoever waited for the last one goes on. */
+  letGo() {
+    if (this.cameraMove && this.tweens.delete(this.cameraMove)) this.cameraMove.done();
+    this.cameraMove = null;
+  }
+
   wait(ms) {
-    return this.still ? Promise.resolve() : new Promise((r) => setTimeout(r, ms));
+    return this.still ? Promise.resolve() : new Promise((resolve) => setTimeout(here(resolve), ms));
   }
 
   /** Moves the camera. The straight distance is covered in one ease, all axes together. */
   look(to, length = 900, curve = ease.inOut) {
-    if (this.cameraMove) this.tweens.delete(this.cameraMove);
     const from = { ...this.camera };
     if (length === 0) {
+      this.letGo();
       Object.assign(this.camera, to);
       this.dirty();
       return Promise.resolve();
     }
     const keys = Object.keys(to);
-    const before = new Set(this.tweens);
-    const done = this.tween(length, (k) => {
+    return this.tween(length, (k) => {
       for (const key of keys) {
         this.camera[key] =
           key === 'span'
             ? from.span * Math.pow(to.span / from.span, k)
             : from[key] + (to[key] - from[key]) * k;
       }
-    }, { curve });
-    this.cameraMove = [...this.tweens].find((t) => !before.has(t));
-    return done;
+    }, { curve, camera: true });
   }
 
   /* ---- camera ---- */

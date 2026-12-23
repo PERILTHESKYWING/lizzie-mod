@@ -18,6 +18,7 @@ const average = (list) => list.reduce((s, v) => s + v, 0) / list.length;
 export function you() {
   clear();
   touch(null);
+  stage.ghost = null;
   layout.onchange = null;
   const days = Object.entries(state.days).sort().slice(-60);
   const series = (key) => days.filter(([, d]) => d[key] !== undefined).map(([d, v]) => [d, v[key]]);
@@ -60,6 +61,8 @@ function skill(name, value, points, { step, down = false, say, go = null }) {
     });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) chart.node.addEventListener(type, reset);
     section.append(chart.node);
+    const days = Math.round((new Date(points[points.length - 1][0]) - new Date(points[0][0])) / 86400000);
+    if (days > 1) section.append(el('p', `${days} days ago: ${say(points[0][1])}`));
   }
   if (go) section.append(el('button.go', { onclick: go }, 'Train only this'));
   return section;
@@ -138,7 +141,7 @@ function showGame(g) {
   stage.look(frame(whole(g.size), 72 + 110, g.size), 700);
   sayOver(1, title, note);
   at(n);
-  const slips = g.looks ? mistakes({ ...g, looks: g.looks.map((l) => (l === null ? null : [l > 0 ? 1 : 0, l])) }) : [];
+  const slips = g.looks ? mistakes({ ...g, looks: g.looks.map((l) => (l === null ? null : [chance(l), l])) }) : [];
   show(slab([
     ...(slips.length ? [['Look back', '', async () => {
       const mine = {};
@@ -166,6 +169,8 @@ function showGame(g) {
   });
 }
 
+/** Roughly how often a lead of so many points wins; games keep only the lead. */
+const chance = (lead) => 1 / (1 + Math.exp(-lead / 8));
 const stonesOf = (game) => [...game.board.stones.keys()].filter((p) => game.board.stones[p]);
 
 async function share(name, text, type) {

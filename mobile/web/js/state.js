@@ -45,19 +45,22 @@ function load() {
 export const state = load();
 
 let saving = 0;
+let replaced = false;
 export function save() {
   clearTimeout(saving);
   saving = setTimeout(saveNow, 150);
 }
 export function saveNow() {
   clearTimeout(saving);
-  localStorage.setItem(KEY, JSON.stringify(state));
+  if (!replaced) localStorage.setItem(KEY, JSON.stringify(state));
 }
 addEventListener('pagehide', saveNow);
 
 export function replaceState(next) {
   if (!next || next.v !== 1) throw new Error('This file is not a Zheng backup.');
   localStorage.setItem(KEY, JSON.stringify({ ...structuredClone(FRESH), ...next }));
+  /* leaving the page must not write the old state over it */
+  replaced = true;
   location.reload();
 }
 

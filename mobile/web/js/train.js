@@ -10,7 +10,7 @@ import { newGame } from './play.js';
 import { aim } from './aim.js';
 import { touch } from './input.js';
 import { frame, whole, boxOf, turned } from './view.js';
-import { cost, label, territory } from './marks.js';
+import { label, ring, territory } from './marks.js';
 import { buzz, play, stoneDown } from './sound.js';
 import { ease } from './stage.js';
 
@@ -54,7 +54,7 @@ export async function train({ only = null } = {}) {
   const dots = el('div.dots');
   const drawDots = (now) =>
     dots.replaceChildren(...Array.from({ length: SESSION }, (_, i) =>
-      el('i' + (i < results.length ? (results[i] ? '.yes' : '.no') : i === now ? '.now' : ''))));
+      el('i' + (i < results.length ? (results[i] ? '.yes' : results[i] === null ? '' : '.no') : i === now ? '.now' : ''))));
   drawDots(start);
   const leave = () => {
     playing++;
@@ -64,6 +64,8 @@ export async function train({ only = null } = {}) {
     home();
   };
   show(el('div.bar', backButton(leave), dots));
+  /* the network that judges moves comes in quietly; until it is here, unlisted moves stay unjudged */
+  brain.has().then((here) => here || brain.load()).catch(() => {});
   stage.marks = [];
   stage.sweep(360);
   await stage.wait(150);
@@ -71,14 +73,14 @@ export async function train({ only = null } = {}) {
   for (let i = start; i < SESSION && alive(); i++) {
     const kind = only || MIX[i];
     let next;
-    if (back.length && i % 3 === 2) next = find(all, back.shift());
+    if (back.length && !only && (i % 3 === 2 || back.length > (SESSION - i) / 2)) next = find(all, back.shift());
     else if (kind === 'count') next = pick(count, 0, 'count');
     else next = pick(all[kind], state[kind].r, kind);
     drawDots(i);
     const right = await { read: runRead, choose: runChoose, count: runCount }[next.kind](
       next.item, alive, (ok) => {
         /* the dot fills the moment the answer is known */
-        results.push(ok ? 1 : 0);
+        results.push(ok === null ? null : ok ? 1 : 0);
         const d = day();
         d.done++;
         d.right += ok ? 1 : 0;
@@ -123,14 +125,10 @@ function inTen(share) {
   if (share < 0.05) return 'Hardly any';
   if (share < 0.095) return '1 in 15';
   const n = Math.max(1, Math.round(share * 10));
-  if (n === 5) return 'Half of all';
+  if (n === 5) return 'Half of the';
   return `${n} in 10`;
 }
-const groupName = (rank) => {
-  const names = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-  const n = parseInt(rank, 10);
-  return `${names[n] || n}-${rank.endsWith('k') ? 'kyus' : 'dans'}`;
-};
+const groupName = (rank) => `${parseInt(rank, 10)} ${rank.endsWith('k') ? 'kyu' : 'dan'}`;
 /** The rank group from the data nearest to the player: [name, share]. */
 function near(shares, rating) {
   let best = null;
@@ -140,12 +138,13 @@ function near(shares, rating) {
   }
   return best;
 }
+/** "4 in 10 players at 3 dan find it." */
 function crowd(shares, rating, verb) {
   const [rank, share] = near(shares, rating);
   const many = inTen(share);
-  const who = many === 'Nearly every' || many === 'Hardly any'
-    ? groupName(rank).slice(0, -1) : groupName(rank);
-  return `${many} ${who} ${verb}.`.replace(/(kyu|dan) (play|see|start)/, '$1 $2s');
+  const one = many === 'Nearly every' || many === 'Hardly any';
+  return one ? `${many} player at ${groupName(rank)} ${verb.replace(/^(\w+)/, '$1s')}.`
+    : `${many} players at ${groupName(rank)} ${verb}.`;
 }
 
 /* ---------------------------------------------------------------- life and death */
@@ -176,7 +175,7 @@ async function runRead(item, alive, result) {
   let first = true;
   for (;;) {
     let nodes = item.t;
-    let words = say(el('div.big.ask', `${NAME[me]} to play`));
+    let words = say(el('div.big.ask', `${NAME[me]} to ${item.goal || 'play'}`));
     let ok = null;
     let note = null;
     while (ok === null) {
@@ -224,7 +223,7 @@ async function runRead(item, alive, result) {
       el('p', ok || !first
         ? crowd(item.s, state.read.r, 'see it at first sight')
         : note ? inColours(note, me)
-          : table.game.moves.length > 1 ? `${NAME[3 - me]} has an answer.` : 'That isn’t the point.'));
+          : table.game.moves.length > 1 ? `${NAME[3 - me]} has an answer.` : 'Not the vital point.'));
     const next = await choice(ok ? [['Next', 'next']] : [['Again', 'again'], ['Show me', 'show']]);
     hide(words);
     first = false;
@@ -232,9 +231,10 @@ async function runRead(item, alive, result) {
     if (next === 'next') break;
     table.undo(table.game.moves.length);
     if (next === 'show') {
-      await playLine(item, table, t, alive);
+      const again = await playLine(item, table, t, alive);
       if (!alive()) return undefined;
-      const seen = say(el('div.big', 'So.'), el('p', crowd(item.s, state.read.r, 'see it at first sight')));
+      const seen = say(el('div.big', 'Like this.'),
+        el('p', again.length ? `${again.join(', ')}.` : crowd(item.s, state.read.r, 'see it at first sight')));
       const then = await choice([['Try it', 'again'], ['Next', 'next']]);
       hide(seen);
       if (!alive()) return undefined;
@@ -264,20 +264,25 @@ function answer(kids, good) {
 }
 const size = (kids) => (Array.isArray(kids) ? kids.reduce((s, n) => s + 1 + size(n[2]), 0) : 0);
 
-/** Numbers a move; a later move on the same point replaces the number there. */
+/**
+ * Numbers a move. A move where an earlier one stood keeps the first number while it lasts, like in a
+ * book, and comes back as words: "7 at 3".
+ */
 function number(marks, p, n) {
-  const mark = label(p, String(n));
-  mark.at = p;
-  const old = marks.findIndex((m) => m.at === p);
-  if (old >= 0) marks.splice(old, 1);
+  const old = marks.find((m) => m.at === p);
+  if (old) return `${n} at ${old.n}`;
+  const mark = label(p, String(n), { live: true });
+  Object.assign(mark, { at: p, n });
   marks.push(mark);
+  return null;
 }
 
-/** Plays the solution, numbered. */
+/** Plays the solution, numbered. @returns the moves played where another one stood: "7 at 3" */
 async function playLine(item, table, t, alive) {
   let nodes = item.t;
   let n = 0;
   const marks = [];
+  const again = [];
   table.markLast = false;
   while (nodes && nodes.length) {
     const mine = table.toMove === table.game.first;
@@ -285,15 +290,17 @@ async function playLine(item, table, t, alive) {
     const good = nodes.filter(([, g]) => g);
     const node = (good.length ? good : nodes).reduce((a, b) => (size(b[2]) > size(a[2]) ? b : a));
     await stage.wait(n ? 520 : 250);
-    if (!alive()) return;
+    if (!alive()) return again;
     await table.move(t(node[0]));
-    number(marks, t(node[0]), ++n);
+    const twice = number(marks, t(node[0]), ++n);
+    if (twice) again.push(twice);
     stage.marks = marks.slice();
     stage.dirty();
     nodes = Array.isArray(node[2]) ? node[2] : [];
     if (mine && !nodes.length) break;
   }
   table.markLast = true;
+  return again;
 }
 
 /* ---------------------------------------------------------------- where to play next */
@@ -337,7 +344,7 @@ async function worth(item, game, p, best) {
  */
 async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
   const size = item.size || 19;
-  const good = item.good || 0.6;
+  const good = item.good || 1;
   const t = (p) => turned(p, way, size);
   const table = boardAfter(item, way, swap);
   const me = table.toMove;
@@ -347,7 +354,7 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
   if (item.film) await film(item, table, way, swap, alive);
   else await fillBoard(table);
   if (!alive()) return undefined;
-  const words = say(el('div.big.ask', `${NAME[me]} to play`));
+  const words = say(el('div.big.ask', `${NAME[me]} to play`), item.g ? el('p', players(item.g, swap)) : null);
   let button = null;
   const ready = Promise.resolve(item.c);
   const p = await new Promise((chosen) => {
@@ -365,42 +372,53 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
   if (!alive()) return undefined;
   const known = list.find(([m]) => t(m) === p);
   const before = table.game.upTo(table.game.moves.length - 1);
-  const loss = known ? known[1] : await worth(item, before, p, t(list[0][0]));
+  const loss = known ? known[1] : !list.length ? null : await worth(item, before, p, t(list[0][0]));
   if (!alive()) return undefined;
   const ok = loss !== null && loss <= good;
-  if (!item.film) rate('choose', item.r, ok);
-  if (!item.film || !ok) remember(item.id, ok);
-  result(ok);
+  if (loss === null) result(null);
+  else {
+    if (!item.film) rate('choose', item.r, ok);
+    if (!item.film || !ok) remember(item.id, ok);
+    result(ok);
+    const d = day();
+    d.loss = [...(d.loss || []), Math.round(loss * 10) / 10];
+  }
   buzz(ok ? 12 : 30);
-  const d = day();
-  d.loss = [...(d.loss || []), loss === null ? 6 : Math.round(loss * 10) / 10];
   await stage.wait(260);
+  /* Your stone stays; if it was not good it gets the red ring. The good moves are A, B, C. */
   const best = list.filter(([, l]) => l <= good);
-  let grown = 0;
+  const letters = best.filter(([m]) => t(m) !== p).slice(0, 3);
   const reveal = () => {
-    const marks = list.slice(0, 5).map(([m, l]) =>
-      cost(t(m), points(l), { best: l <= good, mine: t(m) === p, grow: () => grown }));
-    if (!list.slice(0, 5).includes(known)) {
-      marks.push(cost(p, loss === null ? '?' : points(loss), { mine: true, best: ok, grow: () => grown }));
+    stage.marks = [
+      ...(ok || loss === null ? [table.lastMark(p)] : [ring(p, { radius: 0.5 })]),
+      ...letters.map(([m], i) => label(t(m), 'ABC'[i])),
+    ];
+    stage.dirty();
+    /* come closer when everything that matters is in one part of the board */
+    const box = boxOf([p, ...letters.map(([m]) => t(m))], size);
+    const near = { x0: box.x0 - 3, y0: box.y0 - 3, x1: box.x1 + 3, y1: box.y1 + 3 };
+    if (size > 13 && Math.max(near.x1 - near.x0, near.y1 - near.y0) < 13) {
+      stage.look(frame(clip(near, size), SAY + 72, size), 700);
     }
-    stage.marks = marks;
-    return stage.tween(260, (k) => (grown = k), { curve: ease.out });
   };
   reveal();
   const trap = list.find(([, l, h]) => l > good && h >= 0.2);
   let line;
-  if (item.played !== undefined) {
+  if (!list.length) line = 'Nobody could look at this one.';
+  else if (loss === null) line = 'It is not in the list, so it does not count.';
+  else if (item.played !== undefined) {
     const then = list.find(([m]) => m === item.played);
     if (t(item.played) === p) line = 'The same move as in the game.';
-    else line = then ? `In the game: ${points(then[1])}.` : '';
+    else line = then ? `In the game you lost ${points(then[1]).slice(1)} here.` : '';
   } else if (ok) line = crowd(item.s, state.choose.r, 'find it');
   else if (known && known[2] >= 0.15) {
-    line = `${inTen(known[2])} ${groupName(near(item.s, state.choose.r)[0])} play there too.`;
+    line = `${inTen(known[2])} players choose that too.`;
   } else line = crowd(item.s, state.choose.r, 'find the best move');
-  const verdict = ok ? (loss < 0.25 ? 'Best.' : 'Good.') : loss === null ? 'No.' : `${points(loss)} points`;
+  if (!ok && letters.length) line = `A is best. ${line}`;
+  const verdict = ok ? (loss < 0.25 ? 'Best.' : 'Good.') : loss === null ? 'Unusual.' : `${points(loss)} points`;
   let after = say(el('div.big.score', verdict), el('p', line));
   for (;;) {
-    const next = await choice([['Why', 'why'], ['Next', 'next']]);
+    const next = await choice(best.length ? [['Why', 'why'], ['Next', 'next']] : [['Next', 'next']]);
     if (!alive()) return undefined;
     if (next === 'next') break;
     hide(after);
@@ -414,17 +432,22 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
       const scene = boardAfter(item, way, swap);
       scene.markLast = false;
       scene.show();
+      const around = boxOf([move[0], ...pv].filter((m) => m >= 0).map(t), size);
+      stage.look(frame(clip({ x0: around.x0 - 2, y0: around.y0 - 2, x1: around.x1 + 2, y1: around.y1 + 2 }, size), SAY + 72, size), 600);
       const head = say(el('div.big.ask', title),
         el('p', move[1] <= good ? 'Keeps everything.' : `Costs ${points(move[1]).slice(1)} points.`));
       const marks = [];
+      const again = [];
       for (const [i, m] of [move[0], ...pv].entries()) {
         await stage.wait(i ? 430 : 350);
         if (!alive()) return undefined;
         if (!(await scene.move(t(m), { volume: 0.6 }))) break;
-        if (m >= 0) number(marks, t(m), i + 1);
+        const twice = m >= 0 && number(marks, t(m), i + 1);
+        if (twice) again.push(twice);
         stage.marks = marks.slice();
         stage.dirty();
       }
+      if (again.length) head.lastChild.textContent = `${again.join(', ')}.`;
       const go = await choice([['Go on', 1]]);
       hide(head);
       if (!alive() || !go) return undefined;
@@ -439,6 +462,24 @@ async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
   await stage.wait(200);
   return true;
 }
+
+/** A box kept on the board, and never so small that the stones around it are lost. */
+function clip(box, size) {
+  const grow = (a, b) => {
+    const more = Math.max(0, 11 - (b - a)) / 2;
+    let lo = a - more;
+    let hi = b + more;
+    if (lo < 0) [lo, hi] = [0, Math.min(size - 1, hi - lo)];
+    if (hi > size - 1) [lo, hi] = [Math.max(0, lo - (hi - size + 1)), size - 1];
+    return [lo, hi];
+  };
+  const [x0, x1] = grow(box.x0, box.x1);
+  const [y0, y1] = grow(box.y0, box.y1);
+  return { x0, y0, x1, y1 };
+}
+
+/** "Black – White, 2025": who sat here; the other way round when the colours are exchanged. */
+const players = (g, swap) => (swap ? g.replace(/^(.*) – (.*), (\d+)$/, '$2 – $1, $3') : g);
 
 /** The moves before the moment, at the pace of a hand, slowing down until it is your turn. */
 async function film(item, table, way, swap, alive) {
@@ -562,9 +603,8 @@ export const scoreText = (v) =>
 
 async function runCount(item, alive, result) {
   const way = Math.floor(Math.random() * 8);
-  const swap = Math.random() < 0.5;
-  const lead = swap ? -item.v : item.v;
-  const table = boardAfter(item, way, swap);
+  const lead = item.v;
+  const table = boardAfter(item, way);
   stage.look(frame(whole(19), SAY + 72), 800);
   await stage.wait(420);
   if (!alive()) return undefined;
@@ -572,7 +612,7 @@ async function runCount(item, alive, result) {
   touch(null);
   let guess = 0;
   const title = el('div.big.ask', 'Who is ahead?');
-  const words = say(title);
+  const words = say(title, el('p', `${NAME[table.toMove]} to play, komi ${item.k}.`));
   words.style.bottom = `${72 + safeBottom() + 78}px`;
   const slide = slider((v) => {
     guess = v;
@@ -597,14 +637,15 @@ async function runCount(item, alive, result) {
   result(ok);
   buzz(ok ? 12 : 30);
   const owner = new Float32Array(361);
-  item.o.forEach((v, p) => (owner[turned(p, way)] = ((swap ? -1 : 1) * v) / 9));
+  item.o.forEach((v, p) => (owner[turned(p, way)] = v / 9));
   let t = 0;
   stage.marks = [territory(owner, table.board.stones, () => t)];
   stage.tween(1100, (k, q) => (t = q), { curve: ease.linear });
   await stage.wait(500);
   const after = say(
     el('div.big.score', scoreText(lead)),
-    el('p', off < 0.75 ? 'You said exactly that.' : `You were ${off.toFixed(1).replace('.0', '')} off. Usually ${s.off.toFixed(1)}.`));
+    el('p', off < 0.75 ? 'You said exactly that.' : `You were ${off.toFixed(1).replace('.0', '')} off. Usually ${s.off.toFixed(1)}.`),
+    item.g ? el('p', item.g) : null);
   await choice([['Next', 1]]);
   if (!alive()) return undefined;
   hide(after);
@@ -618,7 +659,7 @@ async function runCount(item, alive, result) {
 export function slider(changed) {
   const W = innerWidth;
   const middle = W / 2;
-  const reach = W / 2 - 44;
+  const reach = W / 2 - 58;
   const toX = (v) => middle - Math.sign(v) * Math.sqrt(Math.abs(v) / 40) * reach;
   const toV = (x) => {
     const u = Math.max(-1, Math.min(1, (middle - x) / reach));
@@ -631,6 +672,8 @@ export function slider(changed) {
       <path d="M${middle - reach} 42H${middle + reach}"/>
       ${ticks.map((v) => `<path d="M${toX(v)} ${v ? 34 : 26}V${v ? 50 : 58}"/>`).join('')}
     </g>
+    <circle cx="${middle - reach - 20}" cy="42" r="10" fill="#15120d"/>
+    <circle cx="${middle + reach + 20}" cy="42" r="10" fill="#f8f2e4"/>
     <circle class="stone" cx="${middle}" cy="42" r="21" fill="#b9b2a2"/>
   </svg>`));
   const stone = node.querySelector('.stone');
@@ -658,7 +701,7 @@ export function slider(changed) {
 /** Twelve answers, twelve stones up the middle of the board: black where you saw it. */
 async function finish(results, leave, alive) {
   const right = results.filter(Boolean).length;
-  const missed = results.length - right;
+  const missed = results.filter((ok) => ok === 0).length;
   const days = Object.entries(state.days).sort();
   const before = days.length > 1 ? days[Math.max(0, days.length - 8)][1] : null;
   const change = before ? (state.read.r - before.read) / 100 : 0;
@@ -666,7 +709,7 @@ async function finish(results, leave, alive) {
   stage.at.clear();
   await stage.look({ x: 7.6, y: 10.4, span: 8.6, tilt: 60, turn: 45, cx: 0.5, cy: 0.5 }, 900);
   if (!alive()) return;
-  for (const [i, ok] of results.slice(-SESSION).entries()) {
+  for (const [i, ok] of results.slice(-SESSION).map((v) => v !== 0).entries()) {
     stage.place((15 - i) * 19 + 3 + i, ok ? 1 : 2, {
       from: 2.4, length: 170, landed: () => stoneDown(ok ? 0.8 : 0.35),
     });

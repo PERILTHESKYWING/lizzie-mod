@@ -1,3 +1,4 @@
+import { here } from './stage.js';
 import { state, save } from './state.js';
 
 const NET = new URL('engine/humanv0.lznet', document.baseURI).href;
@@ -12,12 +13,12 @@ const waiting = new Map();
 function start() {
   worker = new Worker(new URL('engine/worker.js', document.baseURI), { type: 'module' });
   worker.onmessage = ({ data }) => {
-    const w = waiting.get(data.id);
-    if (!w) return;
     if (data.share !== undefined) {
-      if (w.progress) w.progress(data.share);
+      waiting.forEach((w) => w.progress && w.progress(data.share));
       return;
     }
+    const w = waiting.get(data.id);
+    if (!w) return;
     waiting.delete(data.id);
     if (data.error) w.no(new Error(data.error));
     else {
@@ -53,7 +54,7 @@ function ask(message, { progress = null, counts = false } = {}) {
   clearTimeout(idle);
   return new Promise((yes, no) => {
     const id = ++asked;
-    waiting.set(id, { yes, no, progress, counts });
+    waiting.set(id, { yes: here(yes), no: here(no), progress, counts });
     worker.postMessage({ id, ...message });
   });
 }

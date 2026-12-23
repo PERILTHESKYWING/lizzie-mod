@@ -86,7 +86,7 @@ export async function climb(stage, from, to, { camera = homeCamera, slow = false
 export async function breakLadder(stage) {
   await stage.look({ x: 13, y: 5, span: 13, tilt: 52, turn: 45, cy: 0.5 }, 1200);
   await stage.wait(300);
-  stage.look({ x: 9, y: 9, span: 26, tilt: 38, turn: 45, cy: 0.5 }, 2600);
+  stage.look({ x: 9.5, y: 8.5, span: 15.5, tilt: 44, turn: 45, cy: 0.56 }, 2600);
   const jobs = [];
   for (let k = LAST; k >= 1; k--) {
     if (!stage.at.has(chaser(k))) continue;
@@ -112,7 +112,7 @@ export async function glimpse(stage, k, home, passing) {
       buzz(3);
       passing(now);
     }
-  }, { curve: ease.inOut });
+  }, { curve: ease.inOut, camera: true });
   await stage.wait(1100);
   passing(k);
   await stage.look(home, 800);

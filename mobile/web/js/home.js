@@ -4,6 +4,7 @@ import { el, show, hide, slab, clear, slabHeight, safeTop } from './ui.js';
 import {
   LAST, BREAKER, breakLadder, chaser, climb, glimpse, homeCamera, ladderStones, rankName, runner,
 } from './ladder.js';
+import { last } from './marks.js';
 import { buzz, stoneDown } from './sound.js';
 import { ease } from './stage.js';
 import { touch } from './input.js';
@@ -36,6 +37,7 @@ export async function home({ first = false, from = null, broke = false } = {}) {
   touch(null);
   layout.onchange = null;
   stage.marks = [];
+  stage.ghost = null;
   const start = from ?? state.rung;
   const moved = from !== null && from !== state.rung;
   const camera = view(start, 3);
@@ -59,7 +61,9 @@ export async function home({ first = false, from = null, broke = false } = {}) {
   if (broke) {
     await stage.wait(700);
     await breakLadder(stage);
-    await stage.wait(700);
+    const end = show(el('div.rank', el('div.big.ask', 'The ladder is broken.')));
+    await stage.wait(2600);
+    hide(end);
     show(rank);
     await stage.look(camera, 1400);
   } else if (moved) {
@@ -78,10 +82,12 @@ export async function home({ first = false, from = null, broke = false } = {}) {
     });
     words.style.visibility = '';
   } else show(rank);
+  stage.marks = [last(runner(state.rung))];
+  stage.dirty();
   show(slab([
     ['Train', done >= SESSION ? `${done} today` : `${done} of ${SESSION}`, () => train()],
     ['Play', state.game ? 'go on' : rankName(state.rung), () => playGame()],
-    ['You', `reads ${rankOf(state.read.r)}`, () => you()],
+    ['You', `reading ${rankOf(state.read.r)}`, () => you()],
   ]));
   layout.onchange = () => {
     Object.assign(stage.camera, view(state.rung, 3));
@@ -112,8 +118,9 @@ export function welcome() {
   const go = show(slab([['That’s me', '', () => done()]]));
   let anchor = null;
 
+  let gone = false;
   const follow = () => {
-    if (k === shown) return;
+    if (gone || k === shown) return;
     const up = k > shown;
     shown += up ? 1 : -1;
     const p = up ? runner(shown) : runner(shown + 1);
@@ -142,6 +149,7 @@ export function welcome() {
     up: () => (anchor = null),
   });
   const done = () => {
+    gone = true;
     touch(null);
     begin(k);
     hide(head, go);

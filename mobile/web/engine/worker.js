@@ -48,12 +48,19 @@ async function model(url, progress) {
 }
 
 const jobs = {
-  async load({ url }, id) {
+  async load({ url }) {
     if (loaded[url] !== undefined) return true;
     const [n, bytes] = await Promise.all([
-      engine(), model(url, (share) => postMessage({ id, share })),
+      engine(), model(url, (share) => postMessage({ share })),
     ]);
-    loaded[url] = n.load(bytes);
+    try {
+      loaded[url] = n.load(bytes);
+    } catch (error) {
+      /* a login page of some wireless network, say: fetch it afresh next time */
+      const kept = await store();
+      if (kept) await kept.delete(url);
+      throw error;
+    }
     return true;
   },
   async has({ url }) {
@@ -68,15 +75,19 @@ const jobs = {
   },
 };
 
+async function run(data) {
+  const begin = performance.now();
+  try {
+    const value = await jobs[data.job](data);
+    postMessage({ id: data.id, value, ms: performance.now() - begin });
+  } catch (error) {
+    postMessage({ id: data.id, error: String(error && error.message) });
+  }
+}
+
 let last = Promise.resolve();
 onmessage = ({ data }) => {
-  last = last.then(async () => {
-    const begin = performance.now();
-    try {
-      const value = await jobs[data.job](data, data.id);
-      postMessage({ id: data.id, value, ms: performance.now() - begin });
-    } catch (error) {
-      postMessage({ id: data.id, error: String(error && error.message) });
-    }
-  });
+  /* whether the network is here can be said while it is still arriving */
+  if (data.job === 'has') run(data);
+  else last = last.then(() => run(data));
 };

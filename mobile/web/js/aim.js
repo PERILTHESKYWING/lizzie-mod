@@ -46,6 +46,7 @@ export function aim({ colour, allowed, chosen, confirm = false, hovering = null,
     chosen(p);
   };
   const stop = () => {
+    hovering = null;
     put(null);
     touch(null);
   };

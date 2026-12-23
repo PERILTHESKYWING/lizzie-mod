@@ -93,6 +93,10 @@ button:active {
 .out {
   animation: out 0.16s ease-in both;
 }
+.out,
+.out * {
+  pointer-events: none !important;
+}
 .slab.in {
   animation: rise 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
@@ -190,6 +194,12 @@ button:active {
   margin-top: 8px;
 }
 
+.rank .ask {
+  font-size: 40px;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  margin-left: 0;
+}
 .rank.sum {
   top: calc(var(--top) + 62px);
 }
@@ -266,6 +276,30 @@ button:active {
 .tag {
   font-weight: 900;
   font-size: 21px;
+}
+i.won,
+i.lost {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-right: 12px;
+  vertical-align: -2px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+}
+.tag i {
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+}
+i.won {
+  background: #15120d;
+}
+i.lost {
+  background: var(--shell);
+}
+.slab.sizes .big {
+  font-size: 22px;
 }
 
 /* ---- what the board says: the board ends where the words begin ---- */
@@ -389,22 +423,6 @@ button:active {
 .page .list button + button {
   border-top: 1.5px solid var(--ink);
 }
-.page .list i {
-  display: inline-block;
-  width: 20px;
-  height: 20px;
-  margin-right: 12px;
-  vertical-align: -2px;
-  border: 2.5px solid var(--ink);
-  border-radius: 50%;
-}
-.page .list i.won {
-  background: var(--ink);
-}
-.page .list i.lost {
-  background: var(--shell);
-}
-
 .toast {
   left: 24px;
   right: 24px;

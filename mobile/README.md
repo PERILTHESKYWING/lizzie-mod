@@ -21,7 +21,7 @@ or **Install app** (Android), and then works without a network.
 | `web/engine/` | the network runner: `net.js`, `worker.js`, compiled `lznet*.wasm` |
 | `web/data/` | questions: `read.json`, `choose.json`, `count.json` |
 | `engine/` | C source of the runner, the network converter, build scripts |
-| `packs/` | how the questions were made |
+| `packs/` | how the questions were made: `problems.py`, `positions.py` (KataGo and Python 3) |
 | `test/` | `npm --prefix mobile test` (needs Node 22, no packages) |
 
 ## The engine
@@ -55,5 +55,6 @@ Pages is switched on (Settings > Pages > Source: GitHub Actions). Service worker
 - Life-and-death problems: Go Game Guru's Weekly Go Problems by David Ormerod and An Younggil 8p,
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); `web/data/read.json` is a
   converted copy under the same licence.
+- Professional games: Andries Brouwer's collection, https://homepages.cwi.nl/~aeb/go/games/.
 - Networks and training method: [KataGo](https://github.com/lightvector/KataGo) by David J. Wu.
 - Fonts: Dela Gothic One and Zen Kaku Gothic New, SIL Open Font License (texts in `web/fonts/`).
