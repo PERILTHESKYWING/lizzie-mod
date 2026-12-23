@@ -452,6 +452,10 @@ export async function review(g, slips, alive) {
       size: g.size, k: 7.5, good: 1.5, film: 8, r: Math.round(state.choose.r), s: {},
       m: g.moves.slice(0, n), played: g.moves[n],
     };
+    if (g.komi) item.k = g.komi;
+    /* a deep analysis from the computer beats anything the phone could work out */
+    const deep = g.best && g.best[n];
+    if (deep && deep.some(([p]) => p === item.played)) item.deep = deep;
     return item;
   });
   /* the network prepares the answers while you think about the first question */
@@ -468,6 +472,7 @@ export async function review(g, slips, alive) {
 
 /** The best few moves here with what each costs, and how the best and the played one go on. */
 async function prepare(item) {
+  if (item.deep) return keepItem({ ...item, good: 0.8 }, item.deep.slice(0, 6));
   const { game } = boardAfter(item, 0);
   const sign = game.toMove === 1 ? 1 : -1;
   const here = await brain.look(game, JUDGE);
@@ -495,9 +500,12 @@ async function prepare(item) {
       if (i < 4) look = await brain.look(g, JUDGE);
     }
   }
-  const clean = list.map(([p, l, h, pv]) => [p, l, Math.round(h * 100) / 100, pv]);
-  /* it comes back in training, turned and in the other colour, where the film would give it away */
-  const { film: _, ...kept } = item;
+  return keepItem(item, list.map(([p, l, h, pv]) => [p, l, Math.round(h * 100) / 100, pv]));
+}
+
+/** It comes back in training, turned and in the other colour, without the moves leading up to it. */
+function keepItem(item, clean) {
+  const { film: _, deep: __, c: ___, ...kept } = item;
   state.mine[item.id] = { ...kept, c: clean };
   const ids = Object.keys(state.mine);
   if (ids.length > 400) delete state.mine[ids[0]];
