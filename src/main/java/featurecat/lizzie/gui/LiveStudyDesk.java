@@ -1,0 +1,172 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.Config;
+import featurecat.lizzie.analysis.AnalysisRequestBuilder;
+import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
+import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.study.HumanLens;
+import featurecat.lizzie.study.StudyEngine;
+import featurecat.lizzie.study.StudyMove;
+import featurecat.lizzie.study.StudyQuery;
+import featurecat.lizzie.training.GrillPuzzle;
+import featurecat.lizzie.tsumego.HuntEngineCommand;
+import featurecat.lizzie.util.AnalysisEngineCommandHelper;
+import featurecat.lizzie.util.KataGoAutoSetupHelper;
+import featurecat.lizzie.util.Utils;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.Supplier;
+import javax.swing.SwingUtilities;
+import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** {@link StudyDesk} for the main window. */
+final class LiveStudyDesk implements StudyDesk {
+  private static final Logger LOG = LoggerFactory.getLogger(LiveStudyDesk.class);
+
+  private final LizzieFrame frame;
+  private final GrillMeHost game;
+  private final StudySettings settings;
+  private final StudyEngine engine;
+  private final HumanLens lens;
+
+  LiveStudyDesk(
+      LizzieFrame frame,
+      Supplier<Board> board,
+      Supplier<Leelaz> boardEngine,
+      Supplier<Config> config) {
+    this.frame = frame;
+    this.game = new LiveGrillMeHost(frame, board, boardEngine, config);
+    this.settings = new StudySettings(config);
+    this.engine = new StudyEngine(() -> start(config.get()));
+    this.lens = new HumanLens(engine, folder().resolve("human-views.jsonl"));
+  }
+
+  /** Where the study tools keep their data. */
+  static Path folder() {
+    return Config.resolvedWorkDirPath().resolve("study");
+  }
+
+  /**
+   * Starts the settings' analysis engine for the study tools, with the human network when it is
+   * installed.
+   */
+  static StudyEngine.Link start(Config config) throws IOException {
+    AnalysisEngineCommandHelper.Result command =
+        AnalysisEngineCommandHelper.resolveHumanSlCommand(config);
+    if (!command.isSuccess()) throw new IOException(command.getMessage());
+    Path human = HumanSlGameController.resolveDefaultHumanModel();
+    HumanSlAnalysisRunner runner =
+        new HumanSlAnalysisRunner(moreAtOnce(command.getCommand()), human);
+    return new StudyEngine.Link() {
+      @Override
+      public JSONObject request(JSONObject query, Duration timeout) throws Exception {
+        JSONObject settings = query.optJSONObject("overrideSettings");
+        if (human == null && settings != null && settings.has("humanSLProfile")) {
+          throw new HumanLens.NoHumanNetwork();
+        }
+        return runner.request(query, timeout);
+      }
+
+      @Override
+      public void close() {
+        runner.close();
+      }
+    };
+  }
+
+  /** The command with more positions searched at once, when its config is known to allow it. */
+  private static String moreAtOnce(String command) {
+    List<String> parts = Utils.splitCommand(command);
+    if (parts.contains("-override-config")) return command;
+    List<String> tuned = HuntEngineCommand.tuned(parts, HuntEngineCommand.FILES);
+    int added = tuned.indexOf("-override-config");
+    return added < 0 || added + 1 >= tuned.size()
+        ? command
+        : command + " -override-config " + tuned.get(added + 1);
+  }
+
+  @Override
+  public GrillMeHost game() {
+    return game;
+  }
+
+  @Override
+  public StudyEngine engine() {
+    return engine;
+  }
+
+  @Override
+  public HumanLens lens() {
+    return lens;
+  }
+
+  @Override
+  public StudySettings settings() {
+    return settings;
+  }
+
+  @Override
+  public StudyQuery query(BoardHistoryNode node) {
+    return StudyQuery.of(
+        AnalysisRequestBuilder.buildRequest("study", node, 1, false, false, false));
+  }
+
+  @Override
+  public boolean boardTaken() {
+    return game.coachActive()
+        || frame.grillMePanel != null && frame.grillMePanel.controller().isOpen();
+  }
+
+  @Override
+  public void clearSide() {
+    OpeningExplorerPanel explorer = frame.openingExplorer;
+    if (explorer != null && explorer.isVisible()) explorer.toggle();
+  }
+
+  @Override
+  public boolean grill(List<StudyMove> mistakes) {
+    if (mistakes.isEmpty() || frame.grillMePanel == null) return false;
+    List<GrillPuzzle> puzzles =
+        mistakes.stream()
+            .map(
+                m ->
+                    new GrillPuzzle(
+                        m.number(), m.black(), m.played(), 100 * m.winrateLost(), m.pointsLost()))
+            .toList();
+    return frame.grillMePanel.controller().start(puzzles);
+  }
+
+  @Override
+  public void downloadHumanNetwork(DoubleConsumer progress, Consumer<String> done) {
+    Thread worker =
+        new Thread(
+            () -> {
+              String problem = null;
+              try {
+                KataGoAutoSetupHelper.downloadHumanSlModel(
+                    (text, there, total) -> {
+                      double share = total <= 0 ? 0 : there / (double) total;
+                      SwingUtilities.invokeLater(() -> progress.accept(share));
+                    });
+                engine.restart();
+              } catch (IOException | RuntimeException failure) {
+                LOG.warn("The human network could not be downloaded", failure);
+                problem = failure.getLocalizedMessage();
+                if (problem == null || problem.isBlank()) problem = failure.toString();
+              }
+              String result = problem;
+              SwingUtilities.invokeLater(() -> done.accept(result));
+            },
+            "study-human-network");
+    worker.setDaemon(true);
+    worker.start();
+  }
+}

@@ -1,0 +1,183 @@
+package featurecat.lizzie.study;
+
+import java.time.Duration;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import org.json.JSONObject;
+
+/**
+ * The analysis engine every study feature shares: KataGo with the human network next to its own. It
+ * starts at the first question, answers several at once, and stops after a while without questions
+ * so it does not hold the graphics card. The engine on the board is never touched.
+ */
+public final class StudyEngine implements AutoCloseable {
+  /** A running engine. */
+  public interface Link extends AutoCloseable {
+    JSONObject request(JSONObject query, Duration timeout) throws Exception;
+
+    @Override
+    void close();
+  }
+
+  /** Starts the engine; its exception's message is shown to the player. */
+  @FunctionalInterface
+  public interface Starter {
+    Link start() throws Exception;
+  }
+
+  /** The questions of one feature, dropped together when it closes or moves on. */
+  public static final class Job {
+    private volatile boolean cancelled;
+
+    public void cancel() {
+      cancelled = true;
+    }
+
+    public boolean isCancelled() {
+      return cancelled;
+    }
+  }
+
+  static final int AT_ONCE = 12;
+  private static final Duration TIMEOUT = Duration.ofMinutes(3);
+  private static final Duration IDLE = Duration.ofMinutes(4);
+
+  private final Starter starter;
+  private final Duration idle;
+  private final AtomicLong nextId = new AtomicLong();
+  private final ExecutorService askers = Executors.newFixedThreadPool(AT_ONCE, daemon("study"));
+  private final ScheduledExecutorService keeper =
+      Executors.newSingleThreadScheduledExecutor(daemon("study-idle"));
+
+  /** Held while the engine starts, so asking never waits for it. */
+  private final Object starting = new Object();
+
+  // guarded by this
+  private Link link;
+  private int waiting;
+  private ScheduledFuture<?> stop;
+  private boolean closed;
+
+  public StudyEngine(Starter starter) {
+    this(starter, IDLE);
+  }
+
+  StudyEngine(Starter starter, Duration idle) {
+    this.starter = starter;
+    this.idle = idle;
+  }
+
+  private static java.util.concurrent.ThreadFactory daemon(String name) {
+    return r -> {
+      Thread t = new Thread(r, name);
+      t.setDaemon(true);
+      return t;
+    };
+  }
+
+  /**
+   * Asks {@code query}. The answer comes on one of this engine's threads; it fails with the
+   * engine's own message when the engine cannot start or refuses, and with a {@link
+   * CancellationException} when {@code job} was cancelled first.
+   */
+  public CompletableFuture<StudyAnswer> ask(StudyQuery query, Job job) {
+    CompletableFuture<StudyAnswer> done = new CompletableFuture<>();
+    synchronized (this) {
+      if (closed) {
+        done.cancel(false);
+        return done;
+      }
+      waiting++;
+      if (stop != null) stop.cancel(false);
+      stop = null;
+      askers.execute(() -> answer(query, job, done));
+    }
+    return done;
+  }
+
+  private void answer(StudyQuery query, Job job, CompletableFuture<StudyAnswer> done) {
+    StudyAnswer answer = null;
+    Throwable failure = null;
+    try {
+      if (job.isCancelled()) throw new CancellationException();
+      Link running = running();
+      if (job.isCancelled()) throw new CancellationException();
+      JSONObject reply =
+          running.request(query.json().put("id", "study-" + nextId.incrementAndGet()), TIMEOUT);
+      if (reply.has("error")) throw new java.io.IOException("KataGo: " + reply.optString("error"));
+      if (job.isCancelled()) throw new CancellationException();
+      answer = StudyAnswer.parse(reply);
+    } catch (Exception e) {
+      failure = e;
+    } finally {
+      settled();
+    }
+    if (failure == null) done.complete(answer);
+    else done.completeExceptionally(failure);
+  }
+
+  private Link running() throws Exception {
+    synchronized (starting) {
+      synchronized (this) {
+        if (closed) throw new CancellationException();
+        if (link != null) return link;
+      }
+      Link started = starter.start();
+      synchronized (this) {
+        if (!closed) return link = started;
+      }
+      started.close();
+      throw new CancellationException();
+    }
+  }
+
+  private synchronized void settled() {
+    if (--waiting == 0 && !closed && link != null) {
+      stop = keeper.schedule(this::stopIdle, idle.toMillis(), TimeUnit.MILLISECONDS);
+    }
+  }
+
+  private void stopIdle() {
+    Link idleLink;
+    synchronized (this) {
+      if (waiting > 0 || link == null) return;
+      idleLink = link;
+      link = null;
+    }
+    idleLink.close();
+  }
+
+  /** Lets the next question start the engine anew, such as with a network downloaded since. */
+  public void restart() {
+    Link running;
+    synchronized (this) {
+      running = link;
+      link = null;
+    }
+    if (running != null) running.close();
+  }
+
+  synchronized boolean isRunning() {
+    return link != null;
+  }
+
+  @Override
+  public void close() {
+    Link running;
+    synchronized (this) {
+      if (closed) return;
+      closed = true;
+      running = link;
+      link = null;
+    }
+    askers.shutdownNow();
+    keeper.shutdownNow();
+    if (running != null) running.close();
+  }
+}

@@ -1,0 +1,157 @@
+package featurecat.lizzie.study;
+
+import featurecat.lizzie.analysis.MoveData;
+import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryNode;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+
+/** The moves of the game on the board with what its analysis says about each. */
+public final class GameMoves {
+  /** A mistake gives away at least this many points. */
+  public static final double MISTAKE = 2.0;
+
+  /** With a win rate over this (or under its opposite) the game is decided and points idle. */
+  static final double DECIDED = 0.97;
+
+  /** At most this many mistakes of a game are studied, the biggest ones. */
+  public static final int MOST_MISTAKES = 24;
+
+  /** A move searched less than this says little about its worth. */
+  private static final int LOOKED = 20;
+
+  /**
+   * A move and where it was played.
+   *
+   * @param before the position it was played in
+   */
+  public record Played(StudyMove move, BoardHistoryNode before) {}
+
+  /** A candidate move with its score for the side to move. */
+  private record Candidate(String move, int visits, double lead, double winrate) {}
+
+  private GameMoves() {}
+
+  /**
+   * {@code side}'s analysed moves of the main line, in order; moves whose position was not analysed
+   * are left out.
+   *
+   * @param query the engine question for a position of this game
+   */
+  public static List<Played> of(
+      BoardHistoryNode root, boolean black, Function<BoardHistoryNode, StudyQuery> query) {
+    List<Played> moves = new ArrayList<>();
+    BoardHistoryNode before = root;
+    while (before != null) {
+      BoardHistoryNode after = before.next().orElse(null);
+      if (after == null) break;
+      BoardData data = before.getData();
+      if (data.blackToPlay == black && after.getData().lastMove.isPresent()) {
+        StudyMove move = move(before, after, query);
+        if (move != null) moves.add(new Played(move, before));
+      }
+      before = after;
+    }
+    return moves;
+  }
+
+  /** The mistakes among {@code moves}, in the order played. */
+  public static List<Played> mistakes(List<Played> moves) {
+    return moves.stream()
+        .filter(p -> isMistake(p.move()))
+        .sorted(Comparator.comparingDouble(p -> -p.move().pointsLost()))
+        .limit(MOST_MISTAKES)
+        .sorted(Comparator.comparingInt(p -> p.move().number()))
+        .toList();
+  }
+
+  /** Whether the move gave points away while the game was still open. */
+  public static boolean isMistake(StudyMove move) {
+    double best = move.winrate();
+    double after = best - move.winrateLost();
+    return move.pointsLost() >= MISTAKE && after < DECIDED && best > 1 - DECIDED;
+  }
+
+  private static StudyMove move(
+      BoardHistoryNode before,
+      BoardHistoryNode after,
+      Function<BoardHistoryNode, StudyQuery> query) {
+    BoardData data = before.getData();
+    List<Candidate> candidates = candidates(data);
+    if (candidates.isEmpty()) return null;
+    Candidate best = candidates.get(0);
+    int[] point = after.getData().lastMove.get();
+    String played = Board.convertCoordinatesToName(point[0], point[1]);
+    double lead = Double.NaN;
+    double winrate = Double.NaN;
+    int enough = Math.max(LOOKED, best.visits() / 20);
+    for (Candidate candidate : candidates) {
+      if (candidate.move().equalsIgnoreCase(played) && candidate.visits() >= enough) {
+        lead = candidate.lead();
+        winrate = candidate.winrate();
+      }
+    }
+    BoardData next = after.getData();
+    if (Double.isNaN(lead) && analysed(next)) {
+      lead = -sideToMove(next.scoreMean, next.scoreMeanIsBlackPerspective, next.blackToPlay);
+      winrate = 1 - next.winrate / 100;
+    }
+    if (Double.isNaN(lead)) return null;
+    List<StudyMove.Choice> choices = new ArrayList<>();
+    for (Candidate candidate : candidates) {
+      if (candidate != best && candidate.visits() < enough) continue;
+      choices.add(
+          new StudyMove.Choice(candidate.move(), Math.max(0, best.lead() - candidate.lead())));
+    }
+    return new StudyMove(
+        after.getData().moveNumber,
+        data.blackToPlay,
+        played,
+        best.move().equalsIgnoreCase(played) ? 0 : Math.max(0, best.lead() - lead),
+        best.lead(),
+        best.winrate(),
+        Math.max(0, best.winrate() - winrate),
+        choices,
+        query.apply(before));
+  }
+
+  private static boolean analysed(BoardData data) {
+    return data.isKataData
+        && data.getPlayouts() > 0
+        && Double.isFinite(data.scoreMean)
+        && Double.isFinite(data.winrate);
+  }
+
+  private static double sideToMove(double score, boolean blackPerspective, boolean blackToPlay) {
+    return blackPerspective && !blackToPlay ? -score : score;
+  }
+
+  /** The searched moves of a position, best first. */
+  private static List<Candidate> candidates(BoardData data) {
+    if (!analysed(data)) return List.of();
+    List<MoveData> searched = new ArrayList<>();
+    if (data.bestMoves != null) searched.addAll(data.bestMoves);
+    if (data.bestMovesOutOfRange != null) searched.addAll(data.bestMovesOutOfRange);
+    Map<String, MoveData> unique = new LinkedHashMap<>();
+    for (MoveData move : searched) {
+      if (move == null || move.coordinate == null || !Double.isFinite(move.scoreMean)) continue;
+      unique.putIfAbsent(move.coordinate.toUpperCase(Locale.ROOT), move);
+    }
+    return unique.values().stream()
+        .sorted(Comparator.comparingInt(m -> m.order))
+        .map(
+            m ->
+                new Candidate(
+                    m.coordinate.toUpperCase(Locale.ROOT).replace("PASS", "pass"),
+                    m.playouts,
+                    sideToMove(m.scoreMean, m.scoreMeanIsBlackPerspective, data.blackToPlay),
+                    m.winrate / 100))
+        .toList();
+  }
+}
