@@ -20,6 +20,10 @@ const FRESH = {
   seen: {},
   again: {},
   days: {},
+  /** Finished games, oldest first; the one being played; positions from your own games. */
+  games: [],
+  game: null,
+  mine: {},
   spent: { ai: 0 },
   set: { theme: 'auto', sound: true, buzz: true, confirm: true, size: 19 },
 };

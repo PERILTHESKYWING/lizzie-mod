@@ -15,9 +15,11 @@ export function frame(box, below, size = 19) {
   const w = x1 - x0;
   const h = y1 - y0;
   const span = Math.max(w, (h * innerWidth) / height, 9.5);
+  /* when there is room to spare, the stones sit nearer the words and the thumb */
+  const spare = height - (h * innerWidth) / span;
   return {
     x: (x0 + x1) / 2, y: (y0 + y1) / 2, span, tilt: 0, turn: 0, lines: 1, cx: 0.5,
-    cy: (top + height / 2) / innerHeight,
+    cy: (top + height / 2 + spare * 0.24) / innerHeight,
   };
 }
 

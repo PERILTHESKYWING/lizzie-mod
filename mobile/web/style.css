@@ -162,6 +162,10 @@ button:active {
 }
 .slab.pair .big {
   font-size: 26px;
+  white-space: nowrap;
+}
+.slab.pair button {
+  padding: 0 8px;
 }
 .slab button:disabled {
   opacity: 0.35;
@@ -190,12 +194,15 @@ button:active {
 .bar {
   left: 0;
   right: 0;
-  top: var(--top);
-  height: 52px;
+  top: 0;
+  height: calc(var(--top) + 52px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px 0 8px;
+  padding: var(--top) 20px 0 8px;
+  /* the board slides under it */
+  background: var(--wood);
+  opacity: 0.999;
 }
 .back {
   width: 52px;

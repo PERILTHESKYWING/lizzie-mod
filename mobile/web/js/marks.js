@@ -56,22 +56,27 @@ export function ring(point, { colour = '--red', width = 0.09, radius = 0.4, grow
   };
 }
 
-/** A candidate point with what it costs, for the next-move answers. */
+/**
+ * A candidate after the answer: a solid disc where the move keeps everything, otherwise what it
+ * costs. Your own choice has the red ring.
+ */
 export function cost(point, text, { best = false, mine = false, grow = () => 1 } = {}) {
   return (ink, stage) => {
     const { x, y, scale } = spot(stage, point);
-    const r = scale * 0.6 * grow();
+    const full = Math.min(scale * 0.64, Math.max(scale * 0.46, 13.5));
+    const r = full * grow();
     if (r < 1) return;
     const red = css('--red');
     ink.fillStyle = best ? css('--ink') : css('--wood');
     ink.beginPath();
     ink.arc(x, y, r, 0, 7);
     ink.fill();
-    ink.lineWidth = 2.5;
+    ink.lineWidth = mine ? 4 : 2.5;
     ink.strokeStyle = mine ? red : css('--ink');
     ink.stroke();
-    const size = scale * (text.length > 2 ? 0.52 : 0.66) * grow();
-    word(ink, text, x, y, size, best ? css('--wood') : mine ? red : css('--ink'));
+    if (!best) {
+      word(ink, text, x, y, full * (text.length > 3 ? 0.8 : text.length > 2 ? 0.95 : 1.15) * grow(), mine ? red : css('--ink'));
+    }
   };
 }
 

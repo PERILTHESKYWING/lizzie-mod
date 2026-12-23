@@ -3,6 +3,9 @@ import { home, SESSION } from './home.js';
 import { state, day, due, rate, remember, save, rankOf, RANKS } from './state.js';
 import { el, show, hide, clear, slab, backButton, safeBottom, svg } from './ui.js';
 import { Table } from './table.js';
+import { Game } from './board.js';
+import { brain } from './engine.js';
+import { JUDGE } from './bot.js';
 import { aim } from './aim.js';
 import { touch } from './input.js';
 import { frame, whole, boxOf, turned } from './view.js';
@@ -72,9 +75,8 @@ export async function train({ only = null } = {}) {
     else next = pick(all[kind], state[kind].r, kind);
     drawDots(i);
     const right = await { read: runRead, choose: runChoose, count: runCount }[next.kind](
-      next.item, alive, () => {
+      next.item, alive, (ok) => {
         /* the dot fills the moment the answer is known */
-      }, (ok) => {
         results.push(ok ? 1 : 0);
         const d = day();
         d.done++;
@@ -82,13 +84,14 @@ export async function train({ only = null } = {}) {
         d.marks = results.slice();
         save();
         drawDots(-1);
-      });
+      }, { way: Math.floor(Math.random() * 8), swap: Math.random() < 0.5 });
     if (!alive() || right === undefined) return;
   }
   if (alive()) finish(results, leave, alive);
 }
 
 function find(all, id) {
+  if (state.mine[id]) return { kind: 'choose', item: state.mine[id] };
   for (const kind of Object.keys(all)) {
     const item = all[kind].find((x) => x.id === id);
     if (item) return { kind, item };
@@ -97,12 +100,13 @@ function find(all, id) {
 }
 
 const SAY = 178;
-/** Words between the board and the slab. */
-function say(...parts) {
+/** Words between the board and a slab of so many rows. */
+export function sayOver(rows, ...parts) {
   const node = el('div.say', ...parts);
-  node.style.bottom = `${72 + safeBottom() + 18}px`;
+  node.style.bottom = `${72 * rows + safeBottom() + 18}px`;
   return show(node);
 }
+const say = (...parts) => sayOver(1, ...parts);
 
 const choice = (rows) =>
   new Promise((done) => {
@@ -145,19 +149,20 @@ function crowd(shares, rating, verb) {
 
 /* ---------------------------------------------------------------- life and death */
 
-async function runRead(item, alive, _, result) {
+async function runRead(item, alive, result) {
   const way = Math.floor(Math.random() * 8);
+  const me = 1 + Math.floor(Math.random() * 2);
   const t = (p) => turned(p, way);
   const setup = new Uint8Array(361);
-  item.b.forEach((p) => (setup[t(p)] = 1));
-  item.w.forEach((p) => (setup[t(p)] = 2));
+  item.b.forEach((p) => (setup[t(p)] = me));
+  item.w.forEach((p) => (setup[t(p)] = 3 - me));
   const reach = [...item.b, ...item.w];
   const walk = (nodes) => nodes.forEach(([m, , kids]) => {
     if (m >= 0) reach.push(m);
     walk(kids || []);
   });
   walk(item.t);
-  const table = Table.from(setup, 1, 19, { markLast: true });
+  const table = Table.from(setup, me, 19, { markLast: true });
   stage.look(frame(boxOf(reach.map(t)), SAY + 72), 800);
   await stage.wait(420);
   if (!alive()) return undefined;
@@ -170,33 +175,37 @@ async function runRead(item, alive, _, result) {
   let first = true;
   for (;;) {
     let nodes = item.t;
-    let words = say(el('div.big.ask', 'Black to play'));
+    let words = say(el('div.big.ask', `${NAME[me]} to play`));
     let ok = null;
+    let note = null;
     while (ok === null) {
-      const p = await new Promise((chosen) => aim({ colour: 1, allowed: table.allowed, chosen }));
+      const p = await new Promise((chosen) => aim({ colour: me, allowed: table.allowed, chosen }));
       if (!alive()) return undefined;
       const node = nodes.find(([m]) => t(m) === p);
       await table.move(p, { hover: true });
       if (!node) ok = false;
       else {
-        const [, good, kids] = node;
-        const reply = (kids || []).find(([, g]) => (good ? g : true)) || (kids || [])[0];
+        const [, good] = node;
+        const kids = Array.isArray(node[2]) ? node[2] : [];
+        const reply = answer(kids, good);
+        note = noteOf(node) || note;
         if (!reply) ok = !!good;
         else {
           await stage.wait(300);
           await table.move(t(reply[0]));
           if (!good) {
             /* already lost: the refutation plays itself out */
-            let rest = reply[2] || [];
-            while (rest.length) {
+            let last = reply;
+            while (Array.isArray(last[2]) && last[2].length) {
+              [last] = last[2];
               await stage.wait(420);
               if (!alive()) return undefined;
-              await table.move(t(rest[0][0]));
-              rest = rest[0][2] || [];
+              await table.move(t(last[0]));
             }
+            note = noteOf(last) || note;
             ok = false;
-          } else if (!(reply[2] || []).length) ok = true;
-          else nodes = reply[2];
+          } else if (!Array.isArray(reply[2]) || !reply[2].length) ok = true;
+          else [, , nodes] = reply;
         }
       }
     }
@@ -213,7 +222,8 @@ async function runRead(item, alive, _, result) {
       el('div.big', ok ? 'Yes.' : 'No.'),
       el('p', ok || !first
         ? crowd(item.s, state.read.r, 'see it at first sight')
-        : table.game.moves.length > 1 ? 'White has an answer.' : 'That isn’t the point.'));
+        : note ? inColours(note, me)
+          : table.game.moves.length > 1 ? `${NAME[3 - me]} has an answer.` : 'That isn’t the point.'));
     const next = await choice(ok ? [['Next', 'next']] : [['Again', 'again'], ['Show me', 'show']]);
     hide(words);
     first = false;
@@ -237,6 +247,22 @@ async function runRead(item, alive, _, result) {
   return true;
 }
 
+const NAME = ['', 'Black', 'White'];
+const noteOf = (node) => (typeof node[node.length - 1] === 'string' ? node[node.length - 1] : null);
+/** The problems are written for Black; the player may have White. */
+const inColours = (text, me) =>
+  me === 1 ? text : text.replace(/Black|White/g, (c) => (c === 'Black' ? 'White' : 'Black'));
+
+/** The other side's reply: any of the good defences, the longer ones more often. */
+function answer(kids, good) {
+  const list = good ? kids.filter(([, g]) => g) : kids;
+  if (!list.length) return kids[0];
+  const weight = (n) => 1 + 2 * size(n[2]);
+  let r = Math.random() * list.reduce((s, n) => s + weight(n), 0);
+  return list.find((n) => (r -= weight(n)) <= 0) || list[0];
+}
+const size = (kids) => (Array.isArray(kids) ? kids.reduce((s, n) => s + 1 + size(n[2]), 0) : 0);
+
 /** Plays the solution, numbered. */
 async function playLine(item, table, t, alive) {
   let nodes = item.t;
@@ -244,100 +270,144 @@ async function playLine(item, table, t, alive) {
   const marks = [];
   table.markLast = false;
   while (nodes && nodes.length) {
-    const black = table.toMove === 1;
-    const node = nodes.find(([, good]) => good) || nodes[0];
+    const mine = table.toMove === table.game.first;
+    /* the longest defence shows the most */
+    const good = nodes.filter(([, g]) => g);
+    const node = (good.length ? good : nodes).reduce((a, b) => (size(b[2]) > size(a[2]) ? b : a));
     await stage.wait(n ? 520 : 250);
     if (!alive()) return;
     await table.move(t(node[0]));
     marks.push(label(t(node[0]), String(++n)));
     stage.marks = marks.slice();
     stage.dirty();
-    nodes = node[2];
-    if (black && !(nodes || []).length) break;
+    nodes = Array.isArray(node[2]) ? node[2] : [];
+    if (mine && !nodes.length) break;
   }
   table.markLast = true;
 }
 
 /* ---------------------------------------------------------------- where to play next */
 
-function boardAfter(item, way) {
-  const table = new Table(new (Table.from(new Uint8Array(361), 1).game.constructor)(19, { komi: item.k }));
-  for (const m of item.m) table.game.play(turned(m, way));
-  return table;
+/** The position of an item, turned by `way`, colours exchanged when `swap`. */
+function boardAfter(item, way, swap = false, until = item.m.length) {
+  const size = item.size || 19;
+  const game = new Game(size, { komi: swap ? -item.k : item.k, toMove: swap ? 2 : 1 });
+  for (const m of item.m.slice(0, until)) game.play(turned(m, way, size));
+  return new Table(game);
 }
 const points = (v) => (Math.abs(v) < 0.25 ? '0' : `−${v < 9.5 ? v.toFixed(1).replace('.0', '') : Math.round(v)}`);
 
-async function runChoose(item, alive, _, result) {
-  const way = Math.floor(Math.random() * 8);
-  const t = (p) => turned(p, way);
-  const table = boardAfter(item, way);
+/**
+ * What a move is worth when the item does not know it: the opponent's network looks at it and at
+ * the best move. Only when the network is already on the phone.
+ */
+async function worth(item, game, p, best) {
+  try {
+    if (!(await brain.has())) return null;
+    const lead = async (m) => {
+      const g = game.upTo(game.moves.length);
+      g.play(m);
+      return (await brain.look(g, JUDGE)).blackLead;
+    };
+    const sign = game.toMove === 1 ? 1 : -1;
+    const top = await lead(best);
+    return Math.max(0, sign * (top - (await lead(p))));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A whole-board position: where would you play?
+ * item.film: how many moves are played out before it stops for you (your own games).
+ */
+async function runChoose(item, alive, result, { way = 0, swap = false } = {}) {
+  const size = item.size || 19;
+  const good = item.good || 0.6;
+  const t = (p) => turned(p, way, size);
+  const table = boardAfter(item, way, swap);
   const me = table.toMove;
-  stage.look(frame(whole(19), SAY + 72), 800);
+  stage.look(frame(whole(size), SAY + 72, size), 800);
   await stage.wait(420);
   if (!alive()) return undefined;
-  await fillBoard(table);
-  const words = say(el('div.big.ask', `${me === 1 ? 'Black' : 'White'} to play`));
+  if (item.film) await film(item, table, way, swap, alive);
+  else await fillBoard(table);
+  if (!alive()) return undefined;
+  const words = say(el('div.big.ask', `${NAME[me]} to play`));
   let button = null;
+  const ready = Promise.resolve(item.c);
   const p = await new Promise((chosen) => {
     const a = aim({
-      colour: me, allowed: table.allowed, chosen, confirm: true,
+      colour: me, allowed: table.allowed, chosen, confirm: size > 13,
       hovering: (at) => {
-        if (at !== null && !button) button = show(slab([['Here', '', () => a.commit()]]));
+        if (at !== null && !button && size > 13) button = show(slab([['Here', '', () => a.commit()]]));
       },
     });
   });
   if (!alive()) return undefined;
   hide(words, button);
   await table.move(p, { hover: true });
-  const known = item.c.find(([m]) => t(m) === p);
-  const loss = known ? known[1] : null;
-  const ok = loss !== null && loss <= 0.6;
-  rate('choose', item.r, ok);
-  remember(item.id, ok);
+  const list = await ready;
+  if (!alive()) return undefined;
+  const known = list.find(([m]) => t(m) === p);
+  const before = table.game.upTo(table.game.moves.length - 1);
+  const loss = known ? known[1] : await worth(item, before, p, t(list[0][0]));
+  if (!alive()) return undefined;
+  const ok = loss !== null && loss <= good;
+  if (!item.film) rate('choose', item.r, ok);
+  if (!item.film || !ok) remember(item.id, ok);
   result(ok);
   buzz(ok ? 12 : 30);
   const d = day();
-  d.loss = [...(d.loss || []), loss === null ? 6 : loss];
+  d.loss = [...(d.loss || []), loss === null ? 6 : Math.round(loss * 10) / 10];
   await stage.wait(260);
-  const best = item.c.filter(([, l]) => l <= 0.6);
+  const best = list.filter(([, l]) => l <= good);
   let grown = 0;
   const reveal = () => {
-    const list = item.c.slice(0, 5).map(([m, l]) =>
-      cost(t(m), points(l), { best: l <= 0.6, mine: t(m) === p, grow: () => grown }));
-    if (!known) list.push(cost(p, '?', { mine: true, grow: () => grown }));
-    stage.marks = list;
+    const marks = list.slice(0, 5).map(([m, l]) =>
+      cost(t(m), points(l), { best: l <= good, mine: t(m) === p, grow: () => grown }));
+    if (!list.slice(0, 5).includes(known)) {
+      marks.push(cost(p, loss === null ? '?' : points(loss), { mine: true, best: ok, grow: () => grown }));
+    }
+    stage.marks = marks;
     return stage.tween(260, (k) => (grown = k), { curve: ease.out });
   };
   reveal();
-  const share = near(item.s, state.choose.r);
-  const trap = item.c.find(([, l, h]) => l > 0.6 && h >= 0.2);
+  const trap = list.find(([, l, h]) => l > good && h >= 0.2);
   let line;
-  if (ok) line = crowd(item.s, state.choose.r, 'find it');
-  else if (known && known[2] >= 0.15) line = `${inTen(known[2])} ${groupName(share[0])} play there too.`;
-  else line = crowd(item.s, state.choose.r, 'find the best move');
-  let words2 = say(
-    el('div.big', ok ? (loss < 0.25 ? 'Best.' : 'Good.') : known ? `${points(loss)} points` : 'No.'),
-    el('p', line));
+  if (item.played !== undefined) {
+    const then = list.find(([m]) => m === item.played);
+    if (t(item.played) === p) line = 'The same move as in the game.';
+    else line = then ? `In the game: ${points(then[1])}.` : '';
+  } else if (ok) line = crowd(item.s, state.choose.r, 'find it');
+  else if (known && known[2] >= 0.15) {
+    line = `${inTen(known[2])} ${groupName(near(item.s, state.choose.r)[0])} play there too.`;
+  } else line = crowd(item.s, state.choose.r, 'find the best move');
+  const verdict = ok ? (loss < 0.25 ? 'Best.' : 'Good.') : loss === null ? 'No.' : `${points(loss)} points`;
+  let after = say(el('div.big', verdict), el('p', line));
   for (;;) {
     const next = await choice([['Why', 'why'], ['Next', 'next']]);
     if (!alive()) return undefined;
     if (next === 'next') break;
-    hide(words2);
+    hide(after);
     /* the answer to your move first, then what the best move leads to */
-    const mine = known && !ok ? known : trap;
-    for (const [move, title] of [[mine, mine === known ? 'After yours' : 'The tempting move'], [best[0], 'The best move']]) {
-      if (!move || !move[3] || !move[3].length) continue;
-      const scene = boardAfter(item, way);
+    const mine = known && !ok ? known : item.played !== undefined ? null : trap;
+    for (const [move, title] of [
+      [mine, mine === known ? 'After yours' : 'The tempting move'], [best[0], 'The best move'],
+    ]) {
+      const pv = move && (await Promise.resolve(move[3]));
+      if (!pv || !pv.length) continue;
+      const scene = boardAfter(item, way, swap);
       scene.markLast = false;
       scene.show();
       const head = say(el('div.big.ask', title),
-        el('p', move[1] <= 0.6 ? 'Keeps everything.' : `Costs ${points(move[1]).slice(1)} points.`));
+        el('p', move[1] <= good ? 'Keeps everything.' : `Costs ${points(move[1]).slice(1)} points.`));
       const marks = [];
-      for (const [i, m] of [move[0], ...move[3]].entries()) {
+      for (const [i, m] of [move[0], ...pv].entries()) {
         await stage.wait(i ? 430 : 350);
         if (!alive()) return undefined;
         if (!(await scene.move(t(m), { volume: 0.6 }))) break;
-        marks.push(label(t(m), String(i + 1)));
+        if (m >= 0) marks.push(label(t(m), String(i + 1)));
         stage.marks = marks.slice();
         stage.dirty();
       }
@@ -347,18 +417,98 @@ async function runChoose(item, alive, _, result) {
     }
     table.show();
     reveal();
-    words2 = say(el('div.big', ok ? 'Best.' : known ? `${points(loss)} points` : 'No.'), el('p', line));
+    after = say(el('div.big', verdict), el('p', line));
   }
-  hide(words2);
+  hide(after);
   stage.marks = [];
   stage.sweep(380);
   await stage.wait(200);
   return true;
 }
 
+/** The moves before the moment, at the pace of a hand, slowing down until it is your turn. */
+async function film(item, table, way, swap, alive) {
+  const n = item.m.length;
+  const from = Math.max(0, n - item.film);
+  const scene = boardAfter(item, way, swap, from);
+  stage.size = item.size || 19;
+  scene.show();
+  for (let i = from; i < n; i++) {
+    const left = n - i;
+    await stage.wait(left > 4 ? 170 : 170 + (5 - left) * 130);
+    if (!alive()) return;
+    await scene.move(turned(item.m[i], way, stage.size), { volume: 0.5 + 0.5 * (1 - left / item.film) });
+  }
+  table.show();
+}
+
+/* ---------------------------------------------------------------- your own games */
+
+/** Turns the moves that cost most into questions, one after another, right after the game. */
+export async function review(g, slips, alive) {
+  const items = slips.map(({ n }) => {
+    const item = {
+      id: `m${g.at.replaceAll('-', '')}-${state.games.length}-${n}`,
+      size: g.size, k: 7.5, good: 1.5, film: 8, r: Math.round(state.choose.r), s: {},
+      m: g.moves.slice(0, n), played: g.moves[n],
+    };
+    return item;
+  });
+  /* the network prepares the answers while you think about the first question */
+  let queue = Promise.resolve();
+  for (const item of items) {
+    queue = queue.then(() => alive() && prepare(item)).catch(() => []);
+    item.c = queue.then((list) => list || []);
+  }
+  for (const item of items) {
+    const done = await runChoose(item, alive, () => {});
+    if (!alive() || !done) return;
+  }
+}
+
+/** The best few moves here with what each costs, and how the best and the played one go on. */
+async function prepare(item) {
+  const { game } = boardAfter(item, 0);
+  const sign = game.toMove === 1 ? 1 : -1;
+  const here = await brain.look(game, JUDGE);
+  const top = [...here.policy.entries()]
+    .filter(([p, v]) => p < item.size * item.size && v > 0.02)
+    .sort((a, b) => b[1] - a[1]).slice(0, 5).map(([p]) => p);
+  if (!top.includes(item.played)) top.push(item.played);
+  const list = [];
+  for (const p of top) {
+    const g = game.upTo(game.moves.length);
+    if (!g.play(p)) continue;
+    const look = await brain.look(g, JUDGE);
+    list.push([p, sign * look.blackLead, here.policy[p], [], g, look]);
+  }
+  const best = Math.max(...list.map((c) => c[1]));
+  list.forEach((c) => (c[1] = Math.round((best - c[1]) * 10) / 10));
+  list.sort((a, b) => a[1] - b[1]);
+  for (const c of new Set([list[0], list.find(([p]) => p === item.played)])) {
+    let [, , , pv, g, look] = c;
+    for (let i = 0; i < 5; i++) {
+      let next = 0;
+      look.policy.forEach((v, p) => v > look.policy[next] && (next = p));
+      if (next >= item.size * item.size || !g.play(next)) break;
+      pv.push(next);
+      if (i < 4) look = await brain.look(g, JUDGE);
+    }
+  }
+  const clean = list.map(([p, l, h, pv]) => [p, l, Math.round(h * 100) / 100, pv]);
+  /* it comes back in training, turned and in the other colour, where the film would give it away */
+  const { film: _, ...kept } = item;
+  state.mine[item.id] = { ...kept, c: clean };
+  const ids = Object.keys(state.mine);
+  if (ids.length > 400) delete state.mine[ids[0]];
+  if (!state.again[item.id]) remember(item.id, false);
+  save();
+  return clean;
+}
+
 /** A whole game position appears in the order it was played, sped up to under a second. */
 async function fillBoard(table) {
-  stage.size = 19;
+  stage.size = table.game.size;
   stage.stones = [];
   stage.at.clear();
   const n = table.game.moves.length;
@@ -384,12 +534,14 @@ async function fillBoard(table) {
 
 /* ---------------------------------------------------------------- who is ahead */
 
-const scoreText = (v) =>
+export const scoreText = (v) =>
   Math.abs(v) < 0.25 ? 'Even' : `${v > 0 ? 'Black' : 'White'} +${Math.abs(v).toFixed(1).replace('.0', '')}`;
 
-async function runCount(item, alive, _, result) {
+async function runCount(item, alive, result) {
   const way = Math.floor(Math.random() * 8);
-  const table = boardAfter(item, way);
+  const swap = Math.random() < 0.5;
+  const lead = swap ? -item.v : item.v;
+  const table = boardAfter(item, way, swap);
   stage.look(frame(whole(19), SAY + 72), 800);
   await stage.wait(420);
   if (!alive()) return undefined;
@@ -411,8 +563,8 @@ async function runCount(item, alive, _, result) {
   await new Promise((done) => (settle = done));
   if (!alive()) return undefined;
   hide(button, slide, words);
-  const off = Math.abs(item.v - guess);
-  const ok = off <= 4.5 && (Math.sign(item.v) === Math.sign(guess) || Math.abs(item.v - guess) <= 2.5);
+  const off = Math.abs(lead - guess);
+  const ok = off <= 4.5 && (Math.sign(lead) === Math.sign(guess) || off <= 2.5);
   const s = state.count;
   s.n++;
   s.off = s.off === null ? off : s.off + (off - s.off) / Math.min(s.n, 12);
@@ -422,13 +574,13 @@ async function runCount(item, alive, _, result) {
   result(ok);
   buzz(ok ? 12 : 30);
   const owner = new Float32Array(361);
-  item.o.forEach((v, p) => (owner[turned(p, way)] = v / 9));
+  item.o.forEach((v, p) => (owner[turned(p, way)] = ((swap ? -1 : 1) * v) / 9));
   let t = 0;
   stage.marks = [territory(owner, table.board.stones, () => t)];
   stage.tween(1100, (k, q) => (t = q), { curve: ease.linear });
   await stage.wait(500);
   const after = say(
-    el('div.big', scoreText(item.v)),
+    el('div.big', scoreText(lead)),
     el('p', off < 0.75 ? 'You said exactly that.' : `You were ${off.toFixed(1).replace('.0', '')} off. Usually ${s.off.toFixed(1)}.`));
   await choice([['Next', 1]]);
   if (!alive()) return undefined;
@@ -440,7 +592,7 @@ async function runCount(item, alive, _, result) {
 }
 
 /** A stone on a line, from White +40 to Black +40; finer near the middle. */
-function slider(changed) {
+export function slider(changed) {
   const W = innerWidth;
   const middle = W / 2;
   const reach = W / 2 - 44;
