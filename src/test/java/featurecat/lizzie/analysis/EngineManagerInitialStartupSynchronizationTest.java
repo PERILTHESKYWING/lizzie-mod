@@ -1167,9 +1167,10 @@ class EngineManagerInitialStartupSynchronizationTest {
               "play",
               "set_position",
               "kata-analyze"));
+      SwingUtilities.invokeAndWait(() -> menu.setPdaAndWrn(0, selected ? 0.2 : 0));
+      // The controls follow in an event of their own, which this one comes after.
       SwingUtilities.invokeAndWait(
           () -> {
-            menu.setPdaAndWrn(0, selected ? 0.2 : 0);
             assertFalse(checkbox.isEnabled());
             assertFalse(menu.txtWRN.isEnabled());
           });
