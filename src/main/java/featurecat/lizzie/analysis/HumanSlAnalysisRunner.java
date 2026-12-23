@@ -716,8 +716,8 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   }
 
   /**
-   * Sends {@code requests} at once, so that the engine searches them side by side, and waits until
-   * all are answered or the time is up.
+   * Sends {@code requests} at once, waits until all are answered or the time is up, and stops those
+   * still running then.
    *
    * @return the answers in the order of the requests, null for one that did not come in time
    */
