@@ -268,6 +268,8 @@ final class StudyBoard extends JComponent {
         });
   }
 
+  private static final double SEEN_THROUGH = 0.68;
+
   /** A ring around a point. */
   StudyBoard ring(int point, Color color, int at) {
     return add(
@@ -326,6 +328,21 @@ final class StudyBoard extends JComponent {
     return this;
   }
 
+  /** A stone that is not on the board, seen through: what somebody would have played. */
+  StudyBoard ghost(int point, boolean black, String number, int at) {
+    return add(
+        at,
+        260,
+        (g, grid, t) -> {
+          paintStone(g, grid, point, black, "", t * SEEN_THROUGH, 1);
+          if (number.isEmpty()) return;
+          Graphics2D own = (Graphics2D) g.create();
+          own.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (fade * t)));
+          paintNumber(own, grid.square(), grid.x(point), grid.y(point), black, number);
+          own.dispose();
+        });
+  }
+
   private void paintStone(
       Graphics2D g, Grid grid, int point, boolean black, String number, double alpha, double down) {
     if (alpha <= 0) return;
@@ -362,16 +379,20 @@ final class StudyBoard extends JComponent {
       stoneGraphics.draw(disc);
     }
     if (number != null && !number.isEmpty()) {
-      stoneGraphics.setFont(
-          StudyUi.font(number, true, (int) Math.round(Math.max(11, square * 0.56))));
-      FontMetrics metrics = stoneGraphics.getFontMetrics();
-      stoneGraphics.setColor(black ? new Color(0xf4, 0xf2, 0xec) : new Color(0x1c, 0x1c, 0x1e));
-      stoneGraphics.drawString(
-          number,
-          (float) (x - metrics.stringWidth(number) / 2.0),
-          StudyUi.baseline(metrics, (float) y));
+      paintNumber(stoneGraphics, square, x, y, black, number);
     }
     stoneGraphics.dispose();
+  }
+
+  private static void paintNumber(
+      Graphics2D g, double square, double x, double y, boolean black, String number) {
+    g.setFont(StudyUi.font(number, true, (int) Math.round(Math.max(11, square * 0.56))));
+    FontMetrics metrics = g.getFontMetrics();
+    g.setColor(black ? new Color(0xf4, 0xf2, 0xec) : new Color(0x1c, 0x1c, 0x1e));
+    g.drawString(
+        number,
+        (float) (x - metrics.stringWidth(number) / 2.0),
+        StudyUi.baseline(metrics, (float) y));
   }
 
   private StudyBoard add(int at, int millis, Painter painter) {

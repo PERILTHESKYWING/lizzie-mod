@@ -44,6 +44,8 @@ public record MyGame(
     /** Downloaded, but not analysed yet. */
     WAITING,
     READY,
+    /** Played before the player was followed: not analysed, but it shows their habits. */
+    OLDER,
     /** Nothing to study: too short, another board size, or not this player's. */
     SKIPPED
   }
@@ -75,6 +77,13 @@ public record MyGame(
   MyGame analysed(List<Mistake> found) {
     return new MyGame(
         account, id, date, black, opponent, rank, result, moves, State.READY, found, opened);
+  }
+
+  /** The game when it is only there to learn habits from. */
+  MyGame older() {
+    if (state != State.WAITING) return this;
+    return new MyGame(
+        account, id, date, black, opponent, rank, result, moves, State.OLDER, mistakes, opened);
   }
 
   MyGame looked() {
