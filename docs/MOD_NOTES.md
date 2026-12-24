@@ -240,6 +240,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `Proverb.of`), so nothing is claimed that is not on the board; at most 5 a game. Opening a row plays the mistake and the
   answer that punishes it (`GameMoves.line`, cut by `LocalLine`). `ProverbBook` (`<workdir>/study/proverbs.jsonl`) counts
   in how many games each came up.
+- Highlights (Train menu, `gui/HighlightsTool`, `highlights/`): `Reel` picks a game's 3 to 5 big moments (`Moment`), `Scene`s
+  follow one another as a film (`gui/ReelPainter`, zoomed on the fight, a frame with the better move after each mistake)
+  that plays in the panel; Copy film puts it on the clipboard as an animated GIF (`GifWriter`, no library; `DesktopOutlet`
+  offers the file and the picture), Save film asks where.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko
