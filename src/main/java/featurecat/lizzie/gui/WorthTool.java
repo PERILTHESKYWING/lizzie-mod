@@ -270,7 +270,7 @@ final class WorthTool implements StudyTool {
     notice.hide();
     help.setVisible(false);
     if (page == Page.SIZES) showSizes(sizes.get(node));
-    else verdicts.get(node).ifPresentOrElse(this::showVerdict, () -> restart());
+    else verdicts.get(node).ifPresentOrElse(this::showVerdict, this::showNothing);
     StudyPanel.refresh(view);
   }
 
@@ -376,6 +376,11 @@ final class WorthTool implements StudyTool {
   }
 
   // Tenuki
+
+  /** The last move left no answer near it, or no move elsewhere. */
+  private void showNothing() {
+    line.setText(StudyTexts.get("Study.worth.nothing"));
+  }
 
   private void showVerdict(Tenuki.Verdict verdict) {
     boolean right =

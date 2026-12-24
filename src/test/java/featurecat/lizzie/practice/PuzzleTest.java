@@ -21,8 +21,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -130,6 +132,19 @@ class PuzzleTest {
   }
 
   @Test
+  void aMoveThatWaitsOnTheBoardIsAskedForOnce() {
+    Puzzle early = answered(puzzle(5, 1500), 4, 60);
+    Puzzle clearest = answered(puzzle(7, 1500), 9, 60, 61);
+    Puzzle other = answered(puzzle(9, 1500), 3, 80);
+    assertEquals(List.of(clearest, other), PuzzleFinder.apart(List.of(early, clearest, other)));
+  }
+
+  private static Puzzle answered(Puzzle puzzle, double gap, Integer... right) {
+    return new Puzzle(
+        puzzle.game(), List.of(right), List.of(), gap, puzzle.rating(), puzzle.phase(), false);
+  }
+
+  @Test
   void theRatingIsWhereHalfOfThePlayersFindIt() {
     int middle = PuzzleFinder.rating(new double[] {0.05, 0.1, 0.2, 0.5, 0.7, 0.8, 0.85, 0.9});
     assertEquals(PuzzleRating.DAN, middle, 160);
@@ -217,6 +232,23 @@ class PuzzleTest {
     assertTrue(shipped.size() >= 12, "enough for a first Three minutes");
     PuzzlePool pool = new PuzzlePool(folder.resolve("p.jsonl"), () -> shipped, job -> null, null);
     assertEquals(shipped.size(), pool.waiting(p -> true), "every one can be read");
+    Map<String, List<Puzzle>> games =
+        shipped.stream()
+            .map(line -> Puzzle.read(new JSONObject(line)))
+            .collect(Collectors.groupingBy(p -> p.game().id()));
+    for (List<Puzzle> game : games.values()) {
+      assertEquals(game.size(), PuzzleFinder.apart(game).size(), "the same move asked for twice");
+    }
+  }
+
+  @Test
+  void newPuzzlesOfTheAppJoinTheOnesKept(@TempDir Path folder) throws IOException {
+    Path file = folder.resolve("p.jsonl");
+    Files.writeString(file, puzzle(5, 1500).json() + "\n");
+    List<String> shipped =
+        List.of(puzzle(5, 1500).json().toString(), puzzle(6, 2100).json().toString());
+    PuzzlePool pool = new PuzzlePool(file, () -> shipped, job -> null, null);
+    assertEquals(2, pool.waiting(p -> true));
   }
 
   @Test

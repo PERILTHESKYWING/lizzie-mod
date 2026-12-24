@@ -226,6 +226,16 @@ final class MoveReviewer {
     return judging != null;
   }
 
+  /** The positions with something to find that many players of the rank miss. */
+  int hardSpots() {
+    return (int) judged.stream().filter(entry -> entry.feedback().wasHardSpot()).count();
+  }
+
+  /** How many of {@link #hardSpots()} the player solved. */
+  int hardSpotsSolved() {
+    return (int) judged.stream().filter(entry -> entry.feedback().solved()).count();
+  }
+
   int count(MoveVerdict verdict) {
     int count = 0;
     for (Judged entry : judged) {
