@@ -82,6 +82,24 @@ public final class StudyEngine implements AutoCloseable {
   }
 
   /**
+   * A search of {@code position} that says how far the other moves are behind the best one. Where
+   * that one is so much better that nothing else was tried, the others are searched without it.
+   */
+  public CompletableFuture<StudyAnswer> compare(StudyQuery position, int visits, Job job) {
+    return ask(position.visits(visits), job)
+        .thenCompose(
+            answer -> {
+              boolean compared = answer.moves().stream().skip(1).anyMatch(m -> m.visits() > 1);
+              if (compared || answer.moves().isEmpty()) {
+                return CompletableFuture.completedFuture(answer);
+              }
+              String best = answer.moves().get(0).move();
+              return ask(position.without(best).visits(Math.max(10, visits / 4)), job)
+                  .thenApply(answer::and);
+            });
+  }
+
+  /**
    * Asks {@code query}. The answer comes on one of this engine's threads; it fails with the
    * engine's own message when the engine cannot start or refuses, and with a {@link
    * CancellationException} when {@code job} was cancelled first.

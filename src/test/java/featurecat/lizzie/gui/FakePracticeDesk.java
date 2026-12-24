@@ -3,6 +3,8 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.practice.GameShelf;
+import featurecat.lizzie.practice.PuzzleFinder;
+import featurecat.lizzie.practice.PuzzlePool;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
@@ -18,6 +20,7 @@ final class FakePracticeDesk implements PracticeDesk {
   final StudyEngine engine;
   final HumanLens lens;
   final AnswerLog answers;
+  final PuzzlePool puzzles;
   final MyGames myGames;
   int opened;
   final GameShelf games =
@@ -40,6 +43,8 @@ final class FakePracticeDesk implements PracticeDesk {
     lens = new HumanLens(engine, null);
     myGames = new MyGames(folder.resolve("fox"), new NoFox(), engine);
     answers = new AnswerLog(folder.resolve("answers.jsonl"));
+    puzzles =
+        new PuzzlePool(folder.resolve("puzzles.jsonl"), new PuzzleFinder(games, engine, lens));
   }
 
   @Override
@@ -65,6 +70,11 @@ final class FakePracticeDesk implements PracticeDesk {
   @Override
   public GameShelf games() {
     return games;
+  }
+
+  @Override
+  public PuzzlePool puzzles() {
+    return puzzles;
   }
 
   @Override
