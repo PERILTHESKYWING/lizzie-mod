@@ -1,0 +1,444 @@
+package featurecat.lizzie.mygames;
+
+import featurecat.lizzie.explorer.GameMetadata;
+import featurecat.lizzie.explorer.OpeningImporter;
+import featurecat.lizzie.explorer.PlayedGame;
+import featurecat.lizzie.explorer.SgfReader;
+import featurecat.lizzie.study.GameMoves;
+import featurecat.lizzie.study.GameStudy;
+import featurecat.lizzie.study.StudyEngine;
+import featurecat.lizzie.study.StudyMove;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The player's own finished Fox games: looked for every few minutes, downloaded, and analysed, so
+ * that a game is ready to be studied soon after it ended. A game that is still going on has no
+ * record there and is never touched.
+ *
+ * <p>Everything but the reading methods runs on one thread of its own; the search itself runs on
+ * the study engine's.
+ */
+public final class MyGames implements AutoCloseable {
+  /** Hears what changed, on this class's own thread or the engine's. */
+  public interface Listener {
+    /** The list, its progress or {@link #problem} changed. */
+    void changed();
+
+    /** {@code game} was analysed just now. */
+    void ready(MyGame game);
+  }
+
+  /** Fox has no account of that name. */
+  public static final class NoSuchPlayer extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    NoSuchPlayer(String name) {
+      super("no Fox account named " + name);
+    }
+  }
+
+  /** So many of the newest games are fetched at once, the first time as well. */
+  static final int NEWEST = 5;
+
+  private static final int SHORTEST = 30;
+  private static final Logger LOG = LoggerFactory.getLogger(MyGames.class);
+
+  private final Path folder;
+  private final Path list;
+  private final OpeningImporter.FoxSource source;
+  private final StudyEngine engine;
+  private final Duration first;
+  private final Duration every;
+  private final ScheduledExecutorService thread =
+      Executors.newSingleThreadScheduledExecutor(
+          r -> {
+            Thread t = new Thread(r, "my-games");
+            t.setDaemon(true);
+            return t;
+          });
+
+  // guarded by this
+  private final Map<String, MyGame> games = new LinkedHashMap<>();
+  private Listener listener;
+  private String account = "";
+  private Throwable problem;
+  private String analysing;
+  private double progress;
+  private boolean looking;
+
+  /** Only used on {@link #thread}. */
+  private String uid = "";
+
+  private ScheduledFuture<?> checks;
+  private StudyEngine.Job job = new StudyEngine.Job();
+
+  private volatile boolean held;
+
+  public MyGames(Path folder, OpeningImporter.FoxSource source, StudyEngine engine) {
+    this(folder, source, engine, Duration.ofSeconds(20), Duration.ofMinutes(4));
+  }
+
+  MyGames(
+      Path folder,
+      OpeningImporter.FoxSource source,
+      StudyEngine engine,
+      Duration first,
+      Duration every) {
+    this.folder = folder;
+    this.list = folder.resolve("games.jsonl");
+    this.source = source;
+    this.engine = engine;
+    this.first = first;
+    this.every = every;
+    load();
+  }
+
+  private void load() {
+    if (!Files.exists(list)) return;
+    try {
+      for (String line : Files.readAllLines(list, StandardCharsets.UTF_8)) {
+        if (line.isBlank()) continue;
+        try {
+          MyGame game = MyGame.read(new JSONObject(line));
+          games.put(game.id(), game);
+        } catch (JSONException | IllegalArgumentException e) {
+          LOG.warn("Skipped a game that cannot be read", e);
+        } catch (java.time.DateTimeException e) {
+          LOG.warn("Skipped a game with a broken date", e);
+        }
+      }
+    } catch (IOException e) {
+      LOG.warn("The games in {} could not be read", list, e);
+    }
+  }
+
+  public synchronized void listen(Listener listener) {
+    this.listener = listener;
+  }
+
+  /** Follows the player called {@code name} from now on, or nobody when it is empty. */
+  public void follow(String name) {
+    String wanted = name == null ? "" : name.trim();
+    synchronized (this) {
+      if (wanted.equals(account)) return;
+      account = wanted;
+      problem = null;
+      looking = !wanted.isEmpty();
+    }
+    onThread(
+        () -> {
+          if (checks != null) checks.cancel(false);
+          checks = null;
+          job.cancel();
+          job = new StudyEngine.Job();
+          uid = "";
+          synchronized (this) {
+            analysing = null;
+          }
+          if (wanted.isEmpty()) return;
+          checks =
+              thread.scheduleWithFixedDelay(
+                  this::check, first.toMillis(), every.toMillis(), TimeUnit.MILLISECONDS);
+        });
+    tellChanged();
+  }
+
+  /** Looks for new games now instead of waiting for the next time. */
+  public void look() {
+    synchronized (this) {
+      if (account.isEmpty()) return;
+      looking = true;
+    }
+    tellChanged();
+    onThread(this::check);
+  }
+
+  private void onThread(Runnable work) {
+    try {
+      thread.execute(work);
+    } catch (RejectedExecutionException e) {
+      LOG.debug("The app is closing");
+    }
+  }
+
+  public synchronized String account() {
+    return account;
+  }
+
+  /** The player's games worth a look, newest first. */
+  public synchronized List<MyGame> games() {
+    return games.values().stream()
+        .filter(g -> g.account().equals(account) && g.state() != MyGame.State.SKIPPED)
+        .sorted(newest())
+        .toList();
+  }
+
+  /** Fox numbers its games by the time they started. */
+  private static Comparator<MyGame> newest() {
+    Comparator<MyGame> byDate =
+        Comparator.comparing(
+            MyGame::date, Comparator.nullsFirst(Comparator.<LocalDate>naturalOrder()));
+    return byDate.thenComparing(MyGame::id).reversed();
+  }
+
+  /** What kept the last look from working, or null. */
+  public synchronized Throwable problem() {
+    return problem;
+  }
+
+  /** Whether it is asking Fox for a list right now, or about to for a new name. */
+  public synchronized boolean isLooking() {
+    return looking;
+  }
+
+  /** The share of {@code game} that is analysed, from 0 to 1, or -1 while it waits its turn. */
+  public synchronized double progress(MyGame game) {
+    return game.id().equals(analysing) ? progress : -1;
+  }
+
+  /** The record of {@code game}, with its analysis once it is ready. */
+  public Path file(MyGame game) {
+    return folder.resolve(game.id() + ".sgf");
+  }
+
+  /** The moves of {@code game}, or null when its record cannot be read as a game. */
+  public PlayedGame played(MyGame game) throws IOException {
+    String sgf = Files.readString(file(game), StandardCharsets.UTF_8);
+    GameMetadata info = metadata(sgf);
+    return info == null ? null : PlayedGame.read(game.id(), info, sgf);
+  }
+
+  /** Lets the engine rest while it is wanted elsewhere, such as in a game against it. */
+  public void hold(boolean value) {
+    held = value;
+  }
+
+  /** The player has looked at {@code game}. */
+  public void opened(MyGame game) {
+    if (game.opened()) return;
+    onThread(
+        () -> {
+          keep(game.looked());
+          tellChanged();
+        });
+  }
+
+  // On its own thread
+
+  private void check() {
+    String name;
+    synchronized (this) {
+      name = account;
+      looking = true;
+    }
+    Throwable failure = null;
+    try {
+      if (uid.isEmpty()) uid = source.findUid(name);
+      if (uid == null || uid.isEmpty()) {
+        uid = "";
+        throw new NoSuchPlayer(name);
+      }
+      List<OpeningImporter.FoxGame> newest = source.games(uid, "0");
+      for (OpeningImporter.FoxGame game : newest.subList(0, Math.min(NEWEST, newest.size()))) {
+        boolean known;
+        synchronized (this) {
+          known = games.containsKey(game.id());
+        }
+        if (!known) fetch(name, game);
+      }
+    } catch (IOException | RuntimeException e) {
+      LOG.info("Fox games of the player: {}", e.toString());
+      failure = e;
+    }
+    synchronized (this) {
+      looking = false;
+      problem = failure;
+    }
+    tellChanged();
+    analyseNext();
+  }
+
+  private void fetch(String name, OpeningImporter.FoxGame listed) throws IOException {
+    if (!listed.id().matches("[0-9A-Za-z_-]{1,64}")) return; // it becomes a file name
+    String sgf = source.toSgf(source.download(listed.id()));
+    MyGame game = read(name, listed, sgf);
+    if (game == null) return; // not over yet: it is asked for again
+    if (game.state() != MyGame.State.SKIPPED) write(file(game), sgf);
+    keep(game);
+    tellChanged();
+  }
+
+  /** The game as this player's, or null while it has no result. */
+  static MyGame read(String name, OpeningImporter.FoxGame listed, String sgf) {
+    GameMetadata info = metadata(sgf);
+    if (info == null || info.result().isBlank()) return null;
+    PlayedGame played = PlayedGame.read(listed.id(), info, sgf);
+    boolean black = same(info.blackPlayer(), name);
+    boolean mine = black || same(info.whitePlayer(), name);
+    boolean good =
+        mine
+            && played != null
+            && played.length() >= SHORTEST
+            && info.width() == 19
+            && info.height() == 19;
+    char winner = Character.toUpperCase(info.result().charAt(0));
+    MyGame.Result result =
+        winner == 'B' || winner == 'W'
+            ? (winner == 'B') == black ? MyGame.Result.WON : MyGame.Result.LOST
+            : MyGame.Result.DRAW;
+    return new MyGame(
+        name,
+        listed.id(),
+        listed.date(),
+        black,
+        black ? info.whitePlayer() : info.blackPlayer(),
+        black ? info.whiteRank() : info.blackRank(),
+        result,
+        played == null ? 0 : played.length(),
+        good ? MyGame.State.WAITING : MyGame.State.SKIPPED,
+        List.of(),
+        false);
+  }
+
+  private static GameMetadata metadata(String sgf) {
+    try {
+      List<SgfReader.Node> roots = SgfReader.parse(sgf);
+      return roots.isEmpty() ? null : GameMetadata.of(roots.get(0), "fox");
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
+  }
+
+  private static boolean same(String player, String name) {
+    return player.trim().equalsIgnoreCase(name.trim());
+  }
+
+  private void analyseNext() {
+    MyGame next;
+    synchronized (this) {
+      if (analysing != null) return;
+      next =
+          games().stream().filter(g -> g.state() == MyGame.State.WAITING).findFirst().orElse(null);
+      if (next == null) return;
+      analysing = next.id();
+      progress = 0;
+    }
+    StudyEngine.Job own = job;
+    try {
+      String sgf = Files.readString(file(next), StandardCharsets.UTF_8);
+      PlayedGame played = PlayedGame.read(next.id(), metadata(sgf), sgf);
+      GameAnalysis analysis = new GameAnalysis(played);
+      analysis
+          .run(engine, own, () -> held, this::progressed)
+          .whenComplete((done, failure) -> onThread(() -> over(next, own, analysis, sgf, failure)));
+    } catch (IOException | RuntimeException e) {
+      LOG.warn("Game {} could not be read back", next.id(), e);
+      over(next, own, null, null, e);
+    }
+  }
+
+  private void progressed(double share) {
+    boolean told;
+    synchronized (this) {
+      told = (int) (share * 100) != (int) (progress * 100);
+      progress = share;
+    }
+    if (told) tellChanged();
+  }
+
+  private void over(
+      MyGame game, StudyEngine.Job own, GameAnalysis analysis, String sgf, Throwable failure) {
+    if (own != job) return;
+    Throwable wrong = failure;
+    MyGame ready = null;
+    if (wrong == null) {
+      try {
+        write(file(game), analysis.record(sgf));
+        ready = game.analysed(mistakes(analysis.moves(game.black())));
+        keep(ready);
+      } catch (IOException | RuntimeException e) {
+        wrong = e;
+      }
+    }
+    synchronized (this) {
+      analysing = null;
+      if (wrong != null && !GameStudy.isCancelled(wrong)) problem = wrong;
+    }
+    tellChanged();
+    if (ready == null) return; // the next look tries again
+    Listener told;
+    synchronized (this) {
+      told = listener;
+    }
+    if (told != null) told.ready(ready);
+    analyseNext();
+  }
+
+  private static List<MyGame.Mistake> mistakes(List<StudyMove> moves) {
+    List<MyGame.Mistake> mistakes = new ArrayList<>();
+    for (StudyMove move : moves) {
+      if (GameMoves.isMistake(move)) {
+        mistakes.add(new MyGame.Mistake(move.number(), move.played(), move.pointsLost()));
+      }
+    }
+    return mistakes;
+  }
+
+  private void keep(MyGame game) {
+    synchronized (this) {
+      games.put(game.id(), game);
+    }
+    try {
+      Files.createDirectories(folder);
+      Files.writeString(
+          list,
+          game.json() + "\n",
+          StandardCharsets.UTF_8,
+          StandardOpenOption.CREATE,
+          StandardOpenOption.APPEND);
+    } catch (IOException e) {
+      LOG.warn("Game {} could not be noted", game.id(), e);
+    }
+  }
+
+  private static void write(Path file, String text) throws IOException {
+    Files.createDirectories(file.toAbsolutePath().getParent());
+    Path next = file.resolveSibling(file.getFileName() + ".new");
+    Files.writeString(next, text, StandardCharsets.UTF_8);
+    Files.move(next, file, StandardCopyOption.REPLACE_EXISTING);
+  }
+
+  private void tellChanged() {
+    Listener told;
+    synchronized (this) {
+      told = listener;
+    }
+    if (told != null) told.changed();
+  }
+
+  @Override
+  public void close() {
+    thread.shutdownNow();
+  }
+}

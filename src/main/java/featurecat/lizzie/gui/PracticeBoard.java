@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.study.StudyQuery;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -171,6 +172,22 @@ final class PracticeBoard extends StudyPart {
           at[0]++;
         });
     player.start();
+  }
+
+  /** Plays a line on from {@code from}, at most {@code most} moves of it. */
+  void playLine(GoPosition from, List<String> line, int most, int beat) {
+    show(from);
+    List<Integer> points = new ArrayList<>();
+    List<Byte> colours = new ArrayList<>();
+    boolean black = from.isBlackToMove();
+    for (String move : line) {
+      int point = StudyQuery.point(move, from.width(), from.height());
+      if (point < 0 || points.size() >= most) break;
+      points.add(point);
+      colours.add(black ? GoPosition.BLACK : GoPosition.WHITE);
+      black = !black;
+    }
+    if (!points.isEmpty()) playOut(points, colours, beat, () -> {});
   }
 
   boolean isPlaying() {
