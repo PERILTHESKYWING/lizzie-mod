@@ -46,6 +46,7 @@ final class LiveStudyDesk implements StudyDesk {
   private final StudyEngine engine;
   private final HumanLens lens;
   private final StudyBoard drawing = new StudyBoard(this::grid, this::stone);
+  private final Supplier<Board> board;
   private final Supplier<Config> config;
   private final Set<Object> hiding = new HashSet<>();
   private final PracticeDesk practice;
@@ -60,8 +61,9 @@ final class LiveStudyDesk implements StudyDesk {
       Supplier<Leelaz> boardEngine,
       Supplier<Config> config) {
     this.frame = frame;
-    this.game = new LiveGrillMeHost(frame, board, boardEngine, config);
+    this.board = board;
     this.config = config;
+    this.game = new LiveGrillMeHost(frame, board, boardEngine, config);
     this.settings = new StudySettings(config);
     drawing.over(p -> game.occupied(p % game.boardWidth(), p / game.boardWidth()));
     this.engine = new StudyEngine(() -> start(config.get()));
@@ -170,6 +172,13 @@ final class LiveStudyDesk implements StudyDesk {
   }
 
   @Override
+  public String result() {
+    Board current = board.get();
+    String result = current == null ? null : current.getHistory().getGameInfo().getResult();
+    return result == null ? "" : result;
+  }
+
+  @Override
   public ProverbBook proverbs() {
     if (proverbs == null) proverbs = new ProverbBook(folder().resolve("proverbs.jsonl"));
     return proverbs;
@@ -223,7 +232,8 @@ final class LiveStudyDesk implements StudyDesk {
         Board.boardWidth);
   }
 
-  private BufferedImage stone(boolean black, int size) {
+  @Override
+  public BufferedImage stone(boolean black, int size) {
     Config current = config.get();
     if (current == null || current.theme == null || size <= 0) return null;
     if (stones == null || stonesOf != current.theme) {

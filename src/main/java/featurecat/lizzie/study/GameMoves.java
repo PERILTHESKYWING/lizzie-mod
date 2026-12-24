@@ -108,6 +108,23 @@ public final class GameMoves {
         question);
   }
 
+  /**
+   * How the game stands.
+   *
+   * @param lead Black's lead in points
+   * @param winrate Black's chance to win, from 0 to 1
+   */
+  public record Outlook(double lead, double winrate) {}
+
+  /** How the game stands at {@code node}, or null when it was not analysed. */
+  public static Outlook outlook(BoardHistoryNode node) {
+    BoardData data = node.getData();
+    if (!analysed(data)) return null;
+    double lead = sideToMove(data.scoreMean, data.scoreMeanIsBlackPerspective, data.blackToPlay);
+    double winrate = data.winrate / 100;
+    return data.blackToPlay ? new Outlook(lead, winrate) : new Outlook(-lead, 1 - winrate);
+  }
+
   /** The engine's move in the position of {@code node}, or null when it was not analysed. */
   public static String best(BoardHistoryNode node) {
     List<Candidate> candidates = candidates(node.getData());

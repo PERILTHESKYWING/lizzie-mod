@@ -4,6 +4,8 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "Highlights". The three to five big moments of a game as a short film, with the move that would
+  have been better. Copy it and paste it into any chat, or save it as an animated picture.
 - New in the Train menu: "Proverbs". The old sayings your mistakes went against, each with the move, the answer that
   punishes it and the better move, and over all your games which saying you go against most.
 - New in the Train menu: "Ask why". Click any point: it is played for you, and the board shows the answer to it, what dies
