@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -686,7 +687,7 @@ class HumanSlAnalysisRunnerTest {
   }
 
   @Test
-  void chooseMove_aKyuLevelSamplesItsPreAlphaZeroPolicyFromTwoSymmetries() throws Exception {
+  void chooseMove_aLevelPlaysTheOddsOfItsRankFromOneSearch() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
       boardWithHistory(history);
@@ -702,22 +703,124 @@ class HumanSlAnalysisRunnerTest {
       java.util.Optional<HumanMoveChoice> choice =
           runner.chooseMove(
               history.getCurrentHistoryNode(),
-              featurecat.lizzie.training.CoachLevel.KYU_10.play(),
+              featurecat.lizzie.training.CoachLevel.DAN_3.play(),
               Duration.ofSeconds(1));
 
       assertEquals("B2", choice.orElseThrow().move());
       assertEquals(1, process.sentRequests.size());
-      JSONObject probe = process.sentRequests.get(0);
-      assertEquals(1, probe.getInt("maxVisits"));
+      JSONObject settings = process.sentRequests.get(0).getJSONObject("overrideSettings");
+      assertEquals("rank_3d", settings.getString("humanSLProfile"));
+      assertEquals(2, settings.getInt("rootNumSymmetriesToSample"));
       assertEquals(
-          "preaz_20k", probe.getJSONObject("overrideSettings").getString("humanSLProfile"));
-      assertEquals(2, probe.getJSONObject("overrideSettings").getInt("rootNumSymmetriesToSample"));
+          process.sentRequests.get(0).getInt("maxVisits") / 20,
+          settings.getInt("numSearchThreads"),
+          "KataGo wants 20 visits for each thread");
       runner.close();
     }
   }
 
   @Test
-  void chooseMove_aDanLevelSearchesWithItsConfigAndPlaysGenmovesChoice() throws Exception {
+  void chooseMove_aHandicapGameIsPlayedAsWhiteAgainstAWeakerRank() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      boardWithHistory(history);
+      FakeProcess process =
+          new FakeProcess(
+              request ->
+                  new JSONObject()
+                      .put("id", request.getString("id"))
+                      .put("humanPolicy", new JSONObject().put("B2", 0.6)));
+      HumanSlAnalysisRunner runner =
+          new HumanSlAnalysisRunner(List.of("katago", "analysis"), ignored -> process);
+
+      runner.chooseMove(
+          history.getCurrentHistoryNode(),
+          featurecat.lizzie.training.CoachLevel.DAN_3.play().givingHandicap(4),
+          Duration.ofSeconds(1));
+
+      assertEquals(
+          "rank_2k_3d",
+          process
+              .sentRequests
+              .get(0)
+              .getJSONObject("overrideSettings")
+              .getString("humanSLProfile"));
+      runner.close();
+    }
+  }
+
+  @Test
+  void chooseMove_theTeacherAsksWhatEachGoodMoveLeavesThePlayer() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      boardWithHistory(history);
+      List<String> lookedAt = new CopyOnWriteArrayList<>();
+      // After C3 some players of the rank find A1 and the others lose 9 points; after B2 all do.
+      FakeProcess process =
+          new FakeProcess(
+              request -> {
+                JSONObject answer = new JSONObject().put("id", request.getString("id"));
+                if (request.getJSONArray("moves").length() == 0) {
+                  return answer
+                      .put("humanPolicy", new JSONObject().put("B2", 0.5).put("C3", 0.5))
+                      .put("rootInfo", new JSONObject().put("winrate", 0.5).put("scoreLead", 0.0))
+                      .put(
+                          "moveInfos",
+                          new JSONArray()
+                              .put(searchedMove("B2", 0.0, 40, 0).put("scoreLead", 0.0))
+                              .put(searchedMove("C3", 0.0, 40, 1).put("scoreLead", 0.0)));
+                }
+                String move = request.getJSONArray("moves").getJSONArray(0).getString(1);
+                lookedAt.add(move);
+                boolean problem = "C3".equals(move);
+                return answer
+                    .put(
+                        "humanPolicy",
+                        new JSONObject()
+                            .put("A1", problem ? 0.4 : 1.0)
+                            .put("A3", problem ? 0.6 : 0.0))
+                    .put("rootInfo", new JSONObject().put("scoreLead", 0.0))
+                    .put(
+                        "moveInfos",
+                        new JSONArray()
+                            .put(searchedMove("A1", 0.0, 40, 0).put("scoreLead", 0.0))
+                            .put(searchedMove("A3", -0.5, 20, 1).put("scoreLead", -9.0)));
+              });
+      HumanSlAnalysisRunner runner =
+          new HumanSlAnalysisRunner(List.of("katago", "analysis"), ignored -> process);
+      featurecat.lizzie.training.HumanSlPlaySettings teacher =
+          featurecat.lizzie.training.CoachLevel.DAN_3
+              .play()
+              .inStyle(featurecat.lizzie.opponent.OpponentStyles.TEACHER);
+
+      int problems = 0;
+      for (int game = 0; game < 100; game++) {
+        if ("C3"
+            .equals(
+                runner
+                    .chooseMove(history.getCurrentHistoryNode(), teacher, Duration.ofSeconds(5))
+                    .orElseThrow()
+                    .move())) {
+          problems++;
+        }
+      }
+
+      assertEquals(200, lookedAt.size());
+      assertTrue(lookedAt.containsAll(List.of("B2", "C3")));
+      // The odds are 6 to 1 for C3, 86 of 100; without the teacher it would be 50.
+      assertTrue(problems > 65, "the problem was set " + problems + " times in 100");
+      JSONObject ahead = process.sentRequests.get(1);
+      assertEquals(
+          "rank_3d",
+          ahead.getJSONObject("overrideSettings").getString("humanSLProfile"),
+          "the player is taken to be of the opponent's rank");
+      assertEquals(1, ahead.getJSONArray("analyzeTurns").getInt(0));
+      runner.close();
+    }
+  }
+
+  @Test
+  void chooseMove_theStrongestLevelLetsTheSearchDecide() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
       boardWithHistory(history);
@@ -759,6 +862,7 @@ class HumanSlAnalysisRunnerTest {
       assertEquals(0.01, settings.getDouble("humanSLChosenMovePiklLambda"), 1e-12);
       assertEquals(1.0, settings.getDouble("humanSLRootExploreProbWeightless"), 1e-12);
       assertEquals(8, settings.getInt("numSearchThreads"));
+      assertFalse(settings.has("chosenMoveTemperature"), "the move is drawn here, not there");
       assertEquals(0.0, settings.getDouble("wideRootNoise"), 1e-12);
       assertEquals("SIDETOMOVE", settings.getString("reportAnalysisWinratesAs"));
       assertTrue(settings.has("maxTime"), "the search still stops within the move budget");

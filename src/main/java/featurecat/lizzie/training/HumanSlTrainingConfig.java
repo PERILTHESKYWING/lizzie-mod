@@ -1,5 +1,7 @@
 package featurecat.lizzie.training;
 
+import featurecat.lizzie.opponent.OpponentStyle;
+import featurecat.lizzie.opponent.OpponentStyles;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
@@ -15,6 +17,10 @@ public final class HumanSlTrainingConfig {
   public final TrainingMode mode;
   public final OpponentPreset opponentPreset;
   public final CoachLevel level;
+
+  /** The AI's character: which of its rank's moves it likes more. */
+  public final OpponentStyle style;
+
   public final PlayerColor playerColor;
   public final HumanThinkTime.Pace pace;
 
@@ -29,6 +35,7 @@ public final class HumanSlTrainingConfig {
     mode = Objects.requireNonNull(builder.mode, "mode");
     opponentPreset = Objects.requireNonNull(builder.opponentPreset, "opponentPreset");
     level = Objects.requireNonNull(builder.level, "level");
+    style = Objects.requireNonNull(builder.style, "style");
     playerColor = Objects.requireNonNull(builder.playerColor, "playerColor");
     pace = Objects.requireNonNull(builder.pace, "pace");
     moveTimeSeconds = Math.max(2, builder.moveTimeSeconds);
@@ -49,7 +56,9 @@ public final class HumanSlTrainingConfig {
 
   /** How the AI plays its moves; empty for the retired presets, which still pick by profile. */
   public Optional<HumanSlPlaySettings> play() {
-    return opponentPreset == OpponentPreset.RANK ? Optional.of(level.play()) : Optional.empty();
+    return opponentPreset == OpponentPreset.RANK
+        ? Optional.of(level.play().inStyle(style).givingHandicap(handicap))
+        : Optional.empty();
   }
 
   public int analysisVisits() {
@@ -75,6 +84,7 @@ public final class HumanSlTrainingConfig {
     private TrainingMode mode = TrainingMode.LIVE_FEEDBACK;
     private OpponentPreset opponentPreset = OpponentPreset.RANK;
     private CoachLevel level = CoachLevel.DEFAULT;
+    private OpponentStyle style = OpponentStyles.NATURAL;
     private PlayerColor playerColor = PlayerColor.RANDOM;
     private HumanThinkTime.Pace pace = HumanThinkTime.Pace.NATURAL;
     private int moveTimeSeconds = 10;
@@ -94,6 +104,11 @@ public final class HumanSlTrainingConfig {
 
     public Builder level(CoachLevel value) {
       level = value;
+      return this;
+    }
+
+    public Builder style(OpponentStyle value) {
+      style = value;
       return this;
     }
 

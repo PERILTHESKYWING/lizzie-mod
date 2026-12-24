@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.training.HumanSlTrainingConfig.PlayerColor;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ class HumanSlTrainingPreferencesTest {
         HumanSlTrainingConfig.builder()
             .mode(TrainingMode.LIVE_ANALYSIS)
             .level(CoachLevel.STRONG_DAN_7)
+            .style(OpponentStyles.INFLUENCE)
             .playerColor(PlayerColor.WHITE)
             .pace(HumanThinkTime.Pace.SLOW)
             .handicap(2)
@@ -30,6 +32,7 @@ class HumanSlTrainingPreferencesTest {
     assertEquals(TrainingMode.LIVE_ANALYSIS, restored.config().mode);
     assertEquals(OpponentPreset.RANK, restored.config().opponentPreset);
     assertEquals(CoachLevel.STRONG_DAN_7, restored.config().level);
+    assertEquals(OpponentStyles.INFLUENCE, restored.config().style);
     assertEquals(PlayerColor.WHITE, restored.config().playerColor);
     assertEquals(HumanThinkTime.Pace.SLOW, restored.config().pace);
     assertEquals(10, restored.config().moveTimeSeconds, "the search budget is not a setting");
@@ -47,6 +50,7 @@ class HumanSlTrainingPreferencesTest {
     assertEquals(TrainingMode.LIVE_FEEDBACK, restored.config().mode);
     assertEquals(OpponentPreset.RANK, restored.config().opponentPreset);
     assertEquals(CoachLevel.DAN_3, restored.config().level);
+    assertEquals(OpponentStyles.NATURAL, restored.config().style);
     assertEquals(PlayerColor.RANDOM, restored.config().playerColor);
     assertEquals(10, restored.config().moveTimeSeconds);
     assertEquals(0, restored.config().handicap);

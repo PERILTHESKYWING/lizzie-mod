@@ -8,8 +8,10 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
+import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /** Colours and drawing helpers shared by the parts of the AI Coach panel. */
 final class CoachPaint {
@@ -143,34 +145,52 @@ final class CoachPaint {
     return ellipsis;
   }
 
-  /** Splits {@code value} into lines; CJK text may break between any two characters. */
+  /**
+   * Splits {@code value} into lines. Chinese and Japanese break between any two characters, except
+   * that no line starts with a full stop or comma; other languages, Korean too, between words.
+   */
   static List<String> wrap(String value, FontMetrics metrics, int width) {
     List<String> lines = new ArrayList<>();
     if (value == null || value.isEmpty()) {
       return lines;
     }
-    StringBuilder line = new StringBuilder();
-    int lastSpace = -1;
-    for (int i = 0; i < value.length(); i++) {
-      char c = value.charAt(i);
-      line.append(c);
-      if (c == ' ') {
-        lastSpace = line.length() - 1;
-      }
-      if (metrics.stringWidth(line.toString()) > width && line.length() > 1) {
-        if (lastSpace > 0) {
-          lines.add(line.substring(0, lastSpace));
-          line.delete(0, lastSpace + 1);
-        } else {
-          lines.add(line.substring(0, line.length() - 1));
-          line.delete(0, line.length() - 1);
+    BreakIterator breaks = BreakIterator.getLineInstance(Locale.ROOT);
+    breaks.setText(value);
+    int start = 0;
+    while (start < value.length()) {
+      int fits = longestFit(value, start, metrics, width);
+      int end = value.length();
+      if (fits < end) {
+        // The spaces at the end of a line need no room.
+        int spaces = fits;
+        while (spaces < end && value.charAt(spaces) == ' ') {
+          spaces++;
         }
-        lastSpace = line.lastIndexOf(" ");
+        end = breaks.isBoundary(spaces) ? spaces : breaks.preceding(spaces);
+        while (end > start && insideKoreanWord(value, end)) {
+          end = breaks.preceding(end);
+        }
+        // A single word wider than the line is cut where it no longer fits.
+        end = end > start ? end : fits;
       }
-    }
-    if (line.length() > 0) {
-      lines.add(line.toString());
+      lines.add(value.substring(start, end).stripTrailing());
+      start = end;
     }
     return lines;
+  }
+
+  /** Java breaks Korean before any syllable, but Korean text breaks at spaces only. */
+  private static boolean insideKoreanWord(String value, int end) {
+    return value.charAt(end - 1) != ' '
+        && Character.UnicodeScript.of(value.charAt(end)) == Character.UnicodeScript.HANGUL;
+  }
+
+  /** The end of the longest piece from {@code start} that fits, at least one character. */
+  private static int longestFit(String value, int start, FontMetrics metrics, int width) {
+    int end = start + 1;
+    while (end < value.length() && metrics.stringWidth(value.substring(start, end + 1)) <= width) {
+      end++;
+    }
+    return end;
   }
 }

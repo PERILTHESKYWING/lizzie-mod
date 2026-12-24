@@ -2,10 +2,9 @@ package featurecat.lizzie.analysis;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlPlaySettings;
 import java.util.List;
@@ -14,8 +13,8 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
 class HumanSlChosenMoveTest {
-  /** 3 dan: lambda 0.75, passes keep their search share, the temperature damps every move. */
-  private static final HumanSlPlaySettings THREE_DAN = CoachLevel.DAN_3.play();
+  /** Lambda 0.75, and a temperature of 0.5 that damps every move. */
+  private static final HumanSlPlaySettings THREE_DAN = play(0.75, 0.5);
 
   @Test
   void humanOddsAreCutByTheUtilityAMoveLosesOverLambda() {
@@ -86,15 +85,15 @@ class HumanSlChosenMoveTest {
 
   @Test
   void aLowLambdaLetsKataGoOverruleThePopularMistake() {
-    // 11 dan: lambda 0.01. Most players answer at D4, but it loses 0.2 utility to C3.
+    // Lambda 0.01. Most players answer at D4, but it loses 0.2 utility to C3.
     JSONArray infos = new JSONArray().put(searched("D4", -0.2, 300)).put(searched("C3", 0.0, 100));
     List<HumanLikeMoveSelector.Candidate> human =
         List.of(candidate("D4", 0.9), candidate("C3", 0.1));
 
-    assertEquals("C3", choose(infos, human, CoachLevel.DAN_11.play(), false, 0.001));
-    assertEquals("C3", choose(infos, human, CoachLevel.DAN_11.play(), false, 0.999));
-    // At 1 dan (lambda 0.75) the popular move keeps most of its odds.
-    assertEquals("D4", choose(infos, human, CoachLevel.DAN_1.play(), false, 0.0));
+    assertEquals("C3", choose(infos, human, play(0.01, 0.5), false, 0.001));
+    assertEquals("C3", choose(infos, human, play(0.01, 0.5), false, 0.999));
+    // At lambda 0.75 the popular move keeps most of its odds.
+    assertEquals("D4", choose(infos, human, THREE_DAN, false, 0.0));
   }
 
   @Test
@@ -166,17 +165,29 @@ class HumanSlChosenMoveTest {
   }
 
   @Test
-  void everySearchLevelLeavesTheChoiceToTheClientAndKeepsGenmovesNoise() {
+  void everyLevelLeavesTheChoiceToTheClientAndKeepsGenmovesNoise() {
     for (CoachLevel level : CoachLevel.values()) {
       HumanSlPlaySettings play = level.play();
-      if (!play.searches()) {
-        continue;
-      }
       assertEquals(1.0, play.searchOverrides().get("humanSLChosenMoveProp"), level.name());
       assertEquals(0.0, play.searchOverrides().get("wideRootNoise"), level.name());
-      assertTrue(play.ignorePass(), level.name());
+      assertEquals(true, play.searchOverrides().get("humanSLChosenMoveIgnorePass"), level.name());
     }
-    assertFalse(CoachLevel.KYU_1.play().searches());
+  }
+
+  private static HumanSlPlaySettings play(double lambda, double temperature) {
+    return new HumanSlPlaySettings(
+        "rank_3d",
+        60,
+        lambda,
+        0.5,
+        2.0,
+        temperature,
+        temperature,
+        1.0,
+        0.1,
+        0.3,
+        1,
+        OpponentStyles.NATURAL);
   }
 
   private static String choose(
@@ -185,7 +196,8 @@ class HumanSlChosenMoveTest {
       HumanSlPlaySettings play,
       boolean allowPass,
       double random) {
-    return HumanSlChosenMove.choose(infos, human, play, 200, 19, 19, allowPass, random);
+    HumanSlChosenMove.Weights weights = HumanSlChosenMove.weights(infos, human, play, allowPass);
+    return HumanSlChosenMove.draw(weights.moves(), weights.values(), play, 200, 19, 19, random);
   }
 
   private static JSONObject searched(String move, double utility, int visits) {
