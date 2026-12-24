@@ -272,6 +272,16 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   is the guess, and when the move comes both are compared with KataGo. While a live game is on the board `gui/LiveAlerts`
   shows a card at a decisive moment (`study/LiveMoment`: one good move, or the last move lost 4+ points; never before
   move 20), at most every 8 moves, and marks the task bar; "Not in this game" ends it.
+- Your ghost (Train menu, `gui/GhostTool`, `gui/GhostHome`, `ghost/`): no network is trained. `PlayerHabits` learns the
+  player's openings (position by position), corner patterns and shapes from their games, with their opponents as the
+  measure of what is usual, and changes the odds the human network gives each move at their rank (`Ghost.guess`).
+  Measured on two Fox amateurs (games left out): the ghost's first choice is the player's move for 53% of the first 20
+  moves against 43% for the bare rank at 2k, 44% against 38% at 8k; later in the game the habits add 3 points or
+  nothing, so do not promise more than "openings and shapes". A move is a Habit when the ghost plays the same 2+ point
+  mistake, Better or Worse when it differs from the ghost's choice by 2+ points (`GhostStudy`). In the AI Coach it is
+  one more `OpponentStyle` (`GhostStyle`), offered once a ghost was made. The game on the board is never learnt from.
+  The player's own ghost learns from `MyGames.all`: 60 games, the older ones fetched one a second and kept unanalysed
+  (`MyGame.State.OLDER`). A finished game against it goes into the answer log (kind "ghost").
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

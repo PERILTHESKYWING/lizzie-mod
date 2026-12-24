@@ -1,6 +1,8 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.BoardPositionAdapter;
+import featurecat.lizzie.ghost.Ghost;
+import featurecat.lizzie.ghost.GhostMaker;
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.BoardData;
@@ -117,6 +119,17 @@ interface StudyDesk extends HumanNetworkSource {
     for (int point : points) {
       if (point >= 0) game.play(point % game.boardWidth(), point / game.boardWidth());
     }
+  }
+
+  /** Where ghosts come from. */
+  GhostMaker ghosts();
+
+  /** Opens the AI Coach's sheet to play {@code ghost}. */
+  void playGhost(Ghost ghost);
+
+  /** The AI Coach game against a ghost on the board now, or null. */
+  default GhostHome.Game ghostGame() {
+    return null;
   }
 
   /** Starts Grill Me on these mistakes; false when it cannot start. */

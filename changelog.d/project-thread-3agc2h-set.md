@@ -1,0 +1,1 @@
+- Five more puzzles come with the Practice window, checked with KataGo.

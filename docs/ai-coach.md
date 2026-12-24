@@ -108,6 +108,10 @@ prefers moves where a fifth to three fifths find it and it matters. More than 12
 takes moves that lose up to 3.5 points if they leave such a position. The questions are asked at once
 and only when the first search was quick; a slow computer plays on without them.
 
+**分身** (Ghost) appears once a ghost was made in Train → Your ghost. It plays like one player: the
+odds of each move are weighed by that player's openings, corners and shapes (`ghost/PlayerHabits`),
+at the level nearest to their rank.
+
 A new style is a class of its own and one line in `OpponentStyles`, plus its two texts.
 
 - **Passing:** from 40% of the board on, or after the player passed, when the level's search prefers
