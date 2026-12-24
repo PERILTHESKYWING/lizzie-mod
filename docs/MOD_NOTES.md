@@ -263,6 +263,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   starts from `resources/practice/puzzles.jsonl`: games the human network played with itself at 9k to 7d and Shusaku's
   games, checked with b18 at 400 visits (no other real players' games in the repository). On the practice board a circle
   in a stone is the last move, a red ring what the player tried, a green ring what is right.
+- Guess the next move (Train menu, `gui/GuessTool`): in a live or an opened game the engine's moves stay hidden, a click
+  is the guess, and when the move comes both are compared with KataGo. While a live game is on the board `gui/LiveAlerts`
+  shows a card at a decisive moment (`study/LiveMoment`: one good move, or the last move lost 4+ points; never before
+  move 20), at most every 8 moves, and marks the task bar; "Not in this game" ends it.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

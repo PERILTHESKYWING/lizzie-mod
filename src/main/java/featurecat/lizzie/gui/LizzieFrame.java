@@ -490,7 +490,7 @@ public class LizzieFrame extends JFrame {
   String titleBeforeTrying;
   public volatile BrowserFrame browserFrame;
   public YikeLiveDialog yikeLiveDialog;
-  private FoxLiveDialog foxLiveDialog;
+  FoxLiveDialog foxLiveDialog;
   public BrowserInitializing browserInitializing;
   private final AtomicBoolean browserStarting = new AtomicBoolean(false);
   public static OnlineDialog onlineDialog;

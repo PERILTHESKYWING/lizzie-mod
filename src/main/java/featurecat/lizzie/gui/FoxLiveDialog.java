@@ -59,6 +59,9 @@ public class FoxLiveDialog extends JFrame {
   private FoxLiveWatcher watcher;
   private FoxShareLink following;
 
+  /** Whether the game that is followed is still being played. */
+  private boolean live;
+
   public FoxLiveDialog(
       LizzieFrame frame,
       java.util.function.Supplier<featurecat.lizzie.rules.BoardHistoryList> history) {
@@ -237,6 +240,9 @@ public class FoxLiveDialog extends JFrame {
 
   private void stateChanged(FoxShareLink link, FoxLiveWatcher.State state) {
     if (following != link) return;
+    live =
+        state == FoxLiveWatcher.State.WATCHING
+            || live && state == FoxLiveWatcher.State.RECONNECTING;
     switch (state) {
       case CONNECTING -> status("FoxLiveDialog.connecting", "Connecting to Fox...");
       case WATCHING ->
@@ -288,10 +294,16 @@ public class FoxLiveDialog extends JFrame {
     t.start();
   }
 
+  /** The board follows a game that is still being played. */
+  boolean isLive() {
+    return live;
+  }
+
   /** Stops following, for example because another live sync starts. */
   public void stopFollowing() {
     stopWatcher();
     following = null;
+    live = false;
     stopButton.setEnabled(false);
   }
 
