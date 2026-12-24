@@ -1,0 +1,1 @@
+- The Windows installer and portable packages of the mod are built again after every update; since December 15 the build had stopped because GitHub's Windows machines no longer have the unzip command.
