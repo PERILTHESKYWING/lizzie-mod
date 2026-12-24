@@ -28,7 +28,8 @@ final class TrainingFunctions {
         entry("study.practice", TRAIN, "Study.practice", ""),
         entry("study.nextCritical", TRAIN, "Study.nextCritical", "Alt+Down"),
         entry("study.previousCritical", TRAIN, "Study.previousCritical", "Alt+Up"),
-        entry("study.thinkFirst", TRAIN, "Study.thinkFirst", ""));
+        entry("study.thinkFirst", TRAIN, "Study.thinkFirst", ""),
+        entry("study.music", TRAIN, "Study.music", ""));
   }
 
   private static Entry entry(String id, String menu, String title, String shortcut) {
