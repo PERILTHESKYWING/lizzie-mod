@@ -1,0 +1,118 @@
+package featurecat.lizzie.gui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.study.AnswerLog;
+import featurecat.lizzie.study.FakeEngine;
+import featurecat.lizzie.study.GameMovesTest;
+import java.nio.file.Path;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class GuessToolTest {
+  @TempDir Path folder;
+  private final FakeStudyDesk desk = new FakeStudyDesk(() -> new FakeEngine(GuessToolTest::answer));
+  private final BoardHistoryNode root = new BoardHistoryNode(BoardData.empty(19, 19));
+
+  @BeforeEach
+  void practice() {
+    desk.practice = new FakePracticeDesk(folder, () -> new FakeEngine(GuessToolTest::answer));
+    desk.game.root = root;
+    desk.game.current = root;
+  }
+
+  @AfterEach
+  void stop() {
+    desk.practice.close();
+    desk.engine.close();
+    desk.myGames.close();
+  }
+
+  /** The best move is worth 5 points, Q16 is 0.2 worse, and everything else 4 points worse. */
+  private static JSONObject answer(JSONObject query) {
+    String only = FakeEngine.only(query);
+    double lead = only.isEmpty() || only.equals("D4") ? 5 : only.equals("Q16") ? 4.8 : 1;
+    String move = only.isEmpty() ? "D4" : only;
+    return FakeEngine.lead(lead)
+        .put("moveInfos", new JSONArray().put(FakeEngine.move(move, 100, lead)));
+  }
+
+  private GuessTool open() throws Exception {
+    GuessTool tool = StudyEdt.get(() -> new GuessTool(desk));
+    StudyEdt.run(tool::opened);
+    return tool;
+  }
+
+  @Test
+  void theMoveOfTheGameComesWithTheClickAndThenTheNextQuestion() throws Exception {
+    BoardHistoryNode first = root.add(GameMovesTest.move(3, 15, true, 1)); // D4
+    BoardHistoryNode second = first.add(GameMovesTest.move(9, 9, false, 2)); // K10
+    GuessTool tool = open();
+    assertTrue(desk.suggestionsHidden);
+    assertEquals(StudyTexts.get("Study.live.ask", "Black"), tool.asked());
+    StudyEdt.run(() -> assertTrue(tool.boardClicked(15, 3)));
+    assertEquals(first, desk.game.current, "the board shows the move");
+    assertEquals(first, desk.game.redrawn);
+    assertEquals(StudyTexts.get("Study.live.ask", "White"), tool.asked());
+    StudyEdt.until(() -> tool.detail().equals(StudyTexts.get("Study.guess.asGood", "Q16")));
+    assertEquals(StudyTexts.get("Study.guess.played", "D4"), tool.word());
+    StudyEdt.run(() -> tool.boardClicked(9, 9));
+    assertEquals(StudyTexts.get("Study.live.same", "K10"), tool.word());
+    assertEquals(second, desk.game.current);
+    StudyEdt.until(() -> !tool.detail().isEmpty());
+    assertEquals(
+        StudyTexts.get("Study.live.costs", "4.0", "D4"), tool.detail(), "not praised for it");
+    assertEquals(StudyTexts.get("Study.live.end"), tool.asked());
+    StudyEdt.run(() -> assertFalse(tool.boardClicked(5, 5), "the board is the player's again"));
+    StudyEdt.until(() -> desk.practice.answers().of("guess").size() == 2);
+    List<AnswerLog.Answer> kept = desk.practice.answers().of("guess");
+    assertEquals("Q16", kept.get(0).answer());
+    assertEquals("D4", kept.get(0).right());
+    assertTrue(kept.get(0).ok());
+    assertEquals(0.2, kept.get(0).off(), 1e-9);
+    StudyEdt.run(tool::closed);
+    assertFalse(desk.suggestionsHidden);
+  }
+
+  @Test
+  void aLiveGuessWaitsForTheMove() throws Exception {
+    desk.live = true;
+    GuessTool tool = open();
+    StudyEdt.run(() -> tool.boardClicked(9, 9));
+    StudyEdt.run(() -> tool.boardClicked(9, 10)); // another thought
+    assertEquals(StudyTexts.get("Study.live.yours", "K9"), tool.word());
+    assertEquals(StudyTexts.get("Study.live.waiting", "Black"), tool.detail());
+    StudyEdt.run(
+        () -> {
+          desk.game.current = root.add(GameMovesTest.move(3, 15, true, 1));
+          tool.boardChanged();
+        });
+    assertEquals(StudyTexts.get("Study.live.ask", "White"), tool.asked());
+    StudyEdt.until(
+        () -> tool.detail().equals(StudyTexts.get("Study.guess.worse", "K9", "4.0", "D4")));
+    assertEquals(StudyTexts.get("Study.guess.played", "D4"), tool.word());
+  }
+
+  @Test
+  void aMoveThatCameBeforeTheGuessAsksForTheNext() throws Exception {
+    desk.live = true;
+    GuessTool tool = open();
+    StudyEdt.run(
+        () -> {
+          desk.game.current = root.add(GameMovesTest.move(3, 15, true, 1));
+          tool.boardChanged();
+        });
+    assertEquals(StudyTexts.get("Study.live.ask", "White"), tool.asked());
+    assertEquals("", tool.word());
+    assertTrue(desk.practice.answers().of("guess").isEmpty());
+  }
+}

@@ -26,6 +26,8 @@ final class FakeStudyDesk implements StudyDesk {
       new StudyBoard(() -> new StudyBoard.Grid(40, 40, 40, 40, 19), (black, size) -> null);
   PracticeDesk practice;
   boolean taken;
+  boolean live;
+  int calls;
   boolean suggestionsHidden;
   MyGames myGames;
   Path opened;
@@ -152,6 +154,16 @@ final class FakeStudyDesk implements StudyDesk {
     if (hidden) hiding.add(who);
     else hiding.remove(who);
     suggestionsHidden = !hiding.isEmpty();
+  }
+
+  @Override
+  public boolean live() {
+    return live;
+  }
+
+  @Override
+  public void callAttention() {
+    calls++;
   }
 
   @Override
