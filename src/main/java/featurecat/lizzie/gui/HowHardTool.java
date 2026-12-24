@@ -1,6 +1,5 @@
 package featurecat.lizzie.gui;
 
-import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.Difficulty;
 import featurecat.lizzie.study.GameMoves;
@@ -79,7 +78,7 @@ final class HowHardTool implements StudyTool {
   private final StudyNotice notice;
   private final StudyColumn list = new StudyColumn();
   private final StudyButton grill;
-  private final GrillBoardMarks marks = new GrillBoardMarks();
+  private final StudyMarks marks;
   private final StudyMotion beat = new StudyMotion();
   private final Timer lookLater;
 
@@ -94,7 +93,6 @@ final class HowHardTool implements StudyTool {
   /** The one kind of mistake on show, or null for all. */
   private Difficulty only;
 
-  private boolean marked;
   private boolean open;
   private boolean findsAsked;
   private boolean stepsDone;
@@ -104,6 +102,7 @@ final class HowHardTool implements StudyTool {
     this.study = new GameStudy(desk.engine(), desk.lens());
     this.losses = new PointLoss(desk.engine());
     this.notice = new StudyNotice(desk);
+    this.marks = new StudyMarks(desk, this);
     blackStone = new StudyStoneButton(true, StudyTexts.get("Study.black"), () -> side(true));
     whiteStone = new StudyStoneButton(false, StudyTexts.get("Study.white"), () -> side(false));
     rank = new StudyRankPicker(desk.settings().rank(), this::rankChanged);
@@ -163,12 +162,12 @@ final class HowHardTool implements StudyTool {
     lookLater.stop();
     beat.stop();
     job.cancel();
-    unmark();
+    marks.clear();
   }
 
   @Override
   public void boardChanged() {
-    showMarks();
+    marks.update();
     if (open && !lookLater.isRunning()) lookLater.start();
   }
 
@@ -207,7 +206,6 @@ final class HowHardTool implements StudyTool {
     items.clear();
     list.clear();
     choose(null);
-    unmark();
     seen = "";
     only = null;
     findsAsked = false;
@@ -498,7 +496,7 @@ final class HowHardTool implements StudyTool {
     chosen = item;
     desk.drawing().clear();
     if (item == null) {
-      unmark();
+      marks.clear();
       return;
     }
     item.row.setOpen(true);
@@ -507,43 +505,9 @@ final class HowHardTool implements StudyTool {
       askAreas(item);
     }
     StudyMove move = item.played.move();
-    marks.clear();
-    marks.showGameMove(point(move.played()));
-    if (item.find == null) {
-      marks.showBest(point(item.step != null ? item.step.better() : move.best()));
-    }
-    desk.game().show(item.played.before());
-    showMarks();
-  }
-
-  private static int[] point(String move) {
-    return move == null ? null : Board.asCoordinates(move).orElse(null);
-  }
-
-  /** The marks belong to one position; on any other the board stays clean. */
-  private void showMarks() {
-    if (desk.boardTaken()) {
-      if (marked) desk.hideSuggestions(this, false);
-      marked = false; // the other mode has put its own marks there
-      return;
-    }
-    boolean wanted = chosen != null && desk.game().current() == chosen.played.before();
-    if (wanted == marked) return;
-    marked = wanted;
-    desk.hideSuggestions(this, wanted);
-    if (wanted) showAreas();
-    else desk.drawing().clear();
-    desk.game().setMarks(wanted ? marks : null);
-    desk.game().refreshBoard();
-  }
-
-  private void unmark() {
-    if (!marked) return;
-    marked = false;
-    desk.hideSuggestions(this, false);
-    desk.drawing().clear();
-    desk.game().setMarks(null);
-    desk.game().refreshBoard();
+    String better = item.step != null ? item.step.better() : move.best();
+    marks.show(
+        item.played.before(), move.played(), item.find == null ? better : null, this::showAreas);
   }
 
   /** Where the points went, drawn on the board once it is known. */
@@ -553,7 +517,7 @@ final class HowHardTool implements StudyTool {
         losses.areas(item.played.move(), job),
         areas -> {
           item.areas = areas;
-          if (item == chosen && marked) showAreas();
+          if (item == chosen && marks.isShown()) showAreas();
         });
   }
 
