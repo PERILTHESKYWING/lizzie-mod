@@ -156,23 +156,7 @@ public final class SgfGameIndexer {
     }
     if (!cut) record(position, lastMover, GoPosition.EMPTY, CanonicalPosition.END, false);
 
-    GameMetadata metadata =
-        new GameMetadata(
-            root.first("PB"),
-            root.first("PW"),
-            root.first("BR"),
-            root.first("WR"),
-            root.first("DT"),
-            firstNonBlank(root.first("EV"), root.first("GN")),
-            root.first("RO"),
-            root.first("PC"),
-            root.first("RE"),
-            width,
-            height,
-            root.first("RU"),
-            parseDouble(root.first("KM")),
-            parseInt(root.first("HA")),
-            source);
+    GameMetadata metadata = GameMetadata.of(root, source);
     return new IndexedGame(
         metadata,
         HexFormat.of().formatHex(digest.digest()),
@@ -359,11 +343,11 @@ public final class SgfGameIndexer {
     }
   }
 
-  private static String firstNonBlank(String a, String b) {
+  static String firstNonBlank(String a, String b) {
     return a != null && !a.isBlank() ? a : b;
   }
 
-  private static double parseDouble(String s) {
+  static double parseDouble(String s) {
     if (s == null || s.isBlank()) return Double.NaN;
     try {
       return Double.parseDouble(s.trim());
@@ -372,7 +356,7 @@ public final class SgfGameIndexer {
     }
   }
 
-  private static int parseInt(String s) {
+  static int parseInt(String s) {
     if (s == null || s.isBlank()) return 0;
     try {
       return Integer.parseInt(s.trim());

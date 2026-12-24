@@ -4,6 +4,7 @@ import featurecat.lizzie.Config;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningExplorerService;
 import featurecat.lizzie.explorer.OpeningFilter;
+import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.practice.GameShelf;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.HumanLens;
@@ -80,6 +81,16 @@ final class LivePracticeDesk implements PracticeDesk {
   @Override
   public GameShelf games() {
     return games;
+  }
+
+  @Override
+  public MyGames myGames() {
+    return desk.myGames();
+  }
+
+  @Override
+  public void openMyGames() {
+    desk.openMyGames();
   }
 
   @Override

@@ -117,7 +117,7 @@ final class StudyTally extends StudyPart {
         boolean lit = i == chosen || i == hover && isPickable(i);
         String number = String.valueOf(count.number());
         g.setFont(StudyUi.font(number, true, StudyUi.HUGE));
-        Color color = count.number() == 0 ? StudyUi.LINE : count.color();
+        Color color = count.number() == 0 ? StudyUi.MUTED : count.color();
         g.setColor(away && i != hover ? StudyUi.mix(color, StudyUi.SURFACE, 0.6) : color);
         g.drawString(number, i * each, 46f);
         g.setFont(StudyUi.font(count.word(), false, StudyUi.BODY));

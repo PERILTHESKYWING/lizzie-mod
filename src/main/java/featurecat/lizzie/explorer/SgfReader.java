@@ -71,7 +71,8 @@ public final class SgfReader {
       return sb.append(')').toString();
     }
 
-    void add(String id, String value) {
+    /** Adds a value to the property {@code id}. */
+    public void add(String id, String value) {
       properties.computeIfAbsent(id, k -> new ArrayList<>(1)).add(value);
     }
   }
