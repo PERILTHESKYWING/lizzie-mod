@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.BoardPositionAdapter;
 import featurecat.lizzie.mygames.MyGames;
+import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.HumanLens;
@@ -53,6 +54,9 @@ interface StudyDesk extends HumanNetworkSource {
 
   /** Puts the game in {@code record} on the board; {@code then} runs when it is there. */
   void open(Path record, Runnable then);
+
+  /** Which proverbs came up in the games looked at. */
+  ProverbBook proverbs();
 
   /** The language model questions in words go to. */
   AskModels models();
