@@ -12,6 +12,7 @@ import java.util.Optional;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 /**
  * The column right of the board for tools that study the game on it, one at a time. It only opens
@@ -56,6 +57,14 @@ final class StudyPanel extends JPanel {
     revalidate();
     repaint();
     if (!wasOpen) desk.game().relayout();
+  }
+
+  /** Asks {@code tool} for its title again, when it shows something else now. */
+  static void retitle(StudyTool tool) {
+    if (SwingUtilities.getAncestorOfClass(StudyPanel.class, tool.view()) instanceof StudyPanel at
+        && at.tool == tool) {
+      at.title.setText(tool.title());
+    }
   }
 
   void close() {

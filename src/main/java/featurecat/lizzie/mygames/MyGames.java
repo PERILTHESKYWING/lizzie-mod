@@ -16,8 +16,10 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +63,12 @@ public final class MyGames implements AutoCloseable {
   /** So many of the newest games are fetched at once, the first time as well. */
   static final int NEWEST = 5;
 
+  /** So many games in all are kept to learn the player's habits from; the older ones unanalysed. */
+  static final int REMEMBERED = 60;
+
+  /** With this many games known, usable or not, it stops looking for older ones. */
+  private static final int LOOKED_AT = 3 * REMEMBERED;
+
   private static final int SHORTEST = 30;
   private static final Logger LOG = LoggerFactory.getLogger(MyGames.class);
 
@@ -70,6 +78,7 @@ public final class MyGames implements AutoCloseable {
   private final StudyEngine engine;
   private final Duration first;
   private final Duration every;
+  private final Duration pause;
   private final ScheduledExecutorService thread =
       Executors.newSingleThreadScheduledExecutor(
           r -> {
@@ -91,12 +100,29 @@ public final class MyGames implements AutoCloseable {
   private String uid = "";
 
   private ScheduledFuture<?> checks;
+
+  // Older games, read one at a time; only used on the thread
+
+  /** The part of Fox's list that was asked for and not looked at yet. */
+  private final Deque<OpeningImporter.FoxGame> older = new ArrayDeque<>();
+
+  /** Where Fox's list goes on, or null when it was read to the end. */
+  private String after = "0";
+
+  private ScheduledFuture<?> reading;
+
   private StudyEngine.Job job = new StudyEngine.Job();
 
   private volatile boolean held;
 
   public MyGames(Path folder, OpeningImporter.FoxSource source, StudyEngine engine) {
-    this(folder, source, engine, Duration.ofSeconds(20), Duration.ofMinutes(4));
+    this(
+        folder,
+        source,
+        engine,
+        Duration.ofSeconds(20),
+        Duration.ofMinutes(4),
+        Duration.ofSeconds(1));
   }
 
   MyGames(
@@ -104,13 +130,15 @@ public final class MyGames implements AutoCloseable {
       OpeningImporter.FoxSource source,
       StudyEngine engine,
       Duration first,
-      Duration every) {
+      Duration every,
+      Duration pause) {
     this.folder = folder;
     this.list = folder.resolve("games.jsonl");
     this.source = source;
     this.engine = engine;
     this.first = first;
     this.every = every;
+    this.pause = pause;
     load();
   }
 
@@ -152,6 +180,10 @@ public final class MyGames implements AutoCloseable {
           checks = null;
           job.cancel();
           job = new StudyEngine.Job();
+          if (reading != null) reading.cancel(false);
+          reading = null;
+          older.clear();
+          after = "0";
           uid = "";
           synchronized (this) {
             analysing = null;
@@ -187,7 +219,12 @@ public final class MyGames implements AutoCloseable {
   }
 
   /** The player's games worth a look, newest first. */
-  public synchronized List<MyGame> games() {
+  public List<MyGame> games() {
+    return all().stream().filter(g -> g.state() != MyGame.State.OLDER).toList();
+  }
+
+  /** {@link #games} and the older ones that are only there to learn habits from, newest first. */
+  public synchronized List<MyGame> all() {
     return games.values().stream()
         .filter(g -> g.account().equals(account) && g.state() != MyGame.State.SKIPPED)
         .sorted(newest())
@@ -265,7 +302,7 @@ public final class MyGames implements AutoCloseable {
         synchronized (this) {
           known = games.containsKey(game.id());
         }
-        if (!known) fetch(name, game);
+        if (!known) fetch(name, game, false);
       }
     } catch (IOException | RuntimeException e) {
       LOG.info("Fox games of the player: {}", e.toString());
@@ -277,16 +314,58 @@ public final class MyGames implements AutoCloseable {
     }
     tellChanged();
     analyseNext();
+    if (failure == null && reading == null) readOlder();
   }
 
-  private void fetch(String name, OpeningImporter.FoxGame listed) throws IOException {
+  /** Fetches one older game and comes back for the next after a pause, until there are enough. */
+  private void readOlder() {
+    reading = null;
+    String name;
+    synchronized (this) {
+      name = account;
+      if (uid.isEmpty() || all().size() >= REMEMBERED) return;
+      if (games.values().stream().filter(g -> g.account().equals(name)).count() >= LOOKED_AT) {
+        return;
+      }
+    }
+    try {
+      OpeningImporter.FoxGame next = nextOlder();
+      if (next == null) return;
+      fetch(name, next, true);
+    } catch (IOException | RuntimeException e) {
+      LOG.info("Older Fox games of the player: {}", e.toString()); // the next look goes on
+      return;
+    }
+    reading = thread.schedule(this::readOlder, pause.toMillis(), TimeUnit.MILLISECONDS);
+  }
+
+  /** The next game of Fox's list that is not known, or null at its end. */
+  private OpeningImporter.FoxGame nextOlder() throws IOException {
+    while (true) {
+      while (!older.isEmpty()) {
+        OpeningImporter.FoxGame game = older.poll();
+        synchronized (this) {
+          if (!games.containsKey(game.id())) return game;
+        }
+      }
+      if (after == null) return null;
+      List<OpeningImporter.FoxGame> page = source.games(uid, after);
+      boolean newest = after.equals("0"); // the first ones are the looks' own
+      older.addAll(newest ? page.subList(Math.min(NEWEST, page.size()), page.size()) : page);
+      String last = page.isEmpty() ? after : page.get(page.size() - 1).id();
+      after = last.equals(after) ? null : last;
+    }
+  }
+
+  private void fetch(String name, OpeningImporter.FoxGame listed, boolean old) throws IOException {
     if (!listed.id().matches("[0-9A-Za-z_-]{1,64}")) return; // it becomes a file name
     String sgf = source.toSgf(source.download(listed.id()));
     MyGame game = read(name, listed, sgf);
     if (game == null) return; // not over yet: it is asked for again
+    if (old) game = game.older();
     if (game.state() != MyGame.State.SKIPPED) write(file(game), sgf);
     keep(game);
-    tellChanged();
+    if (!old) tellChanged();
   }
 
   /** The game as this player's, or null while it has no result. */

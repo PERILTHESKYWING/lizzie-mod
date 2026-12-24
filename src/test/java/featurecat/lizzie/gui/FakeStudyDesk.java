@@ -1,5 +1,7 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.ghost.Ghost;
+import featurecat.lizzie.ghost.GhostMaker;
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.BoardHistoryNode;
@@ -169,6 +171,42 @@ final class FakeStudyDesk implements StudyDesk {
   @Override
   public boolean boardTaken() {
     return taken;
+  }
+
+  /** The kifus of the Opening Explorer. */
+  final List<featurecat.lizzie.explorer.OpeningDatabase.GameRef> kifus =
+      new java.util.ArrayList<>();
+
+  final java.util.Map<Integer, String> records = new java.util.HashMap<>();
+  Ghost ghostPlayed;
+  GhostHome.Game ghostGame;
+
+  @Override
+  public GhostMaker ghosts() {
+    return new GhostMaker(
+        myGames,
+        new featurecat.lizzie.practice.GameShelf.Library() {
+          @Override
+          public void games(
+              Consumer<List<featurecat.lizzie.explorer.OpeningDatabase.GameRef>> result) {
+            result.accept(kifus);
+          }
+
+          @Override
+          public String record(int id) {
+            return records.get(id);
+          }
+        });
+  }
+
+  @Override
+  public void playGhost(Ghost ghost) {
+    ghostPlayed = ghost;
+  }
+
+  @Override
+  public GhostHome.Game ghostGame() {
+    return ghostGame;
   }
 
   @Override

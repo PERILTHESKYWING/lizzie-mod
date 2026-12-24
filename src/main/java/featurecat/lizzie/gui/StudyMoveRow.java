@@ -67,7 +67,7 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
     boolean same = java.util.Objects.equals(word, this.word);
     this.word = word;
     this.color = color;
-    describe(number + " " + word + " " + points);
+    describe((number + " " + word + " " + points).strip());
     if (!same) StudyPanel.refresh(this);
   }
 
@@ -134,12 +134,17 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
     return detail;
   }
 
+  /** Where the word begins: after the number, or where the column's text does without one. */
+  private int left() {
+    return number.isEmpty() ? 8 : NUMBER + 12;
+  }
+
   private FontMetrics detailMetrics() {
     return getFontMetrics(StudyUi.font(detail, false, StudyUi.BODY));
   }
 
-  private static int detailWidth(int width) {
-    return width - NUMBER - 24;
+  private int detailWidth(int width) {
+    return width - left() - 12;
   }
 
   private static final int DETAIL_LINE = 23;
@@ -150,7 +155,7 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
     FontMetrics metrics = getFontMetrics(StudyUi.font(word, true, StudyUi.LARGE));
     int points =
         getFontMetrics(StudyUi.font(this.points, false, StudyUi.LARGE)).stringWidth(this.points);
-    int room = width - NUMBER - 32 - points;
+    int room = width - left() - 20 - points;
     return StudyUi.fitTwo(metrics, word, room);
   }
 
@@ -192,7 +197,7 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
       float right = getWidth() - 12f - metrics.stringWidth(points);
       g.setColor(StudyUi.TEXT);
       g.drawString(points, right, StudyUi.baseline(metrics, middle));
-      paintWord(g, NUMBER + 12, middle);
+      paintWord(g, left(), middle);
       if (open && !detail.isEmpty()) paintDetail(g);
     } finally {
       g.dispose();
@@ -228,7 +233,7 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
     g.setColor(StudyUi.TEXT);
     float middle = lineHeight(getWidth()) + DETAIL_LINE / 2f - 2;
     for (String line : lines) {
-      g.drawString(line, NUMBER + 12, StudyUi.baseline(metrics, middle));
+      g.drawString(line, left(), StudyUi.baseline(metrics, middle));
       middle += DETAIL_LINE;
     }
   }
