@@ -24,6 +24,9 @@ final class ProgressSealsPage extends ProgressPage {
 
   private static final double TALL = 466;
 
+  /** The least room between two names. */
+  private static final double APART = 8;
+
   /** Seals to come that are shown. */
   private static final int NEXT = 3;
 
@@ -146,8 +149,8 @@ final class ProgressSealsPage extends ProgressPage {
     java.awt.Shape clip = g.getClip();
     g.clip(new Rectangle2D.Double(pad, top, pw, tall));
     ProgressStyle.cover(g, ProgressStyle.picture("paper"), pad, top, full, tall, 0, 0);
-    double left = pad + 48;
-    double room = full - 96;
+    double left = pad + (full < 760 ? 32 : 48);
+    double room = full - 2 * (left - pad);
     double y = top + 20;
     Seal pointed = null;
     double gap = 18;
@@ -163,26 +166,32 @@ final class ProgressSealsPage extends ProgressPage {
           y + 16);
       y += 32;
       double x = left;
+      double step = step(g, kind, size + gap, room + gap);
+      int lines = 1;
       for (Seal s : Seal.values()) {
         if (s.kind != kind) continue;
         boolean over = open >= 1 && over(x - 6, y - 6, size + 12, size + 12);
         if (over) pointed = s;
         SealBook.Stamp stamp = data.stamps().get(s);
         paintSeal(g, s, stamp != null, over, x, y, size);
-        ProgressStyle.centred(
-            g,
-            name(texts, s),
-            false,
-            ProgressStyle.SMALL,
-            StudyUi.alpha(ProgressStyle.BRUSH, stamp != null || over ? 0.95 : 0.78),
-            x + size / 2,
-            y + size + 21);
+        List<String> name = lines(g, s, step);
+        for (int i = 0; i < name.size(); i++) {
+          ProgressStyle.centred(
+              g,
+              name.get(i),
+              false,
+              ProgressStyle.SMALL,
+              StudyUi.alpha(ProgressStyle.BRUSH, stamp != null || over ? 0.95 : 0.78),
+              x + size / 2,
+              y + size + 21 + i * 19);
+        }
+        lines = Math.max(lines, name.size());
         if (open >= 1 && stamp != null && has(stamp.gameId())) {
           zone(x - 6, y - 6, size + 12, size + 12, () -> host.openGame(stamp.gameId()));
         }
-        x += size + gap;
+        x += step;
       }
-      y += size + 40;
+      y += size + 21 + lines * 19;
     }
     g.setClip(clip);
     roller(g, pad - 9, top, tall);
@@ -190,6 +199,36 @@ final class ProgressSealsPage extends ProgressPage {
     if (pointed == null)
       next(g, ProgressStyle.PAD, top + tall + 44, width - 2.0 * ProgressStyle.PAD);
     else words(g, pointed, ProgressStyle.PAD, top + tall + 44, width - 2.0 * ProgressStyle.PAD);
+  }
+
+  /**
+   * How far apart the seals of a row stand: as in the row above, or as far as the paper is wide
+   * when a name needs it.
+   */
+  private double step(Graphics2D g, Seal.Kind kind, double usual, double room) {
+    int seals = 0;
+    double longest = 0;
+    for (Seal s : Seal.values()) {
+      if (s.kind != kind) continue;
+      seals++;
+      String name = name(texts, s);
+      longest = Math.max(longest, ProgressStyle.width(g, name, false, ProgressStyle.SMALL));
+    }
+    return Math.max(usual, Math.min(longest + APART, room / seals));
+  }
+
+  /** A seal's name, on two lines when the next one is too near. */
+  private List<String> lines(Graphics2D g, Seal s, double step) {
+    String name = name(texts, s);
+    // one long word stays whole: its neighbours leave it the room
+    double word = 0;
+    for (String part : name.split(" ")) {
+      word = Math.max(word, ProgressStyle.width(g, part, false, ProgressStyle.SMALL));
+    }
+    return ProgressStyle.wrap(
+        name,
+        part -> ProgressStyle.width(g, part, false, ProgressStyle.SMALL),
+        Math.max(step - APART, Math.min(word, step + 6)));
   }
 
   private boolean has(int gameId) {

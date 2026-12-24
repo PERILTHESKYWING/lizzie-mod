@@ -237,22 +237,22 @@ final class ProgressLevelPage extends ProgressPage {
     double at = x + 20;
     String days = Integer.toString(s.days());
     at += ProgressStyle.text(g, days, true, ProgressStyle.BIG, ProgressStyle.TEXT, at, y + 46);
-    ProgressStyle.text(
-        g,
-        texts.get(s.days() == 1 ? "streak.day" : "streak.days"),
-        true,
-        ProgressStyle.BODY,
-        ProgressStyle.TEXT,
-        at + 8,
-        y + 46);
-    ProgressStyle.right(
-        g,
-        texts.format("streak.best", s.best()),
-        false,
-        ProgressStyle.SMALL,
-        ProgressStyle.MUTED,
-        x + w - 20,
-        y + 46);
+    at += 8;
+    at +=
+        ProgressStyle.text(
+            g,
+            texts.get(s.days() == 1 ? "streak.day" : "streak.days"),
+            true,
+            ProgressStyle.BODY,
+            ProgressStyle.TEXT,
+            at,
+            y + 46);
+    String best = texts.format("streak.best", s.best());
+    // the longest row goes first when the window is narrow
+    if (at + 14 + ProgressStyle.width(g, best, false, ProgressStyle.SMALL) <= x + w - 20) {
+      ProgressStyle.right(
+          g, best, false, ProgressStyle.SMALL, ProgressStyle.MUTED, x + w - 20, y + 46);
+    }
     // the last seven days as stones on a line of the board
     double step = (w - 40 - 26) / 6;
     double line = y + 79;
@@ -268,11 +268,11 @@ final class ProgressLevelPage extends ProgressPage {
         case OPEN -> ring(g, cx, line, 10, ProgressStyle.WOOD);
         default -> {}
       }
-      // a rest day says so: it is why a row can have a gap
-      String name =
-          day == Streak.Day.REST
-              ? texts.get("streak.rest")
-              : texts.weekday(data.today().minusDays(6 - i));
+      String name = texts.weekday(data.today().minusDays(6 - i));
+      // a rest day says so, where it can: it is why a row can have a gap
+      String rest = texts.get("streak.rest");
+      if (day == Streak.Day.REST
+          && ProgressStyle.width(g, rest, false, ProgressStyle.SMALL) + 24 < 2 * step) name = rest;
       ProgressStyle.centred(
           g,
           name,
@@ -303,6 +303,8 @@ final class ProgressLevelPage extends ProgressPage {
     ProgressPlates.plaque(g, week.week().league().seal, x + 26, y + 19, 62, 1, true);
     double tx = x + 112;
     double room = w - 124;
+    String league = texts.format("league.name", texts.of(week.week().league().key()));
+    boolean narrow = ProgressStyle.width(g, league, false, ProgressStyle.BODY) > room;
     ProgressStyle.fitted(
         g,
         week.games() == 0 ? texts.get("league.notYet") : texts.place(week.place()),
@@ -310,16 +312,16 @@ final class ProgressLevelPage extends ProgressPage {
         week.games() == 0 ? ProgressStyle.HEAD : ProgressStyle.BIG,
         ProgressStyle.TEXT,
         tx,
-        y + 60,
+        y + (narrow ? 48 : 60),
         room);
-    ProgressStyle.fitted(
+    ProgressStyle.lines(
         g,
-        texts.format("league.name", texts.of(week.week().league().key())),
+        league,
         false,
         ProgressStyle.BODY,
         ProgressStyle.MUTED,
         tx,
-        y + 90,
+        y + (narrow ? 78 : 90),
         room);
     zone(x, y, w, CARD, () -> go.accept(ProgressNav.Place.LEAGUE));
   }

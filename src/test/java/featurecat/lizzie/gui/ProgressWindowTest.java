@@ -127,6 +127,37 @@ class ProgressWindowTest {
   }
 
   @Test
+  void noTwoTextsTouchInAnyLanguageHoweverNarrowTheWindow() throws Exception {
+    Progress p = progress(40);
+    List<String> wrong = new ArrayList<>();
+    onEvents(
+        () -> {
+          for (String language :
+              List.of("en-US", "zh-CN", "zh-TW", "zh-HK", "ja-JP", "ko", "th-TH")) {
+            ProgressWindow w = window(language);
+            w.progress("me", p);
+            for (int width : new int[] {980, 1100, 1200, 1900}) {
+              for (ProgressNav.Place place : ProgressNav.Place.values()) {
+                w.go(place);
+                w.page().leave();
+                TextProbe probe = new TextProbe();
+                int wide = width - ProgressNav.WIDTH;
+                w.page().paint(probe, wide, Math.max(600, w.page().heightFor(wide)));
+                String where = language + " " + width + " " + place + ": ";
+                for (String clash : probe.clashes()) wrong.add(where + clash);
+                for (TextProbe.Text t : probe.texts) {
+                  if (t.area().getMinX() < 0 || t.area().getMaxX() > wide) {
+                    wrong.add(where + t.words() + " leaves the page");
+                  }
+                }
+              }
+            }
+          }
+        });
+    assertEquals(List.of(), wrong);
+  }
+
+  @Test
   void onlyTheFirstFiguresOpenTheLevelPageLaterOnesLeaveTheReaderWhereTheyAre() throws Exception {
     Progress few = progress(5);
     Progress more = progress(9);

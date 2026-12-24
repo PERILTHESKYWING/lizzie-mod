@@ -21,8 +21,10 @@ final class ProgressAveragesPage extends ProgressPage {
   private static final int HEAD = 82;
   private static final int CARD = 292;
 
-  /** Room for the names of the groups. */
+  /** Room for the names of the groups, and the least length of a scale beside them. */
   private static final int NAMES = 118;
+
+  private static final int SCALE = 150;
 
   /** Standard errors apart that make a difference real. */
   private static final double REAL = 1.8;
@@ -164,22 +166,31 @@ final class ProgressAveragesPage extends ProgressPage {
     g.setColor(StudyUi.alpha(ProgressStyle.WOOD, 0.65));
     g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     g.draw(new Line2D.Double(x + w - 22 - tw - 34, y + 33, x + w - 22 - tw - 12, y + 33));
-    double from = x + 22 + NAMES;
     double to = x + w - 22 - 84;
+    double from = from(g, x, to, List.of(Split.COLOUR, Split.OPPONENT));
     double at = y + 80;
     double step = bars.size() == 2 ? 50 : 42;
     // the heights of the ranks, named under the lines
     double deep = at + step * (bars.size() - 1) + 18;
-    for (int d = (int) Math.ceil(scale[0]); d <= scale[1]; d++) {
+    int lowest = (int) Math.ceil(scale[0]);
+    double pitch = (to - from) / (scale[1] - scale[0]);
+    double wide = ProgressStyle.width(g, texts.level(lowest), false, ProgressStyle.SMALL) + 12;
+    // on a narrow card the only two names lean away from each other
+    double lean = (int) Math.floor(scale[1]) == lowest + 1 ? Math.max(0, wide - pitch) / 2 : 0;
+    double free = Double.NEGATIVE_INFINITY;
+    for (int d = lowest; d <= scale[1]; d++) {
       double tick = from + (d - scale[0]) / (scale[1] - scale[0]) * (to - from);
       g.setColor(ProgressStyle.LINE);
       g.setStroke(new BasicStroke(1.5f));
       g.draw(new Line2D.Double(tick, at - 14, tick, deep));
       String name = texts.level(d);
       double half = ProgressStyle.width(g, name, false, ProgressStyle.SMALL) / 2;
-      if (tick - half < from - 20 || tick + half > to + 40) continue;
+      double middle = tick + (d == lowest ? -lean : lean);
+      // a name that would run into the last one is left out
+      if (middle - half < Math.max(from - 20, free) || middle + half > to + 40) continue;
       ProgressStyle.centred(
-          g, name, false, ProgressStyle.SMALL, ProgressStyle.MUTED, tick, deep + 18);
+          g, name, false, ProgressStyle.SMALL, ProgressStyle.MUTED, middle, deep + 18);
+      free = middle + half + 8;
     }
     for (Bar b : bars) {
       label(g, b, x, at);
@@ -226,6 +237,25 @@ final class ProgressAveragesPage extends ProgressPage {
     return texts.format(
         strong.value() > weak.value() ? "opponent.up" : "opponent.down",
         ProgressTexts.one(Math.abs(strong.value() - weak.value())));
+  }
+
+  /**
+   * Where the scales begin: after the room for the names, or, on a narrow card, right after the
+   * longest one.
+   */
+  private double from(Graphics2D g, double x, double to, List<Split> column) {
+    double names = NAMES;
+    if (to - x - 22 - names < SCALE) {
+      double longest = 0;
+      for (Split split : column) {
+        for (Bar b : Averages.of(split, List.of())) {
+          String name = texts.of(b.group().key());
+          longest = Math.max(longest, ProgressStyle.width(g, name, true, ProgressStyle.BODY));
+        }
+      }
+      names = Math.min(names, longest + 20);
+    }
+    return x + 22 + names;
   }
 
   private void label(Graphics2D g, Bar b, double x, double at) {
@@ -337,8 +367,8 @@ final class ProgressAveragesPage extends ProgressPage {
       double t,
       double full,
       boolean percent) {
-    double from = x + 22 + NAMES;
     double to = x + w - 22 - 58;
+    double from = from(g, x, to, List.of(Split.STAGE, Split.LEAD));
     double at = y + 80;
     boolean marked = false;
     for (Bar b : bars) {
@@ -373,16 +403,17 @@ final class ProgressAveragesPage extends ProgressPage {
       at += bars.size() == 2 ? 56 : 46;
     }
     if (marked) {
-      double ly = y + 38;
       String words = texts.get("averages.peers");
       double tw = ProgressStyle.width(g, words, false, ProgressStyle.SMALL);
       double room =
           w - 44 - ProgressStyle.width(g, texts.get("split.stage"), true, ProgressStyle.HEAD - 2);
-      if (tw + 56 < room) {
-        peers(g, x + w - 22 - tw - 32, ly - 15, 22, 19);
-        ProgressStyle.right(
-            g, words, false, ProgressStyle.SMALL, ProgressStyle.MUTED, x + w - 22, ly);
-      }
+      boolean above = tw + 56 < room;
+      // beside the question, or under the bars where they begin
+      double lx = above ? x + w - 22 - tw : from + 32;
+      double ly = above ? y + 38 : y + 208;
+      peers(g, lx - 32, ly - 15, 22, 19);
+      ProgressStyle.fitted(
+          g, words, false, ProgressStyle.SMALL, ProgressStyle.MUTED, lx, ly, x + w - 14 - lx);
     }
   }
 }
