@@ -32,7 +32,7 @@ public class SetReplayTime extends JDialog {
     JPanel buttonPane = new JPanel();
     getContentPane().add(buttonPane, BorderLayout.CENTER);
     JButton okButton =
-        new JButton(Lizzie.resourceBundle.getString("SetReplayTime.okButton")); // ("确定");
+        new JFontButton(Lizzie.resourceBundle.getString("SetReplayTime.okButton")); // ("确定");
     okButton.setBounds(138, 50, 74, 29);
 
     okButton.addActionListener(
@@ -66,6 +66,7 @@ public class SetReplayTime extends JDialog {
 
               private DocumentFilter filter = new DigitOnlyFilter();
             });
+    AppleStyleSupport.installTextFieldStyle(time);
     time.setBounds(187, 19, 70, 19);
     buttonPane.add(time);
     time.setColumns(3);

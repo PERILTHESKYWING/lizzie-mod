@@ -4,6 +4,7 @@ import featurecat.lizzie.Lizzie;
 import java.awt.*;
 import java.util.function.Consumer;
 import javax.swing.*;
+import javax.swing.text.JTextComponent;
 
 public class SidebarPanel extends JPanel {
   private SidebarHeaderPanel headerPanel;
@@ -148,6 +149,18 @@ public class SidebarPanel extends JPanel {
     if (tier == 4) return palette.major();
     if (tier == 3) return palette.moderate();
     return palette.primary();
+  }
+
+  /** The comment while it is typed: the panel's own text colours on a slightly raised field. */
+  static void styleCommentEditor(JTextComponent editor) {
+    Color text = primaryTextColor();
+    Color tint = new Color(text.getRed(), text.getGreen(), text.getBlue(), 40);
+    Color fill = surfacePalette().fill();
+    Color solid = new Color(fill.getRed(), fill.getGreen(), fill.getBlue());
+    editor.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+    editor.setBackground(composite(tint, solid));
+    editor.setForeground(text);
+    editor.setCaretColor(text);
   }
 
   static Color rowSeparatorColor() {

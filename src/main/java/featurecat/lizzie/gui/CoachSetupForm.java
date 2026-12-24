@@ -62,6 +62,7 @@ final class CoachSetupForm extends JPanel {
   private final CoachSetupWidgets.Switch clawd;
   private final ClawdSetting clawdSetting;
   private final boolean fromCurrentAvailable;
+  private final int maxHandicap;
   private final double evenKomi;
   private TrainingMode mode = TrainingMode.LIVE_FEEDBACK;
   private int handicap;
@@ -83,6 +84,7 @@ final class CoachSetupForm extends JPanel {
     this.text = text;
     this.onResize = onResize;
     this.fromCurrentAvailable = context.fromCurrentAvailable();
+    this.maxHandicap = context.maxHandicap();
     this.evenKomi = context.evenKomi();
     moreHeader = new MoreHeader();
     setOpaque(false);
@@ -163,7 +165,8 @@ final class CoachSetupForm extends JPanel {
     moreStones.addActionListener(event -> setHandicap(handicap + 1));
     fromCurrent =
         new CoachSetupWidgets.Switch(
-            t("HumanSlTraining.fromCurrent", "Start from the current position"), () -> {});
+            t("HumanSlTraining.fromCurrent", "Start from the current position"),
+            this::fromCurrentChanged);
     clawdSetting = context.clawd();
     clawd =
         new CoachSetupWidgets.Switch(t("HumanSlTraining.clawd", "Show Clawd"), this::clawdChanged);
@@ -191,7 +194,7 @@ final class CoachSetupForm extends JPanel {
     selectMode(config.mode.choice());
     color.select(colorIndex(config.playerColor), false);
     pace.select(config.pace.ordinal(), false);
-    handicap = Math.max(0, Math.min(9, config.handicap));
+    handicap = Math.max(0, Math.min(maxHandicap, config.handicap));
     more = moreVisible;
     updateMoreControls();
     repaint();
@@ -203,13 +206,22 @@ final class CoachSetupForm extends JPanel {
         .mode(mode)
         .opponentPreset(OpponentPreset.RANK)
         .level(level())
-        .playerColor(handicap > 0 ? HumanSlTrainingConfig.PlayerColor.BLACK : playerColor())
+        .playerColor(stones() > 0 ? HumanSlTrainingConfig.PlayerColor.BLACK : playerColor())
         .pace(HumanThinkTime.Pace.values()[pace.selected()])
         .moveTimeSeconds(10)
-        .handicap(handicap)
-        .komi(handicap > 0 ? HANDICAP_KOMI : evenKomi)
-        .fromCurrentPosition(fromCurrent.isOn() && fromCurrentAvailable)
+        .handicap(stones())
+        .komi(stones() > 0 ? HANDICAP_KOMI : evenKomi)
+        .fromCurrentPosition(startsFromCurrent())
         .build();
+  }
+
+  private boolean startsFromCurrent() {
+    return fromCurrent.isOn() && fromCurrentAvailable;
+  }
+
+  /** The handicap stones of the game: none when it goes on from the position on the board. */
+  private int stones() {
+    return startsFromCurrent() ? 0 : handicap;
   }
 
   boolean isMoreVisible() {
@@ -237,6 +249,11 @@ final class CoachSetupForm extends JPanel {
     repaint();
   }
 
+  private void fromCurrentChanged() {
+    updateMoreControls();
+    repaint();
+  }
+
   private void clawdChanged() {
     clawdSetting.setOn(clawd.isOn());
   }
@@ -255,7 +272,7 @@ final class CoachSetupForm extends JPanel {
   }
 
   private void setHandicap(int value) {
-    handicap = Math.max(0, Math.min(9, value));
+    handicap = Math.max(0, Math.min(maxHandicap, value));
     updateMoreControls();
     repaint();
   }
@@ -274,13 +291,14 @@ final class CoachSetupForm extends JPanel {
     moreStones.setVisible(more);
     fromCurrent.setVisible(more);
     clawd.setVisible(more);
-    fewerStones.setEnabled(enabled && handicap > 0);
-    moreStones.setEnabled(enabled && handicap < 9);
+    boolean newGame = !startsFromCurrent();
+    fewerStones.setEnabled(enabled && newGame && handicap > 0);
+    moreStones.setEnabled(enabled && newGame && handicap < maxHandicap);
     fromCurrent.setEnabled(enabled && fromCurrentAvailable);
     clawd.setEnabled(enabled);
     // With a handicap the player always takes Black and receives the stones.
-    color.setEnabled(enabled && handicap == 0);
-    if (handicap > 0) {
+    color.setEnabled(enabled && stones() == 0);
+    if (stones() > 0) {
       color.select(0, false);
     }
     slider.setEnabled(enabled);
@@ -460,9 +478,9 @@ final class CoachSetupForm extends JPanel {
       if (more) {
         int rowTop = moreTop + 5 + 44;
         String stones =
-            handicap == 0
+            stones() == 0
                 ? t("HumanSlTraining.handicap.none", "No handicap")
-                : MessageFormat.format(t("HumanSlTraining.handicap.value", "{0} stones"), handicap);
+                : MessageFormat.format(t("HumanSlTraining.handicap.value", "{0} stones"), stones());
         moreRow(
             g,
             rowTop,
@@ -485,7 +503,7 @@ final class CoachSetupForm extends JPanel {
             t("HumanSlTraining.komi", "Komi"),
             t("HumanSlTraining.komi.note", "0.5 with a handicap"),
             true);
-        String komi = komiText(handicap > 0 ? HANDICAP_KOMI : evenKomi);
+        String komi = komiText(stones() > 0 ? HANDICAP_KOMI : evenKomi);
         g.setColor(p.text());
         g.drawString(
             komi,

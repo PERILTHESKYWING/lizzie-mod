@@ -63,18 +63,20 @@ class InfoPanelTextTest {
     Graphics2D g = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB).createGraphics();
     Font panel = new Font(Font.SANS_SERIF, Font.PLAIN, 17);
 
-    Font roomy = InfoPanelText.captionFont(g, panel, "中国规则2027", 400, 60);
+    Font roomy = InfoPanelText.captionFont(g, panel, "中国规则2027", 400, 30);
     assertEquals(17, roomy.getSize());
     assertEquals(TextAttribute.KERNING_ON, roomy.getAttributes().get(TextAttribute.KERNING));
 
     String caption = "2027, tie to 1st pass";
-    int room = 300 / 2 - 60 / 2 - 4;
+    int room = 300 / 2 - 34 - 8;
     assertTrue(g.getFontMetrics(panel).stringWidth(caption) > room);
-    Font fitted = InfoPanelText.captionFont(g, panel, caption, 300, 60);
+    Font fitted = InfoPanelText.captionFont(g, panel, caption, 300, 34);
     assertTrue(fitted.getSize2D() < 17f);
-    assertTrue(g.getFontMetrics(fitted).stringWidth(caption) <= room + 2);
+    assertTrue(
+        g.getFontMetrics(fitted).stringWidth(caption) <= room,
+        "clear of the larger stone on both sides");
 
-    assertEquals(9f, InfoPanelText.captionFont(g, panel, caption, 60, 30).getSize2D());
+    assertEquals(9f, InfoPanelText.captionFont(g, panel, caption, 60, 15).getSize2D());
     g.dispose();
   }
 

@@ -127,7 +127,7 @@ public class StartAnaDialog extends JDialog {
     if (isAnalysisMode) {
       NumberFormat nf = NumberFormat.getIntegerInstance();
       nf.setGroupingUsed(false);
-      txtAnalysisPlayouts = new JTextField();
+      txtAnalysisPlayouts = new JFontTextField();
       txtAnalysisPlayouts.setDocument(new IntDocument());
       txtAnalysisPlayouts.setText(String.valueOf(Lizzie.config.batchAnalysisPlayouts));
       txtAnalysisPlayouts.setFont(

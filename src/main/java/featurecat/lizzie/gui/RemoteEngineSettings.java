@@ -26,7 +26,7 @@ public class RemoteEngineSettings extends JDialog {
   private JPanel dialogPane = new JPanel();
   private JPanel contentPanel = new JPanel();
   private JPanel buttonBar = new JPanel();
-  private JButton okButton = new JButton();
+  private JButton okButton = new JFontButton();
   private JFontTextField txtIP;
   private JFontTextField txtPort;
   private JFontTextField txtUserName;
@@ -90,6 +90,7 @@ public class RemoteEngineSettings extends JDialog {
     chkUsePassword =
         new JFontCheckBox(Lizzie.resourceBundle.getString("RemoteEngineSettings.chkUsePassword"));
     txtPassword = new JPasswordField();
+    AppleStyleSupport.installTextFieldStyle(txtPassword);
     txtPassword.setColumns(10);
     chkUseKeyGen =
         new JFontCheckBox(Lizzie.resourceBundle.getString("RemoteEngineSettings.chkUseKeyGen"));

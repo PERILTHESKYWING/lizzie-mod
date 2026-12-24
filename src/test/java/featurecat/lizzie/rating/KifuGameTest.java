@@ -29,6 +29,10 @@ class KifuGameTest {
     assertEquals(6.5, KifuGame.parse("(;SZ[19]KM[650]RU[Japanese];B[pd])").komi());
     assertEquals(6.5, KifuGame.parse("(;SZ[19]KM[6.5]RU[Japanese];B[pd])").komi());
     assertEquals(7.5, KifuGame.parse("(;SZ[19];B[pd])").komi());
+    // Chinese records count komi in stones; KataGo refuses a quarter-point komi.
+    assertEquals(7.5, KifuGame.parse("(;SZ[19]KM[3.75];B[pd])").komi());
+    assertEquals(5.5, KifuGame.parse("(;SZ[19]KM[2.75]RU[Chinese];B[pd])").komi());
+    assertEquals(7.0, KifuGame.parse("(;SZ[19]KM[7.0];B[pd])").komi());
     assertEquals("japanese", KifuGame.parse("(;RU[Japanese];B[pd])").rules());
     assertEquals("korean", KifuGame.parse("(;RU[Korean];B[pd])").rules());
     assertEquals("chinese", KifuGame.parse("(;RU[cn];B[pd])").rules());

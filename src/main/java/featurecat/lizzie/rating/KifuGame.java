@@ -54,6 +54,8 @@ public record KifuGame(
   /**
    * The komi in points. Fox writes KM[375] for 3.75 stones (7.5 points), other servers write
    * centipoints such as KM[650]; the strength model's own analysis script reads them the same way.
+   * Chinese records give stones too, KM[3.75] or the older KM[2.75]: points are whole or half, so a
+   * quarter is always half a komi (KataGo refuses the game otherwise).
    */
   static double komi(String km, String rules) {
     boolean territory = !"chinese".equals(rules);
@@ -66,8 +68,9 @@ public record KifuGame(
       return fallback;
     }
     if (Double.isNaN(komi) || Double.isInfinite(komi)) return fallback;
-    if (Math.abs(komi) > 100) return Math.abs(komi) <= 400 && !territory ? komi / 50 : komi / 100;
-    return komi;
+    if (Math.abs(komi) > 100) komi = Math.abs(komi) <= 400 && !territory ? komi / 50 : komi / 100;
+    if (Math.abs(komi % 0.5) == 0.25) komi *= 2;
+    return Math.round(komi * 2) / 2.0;
   }
 
   private static int size(String sz) {

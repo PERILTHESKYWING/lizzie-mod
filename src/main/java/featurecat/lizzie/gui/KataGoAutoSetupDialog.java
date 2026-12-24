@@ -3649,10 +3649,7 @@ public class KataGoAutoSetupDialog extends JDialog {
   }
 
   private void reloadRemoteWeightInfo() {
-    if (hasActiveBackgroundTask()) {
-      showBackgroundTaskAlreadyRunningNotice();
-      return;
-    }
+    if (rejectOverlappingBackgroundTask()) return;
     loadRemoteWeightInfo();
   }
 
@@ -3689,6 +3686,7 @@ public class KataGoAutoSetupDialog extends JDialog {
 
   /** Switches to a network the one-click model update downloaded, verified and benchmarked. */
   void switchToDownloadedWeight(Path weight) {
+    if (rejectOverlappingBackgroundTask()) return;
     refreshState(
         () -> {
           if (snapshot != null) prepareWeightEngineSwitch(snapshot.withActiveWeight(weight));

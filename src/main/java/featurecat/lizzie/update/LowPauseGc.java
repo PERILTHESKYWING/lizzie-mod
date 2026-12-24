@@ -135,20 +135,7 @@ public final class LowPauseGc {
     command.add(javaExe.toString());
     command.addAll(OPTIONS);
     command.add("-version");
-    try {
-      Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
-      p.getInputStream().transferTo(java.io.OutputStream.nullOutputStream());
-      if (!p.waitFor(30, TimeUnit.SECONDS)) {
-        p.destroyForcibly();
-        return false;
-      }
-      return p.exitValue() == 0;
-    } catch (IOException e) {
-      return false;
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      return false;
-    }
+    return QuietProcess.succeeds(command, 30, TimeUnit.SECONDS);
   }
 
   /** The launcher config next to {@code jar} that names it, or null. */

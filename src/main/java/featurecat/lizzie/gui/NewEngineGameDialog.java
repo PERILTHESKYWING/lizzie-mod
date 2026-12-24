@@ -208,6 +208,8 @@ public class NewEngineGameDialog extends JDialog {
 
     JScrollPane scrollPane = new JScrollPane(mainPanel);
     scrollPane.setBorder(null);
+    scrollPane.setOpaque(false);
+    scrollPane.getViewport().setOpaque(false);
     scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
     scrollPane.getVerticalScrollBar().setUnitIncrement(Math.max(16, controlHeight()));
     scrollPane.setPreferredSize(new Dimension(dialogWidth() - 28, dialogHeight() - 112));
@@ -274,7 +276,7 @@ public class NewEngineGameDialog extends JDialog {
     textFieldKomi.setDocument(new KomiDocument(true));
     NumberFormat nf = NumberFormat.getIntegerInstance();
     nf.setGroupingUsed(false);
-    textFieldHandicap = new JTextField();
+    textFieldHandicap = new JFontTextField();
     textFieldHandicap.setDocument(new IntDocument());
     textFieldHandicap.setFont(
         new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
@@ -426,6 +428,7 @@ public class NewEngineGameDialog extends JDialog {
           }
         });
     aboutAdvanceTimeSettings.setPreferredSize(new Dimension(controlHeight(), controlHeight()));
+    aboutAdvanceTimeSettings.setMinimumSize(aboutAdvanceTimeSettings.getPreferredSize());
     aboutAdvanceTimeSettings.setFocusable(false);
 
     cmbBlackTimeMode = createEngineGameTimeModeCombo(true);
@@ -880,7 +883,7 @@ public class NewEngineGameDialog extends JDialog {
   private JComboBox<String> createEngineGameTimeModeCombo(boolean black) {
     JComboBox<String> combo = new JFontComboBox<String>();
     combo.addItem(Lizzie.resourceBundle.getString("NewGameDialog.engineOwnedTime"));
-    combo.addItem(Lizzie.resourceBundle.getString("NewGameDialog.time"));
+    combo.addItem(Lizzie.resourceBundle.getString("NewEngineGameDialog.lblTime"));
     combo.addItem(Lizzie.resourceBundle.getString("NewEngineGameDialog.lblAdvanceTime"));
     DesktopTimeControl.SideMode mode =
         DesktopTimeControl.loadEngineGameSideMode(Lizzie.config, black);

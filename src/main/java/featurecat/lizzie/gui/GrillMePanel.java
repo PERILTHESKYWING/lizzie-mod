@@ -121,6 +121,7 @@ public final class GrillMePanel extends JPanel {
   private boolean seenRevealed;
   private GrillClawdCues.Moment clawdMoment;
   private BufferedImage background;
+  private GrillSession seenSession;
   private int seenIndex = -1;
 
   /** Section bounds from the last layout, shared by painting. */
@@ -368,7 +369,10 @@ public final class GrillMePanel extends JPanel {
     }
     GrillSession session = controller.session();
     long now = clock.getAsLong();
-    if (session != null && session.index() != seenIndex && controller.ownsBoard()) {
+    if (session != null
+        && (session != seenSession || session.index() != seenIndex)
+        && controller.ownsBoard()) {
+      seenSession = session; // a new round starts at the index the last one may have ended on
       seenIndex = session.index();
       slideAt = now;
       popAt = -1;

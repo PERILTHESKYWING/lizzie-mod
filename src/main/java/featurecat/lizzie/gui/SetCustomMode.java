@@ -176,7 +176,7 @@ public class SetCustomMode extends JDialog {
     GridLayout gridLayout = new GridLayout(12, 2, 45, 4);
     contentPanel.setLayout(gridLayout);
 
-    subBoard = new JCheckBox();
+    subBoard = new JFontCheckBox();
     subBoard.setSelected(Lizzie.config.showSubBoard);
     subBoard.addActionListener(
         new ActionListener() {
@@ -191,7 +191,7 @@ public class SetCustomMode extends JDialog {
     contentPanel.add(new JFontLabel(Lizzie.resourceBundle.getString("SetCustomMode.subBoard")));
     contentPanel.add(subBoard);
 
-    winratePanel = new JCheckBox();
+    winratePanel = new JFontCheckBox();
     winratePanel.setSelected(Lizzie.config.showWinrateGraph);
     winratePanel.addActionListener(
         new ActionListener() {
@@ -208,7 +208,7 @@ public class SetCustomMode extends JDialog {
     contentPanel.add(new JFontLabel(Lizzie.resourceBundle.getString("SetCustomMode.winratePanel")));
     contentPanel.add(winratePanel);
 
-    commentPanel = new JCheckBox();
+    commentPanel = new JFontCheckBox();
     commentPanel.setToolTipText(
         Lizzie.resourceBundle.getString("SetCustomMode.commentPanel.tooltip"));
     commentPanel.addActionListener(
@@ -226,7 +226,7 @@ public class SetCustomMode extends JDialog {
     contentPanel.add(commentPanelLabel);
     contentPanel.add(commentPanel);
 
-    variationPanel = new JCheckBox();
+    variationPanel = new JFontCheckBox();
     variationPanel.setSelected(Lizzie.config.showVariationGraph);
     variationPanel.addActionListener(
         new ActionListener() {
@@ -240,7 +240,7 @@ public class SetCustomMode extends JDialog {
         new JFontLabel(Lizzie.resourceBundle.getString("SetCustomMode.variationPanel")));
     contentPanel.add(variationPanel);
 
-    listPanel = new JCheckBox();
+    listPanel = new JFontCheckBox();
     listPanel.setSelected(Lizzie.config.showListPane);
     listPanel.addActionListener(
         new ActionListener() {
@@ -258,7 +258,7 @@ public class SetCustomMode extends JDialog {
     contentPanel.add(new JFontLabel(Lizzie.resourceBundle.getString("SetCustomMode.listPanel")));
     contentPanel.add(listPanel);
 
-    informationPanel = new JCheckBox();
+    informationPanel = new JFontCheckBox();
     informationPanel.setSelected(Lizzie.config.showCaptured);
     informationPanel.addActionListener(
         new ActionListener() {
@@ -272,7 +272,7 @@ public class SetCustomMode extends JDialog {
         new JFontLabel(Lizzie.resourceBundle.getString("SetCustomMode.informationPanel")));
     contentPanel.add(informationPanel);
 
-    statusPanel = new JCheckBox();
+    statusPanel = new JFontCheckBox();
     statusPanel.setSelected(Lizzie.config.showStatus);
     statusPanel.addActionListener(
         new ActionListener() {
@@ -285,7 +285,7 @@ public class SetCustomMode extends JDialog {
     contentPanel.add(new JFontLabel(Lizzie.resourceBundle.getString("SetCustomMode.statusPanel")));
     contentPanel.add(statusPanel);
 
-    bigSubBoard = new JCheckBox();
+    bigSubBoard = new JFontCheckBox();
     bigSubBoard.setSelected(Lizzie.config.showLargeSubBoard());
     bigSubBoard.addActionListener(
         new ActionListener() {
@@ -304,7 +304,7 @@ public class SetCustomMode extends JDialog {
     contentPanel.add(new JFontLabel(Lizzie.resourceBundle.getString("SetCustomMode.bigSubBoard")));
     contentPanel.add(bigSubBoard);
 
-    bigWinrate = new JCheckBox();
+    bigWinrate = new JFontCheckBox();
     bigWinrate.setSelected(Lizzie.config.showLargeWinrate());
     bigWinrate.addActionListener(
         new ActionListener() {
@@ -350,7 +350,7 @@ public class SetCustomMode extends JDialog {
             Lizzie.resourceBundle.getString("SetCustomMode.sldBoardPositionProportion")));
     contentPanel.add(sldBoardPositionProportion);
 
-    floatMainBoard = new JCheckBox();
+    floatMainBoard = new JFontCheckBox();
     floatMainBoard.setSelected(Lizzie.config.isFloatBoardMode());
     floatMainBoard.addActionListener(
         new ActionListener() {
@@ -388,7 +388,7 @@ public class SetCustomMode extends JDialog {
       bigSubBoard.setEnabled(false);
     }
 
-    floatSubBoard = new JCheckBox();
+    floatSubBoard = new JFontCheckBox();
     floatSubBoard.setSelected(
         Lizzie.frame.independentSubBoard != null && Lizzie.frame.independentSubBoard.isVisible());
     floatSubBoard.addActionListener(

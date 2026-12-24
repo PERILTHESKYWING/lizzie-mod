@@ -131,7 +131,7 @@ public class GtpConsolePane extends JDialog {
         });
 
     JPanel buttonPane = new JPanel();
-    JButton clear = new JButton(resourceBundle.getString("GtpConsolePane.clear"));
+    JButton clear = new JFontButton(resourceBundle.getString("GtpConsolePane.clear"));
     clear.setFocusable(false);
     clear.setFocusable(false);
     clear.setMargin(new Insets(0, 5, 0, 5));
@@ -143,7 +143,7 @@ public class GtpConsolePane extends JDialog {
           }
         });
 
-    JButton commands = new JButton(resourceBundle.getString("GtpConsolePane.commands"));
+    JButton commands = new JFontButton(resourceBundle.getString("GtpConsolePane.commands"));
     commands.setFocusable(false);
     commands.setFocusable(false);
     commands.setMargin(new Insets(0, 0, 0, 0));
@@ -154,7 +154,7 @@ public class GtpConsolePane extends JDialog {
             openCommands();
           }
         });
-    send = new JButton(resourceBundle.getString("GtpConsolePane.send"));
+    send = new JFontButton(resourceBundle.getString("GtpConsolePane.send"));
     send.addActionListener(e -> postCommand(e));
     buttonPane.setLayout(new GridLayout(1, 3, 0, 0));
     send.setMargin(new Insets(0, 5, 0, 5));

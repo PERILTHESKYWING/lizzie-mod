@@ -22,6 +22,11 @@ public class JFontCheckBox extends JCheckBox {
     AppleStyleSupport.installCheckBoxStyle(this);
   }
 
+  public JFontCheckBox(String text, boolean selected) {
+    this(text);
+    setSelected(selected);
+  }
+
   @Override
   public void updateUI() {
     super.updateUI();
