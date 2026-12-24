@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.mygames.MyGames;
+import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
@@ -84,6 +85,16 @@ final class FakeStudyDesk implements StudyDesk {
 
   /** The language model, or null for none. */
   AskModels.Talk model;
+
+  final ProverbBook proverbs =
+      new ProverbBook(
+          Path.of(
+              System.getProperty("java.io.tmpdir"), "proverbs-" + System.nanoTime() + ".jsonl"));
+
+  @Override
+  public ProverbBook proverbs() {
+    return proverbs;
+  }
 
   @Override
   public AskModels models() {

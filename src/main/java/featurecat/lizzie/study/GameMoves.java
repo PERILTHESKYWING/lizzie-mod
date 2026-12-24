@@ -108,6 +108,23 @@ public final class GameMoves {
         question);
   }
 
+  /** The engine's move in the position of {@code node}, or null when it was not analysed. */
+  public static String best(BoardHistoryNode node) {
+    List<Candidate> candidates = candidates(node.getData());
+    return candidates.isEmpty() ? null : candidates.get(0).move();
+  }
+
+  /** What the engine expects from the position of {@code node} on; empty when it is unknown. */
+  public static List<String> line(BoardHistoryNode node) {
+    List<MoveData> moves = node.getData().bestMoves;
+    if (moves == null || !analysed(node.getData())) return List.of();
+    return moves.stream()
+        .filter(m -> m != null && m.variation != null)
+        .min(Comparator.comparingInt(m -> m.order))
+        .map(m -> List.copyOf(m.variation))
+        .orElse(List.of());
+  }
+
   private static StudyMove move(
       BoardHistoryNode before,
       BoardHistoryNode after,
