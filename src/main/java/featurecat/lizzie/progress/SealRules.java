@@ -34,7 +34,10 @@ final class SealRules {
 
   private SealRules() {}
 
-  static Map<Seal, Earned> of(List<MyGame> games, Collection<LocalDate> trained) {
+  /**
+   * @param doubt how far the engine may read this player too high, for games without any rank
+   */
+  static Map<Seal, Earned> of(List<MyGame> games, Collection<LocalDate> trained, double doubt) {
     Map<Seal, Earned> found = new EnumMap<>(Seal.class);
     int row = 0;
     double best = Double.NEGATIVE_INFINITY;
@@ -45,7 +48,7 @@ final class SealRules {
         // one lucky evening does not make a dan: the level has to stay there
         double held = Double.POSITIVE_INFINITY;
         for (MyGame m : games.subList(n - SETTLED_GAMES, n)) held = Math.min(held, m.after());
-        for (Seal s : Seal.values()) if (s.dan() > 0 && held >= s.dan()) earn(found, s, g);
+        for (Seal s : Seal.values()) if (s.dan() > 0 && held - doubt >= s.dan()) earn(found, s, g);
       }
       if (n > PEAK_GAMES && g.after() > best + 0.05) earn(found, Seal.PEAK, g);
       if (n >= SETTLED_GAMES) best = Math.max(best, g.after());

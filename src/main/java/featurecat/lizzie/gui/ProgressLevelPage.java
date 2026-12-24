@@ -171,14 +171,15 @@ final class ProgressLevelPage extends ProgressPage {
     if (level >= 11) return texts.format("give", ProgressTexts.one(data.sd()));
     int next = (int) Math.floor(level) + 1;
     String grade = texts.grade(ProgressTexts.gradeOf(next + 1e-6));
-    String sd = ProgressTexts.one(data.sd());
-    return texts.format("toNext", ProgressTexts.one(Math.max(0.1, next - level)), grade, sd);
+    String more = ProgressTexts.one(Math.max(0.1, next - level));
+    if (!data.ranked() && level < 4) return texts.format("unranked", more, grade);
+    return texts.format("toNext", more, grade, ProgressTexts.one(data.sd()));
   }
 
   private void change(Graphics2D g, double x, double base) {
     double change = ridge.last() - ridge.first();
     // the two ends share many games, so half of their doubt is common
-    boolean clear = Math.abs(change) >= Math.max(0.1, data.sd());
+    boolean clear = Math.abs(change) >= Math.max(0.1, data.track().sd());
     if (!clear) {
       ProgressStyle.text(
           g, texts.get("steady"), false, 22, StudyUi.alpha(ProgressStyle.TEXT, .75), x, base);

@@ -144,7 +144,13 @@ final class ProgressAveragesPage extends ProgressPage {
 
   /** Levels as stones on a line, with how far each can be off. */
   private void levels(
-      Graphics2D g, Split split, List<Bar> bars, double[] scale, double x, double y, double w,
+      Graphics2D g,
+      Split split,
+      List<Bar> bars,
+      double[] scale,
+      double x,
+      double y,
+      double w,
       double t) {
     head(g, split, x, y, w);
     if (scale == null || bars.stream().noneMatch(Bar::enough)) {
@@ -304,7 +310,9 @@ final class ProgressAveragesPage extends ProgressPage {
     return texts.format("lead.plain", held.games(), slipped);
   }
 
-  /** How sure it is that the player differs from their peers, 0 when there is nothing to compare. */
+  /**
+   * How sure it is that the player differs from their peers, 0 when there is nothing to compare.
+   */
   private double apart(Bar b) {
     Bar p = data.peers().get(b.group());
     double apart = p == null || !b.enough() ? 0 : b.apart(p);
@@ -345,9 +353,7 @@ final class ProgressAveragesPage extends ProgressPage {
                 from, at - 8, Math.max(6, length * Math.min(1, b.value() / full) * t), 16, 8, 8));
         ProgressStyle.right(
             g,
-            percent
-                ? Math.round(100 * b.value()) + "%"
-                : ProgressTexts.one(b.value()),
+            percent ? Math.round(100 * b.value()) + "%" : ProgressTexts.one(b.value()),
             true,
             ProgressStyle.BODY + 2,
             ProgressStyle.TEXT,

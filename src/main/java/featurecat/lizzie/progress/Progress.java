@@ -32,6 +32,7 @@ import java.util.Set;
  * @param wall everybody whose level is known well enough for a name plate, and in a small library
  *     the people the player met last; strongest first
  * @param peers what players at the player's own level do on average, for the averages that have it
+ * @param ranked whether any of their records names a rank; without one a kyu player reads too high
  */
 public record Progress(
     LocalDate today,
@@ -45,7 +46,8 @@ public record Progress(
     List<SealBook.Stamp> fresh,
     List<Plate> wall,
     Map<Averages.Group, Averages.Bar> peers,
-    Set<LocalDate> trained) {
+    Set<LocalDate> trained,
+    boolean ranked) {
 
   /** Folder in the library's folder for what is kept between openings. */
   public static final String FOLDER = "progress";
@@ -77,8 +79,9 @@ public record Progress(
     return track.level();
   }
 
+  /** How far the level can be off, the engine included. */
   public double sd() {
-    return track.sd();
+    return Math.hypot(track.sd(), track.common());
   }
 
   public LeagueBook.Result week() {
@@ -227,7 +230,9 @@ public record Progress(
       List<LeagueBook.Result> weeks =
           LeagueBook.open(folder).upTo(today, me, track.level(), mine, rivals, keep);
       SealBook book = SealBook.open(folder);
-      List<SealBook.Stamp> fresh = book.stamp(me, SealRules.of(mine, trained));
+      boolean ranked = mine.stream().map(g -> games.get(g.id())).anyMatch(Library::ranked);
+      List<SealBook.Stamp> fresh =
+          book.stamp(me, SealRules.of(mine, trained, ranked ? 0 : track.common()));
       return new Progress(
           today,
           me,
@@ -240,7 +245,13 @@ public record Progress(
           fresh,
           List.copyOf(wall),
           peers(me, track.level()),
-          trained);
+          trained,
+          ranked);
+    }
+
+    private static boolean ranked(PlayerRatings.Game g) {
+      return Double.isFinite(SkillModel.declared(g.blackRank()))
+          || Double.isFinite(SkillModel.declared(g.whiteRank()));
     }
 
     private Map<Averages.Group, Averages.Bar> peers(String me, double level) {

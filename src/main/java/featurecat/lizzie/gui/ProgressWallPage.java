@@ -199,8 +199,7 @@ final class ProgressWallPage extends ProgressPage {
     for (Spot s : spots) {
       if (seen != null && (s.y + RAIL < seen.y || s.y - 60 > seen.y + seen.height)) continue;
       if (s.plate == null) {
-        ProgressPlates.paint(
-            g, s.words, 3, s.x, s.y, PLATE, TALL, ProgressPlates.Kind.GRADE);
+        ProgressPlates.paint(g, s.words, 3, s.x, s.y, PLATE, TALL, ProgressPlates.Kind.GRADE);
         said(g, s);
         continue;
       }
@@ -231,8 +230,7 @@ final class ProgressWallPage extends ProgressPage {
       grade = grade(p.level());
       if (!p.me()) break;
     }
-    String words =
-        grade >= 10 ? texts.get("unit.pro") : texts.grade(grade);
+    String words = grade >= 10 ? texts.get("unit.pro") : texts.grade(grade);
     ProgressStyle.centred(
         g,
         words,

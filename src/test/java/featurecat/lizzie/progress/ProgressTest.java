@@ -1,6 +1,7 @@
 package featurecat.lizzie.progress;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -67,7 +68,7 @@ class ProgressTest {
     Progress p = library.of("lin", TODAY, folder);
     assertEquals(160, p.games().size());
     assertTrue(p.level() > 3.8 && p.level() < 6, "level " + p.level());
-    assertTrue(p.sd() < 0.9);
+    assertTrue(p.track().sd() < 0.9);
     // ten or so games before the last day: weeks were played, the table is full
     assertEquals(LeagueWeek.TABLE, p.table(p.week()).size());
     assertTrue(p.weeks().size() >= 2);
@@ -148,6 +149,27 @@ class ProgressTest {
     List<Averages.Bar> whom = Averages.of(Averages.Split.OPPONENT, p.games());
     assertEquals(80, whom.get(1).games(), "all of them count as equal");
     assertEquals(40, p.peers().get(Averages.Group.HELD).games(), "winners and losers are peers");
+  }
+
+  /** Without any rank a kyu player's grades look like 2 dan: that is not worth a dan's seal. */
+  @Test
+  void noDanSealOnGradesAloneWhenAKyuPlayerCouldHaveThem() {
+    List<PlayerRatings.Game> silent = new ArrayList<>();
+    List<PlayerRatings.Game> ranked = new ArrayList<>();
+    for (int i = 0; i < 60; i++) {
+      LocalDate day = TODAY.minusDays(60 - i);
+      String result = i % 2 == 0 ? "B+R" : "W+R";
+      silent.add(Games.game(i, day, "me", "p" + i, 2.9, 2.9, result));
+      ranked.add(Games.ranked(i, day, "p" + i, "3d", result, null));
+    }
+    PlayerDirectory nobody = PlayerDirectory.of(List.of(), List.of());
+    Progress p = new Progress.Library(silent, nobody).of("me", TODAY, folder.resolve("a"));
+    assertFalse(p.ranked());
+    assertTrue(p.level() > 2 && p.sd() > 1.5, p.level() + " " + p.sd());
+    assertFalse(p.stamps().containsKey(Seal.DAN_1));
+    Progress q = new Progress.Library(ranked, nobody).of("me", TODAY, folder.resolve("b"));
+    assertTrue(q.ranked());
+    assertTrue(q.stamps().containsKey(Seal.DAN_1), "sure to about " + q.sd());
   }
 
   @Test

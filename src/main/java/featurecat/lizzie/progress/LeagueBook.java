@@ -18,8 +18,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Every league week so far, kept in a file. The tables are dealt once and stay (only stand-ins give
- * up their seats of the running week once there is somebody real); the player's own points always come from their games, so a game added late still counts in the week it was played.
- * The first {@link LeagueWeek#UP} places move up, nobody ever moves down.
+ * up their seats of the running week once there is somebody real); the player's own points always
+ * come from their games, so a game added late still counts in the week it was played. The first
+ * {@link LeagueWeek#UP} places move up, nobody ever moves down.
  */
 public final class LeagueBook {
   private static final Logger LOG = LoggerFactory.getLogger(LeagueBook.class);

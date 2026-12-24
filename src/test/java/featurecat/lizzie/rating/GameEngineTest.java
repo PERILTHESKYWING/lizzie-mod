@@ -79,7 +79,8 @@ class GameEngineTest {
   void everyTurnThatComesInIsTold() throws IOException {
     Scripted link = new Scripted();
     GameEngine engine = new GameEngine(link);
-    java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+    java.util.concurrent.atomic.AtomicInteger told =
+        new java.util.concurrent.atomic.AtomicInteger();
     Future<JSONObject[]> a = engine.submit(new JSONObject(), 1, told::incrementAndGet);
     link.answer("r0", 1);
     link.answer("r0", 1); // the same turn again

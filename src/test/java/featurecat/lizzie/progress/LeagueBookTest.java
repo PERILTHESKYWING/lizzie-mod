@@ -94,8 +94,7 @@ class LeagueBookTest {
   @Test
   void aSmallLibraryGetsStandIns() {
     LeagueWeek week =
-        LeagueWeek.deal(
-            LocalDate.of(2026, 12, 21), League.HUMBLE, 3, rivals(2, 10), List.of(), 7);
+        LeagueWeek.deal(LocalDate.of(2026, 12, 21), League.HUMBLE, 3, rivals(2, 10), List.of(), 7);
     assertEquals(LeagueWeek.TABLE - 1, week.seats().size());
     assertEquals(7, week.seats().stream().filter(s -> s.name().isEmpty()).count());
     assertEquals(LeagueWeek.fromJson(week.toJson()), week);
@@ -126,15 +125,9 @@ class LeagueBookTest {
     LocalDate monday = LocalDate.of(2026, 12, 21);
     List<MyGame> mine = week(monday, 1, 3);
     LeagueWeek before =
-        LeagueBook.open(folder)
-            .upTo(WEDNESDAY, "me", 3, mine, rivals(2, 10), true)
-            .get(0)
-            .week();
+        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(2, 10), true).get(0).week();
     LeagueWeek after =
-        LeagueBook.open(folder)
-            .upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10), true)
-            .get(0)
-            .week();
+        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, mine, rivals(20, 10), true).get(0).week();
     assertTrue(before.hasStandIns());
     assertFalse(after.hasStandIns());
     for (LeagueWeek.Seat s : before.seats()) {
@@ -177,7 +170,8 @@ class LeagueBookTest {
   void aBrokenFileIsStartedAnew() throws Exception {
     Files.writeString(folder.resolve(LeagueBook.FILE), "{\"weeks\":[{\"monday\":\"x\"}]}");
     assertEquals(
-        1, LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, List.of(), rivals(20, 10), true).size());
+        1,
+        LeagueBook.open(folder).upTo(WEDNESDAY, "me", 3, List.of(), rivals(20, 10), true).size());
   }
 
   private static LeagueWeek.Line me(List<LeagueWeek.Line> table) {

@@ -233,4 +233,27 @@ class SkillModelTest {
     assertEquals(SkillModel.NO_DAY, t.points().get(0).day());
     assertEquals(1, t.last().gameId());
   }
+
+  /** Games of one player against strangers, all graded alike, with a rank or without. */
+  private static SkillTrack same(double grade, int games, String rank) {
+    List<SkillModel.Game> list = new ArrayList<>();
+    double declared = SkillModel.declared(rank);
+    for (int i = 0; i < games; i++) {
+      list.add(
+          new SkillModel.Game(
+              i, 20000 + i, "me", "o" + i, grade, grade, 85, 85, declared, declared, 0));
+    }
+    return SkillModel.fit(list).get("me");
+  }
+
+  @Test
+  void withoutAnyRankManyGamesDoNotMakeItSure() {
+    SkillTrack silent = same(2.9, 60, "");
+    assertTrue(silent.sd() < 0.6, "the grades agree: " + silent.sd());
+    assertTrue(silent.common() > 0.9, "but the engine may read high: " + silent.common());
+    SkillTrack ranked = same(2.9, 60, "4k");
+    assertTrue(ranked.level() < 0, "a 4 kyu stays a kyu player: " + ranked.level());
+    // a strong player's grade is not in doubt that much
+    assertTrue(same(9.8, 60, "").common() < 0.8);
+  }
 }

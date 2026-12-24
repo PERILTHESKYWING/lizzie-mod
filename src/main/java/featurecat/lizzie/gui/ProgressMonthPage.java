@@ -235,7 +235,13 @@ final class ProgressMonthPage extends ProgressPage {
 
   /** The games that ended one way, each as a stone of the colour the player had. */
   private double stones(
-      Graphics2D g, int outcome, String name, Color c, double x, double at, double names,
+      Graphics2D g,
+      int outcome,
+      String name,
+      Color c,
+      double x,
+      double at,
+      double names,
       double w) {
     ProgressStyle.text(g, name, true, ProgressStyle.BODY, c, x, at + 6);
     double r = 10;

@@ -19,8 +19,9 @@ import java.util.List;
 /**
  * The player's level as the nearest ridge of the mountains: the higher the ground, the stronger the
  * play. The line is the level itself, nothing is added to it; the ink under it thins out into the
- * mist and ends at today, for nothing is known of the days after. The heights are named with levels as they are written
- * everywhere else ("2.0 kyu", "1.0 dan"), so a level can be read off the picture.
+ * mist and ends at today, for nothing is known of the days after. The heights are named with levels
+ * as they are written everywhere else ("2.0 kyu", "1.0 dan"), so a level can be read off the
+ * picture.
  */
 final class ProgressRidge {
   /** Room beyond today, for the names of the heights. */

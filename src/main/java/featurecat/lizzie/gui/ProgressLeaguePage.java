@@ -110,8 +110,7 @@ final class ProgressLeaguePage extends ProgressPage {
     for (LeagueWeek.Line l : lines) {
       earlier.put(
           key(l),
-          new LeagueWeek.Line(
-              at++, l.name(), l.level(), l.points(), l.games(), l.me(), l.self()));
+          new LeagueWeek.Line(at++, l.name(), l.level(), l.points(), l.games(), l.me(), l.self()));
     }
   }
 

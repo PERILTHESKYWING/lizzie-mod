@@ -467,7 +467,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       words = words(texts, s);
       games = s.total();
       double done = s.done() / (double) Math.max(1, games);
-      share = s.work() != ProgressFeed.Work.GRADING ? -1 : s.done() == 0 ? 0 : Math.max(share, done);
+      share =
+          s.work() != ProgressFeed.Work.GRADING ? -1 : s.done() == 0 ? 0 : Math.max(share, done);
       button.setText(texts.get(busy ? "stop" : "update"));
       revalidate();
       repaint();

@@ -169,7 +169,8 @@ class ProgressWindowTest {
         () -> {
           ProgressWindow w = window("en-US");
           w.nothingGraded("me", 5);
-          w.status(new ProgressFeed.Status(ProgressFeed.Work.GRADING, 0, 5, ProgressFeed.End.NONE, ""));
+          w.status(
+              new ProgressFeed.Status(ProgressFeed.Work.GRADING, 0, 5, ProgressFeed.End.NONE, ""));
           w.content().setSize(1200, 820);
           BufferedImage before = paint(w.content());
           w.searched(1);

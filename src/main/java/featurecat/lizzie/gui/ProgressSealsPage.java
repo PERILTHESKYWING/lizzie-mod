@@ -18,6 +18,7 @@ final class ProgressSealsPage extends ProgressPage {
   private static final int UNROLL_MILLIS = 900;
 
   private List<Seal> stamping = List.of();
+
   /** Where the paper hangs, and how long it is. */
   private static final double TOP = 80;
 
@@ -186,7 +187,8 @@ final class ProgressSealsPage extends ProgressPage {
     g.setClip(clip);
     roller(g, pad - 9, top, tall);
     roller(g, pad + pw - 9, top, tall);
-    if (pointed == null) next(g, ProgressStyle.PAD, top + tall + 44, width - 2.0 * ProgressStyle.PAD);
+    if (pointed == null)
+      next(g, ProgressStyle.PAD, top + tall + 44, width - 2.0 * ProgressStyle.PAD);
     else words(g, pointed, ProgressStyle.PAD, top + tall + 44, width - 2.0 * ProgressStyle.PAD);
   }
 
@@ -245,7 +247,7 @@ final class ProgressSealsPage extends ProgressPage {
     List<NextSeals.Goal> goals =
         NextSeals.of(
             data.stamps().keySet(),
-            data.level(),
+            data.ranked() ? data.level() : Double.NaN,
             data.track().points().get(0).hindsight(),
             data.games(),
             data.streak().days(),

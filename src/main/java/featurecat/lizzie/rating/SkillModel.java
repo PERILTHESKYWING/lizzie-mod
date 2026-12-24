@@ -14,14 +14,14 @@ import java.util.Map;
  *
  * <p>A graded game says at which level each side played it, but one game is a poor witness: on
  * 4,478 graded sides with known ranks (data/strength_calibration) a single grade misses by two to
- * three ranks up to low professional level. Averaging the grades leaves six things on the table,
+ * three ranks up to low professional level. Averaging the grades leaves seven things on the table,
  * which this model uses:
  *
  * <ul>
  *   <li><b>What a grade means.</b> The grading model was trained on dan players only. On Fox games
  *       from 11 kyu to 9 dan, engine and visits as in this app, it reads a 10 kyu as 1 dan and a 1
- *       kyu as 3 dan: five kyu ranks move a grade by one. {@link #reading} is that scale, so a
- *       kyu player's grade moves their level little, and a dan player's fully.
+ *       kyu as 3 dan: five kyu ranks move a grade by one. {@link #reading} is that scale, so a kyu
+ *       player's grade moves their level little, and a dan player's fully.
  *   <li><b>The engine.</b> A small network at few visits misses mistakes and reads everybody
  *       higher. The ranks in the records tell by how much.
  *   <li><b>The ranks in the records.</b> A server's rank says a lot about a kyu player, and a
@@ -81,8 +81,19 @@ public final class SkillModel {
     -2.0, 2.1, 2.55, 3.4, 4.3, 5.35, 6.5, 7.5, 8.35, 9.2, 9.9, 10.9, 11.9
   };
 
-  /** Players with a rank in their records it takes to believe half of what they say of the engine. */
+  /**
+   * Players with a rank in their records it takes to believe half of what they say of the engine.
+   */
   private static final double DOUBT = 13;
+
+  /**
+   * How far all grades of one engine can be off together before any rank tells: a b10 network at 32
+   * visits reads Fox players this much too high.
+   */
+  private static final double ENGINE_SD = 1.4;
+
+  /** Players with a rank it takes to halve that in variance: a player's own mean is off by 2.2. */
+  private static final double ENGINE_DOUBT = 2.5;
 
   // Judged moves of a side: how much higher the grade reads, and how much wider it spreads.
   private static final double[] MOVES = {40, 57, 70, 80, 90};
@@ -148,6 +159,9 @@ public final class SkillModel {
     double start;
     double startSd;
     SkillTrack.Point[] points;
+
+    /** How much of the level now comes from the engine, the rest being ranks. */
+    double graded;
   }
 
   private SkillModel() {}
@@ -170,6 +184,7 @@ public final class SkillModel {
     }
     if (players.isEmpty()) return Map.of();
     double high = high(players.values());
+    double engine = ENGINE_SD * Math.sqrt(ENGINE_DOUBT / (ENGINE_DOUBT + ranked(players.values())));
     double sum = 0;
     int count = 0;
     for (Player p : players.values()) {
@@ -187,8 +202,7 @@ public final class SkillModel {
       p.startSd = known ? DECLARED_SD : UNKNOWN_SD;
       double mean = levelOf(p.games.stream().mapToDouble(x -> x.grade).average().orElseThrow());
       double unsure = spread(mean) / slope((mean + p.start) / 2);
-      double weight =
-          p.games.size() / (p.games.size() + unsure * unsure / (p.startSd * p.startSd));
+      double weight = p.games.size() / (p.games.size() + unsure * unsure / (p.startSd * p.startSd));
       for (Entry x : p.games) {
         x.level = weight * mean + (1 - weight) * p.start;
         x.sd = p.startSd;
@@ -199,12 +213,30 @@ public final class SkillModel {
     }
     Map<String, SkillTrack> tracks = new LinkedHashMap<>();
     for (Map.Entry<String, Player> e : players.entrySet()) {
-      tracks.put(e.getKey(), new SkillTrack(Arrays.asList(e.getValue().points)));
+      Player p = e.getValue();
+      tracks.put(
+          e.getKey(), new SkillTrack(Arrays.asList(p.points), common(p, engine * p.graded)));
     }
     return tracks;
   }
 
-  /** How much higher than usual the engine behind these grades reads, by the ranks in the records. */
+  /** How far down the level goes when the engine reads this much higher than thought. */
+  private static double common(Player p, double off) {
+    double level = p.points[p.points.length - 1].level();
+    double grade = reading(level);
+    // professionals are read alike by every engine
+    return level - levelOf(grade - off * Math.max(0, Math.min(1, (11 - grade) / 4)));
+  }
+
+  private static long ranked(Collection<Player> players) {
+    return players.stream()
+        .filter(p -> p.games.stream().anyMatch(e -> e.declared() < 10))
+        .count();
+  }
+
+  /**
+   * How much higher than usual the engine behind these grades reads, by the ranks in the records.
+   */
   private static double high(Collection<Player> players) {
     double sum = 0;
     int ranked = 0;
@@ -243,6 +275,7 @@ public final class SkillModel {
     double m = p.start;
     double v = p.startSd * p.startSd;
     int heard = 0;
+    double graded = 0;
     for (int i = 0; i < n; i++) {
       Entry e = p.games.get(i);
       if (i > 0) {
@@ -258,6 +291,7 @@ public final class SkillModel {
         double gain = v / (v + SERVER_SD * SERVER_SD);
         m += gain * (declared - m);
         v *= 1 - gain;
+        graded *= 1 - gain;
         heard = i;
       }
       double seen = e.grade;
@@ -279,6 +313,7 @@ public final class SkillModel {
       double gain = v / (v + noise);
       m += gain * (e.level + above / slope - m);
       v *= 1 - gain;
+      graded += gain * (1 - graded);
       if (o != null && e.outcome() != 0) {
         double win = 1 / (1 + Math.exp(-RESULT_SLOPE * (e.level - o.level)));
         win = Math.max(0.05, Math.min(0.95, win));
@@ -287,10 +322,13 @@ public final class SkillModel {
         double g = v / (v + 1 / info + o.sd * o.sd);
         m += g * (wants - m);
         v *= 1 - g;
+        // the opponent's level comes from the same engine, so a result says nothing about it
+        graded += g * (1 - graded);
       }
       after[i] = m;
       afterVar[i] = v;
     }
+    p.graded = graded;
     double hind = after[n - 1];
     double hindVar = afterVar[n - 1];
     p.points = new SkillTrack.Point[n];
@@ -346,9 +384,9 @@ public final class SkillModel {
   }
 
   /**
-   * The rank a record gives a player on the level scale, or NaN when it names none. A rank goes from
-   * one whole number to the next: a 3 dan is anybody from 3 to 4 and most likely in the middle, a 1
-   * kyu is from 0 to 1, professionals start at 10.
+   * The rank a record gives a player on the level scale, or NaN when it names none. A rank goes
+   * from one whole number to the next: a 3 dan is anybody from 3 to 4 and most likely in the
+   * middle, a 1 kyu is from 0 to 1, professionals start at 10.
    */
   public static double declared(String rank) {
     if (rank == null) return Double.NaN;

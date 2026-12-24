@@ -22,10 +22,9 @@ class ProgressRidgeTest {
     long day = TODAY.toEpochDay() - levels.length;
     for (int i = 0; i < levels.length; i++) {
       points.add(
-          new SkillTrack.Point(
-              i, day + i, levels[i], levels[i], 0.5, levels[i], 0.5, levels[i]));
+          new SkillTrack.Point(i, day + i, levels[i], levels[i], 0.5, levels[i], 0.5, levels[i]));
     }
-    return new ProgressRidge(new SkillTrack(points), TODAY.minusDays(30), TODAY);
+    return new ProgressRidge(new SkillTrack(points, 0), TODAY.minusDays(30), TODAY);
   }
 
   @Test

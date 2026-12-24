@@ -355,6 +355,32 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   into the shared library; imports take folders (`explorer/KifuFiles`, also K's chooser). Games indexed before records
   were stored (before PR #33) cannot be graded: importing the same files again stores their records
   (`OpeningDatabase.addGame` fill, and a kept duplicate takes a removed copy's record), and the window says so.
+- Progress (Train menu, `gui/ProgressWindow`; XIAO, 2026-12-23: leagues, points, streaks, badges, averages, monthly
+  reports and a wall of name plates, "all based on the skill estimate", chess.com as reference with the misty mountains
+  and the dark Go room). `rating/SkillModel` is the estimate: a Kalman filter and smoother per player, all players solved
+  against each other. Measured on 4,478 graded sides (`data/strength_calibration`) and 76 Fox games: the grading model
+  only knows dan players, it reads 10 kyu as 1 dan and 1 kyu as 3 dan, so `reading`/`levelOf` translate; a rank covers a
+  whole interval, so "3 dan" means 3.5; a small network reads everybody higher (`high`, from the ranks in the records); a
+  new Fox rank counts as an observation; kyu players may move faster than dan players. Levels are never shown without
+  "accurate to about". Kyu levels lean on the ranks in the records: with a player's own rank withheld one game misses a
+  kyu player by 3 to 6 ranks and a dan player by 1.6 to 2.5 (plain grades 5 to 8 and 2 to 3), and 78 games with only the
+  opponents' ranks put a Fox 4 kyu at 4.8 kyu, but without any rank at 2.7 dan. `SkillTrack.common` carries that doubt
+  (the engine's, which more games do not cure), `Progress.ranked` words it, and no dan seal comes from it. Never score the
+  model against a rank it was given. The Player strength window still shows the plain mean of the grades (`PlayerRatings`).
+- Progress rules live in `progress/` (no `Lizzie.*`, tested): `Points` (10 for a game at your level, 2 to 26 by how
+  well it was played, 4 more for a win), `League`/`LeagueWeek`/`LeagueBook` (nine leagues named after the grades of the Classic of Go, ten seats, best
+  five games of a week, top three move up, nobody moves down; seats are library players with their real games, then the
+  player's own earlier weeks up to the same weekday, then nameless stand-ins, and the page says who is who), `Streak`
+  (playing or training counts, one free rest day in seven), `Seal`/`SealRules`/`NextSeals`, `Averages` (a difference
+  under 1.8 standard errors is called luck, in words and in the picture), `Month`. Files: `<workdir>/opening-explorer/
+  progress/`. A study tool that trains the player calls `StudyDesk.trained()` once so the day counts.
+- Progress window: `ProgressPage` (one painted page, no child components) with `ProgressLevelPage` (`ProgressRidge`: the
+  level as the nearest mountain ridge, cut off at today), `ProgressLeaguePage`, `ProgressWallPage`/`ProgressPlates`,
+  `ProgressAveragesPage`, `ProgressMonthPage`/`ProgressFilm`, `ProgressSealsPage`; `ProgressStart` asks who you are,
+  `ProgressFeed` fetches and grades, `ProgressSeen` remembers what was shown so things move only when they changed.
+  Pictures `assets/progress/`, subset fonts `YujiSyuku-Plates` (plates), `MaShanZheng-Names` (names it lacks),
+  `ZenAntique-Seals` (only the seals' characters: a new seal needs a new subset). Two rounds of five critics, the second
+  better on every page; do not go back to one picture of a rising line without heights, or to comparing without luck.
 - Default rules: `analysis/DefaultRules` (the startup rules `auto-load-kata-rules`/`kata-rules` plus
   `rule-preset`; Chinese adopted once via `default-rules-adopted`), set from the rules caption's
   Default rules submenu (`gui/RulesQuickMenu`, `gui/RulesQuickSwitch`) or the rules dialog's "also

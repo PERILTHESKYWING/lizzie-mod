@@ -41,6 +41,13 @@ class NextSealsTest {
   }
 
   @Test
+  void anUnsureLevelNamesNoDan() {
+    for (NextSeals.Goal g : NextSeals.of(Set.of(), Double.NaN, -5, games(1), 0, 9)) {
+      assertEquals(0, g.seal().dan());
+    }
+  }
+
+  @Test
   void everythingEarnedLeavesNothing() {
     assertTrue(NextSeals.of(EnumSet.allOf(Seal.class), 9.5, 2, games(1), 1, 3).isEmpty());
   }

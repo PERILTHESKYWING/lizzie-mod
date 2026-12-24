@@ -1,10 +1,16 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.progress.League;
+import featurecat.lizzie.progress.LeagueWeek;
+import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.rating.KifuGame;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -39,6 +45,27 @@ class ProgressPartsTest {
     assertEquals("1 kyu", en.grade(ProgressTexts.gradeOf(0.5)));
     assertEquals("1 dan", en.grade(ProgressTexts.gradeOf(1 + 1e-6)));
     assertEquals("5 dan", en.grade(ProgressTexts.gradeOf(5 + 1e-6)));
+  }
+
+  @Test
+  void thePlateToPassIsOneThatShowsAStrongerLevel() {
+    Progress.Plate strong = new Progress.Plate("a", "a", -1.2, 1, false, 0, 1);
+    Progress.Plate equal = new Progress.Plate("b", "b", -2.49, 1, false, 0, 1);
+    Progress.Plate me = new Progress.Plate("me", "me", -2.51, 9, true, 0, 0);
+    assertEquals(strong, ProgressWallPage.next(List.of(strong, equal, me)));
+    assertNull(ProgressWallPage.next(List.of(equal, me)), "both read 4.5 kyu");
+    assertNull(ProgressWallPage.next(List.of(me, strong)));
+  }
+
+  @Test
+  void aTableOfNothingButOwnWeeksIsToldApart() {
+    LocalDate monday = LocalDate.of(2026, 12, 21);
+    LeagueWeek.Seat week = new LeagueWeek.Seat("", 2, List.of(), monday.minusDays(7));
+    LeagueWeek.Seat player = new LeagueWeek.Seat("Lee", 2, List.of(), null);
+    assertTrue(
+        ProgressLeaguePage.weeksOnly(new LeagueWeek(monday, League.HUMBLE, List.of(week, week))));
+    assertFalse(
+        ProgressLeaguePage.weeksOnly(new LeagueWeek(monday, League.HUMBLE, List.of(week, player))));
   }
 
   @Test

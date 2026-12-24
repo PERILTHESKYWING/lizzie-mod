@@ -40,14 +40,7 @@ final class ProgressPlates {
    * @param grain picks the piece of wood
    */
   static void paint(
-      Graphics2D g,
-      String name,
-      int grain,
-      double x,
-      double y,
-      double w,
-      double h,
-      Kind kind) {
+      Graphics2D g, String name, int grain, double x, double y, double w, double h, Kind kind) {
     boolean lacquer = kind == Kind.GRADE;
     boolean mine = kind == Kind.MINE;
     Shape body = new RoundRectangle2D.Double(x, y, w, h, 3, 3);
@@ -82,9 +75,7 @@ final class ProgressPlates {
         y + h * 0.045,
         w,
         h * 0.91 - foot,
-        lacquer
-            ? new Color(0xDD, 0xC2, 0x86)
-            : ProgressStyle.BRUSH);
+        lacquer ? new Color(0xDD, 0xC2, 0x86) : ProgressStyle.BRUSH);
     if (mine) {
       ProgressStyle.seal(g, "棋", x + (w - s) / 2, y + h - s - w * 0.15, s, 1);
     }

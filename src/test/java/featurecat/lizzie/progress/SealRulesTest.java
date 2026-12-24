@@ -46,33 +46,34 @@ class SealRulesTest {
   }
 
   private static Set<Seal> earned(MyGame... games) {
-    return SealRules.of(List.of(games), List.of()).keySet();
+    return SealRules.of(List.of(games), List.of(), 0).keySet();
   }
 
   @Test
   void aDanSealWaitsUntilTheLevelIsSettled() {
     List<MyGame> games = new ArrayList<>();
     for (int i = 0; i < 4; i++) games.add(game(i, 3.4, 0.9, -1, 3, null, "W+R"));
-    assertTrue(SealRules.of(games, List.of()).isEmpty());
+    assertTrue(SealRules.of(games, List.of(), 0).isEmpty());
     games.add(game(4, 3.4, 1.4, -1, 3, null, "W+R"));
-    assertTrue(SealRules.of(games, List.of()).isEmpty());
+    assertTrue(SealRules.of(games, List.of(), 0).isEmpty());
     games.add(game(5, 3.4, 0.9, -1, 3, null, "W+R"));
     assertEquals(
-        Set.of(Seal.DAN_1, Seal.DAN_2, Seal.DAN_3), SealRules.of(games, List.of()).keySet());
+        Set.of(Seal.DAN_1, Seal.DAN_2, Seal.DAN_3), SealRules.of(games, List.of(), 0).keySet());
   }
 
   @Test
   void aDanSealWaitsUntilTheLevelStaysThere() {
     List<MyGame> games = new ArrayList<>();
     for (int i = 0; i < 12; i++) games.add(game(i, i % 4 == 3 ? 0.8 : 1.2, 0.5, -1, 1, null, "R"));
-    assertFalse(SealRules.of(games, List.of()).containsKey(Seal.DAN_1));
+    assertFalse(SealRules.of(games, List.of(), 0).containsKey(Seal.DAN_1));
     games.add(game(12, 1.2, 0.5, -1, 1, null, "R"));
     games.add(game(13, 1.2, 0.5, -1, 1, null, "R"));
     games.add(game(14, 1.2, 0.5, -1, 1, null, "R"));
     games.add(game(15, 1.1, 0.5, -1, 1, null, "R"));
-    assertFalse(SealRules.of(games, List.of()).containsKey(Seal.DAN_1));
+    assertFalse(SealRules.of(games, List.of(), 0).containsKey(Seal.DAN_1));
     games.add(game(16, 1.2, 0.5, -1, 1, null, "R"));
-    assertTrue(SealRules.of(games, List.of()).containsKey(Seal.DAN_1));
+    assertTrue(SealRules.of(games, List.of(), 0).containsKey(Seal.DAN_1));
+    assertFalse(SealRules.of(games, List.of(), 0.5).containsKey(Seal.DAN_1), "may read high");
   }
 
   @Test
@@ -113,7 +114,7 @@ class SealRulesTest {
   void rowsOfWinsAndDays() {
     List<MyGame> games = new ArrayList<>();
     for (int i = 0; i < 7; i++) games.add(game(i, 0, 0.9, i == 3 ? -1 : 1, 0, null, ""));
-    Map<Seal, SealRules.Earned> found = SealRules.of(games, List.of());
+    Map<Seal, SealRules.Earned> found = SealRules.of(games, List.of(), 0);
     assertEquals(2, found.get(Seal.WINS_3).gameId());
     assertFalse(found.containsKey(Seal.WINS_5));
     assertEquals(DAY.plusDays(6), found.get(Seal.DAYS_7).day());
@@ -123,9 +124,9 @@ class SealRulesTest {
   void aStampStaysAndIsNewOnlyOnce() {
     MyGame win = game(0, 3, 0.9, 1, 4.2, null, "B+R");
     SealBook book = SealBook.open(folder);
-    assertEquals(1, book.stamp("me", SealRules.of(List.of(win), List.of())).size());
+    assertEquals(1, book.stamp("me", SealRules.of(List.of(win), List.of(), 0)).size());
     SealBook again = SealBook.open(folder);
-    assertEquals(0, again.stamp("me", SealRules.of(List.of(win), List.of())).size());
+    assertEquals(0, again.stamp("me", SealRules.of(List.of(win), List.of(), 0)).size());
     // the game is gone, the seal is not
     again.stamp("me", Map.of());
     assertEquals(DAY, again.stamps().get(Seal.STRONGER).day());

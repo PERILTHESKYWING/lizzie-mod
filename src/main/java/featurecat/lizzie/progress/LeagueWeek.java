@@ -68,13 +68,7 @@ public record LeagueWeek(LocalDate monday, League league, List<Seat> seats) {
    * @param self the Monday of the player's own earlier week, or null
    */
   public record Line(
-      int place,
-      String name,
-      double level,
-      int points,
-      int games,
-      boolean me,
-      LocalDate self) {}
+      int place, String name, double level, int points, int games, boolean me, LocalDate self) {}
 
   public LeagueWeek {
     seats = List.copyOf(seats);

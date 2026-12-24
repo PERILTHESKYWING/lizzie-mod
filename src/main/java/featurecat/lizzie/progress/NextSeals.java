@@ -23,7 +23,7 @@ public final class NextSeals {
   /**
    * The next grade first, then the roads by how much of them is done.
    *
-   * @param level the level now
+   * @param level the level now, or NaN when it is too unsure to name the next dan
    * @param began the level at the first game: the way to a first dan is counted from there
    */
   public static List<Goal> of(
@@ -35,7 +35,7 @@ public final class NextSeals {
       int most) {
     List<Goal> goals = new ArrayList<>();
     for (Seal s : Seal.values()) {
-      if (s.dan() == 0 || earned.contains(s)) continue;
+      if (s.dan() == 0 || Double.isNaN(level) || earned.contains(s)) continue;
       double from = Math.min(began, s.dan() - 1);
       if (s.dan() > 1 && earned.contains(Seal.values()[s.ordinal() - 1])) from = s.dan() - 1;
       goals.add(new Goal(s, Math.max(0, level - from), s.dan() - from));

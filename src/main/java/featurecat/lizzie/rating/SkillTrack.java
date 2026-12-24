@@ -4,8 +4,12 @@ import java.util.List;
 
 /**
  * One player's level over time as {@link SkillModel} works it out: a point per game, oldest first.
+ *
+ * @param common how far all the levels together can be off because it is not known how high the
+ *     engine reads; more games do not help against it, ranks in the records do. It says nothing
+ *     about whether the player got better.
  */
-public record SkillTrack(List<Point> points) {
+public record SkillTrack(List<Point> points, double common) {
   /**
    * The level around one game.
    *
