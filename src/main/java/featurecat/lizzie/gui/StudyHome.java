@@ -127,6 +127,9 @@ final class StudyHome {
         board,
         List.of(
             new ComebackDrill(desk, board, Clock.systemDefaultZone()),
+            new PuzzleDrill(desk, board, desk.puzzles()),
+            new RushDrill(desk, board, desk.puzzles()),
+            new GuessDrill(desk, board),
             new ReadAheadDrill(desk, board, new Random()),
             new CountDrill(desk, board, questions),
             new SenteDrill(desk, board, questions),

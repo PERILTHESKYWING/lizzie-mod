@@ -77,6 +77,13 @@ public record StudyAnswer(
     return out;
   }
 
+  /** This answer with the moves of {@code other}, a search of the same position, after its own. */
+  public StudyAnswer and(StudyAnswer other) {
+    List<Move> all = new ArrayList<>(moves);
+    all.addAll(other.moves);
+    return new StudyAnswer(visits, winrate, lead, all, ownership, policy, human);
+  }
+
   public Optional<Move> best() {
     return moves.isEmpty() ? Optional.empty() : Optional.of(moves.get(0));
   }
