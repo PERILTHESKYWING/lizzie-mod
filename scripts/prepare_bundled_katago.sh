@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT_DIR/scripts/katago_windows_pins.sh"
+source "$ROOT_DIR/scripts/zip_tools.sh"
 CATEGORY_READER="${PYTHON_BIN:-python3}"
 ASSET_CATALOG_READER="$ROOT_DIR/scripts/katago_asset_catalog.py"
 
@@ -161,7 +162,7 @@ download_asset() {
   if [[ -f "$dest" ]]; then
     actual_sha="$(sha256_file "$dest")"
     if [[ -n "$expected_sha" && "$actual_sha" == "$expected_sha" ]] \
-      && unzip -tqq "$dest" >/dev/null 2>&1; then
+      && zip_is_intact "$dest"; then
       echo "Using verified cached asset: $asset_name"
       return 0
     fi
@@ -183,7 +184,10 @@ download_asset() {
     exit 1
   fi
   mv "$dest.part" "$dest"
-  unzip -tqq "$dest" >/dev/null
+  if ! zip_is_intact "$dest"; then
+    echo "The downloaded archive is damaged: $asset_name"
+    exit 1
+  fi
 }
 
 extract_asset() {
@@ -191,7 +195,7 @@ extract_asset() {
   local out_dir="$CACHE_DIR/${asset_name%.zip}"
   rm -rf "$out_dir"
   mkdir -p "$out_dir"
-  unzip -qo "$CACHE_DIR/$asset_name" -d "$out_dir"
+  zip_extract "$CACHE_DIR/$asset_name" "$out_dir"
   echo "$out_dir"
 }
 
@@ -418,7 +422,7 @@ prepare_source_bundle() {
 
 main() {
   require_cmd curl
-  require_cmd unzip
+  require_zip_tool
 
   if [[ "$("$CATEGORY_READER" "$ASSET_CATALOG_READER" origin)" == "project-source-build" ]]; then
     prepare_source_bundle
