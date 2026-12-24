@@ -40,6 +40,23 @@ class StudyBoardTest {
     assertEquals(black, at(picture, EMPTY + 40, 0, 0));
   }
 
+  @Test
+  void aStoneOfTheLineLiesOnTheArea() throws Exception {
+    BufferedImage picture = new BufferedImage(400, 400, BufferedImage.TYPE_INT_RGB);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          StudyBoard board =
+              new StudyBoard(() -> new StudyBoard.Grid(20, 20, 20, 20, 19), (black, size) -> null);
+          board.setSize(400, 400);
+          board.stone(EMPTY, false, null, 0).area(List.of(EMPTY), Color.RED, 300).settle();
+          Graphics2D g = picture.createGraphics();
+          board.paint(g);
+          g.dispose();
+        });
+    Color stone = new Color(at(picture, EMPTY, 4, 0));
+    assertEquals(stone.getRed(), stone.getGreen(), 4, "no red on the white stone");
+  }
+
   /** Plates with a year on them at these points, beside the stone at STONE. */
   private static BufferedImage plates(int... points) throws Exception {
     BufferedImage picture = new BufferedImage(400, 400, BufferedImage.TYPE_INT_RGB);

@@ -84,6 +84,16 @@ public final class GoPosition {
     koPoint = -1;
   }
 
+  /** Whether {@code color} may play at {@code index}: an empty point, no suicide and no ko. */
+  public boolean isLegal(int index, byte color) {
+    if (index < 0 || index >= cells.length || cells[index] != EMPTY || index == koPoint) {
+      return false;
+    }
+    GoPosition next = copy();
+    next.play(index, color);
+    return next.cells[index] == color;
+  }
+
   /**
    * Plays a move for {@code color} (or a pass when {@code index == PASS}), resolving captures and
    * suicide, and hands the turn to the other colour. Moves onto an occupied point are recorded

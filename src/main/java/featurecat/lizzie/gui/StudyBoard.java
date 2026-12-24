@@ -61,8 +61,12 @@ final class StudyBoard extends JComponent {
     BufferedImage stone(boolean black, int size);
   }
 
-  /** Something that comes in {@code at} milliseconds after the start, within {@code millis}. */
-  private record Piece(int at, int millis, Painter painter) {}
+  /**
+   * Something that comes in {@code at} milliseconds after the start, within {@code millis}.
+   *
+   * @param under it lies on the wood, below every stone that is drawn
+   */
+  private record Piece(int at, int millis, boolean under, Painter painter) {}
 
   private interface Painter {
     /**
@@ -140,6 +144,7 @@ final class StudyBoard extends JComponent {
     return add(
         at,
         260,
+        true,
         (g, grid, t) -> {
           double across = grid.across();
           double down = grid.down();
@@ -356,7 +361,7 @@ final class StudyBoard extends JComponent {
       stoneGraphics.setStroke(new BasicStroke(1f));
       stoneGraphics.draw(disc);
     }
-    if (!number.isEmpty()) {
+    if (number != null && !number.isEmpty()) {
       stoneGraphics.setFont(
           StudyUi.font(number, true, (int) Math.round(Math.max(11, square * 0.56))));
       FontMetrics metrics = stoneGraphics.getFontMetrics();
@@ -370,7 +375,11 @@ final class StudyBoard extends JComponent {
   }
 
   private StudyBoard add(int at, int millis, Painter painter) {
-    pieces.add(new Piece(base + at, millis, painter));
+    return add(at, millis, false, painter);
+  }
+
+  private StudyBoard add(int at, int millis, boolean under, Painter painter) {
+    pieces.add(new Piece(base + at, millis, under, painter));
     end = Math.max(end, base + at + millis);
     return this;
   }
@@ -433,12 +442,18 @@ final class StudyBoard extends JComponent {
       if (fade < 1) {
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) fade));
       }
-      for (Piece piece : pieces) {
-        double t = piece.millis() <= 0 ? 1 : (now - piece.at()) / piece.millis();
-        if (t > 0) piece.painter().paint(g, lines, Math.min(1, t));
-      }
+      paint(g, lines, true);
+      paint(g, lines, false);
     } finally {
       g.dispose();
+    }
+  }
+
+  private void paint(Graphics2D g, Grid lines, boolean under) {
+    for (Piece piece : pieces) {
+      if (piece.under() != under) continue;
+      double t = piece.millis() <= 0 ? 1 : (now - piece.at()) / piece.millis();
+      if (t > 0) piece.painter().paint(g, lines, Math.min(1, t));
     }
   }
 }
