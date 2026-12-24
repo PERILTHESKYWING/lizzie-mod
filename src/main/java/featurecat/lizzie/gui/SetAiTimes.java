@@ -62,7 +62,7 @@ public class SetAiTimes extends JDialog {
     setAlwaysOnTop(Lizzie.frame.isAlwaysOnTop());
     Lizzie.setFrameSize(
         this,
-        Lizzie.config.isFrameFontSmall() ? 715 : (Lizzie.config.isFrameFontMiddle() ? 790 : 940),
+        Lizzie.config.isFrameFontSmall() ? 760 : (Lizzie.config.isFrameFontMiddle() ? 850 : 980),
         325);
     // this.setSize(new Dimension(700,400));
     getContentPane().setLayout(new BorderLayout());
@@ -107,6 +107,7 @@ public class SetAiTimes extends JDialog {
 
               private DocumentFilter filter = new DigitOnlyFilter();
             });
+    AppleStyleSupport.installTextFieldStyle(txtSetTime);
     txtSetTime.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
     txtSetTime.setBounds(
         Lizzie.config.isFrameFontSmall() ? 326 : (Lizzie.config.isFrameFontMiddle() ? 336 : 376),
@@ -142,7 +143,7 @@ public class SetAiTimes extends JDialog {
     lblAdvTime.setBounds(165, 75, 227, 20);
     buttonPane.add(lblAdvTime);
 
-    chkUseNormal = new JCheckBox();
+    chkUseNormal = new JFontCheckBox();
     chkUseNormal.setBounds(
         Lizzie.config.isFrameFontSmall() ? 299 : (Lizzie.config.isFrameFontMiddle() ? 309 : 353),
         47,
@@ -150,7 +151,7 @@ public class SetAiTimes extends JDialog {
         23);
     buttonPane.add(chkUseNormal);
 
-    chkUseAdvTime = new JCheckBox();
+    chkUseAdvTime = new JFontCheckBox();
     chkUseAdvTime.setBounds(
         Lizzie.config.isFrameFontSmall() ? 299 : (Lizzie.config.isFrameFontMiddle() ? 309 : 353),
         75,
@@ -160,10 +161,11 @@ public class SetAiTimes extends JDialog {
 
     JFontLabel lblEngineOwnedTime =
         new JFontLabel(resourceBundle.getString("NewGameDialog.engineOwnedTime"));
-    lblEngineOwnedTime.setBounds(31, 75, 112, 20);
+    lblEngineOwnedTime.setBounds(31, 75, 132, 20);
+    lblEngineOwnedTime.setToolTipText(lblEngineOwnedTime.getText());
     buttonPane.add(lblEngineOwnedTime);
 
-    chkUseEngineOwned = new JCheckBox();
+    chkUseEngineOwned = new JFontCheckBox();
     chkUseEngineOwned.setBounds(10, 75, 21, 23);
     buttonPane.add(chkUseEngineOwned);
 
@@ -171,7 +173,7 @@ public class SetAiTimes extends JDialog {
     lblKataTimes.setBounds(165, 103, 227, 20);
     buttonPane.add(lblKataTimes);
 
-    chkUseKataTime = new JCheckBox();
+    chkUseKataTime = new JFontCheckBox();
     chkUseKataTime.setBounds(
         Lizzie.config.isFrameFontSmall() ? 299 : (Lizzie.config.isFrameFontMiddle() ? 309 : 353),
         103,
@@ -180,9 +182,9 @@ public class SetAiTimes extends JDialog {
     buttonPane.add(chkUseKataTime);
 
     JPanel kataTimePanel = new JPanel();
-    kataTimePanel.setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
+    kataTimePanel.setLayout(new FlowLayout(FlowLayout.LEFT, 4, 0));
     kataTimePanel.setBounds(
-        Lizzie.config.isFrameFontSmall() ? 326 : (Lizzie.config.isFrameFontMiddle() ? 336 : 376),
+        Lizzie.config.isFrameFontSmall() ? 322 : (Lizzie.config.isFrameFontMiddle() ? 332 : 372),
         103,
         800,
         38);
@@ -299,7 +301,7 @@ public class SetAiTimes extends JDialog {
       // TODO Auto-generated catch block
       e1.printStackTrace();
     }
-    JButton btnNewButton = new JButton(iconSettings);
+    JButton btnNewButton = new JFontButton(iconSettings);
     btnNewButton.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
@@ -309,7 +311,6 @@ public class SetAiTimes extends JDialog {
                 thisDialog);
           }
         });
-    btnNewButton.setBounds(144, 77, 18, 18);
     buttonPane.add(btnNewButton);
 
     txtAdvanceTime = new JFontTextField();
@@ -320,6 +321,7 @@ public class SetAiTimes extends JDialog {
         24);
     buttonPane.add(txtAdvanceTime);
     txtAdvanceTime.setColumns(13);
+    btnNewButton.setBounds(txtAdvanceTime.getX() + txtAdvanceTime.getWidth() + 6, 74, 24, 24);
     txtAdvanceTime.setText(Lizzie.config.advanceTimeTxt);
 
     JFontLabel analyzeMode =
@@ -450,6 +452,9 @@ public class SetAiTimes extends JDialog {
     } catch (IOException e) {
       e.printStackTrace();
     }
+    // Wide enough for the KataGo time row in any language.
+    int timeRowEnd = kataTimePanel.getX() + kataTimePanel.getPreferredSize().width;
+    setSize(Math.max(getWidth(), timeRowEnd + 40), getHeight());
     setLocationRelativeTo(owner);
   }
 

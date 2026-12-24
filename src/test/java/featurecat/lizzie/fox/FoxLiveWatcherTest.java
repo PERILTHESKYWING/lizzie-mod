@@ -223,4 +223,26 @@ class FoxLiveWatcherTest {
     assertEquals(1, timer.getQueue().size(), "one reconnect is scheduled");
     w.stop();
   }
+
+  @Test
+  void aConnectionThatOpensAfterTheTimeoutIsDropped() {
+    List<String> calls = new ArrayList<>();
+    java.net.http.WebSocket late =
+        (java.net.http.WebSocket)
+            java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {java.net.http.WebSocket.class},
+                (proxy, method, args) -> {
+                  calls.add(method.getName());
+                  return null;
+                });
+    CompletableFuture<java.net.http.WebSocket> opening = new CompletableFuture<>();
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        java.util.concurrent.TimeoutException.class,
+        () -> FoxLiveWatcher.inTime(opening, 1, TimeUnit.MILLISECONDS));
+    opening.complete(late);
+
+    assertEquals(List.of("abort"), calls);
+  }
 }

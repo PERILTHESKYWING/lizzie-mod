@@ -98,6 +98,42 @@ class CoachSetupFormTest {
   }
 
   @Test
+  void aGameFromTheCurrentPositionHasNoHandicapAndKeepsTheChosenColour() {
+    CoachSetupForm form = form(true);
+    form.restore(
+        HumanSlTrainingConfig.builder()
+            .playerColor(HumanSlTrainingConfig.PlayerColor.WHITE)
+            .build(),
+        true);
+    form.selectFromCurrentPosition();
+    form.restore(
+        HumanSlTrainingConfig.builder()
+            .playerColor(HumanSlTrainingConfig.PlayerColor.WHITE)
+            .handicap(4)
+            .build(),
+        true);
+
+    HumanSlTrainingConfig config = form.config();
+
+    assertTrue(config.fromCurrentPosition);
+    assertEquals(0, config.handicap);
+    assertEquals(HumanSlTrainingConfig.PlayerColor.WHITE, config.playerColor);
+    assertEquals(7.5, config.komi);
+  }
+
+  @Test
+  void aBoardThatTakesFewerStonesLimitsTheHandicap() {
+    CoachSetupForm form =
+        new CoachSetupForm(
+            (key, fallback) -> fallback,
+            new CoachSetupContext(false, 7.5, 4, new ClawdSetting(() -> null)),
+            resizes::incrementAndGet);
+    form.restore(HumanSlTrainingConfig.builder().handicap(9).build(), true);
+
+    assertEquals(4, form.config().handicap);
+  }
+
+  @Test
   void theArrowKeysMoveTheOpponentAlongTheScale() {
     CoachSetupForm form = form(false);
     CoachSetupWidgets.RankSlider slider = componentOf(form, CoachSetupWidgets.RankSlider.class);

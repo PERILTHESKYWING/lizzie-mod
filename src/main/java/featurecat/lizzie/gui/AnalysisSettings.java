@@ -4,10 +4,8 @@ import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.Leelaz;
-import featurecat.lizzie.gui.LizzieFrame.HtmlKit;
 import featurecat.lizzie.util.AnalysisEngineCommandHelper;
 import featurecat.lizzie.util.Utils;
-import java.awt.Desktop;
 import java.awt.Font;
 import java.awt.Insets;
 import java.awt.Rectangle;
@@ -20,17 +18,11 @@ import java.util.ArrayList;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JDialog;
-import javax.swing.JEditorPane;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
-import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
-import javax.swing.event.HyperlinkEvent;
-import javax.swing.event.HyperlinkListener;
-import javax.swing.text.html.HTMLDocument;
-import javax.swing.text.html.StyleSheet;
 import org.json.JSONObject;
 
 public class AnalysisSettings extends JDialog {
@@ -296,7 +288,9 @@ public class AnalysisSettings extends JDialog {
     contentPane.add(btnConfirm);
 
     LinkLabel lblHint2 =
-        new LinkLabel(Lizzie.resourceBundle.getString("AnalysisSettings.lblHint2"));
+        new LinkLabel(
+            Lizzie.resourceBundle.getString("AnalysisSettings.lblHint2"),
+            AppleStyleSupport.controlTextColor());
     lblHint2.setBounds(7, 203, 633, 20);
     contentPane.add(lblHint2);
 
@@ -586,59 +580,6 @@ public class AnalysisSettings extends JDialog {
     }
   }
 
-  private class LinkLabel extends JTextPane {
-    public LinkLabel(String text) {
-      super();
-
-      HTMLDocument htmlDoc;
-      HtmlKit htmlKit;
-      StyleSheet htmlStyle;
-
-      htmlKit = new HtmlKit();
-      htmlDoc = (HTMLDocument) htmlKit.createDefaultDocument();
-      htmlStyle = htmlKit.getStyleSheet();
-      String style =
-          "body {background:#"
-              + String.format(
-                  "%02x%02x%02x",
-                  Lizzie.config.commentBackgroundColor.getRed(),
-                  Lizzie.config.commentBackgroundColor.getGreen(),
-                  Lizzie.config.commentBackgroundColor.getBlue())
-              + "; color:#"
-              + String.format(
-                  "%02x%02x%02x",
-                  Lizzie.config.commentFontColor.getRed(),
-                  Lizzie.config.commentFontColor.getGreen(),
-                  Lizzie.config.commentFontColor.getBlue())
-              + "; font-family:"
-              + Lizzie.config.fontName
-              + ", Consolas, Menlo, Monaco, 'Ubuntu Mono', monospace;"
-              + ("font-size:" + Config.frameFontSize)
-              + "}";
-      htmlStyle.addRule(style);
-      // setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
-      setEditorKit(htmlKit);
-      setDocument(htmlDoc);
-      setText(text);
-      setEditable(false);
-      setOpaque(false);
-      putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
-      addHyperlinkListener(
-          new HyperlinkListener() {
-            public void hyperlinkUpdate(HyperlinkEvent e) {
-              if (HyperlinkEvent.EventType.ACTIVATED.equals(e.getEventType())) {
-                if (Desktop.isDesktopSupported()) {
-                  try {
-                    Desktop.getDesktop().browse(e.getURL().toURI());
-                  } catch (Exception ex) {
-                  }
-                }
-              }
-            }
-          });
-    }
-  }
-
   public boolean saveConfig() {
     String previousCommand = Lizzie.config.analysisEngineCommand;
     boolean previousReuse = Lizzie.config.analysisReuseCurrentEngine;
@@ -707,7 +648,10 @@ public class AnalysisSettings extends JDialog {
     Lizzie.config.analysisEnginePreLoad = newAnalysisEnginePreLoad;
     Lizzie.config.analysisReuseCurrentEngine = reuseCurrentEngine;
     Lizzie.config.analysisAlwaysOverride = newAnalysisAlwaysOverride;
-    Lizzie.config.analysisUseCurrentRules = newAnalysisUseCurrentRules;
+    AnalysisRulesChange.apply(
+        Lizzie.config,
+        Lizzie.board,
+        () -> Lizzie.config.analysisUseCurrentRules = newAnalysisUseCurrentRules);
     if ((!previousCommand.equals(Lizzie.config.analysisEngineCommand)
             || previousReuse != reuseCurrentEngine)
         && Lizzie.frame != null

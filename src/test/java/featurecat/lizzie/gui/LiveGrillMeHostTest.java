@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.MoveData;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
@@ -99,6 +100,47 @@ class LiveGrillMeHostTest {
 
     host.restoreAnalysis();
     assertTrue(frame.shouldShowCandidatesFor(root));
+  }
+
+  @Test
+  void anEngineSwitchedInDuringTheRoundIsStoppedAtItsEnd() throws Exception {
+    PonderEngine first = allocate(PonderEngine.class);
+    PonderEngine second = allocate(PonderEngine.class);
+    Leelaz[] engine = {first};
+    host = new LiveGrillMeHost(frame, () -> board, () -> engine[0], () -> config);
+    host.keepAnalysing();
+    assertTrue(first.pondering);
+    first.pondering = false; // switching engines stops the old one
+    engine[0] = second;
+    host.keepAnalysing();
+    assertTrue(second.pondering);
+
+    host.restoreAnalysis();
+    assertFalse(second.pondering, "nobody else asked for this analysis");
+  }
+
+  /** An engine that is loaded and only knows whether it ponders. */
+  private static final class PonderEngine extends Leelaz {
+    boolean pondering;
+
+    private PonderEngine() throws Exception {
+      super("");
+    }
+
+    @Override
+    public boolean isLoaded() {
+      return true;
+    }
+
+    @Override
+    public boolean isPondering() {
+      return pondering;
+    }
+
+    @Override
+    public void togglePonder() {
+      pondering = !pondering;
+    }
   }
 
   private static BoardData analysedPosition() {

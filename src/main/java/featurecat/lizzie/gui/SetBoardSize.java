@@ -49,7 +49,7 @@ public class SetBoardSize extends JDialog {
     setResizable(false);
     Lizzie.setFrameSize(
         this,
-        Lizzie.config.isFrameFontSmall() ? 428 : (Lizzie.config.isFrameFontMiddle() ? 450 : 480),
+        Lizzie.config.isFrameFontSmall() ? 440 : (Lizzie.config.isFrameFontMiddle() ? 474 : 510),
         103);
     getContentPane().setLayout(new BorderLayout());
     JPanel buttonPane = new JPanel();
@@ -82,6 +82,7 @@ public class SetBoardSize extends JDialog {
 
               private DocumentFilter filter = new DigitOnlyFilter();
             });
+    AppleStyleSupport.installTextFieldStyle(width);
     width.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
     buttonPane.add(width);
     width.setColumns(3);
@@ -99,23 +100,24 @@ public class SetBoardSize extends JDialog {
 
               private DocumentFilter filter = new DigitOnlyFilter();
             });
+    AppleStyleSupport.installTextFieldStyle(height);
 
     height.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
     buttonPane.add(height);
     height.setColumns(3);
 
     width.setBounds(
-        Lizzie.config.isFrameFontSmall() ? 330 : (Lizzie.config.isFrameFontMiddle() ? 355 : 380),
+        Lizzie.config.isFrameFontSmall() ? 342 : (Lizzie.config.isFrameFontMiddle() ? 370 : 398),
         7,
         Lizzie.config.isFrameFontSmall() ? 30 : (Lizzie.config.isFrameFontMiddle() ? 33 : 36),
         20);
     lblHeight.setBounds(
-        Lizzie.config.isFrameFontSmall() ? 363 : (Lizzie.config.isFrameFontMiddle() ? 390 : 419),
+        Lizzie.config.isFrameFontSmall() ? 377 : (Lizzie.config.isFrameFontMiddle() ? 407 : 438),
         6,
         18,
         20);
     height.setBounds(
-        Lizzie.config.isFrameFontSmall() ? 372 : (Lizzie.config.isFrameFontMiddle() ? 400 : 431),
+        Lizzie.config.isFrameFontSmall() ? 387 : (Lizzie.config.isFrameFontMiddle() ? 418 : 450),
         7,
         Lizzie.config.isFrameFontSmall() ? 30 : (Lizzie.config.isFrameFontMiddle() ? 33 : 36),
         20);
@@ -163,9 +165,9 @@ public class SetBoardSize extends JDialog {
           }
         });
     rdoOther.setBounds(
-        Lizzie.config.isFrameFontSmall() ? 274 : (Lizzie.config.isFrameFontMiddle() ? 294 : 314),
+        Lizzie.config.isFrameFontSmall() ? 272 : (Lizzie.config.isFrameFontMiddle() ? 292 : 312),
         6,
-        Lizzie.config.isFrameFontSmall() ? 55 : (Lizzie.config.isFrameFontMiddle() ? 60 : 65),
+        Lizzie.config.isFrameFontSmall() ? 68 : (Lizzie.config.isFrameFontMiddle() ? 76 : 84),
         23);
     buttonPane.add(rdoOther);
     rdo9.addActionListener(

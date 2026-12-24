@@ -1,14 +1,9 @@
 package featurecat.lizzie.gui;
 
-import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.Leelaz;
-import featurecat.lizzie.gui.LizzieFrame.HtmlKit;
 import featurecat.lizzie.util.EngineThreadPolicy;
-import java.awt.Color;
-import java.awt.Desktop;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -19,17 +14,11 @@ import java.util.concurrent.CompletionException;
 import javax.imageio.ImageIO;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
-import javax.swing.JEditorPane;
 import javax.swing.JOptionPane;
-import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.event.HyperlinkEvent;
-import javax.swing.event.HyperlinkListener;
 import javax.swing.text.Document;
-import javax.swing.text.html.HTMLDocument;
-import javax.swing.text.html.StyleSheet;
 
 public class SetKataEngines extends JDialog {
   private JFontTextField txtPDA;
@@ -172,7 +161,7 @@ public class SetKataEngines extends JDialog {
         20);
     getContentPane().add(lblAutoLoad);
 
-    chkEditPDA = new JCheckBox();
+    chkEditPDA = new JFontCheckBox();
     chkEditPDA.setBounds(
         Lizzie.config.isFrameFontSmall() ? 451 : (Lizzie.config.isFrameFontMiddle() ? 560 : 680),
         25,
@@ -182,7 +171,7 @@ public class SetKataEngines extends JDialog {
 
     chkEditPDA.addActionListener(event -> txtPDA.setEnabled(chkEditPDA.isSelected()));
 
-    chkAutoLoadPDA = new JCheckBox();
+    chkAutoLoadPDA = new JFontCheckBox();
     chkAutoLoadPDA.setBounds(
         Lizzie.config.isFrameFontSmall() ? 640 : (Lizzie.config.isFrameFontMiddle() ? 756 : 885),
         25,
@@ -195,7 +184,7 @@ public class SetKataEngines extends JDialog {
     lblWRN.setBounds(10, 56, 700, 25);
     getContentPane().add(lblWRN);
 
-    chkEditWRN = new JCheckBox();
+    chkEditWRN = new JFontCheckBox();
     chkEditWRN.setBounds(
         Lizzie.config.isFrameFontSmall() ? 451 : (Lizzie.config.isFrameFontMiddle() ? 560 : 680),
         57,
@@ -204,7 +193,7 @@ public class SetKataEngines extends JDialog {
     getContentPane().add(chkEditWRN);
     chkEditWRN.addActionListener(event -> txtWRN.setEnabled(chkEditWRN.isSelected()));
 
-    chkAutoLoadWRN = new JCheckBox();
+    chkAutoLoadWRN = new JFontCheckBox();
     chkAutoLoadWRN.setBounds(
         Lizzie.config.isFrameFontSmall() ? 640 : (Lizzie.config.isFrameFontMiddle() ? 756 : 885),
         57,
@@ -276,7 +265,7 @@ public class SetKataEngines extends JDialog {
     lblRPT.setBounds(10, 88, 700, 25);
     //  getContentPane().add(lblRPT);
 
-    chkEditRPT = new JCheckBox();
+    chkEditRPT = new JFontCheckBox();
     chkEditRPT.setBounds(
         Lizzie.config.isFrameFontSmall() ? 451 : (Lizzie.config.isFrameFontMiddle() ? 560 : 680),
         89,
@@ -355,7 +344,7 @@ public class SetKataEngines extends JDialog {
           }
         });
 
-    chkAutoRPT = new JCheckBox();
+    chkAutoRPT = new JFontCheckBox();
     chkAutoRPT.setBounds(
         Lizzie.config.isFrameFontSmall() ? 640 : (Lizzie.config.isFrameFontMiddle() ? 756 : 885),
         89,
@@ -408,7 +397,7 @@ public class SetKataEngines extends JDialog {
         20);
     getContentPane().add(lblShowInMenu);
 
-    chkWRNInMenu = new JCheckBox("");
+    chkWRNInMenu = new JFontCheckBox("");
     chkWRNInMenu.setBounds(
         Lizzie.config.isFrameFontSmall() ? 718 : (Lizzie.config.isFrameFontMiddle() ? 854 : 1008),
         57,
@@ -435,7 +424,7 @@ public class SetKataEngines extends JDialog {
     //          }
     //        });
 
-    chkPDAInMenu = new JCheckBox("");
+    chkPDAInMenu = new JFontCheckBox("");
     chkPDAInMenu.setBounds(
         Lizzie.config.isFrameFontSmall() ? 718 : (Lizzie.config.isFrameFontMiddle() ? 854 : 1008),
         25,
@@ -480,7 +469,7 @@ public class SetKataEngines extends JDialog {
     lblNumSearchThreads.setToolTipText(threadTooltip);
     getContentPane().add(lblNumSearchThreads);
 
-    chkEditThreads = new JCheckBox();
+    chkEditThreads = new JFontCheckBox();
     chkEditThreads.setBounds(threadEnableX, 89, 25, 23);
     chkEditThreads.setToolTipText(threadTooltip);
     getContentPane().add(chkEditThreads);
@@ -1021,52 +1010,5 @@ public class SetKataEngines extends JDialog {
         message,
         Lizzie.resourceBundle.getString("SetKataEngines.title"),
         JOptionPane.WARNING_MESSAGE);
-  }
-
-  private class LinkLabel extends JTextPane {
-    public LinkLabel(String text, Color foreground) {
-      super();
-
-      HTMLDocument htmlDoc;
-      HtmlKit htmlKit;
-      StyleSheet htmlStyle;
-
-      htmlKit = new HtmlKit();
-      htmlDoc = (HTMLDocument) htmlKit.createDefaultDocument();
-      htmlStyle = htmlKit.getStyleSheet();
-      String style =
-          "body {color:#"
-              + String.format(
-                  "%02x%02x%02x", foreground.getRed(), foreground.getGreen(), foreground.getBlue())
-              + "; font-family:"
-              + Lizzie.config.fontName
-              + ", Consolas, Menlo, Monaco, 'Ubuntu Mono', monospace;"
-              + ("font-size:" + Config.frameFontSize)
-              + "}";
-      htmlStyle.addRule(style);
-      setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
-      setForeground(foreground);
-      setEditorKit(htmlKit);
-      setDocument(htmlDoc);
-      boolean lightText = foreground.getRed() + foreground.getGreen() + foreground.getBlue() > 384;
-      setText(text.replace("color=\"blue\"", lightText ? "color=\"#8ab4f8\"" : "color=\"blue\""));
-      setEditable(false);
-      setOpaque(false);
-      setBackground(new Color(0, 0, 0, 0));
-      putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
-      addHyperlinkListener(
-          new HyperlinkListener() {
-            public void hyperlinkUpdate(HyperlinkEvent e) {
-              if (HyperlinkEvent.EventType.ACTIVATED.equals(e.getEventType())) {
-                if (Desktop.isDesktopSupported()) {
-                  try {
-                    Desktop.getDesktop().browse(e.getURL().toURI());
-                  } catch (Exception ex) {
-                  }
-                }
-              }
-            }
-          });
-    }
   }
 }

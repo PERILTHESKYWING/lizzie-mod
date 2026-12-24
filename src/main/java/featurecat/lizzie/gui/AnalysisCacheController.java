@@ -46,6 +46,7 @@ final class AnalysisCacheController {
   private final Runnable onLateFill;
   private final ExecutorService worker;
   private BoardHistoryList tracked;
+  private boolean fillPending;
   private int retriesLeft;
   private boolean retryScheduled;
 
@@ -82,17 +83,21 @@ final class AnalysisCacheController {
     if (history != tracked) {
       save(tracked);
       tracked = history;
+      fillPending = true;
+      retriesLeft = MAX_RETRIES;
+    } else if (fillPending && retriesLeft <= 0) {
+      // Asked again after giving up, such as when an engine that took minutes to tune is ready.
       retriesLeft = MAX_RETRIES;
     }
     return fillWhenReady();
   }
 
   private int fillWhenReady() {
-    if (retriesLeft <= 0 || worker.isShutdown()) return 0;
+    if (!fillPending || retriesLeft <= 0 || worker.isShutdown()) return 0;
     BoardHistoryList history = tracked;
     AnalysisDiskCache.Scope scope = scopeOf.apply(history);
     if (scope != null) {
-      retriesLeft = 0;
+      fillPending = false;
       return fill(history, scope.namespace());
     }
     if (!retryScheduled) {

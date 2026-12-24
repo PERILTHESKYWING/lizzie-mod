@@ -48,6 +48,14 @@ final class AnalysisFieldDisplay {
     return text;
   }
 
+  /** The lead as the winrate graph writes it ("W+5.2"), for where the sentence does not fit. */
+  static String shortLead(ResourceBundle strings, BoardData data, boolean withKomi) {
+    if (!hasScore(data) || data.bestMoves.isEmpty()) return "";
+    double best = data.bestMoves.get(0).scoreMean;
+    return WinrateGraph.formatScoreLead(
+        (data.blackToPlay ? best : -best) + (withKomi ? data.getKomi() : 0), strings);
+  }
+
   static String scoreCell(MoveData move, double displayedScore) {
     if (!move.hasScoreMean()) return "--";
     return move.isNextMove && move.order != 0 && move.hasBestScoreMean()

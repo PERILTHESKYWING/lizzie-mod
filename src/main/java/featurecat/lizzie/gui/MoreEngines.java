@@ -353,6 +353,7 @@ public class MoreEngines extends JPanel {
     this.txtPort = new JFontTextField();
     this.txtUserName = new JFontTextField();
     this.txtPassword = new JPasswordField();
+    AppleStyleSupport.installTextFieldStyle(this.txtPassword);
     JFontLabel lblIp = new JFontLabel("IP");
     JFontLabel lblPort = new JFontLabel(this.resourceBundle.getString("MoreEngines.lblPort"));
     JFontLabel lblUserName =
@@ -493,22 +494,23 @@ public class MoreEngines extends JPanel {
     placeInRow(scanKeygen, authX, 412, 0, 100);
 
     int orderingX = 5;
-    orderingX = placeInRow(moveUp, orderingX, 442, 2, 55);
-    orderingX = placeInRow(moveDown, orderingX, 442, 2, 55);
-    orderingX = placeInRow(moveUp5, orderingX, 442, 2, 55);
-    orderingX = placeInRow(moveDown5, orderingX, 442, 2, 55);
-    orderingX = placeInRow(moveFirst, orderingX, 442, 2, 55);
-    placeInRow(moveLast, orderingX, 442, 0, 55);
+    orderingX = placeInRow(moveUp, orderingX, 442, 2, 45);
+    orderingX = placeInRow(moveDown, orderingX, 442, 2, 45);
+    orderingX = placeInRow(moveUp5, orderingX, 442, 2, 45);
+    orderingX = placeInRow(moveDown5, orderingX, 442, 2, 45);
+    orderingX = placeInRow(moveFirst, orderingX, 442, 2, 45);
+    orderingX = placeInRow(moveLast, orderingX, 442, 10, 45);
     int gtpConfigWidth =
         Math.min(200, AccessibilitySupport.localizedControlWidth(this.gtpConfig, 150));
-    this.gtpConfig.setBounds(360, 442, gtpConfigWidth, 24);
-
     int actionRight = 885;
     actionRight = placeFromRight(exit, actionRight, 442, 2, 60);
     actionRight = placeFromRight(save, actionRight, 442, 18, 60);
     actionRight = placeFromRight(cancel, actionRight, 442, 2, 54);
     actionRight = placeFromRight(delete, actionRight, 442, 2, 54);
-    placeFromRight(add, actionRight, 442, 0, 54);
+    int actionLeft = placeFromRight(add, actionRight, 442, 10, 54);
+    // Between the two groups, however wide the language makes them.
+    int configWidth = Math.min(gtpConfigWidth, Math.max(80, actionLeft - orderingX));
+    this.gtpConfig.setBounds(orderingX, 442, configWidth, 24);
 
     int startupX = 5;
     startupX = placeInRow(lblchooseStart, startupX, 470, 6, 0);

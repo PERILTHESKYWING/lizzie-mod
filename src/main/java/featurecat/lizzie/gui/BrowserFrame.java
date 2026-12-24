@@ -1014,13 +1014,13 @@ public class BrowserFrame extends JFrame {
       return false;
     }
     if (Utils.isBlank(addr)) {
-      setSyncStatus("URL 无法识别");
+      setSyncStatus(YikeSyncStatus.text("badUrl"));
       YikeSyncDebugLog.log("BrowserFrame startYikeSync skipped blank url");
       return false;
     }
     Optional<YikeUrlInfo> parsed = YikeUrlParser.parse(addr);
     if (!parsed.isPresent()) {
-      setSyncStatus("URL 无法识别");
+      setSyncStatus(YikeSyncStatus.text("badUrl"));
       YikeSyncDebugLog.log("BrowserFrame startYikeSync skipped unrecognized url");
       return false;
     }
@@ -1052,7 +1052,7 @@ public class BrowserFrame extends JFrame {
     if (LizzieFrame.onlineDialog != null) {
       LizzieFrame.onlineDialog.stopSync();
     } else {
-      setSyncStatus("无同步任务");
+      setSyncStatus(YikeSyncStatus.text("idle"));
     }
     if (notifyReadBoard && isYike) {
       sendYikeBrowserSyncStopToReadBoard();
@@ -1137,7 +1137,8 @@ public class BrowserFrame extends JFrame {
     int periodMs = Math.max(500, intervalMs);
     String js =
         "(function(){"
-            + "var ROOM='"
+            // Kept on the window: the request hooks stay installed when the page switches rooms.
+            + "window.__yikeUniteRoom='"
             + roomId
             + "';"
             + "var PERIOD="
@@ -1147,7 +1148,7 @@ public class BrowserFrame extends JFrame {
             + "JSON.stringify({tag:tag,body:body}),persistent:false,"
             + "onSuccess:function(){},onFailure:function(){}});}catch(e){}};"
             + "var matchHttp=function(u){return typeof u==='string' && u.indexOf('game-server.yikeweiqi.com/game/info')>=0;};"
-            + "var matchRoom=function(u){return matchHttp(u) && String(u).indexOf('id='+ROOM)>=0;};"
+            + "var matchRoom=function(u){return matchHttp(u) && new RegExp('[?&]id='+window.__yikeUniteRoom+'(&|#|$)').test(String(u));};"
             + "if(window.__yikeUnitePoller){clearInterval(window.__yikeUnitePoller);window.__yikeUnitePoller=null;}"
             + "var origFetch=window.__yikeUniteOrigFetch||window.fetch;"
             + "window.__yikeUniteOrigFetch=origFetch;"
@@ -1189,7 +1190,7 @@ public class BrowserFrame extends JFrame {
             + "startPolling();poll();"
             + "return;}"
             + "window.__yikeUniteHookInstalled=true;"
-            + "send('ping','installing hook for room='+ROOM);"
+            + "send('ping','installing hook for room='+window.__yikeUniteRoom);"
             + "window.fetch=function(input,init){"
             + "var url=typeof input==='string'?input:(input&&input.url);"
             + "var p=origFetch.apply(this,arguments);"

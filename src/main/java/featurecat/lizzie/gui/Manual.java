@@ -28,7 +28,7 @@ public class Manual extends JDialog {
     JPanel buttonPane = new JPanel();
     getContentPane().add(buttonPane, BorderLayout.CENTER);
     buttonPane.setLayout(null);
-    JButton playNow = new JButton(resourceBundle.getString("Mannul.playNow")); // ("立即落子");
+    JButton playNow = new JFontButton(resourceBundle.getString("Mannul.playNow")); // ("立即落子");
     playNow.setBounds(10, 5, 158, 29);
 
     playNow.addActionListener(
@@ -46,7 +46,7 @@ public class Manual extends JDialog {
 
     buttonPane.add(playNow);
     JButton manualOne =
-        new JButton(resourceBundle.getString("Mannul.manualOne.enable")); // ("允许人工落子");
+        new JFontButton(resourceBundle.getString("Mannul.manualOne.enable")); // ("允许人工落子");
     manualOne.setBounds(10, 35, 158, 29);
     manualOne.addActionListener(
         new ActionListener() {
@@ -64,7 +64,8 @@ public class Manual extends JDialog {
         });
     buttonPane.add(manualOne);
 
-    JButton blackResign = new JButton(resourceBundle.getString("Mannul.blackResign")); // ("黑认输");
+    JButton blackResign =
+        new JFontButton(resourceBundle.getString("Mannul.blackResign")); // ("黑认输");
     blackResign.setBounds(10, 65, 158, 29);
     blackResign.addActionListener(
         new ActionListener() {
@@ -81,7 +82,8 @@ public class Manual extends JDialog {
         });
     buttonPane.add(blackResign);
 
-    JButton whiteResign = new JButton(resourceBundle.getString("Mannul.whiteResign")); // ("白认输");
+    JButton whiteResign =
+        new JFontButton(resourceBundle.getString("Mannul.whiteResign")); // ("白认输");
     whiteResign.setBounds(10, 95, 158, 29);
     whiteResign.addActionListener(
         new ActionListener() {

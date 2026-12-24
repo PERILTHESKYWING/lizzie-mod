@@ -414,7 +414,7 @@ public class NewGameDialog extends JDialog {
     NormalTimePanel.add(chkNormalTime);
     contentPanel.add(NormalTimePanel, gbc_3); // "AI每手用时(秒)"));
     //  textFieldHandicap.addPropertyChangeListener(evt -> modifyHandicap());
-    textTime = new JTextField();
+    textTime = new JFontTextField();
     textTime.setDocument(new IntDocument());
     textTime.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
     textTime.setText(String.valueOf(Lizzie.config.maxGameThinkingTimeSeconds));

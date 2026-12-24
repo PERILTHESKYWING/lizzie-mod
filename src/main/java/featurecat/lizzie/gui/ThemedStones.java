@@ -8,7 +8,7 @@ import java.awt.Image;
 import java.awt.Paint;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -21,15 +21,30 @@ final class ThemedStones {
   /** Warm dark tone the falloff fades toward, so it dims without greying the wood. */
   private static final Color FALLOFF_TONE = new Color(30, 18, 6);
 
+  /** Board, small board and the ones shown a moment ago; dragging a window passes many sizes. */
+  private static final int SIZES_KEPT = 4;
+
   private final List<BufferedImage> black;
   private final List<BufferedImage> white;
   private final double falloff;
-  private final Map<Long, BufferedImage> scaled = new HashMap<>();
+  private final Map<Long, BufferedImage> scaled;
 
   ThemedStones(List<BufferedImage> black, List<BufferedImage> white, double falloff) {
     this.black = black;
     this.white = white;
     this.falloff = Math.max(0, Math.min(0.3, falloff));
+    int most = SIZES_KEPT * (black.size() + white.size());
+    scaled =
+        new LinkedHashMap<>(16, 0.75f, true) {
+          @Override
+          protected boolean removeEldestEntry(Map.Entry<Long, BufferedImage> eldest) {
+            return size() > most;
+          }
+        };
+  }
+
+  int cachedImages() {
+    return scaled.size();
   }
 
   static ThemedStones of(Theme theme) {

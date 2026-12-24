@@ -311,9 +311,7 @@ public final class HumanSlGameController {
         Lizzie.board.clear(false);
         Lizzie.board.getHistory().getGameInfo().setKomi(config.komi);
         Lizzie.board.getHistory().getGameInfo().setHandicap(config.handicap);
-        if (config.handicap >= 2 && Board.boardWidth == 19 && Board.boardHeight == 19) {
-          Lizzie.board.setupFixedHandicap(config.handicap);
-        }
+        if (config.handicap >= 2) Lizzie.board.setupFixedHandicap(config.handicap);
         Lizzie.board.getHistory().getGameInfo().setKomi(config.komi);
         configurePlayerNames();
       }

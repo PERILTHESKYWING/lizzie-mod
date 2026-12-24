@@ -103,7 +103,7 @@ public class SetThreshold extends JDialog {
     contentPanel.add(new JFontLabel(Lizzie.resourceBundle.getString("Movelistframe.lblPlayouts")));
     contentPanel.add(playoutsChooser);
     if (fromMoveList) {
-      chkTopCurrentMove = new JCheckBox();
+      chkTopCurrentMove = new JFontCheckBox();
       chkTopCurrentMove.setSelected(Lizzie.config.moveListTopCurNode);
       contentPanel.add(
           new JFontLabel(Lizzie.resourceBundle.getString("Movelistframe.chkTopCurrentMove")));

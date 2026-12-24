@@ -313,6 +313,19 @@ class BoardPlayCaptureHistoryRegressionTest {
   }
 
   @Test
+  void aHandicapWorksOnSmallerBoardsToo() throws Exception {
+    try (RulesLayerTestHarness env = RulesLayerTestHarness.open(9)) {
+      Board board = env.board();
+      assertTrue(board.setupFixedHandicap(3));
+      for (int[] point : new int[][] {{2, 2}, {6, 2}, {2, 6}}) {
+        assertEquals(Stone.BLACK, env.stoneAt(point[0], point[1]), Arrays.toString(point));
+      }
+      assertFalse(board.getHistory().getStart().getData().blackToPlay);
+      assertEquals(3, board.getHistory().getGameInfo().getHandicap());
+    }
+  }
+
+  @Test
   void unsupportedHandicapOnSmallBoardIsRejected() throws Exception {
     try (RulesLayerTestHarness env = RulesLayerTestHarness.open(SIZE)) {
       Board board = env.board();

@@ -408,7 +408,7 @@ public class AnalysisEngine {
         showErrMsg(
             resourceBundle.getString("Leelaz.engineFailed")
                 + ": "
-                + (e.getLocalizedMessage() == null ? "远程算力连接失败" : e.getLocalizedMessage()));
+                + (e.getLocalizedMessage() == null ? e : e.getLocalizedMessage()));
         isLoaded = false;
         return;
       }

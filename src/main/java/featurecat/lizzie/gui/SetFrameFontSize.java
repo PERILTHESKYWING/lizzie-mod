@@ -43,7 +43,7 @@ public class SetFrameFontSize extends JDialog {
     JPanel buttonPane = new JPanel();
     getContentPane().add(buttonPane, BorderLayout.CENTER);
     JButton okButton =
-        new JButton(resourceBundle.getString("SetFrameFontSize.okButton")); // ("确定");
+        new JFontButton(resourceBundle.getString("SetFrameFontSize.okButton")); // ("确定");
     okButton.setBounds(
         Lizzie.config.isFrameFontSmall() ? 102 : (Lizzie.config.isFrameFontMiddle() ? 110 : 115),
         45,
@@ -82,6 +82,7 @@ public class SetFrameFontSize extends JDialog {
 
               private DocumentFilter filter = new DigitOnlyFilter();
             });
+    AppleStyleSupport.installTextFieldStyle(fontSize);
     fontSize.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
     fontSize.setBounds(
         Lizzie.config.isFrameFontSmall() ? 202 : (Lizzie.config.isFrameFontMiddle() ? 220 : 260),

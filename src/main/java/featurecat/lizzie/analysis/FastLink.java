@@ -1,8 +1,10 @@
 package featurecat.lizzie.analysis;
 
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.gui.Message;
 import featurecat.lizzie.util.CommandLaunchHelper;
 import featurecat.lizzie.util.Utils;
+import java.text.MessageFormat;
 import java.util.List;
 
 public class FastLink {
@@ -14,11 +16,13 @@ public class FastLink {
     ProcessBuilder processBuilder = new ProcessBuilder(commands);
     CommandLaunchHelper.configureProcessBuilder(processBuilder, launchSpec);
     try {
-      Process process = processBuilder.start();
+      processBuilder.start();
     } catch (Exception e) {
       Message msg = new Message();
-      msg.setMessage("运行失败! ");
-      // msg.setVisible(true);
+      msg.setMessage(
+          MessageFormat.format(
+              Lizzie.resourceBundle.getString("OtherPrograms.startFailed"),
+              e.getLocalizedMessage()));
     }
   }
 }
