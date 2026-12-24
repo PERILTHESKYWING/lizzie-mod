@@ -81,7 +81,7 @@ final class MyGamesHome implements MyGames.Listener, MyGamesTool.Opener {
       shownRoot = null;
       if (tool != null) tool.choose(null);
     }
-    boolean taken = desk.boardTaken();
+    boolean taken = desk.boardTaken() || desk.live();
     games.hold(taken);
     if (taken) {
       card.leave();
