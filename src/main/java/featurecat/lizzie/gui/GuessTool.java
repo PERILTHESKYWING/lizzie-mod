@@ -200,7 +200,8 @@ final class GuessTool implements StudyTool {
                   ? StudyTexts.get("Study.guess.asGood", name(guessed))
                   : StudyTexts.get("Study.guess.worse", name(guessed), by, name(played));
       if (guess < 0) { // no newer guess is waiting for its move
-        if (good) {
+        // The ring belongs to the position of the guess: the game may be a move further by now.
+        if (good && before.next().orElse(null) == desk.game().current()) {
           desk.drawing().clear().ring(guessed, StudyUi.GREEN, 0).play(desk.boardArea());
         }
         say(

@@ -23,22 +23,27 @@ final class FakePracticeDesk implements PracticeDesk {
   final PuzzlePool puzzles;
   final MyGames myGames;
   int opened;
-  final GameShelf games =
-      new GameShelf(
-          new GameShelf.Library() {
-            @Override
-            public void games(Consumer<List<OpeningDatabase.GameRef>> result) {
-              result.accept(List.of());
-            }
+  final GameShelf games;
 
-            @Override
-            public String record(int id) {
-              return null;
-            }
-          },
-          new Random(5));
+  /** A player without kifus of their own. */
+  private static final class NoLibrary implements GameShelf.Library {
+    @Override
+    public void games(Consumer<List<OpeningDatabase.GameRef>> result) {
+      result.accept(List.of());
+    }
+
+    @Override
+    public String record(int id) {
+      return null;
+    }
+  }
 
   FakePracticeDesk(Path folder, StudyEngine.Starter starter) {
+    this(folder, starter, new NoLibrary());
+  }
+
+  FakePracticeDesk(Path folder, StudyEngine.Starter starter, GameShelf.Library library) {
+    games = new GameShelf(library, new Random(5));
     engine = new StudyEngine(starter);
     lens = new HumanLens(engine, null);
     myGames = new MyGames(folder.resolve("fox"), new NoFox(), engine);

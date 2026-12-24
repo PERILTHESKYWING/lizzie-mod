@@ -149,7 +149,7 @@ final class AskTool implements StudyTool {
   }
 
   private void failed(Throwable failure) {
-    word.setText(StudyTexts.get("Study.ask.hint"), StudyUi.TEXT);
+    clear();
     notice.failed(failure, () -> notice.hide());
   }
 
@@ -389,6 +389,7 @@ final class AskTool implements StudyTool {
     if (GameStudy.isCancelled(failure)) return;
     line.setVisible(false);
     desk.drawing().clear();
+    desk.hideSuggestions(this, false);
     if (failure instanceof AskAi.NothingShown) {
       notice.show(StudyTexts.get("Study.ask.nothing"));
     } else notice.failed(failure, notice::hide);

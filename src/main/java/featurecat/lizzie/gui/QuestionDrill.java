@@ -137,6 +137,7 @@ abstract class QuestionDrill<Q> implements Drill {
   }
 
   void next() {
+    notice.hide();
     Q made = ready.poll();
     if (made == null) {
       question = null;
