@@ -37,10 +37,11 @@ export function dropMenu(from, items) {
       },
     }, el('i', {}, item.checked ? '✓' : ''), el('span', {}, item.label), item.value ? el('b', {}, item.value) : null)
     : el('hr'))));
-  const sheet = el('div', { className: 'menu-back', onpointerdown: (e) => e.target === sheet && closeMenu() }, list);
+  /* covers everything but the menu bar, so the tap that closes a menu does nothing else */
+  const sheet = el('div', { className: 'menu-back', onclick: (e) => e.target === sheet && closeMenu() }, list);
   document.body.append(sheet);
   const box = from.getBoundingClientRect();
-  list.style.top = `${box.bottom}px`;
+  sheet.style.top = `${box.bottom}px`;
   list.style.left = `${Math.max(4, Math.min(box.left, innerWidth - list.offsetWidth - 4))}px`;
   list.style.maxHeight = `${innerHeight - box.bottom - 8}px`;
   from.classList.add('open');

@@ -177,7 +177,6 @@ export class Goban {
       }
     }
     if (!view.coords) return;
-    /* the names stay at the edge of the screen when the board is zoomed */
     const px = Math.min(square * 0.56, 15 * dpr);
     c.font = FONT(px, 500);
     c.textAlign = 'center';

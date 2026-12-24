@@ -31,13 +31,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Keep the converted network between runs
+      - name: Keep the converted networks between runs
         id: net
         uses: actions/cache@v4
         with:
-          path: mobile/web/engine/humanv0.lznet
-          key: humanv0-${{ hashFiles('mobile/engine/convert_net.py', 'mobile/engine/fetch_net.sh') }}
-      - name: Fetch and convert the network
+          path: mobile/web/engine/*.lznet
+          key: phone-nets-${{ hashFiles('mobile/engine/convert_net.py', 'mobile/engine/fetch_net.sh') }}
+      - name: Fetch and convert the networks
         if: steps.net.outputs.cache-hit != 'true'
         run: |
           python -m pip install --disable-pip-version-check numpy

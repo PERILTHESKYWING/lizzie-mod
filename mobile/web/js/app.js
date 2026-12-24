@@ -88,7 +88,11 @@ function paint() {
   paintStatus();
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === settings.tab);
   for (const p of $('panel').children) p.hidden = p.dataset.tab !== settings.tab;
-  if (settings.tab === 'graph') graph.show(kifu.line(), current);
+  if (settings.tab === 'graph') {
+    const line = kifu.line();
+    graph.show(line, current);
+    $('draw').hidden = playing() || !!analysis.auto || line.length < 3 || line.some((n) => n.analysis);
+  }
   else if (settings.tab === 'tree') tree.show(kifu, version);
   else if (settings.tab === 'moves') table.show(current, moves, preview && preview.pv[0], emptyTable());
   else if (settings.tab === 'problems') problems.show(kifu, !!analysis.auto);
@@ -749,6 +753,7 @@ $('control').append(
   repeating('>', 'Forward', 1), repeating('>>', 'Forward ten moves', 10), repeating('>|', 'Last move', 1000),
 );
 
+$('draw').addEventListener('click', () => autoAnalysis());
 $('halt').addEventListener('click', () => analysis.halt());
 $('info').addEventListener('click', changeInfo);
 $('comment').addEventListener('input', () => {
@@ -796,7 +801,7 @@ store.keep();
 if (settings.game) store.load(settings.game).then((game) => game && kifu.empty && openGame(game)).catch(() => {});
 refresh();
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && VERSION !== 'dev') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
