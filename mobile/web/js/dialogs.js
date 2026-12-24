@@ -1,0 +1,215 @@
+import { RANKS } from './bot.js';
+import * as fox from './fox.js';
+import { inWords } from './match.js';
+import { set, settings } from './settings.js';
+import * as store from './store.js';
+import { ask, dialog, el, field, row, segments, select } from './ui.js';
+
+export const levels = RANKS.map((r) => [r, r.replace('k', ' kyu').replace('d', ' dan')]);
+const RULES = [['Chinese', 'Chinese'], ['Japanese', 'Japanese']];
+
+/** About how long something takes: "20 s", "4 min". */
+export function howLong(ms) {
+  if (!ms) return '';
+  const s = ms / 1000;
+  return s < 90 ? `about ${Math.max(5, Math.round(s / 5) * 5)} s` : `about ${Math.round(s / 60)} min`;
+}
+
+/** Opponent, colour, board, handicap, komi and rules. `going` leaves out what a running game has. */
+export function newGame(going = false) {
+  const o = { ...settings.opponent };
+  const komi = el('input', { type: 'number', step: '0.5', min: '-100', max: '100', value: String(o.komi), inputmode: 'decimal' });
+  const usual = () => (o.handicap ? 0.5 : o.rules === 'Japanese' ? 6.5 : 7.5);
+  const level = field('Level', select(levels, o.rank, (v) => {
+    o.rank = v;
+  }));
+  const visits = row('Visits a move', segments([[1, '1'], [10, '10'], [50, '50'], [200, '200']], o.visits, (v) => {
+    o.visits = v;
+  }));
+  const colour = row('You play', segments([['black', 'Black'], ['white', 'White'], ['random', 'Random']], o.colour, (v) => {
+    o.colour = v;
+  }));
+  const fit = () => {
+    level.hidden = o.kind !== 'human';
+    visits.hidden = o.kind !== 'katago';
+    colour.hidden = o.kind === 'none';
+  };
+  const kinds = [['human', 'Human-like'], ['katago', 'KataGo']];
+  if (!going) kinds.push(['none', 'Nobody']);
+  else if (o.kind === 'none') o.kind = 'human';
+  const body = [
+    row('Opponent', segments(kinds, o.kind, (v) => {
+      o.kind = v;
+      fit();
+    })), level, visits, colour,
+  ];
+  if (!going) {
+    body.push(
+      row('Board', segments([[19, '19'], [13, '13'], [9, '9']], o.size, (v) => {
+        o.size = v;
+      })),
+      field('Handicap', select([[0, 'None'], ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, `${n} stones`])], o.handicap, (v) => {
+        o.handicap = Number(v);
+        komi.value = usual();
+      })),
+      field('Komi', komi),
+      row('Rules', segments(RULES, o.rules, (v) => {
+        o.rules = v;
+        komi.value = usual();
+      })),
+    );
+  }
+  fit();
+  return dialog(going ? 'Continue against AI' : 'New game', () => body, [['Cancel', null], ['Start', () => {
+    const k = Number(komi.value);
+    o.komi = Number.isFinite(k) && Math.abs(k) <= 100 ? Math.round(k * 2) / 2 : 7.5;
+    set({ opponent: o });
+    return o;
+  }, true]]);
+}
+
+export function gameInfo(kifu) {
+  const { info } = kifu;
+  const box = (v, more = {}) => el('input', { type: 'text', value: v || '', autocomplete: 'off', ...more });
+  const f = {
+    black: box(info.black), blackRank: box(info.blackRank), white: box(info.white), whiteRank: box(info.whiteRank),
+    event: box(info.event), date: box(info.date), result: box(info.result),
+    komi: el('input', { type: 'number', step: '0.5', value: String(kifu.komi), inputmode: 'decimal' }),
+  };
+  let { rules } = kifu;
+  return dialog('Game info', () => [
+    el('div', { className: 'field two' }, el('span', {}, 'Black'), f.black, f.blackRank),
+    el('div', { className: 'field two' }, el('span', {}, 'White'), f.white, f.whiteRank),
+    field('Komi', f.komi),
+    row('Rules', segments(RULES, kifu.territory ? 'Japanese' : 'Chinese', (v) => {
+      rules = v;
+    })),
+    field('Result', f.result), field('Event', f.event), field('Date', f.date),
+  ], [['Cancel', null], ['Save', () => {
+    const v = Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()]));
+    const komi = Number(v.komi);
+    return { info: v, rules, komi: v.komi !== '' && Number.isFinite(komi) && Math.abs(komi) <= 100 ? Math.round(komi * 2) / 2 : kifu.komi };
+  }, true]]);
+}
+
+/** Resolves with the text of a record, or null. */
+export function paste() {
+  const box = el('textarea', { rows: 6, placeholder: 'SGF text or a Fox share link', spellcheck: false });
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    navigator.clipboard.readText().then((t) => {
+      if (/\(\s*;|chessid=/.test(t) && !box.value) box.value = t;
+    }, () => {});
+  }
+  return dialog('Paste SGF', () => box, [['Cancel', null], ['Open', () => box.value, true]]);
+}
+
+export function copyBy(text) {
+  const box = el('textarea', { rows: 8, readonly: true });
+  box.value = text;
+  box.addEventListener('focus', () => box.select());
+  return dialog('SGF', () => [el('p', {}, 'Select the text and copy it.'), box]);
+}
+
+const when = (time) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** The games on this phone. Resolves with {id} to open. */
+export async function savedGames(now) {
+  const list = await store.games();
+  return dialog('Saved games', (close) => {
+    const box = el('div', { className: 'list' });
+    const fill = () => box.replaceChildren(...(list.length ? list.map((g) => el('div', { className: g.id === now ? 'on' : '' },
+      el('button', { type: 'button', onclick: () => close({ id: g.id }) },
+        el('b', {}, g.title), el('span', {}, [`${g.moves} moves`, g.result, when(g.changed)].filter(Boolean).join(', '))),
+      el('button', {
+        type: 'button', className: 'delete', 'aria-label': `Delete ${g.title}`, onclick: async () => {
+          if (!(await ask('Delete game', `Delete “${g.title}” from this phone?`, 'Delete'))) return;
+          await store.remove(g.id);
+          list.splice(list.indexOf(g), 1);
+          fill();
+        },
+      }, 'Delete')))
+      : [el('p', {}, 'Every game you play or open is kept here.')]));
+    fill();
+    return box;
+  });
+}
+
+/** Finished games of a Fox account. Resolves with {sgf} or null. */
+export function foxGames() {
+  const input = el('input', { type: 'text', inputmode: 'text', value: settings.fox, placeholder: 'Fox ID or share link', autocomplete: 'off', spellcheck: false });
+  const list = el('div', { className: 'list' });
+  const say = (text) => list.replaceChildren(el('p', {}, text));
+  return dialog('Fox Kifu', (close) => {
+    const open = async (id) => {
+      say('Loading the game…');
+      try {
+        close({ sgf: await fox.sgf(id) });
+      } catch (error) {
+        say(error.message);
+      }
+    };
+    const more = async (uid, after) => {
+      const games = await fox.games(uid, after);
+      for (const g of games) {
+        list.append(el('div', {}, el('button', { type: 'button', onclick: () => open(g.id) },
+          el('b', {}, `${g.black} ${g.blackRank} – ${g.white} ${g.whiteRank}`),
+          el('span', {}, [g.date, `${g.moves} moves`, g.result].filter(Boolean).join(', ')))));
+      }
+      if (games.length >= 20) {
+        const next = el('button', { type: 'button', className: 'pill', onclick: async () => {
+          next.remove();
+          await more(uid, games[games.length - 1].id).catch((error) => list.append(el('p', {}, error.message)));
+        } }, 'More games');
+        list.append(next);
+      }
+      return games.length;
+    };
+    const search = async (e) => {
+      if (e) e.preventDefault();
+      const what = fox.understand(input.value);
+      if (!what) {
+        say('Type the number of the account, not its name. Lizzie on your computer shows it in Fox Kifu behind the name, in brackets.');
+        return;
+      }
+      if (what.game) {
+        open(what.game);
+        return;
+      }
+      input.blur();
+      set({ fox: what.uid });
+      say('Loading…');
+      try {
+        list.replaceChildren();
+        if (!(await more(what.uid, '0'))) say('Fox shows no games for this account.');
+      } catch (error) {
+        say(error.message);
+      }
+    };
+    if (settings.fox) search();
+    else say('Type the number of a Fox account, or paste the share link of a game.');
+    return [el('form', { className: 'search', onsubmit: search }, input, el('button', { className: 'main' }, 'Search')), list];
+  });
+}
+
+/** How deep to analyse the whole game. ms: what one look takes on this phone, 0 when unknown. */
+export function autoAnalysis(moves, ms, lanes) {
+  const rate = (visits) => howLong((moves * visits * ms) / lanes);
+  return dialog('Auto analysis', (close) => el('div', { className: 'options' }, [
+    [1, 'Quick', 'The winrate graph.'],
+    [8, 'Normal', 'The graph and the best moves.'],
+    [30, 'Deep', 'Surer about hard moves.'],
+  ].map(([v, label, what]) => el('button', { type: 'button', onclick: () => close(v) },
+    el('span', {}, label), el('small', {}, [what, rate(v)].filter(Boolean).join(' ').replace(/ about/, ' About'))))), [['Cancel', null]]);
+}
+
+export function matchOver(result) {
+  return dialog('Game over', () => el('p', {}, inWords(result)), [['Close', null], ['Auto analysis', 'analyse', true]]);
+}
+
+export function about(version) {
+  return dialog('About', () => [
+    el('p', {}, `Lizzie on your phone, version ${version}. Your games stay on this phone.`),
+    el('p', {}, 'Networks: KataGo b18c384nbt s9996604416 for analysis, KataGo HumanSL b18c384nbt for the human-like opponent. Both run on the phone and need no connection once loaded.'),
+    el('p', {}, 'Built from LizzieYzy Next (GPL-3.0).'),
+  ]);
+}
