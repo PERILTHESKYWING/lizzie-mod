@@ -129,9 +129,11 @@ final class CountDrill extends QuestionDrill<Counting> {
         number(now.score()),
         ok,
         off,
-        off < 0.6
-            ? StudyTexts.get("Study.count.right", truth)
-            : StudyTexts.get("Study.count.off", truth, number(off)));
+        off <= 1 && !wrong.isEmpty()
+            ? truth // the figure is fine, the stones below are not
+            : off < 0.6
+                ? StudyTexts.get("Study.count.right", truth)
+                : StudyTexts.get("Study.count.off", truth, number(off)));
     if (!wrong.isEmpty()) detail.setText(StudyTexts.get("Study.count.alive"));
     else if (!missed.isEmpty()) detail.setText(StudyTexts.get("Study.count.dead"));
     else detail.setText("");

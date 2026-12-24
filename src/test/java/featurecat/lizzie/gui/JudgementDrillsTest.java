@@ -154,7 +154,12 @@ class JudgementDrillsTest {
     run(() -> drill.ask(new SenteQuestion(GAME, 11, verdict)));
     run(() -> drill.typed(key(KeyEvent.VK_S, 's')));
     assertTrue(kept(SenteDrill.KIND).ok());
-    assertEquals(StudyTexts.get("Study.practice.right", 1, 2), drill.reached());
+    assertFalse(drill.detail.text().contains("{"), drill.detail.text());
+    assertEquals(StudyTexts.get("Study.senteGote.about"), drill.reached(), "too few to say");
+    AnswerLog.Answer right = kept(SenteDrill.KIND);
+    assertEquals(
+        StudyTexts.get("Study.practice.right", 5, 5),
+        SenteDrill.right(List.of(right, right, right, right, right), ""));
   }
 
   @Test

@@ -37,9 +37,9 @@ final class StudyUi {
   static final Color QUIET = new Color(0x8E, 0x9B, 0xAE);
 
   /** The sizes text comes in. */
-  static final int SMALL = 15;
+  static final int SMALL = 16;
 
-  static final int BODY = 17;
+  static final int BODY = 18;
   static final int LARGE = 22;
   static final int TITLE = 30;
   static final int HUGE = 54;

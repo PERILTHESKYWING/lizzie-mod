@@ -24,8 +24,9 @@ final class PracticeScore extends JPanel {
   PracticeScore() {
     setOpaque(false);
     setLayout(null);
-    black = new StudyStoneButton(true, StudyTexts.get("Study.black"), () -> ahead(true));
-    white = new StudyStoneButton(false, StudyTexts.get("Study.white"), () -> ahead(false));
+    black = new StudyStoneButton(true, StudyTexts.get("Study.black"), () -> ahead(true)).withWord();
+    white =
+        new StudyStoneButton(false, StudyTexts.get("Study.white"), () -> ahead(false)).withWord();
     add(black);
     add(white);
     add(figure);
@@ -135,17 +136,18 @@ final class PracticeScore extends JPanel {
 
   @Override
   public Dimension getPreferredSize() {
-    return new Dimension(300, 116);
+    return new Dimension(300, 122);
   }
 
   @Override
   public void doLayout() {
-    black.setBounds(0, 0, 44, 44);
-    white.setBounds(50, 0, 44, 44);
+    int half = (getWidth() - 6) / 2;
+    black.setBounds(0, 0, half, 48);
+    white.setBounds(half + 6, 0, half, 48);
     int button = 52;
     Dimension size = figure.getPreferredSize();
-    figure.setBounds(4, 52, Math.max(size.width, 10), size.height);
-    more.setBounds(getWidth() - button, 58, button, 48);
-    less.setBounds(getWidth() - 2 * button - 6, 58, button, 48);
+    figure.setBounds(4, 58, Math.max(size.width, 10), size.height);
+    more.setBounds(getWidth() - button, 64, button, 48);
+    less.setBounds(getWidth() - 2 * button - 6, 64, button, 48);
   }
 }

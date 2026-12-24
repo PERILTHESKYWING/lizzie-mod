@@ -23,6 +23,9 @@ public final class Questions {
   private static final int VISITS = 100;
   private static final int TRIES = 14;
 
+  /** Points between answering and playing elsewhere for the answer to be clear. */
+  private static final double CLEAR = 3;
+
   private final GameShelf games;
   private final StudyEngine engine;
   private final Random random;
@@ -113,7 +116,7 @@ public final class Questions {
   /** The question if it is clear and of the kind wanted (null: either); others are for later. */
   Optional<SenteQuestion> keep(SenteQuestion made, Tenuki.Answer wanted) {
     Tenuki.Answer answer = made.verdict().answer();
-    if (answer == Tenuki.Answer.EITHER || Math.abs(made.verdict().cost()) < 2) {
+    if (answer == Tenuki.Answer.EITHER || Math.abs(made.verdict().cost()) < CLEAR) {
       return Optional.empty();
     }
     if (wanted == null || answer == wanted) return Optional.of(made);

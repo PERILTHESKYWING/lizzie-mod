@@ -93,14 +93,14 @@ final class ReadAheadDrill implements Drill {
             8,
             StudyButton.plain(StudyTexts.get("Study.read.alive"), () -> answer(1)),
             StudyButton.plain(StudyTexts.get("Study.read.dead"), () -> answer(0)));
-    again = StudyButton.words(StudyTexts.get("Study.again"), this::again);
+    again = StudyButton.plain(StudyTexts.get("Study.again"), this::again);
     next = StudyButton.main(StudyTexts.get("Study.next"), this::next);
     view.setBorder(BorderFactory.createEmptyBorder(4, 0, 16, 0));
     view.put(ask, 0);
     view.put(numbers, 14);
     view.put(lives, 14);
     view.put(next, 14);
-    view.put(StudyRow.natural(18, again), 10);
+    view.put(again, 10);
     view.put(level, 34);
     view.put(unit, 2);
     view.put(from, 30);
@@ -411,10 +411,10 @@ final class ReadAheadDrill implements Drill {
       case CAPTURED -> {}
       case LIBERTIES -> {
         Chain chain = Chain.at(board.position(), reading.mark());
-        int count = 0;
-        for (int liberty : chain.liberties()) {
-          String number = String.valueOf(++count);
-          drawing.tag(liberty, number, StudyUi.SURFACE, StudyUi.TEXT, 110 * (count - 1));
+        int at = 0;
+        for (int liberty : chain.liberties()) { // one by one, to count along
+          drawing.squares(java.util.Set.of(liberty), StudyUi.SURFACE, at);
+          at += 160;
         }
       }
       case ALIVE -> {

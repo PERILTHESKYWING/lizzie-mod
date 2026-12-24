@@ -217,7 +217,7 @@ final class LiveStudyDesk implements StudyDesk {
                     new GrillPuzzle(
                         m.number(), m.black(), m.played(), 100 * m.winrateLost(), m.pointsLost()))
             .toList();
-    return frame.grillMePanel.controller().start(puzzles);
+    return frame.grillMePanel.start(puzzles);
   }
 
   @Override

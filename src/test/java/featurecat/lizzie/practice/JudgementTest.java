@@ -153,8 +153,8 @@ class JudgementTest {
     assertEquals(sente, questions.spare(Tenuki.Answer.NO));
     assertNull(questions.spare(Tenuki.Answer.NO), "asked once only");
     assertEquals(Optional.of(sente), questions.keep(sente, null), "the first may be either");
-    assertEquals(Optional.empty(), questions.keep(sente(Tenuki.Answer.EITHER, 3), null));
-    assertEquals(Optional.empty(), questions.keep(sente(Tenuki.Answer.NO, 1), null));
+    assertEquals(Optional.empty(), questions.keep(sente(Tenuki.Answer.EITHER, 4), null));
+    assertEquals(Optional.empty(), questions.keep(sente(Tenuki.Answer.NO, 2), null));
   }
 
   private static SenteQuestion sente(Tenuki.Answer answer, double cost) {

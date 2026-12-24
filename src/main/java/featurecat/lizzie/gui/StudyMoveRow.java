@@ -219,7 +219,7 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
 
   private void paintDetail(Graphics2D g) {
     g.setFont(StudyUi.font(detail, false, StudyUi.BODY));
-    FontMetrics metrics = g.getFontMetrics();
+    FontMetrics metrics = detailMetrics();
     List<String> lines = StudyUi.wrap(metrics, detail, detailWidth(getWidth()));
     g.setColor(StudyUi.TEXT);
     float middle = lineHeight(getWidth()) + DETAIL_LINE / 2f - 2;

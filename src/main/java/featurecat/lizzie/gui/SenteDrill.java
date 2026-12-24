@@ -22,6 +22,10 @@ import java.util.concurrent.CompletableFuture;
 final class SenteDrill extends QuestionDrill<SenteQuestion> {
   static final String KIND = "sente";
   private static final int RECENT = 20;
+
+  /** Fewer answers than this say nothing about the player. */
+  private static final int FEW = 5;
+
   private static final int BEAT = 420;
 
   private final Questions questions;
@@ -58,9 +62,9 @@ final class SenteDrill extends QuestionDrill<SenteQuestion> {
     return right(desk.answers().of(KIND), StudyTexts.get("Study.senteGote.about"));
   }
 
-  /** "17 of the last 20 right", or {@code before} while there are no answers. */
+  /** "17 of the last 20 right", or {@code before} while there are only a few answers. */
   static String right(List<AnswerLog.Answer> all, String before) {
-    if (all.isEmpty()) return before;
+    if (all.size() < FEW) return before;
     List<AnswerLog.Answer> last = all.subList(Math.max(0, all.size() - RECENT), all.size());
     long right = last.stream().filter(AnswerLog.Answer::ok).count();
     return StudyTexts.get("Study.practice.right", right, last.size());
@@ -111,11 +115,12 @@ final class SenteDrill extends QuestionDrill<SenteQuestion> {
     String points = CountDrill.number(Math.abs(verdict.cost()));
     detail.setText(
         isSente
-            ? StudyTexts.get("Study.tenuki.no.why", points, verdict.reply())
+            ? StudyTexts.get("Study.tenuki.no.why", points, verdict.reply(), verdict.elsewhere())
             : StudyTexts.get("Study.tenuki.yes.why", verdict.elsewhere(), points));
     show(now);
   }
 
+  /** The move asked about is 1, then what is bigger, or what follows when it is not answered. */
   private void show(SenteQuestion now) {
     board.show(now.position());
     int width = now.game().start().width();
@@ -125,10 +130,12 @@ final class SenteDrill extends QuestionDrill<SenteQuestion> {
     List<Integer> line = new ArrayList<>();
     for (String move : now.verdict().line()) line.add(StudyQuery.point(move, width, height));
     if (now.verdict().answer() == Tenuki.Answer.YES) line = line.subList(0, 1);
-    drawing.line(line, black, 1, 250, BEAT);
+    line = new ArrayList<>(line);
+    line.add(0, now.last());
+    drawing.line(line, !black, 1, 0, BEAT);
     Region lost = now.verdict().lost();
-    if (line.size() > 1 && !lost.isEmpty() && lost.sum() >= 1.5) {
-      drawing.area(lost.points(), StudyUi.RED, 350 + BEAT * line.size());
+    if (line.size() > 2 && !lost.isEmpty() && lost.sum() >= 1.5) {
+      drawing.area(lost.points(), StudyUi.RED, 100 + BEAT * line.size());
     }
     board.draw();
   }
