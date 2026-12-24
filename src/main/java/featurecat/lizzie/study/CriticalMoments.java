@@ -46,6 +46,11 @@ public final class CriticalMoments {
     return Optional.empty();
   }
 
+  /** The points the one right move at {@code node} is worth over the next best, or 0. */
+  public static double points(BoardHistoryNode node) {
+    return gap(node.getData());
+  }
+
   /** The points between the best and the second move of a critical position, else 0. */
   static double gap(BoardData data) {
     List<MoveData> moves = data.bestMoves;

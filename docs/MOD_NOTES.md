@@ -253,6 +253,11 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   follow one another as a film (`gui/ReelPainter`, zoomed on the fight, a frame with the better move after each mistake)
   that plays in the panel; Copy film puts it on the clipboard as an animated GIF (`GifWriter`, no library; `DesktopOutlet`
   offers the file and the picture), Save film asks where.
+- Quiet music (Train menu, off by default; `music/`, `gui/StudyMusic`): plucked strings made as they play (`Composer` picks
+  notes from the game's tension, `Pluck` a Karplus-Strong string, `Room` a small echo); it keeps its mood while an
+  answer is hidden. It is silent while the app is not in front. It has its own audio line, not `SoundMixer`'s, so the stone
+  clicks keep their timing, with the same 25 Hz hum under the rests so XIAO's speakers do not cut off the next note.
+  Without a sound device it asks again once a minute.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko
