@@ -229,6 +229,18 @@ public final class StudyQuery {
     return only(List.of(moves));
   }
 
+  /** Every first move but {@code move} is searched. */
+  public StudyQuery without(String move) {
+    return with(
+        "avoidMoves",
+        new JSONArray()
+            .put(
+                new JSONObject()
+                    .put("player", blackToMove() ? "B" : "W")
+                    .put("moves", new JSONArray().put(move))
+                    .put("untilDepth", 1)));
+  }
+
   /** The request as sent, without its id. */
   public JSONObject json() {
     return new JSONObject(json.toString());

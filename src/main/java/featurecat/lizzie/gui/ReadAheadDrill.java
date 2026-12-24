@@ -8,6 +8,7 @@ import featurecat.lizzie.practice.Reading;
 import featurecat.lizzie.practice.ReadingFinder;
 import featurecat.lizzie.practice.Staircase;
 import featurecat.lizzie.study.AnswerLog;
+import featurecat.lizzie.study.MoveCheck;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyQuery;
 import java.awt.event.KeyEvent;
@@ -318,13 +319,8 @@ final class ReadAheadDrill implements Drill {
     StudyQuery now = StudyQuery.of(after, "chinese", game.komi(6.5));
     String name = StudyQuery.name(point, after.width(), after.height());
     asking.ask(
-        job ->
-            desk.engine()
-                .ask(now.visits(60), job)
-                .thenCombine(
-                    desk.engine().ask(now.only(name).visits(60), job),
-                    (best, own) -> best.bestLead() - own.bestLead()),
-        lost -> answered(point, lost <= 1.0));
+        job -> MoveCheck.of(desk.engine(), now, name, 60, job),
+        check -> answered(point, check.lost() <= 1.0));
   }
 
   private void judgeFailed(Throwable failure) {
