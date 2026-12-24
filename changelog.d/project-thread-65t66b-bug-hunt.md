@@ -23,3 +23,4 @@
   - The candidate table shortens a value that does not fit instead of cutting it in half.
   - The variation tree stays at the current move after a game is opened or the window is resized; it jumped to the top until the next step.
   - Comments can be read while you type them (it was white text on light grey), the sidebar has slim dark scroll bars, and in a small window the candidate table keeps the name of each move and "Problem moves" is no longer cut off.
+  - Engine settings: an engine that crashes while its options are read is reported as closed on slow computers too, not as an engine that answered wrongly.

@@ -36,6 +36,12 @@ public final class GtpConfigurationProbe {
   public static final String ZENGTP_SAVE_COMMAND = "zengtp_config_save";
   private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(12);
 
+  /**
+   * How long an engine that closed its output may take to end. A crashed engine on a slow computer
+   * needs a moment, and only its end tells a crash from an engine that broke the protocol.
+   */
+  private static final long EXIT_WAIT_MILLIS = 2_000L;
+
   private final SessionFactory sessionFactory;
 
   public GtpConfigurationProbe() {
@@ -469,7 +475,7 @@ public final class GtpConfigurationProbe {
         payload.append(line);
       }
       try {
-        process.waitFor(200, TimeUnit.MILLISECONDS);
+        process.waitFor(EXIT_WAIT_MILLIS, TimeUnit.MILLISECONDS);
       } catch (InterruptedException error) {
         Thread.currentThread().interrupt();
       }
