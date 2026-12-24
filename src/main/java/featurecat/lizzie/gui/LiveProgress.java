@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.explorer.FoxLinks;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningExplorerService;
@@ -17,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.ResourceBundle;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -73,7 +73,7 @@ final class LiveProgress {
     ProgressWindow window =
         new ProgressWindow(
             app(library, open, config),
-            new ProgressTexts(ResourceBundle.getBundle("l10n.DisplayStrings")),
+            new ProgressTexts(Lizzie.resourceBundle),
             ProgressSeen.open(folder(folder)));
     ProgressFeed feed =
         new ProgressFeed(

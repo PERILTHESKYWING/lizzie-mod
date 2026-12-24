@@ -20,6 +20,9 @@ public final class PlayDays {
   private final Path file;
   private final Set<LocalDate> days = new TreeSet<>();
 
+  /** The file ends in the middle of a line: the next day must not be glued to it. */
+  private boolean cutOff;
+
   private PlayDays(Path file) {
     this.file = file;
   }
@@ -28,7 +31,9 @@ public final class PlayDays {
     PlayDays d = new PlayDays(folder.resolve(FILE));
     if (Files.isRegularFile(d.file)) {
       try {
-        for (String line : Files.readAllLines(d.file, StandardCharsets.UTF_8)) {
+        String all = Files.readString(d.file, StandardCharsets.UTF_8);
+        d.cutOff = !all.isEmpty() && !all.endsWith("\n");
+        for (String line : all.lines().toList()) {
           try {
             if (!line.isBlank()) d.days.add(LocalDate.parse(line.trim()));
           } catch (DateTimeException e) {
@@ -53,10 +58,11 @@ public final class PlayDays {
       Files.createDirectories(file.getParent());
       Files.writeString(
           file,
-          day + "\n",
+          (cutOff ? "\n" : "") + day + "\n",
           StandardCharsets.UTF_8,
           StandardOpenOption.CREATE,
           StandardOpenOption.APPEND);
+      cutOff = false;
     } catch (IOException e) {
       LOG.warn("Could not note the training day", e);
     }
