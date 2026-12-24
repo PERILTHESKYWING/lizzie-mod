@@ -13,6 +13,8 @@ import featurecat.lizzie.study.HumanView;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +25,9 @@ class AgesToolTest {
   private final FakeStudyDesk desk = new FakeStudyDesk(() -> new FakeEngine(this::answer));
   private AgesTool tool;
 
+  /** Holds back what 2023 plays until it is open. */
+  private volatile CountDownLatch late = new CountDownLatch(0);
+
   /** Old masters play R14, from 1990 on it is Q3, as KataGo does; later moves go along a line. */
   private JSONObject answer(JSONObject query) {
     String profile = FakeEngine.profile(query);
@@ -30,11 +35,28 @@ class AgesToolTest {
       return FakeEngine.answer(
           i -> 0, FakeEngine.move("Q3", 80, 4), FakeEngine.move("R14", 30, 1.8));
     }
+    if (profile.equals("proyear_2023")) await(late);
     int moves = query.getJSONArray("moves").length();
     if (moves > 0) return FakeEngine.human("ABCDEFGHJKLMNOPQRST".charAt(moves) + "10", 0.7);
     return profile.compareTo("proyear_1990") < 0
         ? FakeEngine.human("R14", 0.6, "C3", 0.2)
         : FakeEngine.human("Q3", 0.5, "R14", 0.1);
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      latch.await(10, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  /** Another position on the board, asked about at once. */
+  private void step() {
+    desk.game.current =
+        desk.game.current.add(featurecat.lizzie.study.GameMovesTest.move(3, 3, true, 1));
+    tool.boardChanged();
+    tool.ask();
   }
 
   @BeforeEach
@@ -90,6 +112,40 @@ class AgesToolTest {
           assertTrue(tool.keepButton().isVisible());
           tool.keepButton().doClick(0);
           assertEquals(tool.line(), desk.game.played);
+        });
+  }
+
+  @Test
+  void aPlayerChosenEarlyLeavesTheOthersTheirAnswer() throws Exception {
+    late = new CountDownLatch(1);
+    run(this::step);
+    until(() -> row(0).word() != null);
+    run(() -> tool.choose(AgesTool.ERAS.get(0)));
+    late.countDown();
+    until(() -> row(4).word() != null);
+    until(() -> !row(0).detail().equals(StudyTexts.get("Study.ages.1850")));
+    run(() -> assertTrue(row(0).isOpen()));
+  }
+
+  @Test
+  void theBoardMovingOnDoesNotSpoilPlayingOn() throws Exception {
+    run(
+        () -> {
+          tool.choose(AgesTool.ERAS.get(0));
+          tool.playOn();
+          assertFalse(tool.playOnButton().isEnabled());
+          step();
+        });
+    until(() -> row(0).word() != null);
+    run(
+        () -> {
+          tool.choose(AgesTool.ERAS.get(0));
+          assertTrue(tool.playOnButton().isEnabled());
+          tool.playOnButton().doClick(0);
+          assertTrue(tool.isPlaying());
+          tool.choose(AgesTool.ERAS.get(0));
+          tool.choose(AgesTool.ERAS.get(0));
+          assertTrue(tool.playOnButton().isEnabled(), "another click on the row stops it");
         });
   }
 

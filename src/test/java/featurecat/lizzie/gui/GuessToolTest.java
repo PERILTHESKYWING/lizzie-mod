@@ -103,6 +103,23 @@ class GuessToolTest {
   }
 
   @Test
+  void theRingOfAGoodGuessStaysOffALaterPosition() throws Exception {
+    desk.live = true;
+    GuessTool tool = open();
+    StudyEdt.run(() -> tool.boardClicked(15, 3));
+    StudyEdt.run(
+        () -> {
+          BoardHistoryNode first = root.add(GameMovesTest.move(3, 15, true, 1));
+          desk.game.current = first;
+          tool.boardChanged();
+          desk.game.current = first.add(GameMovesTest.move(9, 9, false, 2));
+          tool.boardChanged();
+        });
+    StudyEdt.until(() -> tool.detail().equals(StudyTexts.get("Study.guess.asGood", "Q16")));
+    StudyEdt.run(() -> assertTrue(desk.drawing.isEmpty()));
+  }
+
+  @Test
   void aMoveThatCameBeforeTheGuessAsksForTheNext() throws Exception {
     desk.live = true;
     GuessTool tool = open();

@@ -283,6 +283,7 @@ final class HowHardTool implements StudyTool {
             item.row.setWord(word(label.difficulty()), color(label.difficulty()));
             item.row.setToolTipText(share(label));
             item.row.setDetail(why(item));
+            if (item == chosen) explain(item);
             writeNext();
           });
     }
@@ -333,14 +334,16 @@ final class HowHardTool implements StudyTool {
       return;
     }
     StudyRank next = nextRank();
+    // The game may be read again before the answer comes.
+    List<GameMoves.Played> compared = moves;
     notice.show(StudyTexts.get("Study.comparing", next.label()));
     ask(
-        study.steps(moves.stream().map(GameMoves.Played::move).toList(), next, job),
+        study.steps(compared.stream().map(GameMoves.Played::move).toList(), next, job),
         steps -> {
           stepsDone = true;
           items.clear();
           for (GameStudy.Step step : steps) {
-            GameMoves.Played played = played(step.move());
+            GameMoves.Played played = played(compared, step.move());
             Item item = add(played, points(step.gain()));
             item.step = step;
             item.row.setWord(step.better(), StudyUi.TEXT);
@@ -356,7 +359,7 @@ final class HowHardTool implements StudyTool {
         });
   }
 
-  private GameMoves.Played played(StudyMove move) {
+  private static GameMoves.Played played(List<GameMoves.Played> moves, StudyMove move) {
     return moves.stream().filter(p -> p.move() == move).findFirst().orElseThrow();
   }
 
@@ -406,7 +409,9 @@ final class HowHardTool implements StudyTool {
     if (page != Page.MISTAKES) return;
     Difficulty picked = COUNTED.get(count);
     only = only == picked ? null : picked;
-    if (chosen != null && only != null && chosen.label.difficulty() != only) choose(null);
+    if (chosen != null && only != null) {
+      if (chosen.label == null || chosen.label.difficulty() != only) choose(null);
+    }
     layOut();
   }
 
@@ -500,14 +505,16 @@ final class HowHardTool implements StudyTool {
       return;
     }
     item.row.setOpen(true);
-    if (item.label != null) {
-      askFinder(item);
-      askAreas(item);
-    }
+    if (item.label != null) explain(item);
     StudyMove move = item.played.move();
     String better = item.step != null ? item.step.better() : move.best();
     marks.show(
         item.played.before(), move.played(), item.find == null ? better : null, this::showAreas);
+  }
+
+  private void explain(Item item) {
+    askFinder(item);
+    askAreas(item);
   }
 
   /** Where the points went, drawn on the board once it is known. */
