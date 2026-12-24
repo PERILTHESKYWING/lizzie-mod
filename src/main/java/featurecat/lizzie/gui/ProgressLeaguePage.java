@@ -8,7 +8,6 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.time.temporal.ChronoUnit;
@@ -18,13 +17,28 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The league: nine steps up a mountain, and this week's table. When the player comes back, the rows
- * move from where they stood to where they stand now.
+ * The league: a way of nine crests over the hills, and this week's table. When the player comes
+ * back, the rows move from where they stood to where they stand now.
  */
 final class ProgressLeaguePage extends ProgressPage {
-  static final int HERO = 236;
+  /** The painting, and the card with the nine crests that lies over its foot. */
+  private static final int PAINTING = 262;
+
+  private static final int WAY = 206;
+  private static final int WAY_TALL = 146;
+  static final int HERO = WAY + WAY_TALL;
+
   private static final int HEADING = 24;
-  private static final int ROW = 47;
+  private static final int ROW = 50;
+
+  /** Room for the line under the three who move up. */
+  private static final int CUT = 28;
+
+  private static final int GAP = 18;
+
+  /** The league's own crest beside its name. */
+  private static final int CREST = 156;
+
   private static final int CLIMB_MILLIS = 1100;
   private static final int SORT_MILLIS = 1500;
 
@@ -144,15 +158,18 @@ final class ProgressLeaguePage extends ProgressPage {
 
   @Override
   int heightFor(int width) {
-    return HERO + 34 + LeagueWeek.TABLE * ROW + 26 + 62;
+    return HERO + GAP + 44 + LeagueWeek.TABLE * ROW + CUT + 10 + 78;
   }
 
   @Override
   void paint(Graphics2D g, int width, int height) {
     hero(g, width);
-    int pad = ProgressStyle.PAD;
-    double y = HERO + 34;
-    double w = width - 2.0 * pad;
+    double card = width - 2.0 * ProgressStyle.PAD;
+    double tall = 44 + LeagueWeek.TABLE * ROW + CUT + 10;
+    ProgressStyle.card(g, ProgressStyle.PAD, HERO + GAP, card, tall, ProgressStyle.CARD);
+    int pad = ProgressStyle.PAD + 10;
+    double y = HERO + GAP + 44;
+    double w = card - 20;
     ProgressStyle.right(
         g,
         texts.get("playedGames"),
@@ -170,13 +187,13 @@ final class ProgressLeaguePage extends ProgressPage {
         pad + w - 16,
         y - 8);
     boolean top = week().week().league() == League.SPIRIT;
-    double cut = y + LeagueWeek.UP * ROW + 13;
+    double cut = y + LeagueWeek.UP * ROW + CUT / 2.0;
     if (!top) {
-      g.setColor(StudyUi.alpha(ProgressStyle.UP, 0.5));
+      g.setColor(StudyUi.alpha(ProgressStyle.JADE, 0.6));
       g.setStroke(new BasicStroke(1.5f));
       String words = texts.get("league.up");
       double tw = ProgressStyle.width(g, words, true, ProgressStyle.SMALL);
-      g.draw(new java.awt.geom.Line2D.Double(pad, cut, pad + w - tw - 44, cut));
+      g.draw(new java.awt.geom.Line2D.Double(pad + 12, cut, pad + w - tw - 44, cut));
       ProgressLevelPage.arrow(g, pad + w - tw - 32, cut - 7, 13, true, ProgressStyle.UP);
       ProgressStyle.text(
           g, words, true, ProgressStyle.SMALL, ProgressStyle.UP, pad + w - tw - 14, cut + 5.5);
@@ -189,7 +206,7 @@ final class ProgressLeaguePage extends ProgressPage {
         LeagueWeek.Line e = earlier.getOrDefault(key(l), l);
         double place = e.place() + (l.place() - e.place()) * t;
         int points = (int) Math.round(e.points() + (l.points() - e.points()) * t);
-        double gap = top ? 0 : 26 * Math.max(0, Math.min(1, place - LeagueWeek.UP));
+        double gap = top ? 0 : CUT * Math.max(0, Math.min(1, place - LeagueWeek.UP));
         row(g, l, (int) Math.round(place), points, pad, y + (place - 1) * ROW + gap, w);
       }
     }
@@ -199,9 +216,9 @@ final class ProgressLeaguePage extends ProgressPage {
         false,
         ProgressStyle.SMALL,
         ProgressStyle.MUTED,
-        pad,
-        y + LeagueWeek.TABLE * ROW + 26 + 28,
-        w);
+        ProgressStyle.PAD,
+        HERO + GAP + tall + 32,
+        card);
   }
 
   /** Who sits at this table, as far as it is so. */
@@ -238,39 +255,24 @@ final class ProgressLeaguePage extends ProgressPage {
   private void row(
       Graphics2D g, LeagueWeek.Line l, int place, int points, double x, double y, double w) {
     if (l.me()) {
-      g.setColor(ProgressStyle.LIP);
-      g.fill(new RoundRectangle2D.Double(x, y + 4, w, ROW - 5, 16, 16));
       g.setColor(ProgressStyle.RAISED);
-      g.fill(new RoundRectangle2D.Double(x, y + 1, w, ROW - 5, 16, 16));
+      g.fill(new RoundRectangle2D.Double(x, y + 1, w, ROW - 2, 18, 18));
     }
-    double base = y + ROW / 2.0 + 5;
-    Color c = l.me() ? ProgressStyle.TEXT : new Color(0xDD, 0xD7, 0xCC);
-    ProgressStyle.right(
-        g,
-        Integer.toString(place),
-        true,
-        ProgressStyle.BODY,
-        place <= LeagueWeek.UP ? ProgressStyle.UP : ProgressStyle.MUTED,
-        x + 40,
-        base);
+    double mid = y + ROW / 2.0;
+    double base = mid + 6;
+    ProgressArt.place(g, place, x + 32, mid, 15);
     String name = name(l);
+    face(g, l, name, x + 82, mid);
     double nw =
         ProgressStyle.fitted(
-            g,
-            name,
-            true,
-            ProgressStyle.BODY + 1,
-            l.me() ? ProgressStyle.WOOD : c,
-            x + 62,
-            base,
-            w * 0.42);
+            g, name, true, ProgressStyle.BODY + 1, ProgressStyle.TEXT, x + 114, base, w * 0.36);
     ProgressStyle.text(
         g,
         texts.level(l.level()),
         false,
         ProgressStyle.BODY,
         ProgressStyle.MUTED,
-        x + 62 + nw + 14,
+        x + 114 + nw + 14,
         base);
     ProgressStyle.right(
         g,
@@ -281,7 +283,27 @@ final class ProgressLeaguePage extends ProgressPage {
         x + w - 130,
         base);
     ProgressStyle.right(
-        g, Integer.toString(points), true, ProgressStyle.BODY + 2, c, x + w - 16, base);
+        g,
+        Integer.toString(points),
+        true,
+        ProgressStyle.BODY + 2,
+        ProgressStyle.TEXT,
+        x + w - 16,
+        base);
+  }
+
+  /** Who it is at a glance: a letter for a player, a leaf of the calendar for a week. */
+  private void face(Graphics2D g, LeagueWeek.Line l, String name, double cx, double cy) {
+    LeagueWeek week = week().week();
+    if (l.me() && weeksOnly(week)) {
+      ProgressArt.leaf(g, Integer.toString(week.monday().getDayOfMonth()), cx, cy, 17, true);
+    } else if (l.self() != null) {
+      ProgressArt.leaf(g, Integer.toString(l.self().getDayOfMonth()), cx, cy, 17, false);
+    } else if (!l.me() && l.name().isEmpty()) {
+      ProgressArt.nobody(g, cx, cy, 15);
+    } else {
+      ProgressArt.face(g, name, cx, cy, 17, l.me());
+    }
   }
 
   private String name(LeagueWeek.Line l) {
@@ -298,70 +320,36 @@ final class ProgressLeaguePage extends ProgressPage {
   }
 
   private void hero(Graphics2D g, int width) {
-    ProgressStyle.cover(g, ProgressStyle.picture("peaks"), 0, 0, width, HERO, 0.5, 0.92);
-    LeagueBook.Result week = week();
     int pad = ProgressStyle.PAD;
-    // the way up, one seal for every league
-    List<Point2D.Double> steps = new ArrayList<>();
-    int n = League.values().length;
-    for (int i = 0; i < n; i++) {
-      double t = i / (double) (n - 1);
-      double x = pad + 46 + t * (width - 2 * pad - 92);
-      double y = HERO - 52 - 112 * Math.pow(t, 1.25);
-      steps.add(new Point2D.Double(x, y));
-    }
-    Path2D.Double way = new Path2D.Double();
-    way.moveTo(steps.get(0).x, steps.get(0).y);
-    for (int i = 1; i < n; i++) way.lineTo(steps.get(i).x, steps.get(i).y);
-    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.22));
-    g.setStroke(new BasicStroke(1.6f));
-    g.draw(way);
-    int now = week.week().league().ordinal();
-    double climb = climb();
-    for (int i = 0; i < n; i++) {
-      League l = League.values()[i];
-      Point2D.Double p = steps.get(i);
-      boolean here = i == now && climb >= 1;
-      boolean reached = i < now || here;
-      double w = here ? 58 : 38;
-      double h = w * 1.42;
-      ProgressPlates.plaque(
-          g, l.seal, p.x - w / 2, p.y - h / 2, w, here ? 1 : reached ? 0.62 : 0, here);
-      zone(new Rectangle2D.Double(p.x - w / 2, p.y - h / 2, w, h), null, texts.of(l.key()));
-    }
-    if (climb < 1) {
-      Point2D.Double a = steps.get(climbFrom);
-      Point2D.Double b = steps.get(now);
-      double t = climb < 0.9 ? climb / 0.9 : 1;
-      double e = t * t * (3 - 2 * t);
-      double x = a.x + (b.x - a.x) * e;
-      double y = a.y + (b.y - a.y) * e - Math.sin(Math.PI * t) * 40;
-      double w = 58 + Math.sin(Math.PI * t) * 10;
-      ProgressPlates.plaque(g, League.values()[now].seal, x - w / 2, y - w * 0.71, w, 1, true);
-    }
-    String name = texts.format("league.name", texts.of(week.week().league().key()));
-    ProgressStyle.text(g, name, true, 34, ProgressStyle.TEXT, pad, 54);
-    // the line under it ends before the first seal that hangs as high
+    ProgressStyle.cover(g, ProgressStyle.picture("path"), 0, 0, width, PAINTING, 0.5, 0.35);
+    way(g, pad, width - 2.0 * pad);
+    LeagueBook.Result week = week();
+    League now = week.week().league();
+    // the new crest takes the old one's place when it has landed on the way below
+    League shown = climb() < 0.9 && climbFrom >= 0 ? League.values()[climbFrom] : now;
+    ProgressPins.crest(g, shown, true, pad, 28, CREST);
+    double left = pad + CREST + 22;
     double end = width - pad;
-    for (int i = 0; i < n; i++) {
-      double w = i == now ? 58 : 38;
-      if (steps.get(i).y - w * 0.71 < 100) end = Math.min(end, steps.get(i).x - w / 2 - 12);
+    String name = texts.format("league.name", texts.of(shown.key()));
+    boolean turns = data.weeks().size() > 1;
+    ProgressStyle.fitted(
+        g, name, true, 40, ProgressStyle.TEXT, left, 74, end - left - (turns ? 100 : 0));
+    if (turns) {
+      turnButton(g, end - 88, 28, true, back < data.weeks().size() - 1);
+      turnButton(g, end - 42, 28, false, back > 0);
     }
     String under;
-    double x = pad;
+    double x = left;
     if (back == 0) {
       long days = ChronoUnit.DAYS.between(data.today(), week.week().sunday()) + 1;
       under = days <= 1 ? texts.get("league.lastDay") : texts.format("league.daysLeft", days);
       String place = week.games() == 0 ? texts.get("league.notYet") : texts.place(week.place());
-      x += 18 + ProgressStyle.text(g, place, true, HEADING, ProgressStyle.WOOD, x, 90);
-      if (week.week().league() != League.SPIRIT && week.games() > 0) {
+      x += 16 + ProgressStyle.text(g, place, true, HEADING, ProgressStyle.TEXT, x, 112);
+      if (now != League.SPIRIT && week.games() > 0) {
         int missing = missing(table);
         String toGo =
             missing == 0 ? texts.get("league.isUp") : texts.format("league.toUp", missing);
-        x +=
-            18
-                + ProgressStyle.fitted(
-                    g, toGo, true, HEADING - 4, ProgressStyle.TEXT, x, 90, end - x);
+        ProgressStyle.fitted(g, toGo, true, HEADING - 4, ProgressStyle.TEXT, left, 144, end - left);
       }
     } else {
       under =
@@ -371,23 +359,66 @@ final class ProgressLeaguePage extends ProgressPage {
               texts.day(week.week().sunday()),
               week.games() == 0 ? "-" : texts.place(week.place()));
     }
-    // without room the days left are not said: half a sentence helps nobody
-    if (back > 0 || ProgressStyle.width(g, under, false, ProgressStyle.BODY + 2) <= end - x) {
-      Color c = StudyUi.alpha(ProgressStyle.TEXT, .85);
-      ProgressStyle.fitted(g, under, false, ProgressStyle.BODY + 2, c, x, 90, end - x);
+    ProgressStyle.fitted(
+        g, under, false, ProgressStyle.BODY + 2, ProgressStyle.TEXT, x, 112, end - x);
+  }
+
+  /** The nine crests in a row, those still to be reached without their colours. */
+  private void way(Graphics2D g, double left, double w) {
+    ProgressStyle.card(g, left, WAY, w, WAY_TALL, ProgressStyle.CARD);
+    int n = League.values().length;
+    int now = week().week().league().ordinal();
+    double climb = climb();
+    double each = (w - 20) / n;
+    double middle = WAY + 60;
+    double first = left + 10 + each / 2;
+    g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    g.setColor(ProgressStyle.TRACK);
+    g.draw(new java.awt.geom.Line2D.Double(first, middle, first + (n - 1) * each, middle));
+    double usual = Math.min(66, each - 8);
+    double large = Math.min(92, each + 6);
+    double stands = climb < 1 ? climbFrom + (now - climbFrom) * hop(climb) : now;
+    if (stands > 0) {
+      g.setColor(ProgressStyle.GOLD);
+      g.draw(new java.awt.geom.Line2D.Double(first, middle, first + stands * each, middle));
     }
-    if (data.weeks().size() > 1) {
-      turnButton(g, pad, 108, true, back < data.weeks().size() - 1);
-      turnButton(g, pad + 44, 108, false, back > 0);
+    for (int i = 0; i < n; i++) {
+      League l = League.values()[i];
+      boolean here = i == now && climb >= 1;
+      double size = here ? large : usual;
+      double cx = first + i * each;
+      ProgressPins.crest(g, l, i < now || here, cx - size / 2, middle - size / 2, size);
+      String name = texts.of(l.key());
+      Color c = i == now ? ProgressStyle.TEXT : ProgressStyle.MUTED;
+      double room = each - 6;
+      if (ProgressStyle.width(g, name, i == now, ProgressStyle.SMALL) <= room) {
+        ProgressStyle.centred(g, name, i == now, ProgressStyle.SMALL, c, cx, WAY + 130);
+      } else {
+        ProgressStyle.fitted(
+            g, name, i == now, ProgressStyle.SMALL, c, cx - room / 2, WAY + 130, room);
+      }
+      zone(new Rectangle2D.Double(cx - each / 2, WAY, each, WAY_TALL), null, name);
     }
+    if (climb >= 1) return;
+    double t = climb < 0.9 ? climb / 0.9 : 1;
+    double size = large * (1 + 0.18 * Math.sin(Math.PI * t));
+    double cy = middle - Math.sin(Math.PI * t) * 46;
+    ProgressPins.crest(
+        g, League.values()[now], first + stands * each - size / 2, cy - size / 2, size, large);
+  }
+
+  /** The way of a crest from one place to the next, begun and ended gently. */
+  private static double hop(double climb) {
+    double t = climb < 0.9 ? climb / 0.9 : 1;
+    return t * t * (3 - 2 * t);
   }
 
   private void turnButton(Graphics2D g, double x, double y, boolean left, boolean can) {
-    boolean over = can && over(x, y, 38, 32);
-    g.setColor(over ? ProgressStyle.RAISED : StudyUi.alpha(ProgressStyle.CARD, 0.92));
-    g.fill(new RoundRectangle2D.Double(x, y, 38, 32, 10, 10));
-    chevron(g, x + 19, y + 16, left, can ? ProgressStyle.TEXT : ProgressStyle.LINE);
-    if (can) zone(x, y, 38, 32, () -> turn(left ? 1 : -1));
+    boolean over = can && over(x, y, 42, 36);
+    g.setColor(over ? ProgressStyle.RAISED : ProgressStyle.CARD);
+    g.fill(new RoundRectangle2D.Double(x, y, 42, 36, 14, 14));
+    chevron(g, x + 21, y + 18, left, can ? ProgressStyle.TEXT : ProgressStyle.LINE);
+    if (can) zone(x, y, 42, 36, () -> turn(left ? 1 : -1));
   }
 
   static void chevron(Graphics2D g, double cx, double cy, boolean left, Color c) {

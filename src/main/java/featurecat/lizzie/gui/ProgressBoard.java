@@ -93,7 +93,7 @@ final class ProgressBoard {
   /** Draws the position after {@code move} moves in a square. */
   void paint(Graphics2D g, double x, double y, double side, int move) {
     int at = Math.max(0, Math.min(moves(), move));
-    g.setColor(new Color(0, 0, 0, 110));
+    g.setColor(new Color(0x3A, 0x2C, 0x12, 90));
     g.fill(new java.awt.geom.Rectangle2D.Double(x + 3, y + 6, side, side));
     BufferedImage wood = ProgressStyle.picture("plates");
     int strip = wood.getWidth() / 5;
@@ -133,7 +133,7 @@ final class ProgressBoard {
       double cy = y + from + i / size * cell;
       ProgressStyle.stone(g, cx, cy, cell * 0.475, now[i] == 1);
       if (i == played.get(at)) {
-        g.setColor(ProgressStyle.SEAL);
+        g.setColor(ProgressStyle.DOWN);
         double r = cell * 0.17;
         g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
       }

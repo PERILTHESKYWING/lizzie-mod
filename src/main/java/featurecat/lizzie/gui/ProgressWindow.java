@@ -5,6 +5,7 @@ import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.rating.KifuGame;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -26,7 +27,7 @@ import javax.swing.WindowConstants;
 
 /**
  * Progress (Train menu): the player's level and how it moves, their league, their plate on the
- * wall, averages, months and seals, on one page each. The list on the left chooses the page; under
+ * wall, averages, months and badges, on one page each. The list on the left chooses the page; under
  * it one button fetches new games and grades them.
  */
 final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
@@ -50,7 +51,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   private final ProgressTexts texts;
   private final ProgressSeen seen;
   private final Foot foot;
-  private final JPanel side = new JPanel(new BorderLayout());
+  private final JPanel side = new Side();
   private final ProgressNav nav;
   private final ProgressStart start;
   private final CardLayout cards = new CardLayout();
@@ -73,7 +74,6 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     nav = new ProgressNav(texts, this::go, this::ask);
     foot = new Foot();
     start = new ProgressStart(texts, this::picked, name -> feed.fetchPlayer(name));
-    side.setBackground(ProgressStyle.SIDE);
     side.add(nav, BorderLayout.CENTER);
     side.add(foot, BorderLayout.SOUTH);
     scroll = new ProgressScroll(null);
@@ -375,16 +375,16 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   }
 
   /**
-   * The player has games here, but none is graded: the one thing to do, in front of mountains in
-   * the mist. It clears as the engine goes through the first game.
+   * The player has games here, but none is graded: the one thing to do, in front of hills in the
+   * mist. It clears as the engine goes through the first game.
    */
   private final class Ungraded extends JPanel {
-    private static final double MISTY = 0.3;
+    private static final double MISTY = 0.35;
 
     private final String name;
     private final StudyButton button;
     private final int waiting;
-    private final ProgressMist mountains = new ProgressMist("ridges", 0.35, 1);
+    private final ProgressMist hills = new ProgressMist("valley", 0.5, 0.6);
     private double clear = MISTY;
     private boolean busy;
     private String said = texts.get("noneGraded");
@@ -394,9 +394,14 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       this.name = name;
       this.waiting = waiting;
       setBackground(ProgressStyle.GROUND);
-      button = StudyButton.main("", this::press);
+      button =
+          StudyButton.main("", this::press)
+              .surface(ProgressStyle.UP, ProgressStyle.JADE)
+              .inks(Color.WHITE, Color.WHITE);
       add(button);
-      StudyButton other = StudyButton.words(texts.get("who.change"), ProgressWindow.this::ask);
+      StudyButton other =
+          StudyButton.words(texts.get("who.change"), ProgressWindow.this::ask)
+              .inks(ProgressStyle.TEXT, ProgressStyle.UP);
       Dimension size = other.getPreferredSize();
       other.setBounds(ProgressStyle.PAD - 4, 218, size.width, size.height);
       add(other);
@@ -429,11 +434,28 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       super.paintComponent(graphics);
       Graphics2D g = (Graphics2D) graphics.create();
       StudyUi.smooth(g);
-      mountains.paint(g, getWidth(), getHeight(), clear);
+      hills.paint(g, getWidth(), getHeight(), clear);
       int pad = ProgressStyle.PAD;
       double room = getWidth() - 2.0 * pad;
       ProgressStyle.fitted(g, name, true, ProgressStyle.BIG + 4, ProgressStyle.TEXT, pad, 82, room);
       ProgressStyle.fitted(g, said, false, 22, ProgressStyle.TEXT, pad, 126, room);
+      g.dispose();
+    }
+  }
+
+  /** The ground of the list on the left: a hill with a few pines at its foot. */
+  static final class Side extends JPanel {
+    Side() {
+      super(new BorderLayout());
+      setBackground(ProgressStyle.SIDE);
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+      super.paintComponent(graphics);
+      Graphics2D g = (Graphics2D) graphics.create();
+      StudyUi.smooth(g);
+      ProgressArt.hills(g, getWidth(), getHeight());
       g.dispose();
     }
   }
@@ -452,7 +474,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       setOpaque(false);
       setBorder(BorderFactory.createEmptyBorder(10, 22, 22, 22));
       button = StudyButton.plain(texts.get("update"), this::press);
-      button.surface(ProgressStyle.CARD, ProgressStyle.RAISED);
+      button.surface(ProgressStyle.JADE, new Color(0x3B, 0xA9, 0x79));
+      button.inks(Color.WHITE, Color.WHITE);
       add(line, BorderLayout.CENTER);
       add(button, BorderLayout.SOUTH);
     }
@@ -495,12 +518,12 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
         Graphics2D g = (Graphics2D) graphics.create();
         StudyUi.smooth(g);
         ProgressStyle.lines(
-            g, words, false, ProgressStyle.BODY, ProgressStyle.MUTED, 0, 18, getWidth());
+            g, words, false, ProgressStyle.BODY, ProgressStyle.SIDE_MUTED, 0, 18, getWidth());
         if (share >= 0) {
           int y = getHeight() - 5;
-          g.setColor(ProgressStyle.LINE);
+          g.setColor(ProgressStyle.SIDE_ON);
           g.fillRoundRect(0, y, getWidth(), 4, 4, 4);
-          g.setColor(ProgressStyle.WOOD);
+          g.setColor(ProgressStyle.GOLD);
           g.fillRoundRect(0, y, (int) Math.round(getWidth() * share), 4, 4, 4);
         }
         g.dispose();

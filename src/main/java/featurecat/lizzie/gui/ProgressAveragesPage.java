@@ -7,9 +7,9 @@ import featurecat.lizzie.progress.Averages.Split;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
-import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 
@@ -18,8 +18,14 @@ import java.util.List;
  * so when the difference is no more than luck.
  */
 final class ProgressAveragesPage extends ProgressPage {
-  private static final int HEAD = 82;
-  private static final int CARD = 292;
+  /** The painting, and where the cards begin under it. */
+  private static final int PAINTING = 184;
+
+  private static final int HEAD = PAINTING + 18;
+  private static final int CARD = 306;
+
+  /** Room for the sign before a card's question. */
+  private static final int SIGN = 40;
 
   /** Room for the names of the groups, and the least length of a scale beside them. */
   private static final int NAMES = 118;
@@ -28,6 +34,9 @@ final class ProgressAveragesPage extends ProgressPage {
 
   /** Standard errors apart that make a difference real. */
   private static final double REAL = 1.8;
+
+  /** How sure a level is: a paler green behind its stone. */
+  private static final Color SURE = new Color(0x9F, 0xD2, 0xB4);
 
   private int range = 2;
 
@@ -53,21 +62,16 @@ final class ProgressAveragesPage extends ProgressPage {
 
   @Override
   int heightFor(int width) {
-    return HEAD + 2 * CARD + 18 + 34;
+    return HEAD + 2 * CARD + 18 + 20;
   }
 
   @Override
   void paint(Graphics2D g, int width, int height) {
     int pad = ProgressStyle.PAD;
     List<MyGame> games = games();
+    ProgressStyle.cover(g, ProgressStyle.picture("lake"), 0, 0, width, PAINTING, 0.5, 0.42);
     ProgressStyle.text(
-        g,
-        texts.format("averages.of", games.size()),
-        true,
-        ProgressStyle.HEAD,
-        ProgressStyle.TEXT,
-        pad,
-        46);
+        g, texts.format("averages.of", games.size()), true, 34, ProgressStyle.TEXT, pad, 54);
     double x = width - pad;
     for (int i = ProgressLevelPage.RANGES.length - 1; i >= 0; i--) {
       String name = texts.get("range." + ProgressLevelPage.RANGES[i]);
@@ -79,17 +83,17 @@ final class ProgressAveragesPage extends ProgressPage {
           name,
           true,
           ProgressStyle.BODY,
-          chosen || over(x - 10, 18, w + 20, 40) ? ProgressStyle.TEXT : ProgressStyle.MUTED,
+          chosen || over(x - 10, 24, w + 20, 40) ? ProgressStyle.TEXT : ProgressStyle.MUTED,
           x,
-          44);
+          50);
       if (chosen) {
-        g.setColor(ProgressStyle.TEXT);
-        g.fill(new Rectangle2D.Double(x, 52, w, 2.5));
+        g.setColor(ProgressStyle.JADE);
+        g.fill(new RoundRectangle2D.Double(x, 58, w, 4, 4, 4));
       }
       int index = i;
       zone(
           x - 10,
-          18,
+          24,
           w + 20,
           40,
           () -> {
@@ -112,15 +116,16 @@ final class ProgressAveragesPage extends ProgressPage {
 
   private void head(Graphics2D g, Split split, double x, double y, double w) {
     ProgressStyle.card(g, x, y, w, CARD - 4, ProgressStyle.CARD);
+    ProgressArt.question(g, split, x + 34, y + 31);
     ProgressStyle.fitted(
         g,
         texts.get("split." + split.name().toLowerCase(java.util.Locale.ROOT)),
         true,
         ProgressStyle.HEAD - 2,
         ProgressStyle.TEXT,
-        x + 22,
+        x + 22 + SIGN,
         y + 38,
-        w - 44);
+        w - 44 - SIGN);
   }
 
   private void foot(Graphics2D g, String words, double x, double y, double w) {
@@ -163,12 +168,12 @@ final class ProgressAveragesPage extends ProgressPage {
     double tw = ProgressStyle.width(g, doubt, false, ProgressStyle.SMALL);
     ProgressStyle.right(
         g, doubt, false, ProgressStyle.SMALL, ProgressStyle.MUTED, x + w - 22, y + 38);
-    g.setColor(StudyUi.alpha(ProgressStyle.WOOD, 0.65));
+    g.setColor(SURE);
     g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     g.draw(new Line2D.Double(x + w - 22 - tw - 34, y + 33, x + w - 22 - tw - 12, y + 33));
     double to = x + w - 22 - 84;
     double from = from(g, x, to, List.of(Split.COLOUR, Split.OPPONENT));
-    double at = y + 80;
+    double at = y + 86;
     double step = bars.size() == 2 ? 50 : 42;
     // the heights of the ranks, named under the lines
     double deep = at + step * (bars.size() - 1) + 18;
@@ -201,7 +206,7 @@ final class ProgressAveragesPage extends ProgressPage {
         double rank = (to - from) / (scale[1] - scale[0]);
         double cx = (from + to) / 2 + (b.value() - (scale[0] + scale[1]) / 2) * rank * t;
         double e = b.error() * rank;
-        g.setColor(StudyUi.alpha(ProgressStyle.WOOD, 0.65));
+        g.setColor(SURE);
         g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(new Line2D.Double(cx - e, at, cx + e, at));
         ProgressStyle.stone(g, cx, at, 11, b.group() == Group.BLACK);
@@ -349,11 +354,19 @@ final class ProgressAveragesPage extends ProgressPage {
     return Double.isFinite(apart) ? apart : 0;
   }
 
+  private static Color colour(Group group) {
+    return switch (group) {
+      case OPENING, HELD -> ProgressStyle.JADE;
+      case MIDDLE -> ProgressStyle.GOLD;
+      default -> ProgressStyle.BLUE;
+    };
+  }
+
   /** What players of the same level do, as far as luck lets it be told apart. */
   private static void peers(Graphics2D g, double x, double y, double w, double h) {
-    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.16));
+    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.10));
     g.fill(new RoundRectangle2D.Double(x, y, w, h, 6, 6));
-    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.9));
+    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.8));
     g.setStroke(new BasicStroke(1.6f));
     g.draw(new RoundRectangle2D.Double(x, y, w, h, 6, 6));
   }
@@ -369,18 +382,14 @@ final class ProgressAveragesPage extends ProgressPage {
       boolean percent) {
     double to = x + w - 22 - 58;
     double from = from(g, x, to, List.of(Split.STAGE, Split.LEAD));
-    double at = y + 80;
+    double at = y + 86;
     boolean marked = false;
     for (Bar b : bars) {
       label(g, b, x, at);
       double length = to - from;
-      g.setColor(ProgressStyle.LIP);
-      g.fill(new RoundRectangle2D.Double(from, at - 8, length, 16, 8, 8));
+      double share = b.enough() ? Math.min(1, b.value() / full) * t : 0;
+      ProgressArt.bar(g, from, at - 8, length, 16, share, colour(b.group()));
       if (b.enough()) {
-        g.setColor(ProgressStyle.WOOD);
-        g.fill(
-            new RoundRectangle2D.Double(
-                from, at - 8, Math.max(6, length * Math.min(1, b.value() / full) * t), 16, 8, 8));
         ProgressStyle.right(
             g,
             percent ? Math.round(100 * b.value()) + "%" : ProgressTexts.one(b.value()),
@@ -406,11 +415,14 @@ final class ProgressAveragesPage extends ProgressPage {
       String words = texts.get("averages.peers");
       double tw = ProgressStyle.width(g, words, false, ProgressStyle.SMALL);
       double room =
-          w - 44 - ProgressStyle.width(g, texts.get("split.stage"), true, ProgressStyle.HEAD - 2);
+          w
+              - 44
+              - SIGN
+              - ProgressStyle.width(g, texts.get("split.stage"), true, ProgressStyle.HEAD - 2);
       boolean above = tw + 56 < room;
       // beside the question, or under the bars where they begin
       double lx = above ? x + w - 22 - tw : from + 32;
-      double ly = above ? y + 38 : y + 208;
+      double ly = above ? y + 38 : y + 220;
       peers(g, lx - 32, ly - 15, 22, 19);
       ProgressStyle.fitted(
           g, words, false, ProgressStyle.SMALL, ProgressStyle.MUTED, lx, ly, x + w - 14 - lx);

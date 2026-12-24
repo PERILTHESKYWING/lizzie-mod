@@ -6,8 +6,9 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
 /**
- * A mountain picture with mist in front of it. The mist is the picture's own light, row by row,
- * without the mountains; what is behind it comes out as it clears.
+ * A painting of hills with mist in front of it. The mist is the picture's own light, row by row,
+ * without the hills and mixed with the white of the morning; what is behind it comes out as it
+ * clears.
  */
 final class ProgressMist {
   private final String picture;
@@ -63,6 +64,9 @@ final class ProgressMist {
     }
     BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
     int reach = Math.max(1, h / 8);
+    int[] paper = {
+      ProgressStyle.CARD.getRed(), ProgressStyle.CARD.getGreen(), ProgressStyle.CARD.getBlue()
+    };
     // a little unevenness, or the slow change of tone would show as bands
     int grain = 7;
     for (int y = 0; y < h; y++) {
@@ -73,7 +77,8 @@ final class ProgressMist {
         double speck = (grain >>> 16 & 0xff) / 85.0 - 1;
         int rgb = 0;
         for (int c = 0; c < 3; c++) {
-          double v = (sums[to][c] - sums[from][c]) / (to - from) + speck;
+          double own = (sums[to][c] - sums[from][c]) / (to - from);
+          double v = own + (paper[c] - own) * 0.62 + speck;
           rgb = rgb << 8 | (int) Math.max(0, Math.min(255, v));
         }
         row[x] = rgb;

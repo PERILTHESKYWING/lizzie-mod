@@ -20,8 +20,9 @@ import java.util.function.LongSupplier;
 import javax.swing.JComponent;
 
 /**
- * The film of a month, about a quarter of a minute: the mountains, every game as a stone, the best
- * game played again, the level's way up or down, and the seals. A click or any key ends it.
+ * The film of a month, about a quarter of a minute: the hills in their season, every game as a
+ * stone, the best game played again, the level's way up or down, and the badges. A click or any key
+ * ends it.
  */
 final class ProgressFilm extends JComponent {
   private static final int BAR = 52;
@@ -66,7 +67,9 @@ final class ProgressFilm extends JComponent {
     this.knock = knock;
     this.end = end;
     motion = new StudyMotion(clock);
-    ridge = new ProgressRidge(track, month.month().atDay(1), month.month().atEndOfMonth());
+    ridge =
+        new ProgressRidge(track, month.month().atDay(1), month.month().atEndOfMonth())
+            .pines(ProgressRidge.won(month.games()));
     scenes.add(new Scene(3000, this::title));
     for (MyGame m : month.games()) if (m.outcome() != 0) decided.add(m);
     int games = decided.size();
@@ -79,7 +82,7 @@ final class ProgressFilm extends JComponent {
     if (!month.seals().isEmpty()) {
       start = length();
       for (int i = 0; i < month.seals().size(); i++) knocks.add(start + 700 + i * 520);
-      scenes.add(new Scene(700 + month.seals().size() * 520 + 1700, this::seals));
+      scenes.add(new Scene(700 + month.seals().size() * 520 + 1700, this::badges));
     }
     total = length();
     setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -145,14 +148,15 @@ final class ProgressFilm extends JComponent {
           s.shot.paint(g, w, h, ms);
           double dark = Math.max(1 - ms / CUT, (ms - (s.millis - CUT)) / CUT);
           if (dark > 0) {
-            g.setColor(new Color(8, 7, 6, (int) (255 * Math.min(1, dark))));
+            // from one scene to the next through white mist
+            g.setColor(new Color(0xFB, 0xF7, 0xEA, (int) (255 * Math.min(1, dark))));
             g.fillRect(0, 0, w, h);
           }
           break;
         }
         from += s.millis;
       }
-      g.setColor(new Color(8, 7, 6));
+      g.setColor(ProgressStyle.SIDE);
       g.fillRect(0, 0, w, BAR);
       g.fillRect(0, h - BAR, w, BAR);
       ProgressStyle.right(
@@ -160,7 +164,7 @@ final class ProgressFilm extends JComponent {
           texts.get("film.skip"),
           true,
           ProgressStyle.SMALL,
-          ProgressStyle.MUTED,
+          ProgressStyle.SIDE_MUTED,
           w - 26,
           BAR / 2.0 + 6);
     } finally {
@@ -179,13 +183,13 @@ final class ProgressFilm extends JComponent {
     double zoom = 1.12 + 0.05 * t;
     ProgressStyle.cover(
         g,
-        ProgressStyle.picture("peaks"),
+        ProgressStyle.picture(ProgressMonthPage.season(month.month().getMonthValue())),
         -(zoom - 1) * w * (0.2 + 0.6 * t),
         -(zoom - 1) * h * 0.4,
         w * zoom,
         h * zoom,
         0.5,
-        0.7);
+        0.6);
     double a = ease(ms, 500, 1300);
     ProgressStyle.centred(
         g,
@@ -194,15 +198,15 @@ final class ProgressFilm extends JComponent {
         Math.min(120, w / 8),
         StudyUi.alpha(ProgressStyle.TEXT, a),
         w / 2.0,
-        h * 0.36);
+        h * 0.29);
     ProgressStyle.centred(
         g,
         Integer.toString(month.month().getYear()),
         false,
         34,
-        StudyUi.alpha(ProgressStyle.TEXT, a * 0.8),
+        StudyUi.alpha(ProgressStyle.TEXT, a),
         w / 2.0,
-        h * 0.36 + 52);
+        h * 0.29 + 52);
   }
 
   /**
@@ -222,7 +226,7 @@ final class ProgressFilm extends JComponent {
         h,
         0.5,
         0.5);
-    g.setColor(new Color(0x40, 0x22, 0x08, 120));
+    g.setColor(new Color(0xE8, 0xB8, 0x66, 90));
     g.fillRect(0, 0, w, h);
     Rows rows = Rows.of(month.won(), month.lost(), w * 0.62, h - 2.0 * BAR - 60);
     double cell = rows.cell;
@@ -263,7 +267,7 @@ final class ProgressFilm extends JComponent {
           texts.format(side == 0 ? "won" : "lost", down[side]),
           true,
           (int) size,
-          ProgressStyle.TEXT,
+          ProgressStyle.BRUSH,
           left - cell * 0.9,
           top + (first + last) / 2.0 * cell + size * 0.36);
     }
@@ -298,7 +302,7 @@ final class ProgressFilm extends JComponent {
   }
 
   private void replay(Graphics2D g, int w, int h, double ms) {
-    ProgressStyle.cover(g, ProgressStyle.picture("wall"), 0, 0, w, h, 0.5, 0.5);
+    ProgressStyle.cover(g, ProgressStyle.picture("plaster"), 0, 0, w, h, 1, 0);
     double t = StudyMotion.part(ms, 400, 3900);
     // fast through the opening, slower toward the end
     double played = 1 - Math.pow(1 - t, 1.7);
@@ -314,14 +318,7 @@ final class ProgressFilm extends JComponent {
     double a = ease(ms, 700, 1300);
     double base = h / 2.0 - 40;
     ProgressStyle.fitted(
-        g,
-        texts.get("film.best"),
-        false,
-        24,
-        StudyUi.alpha(ProgressStyle.TEXT, a * 0.86),
-        tx,
-        base,
-        room);
+        g, texts.get("film.best"), false, 24, StudyUi.alpha(ProgressStyle.TEXT, a), tx, base, room);
     ProgressStyle.fitted(
         g,
         texts.level(m.shown()),
@@ -336,7 +333,7 @@ final class ProgressFilm extends JComponent {
         texts.format("against", m.opponent(), texts.day(m.day())),
         false,
         22,
-        StudyUi.alpha(ProgressStyle.TEXT, a * 0.86),
+        StudyUi.alpha(ProgressStyle.TEXT, a),
         tx,
         base + 104,
         room);
@@ -354,7 +351,7 @@ final class ProgressFilm extends JComponent {
   }
 
   private void way(Graphics2D g, int w, int h, double ms) {
-    ProgressStyle.cover(g, ProgressStyle.picture("ridges"), 0, 0, w, h, 0.4, 1);
+    ProgressStyle.cover(g, ProgressStyle.picture("hills"), 0, 0, w, h, 0.5, 0.4);
     double t = ease(ms, 300, 2500);
     ridge.paint(g, texts, new Rectangle2D.Double(0, 0, w, h - BAR), h * 0.40, h * 0.74, t, null);
     double a = ease(ms, 2300, 2900);
@@ -364,13 +361,13 @@ final class ProgressFilm extends JComponent {
         g, line, true, 34, StudyUi.alpha(ProgressStyle.TEXT, a), w / 2.0, y + 8 * (1 - a));
   }
 
-  private void seals(Graphics2D g, int w, int h, double ms) {
-    ProgressStyle.cover(g, ProgressStyle.picture("paper"), 0, 0, w, h, 0.5, 0.5);
+  private void badges(Graphics2D g, int w, int h, double ms) {
+    ProgressStyle.cover(g, ProgressStyle.picture("plaster"), 0, 0, w, h, 1, 0.2);
     List<Seal> all = month.seals();
     int per = Math.min(all.size(), 6);
     int lines = (all.size() + per - 1) / per;
     double size =
-        Math.min(140, Math.min((w - 160.0) / per / 1.3, ((h - 2.0 * BAR - 60) / lines - 26) / 1.3));
+        Math.min(190, Math.min((w - 160.0) / per / 1.3, ((h - 2.0 * BAR - 60) / lines - 26) / 1.3));
     double gap = size * 0.3;
     double left = (w - per * size - (per - 1) * gap) / 2;
     double line = size + gap + 26;
@@ -378,14 +375,16 @@ final class ProgressFilm extends JComponent {
     for (int i = 0; i < all.size(); i++) {
       double t = (ms - (700 + i * 520)) / 160;
       if (t < 0) break;
-      double shake = t < 1 ? Math.sin(t * 20) * 3 * (1 - t) : 0;
-      ProgressStyle.seal(
+      double grown = size * (t < 1 ? 1 + 0.9 * (1 - t * t) : 1);
+      double off = (grown - size) / 2;
+      ProgressPins.badge(
           g,
-          all.get(i).characters,
-          left + i % per * (size + gap) + shake,
-          top + i / per * line,
+          all.get(i),
+          left + i % per * (size + gap) - off,
+          top + i / per * line - off,
+          grown,
           size,
-          1);
+          Math.min(1, t * 3));
       ProgressStyle.centred(
           g,
           ProgressSealsPage.name(texts, all.get(i)),

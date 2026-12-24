@@ -26,6 +26,9 @@ final class StudyButton extends JButton {
   private boolean chosen;
   private Color face = StudyUi.RAISED;
   private Color lit = StudyUi.LINE;
+  private boolean own;
+  private Color ink;
+  private Color inkLit;
 
   StudyButton(String label, Kind kind, Runnable action) {
     super(label);
@@ -63,10 +66,18 @@ final class StudyButton extends JButton {
     return this;
   }
 
-  /** Other surfaces for a button that is not the main one, at rest and under the mouse. */
+  /** Other surfaces than the panel's, at rest and under the mouse. */
   StudyButton surface(Color rest, Color hover) {
     face = rest;
     lit = hover;
+    own = true;
+    return this;
+  }
+
+  /** Other colours for the words, for a light page. */
+  StudyButton inks(Color rest, Color hover) {
+    ink = rest;
+    inkLit = hover;
     return this;
   }
 
@@ -100,7 +111,7 @@ final class StudyButton extends JButton {
       Color text = StudyUi.TEXT;
       if (kind != Kind.WORDS) {
         Color fill =
-            kind == Kind.MAIN
+            kind == Kind.MAIN && !own
                 ? hover ? StudyUi.mix(StudyUi.WOOD, Color.WHITE, 0.15) : StudyUi.WOOD
                 : hover ? lit : face;
         if (pressed) fill = StudyUi.mix(fill, Color.BLACK, 0.15);
@@ -113,6 +124,7 @@ final class StudyButton extends JButton {
       } else {
         text = hover ? StudyUi.TEXT : chosen ? StudyUi.WOOD : StudyUi.MUTED;
       }
+      if (ink != null) text = hover ? inkLit : ink;
       if (!isEnabled()) text = StudyUi.alpha(StudyUi.MUTED, 0.6);
       String label = getText();
       g.setFont(StudyUi.font(label, kind != Kind.WORDS, textSize()));

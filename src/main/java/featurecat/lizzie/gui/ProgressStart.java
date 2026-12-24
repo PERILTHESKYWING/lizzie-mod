@@ -1,6 +1,5 @@
 package featurecat.lizzie.gui;
 
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Graphics;
@@ -47,7 +46,7 @@ final class ProgressStart extends JPanel {
   private final JList<Line> list = new JList<>(model);
   private final JTextField field;
   private final JScrollPane scroll;
-  private final ProgressMist mountains = new ProgressMist("peaks", 0.35, 0.6);
+  private final ProgressMist hills = new ProgressMist("valley", 0.5, 0.6);
   private List<ProgressFeed.Name> names = List.of();
   private String said = "";
 
@@ -111,7 +110,7 @@ final class ProgressStart extends JPanel {
         };
     f.setOpaque(false);
     f.setForeground(ProgressStyle.TEXT);
-    f.setCaretColor(ProgressStyle.WOOD);
+    f.setCaretColor(ProgressStyle.JADE);
     f.setFont(StudyUi.font("", false, 20));
     f.putClientProperty(
         RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -201,6 +200,8 @@ final class ProgressStart extends JPanel {
     if (field != null) field.setFont(StudyUi.font(written, false, 20));
     model.clear();
     model.addAll(lines(names, written));
+    if (scroll != null) revalidate();
+    repaint();
     if (!model.isEmpty()) {
       list.setSelectedIndex(0);
       list.ensureIndexIsVisible(0);
@@ -230,21 +231,28 @@ final class ProgressStart extends JPanel {
     field.setBounds(ProgressStyle.PAD, FIELD, w, FIELD_HEIGHT);
     int top = FIELD + FIELD_HEIGHT + 14;
     int room = Math.max(ROW, getHeight() - top - ProgressStyle.PAD);
-    scroll.setBounds(ProgressStyle.PAD, top, w, room);
+    // the card is no longer than its names
+    int tall = Math.min(room, model.size() * ROW + 16);
+    scroll.setBounds(ProgressStyle.PAD, top + 8, w, Math.max(0, tall - 16));
   }
 
-  /** The mountains, and the question before them. */
+  /** The hills, and the question before them. */
   @Override
   protected void paintComponent(Graphics graphics) {
     super.paintComponent(graphics);
     Graphics2D g = (Graphics2D) graphics.create();
     StudyUi.smooth(g);
-    mountains.paint(g, getWidth(), getHeight(), 1);
+    hills.paint(g, getWidth(), getHeight(), 1);
     int pad = ProgressStyle.PAD;
     ProgressStyle.text(
         g, texts.get("who.title"), true, ProgressStyle.BIG + 4, ProgressStyle.TEXT, pad, 82);
     double room = getWidth() - 2.0 * pad;
     ProgressStyle.fitted(g, said, false, 22, ProgressStyle.TEXT, pad, 126, room);
+    if (!model.isEmpty()) {
+      java.awt.Rectangle names = scroll.getBounds();
+      ProgressStyle.card(
+          g, names.x, names.y - 8, names.width, names.height + 16, ProgressStyle.CARD);
+    }
     g.dispose();
   }
 
@@ -267,25 +275,19 @@ final class ProgressStart extends JPanel {
       int w = getWidth();
       int h = getHeight();
       if (chosen) {
-        g.setColor(ProgressStyle.CARD);
-        g.fillRoundRect(0, 2, w, h - 4, 2 * ProgressStyle.ARC, 2 * ProgressStyle.ARC);
+        g.setColor(ProgressStyle.RAISED);
+        g.fillRoundRect(6, 2, w - 12, h - 4, 2 * ProgressStyle.ARC, 2 * ProgressStyle.ARC);
       }
       double base = h / 2.0 + 7;
-      Color c = chosen ? ProgressStyle.TEXT : new Color(0xD8, 0xD2, 0xC7);
       if (line.fox() != null) {
         ProgressStyle.fitted(
-            g,
-            texts.format("who.fetch", line.fox()),
-            true,
-            20,
-            ProgressStyle.WOOD,
-            18,
-            base,
-            w - 36);
+            g, texts.format("who.fetch", line.fox()), true, 20, ProgressStyle.UP, 18, base, w - 36);
       } else {
         String count = texts.games(line.name().games());
         double room = ProgressStyle.width(g, count, false, ProgressStyle.BODY);
-        ProgressStyle.fitted(g, line.name().name(), true, 20, c, 18, base, w - 60 - room);
+        ProgressStyle.fitted(
+            g, line.name().name(), true, 20, ProgressStyle.TEXT, 58, base, w - 96 - room);
+        ProgressArt.face(g, line.name().name(), 32, h / 2.0, 16, false);
         ProgressStyle.right(g, count, false, ProgressStyle.BODY, ProgressStyle.MUTED, w - 18, base);
       }
       g.dispose();

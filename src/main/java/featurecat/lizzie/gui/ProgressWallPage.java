@@ -11,8 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The wall of a Go club: everybody's plate under the plate of their grade, the strongest first.
- * When the player's grade changes, their plate is taken down and hung in its new place.
+ * The white wall of a Go club in the morning, bamboo at its window: everybody's plate under the
+ * plate of their grade, the strongest first. When the player's grade changes, their plate is taken
+ * down and hung in its new place.
  */
 final class ProgressWallPage extends ProgressPage {
   private static final int PLATE = 46;
@@ -22,10 +23,13 @@ final class ProgressWallPage extends ProgressPage {
   private static final int TOP = 110;
 
   /** How much larger the player's own plate is, and how much lower it hangs. */
-  private static final int OWN = 10;
+  static final int OWN = 10;
 
   /** Room the player's plate keeps to its neighbours besides. */
   private static final int APART = 6;
+
+  /** The cord between the rod and a plate. */
+  static final int HOOK = 15;
 
   /** A plate and where it hangs; {@code plate} is null for the plate of a grade. */
   private record Spot(Progress.Plate plate, String words, double x, double y) {}
@@ -143,7 +147,7 @@ final class ProgressWallPage extends ProgressPage {
     knocked = false;
     flipping = false;
     turned = 0;
-    play(movedFrom == null ? 520 : 1700);
+    play(movedFrom == null ? 1600 : 1700);
   }
 
   @Override
@@ -152,7 +156,7 @@ final class ProgressWallPage extends ProgressPage {
       turned = t;
       return;
     }
-    if (!knocked && t >= (movedFrom == null ? 0.72 : 0.93)) {
+    if (!knocked && t >= (movedFrom == null ? 0.02 : 0.93)) {
       knocked = true;
       host.knock();
     }
@@ -189,7 +193,18 @@ final class ProgressWallPage extends ProgressPage {
   @Override
   void paint(Graphics2D g, int width, int height) {
     lay(width);
-    ProgressStyle.cover(g, ProgressStyle.picture("wall"), 0, 0, width, Math.max(height, 960), 0, 0);
+    // the wall stays where it is while the plates go by
+    Rectangle window = getVisibleRect();
+    if (window.isEmpty()) window = new Rectangle(0, 0, width, height);
+    ProgressStyle.cover(
+        g,
+        ProgressStyle.picture("plaster"),
+        0,
+        window.y,
+        width,
+        Math.max(window.height, 760),
+        1,
+        0);
     double last = spots.get(spots.size() - 1).y;
     heading(g, width);
     for (double y = TOP; y <= Math.max(last, height); y += RAIL) rail(g, y, width);
@@ -236,7 +251,7 @@ final class ProgressWallPage extends ProgressPage {
         words,
         true,
         ProgressStyle.SMALL,
-        StudyUi.alpha(ProgressStyle.WOOD, 0.9),
+        ProgressStyle.SIDE_TEXT,
         s.x + PLATE / 2.0,
         s.y + TALL - 16);
   }
@@ -273,23 +288,18 @@ final class ProgressWallPage extends ProgressPage {
             ? texts.get("wall.top")
             : texts.format("wall.next", above.name(), texts.level(above.level()));
     ProgressStyle.fitted(
-        g,
-        next,
-        false,
-        ProgressStyle.BODY + 2,
-        StudyUi.alpha(ProgressStyle.TEXT, 0.85),
-        x,
-        78,
-        width - 2 * x);
+        g, next, false, ProgressStyle.BODY + 2, ProgressStyle.TEXT, x, 78, width - 2 * x);
   }
 
   private void rail(Graphics2D g, double y, int width) {
-    g.setColor(new Color(0, 0, 0, 90));
-    g.fill(new Rectangle2D.Double(0, y - 2, width, 12));
-    g.setColor(new Color(0x3A, 0x29, 0x1D));
-    g.fill(new Rectangle2D.Double(0, y - 12, width, 13));
-    g.setColor(new Color(0x55, 0x3E, 0x2C));
-    g.fill(new Rectangle2D.Double(0, y - 12, width, 1.6));
+    // a brass rod with its shadow on the plaster
+    double rod = y - HOOK;
+    g.setColor(new Color(0x5A, 0x44, 0x1C, 46));
+    g.fill(new Rectangle2D.Double(0, rod + 5, width, 5));
+    g.setColor(new Color(0xB9, 0x86, 0x2C));
+    g.fill(new Rectangle2D.Double(0, rod - 3, width, 6));
+    g.setColor(new Color(0xF0, 0xCE, 0x7E));
+    g.fill(new Rectangle2D.Double(0, rod - 2, width, 1.8));
   }
 
   private void own(Graphics2D g, boolean over) {
@@ -297,10 +307,10 @@ final class ProgressWallPage extends ProgressPage {
     double x = me.x - OWN / 2.0;
     double y = me.y + OWN + (over && moved >= 1 ? 5 : 0);
     double t = moved;
+    double swing = 0;
     if (t < 1 && movedFrom == null) {
-      // put on its hook
-      double fall = StudyMotion.part(t, 0.15, 0.75);
-      y -= 26 * (1 - fall * fall);
+      // it was just let go: it swings on its cord and comes to rest
+      swing = 0.16 * Math.exp(-4.2 * t) * Math.cos(t * 19) * (1 - t);
     } else if (t < 1) {
       double out = StudyMotion.settle(StudyMotion.part(t, 0, 0.25));
       double go = StudyMotion.part(t, 0.2, 0.8);
@@ -310,6 +320,7 @@ final class ProgressWallPage extends ProgressPage {
       y = movedFrom.y + (me.y - movedFrom.y) * go + OWN + 34 * out * (1 - down * down);
     }
     AffineTransform old = g.getTransform();
+    g.rotate(swing, x + (PLATE + OWN) / 2.0, me.y - HOOK);
     boolean back = turned > 0.5;
     if (turned > 0 && turned < 1) {
       double squeeze = Math.max(0.03, Math.abs(Math.cos(Math.PI * turned)));
@@ -331,6 +342,14 @@ final class ProgressWallPage extends ProgressPage {
     } else {
       ProgressPlates.paint(
           g, data.name(), grain, x, y, PLATE + OWN, TALL + OWN, ProgressPlates.Kind.MINE);
+      double pin = PLATE * 0.94;
+      ProgressPins.crest(
+          g,
+          data.week().week().league(),
+          true,
+          x + (PLATE + OWN - pin) / 2,
+          y + TALL + OWN - pin - 8,
+          pin);
     }
     g.setTransform(old);
   }
@@ -352,8 +371,8 @@ final class ProgressWallPage extends ProgressPage {
     double x = Math.min(s.x + PLATE + 12, width - w - 12);
     if (x < s.x + PLATE + 12) x = s.x - w - 12;
     double y = s.y + 26;
-    g.setColor(new Color(0, 0, 0, 80));
-    g.fill(new java.awt.geom.RoundRectangle2D.Double(x + 2, y + 6, w, h, 20, 20));
+    g.setColor(new Color(0x3A, 0x2C, 0x12, 60));
+    g.fill(new java.awt.geom.RoundRectangle2D.Double(x + 2, y + 7, w, h, 28, 28));
     ProgressStyle.card(g, x, y, w, h, ProgressStyle.CARD);
     ProgressStyle.fitted(
         g, s.plate.name(), true, ProgressStyle.HEAD, ProgressStyle.TEXT, x + 18, y + 34, w - 30);

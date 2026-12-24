@@ -8,12 +8,15 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.font.TextAttribute;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Map;
 
-/** Draws wooden name plates: cypress with brush writing, or black lacquer for the grades. */
+/**
+ * Draws name plates on red cords: light cypress with brush writing, green enamel for the grades.
+ */
 final class ProgressPlates {
   private static final int STRIPS = 4;
 
@@ -22,12 +25,12 @@ final class ProgressPlates {
 
   /** What a plate is on the wall. */
   enum Kind {
-    /** The name of a grade: black lacquer with light characters. */
+    /** The name of a grade: green enamel with white characters. */
     GRADE,
     PLAYER,
-    /** The one the player passes next: a brass rim. */
+    /** The one the player passes next: a red rim. */
     NEXT,
-    /** The player's own, with their seal at the foot. */
+    /** The player's own, with room for their league's crest at the foot. */
     MINE
   }
 
@@ -41,20 +44,24 @@ final class ProgressPlates {
    */
   static void paint(
       Graphics2D g, String name, int grain, double x, double y, double w, double h, Kind kind) {
-    boolean lacquer = kind == Kind.GRADE;
+    boolean enamel = kind == Kind.GRADE;
     boolean mine = kind == Kind.MINE;
-    Shape body = new RoundRectangle2D.Double(x, y, w, h, 3, 3);
+    Shape body = new RoundRectangle2D.Double(x, y, w, h, 6, 6);
+    cord(g, x + w / 2, y, ProgressWallPage.HOOK + (mine ? ProgressWallPage.OWN : 0));
     // the player's own plate hangs in front of the others
     double off = mine ? 7 : 4;
-    g.setColor(new Color(0, 0, 0, 110));
-    g.fill(new RoundRectangle2D.Double(x + off / 2, y + off, w, h, 4, 4));
-    if (lacquer) {
-      g.setColor(new Color(0x17, 0x13, 0x11));
+    g.setColor(new Color(0x4A, 0x38, 0x16, 70));
+    g.fill(new RoundRectangle2D.Double(x + off / 2, y + off, w, h, 6, 6));
+    if (enamel) {
+      g.setColor(new Color(0xC9, 0x97, 0x36));
       g.fill(body);
-      g.setColor(new Color(0x3B, 0x33, 0x2C));
-      g.fill(new Rectangle2D.Double(x + 1, y, w - 2, 1.5));
+      g.setColor(ProgressStyle.HILL);
+      g.fill(new RoundRectangle2D.Double(x + 2.4, y + 2.4, w - 4.8, h - 4.8, 4, 4));
     } else {
+      Shape clip = g.getClip();
+      g.clip(body);
       wood(g, grain, x, y, w, h);
+      g.setClip(clip);
       g.setColor(new Color(255, 255, 255, 60));
       g.fill(new Rectangle2D.Double(x + 1, y, w - 2, 1.2));
       g.setColor(new Color(60, 36, 10, 70));
@@ -62,12 +69,11 @@ final class ProgressPlates {
       g.fill(new Rectangle2D.Double(x + w - 1.2, y, 1.2, h));
     }
     if (kind == Kind.NEXT) {
-      g.setColor(ProgressStyle.WOOD);
-      g.setStroke(new java.awt.BasicStroke(2.6f));
-      g.draw(new RoundRectangle2D.Double(x - 2.5, y - 1, w + 5, h + 3.5, 5, 5));
+      g.setColor(ProgressStyle.DOWN);
+      g.setStroke(new java.awt.BasicStroke(3f));
+      g.draw(new RoundRectangle2D.Double(x - 2.5, y - 2.5, w + 5, h + 5, 9, 9));
     }
-    double s = w * 0.7;
-    double foot = mine ? s + 10 : 0;
+    double foot = mine ? w * 0.86 : 0;
     write(
         g,
         name,
@@ -75,41 +81,21 @@ final class ProgressPlates {
         y + h * 0.045,
         w,
         h * 0.91 - foot,
-        lacquer ? new Color(0xDD, 0xC2, 0x86) : ProgressStyle.BRUSH);
-    if (mine) {
-      ProgressStyle.seal(g, "棋", x + (w - s) / 2, y + h - s - w * 0.15, s, 1);
-    }
+        enamel ? ProgressStyle.SIDE_TEXT : ProgressStyle.BRUSH);
   }
 
-  /**
-   * The sign of a league: black lacquer with gold characters, as over the door of a hall.
-   *
-   * @param lit how much of its gold is on it, from 0 (still to be reached) to 1
-   * @param here the player's own league, with a gold rim
-   */
-  static void plaque(
-      Graphics2D g, String words, double x, double y, double w, double lit, boolean here) {
-    double h = w * 1.42;
-    double arc = w * 0.12;
-    g.setColor(new Color(0, 0, 0, 90));
-    g.fill(new RoundRectangle2D.Double(x + w * .03, y + w * .06, w, h, arc, arc));
-    g.setColor(StudyUi.mix(new Color(0x2C, 0x28, 0x23), new Color(0x15, 0x11, 0x0E), lit));
-    g.fill(new RoundRectangle2D.Double(x, y, w, h, arc, arc));
-    Color gold = StudyUi.mix(new Color(0x7D, 0x76, 0x69), new Color(0xE6, 0xBE, 0x6C), lit);
-    g.setColor(here ? gold : StudyUi.alpha(gold, 0.45));
-    double in = w * 0.055;
-    g.setStroke(new java.awt.BasicStroke((float) (here ? w * 0.035 : Math.max(1, w * 0.02))));
-    g.draw(new RoundRectangle2D.Double(x + in, y + in, w - 2 * in, h - 2 * in, arc * .7, arc * .7));
-    double size = w * 0.54;
-    g.setFont(ProgressStyle.plate(words, (float) size));
-    g.setColor(gold);
-    for (int i = 0; i < words.length(); i++) {
-      String c = words.substring(i, i + 1);
-      Rectangle2D box =
-          g.getFont().createGlyphVector(g.getFontRenderContext(), c).getVisualBounds();
-      double cy = y + h * (words.length() == 1 ? 0.5 : 0.295 + 0.41 * i);
-      g.drawString(c, (float) (x + w / 2 - box.getCenterX()), (float) (cy - box.getCenterY()));
-    }
+  /** The cord a plate hangs on, from the rod above it. */
+  private static void cord(Graphics2D g, double cx, double y, double length) {
+    double rod = y - length;
+    Path2D.Double p = new Path2D.Double();
+    p.moveTo(cx - 5, y + 1);
+    p.lineTo(cx, rod);
+    p.lineTo(cx + 5, y + 1);
+    g.setColor(new Color(0xC2, 0x3D, 0x28));
+    g.setStroke(
+        new java.awt.BasicStroke(
+            2.2f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+    g.draw(p);
   }
 
   private static void wood(Graphics2D g, int grain, double x, double y, double w, double h) {
@@ -117,7 +103,7 @@ final class ProgressPlates {
     int strip = Math.floorMod(grain * 31 + 7, STRIPS);
     int sw = all.getWidth() / PIECES;
     if (sw < 4) {
-      g.setColor(ProgressStyle.WOOD);
+      g.setColor(StudyUi.WOOD);
       g.fill(new Rectangle2D.Double(x, y, w, h));
       return;
     }

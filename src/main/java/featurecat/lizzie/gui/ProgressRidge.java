@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.rating.SkillTrack;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -14,14 +15,16 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * The player's level as the nearest ridge of the mountains: the higher the ground, the stronger the
- * play. The line is the level itself, nothing is added to it; the ink under it thins out into the
- * mist and ends at today, for nothing is known of the days after. The heights are named with levels
- * as they are written everywhere else ("2.0 kyu", "1.0 dan"), so a level can be read off the
- * picture.
+ * The player's level as the nearest hill: the higher the ground, the stronger the play. The path
+ * along its top is the level itself, nothing is added to it; the hill fades into the mist below and
+ * ends at today, for nothing is known of the days after. The heights are named with levels as they
+ * are written everywhere else ("2.0 kyu", "1.0 dan"), so a level can be read off the picture. Every
+ * game won is a pine on the slope, a taller one for a better game.
  */
 final class ProgressRidge {
   /** Room beyond today, for the names of the heights. */
@@ -29,6 +32,8 @@ final class ProgressRidge {
 
   /** Ranks the picture shows at least: less would make hills out of doubt. */
   private static final double SPAN = 1.3;
+
+  private static final Color PATH = new Color(0xF6, 0xC6, 0x55);
 
   private record Node(double day, double level, double sd, int game) {}
 
@@ -39,6 +44,7 @@ final class ProgressRidge {
   final double high;
   private BufferedImage ink;
   private String inkKey = "";
+  private Map<Integer, Double> won = Map.of();
 
   /**
    * @param from the first day shown
@@ -89,6 +95,25 @@ final class ProgressRidge {
     // the next grade is always in sight, but for the last
     double next = Math.floor(last.level) + 1;
     high = Math.max(hi + pad * 0.6, next <= 11 ? next + 0.06 : 0);
+  }
+
+  /**
+   * Plants the pines.
+   *
+   * @param games the games won, with how good each was from 0 to 1
+   */
+  ProgressRidge pines(Map<Integer, Double> games) {
+    won = games;
+    return this;
+  }
+
+  /** The games won since {@code from}, as {@link #pines} wants them. */
+  static Map<Integer, Double> won(List<MyGame> games) {
+    Map<Integer, Double> best = new HashMap<>();
+    for (MyGame m : games) {
+      if (m.won()) best.put(m.id(), Math.max(0, Math.min(1, (m.points() - 6) / 20.0)));
+    }
+    return best;
   }
 
   /** The first day shown. */
@@ -159,11 +184,12 @@ final class ProgressRidge {
     double perDay = (right - area.getX()) / (to - from);
     for (int d = (int) Math.ceil(low); d <= high; d++) {
       double y = y(d, top, bottom);
-      g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.14));
+      g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.13));
       g.setStroke(new BasicStroke(1f));
       g.draw(new Line2D.Double(area.getX(), y, area.getMaxX(), y));
     }
     paintInk(g, area, top, bottom, right, perDay, drawn);
+    paintPines(g, area, top, bottom, perDay, drawn);
     Path2D.Double line = new Path2D.Double();
     double end = area.getX() + (right - area.getX()) * drawn;
     for (double x = area.getX(); x < end + 1; x += 2) {
@@ -172,17 +198,17 @@ final class ProgressRidge {
       if (x == area.getX()) line.moveTo(at, y);
       else line.lineTo(at, y);
     }
-    g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-    g.setColor(ProgressStyle.WOOD);
+    g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    g.setColor(PATH);
     g.draw(line);
-    // the heights are named in the mist past today, where no line crosses the names
+    // the heights are named in the sky past today, where no line crosses the names
     for (int d = (int) Math.ceil(low); d <= high; d++) {
       ProgressStyle.right(
           g,
           texts.level(d),
           false,
           ProgressStyle.SMALL,
-          StudyUi.alpha(ProgressStyle.TEXT, 0.85),
+          ProgressStyle.TEXT,
           area.getMaxX() - 16,
           y(d, top, bottom) - 7);
     }
@@ -204,16 +230,16 @@ final class ProgressRidge {
         under = best.game;
         end = area.getX() + (best.day - from) * perDay;
         sy = y(best.level, top, bottom);
-        g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.35));
-        g.setStroke(new BasicStroke(1.4f));
+        g.setColor(StudyUi.alpha(PATH, 0.9));
+        g.setStroke(new BasicStroke(1.6f));
         g.draw(new Line2D.Double(end, sy, end, area.getMaxY()));
         String number = ProgressTexts.number(best.level);
         ProgressStyle.centred(
             g, number, true, 30, ProgressStyle.TEXT, Math.max(area.getX() + 40, end), sy - 22);
       }
     }
-    // the player: a white stone where the line has got to
-    ProgressStyle.stone(g, end, sy, 11, false);
+    // the player: a stone where the path has got to
+    ProgressStyle.stone(g, end, sy, 12, true);
     return under;
   }
 
@@ -237,7 +263,7 @@ final class ProgressRidge {
       ink = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
       inkKey = key;
       int[] column = new int[h];
-      Color c = ProgressStyle.INK;
+      Color c = ProgressStyle.HILL;
       for (int x = 0; x < w; x++) {
         double day = from + x / scale / perDay;
         double level = at(day);
@@ -249,7 +275,8 @@ final class ProgressRidge {
           if (below > 0) {
             double edge = Math.min(1, below);
             double t = Math.min(1, below / depth);
-            a = edge * (0.95 - 0.55 * t * t * (3 - 2 * t));
+            // it stays dark enough at its foot for the white dates
+            a = edge * (0.97 - 0.30 * t * t * (3 - 2 * t));
           }
           int alpha = (int) Math.round(255 * a);
           column[y] =
@@ -264,6 +291,31 @@ final class ProgressRidge {
     g.setRenderingHint(
         RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
     strip(g, area, scale, 0, (right - area.getX()) * drawn);
+  }
+
+  /** The pines, those further down the slope in front of the others. */
+  private void paintPines(
+      Graphics2D g, Rectangle2D area, double top, double bottom, double perDay, double drawn) {
+    if (won.isEmpty()) return;
+    record Pine(double x, double foot, double h, double tone) {}
+    List<Pine> pines = new ArrayList<>();
+    double right = area.getX() + (area.getWidth() - AHEAD) * drawn;
+    for (Node n : nodes) {
+      Double how = won.get(n.game);
+      if (how == null) continue;
+      int seed = n.game * 0x9E3779B1;
+      double deep = (seed >>> 8 & 0xff) / 255.0;
+      double x = area.getX() + (n.day - from) * perDay + ((seed >>> 16 & 0xff) / 255.0 - 0.5) * 14;
+      if (x < area.getX() + 8 || x > area.getMaxX() - AHEAD - 20) continue;
+      // they come up behind the path as it is walked
+      double grown = StudyMotion.settle(Math.max(0, Math.min(1, (right - x) / 60)));
+      if (grown <= 0) continue;
+      double foot = y(at(from + (x - area.getX()) / perDay), top, bottom) + 5 + 62 * deep * deep;
+      double h = (17 + 13 * how) * (1 + 0.45 * deep) * grown;
+      pines.add(new Pine(x, foot, h, (seed >>> 24 & 0xff) / 255.0));
+    }
+    pines.sort(java.util.Comparator.comparingDouble(Pine::foot));
+    for (Pine p : pines) ProgressArt.pine(g, p.x, p.foot, p.h, p.tone);
   }
 
   private void strip(Graphics2D g, Rectangle2D area, double scale, double x, double w) {

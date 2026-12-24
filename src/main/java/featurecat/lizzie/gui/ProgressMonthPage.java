@@ -4,17 +4,22 @@ import featurecat.lizzie.progress.Month;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Seal;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.time.YearMonth;
 import java.util.List;
 
-/** A month on one page: what it was, its best game and what it brought. The film tells the same. */
+/**
+ * A month on one page, under a painting of its season: what it was, its best game and what it
+ * brought. The film tells the same.
+ */
 final class ProgressMonthPage extends ProgressPage {
-  static final int HERO = 236;
+  static final int HERO = 262;
   private static final int BOARD = 348;
 
   /** Plays the film of a month: the month and the board of its best game, or null. */
@@ -78,7 +83,7 @@ final class ProgressMonthPage extends ProgressPage {
 
   @Override
   int heightFor(int width) {
-    return HERO + 34 + BOARD + 110;
+    return HERO + 40 + BOARD + 120;
   }
 
   /** The month in one sentence. */
@@ -94,17 +99,12 @@ final class ProgressMonthPage extends ProgressPage {
   @Override
   void paint(Graphics2D g, int width, int height) {
     int pad = ProgressStyle.PAD;
-    ProgressStyle.cover(g, ProgressStyle.picture("peaks"), 0, 0, width, HERO, 0.5, 0.72);
+    ProgressStyle.cover(
+        g, ProgressStyle.picture(season(month.getMonthValue())), 0, 0, width, HERO, 0.5, 0.35);
     ProgressStyle.text(g, texts.monthName(month), true, 64, ProgressStyle.TEXT, pad, 94);
     double mw = ProgressStyle.width(g, texts.monthName(month), true, 64);
     ProgressStyle.text(
-        g,
-        Integer.toString(month.getYear()),
-        false,
-        30,
-        StudyUi.alpha(ProgressStyle.TEXT, 0.75),
-        pad + mw + 16,
-        94);
+        g, Integer.toString(month.getYear()), false, 30, ProgressStyle.TEXT, pad + mw + 16, 94);
     ProgressStyle.fitted(
         g,
         sentence(texts, report),
@@ -114,47 +114,69 @@ final class ProgressMonthPage extends ProgressPage {
         pad,
         134,
         width - 2.0 * pad - 180);
-    turnButton(g, pad, 164, true, index() < data.months().size() - 1, 1);
-    turnButton(g, pad + 44, 164, false, index() > 0, -1);
-    if (!report.games().isEmpty()) playButton(g, width - pad - 86, HERO - 118);
-    double y = HERO + 34;
+    double turns =
+        pad + mw + 32 + ProgressStyle.width(g, Integer.toString(month.getYear()), false, 30);
+    turnButton(g, turns, 62, true, index() < data.months().size() - 1, 1);
+    turnButton(g, turns + 46, 62, false, index() > 0, -1);
+    if (!report.games().isEmpty()) playButton(g, width - pad - 92.0, HERO - 128.0);
+    double y = HERO + 40;
     if (report.games().isEmpty()) return;
-    best(g, pad, y);
-    facts(g, pad + BOARD + 40, y, width - 2.0 * pad - BOARD - 40);
+    ProgressStyle.card(g, pad, y - 22, width - 2.0 * pad, BOARD + 122, ProgressStyle.CARD);
+    double x = pad + 22;
+    best(g, x, y);
+    facts(g, x + BOARD + 36, y, width - 2.0 * pad - BOARD - 36 - 44);
+  }
+
+  /** The painting of a month. */
+  static String season(int month) {
+    return switch (month) {
+      case 3, 4, 5 -> "spring";
+      case 6, 7, 8 -> "summer";
+      case 9, 10, 11 -> "autumn";
+      default -> "winter";
+    };
   }
 
   private void turnButton(Graphics2D g, double x, double y, boolean left, boolean can, int by) {
-    g.setColor(
-        can && over(x, y, 38, 32) ? ProgressStyle.RAISED : StudyUi.alpha(ProgressStyle.CARD, 0.92));
-    g.fill(new RoundRectangle2D.Double(x, y, 38, 32, 10, 10));
+    g.setColor(can && over(x, y, 42, 36) ? ProgressStyle.RAISED : ProgressStyle.CARD);
+    g.fill(new RoundRectangle2D.Double(x, y, 42, 36, 14, 14));
     ProgressLeaguePage.chevron(
-        g, x + 19, y + 16, left, can ? ProgressStyle.TEXT : ProgressStyle.LINE);
-    if (can) zone(x, y, 38, 32, () -> turn(by));
+        g, x + 21, y + 18, left, can ? ProgressStyle.TEXT : ProgressStyle.LINE);
+    if (can) zone(x, y, 42, 36, () -> turn(by));
   }
 
-  /** A white stone with the sign for play. */
+  /** The button that plays the film, round and red as the evening sun. */
   private void playButton(Graphics2D g, double x, double y) {
-    boolean over = over(x, y, 86, 86);
-    double r = over ? 36 : 34;
-    double cx = x + 43;
-    double cy = y + 38;
-    ProgressStyle.stone(g, cx, cy, r, false);
+    double cx = x + 46;
+    double cy = y + 40;
+    boolean over = over(x, y, 92, 80);
+    double r = over ? 39 : 36;
+    g.setColor(StudyUi.alpha(ProgressStyle.BRUSH, 0.25));
+    g.fill(new Ellipse2D.Double(cx - r, cy - r + 4, 2 * r, 2 * r));
+    g.setColor(ProgressStyle.DOWN);
+    g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
     Path2D.Double sign = new Path2D.Double();
-    sign.moveTo(cx - 9, cy - 14);
-    sign.lineTo(cx + 15, cy);
-    sign.lineTo(cx - 9, cy + 14);
+    sign.moveTo(cx - 9, cy - 15);
+    sign.lineTo(cx + 16, cy);
+    sign.lineTo(cx - 9, cy + 15);
     sign.closePath();
-    g.setColor(ProgressStyle.BRUSH);
+    g.setColor(Color.WHITE);
+    g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     g.fill(sign);
-    ProgressStyle.centred(
-        g, texts.get("month.play"), true, ProgressStyle.SMALL + 1, ProgressStyle.TEXT, cx, y + 98);
-    zone(new Ellipse2D.Double(x, y - 6, 86, 112), () -> projector.play(report, board), null);
+    g.draw(sign);
+    String words = texts.get("month.play");
+    double tw = ProgressStyle.width(g, words, true, ProgressStyle.BODY) + 24;
+    double tx = Math.min(cx - tw / 2, x + 92 - tw);
+    g.setColor(ProgressStyle.CARD);
+    g.fill(new RoundRectangle2D.Double(tx, y + 86, tw, 30, 15, 15));
+    ProgressStyle.text(g, words, true, ProgressStyle.BODY, ProgressStyle.TEXT, tx + 12, y + 107.5);
+    zone(new Rectangle2D.Double(x, y, 92, 118), () -> projector.play(report, board), null);
   }
 
   private void best(Graphics2D g, double x, double y) {
     MyGame m = report.best();
     if (board == null) {
-      ProgressStyle.card(g, x, y, BOARD, BOARD, ProgressStyle.CARD);
+      ProgressStyle.card(g, x, y, BOARD, BOARD, ProgressStyle.TRACK);
     } else {
       board.paint(g, x, y, BOARD, board.moves());
     }
@@ -216,19 +238,16 @@ final class ProgressMonthPage extends ProgressPage {
     }
     if (report.seals().isEmpty()) return;
     at += 6;
-    double size = 66;
+    double size = 92;
     double cx = x;
     for (Seal s : report.seals()) {
       if (cx + size > x + w) {
         cx = x;
-        at += size + 12;
+        at += size + 14;
         if (at + size > y + BOARD + 90) break;
       }
-      ProgressStyle.seal(g, s.characters, cx, at, size, 1);
-      zone(
-          new RoundRectangle2D.Double(cx, at, size, size, 6, 6),
-          null,
-          ProgressSealsPage.name(texts, s));
+      ProgressPins.badge(g, s, true, cx, at, size);
+      zone(new Ellipse2D.Double(cx, at, size, size), null, ProgressSealsPage.name(texts, s));
       cx += size + 14;
     }
   }
@@ -260,8 +279,7 @@ final class ProgressMonthPage extends ProgressPage {
 
   private double fact(Graphics2D g, String words, double x, double at, double w) {
     double end =
-        ProgressStyle.lines(
-            g, words, false, ProgressStyle.BODY + 2, new Color(0xE4, 0xDE, 0xD3), x, at, w);
+        ProgressStyle.lines(g, words, false, ProgressStyle.BODY + 2, ProgressStyle.TEXT, x, at, w);
     return end + 10;
   }
 }
