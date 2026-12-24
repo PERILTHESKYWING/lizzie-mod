@@ -47,7 +47,7 @@ public final class PuzzlePool {
   }
 
   /**
-   * @param first the puzzles there are before the first search, one JSON object per line
+   * @param first the puzzles that come with the app, one JSON object per line
    */
   PuzzlePool(
       Path file,
@@ -69,21 +69,29 @@ public final class PuzzlePool {
     }
   }
 
+  /** The puzzles kept from the last run, then those of the app that are not among them. */
   private void load(Supplier<List<String>> first) {
     try {
-      List<String> lines =
-          Files.exists(file) ? Files.readAllLines(file, StandardCharsets.UTF_8) : first.get();
-      for (String line : lines) {
-        if (line.isBlank()) continue;
-        try {
-          waiting.add(Puzzle.read(new JSONObject(line)));
-        } catch (JSONException | IndexOutOfBoundsException | ClassCastException e) {
-          LOG.warn("Skipped a puzzle that cannot be read", e);
-        }
-      }
+      if (Files.exists(file)) add(Files.readAllLines(file, StandardCharsets.UTF_8));
     } catch (IOException e) {
       LOG.warn("The puzzles in {} could not be read", file, e);
     }
+    add(first.get());
+  }
+
+  private void add(List<String> lines) {
+    for (String line : lines) {
+      if (line.isBlank()) continue;
+      try {
+        add(Puzzle.read(new JSONObject(line)));
+      } catch (JSONException | IndexOutOfBoundsException | ClassCastException e) {
+        LOG.warn("Skipped a puzzle that cannot be read", e);
+      }
+    }
+  }
+
+  private void add(Puzzle puzzle) {
+    if (waiting.stream().noneMatch(p -> p.id().equals(puzzle.id()))) waiting.add(puzzle);
   }
 
   /**
@@ -116,11 +124,7 @@ public final class PuzzlePool {
               synchronized (this) {
                 if (own != job) return;
                 if (found != null) {
-                  for (Puzzle puzzle : found) {
-                    if (waiting.stream().noneMatch(p -> p.id().equals(puzzle.id()))) {
-                      waiting.add(puzzle);
-                    }
-                  }
+                  found.forEach(this::add);
                   if (!found.isEmpty()) save();
                 }
                 more = failure == null && waiting.size() < FULL;

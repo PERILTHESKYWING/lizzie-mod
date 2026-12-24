@@ -114,7 +114,20 @@ public final class PuzzleFinder {
                           : confirm(open, job)));
     }
     return CompletableFuture.allOf(found.toArray(new CompletableFuture<?>[0]))
-        .thenApply(all -> found.stream().flatMap(f -> f.join().stream()).toList());
+        .thenApply(all -> apart(found.stream().flatMap(f -> f.join().stream()).toList()));
+  }
+
+  /**
+   * Of the puzzles of one game that ask for the same move, only the one where it matters most: a
+   * big move often waits on the board for a while.
+   */
+  static List<Puzzle> apart(List<Puzzle> puzzles) {
+    List<Puzzle> kept = new ArrayList<>();
+    puzzles.stream()
+        .sorted(Comparator.comparingDouble(p -> -p.gap()))
+        .filter(p -> kept.stream().noneMatch(k -> k.right().stream().anyMatch(p.right()::contains)))
+        .forEach(kept::add);
+    return kept;
   }
 
   /**
