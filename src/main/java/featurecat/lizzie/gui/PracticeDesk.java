@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.practice.GameShelf;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.HumanLens;
@@ -19,6 +20,12 @@ interface PracticeDesk extends HumanNetworkSource, AutoCloseable {
 
   /** The games the positions come from. */
   GameShelf games();
+
+  /** The player's own games, whose mistakes come back. */
+  MyGames myGames();
+
+  /** Shows the list of the player's own games in the main window. */
+  void openMyGames();
 
   /** The theme's picture of the board, or null for a plain one. */
   BufferedImage wood();

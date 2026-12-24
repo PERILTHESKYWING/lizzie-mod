@@ -4,6 +4,10 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "My Fox games". Write your Fox name once; every game you finish there is then analysed by itself,
+  and a card tells you when it is ready to replay its biggest mistakes.
+- Practice has "Old mistakes": the biggest mistakes of your own games come back after 7, 30 and 90 days, turned and with
+  the colours swapped. Find the right move and you see the old game again.
 - New in the Train menu: "Practice", a window of its own with short drills made from real games (your own kifus, or 61 games
   of Shusaku). Read ahead: moves only show for a moment, you keep the stones in your head and say what happened, and the lines
   grow as you get better. Count: take off the dead stones and say who is ahead by how much. Sente or gote: does this move
