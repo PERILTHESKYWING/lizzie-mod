@@ -46,6 +46,7 @@ final class LiveStudyDesk implements StudyDesk {
   private final StudyBoard drawing = new StudyBoard(this::grid, this::stone);
   private final Supplier<Config> config;
   private final Set<Object> hiding = new HashSet<>();
+  private final PracticeDesk practice;
   private ThemedStones stones;
   private Theme stonesOf;
 
@@ -61,6 +62,12 @@ final class LiveStudyDesk implements StudyDesk {
     drawing.over(p -> game.occupied(p % game.boardWidth(), p / game.boardWidth()));
     this.engine = new StudyEngine(() -> start(config.get()));
     this.lens = new HumanLens(engine, folder().resolve("human-views.jsonl"));
+    this.practice =
+        new LivePracticeDesk(
+            this,
+            config,
+            () -> frame.openingExplorer == null ? null : frame.openingExplorer.service(),
+            this::stone);
   }
 
   /** Where the study tools keep their data. */
@@ -125,6 +132,11 @@ final class LiveStudyDesk implements StudyDesk {
   @Override
   public StudySettings settings() {
     return settings;
+  }
+
+  @Override
+  public PracticeDesk practice() {
+    return practice;
   }
 
   @Override
@@ -205,7 +217,7 @@ final class LiveStudyDesk implements StudyDesk {
                     new GrillPuzzle(
                         m.number(), m.black(), m.played(), 100 * m.winrateLost(), m.pointsLost()))
             .toList();
-    return frame.grillMePanel.controller().start(puzzles);
+    return frame.grillMePanel.start(puzzles);
   }
 
   @Override

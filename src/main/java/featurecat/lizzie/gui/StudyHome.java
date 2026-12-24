@@ -1,11 +1,15 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.practice.Questions;
 import featurecat.lizzie.study.CriticalMoments;
 import featurecat.lizzie.util.Utils;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
+import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import javax.swing.JLayeredPane;
+import javax.swing.SwingUtilities;
 
 /**
  * Everything of the study tools the main window holds: the panel beside the board and its tools.
@@ -18,6 +22,7 @@ final class StudyHome {
   private HowHardTool howHard;
   private WorthTool worth;
   private AgesTool ages;
+  private PracticeWindow practice;
 
   StudyHome(StudyDesk desk) {
     this.desk = desk;
@@ -62,6 +67,24 @@ final class StudyHome {
   void ages() {
     if (ages == null) ages = new AgesTool(desk);
     open(ages);
+  }
+
+  /** The practice window with its drills. */
+  void practice() {
+    if (practice == null) practice = practiceWindow(desk.practice());
+    practice.show(SwingUtilities.getWindowAncestor(panel));
+  }
+
+  static PracticeWindow practiceWindow(PracticeDesk desk) {
+    PracticeBoard board = new PracticeBoard(desk);
+    Questions questions = new Questions(desk.games(), desk.engine(), new Random());
+    return new PracticeWindow(
+        board,
+        List.of(
+            new ReadAheadDrill(desk, board, new Random()),
+            new CountDrill(desk, board, questions),
+            new SenteDrill(desk, board, questions),
+            new WeakGroupDrill(desk, board, questions)));
   }
 
   StudyCaption caption() {
@@ -136,5 +159,6 @@ final class StudyHome {
   /** The app closes. */
   void shutDown() {
     desk.engine().close();
+    desk.practice().close();
   }
 }

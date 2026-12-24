@@ -40,8 +40,8 @@ class StudyBoardTest {
     assertEquals(black, at(picture, EMPTY + 40, 0, 0));
   }
 
-  @Test
-  void aWidePlateLeavesTheStoneBesideItAlone() throws Exception {
+  /** Plates with a year on them at these points, beside the stone at STONE. */
+  private static BufferedImage plates(int... points) throws Exception {
     BufferedImage picture = new BufferedImage(400, 400, BufferedImage.TYPE_INT_RGB);
     SwingUtilities.invokeAndWait(
         () -> {
@@ -49,15 +49,23 @@ class StudyBoardTest {
               new StudyBoard(() -> new StudyBoard.Grid(20, 20, 20, 20, 19), (black, size) -> null)
                   .over(point -> point == STONE);
           board.setSize(400, 400);
-          board.tag(EMPTY, "1850", Color.RED, Color.RED, 0);
-          board.tag(EMPTY + 38, "1850", Color.RED, Color.RED, 0).settle();
+          for (int point : points) board.tag(point, "1850", Color.RED, Color.RED, 0);
+          board.settle();
           Graphics2D g = picture.createGraphics();
           board.paint(g);
           g.dispose();
         });
+    return picture;
+  }
+
+  @Test
+  void aWidePlateLeavesTheStoneBesideItAlone() throws Exception {
     int black = Color.BLACK.getRGB();
-    assertEquals(Color.RED.getRGB(), at(picture, EMPTY, 0, 0));
-    assertEquals(black, at(picture, EMPTY, 12, 0), "nothing on the stone");
-    assertNotEquals(black, at(picture, EMPTY + 38, 12, 0), "a free plate is as wide as its word");
+    int free = EMPTY + 38;
+    assertNotEquals(black, at(plates(free), free, 12, 0), "a free plate is as wide as its word");
+    BufferedImage both = plates(EMPTY, free);
+    assertEquals(Color.RED.getRGB(), at(both, EMPTY, 0, 0));
+    assertEquals(black, at(both, EMPTY, 12, 0), "nothing on the stone");
+    assertEquals(black, at(both, free, 12, 0), "all plates are the same size");
   }
 }
