@@ -34,8 +34,16 @@ final class StudyMarks {
     marks.clear();
     marks.showGameMove(point(played));
     if (best != null) marks.showBest(point(best));
+    boolean stays = shown && !desk.boardTaken();
     desk.game().show(node);
-    update();
+    if (stays && desk.game().current() == node) {
+      // From one move of a list to the next: the marks never left the board, their position did.
+      desk.drawing().clear();
+      drawn.run();
+      desk.game().refreshBoard();
+    } else {
+      update();
+    }
   }
 
   private static int[] point(String move) {
