@@ -1,11 +1,13 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
 import java.awt.Rectangle;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -24,6 +26,12 @@ final class FakeStudyDesk implements StudyDesk {
   PracticeDesk practice;
   boolean taken;
   boolean suggestionsHidden;
+  MyGames myGames;
+  Path opened;
+
+  /** What putting a record on the board does, in place of reading it. */
+  Runnable board = () -> {};
+
   private final java.util.Set<Object> hiding = new java.util.HashSet<>();
   List<StudyMove> grilled = List.of();
   String downloadProblem;
@@ -32,6 +40,9 @@ final class FakeStudyDesk implements StudyDesk {
   FakeStudyDesk(StudyEngine.Starter starter) {
     engine = new StudyEngine(starter);
     lens = new HumanLens(engine, null);
+    myGames =
+        new MyGames(
+            Path.of(System.getProperty("java.io.tmpdir"), "no-fox-games"), new NoFox(), engine);
   }
 
   @Override
@@ -57,6 +68,23 @@ final class FakeStudyDesk implements StudyDesk {
   @Override
   public PracticeDesk practice() {
     return practice;
+  }
+
+  @Override
+  public MyGames myGames() {
+    return myGames;
+  }
+
+  @Override
+  public void open(Path record, Runnable then) {
+    opened = record;
+    board.run();
+    then.run();
+  }
+
+  @Override
+  public Rectangle window() {
+    return new Rectangle(0, 0, 1200, 900);
   }
 
   @Override
