@@ -16,6 +16,7 @@ import java.awt.Stroke;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.BufferedImageOp;
@@ -32,8 +33,15 @@ import java.util.Map;
  * which texts of a page touch each other or leave it.
  */
 final class TextProbe extends Graphics2D {
-  /** A text and the room its capitals take. */
-  record Text(String words, Rectangle2D area) {}
+  /**
+   * A text and the room its capitals take.
+   *
+   * @param next where a second part of the same text would go on
+   */
+  record Text(String words, Rectangle2D area, Point2D next) {}
+
+  /** Texts nearer than this side by side count as touching: other systems' fonts run wider. */
+  private static final double NEAR = 5;
 
   final List<Text> texts;
   private final Graphics2D state;
@@ -52,7 +60,11 @@ final class TextProbe extends Graphics2D {
     List<String> found = new ArrayList<>();
     for (int i = 0; i < texts.size(); i++) {
       for (int j = 0; j < i; j++) {
-        if (texts.get(i).area.intersects(texts.get(j).area)) {
+        Rectangle2D a = texts.get(i).area;
+        if (texts
+            .get(j)
+            .area
+            .intersects(a.getX() - NEAR, a.getY(), a.getWidth() + 2 * NEAR, a.getHeight())) {
           found.add(texts.get(j).words + " | " + texts.get(i).words);
         }
       }
@@ -69,7 +81,20 @@ final class TextProbe extends Graphics2D {
     double w = font.getStringBounds(ink, state.getFontRenderContext()).getWidth();
     double h = font.getSize2D() * 0.72;
     Rectangle2D area = new Rectangle2D.Double(x, y - h, w, h);
-    texts.add(new Text(s, state.getTransform().createTransformedShape(area).getBounds2D()));
+    double all = font.getStringBounds(s, state.getFontRenderContext()).getWidth();
+    AffineTransform to = state.getTransform();
+    Text text =
+        new Text(
+            s,
+            to.createTransformedShape(area).getBounds2D(),
+            to.transform(new Point2D.Double(x + all, y), null));
+    // the window sets a text of two scripts in two parts
+    Text last = texts.isEmpty() ? null : texts.get(texts.size() - 1);
+    if (last != null && last.next.distance(to.transform(new Point2D.Double(x, y), null)) < 1.5) {
+      texts.remove(last);
+      text = new Text(last.words + s, last.area.createUnion(text.area), text.next);
+    }
+    texts.add(text);
   }
 
   @Override

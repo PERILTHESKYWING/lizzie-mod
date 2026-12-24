@@ -341,6 +341,12 @@ final class ProgressLeaguePage extends ProgressPage {
     }
     String name = texts.format("league.name", texts.of(week.week().league().key()));
     ProgressStyle.text(g, name, true, 34, ProgressStyle.TEXT, pad, 54);
+    // the line under it ends before the first seal that hangs as high
+    double end = width - pad;
+    for (int i = 0; i < n; i++) {
+      double w = i == now ? 58 : 38;
+      if (steps.get(i).y - w * 0.71 < 100) end = Math.min(end, steps.get(i).x - w / 2 - 12);
+    }
     String under;
     double x = pad;
     if (back == 0) {
@@ -352,7 +358,10 @@ final class ProgressLeaguePage extends ProgressPage {
         int missing = missing(table);
         String toGo =
             missing == 0 ? texts.get("league.isUp") : texts.format("league.toUp", missing);
-        x += 18 + ProgressStyle.text(g, toGo, true, HEADING - 4, ProgressStyle.TEXT, x, 90);
+        x +=
+            18
+                + ProgressStyle.fitted(
+                    g, toGo, true, HEADING - 4, ProgressStyle.TEXT, x, 90, end - x);
       }
     } else {
       under =
@@ -362,8 +371,11 @@ final class ProgressLeaguePage extends ProgressPage {
               texts.day(week.week().sunday()),
               week.games() == 0 ? "-" : texts.place(week.place()));
     }
-    ProgressStyle.text(
-        g, under, false, ProgressStyle.BODY + 2, StudyUi.alpha(ProgressStyle.TEXT, .85), x, 90);
+    // without room the days left are not said: half a sentence helps nobody
+    if (back > 0 || ProgressStyle.width(g, under, false, ProgressStyle.BODY + 2) <= end - x) {
+      Color c = StudyUi.alpha(ProgressStyle.TEXT, .85);
+      ProgressStyle.fitted(g, under, false, ProgressStyle.BODY + 2, c, x, 90, end - x);
+    }
     if (data.weeks().size() > 1) {
       turnButton(g, pad, 108, true, back < data.weeks().size() - 1);
       turnButton(g, pad + 44, 108, false, back > 0);
