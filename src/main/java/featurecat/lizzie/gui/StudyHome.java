@@ -25,6 +25,7 @@ final class StudyHome {
   private AgesTool ages;
   private AskTool ask;
   private ProverbTool proverbs;
+  private HighlightsTool highlights;
   private PracticeWindow practice;
   private final MyGamesHome myGames;
 
@@ -85,6 +86,16 @@ final class StudyHome {
   void proverbs() {
     if (proverbs == null) proverbs = new ProverbTool(desk);
     open(proverbs);
+  }
+
+  /** "Highlights" of the game on the board. */
+  void highlights() {
+    if (highlights == null) {
+      highlights =
+          new HighlightsTool(
+              desk, LiveStudyDesk.folder().resolve("films"), new DesktopOutlet(() -> panel));
+    }
+    open(highlights);
   }
 
   /** "My Fox games": the player's own games, analysed. */
