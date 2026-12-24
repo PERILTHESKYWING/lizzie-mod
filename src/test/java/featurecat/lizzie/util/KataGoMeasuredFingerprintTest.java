@@ -94,6 +94,17 @@ class KataGoMeasuredFingerprintTest {
   }
 
   @Test
+  void aSnapshotSwitchedToAnotherNetworkBenchmarksThatNetwork() throws Exception {
+    var snapshot = KataGoAutoSetupHelper.inspectSavedEngine(entry());
+    String own = snapshot.sourceArguments.get(snapshot.sourceArguments.indexOf("-model") + 1);
+    assertEquals(own, BenchmarkModel.of(snapshot, own));
+    Path downloaded = Files.writeString(directory.resolve("downloaded.bin.gz"), "model C");
+    assertEquals(
+        downloaded.toAbsolutePath().normalize().toString(),
+        BenchmarkModel.of(snapshot.withActiveWeight(downloaded), own));
+  }
+
+  @Test
   void perRunOutputLocationsAreIgnoredButLoggingBehaviorIsStillBound() throws Exception {
     var snapshot = KataGoAutoSetupHelper.inspectSavedEngine(entry());
     var command = new java.util.ArrayList<>(snapshot.sourceArguments);

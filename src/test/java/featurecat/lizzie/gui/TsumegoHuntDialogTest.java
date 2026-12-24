@@ -17,4 +17,13 @@ class TsumegoHuntDialogTest {
     assertEquals("Best result: approach ko, one move short.", TsumegoHuntDialog.koNote(bundle, 2));
     assertEquals("Best result: approach ko, two moves short.", TsumegoHuntDialog.koNote(bundle, 3));
   }
+
+  @Test
+  void theStatusLineSaysHowFarTheHuntIsAndWhyItStopped() {
+    assertEquals(
+        "120 positions tried, 2 problems found.", TsumegoHuntDialog.statusText(bundle, 120, 2, ""));
+    assertEquals(
+        "0 positions tried, 0 problems found. Stopped: no engine",
+        TsumegoHuntDialog.statusText(bundle, 0, 0, "no engine"));
+  }
 }

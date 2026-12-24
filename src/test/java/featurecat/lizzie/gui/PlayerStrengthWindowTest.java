@@ -76,7 +76,7 @@ class PlayerStrengthWindowTest {
   }
 
   /** K's library as the window sees it: collection 1 "Club" and collection 2 "Fox". */
-  private final class Library implements PlayerStrengthLibrary {
+  private class Library implements PlayerStrengthLibrary {
     @Override
     public Path directory() {
       return dir;
@@ -128,6 +128,11 @@ class PlayerStrengthWindowTest {
   }
 
   private PlayerStrengthWindow window(Set<Integer> collections) {
+    return window(collections, Runnable::run);
+  }
+
+  private PlayerStrengthWindow window(
+      Set<Integer> collections, java.util.concurrent.Executor background) {
     return new PlayerStrengthWindow(
         null,
         new Library(),
@@ -140,7 +145,7 @@ class PlayerStrengthWindowTest {
         "",
         (record, move) -> opened.add(record),
         text,
-        Runnable::run,
+        background,
         Runnable::run);
   }
 
@@ -276,6 +281,114 @@ class PlayerStrengthWindowTest {
 
           assertEquals(List.of(1, 2), w.toAnalyse());
           assertFalse(w.progressText().getText().equals(notice));
+        });
+  }
+
+  @Test
+  void whatIsPickedStaysPickedWhileMoreGamesAreGraded() throws Exception {
+    game(1, "柯洁", "Ann", "2025-01-01", "B+R", "");
+    game(2, "kejie", "Ann", "2025-01-02", "B+R", "");
+    game(3, "Cid", "Ann", "2025-01-03", "W+R", "");
+    SwingUtilities.invokeAndWait(
+        () -> {
+          PlayerStrengthWindow w = window();
+          w.analyseButton().doClick();
+          int ke = names(w).indexOf("柯洁 1");
+          int kejie = names(w).indexOf("kejie 1");
+          int ann = names(w).indexOf("Ann 3");
+          w.players().setSelectedIndex(ann);
+          w.gamesTable().setRowSelectionInterval(1, 1);
+
+          w.rebuild(); // as after every game a run grades
+
+          assertEquals("Ann", w.players().getSelectedValue().name());
+          assertEquals(1, w.gamesTable().getSelectedRow());
+
+          // two names about to be joined
+          w.players().setSelectedIndices(new int[] {ke, kejie});
+          w.rebuild();
+          assertEquals(2, w.players().getSelectedValuesList().size());
+          assertTrue(w.samePlayerButton().isEnabled());
+        });
+  }
+
+  @Test
+  void readingALargeLibraryDoesNotRecountEveryGameForEachGameRead() throws Exception {
+    for (int id = 1; id <= 200; id++) {
+      game(id, "A" + id, "B", "2025-01-01", "B+R", "HA[2]AB[dd][pp]");
+    }
+    List<Runnable> later = new ArrayList<>();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          PlayerStrengthWindow w = window(Set.of(), later::add);
+          int[] recounts = {0};
+          w.counts().addPropertyChangeListener("text", e -> recounts[0]++);
+          later.forEach(Runnable::run);
+          assertTrue(w.counts().getText().contains("200"), w.counts().getText());
+          assertTrue(recounts[0] <= 3, "recounted " + recounts[0] + " times");
+        });
+  }
+
+  @Test
+  void aListThatArrivesAfterClosingStartsNothing() throws Exception {
+    game(1, "A", "B", "2025-01-01", "B+R", "");
+    List<Runnable> later = new ArrayList<>();
+    List<Runnable> started = new ArrayList<>();
+    Library slow =
+        new Library() {
+          @Override
+          public void games(
+              Set<Integer> collections, Consumer<List<OpeningDatabase.GameRef>> result) {
+            later.add(() -> super.games(collections, result));
+          }
+        };
+    SwingUtilities.invokeAndWait(
+        () -> {
+          PlayerStrengthWindow w =
+              new PlayerStrengthWindow(
+                  null,
+                  slow,
+                  Set.of(),
+                  () -> new GameEngine(new FakeKataGo()),
+                  () -> "",
+                  "",
+                  (record, move) -> {},
+                  text,
+                  started::add,
+                  Runnable::run);
+          w.close();
+          later.forEach(Runnable::run);
+          // the worker thread is shut down by now and would refuse the task
+          assertEquals(List.of(), started);
+        });
+  }
+
+  @Test
+  void openingItAgainShowsGamesAddedSince() throws Exception {
+    game(1, "A", "B", "2025-01-01", "B+R", "");
+    SwingUtilities.invokeAndWait(
+        () -> {
+          PlayerStrengthWindow w = window();
+          game(2, "A", "C", "2025-01-02", "B+R", "");
+          w.toFront(null);
+          assertEquals(List.of(1, 2), w.toAnalyse());
+        });
+  }
+
+  @Test
+  void theDateColumnSortsByDateHoweverItIsWritten() throws Exception {
+    game(1, "A", "B", "2025/9/30", "B+R", "");
+    game(2, "A", "C", "2025-10-01", "B+R", "");
+    game(3, "A", "D", "2025.2.3", "B+R", "");
+    SwingUtilities.invokeAndWait(
+        () -> {
+          PlayerStrengthWindow w = window();
+          w.analyseButton().doClick();
+          w.players().setSelectedIndex(names(w).indexOf("A 3"));
+          w.gamesTable().getRowSorter().toggleSortOrder(0);
+          List<String> opponents = new ArrayList<>();
+          for (int r = 0; r < 3; r++) opponents.add((String) w.gamesTable().getValueAt(r, 2));
+          assertEquals(List.of("D", "B", "C"), opponents);
         });
   }
 

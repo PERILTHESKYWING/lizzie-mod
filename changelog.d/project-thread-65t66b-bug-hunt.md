@@ -1,0 +1,27 @@
+- Bug hunt over the features the mod already had:
+  - Player strength: grading a big library no longer freezes the window, the game or player you selected stays selected while grades come in, and the game table sorts dates, levels, shares and results by their value (it sorted them as text). Closing the window during a run stops it cleanly.
+  - AI Coach: handicap stones work on every board from 7x7 up (only 19x19 worked), and a handicap no longer slips into a game that starts from the position on the board.
+  - Changing the komi in the game info window, or the rules while a game is analysed, marks the old analysis as out of date, so Continue analysis and Re-analyse redo it. Saved analysis also fills in when the engine starts later than the game is opened.
+  - Undo brings back a game whose very first move was deleted, inserting a move is one undo step, and move sounds are no longer lost after a kifu that could not be read.
+  - Update mod keeps a waiting update instead of downloading it again, always keeps a working way back to the running version, and copes with Chinese folder names. The AI model update can be cancelled by closing its window, and says why when another task keeps it waiting.
+  - Yike live: the status line is in your language, and an answer that comes in late from the room you just left no longer overwrites the new room's game. The Yike names that were machine-translated as "Yikes!" are fixed.
+  - Fox live says when following stopped and when a record could not be loaded, instead of "Loading…" forever.
+  - Fox kifu list: one odd game in the list no longer hides the others or ends the list.
+  - Opening explorer: importing into a collection with a long name adds to it instead of making a second one, two collections can no longer get the same name (it offers to combine them), a failed import leaves no games behind, and Fox import says what is missing instead of closing.
+  - Grill Me: a new round shows its pop-ups again when the last round ended on the same question, and stops the analysis it started after you switched engines.
+  - Winrate graph: with "score lead with komi" the score curve is no longer cut off at the top, and the numbers at the current move stay clear of its marker and inside the graph.
+  - Find big problems: opening the window no longer restarts a hunt you stopped, Stop says "Stopping…" until KataGo is done, the status line only says what matters, and a problem found in an earlier session is not saved again.
+  - SGF: a player name or result with a bracket or backslash in it ("Lee [9p]") is saved and read back whole; it used to cut the name short or damage the file.
+  - Game info also shows and saves the ranks, event, date and result.
+  - Windows: buttons no longer have their text squeezed or cut off, text fields, ticks and buttons look the same in every window, and Settings starts with the page you are on focused. The Theme preview grid is drawn the right way round, and the hint in the deep analysis settings can be read again.
+  - Find problems and Solve: the tsumego solver says so at once when a position is too open to solve, instead of searching for its whole time limit.
+  - The narrow side panel shortens its texts instead of cutting them off.
+  - English texts: typos, wrong shortcut names and machine-translated labels are rewritten in plain words. Messages that were always in Chinese (capture from screen, starting another program) follow your language, and a program that fails to start says why.
+  - The opening explorer, Player strength, Update mod and Update AI model are in the language you chose; they were always in English.
+  - Player strength counts a game that is in two collections once, and its menus and the explorer's are dark like the windows they open from.
+  - Fox and Tencent kifu lists: only the result is coloured (it used to be the whole row), and the messages and results are in plain English.
+  - The candidate table shortens a value that does not fit instead of cutting it in half.
+  - The variation tree stays at the current move after a game is opened or the window is resized; it jumped to the top until the next step.
+  - Comments can be read while you type them (it was white text on light grey), the sidebar has slim dark scroll bars, and in a small window the candidate table keeps the name of each move and "Problem moves" is no longer cut off.
+  - Engine settings: an engine that crashes while its options are read is reported as closed on slow computers too, not as an engine that answered wrongly.
+  - Fox live: opening a finished game after watching a live one no longer counts as watching live, so the cards about a live game stay away.

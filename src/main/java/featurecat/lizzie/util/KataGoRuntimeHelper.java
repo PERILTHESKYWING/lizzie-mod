@@ -3239,7 +3239,7 @@ public final class KataGoRuntimeHelper {
         case "--weights":
           if (model) throw new IllegalArgumentException(option);
           model = true;
-          result.addAll(List.of("-model", value));
+          result.addAll(List.of("-model", BenchmarkModel.of(snapshot, value)));
           break;
         case "-config":
         case "--config":

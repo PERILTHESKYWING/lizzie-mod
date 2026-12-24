@@ -58,6 +58,9 @@ public final class OpeningDatabase {
   public static final int MIN_DUPLICATE_MOVES = SgfGameIndexer.PREFIX_MOVES;
 
   private static final int DEDUP_VERSION = 2;
+  private static final int MAX_NAME = 80;
+
+  private record Link(int game, int collection) {}
 
   /** A named collection of games. */
   public record Collection(int id, String name, int games) {}
@@ -152,6 +155,10 @@ public final class OpeningDatabase {
   // Pending batch, written by commit().
   private final List<SgfGameIndexer.IndexedGame> pendingGames = new ArrayList<>();
   private final List<Integer> pendingIds = new ArrayList<>();
+
+  /** Memberships given to games since the last commit, for {@link #rollback}. */
+  private final List<Link> pendingLinks = new ArrayList<>();
+
   private final List<String> pendingRecords = new ArrayList<>();
 
   /** Records for games indexed before records were stored, met again in an import. */
@@ -197,23 +204,41 @@ public final class OpeningDatabase {
     return result;
   }
 
+  /** The collection of that name (letter case aside), created when there is none. */
   public int createCollection(String name) throws IOException {
-    String clean = name == null ? "" : name.trim();
+    String clean = collectionName(name);
     if (clean.isEmpty()) throw new IllegalArgumentException("Collection name is empty");
-    for (Map.Entry<Integer, String> e : collectionNames.entrySet()) {
-      if (e.getValue().equalsIgnoreCase(clean)) return e.getKey();
-    }
+    Integer existing = collectionNamed(clean);
+    if (existing != null) return existing;
     int id = nextCollectionId++;
-    collectionNames.put(id, clean.length() > 80 ? clean.substring(0, 80) : clean);
+    collectionNames.put(id, clean);
     writeLibrary();
     return id;
   }
 
+  /** Renames a collection. Another collection's name is refused: {@link #mergeCollections} then. */
   public void renameCollection(int id, String name) throws IOException {
-    String clean = name == null ? "" : name.trim();
+    String clean = collectionName(name);
     if (!collectionNames.containsKey(id) || clean.isEmpty()) return;
+    Integer existing = collectionNamed(clean);
+    if (existing != null && existing != id) {
+      throw new IllegalArgumentException("Another collection has this name");
+    }
     collectionNames.put(id, clean);
     writeLibrary();
+  }
+
+  /** A name as it is stored; every lookup must shorten it the same way. */
+  private static String collectionName(String name) {
+    String clean = name == null ? "" : name.trim();
+    return clean.length() > MAX_NAME ? clean.substring(0, MAX_NAME).trim() : clean;
+  }
+
+  private Integer collectionNamed(String clean) {
+    for (Map.Entry<Integer, String> e : collectionNames.entrySet()) {
+      if (e.getValue().equalsIgnoreCase(clean)) return e.getKey();
+    }
+    return null;
   }
 
   /** Deletes a collection; games that belong to no other collection leave the index. */
@@ -289,7 +314,12 @@ public final class OpeningDatabase {
       throw new IllegalArgumentException("Unknown collection " + collectionId);
     }
     GameEntry e = games.get(gameId);
-    if (e == null || !e.collections.add(collectionId)) return false;
+    return e != null && link(e, collectionId);
+  }
+
+  private boolean link(GameEntry e, int collectionId) {
+    if (!e.collections.add(collectionId)) return false;
+    pendingLinks.add(new Link(e.id, collectionId));
     dirtyGames = true;
     generation++;
     return true;
@@ -312,12 +342,7 @@ public final class OpeningDatabase {
         // imported before records were kept: the same file again brings the record along
         pendingFills.putIfAbsent(existing, game.record);
       }
-      if (e.collections.add(collectionId)) {
-        dirtyGames = true;
-        generation++;
-        return AddResult.DUPLICATE_LINKED;
-      }
-      return AddResult.DUPLICATE;
+      return link(e, collectionId) ? AddResult.DUPLICATE_LINKED : AddResult.DUPLICATE;
     }
     int id = nextGameId++;
     Set<Integer> colls = new LinkedHashSet<>();
@@ -359,6 +384,7 @@ public final class OpeningDatabase {
   }
 
   private void writeAll() throws IOException {
+    pendingLinks.clear();
     if (dirtyGames || gamesFile == null) {
       String previous = gamesFile;
       gamesFile = "games-" + (nextFileNumber++) + ".jsonl";
@@ -469,8 +495,13 @@ public final class OpeningDatabase {
     return z ^ (z >>> 31);
   }
 
-  /** Abandons games added since the last commit. */
+  /** Abandons games added, and games put into collections, since the last commit. */
   public void rollback() {
+    for (Link link : pendingLinks) {
+      GameEntry e = games.get(link.game());
+      if (e != null) e.collections.remove(link.collection());
+    }
+    pendingLinks.clear();
     for (Integer id : pendingIds) {
       GameEntry e = games.remove(id);
       if (e != null) byFingerprint.remove(e.fingerprint);

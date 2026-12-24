@@ -137,9 +137,7 @@ final class LiveGrillMeHost implements GrillMeHost {
     Leelaz current = engine.get();
     if (current != null && current.isLoaded() && !current.isPondering()) {
       current.togglePonder();
-      if (startedEngine == null) {
-        startedEngine = current;
-      }
+      startedEngine = current; // the newest: the engine may be switched during a round
     }
   }
 

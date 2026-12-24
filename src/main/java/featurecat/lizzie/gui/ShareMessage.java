@@ -35,9 +35,10 @@ public class ShareMessage extends JDialog {
     lblmessage = new JTextArea("");
     lblmessage.setLineWrap(true); // 激活自动换行功能
     lblmessage.setWrapStyleWord(true);
-    copy = new JButton(Lizzie.resourceBundle.getString("ShareMessage.copy")); // ("复制链接");
-    open = new JButton(Lizzie.resourceBundle.getString("ShareMessage.open")); // ("直接打开");
-    openHtml = new JButton(Lizzie.resourceBundle.getString("ShareMessage.openHtml")); // ("网页打开");
+    copy = new JFontButton(Lizzie.resourceBundle.getString("ShareMessage.copy")); // ("复制链接");
+    open = new JFontButton(Lizzie.resourceBundle.getString("ShareMessage.open")); // ("直接打开");
+    openHtml =
+        new JFontButton(Lizzie.resourceBundle.getString("ShareMessage.openHtml")); // ("网页打开");
     openHtml.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent arg0) {
@@ -53,7 +54,7 @@ public class ShareMessage extends JDialog {
             }
           }
         });
-    close = new JButton(Lizzie.resourceBundle.getString("ShareMessage.close")); // ("关闭");
+    close = new JFontButton(Lizzie.resourceBundle.getString("ShareMessage.close")); // ("关闭");
     lblUrl = new JLabel(Lizzie.resourceBundle.getString("ShareMessage.lblUrl")); // ("链接:");
     lblUrl.setBounds(13, 5, 35, 25);
     close.addActionListener(

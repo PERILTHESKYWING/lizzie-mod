@@ -51,12 +51,12 @@ public class AnalysisTable {
     frame.setLocationRelativeTo(Lizzie.frame);
     // frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
     frame.getContentPane().setLayout(null);
-    stopGo = new JButton();
+    stopGo = new JFontButton();
     stopGo.setText(resourceBundle.getString("AnalysisTable.stopGo"));
     //    if (!Lizzie.frame.toolbar.isAutoAna) {
     //      stopGo.setText("继续");
     //    }
-    stopGo.setBounds(10, 2, 100, 25);
+    stopGo.setBounds(10, 2, 98, 25);
     frame.getContentPane().add(stopGo);
     stopGo.addActionListener(
         new ActionListener() {
@@ -65,9 +65,9 @@ public class AnalysisTable {
           }
         });
 
-    stopStart = new JButton();
+    stopStart = new JFontButton();
     stopStart.setText(resourceBundle.getString("AnalysisTable.stopStart"));
-    stopStart.setBounds(110, 2, 100, 25);
+    stopStart.setBounds(112, 2, 98, 25);
     frame.getContentPane().add(stopStart);
     stopStart.addActionListener(
         new ActionListener() {
@@ -85,7 +85,7 @@ public class AnalysisTable {
         });
 
     JButton stopStartAnalysisMode =
-        new JButton(resourceBundle.getString("AnalysisTable.stopStartAnalysisMode"));
+        new JFontButton(resourceBundle.getString("AnalysisTable.stopStartAnalysisMode"));
     stopStartAnalysisMode.setMargin(new Insets(0, 0, 0, 0));
     stopStartAnalysisMode.addActionListener(
         new ActionListener() {
@@ -103,10 +103,10 @@ public class AnalysisTable {
             }
           }
         });
-    stopStartAnalysisMode.setBounds(210, 2, 130, 25);
+    stopStartAnalysisMode.setBounds(214, 2, 128, 25);
     frame.getContentPane().add(stopStartAnalysisMode);
-    JButton addFile = new JButton(resourceBundle.getString("AnalysisTable.addFile"));
-    addFile.setBounds(340, 2, 100, 25);
+    JButton addFile = new JFontButton(resourceBundle.getString("AnalysisTable.addFile"));
+    addFile.setBounds(346, 2, 96, 25);
     frame.getContentPane().add(addFile);
     addFile.addActionListener(
         new ActionListener() {
@@ -138,8 +138,9 @@ public class AnalysisTable {
           }
         });
 
-    JButton clearAllFiles = new JButton(resourceBundle.getString("AnalysisTable.clearAllFiles"));
-    clearAllFiles.setBounds(440, 2, 100, 25);
+    JButton clearAllFiles =
+        new JFontButton(resourceBundle.getString("AnalysisTable.clearAllFiles"));
+    clearAllFiles.setBounds(446, 2, 96, 25);
     frame.getContentPane().add(clearAllFiles);
     clearAllFiles.addActionListener(
         new ActionListener() {

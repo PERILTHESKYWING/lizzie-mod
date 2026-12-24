@@ -36,7 +36,7 @@ public class WaitForAnalysis extends JDialog {
     //    getContentPane().add(lblNotice);
 
     JButton btnGtpConsole =
-        new JButton(Lizzie.resourceBundle.getString("WaitForAnalysis.btnGtpConsole"));
+        new JFontButton(Lizzie.resourceBundle.getString("WaitForAnalysis.btnGtpConsole"));
     btnGtpConsole.setFocusable(false);
     btnGtpConsole.addActionListener(
         new ActionListener() {
@@ -49,7 +49,7 @@ public class WaitForAnalysis extends JDialog {
     getContentPane().add(btnGtpConsole);
 
     JButton btnHide =
-        new JButton(Lizzie.resourceBundle.getString("WaitForAnalysis.btnHide")); // ("隐藏界面");
+        new JFontButton(Lizzie.resourceBundle.getString("WaitForAnalysis.btnHide")); // ("隐藏界面");
     btnHide.setFocusable(false);
     btnHide.addActionListener(
         new ActionListener() {
@@ -62,7 +62,7 @@ public class WaitForAnalysis extends JDialog {
     getContentPane().add(btnHide);
 
     JButton btnCancel =
-        new JButton(Lizzie.resourceBundle.getString("WaitForAnalysis.btnCancel")); // ("取消分析");
+        new JFontButton(Lizzie.resourceBundle.getString("WaitForAnalysis.btnCancel")); // ("取消分析");
     btnCancel.setFocusable(false);
     btnCancel.addActionListener(
         new ActionListener() {

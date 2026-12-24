@@ -3237,7 +3237,7 @@ public class Board {
   }
 
   /**
-   * Replaces the current position with a standard 19x19 fixed-handicap root position.
+   * Replaces the current position with a fixed-handicap root position ({@link HandicapPoints}).
    *
    * <p>Handicap stones are setup stones, not a sequence of Black moves. Keeping them on the root
    * preserves move number zero and guarantees that White is next for every handicap count.
@@ -3247,10 +3247,8 @@ public class Board {
   public boolean setupFixedHandicap(int handicap) {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return false;
     synchronized (this) {
-      int[][] points = fixedHandicapPoints(handicap);
-      if (boardWidth != 19 || boardHeight != 19 || points.length == 0) {
-        return false;
-      }
+      int[][] points = HandicapPoints.of(boardWidth, boardHeight, handicap);
+      if (points.length == 0) return false;
 
       Stone[] stones = new Stone[boardWidth * boardHeight];
       Arrays.fill(stones, Stone.EMPTY);
@@ -3285,31 +3283,6 @@ public class Board {
     }
     notifyReadBoardHistoryOverwritten();
     return true;
-  }
-
-  private static int[][] fixedHandicapPoints(int handicap) {
-    switch (handicap) {
-      case 2:
-        return new int[][] {{3, 15}, {15, 3}};
-      case 3:
-        return new int[][] {{3, 3}, {15, 3}, {3, 15}};
-      case 4:
-        return new int[][] {{3, 3}, {3, 15}, {15, 3}, {15, 15}};
-      case 5:
-        return new int[][] {{3, 3}, {3, 15}, {15, 3}, {15, 15}, {9, 9}};
-      case 6:
-        return new int[][] {{3, 3}, {3, 15}, {15, 3}, {15, 15}, {3, 9}, {15, 9}};
-      case 7:
-        return new int[][] {{3, 3}, {3, 15}, {15, 3}, {15, 15}, {15, 9}, {3, 9}, {9, 9}};
-      case 8:
-        return new int[][] {{3, 3}, {3, 15}, {15, 3}, {15, 15}, {9, 3}, {9, 15}, {3, 9}, {15, 9}};
-      case 9:
-        return new int[][] {
-          {3, 3}, {3, 15}, {15, 3}, {15, 15}, {9, 3}, {9, 15}, {3, 9}, {15, 9}, {9, 9}
-        };
-      default:
-        return new int[0][];
-    }
   }
 
   public void flattenWithCondition(
@@ -5073,15 +5046,23 @@ public class Board {
             }
           }
         }
-        Lizzie.board.clearNodeInfo(Lizzie.board.getHistory().getStart());
-        Lizzie.board.setMovelistAll();
+        clearNodeInfo(history.getStart());
+        setMovelistAll();
       } else {
-        forwarding = clearBoardState(false); // Clear the board if we're at the top
+        forwarding = clearKeepingEditUndo(); // Clear the board if we're at the top
       }
     }
     forwarding.forward();
     Lizzie.frame.redrawTree = true;
     // LizzieFrame.forceRecreate = true;
+  }
+
+  /** Deleting the whole game is an edit like any other: Undo brings it back. */
+  private EngineForwardingPlan clearKeepingEditUndo() {
+    EditUndoHistory steps = editUndo().copy();
+    EngineForwardingPlan forwarding = clearBoardState(false);
+    editUndo = steps;
+    return forwarding;
   }
 
   public void deleteMoveNoHintAfter() {
@@ -5106,10 +5087,8 @@ public class Board {
             }
           }
         }
-        // Lizzie.board.clearNodeInfo(Lizzie.board.getHistory().getStart());
-        // Lizzie.board.setMovelistAll();
       } else {
-        forwarding = clearBoardState(false); // Clear the board if we're at the top
+        forwarding = clearKeepingEditUndo(); // Clear the board if we're at the top
       }
     }
     forwarding.forward();
@@ -5138,10 +5117,10 @@ public class Board {
             }
           }
         }
-        Lizzie.board.clearNodeInfo(Lizzie.board.getHistory().getStart());
-        Lizzie.board.setMovelistAll();
+        clearNodeInfo(history.getStart());
+        setMovelistAll();
       } else {
-        forwarding = clearBoardState(false); // Clear the board if we're at the top
+        forwarding = clearKeepingEditUndo(); // Clear the board if we're at the top
       }
     }
     forwarding.forward();

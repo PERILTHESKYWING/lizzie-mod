@@ -7,11 +7,13 @@ import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +28,7 @@ import org.slf4j.LoggerFactory;
 public final class FoxLiveWatcher {
   private static final Logger LOGGER = LoggerFactory.getLogger(FoxLiveWatcher.class);
   static final long HEARTBEAT_SECONDS = 20;
+  private static final long CONNECT_SECONDS = 20;
   static final long RETRY_SECONDS = 20;
   static final long FIRST_RECONNECT_SECONDS = 3;
 
@@ -293,6 +296,17 @@ public final class FoxLiveWatcher {
         });
   }
 
+  /** The opened connection, or a failure; one that opens after the timeout is dropped at once. */
+  static WebSocket inTime(CompletableFuture<WebSocket> opening, long timeout, TimeUnit unit)
+      throws Exception {
+    try {
+      return opening.get(timeout, unit);
+    } catch (TimeoutException | InterruptedException e) {
+      opening.thenAccept(WebSocket::abort);
+      throw e;
+    }
+  }
+
   /** Java's own WebSocket client, through the network proxy the user configured. */
   static Connector jdkConnector() {
     return (onMessage, onClosed) -> {
@@ -301,10 +315,13 @@ public final class FoxLiveWatcher {
               .connectTimeout(Duration.ofSeconds(15))
               .build();
       WebSocket ws =
-          client
-              .newWebSocketBuilder()
-              .buildAsync(URI.create(FoxWatchProtocol.SERVER), new Collector(onMessage, onClosed))
-              .get(20, TimeUnit.SECONDS);
+          inTime(
+              client
+                  .newWebSocketBuilder()
+                  .buildAsync(
+                      URI.create(FoxWatchProtocol.SERVER), new Collector(onMessage, onClosed)),
+              CONNECT_SECONDS,
+              TimeUnit.SECONDS);
       return new Socket() {
         @Override
         public void send(byte[] frame) {

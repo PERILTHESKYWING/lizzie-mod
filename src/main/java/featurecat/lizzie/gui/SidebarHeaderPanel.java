@@ -4,6 +4,7 @@ import featurecat.lizzie.Lizzie;
 import java.awt.*;
 import java.awt.event.*;
 import java.text.MessageFormat;
+import java.util.function.Function;
 import javax.swing.*;
 
 /**
@@ -18,6 +19,8 @@ public class SidebarHeaderPanel extends JPanel {
   private static final int NO_SEGMENT = -1;
   private static final int FIRST_SEGMENT = 0;
   private static final int SECOND_SEGMENT = 1;
+  private static final int FONT_SIZE = 12;
+  private static final int MIN_FONT_SIZE = 10;
   private static final int CONTROL_X = 10;
   private static final int APPLE_PRIMARY_Y = 14;
   private static final int APPLE_PRIMARY_WIDTH = 132;
@@ -372,7 +375,24 @@ public class SidebarHeaderPanel extends JPanel {
         Lizzie.config != null && Lizzie.config.uiFontName != null
             ? Lizzie.config.uiFontName
             : getFont().getName();
-    return FittedFont.withKerning(new Font(fontName, Font.BOLD, 12));
+    Font font = FittedFont.withKerning(new Font(fontName, Font.BOLD, FONT_SIZE));
+    boolean apple = Lizzie.config != null && Lizzie.config.isAppleStyle;
+    return fittingFont(font, apple, layoutWidth(), this::getFontMetrics);
+  }
+
+  /** {@code font}, or a slightly smaller one for a sidebar too narrow for both tabs in it. */
+  static Font fittingFont(
+      Font font, boolean appleStyle, int width, Function<Font, FontMetrics> metrics) {
+    while (font.getSize() > MIN_FONT_SIZE && tabsEnd(appleStyle, metrics.apply(font)) > width) {
+      font = font.deriveFont((float) font.getSize() - 1);
+    }
+    return font;
+  }
+
+  /** Where the text of the second tab ends. */
+  static int tabsEnd(boolean appleStyle, FontMetrics metrics) {
+    HeaderLayout layout = headerLayout(appleStyle, metrics, Integer.MAX_VALUE, "");
+    return layout.problemsTextX + metrics.stringWidth(text("SidebarHeader.problems", "Problems"));
   }
 
   private void installKeyboardActions() {

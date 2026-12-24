@@ -19,6 +19,13 @@ public final class ExactSnapshotRestoreProtocolFixture {
     return transport;
   }
 
+  /** Installs the transport the way a restarted engine does: on a new reader, once writes ended. */
+  public static Transport installFresh(Leelaz engine, CommandBehavior behavior) {
+    Transport transport = new Transport(engine, behavior, false);
+    engine.installFreshCommandOutputForTest(transport);
+    return transport;
+  }
+
   public static Transport installAsync(Leelaz engine, CommandBehavior behavior) {
     Transport transport = new Transport(engine, behavior, true);
     engine.installCommandOutputForTest(transport);

@@ -140,7 +140,7 @@ public class OtherPrograms extends JPanel {
     engineName.setFont(new Font(Lizzie.config.uiFontName, Font.PLAIN, 14));
     JLabel lblname =
         new JLabel(resourceBundle.getString("MoreEngines.lblName")); // new JLabel("名称：");
-    txtName = new JTextField();
+    txtName = new JFontTextField();
     command = new JFontTextArea(5, 80);
     command.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
     txtName.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
@@ -148,14 +148,14 @@ public class OtherPrograms extends JPanel {
     command.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
     JLabel lblCommand = new JLabel(resourceBundle.getString("MoreEngines.lblCommand"));
 
-    save = new JButton(resourceBundle.getString("MoreEngines.save")); // ("保存");
-    cancel = new JButton(resourceBundle.getString("MoreEngines.cancel")); // ("取消");
-    exit = new JButton(resourceBundle.getString("MoreEngines.exit")); // ("退出");
-    delete = new JButton(resourceBundle.getString("MoreEngines.delete")); // ("删除");
-    scan = new JButton(resourceBundle.getString("MoreEngines.scan")); // ("浏览");
-    moveUp = new JButton(resourceBundle.getString("MoreEngines.moveUp")); // ("上移");
-    moveDown = new JButton(resourceBundle.getString("MoreEngines.moveDown")); // ("下移");
-    moveFirst = new JButton(resourceBundle.getString("MoreEngines.moveFirst")); // ("置顶");
+    save = new JFontButton(resourceBundle.getString("MoreEngines.save")); // ("保存");
+    cancel = new JFontButton(resourceBundle.getString("MoreEngines.cancel")); // ("取消");
+    exit = new JFontButton(resourceBundle.getString("MoreEngines.exit")); // ("退出");
+    delete = new JFontButton(resourceBundle.getString("MoreEngines.delete")); // ("删除");
+    scan = new JFontButton(resourceBundle.getString("MoreEngines.scan")); // ("浏览");
+    moveUp = new JFontButton(resourceBundle.getString("MoreEngines.moveUp")); // ("上移");
+    moveDown = new JFontButton(resourceBundle.getString("MoreEngines.moveDown")); // ("下移");
+    moveFirst = new JFontButton(resourceBundle.getString("MoreEngines.moveFirst")); // ("置顶");
 
     moveUp.setFocusable(false);
     moveUp.setMargin(new Insets(0, 0, 0, 0));

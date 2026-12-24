@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.explorer.BoardPositionAdapter;
 import featurecat.lizzie.explorer.CanonicalPosition;
 import featurecat.lizzie.explorer.GoPosition;
@@ -79,7 +80,7 @@ final class OpeningExplorerPanel extends JPanel {
 
   private final OpeningExplorerSettings settings;
   private final OpeningExplorerMarks marks = new OpeningExplorerMarks();
-  private final ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
+  private final ResourceBundle bundle = Lizzie.resourceBundle;
 
   private final JButton collectionsButton = new JButton();
   private final JLabel summary = new JLabel(" ");
@@ -103,6 +104,7 @@ final class OpeningExplorerPanel extends JPanel {
 
   private int dataVersion;
   private OpeningExplorerService.ImportHandle runningImport;
+  private JButton importButton;
   private OpeningGamesWindow lastGamesWindow;
   private PlayerStrengthWindow strengthWindow;
   private final OpeningExplorerMoveRow rowRenderer = new OpeningExplorerMoveRow();
@@ -177,7 +179,7 @@ final class OpeningExplorerPanel extends JPanel {
     titleRow.add(title, BorderLayout.CENTER);
     JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
     buttons.setOpaque(false);
-    JButton importButton = smallButton("＋ " + text("import"));
+    importButton = smallButton("＋ " + text("import"));
     importButton.setToolTipText(text("import"));
     importButton.addActionListener(e -> showImportMenu(importButton));
     JButton more = smallButton("⋯");
@@ -496,9 +498,13 @@ final class OpeningExplorerPanel extends JPanel {
     if (answer != JOptionPane.OK_OPTION || typed == null || typed.toString().isBlank()) return;
     Set<Integer> ids = new LinkedHashSet<>();
     for (OpeningDatabase.Collection c : chosen) ids.add(c.id());
+    combine(ids, typed.toString().trim());
+  }
+
+  private void combine(Set<Integer> ids, String name) {
     service.mergeCollections(
         ids,
-        typed.toString().trim(),
+        name,
         target -> {
           settings.collections = new LinkedHashSet<>(Set.of(target));
           settings.save(service.directory());
@@ -634,7 +640,7 @@ final class OpeningExplorerPanel extends JPanel {
     JMenuItem folder = new JMenuItem(text("openFolder"));
     folder.addActionListener(e -> openFolder());
     menu.add(folder);
-    menu.show(anchor, 0, anchor.getHeight());
+    DarkMenu.style(menu).show(anchor, 0, anchor.getHeight());
   }
 
   private void saveAndRequery() {
@@ -664,7 +670,24 @@ final class OpeningExplorerPanel extends JPanel {
     if (c == null) return;
     String name = JOptionPane.showInputDialog(this, text("collectionName"), c.name());
     if (name == null || name.isBlank()) return;
+    for (OpeningDatabase.Collection other : collections) {
+      if (other.id() != c.id() && other.name().equalsIgnoreCase(name.trim())) {
+        offerToCombine(c, other);
+        return;
+      }
+    }
     service.renameCollection(c.id(), name, this::refreshCollections);
+  }
+
+  private void offerToCombine(OpeningDatabase.Collection a, OpeningDatabase.Collection b) {
+    int answer =
+        JOptionPane.showConfirmDialog(
+            this,
+            format("renameExists", b.name()),
+            text("combineCollections"),
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.QUESTION_MESSAGE);
+    if (answer == JOptionPane.OK_OPTION) combine(Set.of(a.id(), b.id()), b.name());
   }
 
   private void deleteCollection() {
@@ -726,7 +749,7 @@ final class OpeningExplorerPanel extends JPanel {
     JMenuItem fox = new JMenuItem(text("importFox"));
     fox.addActionListener(e -> chooseFoxImport());
     menu.add(fox);
-    menu.show(anchor, 0, anchor.getHeight());
+    DarkMenu.style(menu).show(anchor, 0, anchor.getHeight());
   }
 
   private JComboBox<String> collectionChooser(String suggested) {
@@ -774,6 +797,7 @@ final class OpeningExplorerPanel extends JPanel {
     progress.setString("");
     progress.setVisible(true);
     cancelImport.setVisible(true);
+    importButton.setEnabled(false); // one import at a time
     status.setText(" ");
     revalidate();
   }
@@ -939,6 +963,7 @@ final class OpeningExplorerPanel extends JPanel {
     runningImport = null;
     progress.setVisible(false);
     cancelImport.setVisible(false);
+    importButton.setEnabled(true);
     revalidate();
   }
 

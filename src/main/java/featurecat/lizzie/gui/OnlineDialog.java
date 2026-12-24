@@ -279,7 +279,7 @@ public class OnlineDialog extends JDialog {
     getContentPane().setLayout(new BorderLayout());
     JPanel buttonPane = new JPanel();
     getContentPane().add(buttonPane, BorderLayout.CENTER);
-    JButton okButton = new JButton(resourceBundle.getString("OnlineDialog.button.ok"));
+    JButton okButton = new JFontButton(resourceBundle.getString("OnlineDialog.button.ok"));
     okButton.setBounds(129, 105, 74, 29);
     okButton.addActionListener(
         new ActionListener() {
@@ -293,7 +293,7 @@ public class OnlineDialog extends JDialog {
     getRootPane().setDefaultButton(okButton);
 
     JButton interruptButton =
-        new JButton(resourceBundle.getString("OnlineDialog.button.interrupt"));
+        new JFontButton(resourceBundle.getString("OnlineDialog.button.interrupt"));
     interruptButton.setBounds(218, 105, 74, 29);
     interruptButton.addActionListener(
         new ActionListener() {
@@ -304,7 +304,7 @@ public class OnlineDialog extends JDialog {
     buttonPane.add(interruptButton);
     interruptButton.setMargin(new Insets(0, 0, 0, 0));
 
-    JButton cancelButton = new JButton(resourceBundle.getString("OnlineDialog.button.cancel"));
+    JButton cancelButton = new JFontButton(resourceBundle.getString("OnlineDialog.button.cancel"));
     cancelButton.setBounds(307, 105, 74, 29);
     cancelButton.addActionListener(
         new ActionListener() {
@@ -323,7 +323,7 @@ public class OnlineDialog extends JDialog {
     NumberFormat nf = NumberFormat.getIntegerInstance();
     nf.setGroupingUsed(false);
 
-    txtUrl = new JTextField();
+    txtUrl = new JFontTextField();
     txtUrl.addFocusListener(
         new FocusAdapter() {
           @Override
@@ -4147,7 +4147,7 @@ public class OnlineDialog extends JDialog {
       }
       if ("error".equals(tag)) {
         yikeDebugLog("yikeUnite fetch error: " + env.optString("body"));
-        reportSyncStatus("拉取异常: " + env.optString("body"));
+        reportSyncStatus(YikeSyncStatus.failed(env.optString("body")));
         return;
       }
       if (!"resp".equals(tag)) {
@@ -4163,11 +4163,15 @@ public class OnlineDialog extends JDialog {
         yikeDebugLog("yikeUnite resp has no body");
         return;
       }
+      if (!YikeSyncStatus.answersRoom(body.optString("url"), roomId)) {
+        yikeDebugLog("yikeUnite resp of another room skipped");
+        return; // asked for before the user switched rooms
+      }
       int status = body.optInt("status", -1);
       String text = body.optString("body", "");
       yikeDebugLog("yikeUnite resp status=" + status + " len=" + body.optInt("len"));
       if (status != 200) {
-        reportSyncStatus("game-server 响应 HTTP " + status);
+        reportSyncStatus(YikeSyncStatus.failed("HTTP " + status));
         return;
       }
       if (Utils.isBlank(text)) return;
@@ -4207,13 +4211,13 @@ public class OnlineDialog extends JDialog {
       JSONObject wrapper = new JSONObject();
       wrapper.put("result", data);
       parseSgf(wrapper.toString(), "", 0, false, firstTime);
-      reportSyncStatus(syncStatusPrefix() + "第 " + (hands >= 0 ? hands : "?") + " 手");
+      reportSyncStatus(YikeSyncStatus.move(type, roomId, hands));
     } catch (JSONException e) {
       yikeDebugLog("handleYikeUniteSgf JSON error: " + e.toString());
-      reportSyncStatus("解析响应失败: " + e.getMessage());
+      reportSyncStatus(YikeSyncStatus.failed(e.getMessage()));
     } catch (RuntimeException e) {
       yikeDebugLog("handleYikeUniteSgf error: " + e.toString());
-      reportSyncStatus("处理响应异常: " + e.getMessage());
+      reportSyncStatus(YikeSyncStatus.failed(e.getMessage()));
     }
   }
 
@@ -4489,7 +4493,7 @@ public class OnlineDialog extends JDialog {
     resetYikeSessions();
     clearYikeGeometryToReadBoard();
     setVisible(false);
-    reportSyncStatus("已停止同步");
+    reportSyncStatus(YikeSyncStatus.text("stopped"));
     //  Lizzie.frame.onlineDialog.dispose();
   }
 
@@ -4510,43 +4514,21 @@ public class OnlineDialog extends JDialog {
         lastYikeSyncApplyAtMillis = System.currentTimeMillis();
         Lizzie.frame.setResult("");
         proc();
-        reportSyncStatus(syncStatusPrefix() + "已启动");
+        reportSyncStatus(YikeSyncStatus.started(type, roomId));
       } catch (IOException | URISyntaxException e) {
         yikeDebugLog("applyChangeWeb proc error: " + e.toString());
         recordYikeFailure("yike-start", yikeSessionKey(url), e);
         if (e instanceof IOException) {
           showNetworkProxyConfigWarning((IOException) e);
         }
-        reportSyncStatus("同步启动失败: " + e.getMessage());
+        reportSyncStatus(YikeSyncStatus.failed(e.getMessage()));
       } catch (RuntimeException e) {
         yikeDebugLog("applyChangeWeb proc runtime error: " + e.toString());
         recordYikeFailure("yike-start", yikeSessionKey(url), e);
-        reportSyncStatus("同步启动失败: " + e.getMessage());
+        reportSyncStatus(YikeSyncStatus.failed(e.getMessage()));
       }
     } else {
-      reportSyncStatus("URL 无法识别");
+      reportSyncStatus(YikeSyncStatus.text("badUrl"));
     }
-  }
-
-  private String syncStatusPrefix() {
-    String label;
-    switch (type) {
-      case YikeUrlInfo.TYPE_UNITE_ROOM:
-        label = "弈客对弈";
-        break;
-      case YikeUrlInfo.TYPE_NEW_LIVE_ROOM:
-        label = "弈客直播(新)";
-        break;
-      case YikeUrlInfo.TYPE_OLD_LIVE_ROOM:
-      case YikeUrlInfo.TYPE_OLD_LIVE_BOARD:
-        label = "弈客直播";
-        break;
-      case YikeUrlInfo.TYPE_GAME_ROOM:
-        label = "弈客对局";
-        break;
-      default:
-        label = "同步";
-    }
-    return roomId > 0 ? label + " 房间 " + roomId + " " : label + " ";
   }
 }
