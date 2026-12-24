@@ -166,7 +166,7 @@ final class ComebackDrill implements Drill {
       PlayedGame game = desk.myGames().played(each.game());
       if (game != null && each.number() >= 1 && each.number() <= game.length()) {
         mistake = each;
-        then = Questions.query(game, each.number() - 1);
+        then = before(game, each.number());
         now = turned(then, each.id(), comebacks().standing(each).passed());
         return true;
       }
@@ -176,6 +176,16 @@ final class ComebackDrill implements Drill {
     }
     unreadable.add(each.id());
     return false;
+  }
+
+  /** The position a move was played in, with the move before it, which the board rings. */
+  private static StudyQuery before(PlayedGame game, int number) {
+    if (number < 2) return Questions.query(game, number - 1);
+    StudyQuery earlier = Questions.query(game, number - 2);
+    boolean black = game.black()[number - 2];
+    return black == earlier.blackToMove()
+        ? earlier.play(StudyQuery.name(game.moves()[number - 2], earlier.width(), earlier.height()))
+        : Questions.query(game, number - 1);
   }
 
   /** Every time a mistake comes back it is turned another way, and every other time recoloured. */
@@ -193,7 +203,7 @@ final class ComebackDrill implements Drill {
     detail.setText(
         none
             ? StudyTexts.get("Study.back.noneAbout")
-            : day == null ? "" : StudyTexts.get("Study.back.next", day(day)));
+            : day == null ? "" : StudyTexts.get("Study.back.nextDay", day(day)));
     show(Stage.RESTING);
     games.setVisible(none);
   }
@@ -256,9 +266,7 @@ final class ComebackDrill implements Drill {
     keep(move, true, 0);
     ask.right(StudyTexts.get("Study.right"));
     Comebacks.Standing standing = comebacks().standing(mistake);
-    String then =
-        StudyTexts.get(
-            "Study.back.then", day(mistake.day()), mistake.game().opponent(), mistake.played());
+    String then = StudyTexts.get("Study.back.then", day(mistake.day()), mistake.game().opponent());
     detail.setText(StudyTexts.join(then, comesBack(standing)));
     count(comebacks());
     show(Stage.DONE);
@@ -280,15 +288,8 @@ final class ComebackDrill implements Drill {
               board.show(then.position());
               int played = StudyQuery.point(mistake.played(), then.width(), then.height());
               if (played >= 0) {
-                board.play(played, colour(then), "");
-                board
-                    .overlay()
-                    .tag(
-                        played,
-                        "\u2212" + Math.round(mistake.lost()),
-                        StudyUi.MARK,
-                        StudyUi.TEXT,
-                        250);
+                board.play(played, colour(then), "\u2212" + Math.round(mistake.lost()));
+                board.overlay().ring(played, StudyUi.MARK, 250);
                 board.draw();
               }
               cut = new Timer(THEN_MILLIS, back -> showNow(point));
@@ -313,13 +314,13 @@ final class ComebackDrill implements Drill {
 
   private void wrong(String move, MoveCheck check) {
     keep(move, false, check.lost());
-    ask.wrong(StudyTexts.get("Study.puzzle.no", move));
-    detail.setText(
-        StudyTexts.join(
-            points("Study.back.costs", check.lost()), comesBack(comebacks().standing(mistake))));
+    ask.wrong(StudyTexts.get("Study.back.costs", move, lost(check.lost())));
+    detail.setText(comesBack(comebacks().standing(mistake)));
     count(comebacks());
     show(Stage.WRONG);
     board.playLine(now.position(), check.line(), SHOWN, BEAT);
+    board.overlay().ring(StudyQuery.point(move, now.width(), now.height()), StudyUi.MARK, 0);
+    board.draw();
   }
 
   private void retry() {
@@ -339,7 +340,7 @@ final class ComebackDrill implements Drill {
   }
 
   private void showBest(StudyAnswer.Move move) {
-    detail.setText(StudyTexts.get("Study.back.best", move.move()));
+    ask.ask(StudyTexts.get("Study.back.best", move.move()), null);
     board.playLine(now.position(), move.line(), SHOWN, BEAT);
     StudyPanel.refresh(view);
   }
@@ -367,6 +368,13 @@ final class ComebackDrill implements Drill {
 
   private static String points(String key, double points) {
     return StudyTexts.get(key, String.valueOf(Math.round(points)));
+  }
+
+  /** A loss in points, with a decimal where a whole number would read as "1 points". */
+  static String lost(double points) {
+    return points < 1.5
+        ? String.format(StudyTexts.locale(), "%.1f", points)
+        : String.valueOf(Math.round(points));
   }
 
   static String day(LocalDate day) {

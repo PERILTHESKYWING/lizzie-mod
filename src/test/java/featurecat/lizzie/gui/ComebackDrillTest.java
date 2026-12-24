@@ -97,9 +97,12 @@ class ComebackDrillTest {
     assertEquals(StudyTexts.get("Study.back.lost", "8"), drill.detail());
     assertEquals(StudyTexts.get("Study.back.due", 2), get(drill::reached));
     assertFalse(drill.now().blackToMove(), "the colours are swapped");
+    int last = drill.now().lastPoint();
+    assertEquals(GoPosition.BLACK, drill.now().position().get(last), "the move before is known");
     run(() -> drill.clicked(free(drill.now())));
     until(() -> drill.stage() == ComebackDrill.Stage.DONE);
-    assertTrue(drill.detail().contains("B17") && drill.detail().contains("Snowpine"));
+    assertTrue(drill.detail().contains("Snowpine"));
+    assertFalse(drill.detail().contains("B17"), "a move of then has no place on the turned board");
     AnswerLog.Answer kept = desk.answers().of(Comebacks.KIND).get(0);
     assertEquals("g1:21", kept.game());
     assertTrue(kept.ok());
@@ -114,10 +117,18 @@ class ComebackDrillTest {
     int point = free(drill.now());
     run(() -> drill.clicked(point));
     until(() -> drill.stage() == ComebackDrill.Stage.WRONG);
-    assertTrue(drill.detail().startsWith(StudyTexts.get("Study.back.costs", "6")));
+    String move = StudyQuery.name(point, 19, 19);
+    assertEquals(StudyTexts.get("Study.back.costs", move, "6"), drill.said());
     assertTrue(drill.detail().contains(ComebackDrill.day(DAY.plusDays(15))));
     assertEquals(1, desk.answers().of(Comebacks.KIND).size());
     assertFalse(desk.answers().of(Comebacks.KIND).get(0).ok());
+  }
+
+  @Test
+  void aLossOfAboutOnePointKeepsItsDecimal() {
+    assertEquals("1.3", ComebackDrill.lost(1.31).replace(',', '.'));
+    assertEquals("2", ComebackDrill.lost(1.6));
+    assertEquals("50", ComebackDrill.lost(50.2));
   }
 
   @Test
@@ -126,7 +137,7 @@ class ComebackDrillTest {
     assertEquals(ComebackDrill.Stage.RESTING, drill.stage());
     assertEquals(StudyTexts.get("Study.back.rest"), drill.said());
     assertEquals(
-        StudyTexts.get("Study.back.next", ComebackDrill.day(DAY.plusDays(7))), drill.detail());
+        StudyTexts.get("Study.back.nextDay", ComebackDrill.day(DAY.plusDays(7))), drill.detail());
   }
 
   @Test

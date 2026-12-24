@@ -35,7 +35,8 @@ final class MyGameRow extends StudyPart {
     this.progress = progress;
     this.chosen = chosen;
     this.line = line(game, progress, today);
-    describe(game.opponent() + " " + line);
+    describe(
+        game.opponent() + " " + line + (isNew() ? "  " + StudyTexts.get("Study.fox.new") : ""));
     if (game.state() != MyGame.State.READY) return;
     setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     addMouseListener(
@@ -59,6 +60,11 @@ final class MyGameRow extends StudyPart {
         });
   }
 
+  /** Analysed, and not looked at yet. */
+  private boolean isNew() {
+    return game.state() == MyGame.State.READY && !game.opened();
+  }
+
   /** What is said about the game under its opponent's name. */
   static String line(MyGame game, double progress, LocalDate today) {
     String result = StudyTexts.get("Study.fox." + game.result().name().toLowerCase(Locale.ROOT));
@@ -77,6 +83,14 @@ final class MyGameRow extends StudyPart {
     return count == 1
         ? StudyTexts.get("Study.fox.oneMistake")
         : StudyTexts.get("Study.fox.mistakes", count);
+  }
+
+  /** The button that starts a round on the biggest mistakes of a game that has some. */
+  static String replay(MyGame game) {
+    int round = game.biggest().size();
+    if (round == 1) return StudyTexts.get("Study.fox.grillOne");
+    boolean all = round == game.mistakes().size();
+    return StudyTexts.get(all ? "Study.fox.grillAll" : "Study.fox.grill", round);
   }
 
   private static String date(LocalDate date, LocalDate today) {
@@ -107,7 +121,14 @@ final class MyGameRow extends StudyPart {
         g.setColor(StudyUi.MUTED);
         g.draw(new Ellipse2D.Double(10, HEIGHT / 2.0 - 10, 20, 20));
       }
-      int room = getWidth() - LEFT - 12 - (ready && !game.opened() ? 22 : 0);
+      String fresh = isNew() ? StudyTexts.get("Study.fox.new") : "";
+      g.setFont(StudyUi.font(fresh, true, StudyUi.BODY));
+      int word = fresh.isEmpty() ? 0 : g.getFontMetrics().stringWidth(fresh);
+      if (word > 0) {
+        g.setColor(StudyUi.WOOD);
+        g.drawString(fresh, getWidth() - 12 - word, StudyUi.baseline(g.getFontMetrics(), 22));
+      }
+      int room = getWidth() - LEFT - 12 - (word > 0 ? word + 10 : 0);
       String name = game.opponent() + (game.rank().isEmpty() ? "" : "  " + game.rank());
       g.setFont(StudyUi.font(name, true, StudyUi.LARGE));
       FontMetrics metrics = g.getFontMetrics();
@@ -118,10 +139,6 @@ final class MyGameRow extends StudyPart {
       g.setColor(StudyUi.MUTED);
       g.drawString(
           StudyUi.fit(metrics, line, getWidth() - LEFT - 12), LEFT, StudyUi.baseline(metrics, 46));
-      if (ready && !game.opened()) {
-        g.setColor(StudyUi.WOOD);
-        g.fill(new Ellipse2D.Double(getWidth() - 24, 17, 10, 10));
-      }
       if (progress >= 0) {
         g.setColor(StudyUi.LINE);
         g.fillRect(LEFT, HEIGHT - 4, getWidth() - LEFT - 12, 2);

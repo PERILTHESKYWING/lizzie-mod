@@ -97,6 +97,16 @@ class MyGamesHomeTest {
   }
 
   @Test
+  void theButtonSaysWhetherAllMistakesComeOrOnlyTheBiggest() {
+    MyGame.Mistake[] mistakes = new MyGame.Mistake[10];
+    for (int i = 0; i < 10; i++) mistakes[i] = new MyGame.Mistake(2 * i + 1, "Q16", 3 + i);
+    assertEquals(StudyTexts.get("Study.fox.grill", 5), MyGameRow.replay(game("g1", mistakes)));
+    assertEquals(
+        StudyTexts.get("Study.fox.grillAll", 3),
+        MyGameRow.replay(game("g2", java.util.Arrays.copyOf(mistakes, 3))));
+  }
+
+  @Test
   void theCardLeavesWhenTheListOpens() throws Exception {
     home.ready(game("g1"));
     StudyEdt.until(() -> home.card().isVisible());

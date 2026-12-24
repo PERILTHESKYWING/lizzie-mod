@@ -137,8 +137,7 @@ class MyGamesTest {
     assertEquals(MOVES + 1, link.asked.size(), "every position once");
 
     games.opened(game);
-    until(() -> games.games().get(0).opened());
-    games.close();
+    games.close(); // at once: the app may close while this is still to be written
     MyGames later = new MyGames(folder, fox, engine);
     later.follow("me");
     MyGame read = later.games().get(0);

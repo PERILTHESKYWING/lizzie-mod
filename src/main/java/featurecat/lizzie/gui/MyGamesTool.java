@@ -159,12 +159,8 @@ final class MyGamesTool implements StudyTool {
     for (MyGame game : known) {
       boolean here = game.id().equals(chosen);
       list.put(new MyGameRow(game, games.progress(game), here, today, () -> opener.open(game)), 2);
-      int round = game.biggest().size();
-      if (here && round > 0) {
-        grill.setText(
-            round == 1
-                ? StudyTexts.get("Study.fox.grillOne")
-                : StudyTexts.get("Study.fox.grill", round));
+      if (here && !game.biggest().isEmpty()) {
+        grill.setText(MyGameRow.replay(game));
         grill.setVisible(true);
       }
     }

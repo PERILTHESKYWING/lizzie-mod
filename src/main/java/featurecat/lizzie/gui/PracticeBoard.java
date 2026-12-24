@@ -35,6 +35,9 @@ final class PracticeBoard extends StudyPart {
   private static final Color PLAIN_WOOD = new Color(0xD9, 0xAE, 0x68);
   private static final Color INK = new Color(0x1E, 0x16, 0x0C);
 
+  /** The room for the names of the lines, left of the board and under it, in squares. */
+  private static final double NAMES = 0.7;
+
   /** A captured stone on its way off the board. */
   private record Lifted(int point, boolean black) {}
 
@@ -221,10 +224,11 @@ final class PracticeBoard extends StudyPart {
   StudyBoard.Grid grid() {
     int columns = position.width();
     int rows = position.height();
-    double square = Math.min(getWidth() / (columns + 0.4), getHeight() / (rows + 0.4));
+    double square =
+        Math.min(getWidth() / (columns + 0.4 + NAMES), getHeight() / (rows + 0.4 + NAMES));
     return new StudyBoard.Grid(
-        (getWidth() - square * (columns - 1)) / 2,
-        (getHeight() - square * (rows - 1)) / 2,
+        (getWidth() - square * (columns - 1 - NAMES)) / 2,
+        (getHeight() - square * (rows - 1 + NAMES)) / 2,
         square,
         square,
         columns);
@@ -285,7 +289,8 @@ final class PracticeBoard extends StudyPart {
     int width = (int) Math.ceil(getWidth() * scale);
     int height = (int) Math.ceil(getHeight() * scale);
     BufferedImage wood = desk.wood();
-    Object key = List.of(width, height, position.width(), System.identityHashCode(wood));
+    Object key =
+        List.of(width, height, position.width(), position.height(), System.identityHashCode(wood));
     if (face == null || !key.equals(faceOf)) {
       face = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
       faceOf = key;
@@ -294,6 +299,7 @@ final class PracticeBoard extends StudyPart {
       f.scale(scale, scale);
       paintWood(f, wood, getWidth(), getHeight());
       paintLines(f, grid);
+      paintNames(f, grid);
       f.dispose();
     }
     g.scale(1 / scale, 1 / scale);
@@ -347,6 +353,32 @@ final class PracticeBoard extends StudyPart {
     }
   }
 
+  /** Letters under the board and numbers left of it, so that a move that is named can be found. */
+  private void paintNames(Graphics2D g, StudyBoard.Grid grid) {
+    int columns = position.width();
+    int rows = position.height();
+    double square = grid.square();
+    double away = square * (0.5 + 0.2 + NAMES) / 1.5;
+    g.setColor(INK);
+    g.setFont(StudyUi.font("A1", true, (int) Math.round(Math.max(10, square * 0.42))));
+    FontMetrics metrics = g.getFontMetrics();
+    for (int x = 0; x < columns; x++) {
+      String name = StudyQuery.name(x, columns, rows).replaceAll("[0-9]", "");
+      double bottom = grid.top() + square * (rows - 1) + away;
+      g.drawString(
+          name,
+          (float) (grid.x(x) - metrics.stringWidth(name) / 2.0),
+          StudyUi.baseline(metrics, (float) bottom));
+    }
+    for (int y = 0; y < rows; y++) {
+      String name = String.valueOf(rows - y);
+      g.drawString(
+          name,
+          (float) (grid.left() - away - metrics.stringWidth(name) / 2.0),
+          StudyUi.baseline(metrics, (float) (grid.top() + y * square)));
+    }
+  }
+
   private static List<Integer> stars(int columns, int rows) {
     List<Integer> stars = new ArrayList<>();
     if (columns != rows || columns < 9) return stars;
@@ -397,8 +429,14 @@ final class PracticeBoard extends StudyPart {
   private void paintNumber(
       Graphics2D g, StudyBoard.Grid grid, int point, boolean black, String number) {
     double square = grid.square();
-    g.setFont(StudyUi.font(number, true, (int) Math.round(Math.max(11, square * 0.56))));
+    double size = Math.max(11, square * 0.56);
+    g.setFont(StudyUi.font(number, true, (int) Math.round(size)));
     FontMetrics metrics = g.getFontMetrics();
+    double wide = metrics.stringWidth(number) / (square * 0.76);
+    if (wide > 1) {
+      g.setFont(StudyUi.font(number, true, (int) Math.max(9, size / wide)));
+      metrics = g.getFontMetrics();
+    }
     g.setColor(black ? new Color(0xf4, 0xf2, 0xec) : new Color(0x1c, 0x1c, 0x1e));
     g.drawString(
         number,

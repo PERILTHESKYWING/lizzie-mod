@@ -117,11 +117,7 @@ final class MyGamesHome implements MyGames.Listener, MyGamesTool.Opener {
         window,
         StudyTexts.get("Study.fox.card", game.opponent()),
         MyGameRow.mistakes(game.mistakes().size()),
-        clean
-            ? StudyTexts.get("Study.fox.see")
-            : game.biggest().size() == 1
-                ? StudyTexts.get("Study.fox.grillOne")
-                : StudyTexts.get("Study.fox.grill", game.biggest().size()),
+        clean ? StudyTexts.get("Study.fox.see") : MyGameRow.replay(game),
         () -> {
           news.clear();
           if (clean) open(game);

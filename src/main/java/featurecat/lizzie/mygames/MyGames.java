@@ -437,8 +437,15 @@ public final class MyGames implements AutoCloseable {
     if (told != null) told.changed();
   }
 
+  /** Stops looking; what was still to be noted is written first. */
   @Override
   public void close() {
-    thread.shutdownNow();
+    thread.shutdown();
+    try {
+      if (!thread.awaitTermination(1, TimeUnit.SECONDS)) thread.shutdownNow();
+    } catch (InterruptedException e) {
+      thread.shutdownNow();
+      Thread.currentThread().interrupt();
+    }
   }
 }
