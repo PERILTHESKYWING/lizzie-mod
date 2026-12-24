@@ -10,6 +10,7 @@ import featurecat.lizzie.analysis.HumanMoveChoice;
 import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.logging.LogCategories;
+import featurecat.lizzie.opponent.OpponentStyle;
 import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
@@ -265,6 +266,11 @@ public final class HumanSlGameController {
       default:
         return CoachLevelText.fox(this::text, config.level);
     }
+  }
+
+  /** The character the AI plays with. */
+  OpponentStyle opponent() {
+    return config.style;
   }
 
   /** The opponent's style, or null when it plays naturally. */

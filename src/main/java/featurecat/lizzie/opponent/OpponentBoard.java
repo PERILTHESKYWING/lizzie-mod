@@ -30,6 +30,24 @@ public final class OpponentBoard {
     this.moveNumber = moveNumber;
   }
 
+  public int width() {
+    return width;
+  }
+
+  public int height() {
+    return height;
+  }
+
+  /** Whether the AI has Black. */
+  public boolean blackToPlay() {
+    return blackToPlay;
+  }
+
+  /** What stands on a point, counted from the top left. */
+  public Stone stone(int x, int y) {
+    return at(x, y);
+  }
+
   /** The point a name such as "Q16" stands for as {x, y} from the top left, or null. */
   public int[] point(String move) {
     if (move == null || move.length() < 2) {
