@@ -4,6 +4,9 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "Ask why". Click any point: it is played for you, and the board shows the answer to it, what dies
+  or changes hands and how much it loses. With a language model set up you can also ask in words; KataGo tries every line
+  the answer talks about, and each sentence plays its line on the board.
 - New in the Train menu: "My Fox games". Write your Fox name once; every game you finish there is then analysed by itself,
   and a card tells you when it is ready to replay its biggest mistakes.
 - Practice has "Old mistakes": the biggest mistakes of your own games come back after 7, 30 and 90 days, turned and with
