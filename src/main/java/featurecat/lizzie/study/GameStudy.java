@@ -156,7 +156,7 @@ public final class GameStudy {
   }
 
   /** The points {@code move} gives away, from the game's analysis or a search of that move. */
-  private CompletableFuture<Double> loss(StudyMove position, String move, StudyEngine.Job job) {
+  public CompletableFuture<Double> loss(StudyMove position, String move, StudyEngine.Job job) {
     OptionalDouble known = position.lossOf(move);
     if (known.isPresent()) return CompletableFuture.completedFuture(known.getAsDouble());
     return engine

@@ -5,6 +5,10 @@ import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.AnalysisRequestBuilder;
 import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.explorer.OpeningExplorerService;
+import featurecat.lizzie.ghost.Ghost;
+import featurecat.lizzie.ghost.GhostMaker;
+import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.Board;
@@ -14,6 +18,7 @@ import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
 import featurecat.lizzie.theme.Theme;
+import featurecat.lizzie.training.GameResult;
 import featurecat.lizzie.training.GrillPuzzle;
 import featurecat.lizzie.tsumego.HuntEngineCommand;
 import featurecat.lizzie.util.AnalysisEngineCommandHelper;
@@ -52,6 +57,7 @@ final class LiveStudyDesk implements StudyDesk {
   private final Set<Object> hiding = new HashSet<>();
   private final PracticeDesk practice;
   private final MyGames myGames;
+  private final GhostMaker ghosts;
   private ProverbBook proverbs;
   private ThemedStones stones;
   private Theme stonesOf;
@@ -70,12 +76,10 @@ final class LiveStudyDesk implements StudyDesk {
     this.engine = new StudyEngine(() -> start(config.get()));
     this.lens = new HumanLens(engine, folder().resolve("human-views.jsonl"));
     this.myGames = new MyGames(folder().resolve("fox"), new FoxImportSource(), engine);
-    this.practice =
-        new LivePracticeDesk(
-            this,
-            config,
-            () -> frame.openingExplorer == null ? null : frame.openingExplorer.service(),
-            this::stone);
+    Supplier<OpeningExplorerService> kifus =
+        () -> frame.openingExplorer == null ? null : frame.openingExplorer.service();
+    this.practice = new LivePracticeDesk(this, config, kifus, this::stone);
+    this.ghosts = new GhostMaker(myGames, LivePracticeDesk.library(kifus));
   }
 
   /** Where the study tools keep their data. */
@@ -278,6 +282,28 @@ final class LiveStudyDesk implements StudyDesk {
   public void clearSide() {
     OpeningExplorerPanel explorer = frame.openingExplorer;
     if (explorer != null && explorer.isVisible()) explorer.toggle();
+  }
+
+  @Override
+  public GhostMaker ghosts() {
+    return ghosts;
+  }
+
+  @Override
+  public void playGhost(Ghost ghost) {
+    frame.study.ghosts().offer(ghost);
+    frame.startHumanSlGameDialog();
+  }
+
+  @Override
+  public GhostHome.Game ghostGame() {
+    HumanSlGameController coach = frame.humanSlGame;
+    if (coach == null || coach.isFinished()) return null;
+    if (!(coach.opponent() instanceof GhostStyle style)) return null;
+    boolean black = coach.humanPlaysBlack();
+    GameResult result = coach.result();
+    boolean decided = result != null && result.isCounted() && !result.isDraw();
+    return new GhostHome.Game(style.ghost(), black, decided ? result.blackWins() == black : null);
   }
 
   @Override
