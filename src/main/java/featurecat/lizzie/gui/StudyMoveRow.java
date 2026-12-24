@@ -19,6 +19,9 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
   private static final int LINE = 42;
   private static final int NUMBER = 40;
 
+  /** The height of a second line, for a word that needs one. */
+  private static final int MORE = 25;
+
   private final String number;
   private String points;
   private String word;
@@ -61,9 +64,11 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
 
   /** Gives the row its word; {@link #write} shows it. */
   void setWord(String word, Color color) {
+    boolean same = java.util.Objects.equals(word, this.word);
     this.word = word;
     this.color = color;
     describe(number + " " + word + " " + points);
+    if (!same) StudyPanel.refresh(this);
   }
 
   String word() {
@@ -135,11 +140,26 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
 
   private static final int DETAIL_LINE = 23;
 
+  /** The lines of the word in a row of this width: one, or two when it is long. */
+  private List<String> lines(int width) {
+    if (word == null) return List.of();
+    FontMetrics metrics = getFontMetrics(StudyUi.font(word, true, StudyUi.LARGE));
+    int points =
+        getFontMetrics(StudyUi.font(this.points, false, StudyUi.LARGE)).stringWidth(this.points);
+    int room = width - NUMBER - 32 - points;
+    return StudyUi.fitTwo(metrics, word, room);
+  }
+
+  private int lineHeight(int width) {
+    return lines(width).size() < 2 ? LINE : LINE + MORE;
+  }
+
   @Override
   public int heightFor(int width) {
-    if (!open || detail.isEmpty()) return LINE;
+    int line = lineHeight(width);
+    if (!open || detail.isEmpty()) return line;
     int lines = StudyUi.wrap(detailMetrics(), detail, detailWidth(width)).size();
-    return LINE + lines * DETAIL_LINE + 12;
+    return line + lines * DETAIL_LINE + 12;
   }
 
   @Override
@@ -168,14 +188,14 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
       float right = getWidth() - 12f - metrics.stringWidth(points);
       g.setColor(StudyUi.TEXT);
       g.drawString(points, right, StudyUi.baseline(metrics, middle));
-      paintWord(g, NUMBER + 12, middle, (int) right - NUMBER - 20);
+      paintWord(g, NUMBER + 12, middle);
       if (open && !detail.isEmpty()) paintDetail(g);
     } finally {
       g.dispose();
     }
   }
 
-  private void paintWord(Graphics2D g, int left, float middle, int width) {
+  private void paintWord(Graphics2D g, int left, float middle) {
     if (word == null || written <= 0) {
       g.setColor(StudyUi.LINE);
       g.fillRect(left, Math.round(middle) - 1, 26, 2);
@@ -183,13 +203,17 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
     }
     g.setFont(StudyUi.font(word, true, StudyUi.LARGE));
     FontMetrics metrics = g.getFontMetrics();
-    String shown = StudyUi.fit(metrics, word, width);
     Shape clip = g.getClip();
+    List<String> lines = lines(getWidth());
+    int widest = lines.stream().mapToInt(metrics::stringWidth).max().orElse(0);
     if (written < 1) {
-      g.clipRect(left - 2, 0, (int) Math.ceil((metrics.stringWidth(shown) + 4) * written), LINE);
+      g.clipRect(left - 2, 0, (int) Math.ceil((widest + 4) * written), getHeight());
     }
     g.setColor(color);
-    g.drawString(shown, left, StudyUi.baseline(metrics, middle));
+    for (String line : lines) {
+      g.drawString(line, left, StudyUi.baseline(metrics, middle));
+      middle += MORE;
+    }
     g.setClip(clip);
   }
 
@@ -198,7 +222,7 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
     FontMetrics metrics = g.getFontMetrics();
     List<String> lines = StudyUi.wrap(metrics, detail, detailWidth(getWidth()));
     g.setColor(StudyUi.TEXT);
-    float middle = LINE + DETAIL_LINE / 2f - 2;
+    float middle = lineHeight(getWidth()) + DETAIL_LINE / 2f - 2;
     for (String line : lines) {
       g.drawString(line, NUMBER + 12, StudyUi.baseline(metrics, middle));
       middle += DETAIL_LINE;

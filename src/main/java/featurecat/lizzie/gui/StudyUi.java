@@ -157,6 +157,14 @@ final class StudyUi {
     return text.substring(0, end).stripTrailing() + "\u2026";
   }
 
+  /** The text in one line, or two where it is too long; what does not fit there ends in dots. */
+  static List<String> fitTwo(FontMetrics metrics, String text, int width) {
+    List<String> lines = wrap(metrics, text, width);
+    if (lines.size() < 2) return List.of(fit(metrics, text, width));
+    String rest = text.substring(lines.get(0).length()).strip();
+    return List.of(fit(metrics, lines.get(0), width), fit(metrics, rest, width));
+  }
+
   /** The baseline that centres text of {@code metrics} on {@code middle}. */
   static float baseline(FontMetrics metrics, float middle) {
     return middle + (metrics.getAscent() - metrics.getDescent()) / 2f;
