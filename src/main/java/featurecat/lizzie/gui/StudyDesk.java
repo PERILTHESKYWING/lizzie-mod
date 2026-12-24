@@ -54,6 +54,9 @@ interface StudyDesk extends HumanNetworkSource {
   /** Puts the game in {@code record} on the board; {@code then} runs when it is there. */
   void open(Path record, Runnable then);
 
+  /** The language model questions in words go to. */
+  AskModels models();
+
   /** The part of the window with the board and its side panels, or null when unknown. */
   Rectangle window();
 

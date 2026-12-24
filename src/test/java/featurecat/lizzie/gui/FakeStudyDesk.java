@@ -82,6 +82,24 @@ final class FakeStudyDesk implements StudyDesk {
     then.run();
   }
 
+  /** The language model, or null for none. */
+  AskModels.Talk model;
+
+  @Override
+  public AskModels models() {
+    return new AskModels() {
+      @Override
+      public Optional<Talk> connect() {
+        return Optional.ofNullable(model);
+      }
+
+      @Override
+      public boolean setUp(java.awt.Component parent) {
+        return false;
+      }
+    };
+  }
+
   @Override
   public Rectangle window() {
     return new Rectangle(0, 0, 1200, 900);

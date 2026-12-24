@@ -168,6 +168,11 @@ final class LiveStudyDesk implements StudyDesk {
   }
 
   @Override
+  public AskModels models() {
+    return new LiveAskModels();
+  }
+
+  @Override
   public Rectangle window() {
     return frame.mainPanel == null ? null : frame.mainPanel.getBounds();
   }
