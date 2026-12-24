@@ -7,7 +7,11 @@ import java.awt.LayoutManager;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
-/** Parts of a study view beside each other: equally wide, or each at its own width. */
+/**
+ * Parts of a study view beside each other, filling the width or each at its own. Parts that fill it
+ * are equally wide, unless one needs more: then each gets its own width and an equal share of the
+ * rest.
+ */
 final class StudyRow extends JPanel {
   private final boolean equal;
   private final int gap;
@@ -56,16 +60,28 @@ final class StudyRow extends JPanel {
     @Override
     public void layoutContainer(Container parent) {
       int count = 0;
-      for (Component part : parent.getComponents()) if (part.isVisible()) count++;
+      int widest = 0;
+      int needed = 0;
+      for (Component part : parent.getComponents()) {
+        if (!part.isVisible()) continue;
+        count++;
+        widest = Math.max(widest, part.getPreferredSize().width);
+        needed += part.getPreferredSize().width;
+      }
       if (count == 0) return;
-      int each = (parent.getWidth() - gap * (count - 1)) / count;
+      int width = parent.getWidth() - gap * (count - 1);
+      boolean fits = widest <= width / count;
+      int share = fits ? width / count : (width - needed) / count;
       int x = 0;
       for (Component part : parent.getComponents()) {
         if (!part.isVisible()) continue;
         Dimension size = part.getPreferredSize();
-        int width = equal ? each : Math.min(size.width, Math.max(0, parent.getWidth() - x));
-        part.setBounds(x, (parent.getHeight() - size.height) / 2, width, size.height);
-        x += width + gap;
+        int own =
+            !equal
+                ? Math.min(size.width, Math.max(0, parent.getWidth() - x))
+                : fits ? share : size.width + share;
+        part.setBounds(x, (parent.getHeight() - size.height) / 2, own, size.height);
+        x += own + gap;
       }
     }
   }

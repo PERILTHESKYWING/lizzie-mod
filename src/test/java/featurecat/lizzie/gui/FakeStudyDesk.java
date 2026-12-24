@@ -21,6 +21,7 @@ final class FakeStudyDesk implements StudyDesk {
   final HumanLens lens;
   final StudyBoard drawing =
       new StudyBoard(() -> new StudyBoard.Grid(40, 40, 40, 40, 19), (black, size) -> null);
+  PracticeDesk practice;
   boolean taken;
   boolean suggestionsHidden;
   private final java.util.Set<Object> hiding = new java.util.HashSet<>();
@@ -51,6 +52,11 @@ final class FakeStudyDesk implements StudyDesk {
   @Override
   public StudySettings settings() {
     return settings;
+  }
+
+  @Override
+  public PracticeDesk practice() {
+    return practice;
   }
 
   @Override

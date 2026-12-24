@@ -166,10 +166,15 @@ final class StudyBoard extends JComponent {
         });
   }
 
-  /** Whether a plate wider than the square of {@code point} would cover something beside it. */
-  private boolean isTight(int point, int columns) {
-    int column = point % columns;
-    return column > 0 && isTaken(point - 1) || column < columns - 1 && isTaken(point + 1);
+  /** Whether any plate has a stone or a plate beside it; all are the same size then. */
+  private boolean isTight(int columns) {
+    for (int point : tagged) {
+      int column = point % columns;
+      if (column > 0 && isTaken(point - 1) || column < columns - 1 && isTaken(point + 1)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private boolean isTaken(int point) {
@@ -177,8 +182,8 @@ final class StudyBoard extends JComponent {
   }
 
   /**
-   * A word or number on a small plate at a point. It stays inside its square, in smaller letters
-   * where it must, when there is a stone or another plate beside it.
+   * A word or number on a small plate at a point. The plates stay inside their squares, in smaller
+   * letters where they must, when there is a stone or another plate beside one of them.
    */
   StudyBoard tag(int point, String text, Color plate, Color ink, int at) {
     tagged.add(point);
@@ -192,7 +197,7 @@ final class StudyBoard extends JComponent {
           FontMetrics metrics = g.getFontMetrics();
           double height = Math.max(18, square * 0.94);
           double width = Math.max(height, metrics.stringWidth(text) + square * 0.44);
-          if (width > height && isTight(point, grid.columns())) {
+          if (width > height && isTight(grid.columns())) {
             width = height;
             while (size > 9 && metrics.stringWidth(text) > height * 0.86) {
               g.setFont(StudyUi.font(text, true, --size));
