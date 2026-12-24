@@ -21,6 +21,7 @@ import featurecat.lizzie.util.KataGoAutoSetupHelper;
 import featurecat.lizzie.util.Utils;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Taskbar;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -176,6 +177,22 @@ final class LiveStudyDesk implements StudyDesk {
     Board current = board.get();
     String result = current == null ? null : current.getHistory().getGameInfo().getResult();
     return result == null ? "" : result;
+  }
+
+  @Override
+  public boolean live() {
+    return LizzieFrame.urlSgf || frame.foxLiveDialog != null && frame.foxLiveDialog.isLive();
+  }
+
+  @Override
+  public void callAttention() {
+    if (frame.isActive() || !Taskbar.isTaskbarSupported()) return;
+    Taskbar bar = Taskbar.getTaskbar();
+    if (bar.isSupported(Taskbar.Feature.USER_ATTENTION_WINDOW)) {
+      bar.requestWindowUserAttention(frame);
+    } else if (bar.isSupported(Taskbar.Feature.USER_ATTENTION)) {
+      bar.requestUserAttention(true, false);
+    }
   }
 
   @Override

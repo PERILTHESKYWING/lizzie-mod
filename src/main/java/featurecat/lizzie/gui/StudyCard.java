@@ -21,6 +21,7 @@ final class StudyCard extends JPanel {
   private final StudyText detail = StudyText.muted("");
   private final StudyColumn column = new StudyColumn(StudyUi.PAD);
   private final StudyMotion motion = new StudyMotion();
+  private StudyButton agree;
 
   StudyCard() {
     super(new java.awt.BorderLayout());
@@ -44,12 +45,8 @@ final class StudyCard extends JPanel {
     column.clear();
     column.put(this.title, 0);
     if (!detail.isEmpty()) column.put(this.detail, 4);
-    column.put(
-        StudyRow.natural(
-            20,
-            StudyButton.main(yes, () -> answer(agreed)),
-            StudyButton.words(no, () -> answer(refused))),
-        14);
+    agree = StudyButton.main(yes, () -> answer(agreed));
+    column.put(StudyRow.natural(20, agree, StudyButton.words(no, () -> answer(refused))), 14);
     int height = column.heightFor(WIDTH) + 30;
     Rectangle rest =
         new Rectangle(
@@ -75,6 +72,10 @@ final class StudyCard extends JPanel {
   void leave() {
     motion.stop();
     setVisible(false);
+  }
+
+  StudyButton agree() {
+    return agree;
   }
 
   String title() {

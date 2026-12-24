@@ -27,8 +27,10 @@ final class StudyHome {
   private AskTool ask;
   private ProverbTool proverbs;
   private HighlightsTool highlights;
+  private GuessTool guess;
   private PracticeWindow practice;
   private final MyGamesHome myGames;
+  private final LiveAlerts alerts;
 
   StudyHome(StudyDesk desk) {
     this.desk = desk;
@@ -46,6 +48,7 @@ final class StudyHome {
             desk.game()::current,
             () -> thinkFirst.isHolding() || desk.boardTaken());
     this.myGames = new MyGamesHome(desk, panel, this::myGames);
+    this.alerts = new LiveAlerts(desk, this::guess);
   }
 
   StudyPanel panel() {
@@ -58,6 +61,7 @@ final class StudyHome {
     window.add(panel, Integer.valueOf(13));
     window.add(caption, Integer.valueOf(14));
     window.add(myGames.card(), Integer.valueOf(14));
+    window.add(alerts.card(), Integer.valueOf(14));
   }
 
   StudyDesk desk() {
@@ -107,6 +111,12 @@ final class StudyHome {
               desk, LiveStudyDesk.folder().resolve("films"), new DesktopOutlet(() -> panel));
     }
     open(highlights);
+  }
+
+  /** "Guess the next move" of the game on the board. */
+  void guess() {
+    if (guess == null) guess = new GuessTool(desk);
+    open(guess);
   }
 
   /** "My Fox games": the player's own games, analysed. */
@@ -203,6 +213,7 @@ final class StudyHome {
     thinkFirst.look();
     music.look();
     myGames.look();
+    alerts.look();
     panel.look();
   }
 

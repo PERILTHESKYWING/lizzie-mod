@@ -61,6 +61,14 @@ interface StudyDesk extends HumanNetworkSource {
     return "";
   }
 
+  /** The board follows a live game of other players, whose moves arrive by themselves. */
+  default boolean live() {
+    return false;
+  }
+
+  /** Marks the window in the task bar when another program is in front. */
+  default void callAttention() {}
+
   /** Which proverbs came up in the games looked at. */
   ProverbBook proverbs();
 
