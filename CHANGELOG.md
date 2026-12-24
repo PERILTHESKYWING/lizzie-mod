@@ -4,6 +4,9 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Practice has three more drills. Puzzles: one position with one right move, as hard as you are strong, with a rating
+  that moves with every answer. Three minutes: as many puzzles as you can, three misses end it. Guess the move: play a
+  real game from the winner's side and see how your moves compare with the player's.
 - How hard was it? and Proverbs: clicking from one move of the list straight to the next left the old position on the
   board while the engine was paused, and did not play the second proverb's punishment. The board now follows every click.
 - New in the Train menu: "Quiet music", off by default. A few plucked strings that follow the game: sparse while it is calm,

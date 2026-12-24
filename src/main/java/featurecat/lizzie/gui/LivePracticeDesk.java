@@ -6,6 +6,8 @@ import featurecat.lizzie.explorer.OpeningExplorerService;
 import featurecat.lizzie.explorer.OpeningFilter;
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.practice.GameShelf;
+import featurecat.lizzie.practice.PuzzleFinder;
+import featurecat.lizzie.practice.PuzzlePool;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
@@ -25,6 +27,7 @@ final class LivePracticeDesk implements PracticeDesk {
   private final BiFunction<Boolean, Integer, BufferedImage> stones;
   private final GameShelf games;
   private AnswerLog answers;
+  private PuzzlePool puzzles;
 
   /**
    * @param stones the theme's stone of a colour at a size
@@ -81,6 +84,17 @@ final class LivePracticeDesk implements PracticeDesk {
   @Override
   public GameShelf games() {
     return games;
+  }
+
+  @Override
+  public PuzzlePool puzzles() {
+    if (puzzles == null) {
+      puzzles =
+          new PuzzlePool(
+              LiveStudyDesk.folder().resolve("puzzles.jsonl"),
+              new PuzzleFinder(games, engine(), lens()));
+    }
+    return puzzles;
   }
 
   @Override

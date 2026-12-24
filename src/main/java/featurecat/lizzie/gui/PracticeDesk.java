@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.practice.GameShelf;
+import featurecat.lizzie.practice.PuzzlePool;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
@@ -20,6 +21,9 @@ interface PracticeDesk extends HumanNetworkSource, AutoCloseable {
 
   /** The games the positions come from. */
   GameShelf games();
+
+  /** Puzzles found in them, waiting to be solved. */
+  PuzzlePool puzzles();
 
   /** The player's own games, whose mistakes come back. */
   MyGames myGames();
