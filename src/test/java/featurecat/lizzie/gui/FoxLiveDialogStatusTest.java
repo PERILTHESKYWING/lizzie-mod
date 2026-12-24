@@ -60,6 +60,15 @@ class FoxLiveDialogStatusTest {
   }
 
   @Test
+  void aFinishedGameOpenedAfterALiveOneIsNotLive() throws Exception {
+    set("live", true);
+
+    SwingUtilities.invokeAndWait(() -> dialog.loadRecord(record, chessId -> ""));
+
+    assertFalse(dialog.isLive());
+  }
+
+  @Test
   void stoppingSaysSoAndASecondStopKeepsTheLine() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {

@@ -4,6 +4,8 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "Guess the next move", in a live game or one you opened. Put your move on the board before the
+  player does and see which was better. In a live game a card tells you when a decisive moment comes.
 - Practice has three more drills. Puzzles: one position with one right move, as hard as you are strong, with a rating
   that moves with every answer. Three minutes: as many puzzles as you can, three misses end it. Guess the move: play a
   real game from the winner's side and see how your moves compare with the player's.
