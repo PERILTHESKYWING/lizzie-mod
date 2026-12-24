@@ -68,7 +68,6 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
   private static final String YIKE_SYNC_START_COMMAND = "yikeSyncStart";
   private static final String YIKE_SYNC_STOP_COMMAND = "yikeSyncStop";
   private static final String READBOARD_GMA_TOKEN = "gma";
-  private static final String READBOARD_GMA_UNSUPPORTED_MESSAGE = "该模式仅支持 KataGo";
 
   public static boolean isLegacyNativeReadBoardAvailable() {
     return isLegacyNativeReadBoardAvailable(legacyNativeReadBoardDirectory());
@@ -4986,7 +4985,7 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
 
   private void showReadBoardGmaUnsupportedOnce() {
     if (Lizzie.leelaz != null && Lizzie.leelaz.shouldShowReadBoardGmaUnsupportedPrompt()) {
-      Utils.showMsg(READBOARD_GMA_UNSUPPORTED_MESSAGE);
+      Utils.showMsg(Lizzie.resourceBundle.getString("ReadBoard.kataGoOnly"));
     }
   }
 

@@ -10,7 +10,7 @@ import javax.swing.JComboBox;
 
 /** Typical and custom match-rules picker for the engine-game start dialog. */
 final class MatchRulesPicker {
-  private final JComboBox<Item> combo = new JComboBox<>();
+  private final JComboBox<Item> combo = new JFontComboBox<>();
   private KataGoRules selected;
   private boolean applyingProgrammatically;
 

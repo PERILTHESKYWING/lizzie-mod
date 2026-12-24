@@ -216,7 +216,9 @@ class CoachClawdTest {
         () -> {
           CoachSetupForm form =
               new CoachSetupForm(
-                  (key, fallback) -> fallback, new CoachSetupContext(true, 7.5, setting), () -> {});
+                  (key, fallback) -> fallback,
+                  new CoachSetupContext(true, 7.5, 9, setting),
+                  () -> {});
           CoachSetupWidgets.Switch toggle = formField(form, "clawd");
           assertFalse(toggle.isOn());
           assertFalse(toggle.isVisible(), "it lives under More settings");

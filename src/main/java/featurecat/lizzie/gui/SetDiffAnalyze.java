@@ -77,8 +77,8 @@ public class SetDiffAnalyze extends JDialog {
   private void initContentPanel() {
     GridLayout gridLayout = new GridLayout(7, 2, 4, 4);
     contentPanel.setLayout(gridLayout);
-    chkBlack = new JCheckBox();
-    chkWhite = new JCheckBox();
+    chkBlack = new JFontCheckBox();
+    chkWhite = new JFontCheckBox();
 
     contentPanel.add(
         new JFontLabel(Lizzie.resourceBundle.getString("StartAnaDialog.analyzeBlack")));
@@ -88,8 +88,8 @@ public class SetDiffAnalyze extends JDialog {
         new JFontLabel(Lizzie.resourceBundle.getString("StartAnaDialog.analyzeWhite")));
     contentPanel.add(chkWhite);
 
-    chkWin = new JCheckBox();
-    chkScore = new JCheckBox();
+    chkWin = new JFontCheckBox();
+    chkScore = new JFontCheckBox();
     txtWinDiff = new JFontTextField();
     txtScoreDiff = new JFontTextField();
     txtScoreDiff.setColumns(6);

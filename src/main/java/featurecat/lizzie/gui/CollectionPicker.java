@@ -56,7 +56,7 @@ final class CollectionPicker {
     JList<OpeningDatabase.Collection> list = rows.component();
     list.setVisibleRowCount(Math.max(1, Math.min(14, collections.size())));
 
-    all = new JCheckBox(text.apply("collectionsAll"), selected.isEmpty());
+    all = new JFontCheckBox(text.apply("collectionsAll"), selected.isEmpty());
     all.setFocusable(false);
     all.addActionListener(
         e -> {
@@ -64,7 +64,7 @@ final class CollectionPicker {
           changed();
         });
 
-    combine = new JButton(text.apply("combineCollections"));
+    combine = new JFontButton(text.apply("combineCollections"));
     combine.setFocusable(false);
     combine.addActionListener(
         e -> {

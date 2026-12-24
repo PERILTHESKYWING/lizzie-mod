@@ -117,7 +117,7 @@ public class AnalysisFrame extends JFrame {
         };
     bottomPanel.setLayout(null);
 
-    JCheckBox checkList = new JCheckBox(resourceBundle.getString("AnalysisFrame.checkList"));
+    JCheckBox checkList = new JFontCheckBox(resourceBundle.getString("AnalysisFrame.checkList"));
     bottomPanel.add(checkList);
     checkList.setBounds(370, 0, 50, 18);
     checkList.setFocusable(false);
@@ -134,7 +134,7 @@ public class AnalysisFrame extends JFrame {
           }
         });
 
-    JCheckBox checkGraph = new JCheckBox(resourceBundle.getString("AnalysisFrame.checkGraph"));
+    JCheckBox checkGraph = new JFontCheckBox(resourceBundle.getString("AnalysisFrame.checkGraph"));
     bottomPanel.add(checkGraph);
     checkGraph.setBounds(420, 0, 65, 18);
     checkGraph.setFocusable(false);
@@ -152,7 +152,7 @@ public class AnalysisFrame extends JFrame {
         });
 
     JCheckBox checkShowNext =
-        new JCheckBox(resourceBundle.getString("AnalysisFrame.checkShowNext"));
+        new JFontCheckBox(resourceBundle.getString("AnalysisFrame.checkShowNext"));
     bottomPanel.add(checkShowNext);
     checkShowNext.setBounds(485, 0, 65, 18);
     checkShowNext.setFocusable(false);
@@ -170,7 +170,7 @@ public class AnalysisFrame extends JFrame {
         });
 
     JCheckBox checkUseMouseMove =
-        new JCheckBox(resourceBundle.getString("AnalysisFrame.checkUseMouseMove"));
+        new JFontCheckBox(resourceBundle.getString("AnalysisFrame.checkUseMouseMove"));
     bottomPanel.add(checkUseMouseMove);
     checkUseMouseMove.setBounds(550, 0, 95, 18);
     checkUseMouseMove.setFocusable(false);

@@ -224,6 +224,21 @@ class RatingRunTest {
   }
 
   @Test
+  void aGradeAddedAfterACutOffLineIsKept() throws Exception {
+    records.put(1, FakeKataGo.game(120, "A", "B", "B+R", ""));
+    records.put(2, FakeKataGo.game(100, "A", "B", "B+R", ""));
+    run(List.of(1), new FakeKataGo(), new Heard(), 48).run(true);
+    // the app was closed in the middle of writing the next grade
+    Path file = dir.resolve("xgboost20tun.jsonl");
+    Files.writeString(
+        file, "{\"d\":\"half", StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+
+    run(List.of(2), new FakeKataGo(), new Heard(), 48).run(true);
+
+    assertEquals(2, RatingStore.open(dir).size());
+  }
+
+  @Test
   void aScanCountsWhatNeedsAnalysingWithoutAnEngine() {
     records.put(1, FakeKataGo.game(120, "A", "B", "B+R", ""));
     Heard heard = new Heard();

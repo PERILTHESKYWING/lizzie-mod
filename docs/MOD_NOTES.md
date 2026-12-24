@@ -319,7 +319,7 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `-override-config` under the key the config uses: KataGo 1.15 refuses `numSearchThreads` next to
   `numSearchThreadsPerAnalysisThread`; 8x4 left XIAO's GPU 44% busy, as each trap check waits on one search after another;
   configs are read as ISO-8859-1, any encoding; HuntCli `--threads AxB|keep`, `--loops N` for measuring), `HuntLibrary` (`LOOPS` 3 low-priority loops on one engine, since a batch waits for its slowest trap check,
-  `<workdir>/tsumego/hunt/new`, samples from `samples.txt` in that folder (Load samples writes it from text boards or SGF files and folders via
+  `<workdir>/tsumego/hunt/new`, keys of everything saved in `saved.txt` there (so a later run does not save it again), samples from `samples.txt` in that folder (Load samples writes it from text boards or SGF files and folders via
   `SampleFiles`: AB/AW of each game's first node within 10 lines of one corner, turned to the top right), never in this repository; new samples switch
   the walls at the next batch; once started, the hunt resumes a minute after the app opens until the user presses Stop,
   by a `running` mark in that folder, scheduled from `TsumegoMenu.of`). Measured: on the
@@ -428,6 +428,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   Pictures `assets/progress/`, subset fonts `YujiSyuku-Plates` (plates), `MaShanZheng-Names` (names it lacks),
   `ZenAntique-Seals` (only the seals' characters: a new seal needs a new subset). Two rounds of five critics, the second
   better on every page; do not go back to one picture of a rising line without heights, or to comparing without luck.
+- Handicap points come from `rules/HandicapPoints` (any board from 7x7), used by `Board.setupFixedHandicap` and the AI
+  Coach's setup. Rule changes that make analysis stale go through `gui/AnalysisRulesChange.apply`.
+- Mod updater: a downloaded jar waits next to the running one; `ModUpdater.launcherConfig` also finds a launcher config
+  that already names the waiting jar, and its `.bak` always names the running jar. Start-up helpers that launch a JVM
+  use `update/QuietProcess` (a real timeout: `waitFor` after reading the output never timed out).
+- Yike live texts and "is this answer for the room we are in" are in `gui/YikeSyncStatus`; the browser hook reads the
+  room from `window.__yikeUniteRoom`, as one page outlives several rooms.
 - Default rules: `analysis/DefaultRules` (the startup rules `auto-load-kata-rules`/`kata-rules` plus
   `rule-preset`; Chinese adopted once via `default-rules-adopted`), set from the rules caption's
   Default rules submenu (`gui/RulesQuickMenu`, `gui/RulesQuickSwitch`) or the rules dialog's "also
@@ -446,5 +453,12 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   logical fonts (Dialog...) fall back. `util/FallbackFonts.of` gives the named face with the
   system's fallback (what `AppleStyleSupport.workspaceFont` and the board names use). Build a
   font from a name with it, not `new Font(...)`, where users' text (names, comments) is shown.
+- Texts come from `Lizzie.resourceBundle`, never from `ResourceBundle.getBundle(...)`: `Lizzie.main` sets the JVM locale to
+  English, so a bundle looked up by itself is always English (`ChosenLanguageTest`). Pop-up menus of the dark panels are
+  styled by `gui/DarkMenu`, rows of the online kifu lists by `gui/OnlineKifuList`.
+- Windows of their own (dialogs) use the `JFont*` controls and `AppleStyleSupport.installTextFieldStyle` for formatted and
+  password fields; `AppleStyleSupport` adds the padding to text buttons outside the main window only. Links are
+  `gui/LinkLabel`. SGF text values go through `rules/SgfText.escape/unescape` (names, results), root details through
+  `rules/RootGameDetails`.
 - Toolbar buttons added to the defaults later go in `TopHeaderPanel.LATER_DEFAULT_KEYS`: a toolbar
   choice saved before them shows each once (`offered` in `top-toolbar.json`).

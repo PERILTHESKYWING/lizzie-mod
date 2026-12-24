@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.explorer.FoxLinks;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
@@ -79,6 +80,9 @@ final class PlayerStrengthWindow {
   static final String NAMES_FILE = "player-names.txt";
   static final String FOLDER = "ratings";
 
+  /** Pause between refreshes while games come in; longer when a refresh itself takes long. */
+  static final int REFRESH_MS = 300;
+
   /** The figures in boxes under the player's name, by their text keys. */
   private static final String[] TILES = {"range", "recent", "firstChoice", "record"};
 
@@ -92,8 +96,7 @@ final class PlayerStrengthWindow {
   private final Executor background;
   private final Consumer<Runnable> post;
   private final RatingStore store;
-  private final java.util.ResourceBundle bundle =
-      java.util.ResourceBundle.getBundle("l10n.DisplayStrings");
+  private final java.util.ResourceBundle bundle = Lizzie.resourceBundle;
 
   // State, on the event thread only.
   private List<OpeningDatabase.GameRef> games = List.of();
@@ -116,6 +119,7 @@ final class PlayerStrengthWindow {
   private String runError;
   private PlayerRatings.Table table = new PlayerRatings.Table(List.of(), List.of());
   private PlayerRatings.Player shown;
+  private boolean settingPlayers;
   private final Timer refresh;
 
   // Components.
@@ -150,6 +154,7 @@ final class PlayerStrengthWindow {
   private final JPanel content = new JPanel(new BorderLayout());
   private JDialog dialog;
   private Runnable onClose = () -> {};
+  private boolean closed;
 
   PlayerStrengthWindow(
       Window owner,
@@ -178,7 +183,7 @@ final class PlayerStrengthWindow {
     // after the texts: the table asks its model for column names at once
     this.gamesModel = new GamesModel();
     this.gamesTable = new JTable(gamesModel);
-    refresh = new Timer(300, e -> rebuild());
+    refresh = new Timer(REFRESH_MS, e -> rebuild());
     refresh.setRepeats(false);
     build();
     if (!java.awt.GraphicsEnvironment.isHeadless()) {
@@ -193,8 +198,7 @@ final class PlayerStrengthWindow {
           new java.awt.event.WindowAdapter() {
             @Override
             public void windowClosed(java.awt.event.WindowEvent e) {
-              stop();
-              onClose.run();
+              close();
             }
           });
       dialog.setVisible(true);
@@ -241,13 +245,26 @@ final class PlayerStrengthWindow {
     return window;
   }
 
+  /** The window is gone: an import or a list still on its way must not start anything new. */
+  void close() {
+    closed = true;
+    refresh.stop();
+    stop();
+    onClose.run();
+  }
+
   /**
-   * Brings the window to the front (the menus open one window at a time).
+   * Brings the window to the front (the menus open one window at a time), with the games added to
+   * the library since. Only a running analysis is left alone: reading the list again would stop it.
    *
    * @param collections collections to show from now on, or null to keep the window's
    */
   void toFront(Set<Integer> collections) {
-    if (collections != null && !collections.equals(kifus.selected())) kifus.choose(collections);
+    if (collections != null && !collections.equals(kifus.selected())) {
+      kifus.choose(collections);
+    } else if (run == null || !analysing) {
+      reload();
+    }
     if (dialog != null) dialog.toFront();
   }
 
@@ -266,11 +283,17 @@ final class PlayerStrengthWindow {
     long ticket = ++loadTicket;
     loading = true;
     updateHeader();
-    library.collections(list -> kifus.setCollections(list));
-    library.games(
-        kifus.selected(),
+    library.collections(
         list -> {
-          if (ticket == loadTicket) setGames(list);
+          if (!closed) kifus.setCollections(list);
+        });
+    Set<Integer> chosen = kifus.selected();
+    library.games(
+        chosen,
+        list -> {
+          if (closed || ticket != loadTicket) return;
+          kifus.setCounted(chosen, list.size());
+          setGames(list);
         });
   }
 
@@ -342,6 +365,7 @@ final class PlayerStrengthWindow {
 
   private void start(boolean withEngine, List<Integer> ids) {
     analysing = withEngine;
+    if (withEngine) importStatus = null;
     runTotal = ids.size();
     runVisits = visits();
     runDone = 0;
@@ -374,9 +398,9 @@ final class PlayerStrengthWindow {
             () -> {
               ratings.put(gameId, rating);
               ratable.add(gameId);
-              if (mine() && (wasAnalysed || !analysing && rating.visits() >= runVisits)) {
-                runDone++;
-              }
+              // a grade too shallow for this run is only shown: the game itself comes later. One
+              // record in two collections is searched once and found in the store the second time.
+              if (mine() && rating.visits() >= runVisits) runDone++;
               changed();
             });
       }
@@ -421,8 +445,13 @@ final class PlayerStrengthWindow {
     };
   }
 
+  /**
+   * A game's news: only the progress is shown at once. The counts and players walk every game, so
+   * with 25,000 games doing that for each one kept the window frozen; the timer gathers them.
+   */
   private void changed() {
-    updateHeader();
+    if (closed) return;
+    showRunProgress();
     if (!refresh.isRunning()) refresh.start();
   }
 
@@ -480,6 +509,7 @@ final class PlayerStrengthWindow {
   /** Pools the rated games by player and refreshes everything shown. */
   void rebuild() {
     refresh.stop();
+    long began = System.nanoTime();
     List<PlayerRatings.Game> rated = new ArrayList<>();
     for (OpeningDatabase.GameRef ref : games) {
       GameRating r = ratings.get(ref.id());
@@ -487,12 +517,23 @@ final class PlayerStrengthWindow {
     }
     table = PlayerRatings.of(rated, directory());
     updateHeader();
-    fillPlayers();
+    fillPlayers(false);
+    // leave the window most of the time while games keep coming in
+    int took = (int) ((System.nanoTime() - began) / 1_000_000L);
+    refresh.setInitialDelay(Math.max(REFRESH_MS, took * 5));
   }
 
-  private void fillPlayers() {
+  /**
+   * Fills the list again, keeping what is picked (also several players, about to be joined).
+   *
+   * @param reveal scroll to the player shown: after a choice of the user's, never when games come
+   *     in, which would take the list away under the mouse
+   */
+  private void fillPlayers(boolean reveal) {
     String keep = shown == null ? null : shown.id();
     String keepName = shown == null ? null : shown.name();
+    Set<String> picked = new LinkedHashSet<>();
+    for (PlayerRatings.Player p : players.getSelectedValuesList()) picked.add(p.id());
     String query = search == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
     List<PlayerRatings.Player> list = new ArrayList<>();
     for (PlayerRatings.Player p : table.players()) {
@@ -517,15 +558,27 @@ final class PlayerStrengthWindow {
     for (int i = 0; i < list.size() && index < 0; i++) {
       if (list.get(i).names().contains(keepName) || list.get(i).name().equals(keepName)) index = i;
     }
-    if (index < 0 && !list.isEmpty() && keep == null) index = 0;
-    if (index >= 0) {
-      players.setSelectedIndex(index);
-      players.ensureIndexIsVisible(index);
-    }
+    if (index < 0 && !list.isEmpty()) index = 0;
     showPlayer(index >= 0 ? list.get(index) : null);
+    if (index >= 0) {
+      List<Integer> selected = new ArrayList<>(List.of(index));
+      for (int i = 0; i < list.size(); i++) {
+        if (i != index && picked.contains(list.get(i).id())) selected.add(i);
+      }
+      settingPlayers = true;
+      players.setSelectedIndices(selected.stream().mapToInt(Integer::intValue).toArray());
+      settingPlayers = false;
+      samePlayer.setEnabled(selected.size() >= 2);
+      if (reveal) players.ensureIndexIsVisible(index);
+    }
   }
 
   private void showPlayer(PlayerRatings.Player p) {
+    // the same player with another game graded: the game picked in the list stays picked
+    boolean same = p != null && shown != null && p.id().equals(shown.id());
+    int row = same ? gamesTable.getSelectedRow() : -1;
+    int pickedGame =
+        row < 0 ? -1 : gamesModel.at(gamesTable.convertRowIndexToModel(row)).game().id();
     shown = p;
     if (p == null) {
       emptyText.setText(emptyMessage());
@@ -599,6 +652,12 @@ final class PlayerStrengthWindow {
     List<PlayerRatings.Performance> newestFirst = new ArrayList<>(p.games());
     java.util.Collections.reverse(newestFirst);
     gamesModel.show(newestFirst);
+    for (int i = 0; pickedGame >= 0 && i < newestFirst.size(); i++) {
+      if (newestFirst.get(i).game().id() != pickedGame) continue;
+      int view = gamesTable.convertRowIndexToView(i);
+      gamesTable.getSelectionModel().setSelectionInterval(view, view);
+      break;
+    }
     cards.show(right, "player");
   }
 
@@ -677,7 +736,9 @@ final class PlayerStrengthWindow {
     if (!names.isEmpty() && !names.endsWith("\n")) names += "\n";
     writeNames(names + line + "\n");
     shown = picked.get(0);
+    players.clearSelection();
     rebuild();
+    players.ensureIndexIsVisible(players.getSelectedIndex());
   }
 
   private void editNames() {
@@ -725,25 +786,14 @@ final class PlayerStrengthWindow {
     addKifus.setText(text.apply(importing ? "rating.stopAdding" : "rating.addKifus"));
     // the bar's holder, not the bar, so the text starts at the edge when no bar shows
     progress.getParent().setVisible(running || importing);
-    progress.setMaximum(Math.max(1, runTotal));
-    progress.setValue(runDone);
-    if (importing) {
-      progressText.setText(importStatus);
-    } else if (running && analysing) {
-      progressText.setText(
-          runDone == 0
-              ? MessageFormat.format(text.apply("rating.starting"), runTotal)
-              : MessageFormat.format(
-                  text.apply("rating.progress"), Math.min(runDone + 1, runTotal), runTotal, eta()));
-    } else if (running) {
-      progressText.setText(
-          MessageFormat.format(text.apply("rating.scanning"), count(runDone), count(runTotal)));
+    if (importing || running) {
+      showRunProgress();
     } else if (runError != null) {
       progressText.setText(MessageFormat.format(text.apply("rating.failed"), runError));
-    } else if (noRecord > 0) {
-      progressText.setText(MessageFormat.format(text.apply("rating.noRecords"), count(noRecord)));
     } else if (importStatus != null) {
       progressText.setText(importStatus);
+    } else if (noRecord > 0) {
+      progressText.setText(MessageFormat.format(text.apply("rating.noRecords"), count(noRecord)));
     } else {
       progressText.setText(" ");
     }
@@ -758,6 +808,26 @@ final class PlayerStrengthWindow {
     footer.setToolTipText(
         "<html><div style='width:420px'>" + text.apply("rating.noteTip") + "</div></html>");
     samePlayer.setEnabled(players.getSelectedValuesList().size() >= 2);
+  }
+
+  /** The bar and its line while an import or a run goes on: cheap, shown for every game. */
+  private void showRunProgress() {
+    progress.setMaximum(Math.max(1, runTotal));
+    progress.setValue(runDone);
+    if (cancelImport != null) {
+      progressText.setText(importStatus);
+    } else if (run == null) {
+      return;
+    } else if (!analysing) {
+      progressText.setText(
+          MessageFormat.format(text.apply("rating.scanning"), count(runDone), count(runTotal)));
+    } else if (runDone == 0) {
+      progressText.setText(MessageFormat.format(text.apply("rating.starting"), runTotal));
+    } else {
+      progressText.setText(
+          MessageFormat.format(
+              text.apply("rating.progress"), Math.min(runDone + 1, runTotal), runTotal, eta()));
+    }
   }
 
   private static String count(long n) {
@@ -832,12 +902,14 @@ final class PlayerStrengthWindow {
             files,
             name,
             (done, total, added, current) -> {
+              if (closed) return;
               importStatus =
                   MessageFormat.format(
                       text.apply("rating.addingProgress"), count(done), count(total), count(added));
               updateHeader();
             },
             report -> {
+              if (closed) return;
               cancelImport = null;
               importStatus =
                   MessageFormat.format(
@@ -847,6 +919,7 @@ final class PlayerStrengthWindow {
                       count(report.failedGames()));
               library.collections(
                   list -> {
+                    if (closed) return;
                     kifus.setCollections(list);
                     Set<Integer> chosen = new LinkedHashSet<>(kifus.selected());
                     if (!chosen.isEmpty()) {
@@ -862,6 +935,7 @@ final class PlayerStrengthWindow {
                   });
             },
             message -> {
+              if (closed) return;
               cancelImport = null;
               importStatus = MessageFormat.format(text.apply("rating.failed"), message);
               updateHeader();
@@ -877,9 +951,7 @@ final class PlayerStrengthWindow {
     JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildLeft(), buildRight());
     split.setDividerLocation(330);
     split.setResizeWeight(0);
-    split.setBorder(BorderFactory.createEmptyBorder());
-    split.setDividerSize(1);
-    split.setBackground(ExplorerTheme.BORDER);
+    PlayerStrengthStyle.thinDivider(split);
     content.add(split, BorderLayout.CENTER);
     JPanel foot = new JPanel(new BorderLayout(16, 0));
     foot.setBackground(ExplorerTheme.HEADER);
@@ -973,17 +1045,17 @@ final class PlayerStrengthWindow {
             new DocumentListener() {
               @Override
               public void insertUpdate(DocumentEvent e) {
-                fillPlayers();
+                fillPlayers(true);
               }
 
               @Override
               public void removeUpdate(DocumentEvent e) {
-                fillPlayers();
+                fillPlayers(true);
               }
 
               @Override
               public void changedUpdate(DocumentEvent e) {
-                fillPlayers();
+                fillPlayers(true);
               }
             });
     sort =
@@ -997,7 +1069,7 @@ final class PlayerStrengthWindow {
             i -> {
               choices = choices.withSort(i);
               choices.save(folder);
-              fillPlayers();
+              fillPlayers(true);
             });
     tools.add(search, BorderLayout.CENTER);
     tools.add(sort, BorderLayout.EAST);
@@ -1009,7 +1081,7 @@ final class PlayerStrengthWindow {
     players.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
     players.addListSelectionListener(
         e -> {
-          if (e.getValueIsAdjusting()) return;
+          if (e.getValueIsAdjusting() || settingPlayers) return;
           samePlayer.setEnabled(players.getSelectedValuesList().size() >= 2);
           PlayerRatings.Player p = players.getSelectedValue();
           if (p != null && p != shown) showPlayer(p);
@@ -1345,6 +1417,19 @@ final class PlayerStrengthWindow {
       return text.apply(keys[c]);
     }
 
+    /** The sorter compares cells by their text unless it is told they are comparable. */
+    @Override
+    public Class<?> getColumnClass(int c) {
+      return switch (c) {
+        case 0 -> DateCell.class;
+        case 1 -> Colour.class;
+        case 3 -> Level.class;
+        case 4 -> Share.class;
+        case 5 -> Outcome.class;
+        default -> String.class;
+      };
+    }
+
     @Override
     public Object getValueAt(int r, int c) {
       PlayerRatings.Performance p = rows.get(r);
@@ -1361,7 +1446,8 @@ final class PlayerStrengthWindow {
 
     private String sortKey(PlayerRatings.Performance p, int r) {
       // newest first in the model: a later row sorts as older among equal dates
-      return p.game().date() + String.format(Locale.ROOT, "|%08d", rows.size() - r);
+      return PlayerRatings.dateKey(p.game().date())
+          + String.format(Locale.ROOT, "|%08d", rows.size() - r);
     }
 
     private String note(PlayerRatings.Performance p) {

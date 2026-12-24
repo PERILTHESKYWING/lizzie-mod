@@ -69,10 +69,10 @@ public class SyncDiagnosticsDialog extends JDialog {
     setDefaultCloseOperation(HIDE_ON_CLOSE);
 
     JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
-    JButton refreshButton = new JButton(text("SyncDiagnostics.refresh", "Refresh"));
-    JButton copyButton = new JButton(text("SyncDiagnostics.copy", "Copy summary"));
-    JButton exportButton = new JButton(text("SyncDiagnostics.export", "Export package"));
-    JButton closeButton = new JButton(text("SyncDiagnostics.close", "Close"));
+    JButton refreshButton = new JFontButton(text("SyncDiagnostics.refresh", "Refresh"));
+    JButton copyButton = new JFontButton(text("SyncDiagnostics.copy", "Copy summary"));
+    JButton exportButton = new JFontButton(text("SyncDiagnostics.export", "Export package"));
+    JButton closeButton = new JFontButton(text("SyncDiagnostics.close", "Close"));
     configureFooterButton(refreshButton);
     configureFooterButton(copyButton);
     configureFooterButton(exportButton);

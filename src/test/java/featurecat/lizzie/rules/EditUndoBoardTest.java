@@ -54,6 +54,47 @@ class EditUndoBoardTest {
   }
 
   @Test
+  void deletingTheWholeGameFromItsStartCanBeUndone() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      assertTrue(SGFParser.loadFromStringforedit(GAME));
+      Board board = Lizzie.board;
+      int full = nodes(board);
+      board.goToMoveNumber(0);
+      board.deleteMoveNoHint();
+      assertEquals(1, nodes(board));
+
+      assertTrue(board.cleanedit(), "the deleted game can come back");
+      assertEquals(full, nodes(board));
+      awaitMoveListRefresh(board);
+    }
+  }
+
+  @Test
+  void insertingAMoveIsOneUndoStep() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb];B[cc];W[dd])"));
+      Board board = Lizzie.board;
+      board.goToMoveNumber(2);
+      Lizzie.frame.insertMove(new int[] {4, 4}, true);
+      assertEquals(6, nodes(board));
+
+      assertTrue(board.cleanedit());
+      assertEquals(5, nodes(board));
+      assertFalse(board.canUndoEdit(), "one press undoes the insert");
+      awaitMoveListRefresh(board);
+    }
+  }
+
+  @Test
+  void aFileThatIsNoGameLeavesTheStoneSoundOn() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.config.playSound = true;
+      assertFalse(SGFParser.loadFromString("not a game record"));
+      assertTrue(Lizzie.config.playSound);
+    }
+  }
+
+  @Test
   void undoWithNothingLeftLeavesTheGameAlone() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
       assertTrue(SGFParser.loadFromStringforedit(GAME));

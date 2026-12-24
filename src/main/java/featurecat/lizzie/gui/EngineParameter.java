@@ -58,7 +58,7 @@ public class EngineParameter extends JDialog {
     JLabel lblEngneCommand = new JLabel(resourceBundle.getString("LizzieConfig.title.engine"));
     lblEngneCommand.setBounds(6, 17, 83, 16);
     contentPanel.add(lblEngneCommand);
-    txtCommandLine = new JTextField();
+    txtCommandLine = new JFontTextField();
     txtCommandLine.setEditable(false);
     txtCommandLine.setBounds(89, 12, 565, 26);
     if (isKataGo) txtCommandLine.setText(enginePath);
@@ -68,7 +68,7 @@ public class EngineParameter extends JDialog {
     JLabel lblParameter = new JLabel(resourceBundle.getString("LizzieConfig.title.parameter"));
     lblParameter.setBounds(6, 45, 83, 16);
     contentPanel.add(lblParameter);
-    txtParameter = new JTextField();
+    txtParameter = new JFontTextField();
     txtParameter.addFocusListener(
         new FocusAdapter() {
           @Override
@@ -113,7 +113,7 @@ public class EngineParameter extends JDialog {
     JPanel buttonPane = new JPanel();
     buttonPane.setLayout(new FlowLayout(FlowLayout.RIGHT));
     getContentPane().add(buttonPane, BorderLayout.SOUTH);
-    JButton okButton = new JButton(resourceBundle.getString("LizzieConfig.button.ok"));
+    JButton okButton = new JFontButton(resourceBundle.getString("LizzieConfig.button.ok"));
     okButton.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
@@ -129,7 +129,7 @@ public class EngineParameter extends JDialog {
     okButton.setActionCommand("OK");
     buttonPane.add(okButton);
     getRootPane().setDefaultButton(okButton);
-    JButton cancelButton = new JButton(resourceBundle.getString("LizzieConfig.button.cancel"));
+    JButton cancelButton = new JFontButton(resourceBundle.getString("LizzieConfig.button.cancel"));
     cancelButton.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {

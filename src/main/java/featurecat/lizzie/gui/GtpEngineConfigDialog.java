@@ -66,9 +66,9 @@ public final class GtpEngineConfigDialog {
     content.add(scrollPane, BorderLayout.CENTER);
 
     JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-    JButton defaults = new JButton(bundle.getString("GtpEngineConfig.restoreDefaults"));
-    JButton cancel = new JButton(bundle.getString("GtpEngineConfig.cancel"));
-    JButton save = new JButton(bundle.getString("GtpEngineConfig.save"));
+    JButton defaults = new JFontButton(bundle.getString("GtpEngineConfig.restoreDefaults"));
+    JButton cancel = new JFontButton(bundle.getString("GtpEngineConfig.cancel"));
+    JButton save = new JFontButton(bundle.getString("GtpEngineConfig.save"));
     buttons.add(defaults);
     buttons.add(Box.createHorizontalStrut(12));
     buttons.add(cancel);
@@ -133,7 +133,7 @@ public final class GtpEngineConfigDialog {
     private final Map<String, ValueEditor> editors = new LinkedHashMap<String, ValueEditor>();
     private final Map<String, JLabel> labels = new LinkedHashMap<String, JLabel>();
     private final JPanel advancedFields = new JPanel(new GridBagLayout());
-    private final JButton advancedToggle = new JButton();
+    private final JButton advancedToggle = new JFontButton();
     private boolean advancedVisible;
 
     EditorPanel(GtpConfigurationSchema schema, JSONObject savedProfile, ResourceBundle bundle) {

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -27,8 +28,9 @@ import org.slf4j.LoggerFactory;
  * and {@link #stop} may be called from any thread.
  *
  * <p>The folder holds {@code new/} (not opened yet), {@code seen/} (handed out), {@code stats.json}
- * (counts so far, for tuning on the user's machine) and {@code running} while the user wants the
- * hunt to come back when the app starts again.
+ * (counts so far, for tuning on the user's machine), {@code saved.txt} (what was saved, so it is
+ * not saved again) and {@code running} while the user wants the hunt to come back when the app
+ * starts again.
  */
 public final class HuntLibrary {
   private static final Logger LOG = LoggerFactory.getLogger(HuntLibrary.class);
@@ -66,6 +68,11 @@ public final class HuntLibrary {
   /** File in the folder that says the hunt should resume when the app starts. */
   public static final String RESUME_MARK = "running";
 
+  private static final String STATS = "stats.json";
+
+  /** The {@link #key} and {@link #variantKey} of every problem saved, one per line. */
+  private static final String SAVED = "saved.txt";
+
   /** What the background thread reports. */
   public interface Listener {
     void progress(TrapHunt.Stats stats, int found, String error);
@@ -91,8 +98,9 @@ public final class HuntLibrary {
   private List<ShapeMiner.Start> walls;
   private SeedPool seeds = new SeedPool(List.of());
   private volatile Source source = Source.BOTH;
-  private final Set<String> saved = new HashSet<>();
+  private Set<String> saved;
   private final TrapHunt.Stats stats = new TrapHunt.Stats();
+  private final AtomicInteger found = new AtomicInteger();
 
   public HuntLibrary(
       Path folder,
@@ -184,6 +192,16 @@ public final class HuntLibrary {
     return worker != null;
   }
 
+  /** Whether the user pressed Stop and the engine still finishes what it is on. */
+  public boolean stopping() {
+    return stopping && worker != null;
+  }
+
+  /** Whether a hunt in this folder ever got through a batch. */
+  public boolean usedBefore() {
+    return Files.exists(folder.resolve(STATS));
+  }
+
   /** Hunting loops to run side by side on the one engine (at least 1). */
   public void setLoops(int loops) {
     this.loops = Math.max(1, loops);
@@ -260,9 +278,8 @@ public final class HuntLibrary {
 
   private void run(Listener listener) {
     String error = null;
-    AtomicInteger found = new AtomicInteger();
     try (KataGoJudge engine = starter.start()) {
-      listener.progress(stats.copy(), 0, null);
+      listener.progress(stats.copy(), found.get(), null);
       AtomicReference<Exception> failure = new AtomicReference<>();
       List<Thread> extra = new ArrayList<>();
       for (int i = 1; i < loops; i++) {
@@ -270,7 +287,7 @@ public final class HuntLibrary {
             new Thread(
                 () -> {
                   try {
-                    loop(engine, listener, found);
+                    loop(engine, listener);
                   } catch (IOException | RuntimeException e) {
                     if (!stopping) {
                       failure.compareAndSet(null, e);
@@ -287,7 +304,7 @@ public final class HuntLibrary {
         t.start();
       }
       try {
-        loop(engine, listener, found);
+        loop(engine, listener);
       } catch (IOException | RuntimeException e) {
         if (!stopping) {
           failure.compareAndSet(null, e);
@@ -322,7 +339,7 @@ public final class HuntLibrary {
   }
 
   /** One hunting loop: mine a batch, check its traps, save what is found, again. */
-  private void loop(KataGoJudge engine, Listener listener, AtomicInteger found) throws IOException {
+  private void loop(KataGoJudge engine, Listener listener) throws IOException {
     Random random = new Random();
     ShapeMiner miner = new ShapeMiner(engine, random);
     TrapHunt hunt = new TrapHunt(engine, settings, random);
@@ -353,8 +370,9 @@ public final class HuntLibrary {
         break;
       }
       for (TrapHunt.Found f : hunt.hunt(positions, stats)) {
-        save(f, "new");
-        found.incrementAndGet();
+        if (save(f, "new")) {
+          found.incrementAndGet();
+        }
       }
       saveStats();
       listener.progress(stats.copy(), found.get(), null);
@@ -392,17 +410,22 @@ public final class HuntLibrary {
     }
   }
 
-  synchronized void save(TrapHunt.Found f, String where) throws IOException {
+  /**
+   * Saves a problem as a file, unless it or one just like it was saved before (by an earlier run of
+   * the app too).
+   *
+   * @return whether it was new
+   */
+  synchronized boolean save(TrapHunt.Found f, String where) throws IOException {
     // Different batches can reach the same problem (two near misses of the second GPU run were
     // one position): keep the first.
     String exact = where + key(f);
     String variant = variantKey(f) == null ? null : where + variantKey(f);
-    if (saved.contains(exact) || variant != null && saved.contains(variant)) {
-      return;
+    if (saved == null) {
+      saved = readSaved();
     }
-    saved.add(exact);
-    if (variant != null) {
-      saved.add(variant);
+    if (saved.contains(exact) || variant != null && saved.contains(variant)) {
+      return false;
     }
     Path dir = folder.resolve(where);
     Files.createDirectories(dir);
@@ -412,6 +435,27 @@ public final class HuntLibrary {
       file = dir.resolve(name + "-" + i + ".sgf");
     }
     Files.write(file, writer.apply(f).getBytes(StandardCharsets.UTF_8));
+    List<String> keys = variant == null ? List.of(exact) : List.of(exact, variant);
+    saved.addAll(keys);
+    Files.write(
+        folder.resolve(SAVED),
+        keys,
+        StandardCharsets.UTF_8,
+        StandardOpenOption.CREATE,
+        StandardOpenOption.APPEND);
+    return true;
+  }
+
+  private Set<String> readSaved() {
+    Path file = folder.resolve(SAVED);
+    try {
+      return Files.exists(file)
+          ? new HashSet<>(Files.readAllLines(file, StandardCharsets.UTF_8))
+          : new HashSet<>();
+    } catch (IOException e) {
+      LOG.warn("Could not read {}: problems saved before may be saved again", file, e);
+      return new HashSet<>();
+    }
   }
 
   /**
@@ -459,7 +503,7 @@ public final class HuntLibrary {
             .put("visits", settings.visits);
     try {
       Files.createDirectories(folder);
-      Files.write(folder.resolve("stats.json"), o.toString(2).getBytes(StandardCharsets.UTF_8));
+      Files.write(folder.resolve(STATS), o.toString(2).getBytes(StandardCharsets.UTF_8));
     } catch (IOException e) {
       LOG.warn("Could not save the hunt's counts in {}", folder, e);
     }

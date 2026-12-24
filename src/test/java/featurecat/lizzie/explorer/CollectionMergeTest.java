@@ -1,6 +1,8 @@
 package featurecat.lizzie.explorer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -62,5 +64,41 @@ class CollectionMergeTest {
     int pros = id(db, "Pros");
     assertEquals(pros, db.mergeCollections(Set.of(id(db, "Fox"), pros), "pros"));
     assertEquals(Map.of("Pros", 3), sizes(db));
+  }
+
+  @Test
+  void aLongNameFindsItsCollectionAgain() throws IOException {
+    OpeningDatabase db = OpeningDatabase.open(tmp.resolve("db3"));
+    String name = "All games of the national team league ".repeat(3);
+    int first = db.createCollection(name);
+    assertEquals(first, db.createCollection(name), "importing again adds to the same collection");
+    assertEquals(1, db.collections().size());
+    assertEquals(first, db.createCollection(db.collections().get(0).name()));
+  }
+
+  @Test
+  void aCollectionCannotTakeAnothersName() throws IOException {
+    OpeningDatabase db = OpeningDatabase.open(tmp.resolve("db4"));
+    int fox = db.createCollection("Fox");
+    int pros = db.createCollection("Pros");
+    assertThrows(IllegalArgumentException.class, () -> db.renameCollection(fox, " pros "));
+    db.renameCollection(pros, "PROS"); // its own name in another case
+    assertEquals(Map.of("Fox", 0, "PROS", 0), sizes(db));
+  }
+
+  @Test
+  void anAbandonedImportTakesItsGamesOutOfTheCollectionAgain() throws IOException {
+    OpeningDatabase db = OpeningDatabase.open(tmp.resolve("db5"));
+    add(db, "Pros", "aa", "ab");
+    int fox = db.createCollection("Fox");
+    assertTrue(db.linkGame(1, fox));
+    assertTrue(db.linkGame(2, fox));
+    db.rollback();
+    assertEquals(Map.of("Pros", 2, "Fox", 0), sizes(db));
+
+    assertTrue(db.linkGame(1, fox));
+    db.commit();
+    db.rollback(); // of the next import
+    assertEquals(Map.of("Pros", 2, "Fox", 1), sizes(db));
   }
 }

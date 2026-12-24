@@ -149,6 +149,21 @@ class MeasuredTuningBusyGateTest {
     }
   }
 
+  @Test
+  void switchingToAnUpdatedModelWhileBusySaysWhyNothingHappens() throws Exception {
+    try (Fixture fixture = new Fixture()) {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            fixture.set("activeWorkerThread", new Thread());
+            fixture.dialog.switchToDownloadedWeight(java.nio.file.Path.of("model.bin.gz"));
+            assertEquals(
+                Lizzie.resourceBundle.getString("AutoSetup.taskAlreadyRunning"),
+                ((javax.swing.JLabel) fixture.component("lblStatus")).getText());
+            assertNull(fixture.get("stateRefreshWorker"));
+          });
+    }
+  }
+
   private static final class Fixture implements AutoCloseable {
     final ResourceBundle previous = Lizzie.resourceBundle;
     final KataGoAutoSetupDialog dialog;

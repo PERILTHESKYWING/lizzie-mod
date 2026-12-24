@@ -15,9 +15,11 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -31,6 +33,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 
 /**
  * The player strength window's choice of kifus: the library's collections (the ones K shows) with a
@@ -42,6 +45,10 @@ final class PlayerStrengthKifus extends JButton {
   private final Consumer<Set<Integer>> onChange;
   private List<OpeningDatabase.Collection> collections = List.of();
   private Set<Integer> selected;
+
+  /** Different games per choice, as the library answered: a game can be in several collections. */
+  private final Map<Set<Integer>, Integer> counted = new HashMap<>();
+
   private JPopupMenu popup;
 
   PlayerStrengthKifus(
@@ -58,6 +65,7 @@ final class PlayerStrengthKifus extends JButton {
 
   /** The library's collections changed (opened, imported into, or renamed in K). */
   void setCollections(List<OpeningDatabase.Collection> list) {
+    if (!collections.equals(list)) counted.clear();
     collections = List.copyOf(list);
     Set<Integer> ids = new LinkedHashSet<>();
     for (OpeningDatabase.Collection c : list) ids.add(c.id());
@@ -78,11 +86,19 @@ final class PlayerStrengthKifus extends JButton {
     onChange.accept(selected());
   }
 
-  /** Games in the chosen collections, as the button counts them (a game in two counts twice). */
-  private int games() {
+  /** The library found this many different games in the collections {@code chosen}. */
+  void setCounted(Set<Integer> chosen, int games) {
+    counted.put(Set.copyOf(chosen), games);
+    showLabel();
+  }
+
+  /** Different games in these collections (none = all); until the library answers, their sum. */
+  private int games(Set<Integer> chosen) {
+    Integer known = counted.get(chosen);
+    if (known != null) return known;
     int n = 0;
     for (OpeningDatabase.Collection c : collections) {
-      if (selected.isEmpty() || selected.contains(c.id())) n += c.games();
+      if (chosen.isEmpty() || chosen.contains(c.id())) n += c.games();
     }
     return n;
   }
@@ -90,7 +106,7 @@ final class PlayerStrengthKifus extends JButton {
   private void showLabel() {
     String label;
     if (selected.isEmpty()) {
-      label = MessageFormat.format(text.apply("rating.kifusAll"), count(totalGames()));
+      label = MessageFormat.format(text.apply("rating.kifusAll"), count(games(Set.of())));
     } else if (selected.size() == 1) {
       String name =
           collections.stream()
@@ -98,17 +114,13 @@ final class PlayerStrengthKifus extends JButton {
               .map(OpeningDatabase.Collection::name)
               .findFirst()
               .orElse("");
-      label = MessageFormat.format(text.apply("rating.kifusOne"), name, count(games()));
+      label = MessageFormat.format(text.apply("rating.kifusOne"), name, count(games(selected)));
     } else {
-      label = MessageFormat.format(text.apply("rating.kifusSome"), selected.size(), count(games()));
+      label =
+          MessageFormat.format(
+              text.apply("rating.kifusSome"), selected.size(), count(games(selected)));
     }
     setText(label + "  ▾");
-  }
-
-  private int totalGames() {
-    int n = 0;
-    for (OpeningDatabase.Collection c : collections) n += c.games();
-    return n;
   }
 
   private static String count(int n) {
@@ -126,7 +138,7 @@ final class PlayerStrengthKifus extends JButton {
     rows.setBackground(ExplorerTheme.HEADER);
     rows.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
     List<Row> all = new ArrayList<>();
-    Row everything = new Row(text.apply("rating.kifusEvery"), totalGames(), null, all);
+    Row everything = new Row(text.apply("rating.kifusEvery"), games(Set.of()), null, all);
     rows.add(everything);
     rows.add(Box.createVerticalStrut(4));
     for (OpeningDatabase.Collection c : collections) {
@@ -178,8 +190,8 @@ final class PlayerStrengthKifus extends JButton {
       addMouseListener(
           new MouseAdapter() {
             @Override
-            public void mouseClicked(MouseEvent e) {
-              toggle();
+            public void mousePressed(MouseEvent e) {
+              if (SwingUtilities.isLeftMouseButton(e)) toggle();
             }
 
             @Override

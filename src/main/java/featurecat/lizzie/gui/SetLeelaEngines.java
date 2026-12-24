@@ -152,7 +152,7 @@ public class SetLeelaEngines extends JDialog {
         25);
     getContentPane().add(lblAutoLoad);
 
-    chkEditMem = new JCheckBox();
+    chkEditMem = new JFontCheckBox();
     chkEditMem.setBounds(
         Lizzie.config.isFrameFontSmall() ? 340 : (Lizzie.config.isFrameFontMiddle() ? 450 : 560),
         26,
@@ -175,7 +175,7 @@ public class SetLeelaEngines extends JDialog {
           }
         });
 
-    chkAutoLoadMem = new JCheckBox();
+    chkAutoLoadMem = new JFontCheckBox();
     chkAutoLoadMem.setBounds(
         Lizzie.config.isFrameFontSmall() ? 525 : (Lizzie.config.isFrameFontMiddle() ? 644 : 763),
         26,
@@ -190,7 +190,7 @@ public class SetLeelaEngines extends JDialog {
     lblVisits.setBounds(10, 55, 704, 25);
     getContentPane().add(lblVisits);
 
-    chkEditVisits = new JCheckBox();
+    chkEditVisits = new JFontCheckBox();
     chkEditVisits.setBounds(
         Lizzie.config.isFrameFontSmall() ? 340 : (Lizzie.config.isFrameFontMiddle() ? 450 : 560),
         56,
@@ -212,7 +212,7 @@ public class SetLeelaEngines extends JDialog {
           }
         });
 
-    chkAutoLoadVisits = new JCheckBox();
+    chkAutoLoadVisits = new JFontCheckBox();
     chkAutoLoadVisits.setBounds(
         Lizzie.config.isFrameFontSmall() ? 525 : (Lizzie.config.isFrameFontMiddle() ? 644 : 763),
         56,
@@ -236,7 +236,7 @@ public class SetLeelaEngines extends JDialog {
     lblLagbuffer.setBounds(10, 85, 704, 25);
     getContentPane().add(lblLagbuffer);
 
-    chkEditLagbuffer = new JCheckBox();
+    chkEditLagbuffer = new JFontCheckBox();
     chkEditLagbuffer.setBounds(
         Lizzie.config.isFrameFontSmall() ? 340 : (Lizzie.config.isFrameFontMiddle() ? 450 : 560),
         86,
@@ -268,7 +268,7 @@ public class SetLeelaEngines extends JDialog {
         24);
     getContentPane().add(txtLagbuffer);
 
-    chkAutoLoadLagbuffer = new JCheckBox();
+    chkAutoLoadLagbuffer = new JFontCheckBox();
     chkAutoLoadLagbuffer.setBounds(
         Lizzie.config.isFrameFontSmall() ? 525 : (Lizzie.config.isFrameFontMiddle() ? 644 : 763),
         86,
@@ -283,7 +283,7 @@ public class SetLeelaEngines extends JDialog {
     lblResign.setBounds(10, 115, 704, 25);
     getContentPane().add(lblResign);
 
-    chkEditResign = new JCheckBox();
+    chkEditResign = new JFontCheckBox();
     chkEditResign.setBounds(
         Lizzie.config.isFrameFontSmall() ? 340 : (Lizzie.config.isFrameFontMiddle() ? 450 : 560),
         116,
@@ -314,7 +314,7 @@ public class SetLeelaEngines extends JDialog {
         24);
     getContentPane().add(txtResign);
 
-    chkAutoLoadResign = new JCheckBox();
+    chkAutoLoadResign = new JFontCheckBox();
     chkAutoLoadResign.setBounds(
         Lizzie.config.isFrameFontSmall() ? 525 : (Lizzie.config.isFrameFontMiddle() ? 644 : 763),
         116,
