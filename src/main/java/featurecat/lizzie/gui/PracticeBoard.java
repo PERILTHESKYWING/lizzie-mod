@@ -111,6 +111,12 @@ final class PracticeBoard extends StudyPart {
     repaint();
   }
 
+  /** Marks the stone that was played last; -1 for none. */
+  void last(int point) {
+    last = point;
+    repaint();
+  }
+
   /** The stone under the mouse shows as this colour where one can be played; null for none. */
   void ghost(Boolean black) {
     ghost = black;
