@@ -687,7 +687,7 @@ public final class AppleStyleSupport {
   }
 
   public static Color workspaceBorder() {
-    if (XianjingStyle.isOn()) return new Color(72, 68, 60);
+    if (XianjingStyle.isOn()) return new Color(80, 106, 92);
     return isAppleStyleEnabled() ? new Color(78, 84, 88) : new Color(213, 220, 218);
   }
 

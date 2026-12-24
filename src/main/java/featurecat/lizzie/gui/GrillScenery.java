@@ -10,9 +10,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The painting behind Grill Me: ink mountains and pines at dusk, in mist, painted for the mod and
- * graded dark. It is scaled to cover the panel and kept to its bottom, so the trees always stand
- * under the cards; without it the panel is plain lacquer.
+ * The painting behind Grill Me: rounded green hills in warm mist, and two cranes in the river at
+ * their foot, painted for the mod. It is scaled to cover the panel and kept to its bottom, so the
+ * cranes always stand under the cards; text never lies on it. Without it the panel is plain
+ * lacquer.
  */
 final class GrillScenery {
   static final String RESOURCE = "/assets/grill-me/misty-pines.jpg";

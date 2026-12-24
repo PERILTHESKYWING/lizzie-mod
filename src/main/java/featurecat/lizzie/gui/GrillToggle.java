@@ -19,7 +19,7 @@ final class GrillToggle extends JButton {
   private static final long SLIDE_MILLIS = 160;
 
   /** The switch's groove while off. */
-  private static final java.awt.Color OFF = new java.awt.Color(66, 62, 54);
+  private static final java.awt.Color OFF = new java.awt.Color(84, 101, 91);
 
   private final LongSupplier clock;
   private final Timer timer;

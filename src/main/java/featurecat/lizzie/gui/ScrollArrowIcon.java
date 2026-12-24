@@ -43,7 +43,7 @@ final class ScrollArrowIcon extends ImageIcon {
       g2.setColor(XianjingStyle.TRACK);
       g2.fillRect(0, 0, c.getWidth(), c.getHeight());
       g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-      g2.setColor(c.isEnabled() ? XianjingStyle.PAPER_SOFT : new Color(92, 88, 79));
+      g2.setColor(c.isEnabled() ? XianjingStyle.PAPER_SOFT : new Color(92, 108, 97));
       g2.translate(c.getWidth() / 2.0, c.getHeight() / 2.0);
       g2.rotate(
           switch (name) {

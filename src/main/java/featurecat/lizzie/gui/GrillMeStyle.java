@@ -15,25 +15,25 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Colours, fonts and small drawings of Grill Me: ink mountains at dusk behind flat cards of dark
- * lacquer, paper-white text in a font with the stroke of a brush, big numbers, and colour only
- * where it says how an answer went. Every icon is drawn here, in one flat colour.
+ * Colours, fonts and small drawings of Grill Me: green hills in warm mist behind flat cards of
+ * green lacquer, paper-white text in a font with the stroke of a brush, big numbers, and colour
+ * only where it says how an answer went. Every icon is drawn here, in one flat colour.
  */
 final class GrillMeStyle {
   /** Behind the cards while the painting is missing. */
   static final Color BACKGROUND = XianjingStyle.LACQUER;
 
   // Cards: nearly solid, so no ridge or tree of the painting runs through the text.
-  static final Color CARD = new Color(27, 25, 21, 236);
-  static final Color CARD_HOVER = new Color(43, 40, 34, 240);
-  static final Color CARD_PRESSED = new Color(54, 50, 43, 240);
-  static final Color CARD_EDGE = new Color(236, 232, 221, 38);
-  static final Color TRACK = new Color(236, 232, 221, 46);
+  static final Color CARD = new Color(44, 65, 55, 248);
+  static final Color CARD_HOVER = new Color(57, 81, 69, 252);
+  static final Color CARD_PRESSED = new Color(67, 94, 80, 252);
+  static final Color CARD_EDGE = new Color(246, 243, 232, 38);
+  static final Color TRACK = new Color(246, 243, 232, 46);
   static final Color TEXT = XianjingStyle.PAPER;
   static final Color MUTED = XianjingStyle.PAPER_SOFT;
 
   /** Marks and numbers on a rating's colour. */
-  static final Color ON_COLOR = new Color(20, 18, 15);
+  static final Color ON_COLOR = new Color(24, 32, 27);
 
   /** The main actions, under {@link #TEXT}. */
   static final Color JADE = XianjingStyle.JADE;
@@ -48,15 +48,15 @@ final class GrillMeStyle {
   static final Color GOLD = XianjingStyle.BRASS;
 
   /** Streaks: an ember. */
-  static final Color FLAME = new Color(222, 122, 74);
+  static final Color FLAME = new Color(250, 150, 88);
 
-  static final Color CHECKING = new Color(166, 160, 146);
+  static final Color CHECKING = new Color(176, 184, 170);
   // Ratings: each reads as text on a card and carries ON_COLOR marks.
-  static final Color PERFECT = new Color(112, 198, 172);
-  static final Color GREAT = new Color(140, 184, 116);
-  static final Color GOOD = new Color(192, 186, 106);
-  static final Color BETTER = new Color(220, 164, 96);
-  static final Color MISS = new Color(222, 110, 88);
+  static final Color PERFECT = new Color(122, 224, 186);
+  static final Color GREAT = new Color(166, 220, 122);
+  static final Color GOOD = new Color(230, 216, 112);
+  static final Color BETTER = new Color(250, 188, 104);
+  static final Color MISS = new Color(250, 142, 118);
 
   private static final Map<String, Font> FONTS = new HashMap<>();
 

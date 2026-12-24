@@ -20,7 +20,7 @@ final class GrillButton extends JButton {
     PRIMARY,
     /** A dark card, for actions beside the main one, such as Try again. */
     SECONDARY,
-    /** Text only, for minor actions such as Skip. */
+    /** A quiet card with smaller text, for minor actions such as Skip. */
     GHOST,
     /** A dark card with celadon text, for going back to the puzzle. */
     ACCENT
@@ -85,13 +85,7 @@ final class GrillButton extends JButton {
       int width = getWidth();
       int height = getHeight();
       Color text = GrillMeStyle.TEXT;
-      if (kind == Kind.GHOST) {
-        // Text on the painting; the key only shows under the pointer.
-        if (hover || pressed) {
-          g.setColor(GrillMeStyle.CARD);
-          g.fillRoundRect(0, 0, width, height, GrillMeStyle.ARC, GrillMeStyle.ARC);
-        }
-      } else if (kind == Kind.PRIMARY) {
+      if (kind == Kind.PRIMARY) {
         g.setColor(
             pressed
                 ? GrillMeStyle.JADE_PRESSED

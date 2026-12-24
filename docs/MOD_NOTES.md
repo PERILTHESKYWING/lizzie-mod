@@ -76,15 +76,18 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 ## Where the mod's features live
 
 - Realistic themes: `theme/BundledThemes`, `gui/ThemedStones`, `gui/AreaScaler` (exact downscaling).
-- 仙境 look (View → Appearance, `xianjing-style` in the ui config): a Go room at dusk with misty ink mountains behind the
-  window (XIAO, 2026-12-23: the old white-and-blue lake was "cartoonish"; more like the misty mountains, "while keeping
-  the original darkish bookroom go vibes"). `gui/XianjingStyle` holds the palette (paper, lacquer, celadon, jade, brass,
-  seal), the painting `assets/xianjing/misty-peaks.jpg` covered to the whole window so panels and toolbar strips show one
-  picture, `frameBoard`, and `overrideTheme` from `Config.readThemeVaule`; `gui/XianjingToggle` is the menu switch. Built
-  on the dark Apple-style chrome (`Config` turns `isAppleStyle` on with it, so configs saved with the light version come
-  up dark). Every hook returns the caller's own colour while off. A window with its own palette takes the room's colours
-  through `XianjingStyle.pick(own, room)`, and `room(colour)` turns the dark chrome's slate greys and teals into lacquer
-  and celadon. Raw pictures and the grading scripts are in the project files (`misty-mountains/`).
+- 仙境 look (View → Appearance, `xianjing-style` in the ui config): a green valley in warm morning mist behind the
+  window: rounded hills, a river, tiny pines. XIAO on the way there: the old white-and-blue lake was "cartoonish"
+  (2026-12-23); black ink cliffs were "a bit too dark and looks like some haunted mountains" (2026-12-24); the app looked
+  "lifeless", "like just a bunch of wood" (same day). So: nothing near black, no jagged rock or bare tree, nothing brown
+  but the board, no big white or blue. `gui/XianjingStyle` holds the palette (paper, green lacquer, celadon, leaf green,
+  gold, coral), the painting `assets/xianjing/misty-peaks.jpg` covered to the whole window so panels and toolbar strips
+  show one picture, `frameBoard`, and `overrideTheme` from `Config.readThemeVaule`; `gui/XianjingToggle` is the menu
+  switch. Built on the dark Apple-style chrome (`Config` turns `isAppleStyle` on with it, so configs saved with the light
+  version come up dark). Every hook returns the caller's own colour while off. A window with its own palette takes the
+  room's colours through `XianjingStyle.pick(own, room)`, and `room(colour)` turns the dark chrome's slate greys and teals
+  into green lacquer and celadon. Raw pictures, the grading script (`calm.py`) and the palette are in the project files
+  (`misty-mountains/`).
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).
@@ -168,11 +171,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   Toolbars saved before it existed do not show its button; the link under the
   blunder list (`GrillMeLink`) is always there. Screens are checked with a headless render harness
   plus critic agents, against the taste rules (no gradients, glows or pulses).
-  The panel stands on a painted backdrop (`GrillScenery`, `assets/grill-me/misty-pines.jpg`: dark ink mountains with
-  pines) with flat near-black cards in `XianjingStyle`'s colours, Alegreya Sans (OFL, `fonts/`, via `GrillMeStyle.font`)
-  and drawn icons only (XIAO: emoji icons look AI-made; no small words). Until 2026-12-23 it was a bright fairyland with
-  white cards, Fredoka, stars and confetti: XIAO called that cartoonish, so a verdict is now a coloured edge on its card,
-  a perfect answer draws an ensō round its badge, and a round earns up to three white stones.
+  The panel stands on a painted backdrop (`GrillScenery`, `assets/grill-me/misty-pines.jpg`: green hills in warm mist and
+  two cranes in a river, which stay in view under the cards) with flat green cards in `XianjingStyle`'s colours, Alegreya
+  Sans (OFL, `fonts/`, via `GrillMeStyle.font`) and drawn icons only (XIAO: emoji icons look AI-made; no small words).
+  Text never lies on the painting: it is on a card or on the solid band across the top (`paintHeader`). Until 2026-12-23
+  it was a bright fairyland with white cards, Fredoka, stars and confetti: XIAO called that cartoonish, so a verdict is
+  now a coloured edge on its card, a perfect answer draws an ensō round its badge, and a round earns up to three white
+  stones.
   Settings live in `GrillMeSettings` (`grill-me-hints` off by default, `grill-me-clawd`
   apart from the coach's `ai-coach-clawd`, `grill-me-popups`, `grill-me-roast`). The pop-up is
   `GrillPopup`: a dark card in the layered pane at layer 14 that never takes the mouse; its lines

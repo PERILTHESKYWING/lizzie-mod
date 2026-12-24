@@ -36,18 +36,28 @@ class GrillMeStyleTest {
   }
 
   @Test
-  void theTextReadsOverTheMistOfThePainting() {
+  void theCardsCloseOverThePaintingSoTheirTextReads() {
     BufferedImage panel = GrillScenery.cover(360, 960);
-    double lightest = 0;
+    Color lightest = Color.BLACK;
     for (int y = 0; y < 960; y += 10) {
       for (int x = 0; x < 360; x += 10) {
-        lightest = Math.max(lightest, luminance(new Color(panel.getRGB(x, y))));
+        Color here = new Color(panel.getRGB(x, y));
+        if (luminance(here) > luminance(lightest)) lightest = here;
       }
     }
-    double text = (luminance(GrillMeStyle.TEXT) + 0.05) / (lightest + 0.05);
-    assertTrue(text >= 7, "text on the painting itself: " + text);
-    double hint = (luminance(GrillMeStyle.ACCENT) + 0.05) / (lightest + 0.05);
-    assertTrue(hint >= 4.5, "the celadon hint: " + hint);
+    for (Color card :
+        new Color[] {GrillMeStyle.CARD, GrillMeStyle.CARD_HOVER, GrillMeStyle.CARD_PRESSED}) {
+      BufferedImage one = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+      Graphics2D g = one.createGraphics();
+      g.setColor(lightest);
+      g.fillRect(0, 0, 1, 1);
+      g.setColor(card);
+      g.fillRect(0, 0, 1, 1);
+      g.dispose();
+      double ground = luminance(new Color(one.getRGB(0, 0))) + 0.05;
+      assertTrue((luminance(GrillMeStyle.TEXT) + 0.05) / ground >= 5.5, "text on " + card);
+      assertTrue((luminance(GrillMeStyle.ACCENT) + 0.05) / ground >= 4.5, "the hint on " + card);
+    }
   }
 
   @Test

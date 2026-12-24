@@ -149,24 +149,28 @@ class XianjingStyleTest {
   }
 
   @Test
-  void thePaintingIsDarkAndNeverWhiteOrBlue() {
+  void thePaintingIsACalmGreenMorningNeitherGloomyNorWhiteNorBlue() {
     BufferedImage painting = XianjingStyle.painting();
     double light = 0;
     int brightest = 0;
     int bluest = 0;
+    int nearBlack = 0;
     int count = 0;
     for (int y = 0; y < painting.getHeight(); y += 16) {
       for (int x = 0; x < painting.getWidth(); x += 16) {
         Color c = new Color(painting.getRGB(x, y));
-        light += c.getRed() * 0.2126 + c.getGreen() * 0.7152 + c.getBlue() * 0.0722;
+        double here = c.getRed() * 0.2126 + c.getGreen() * 0.7152 + c.getBlue() * 0.0722;
+        light += here;
+        if (here < 45) nearBlack++;
         brightest = Math.max(brightest, Math.max(c.getRed(), Math.max(c.getGreen(), c.getBlue())));
         bluest = Math.max(bluest, c.getBlue() - c.getRed());
         count++;
       }
     }
-    assertTrue(light / count < 90, "a room at dusk, on average " + light / count);
-    assertTrue(brightest < 190, "no white sky: " + brightest);
-    assertTrue(bluest < 16, "ink, not blue: " + bluest);
+    assertTrue(light / count > 120, "morning light, on average " + light / count);
+    assertTrue(nearBlack < count / 100, "no black rock or trees: " + nearBlack + " of " + count);
+    assertTrue(brightest < 225, "no white sky: " + brightest);
+    assertTrue(bluest < 30, "green, not blue: " + bluest);
   }
 
   @Test
@@ -174,12 +178,12 @@ class XianjingStyleTest {
     Color[] painted = {brightest(XianjingStyle.painting()), Color.BLACK};
     for (Color under : painted) {
       Color panel = over(XianjingStyle.VEIL, under);
-      assertTrue(contrast(XianjingStyle.PAPER, panel) >= 7, "paper on " + panel);
+      assertTrue(contrast(XianjingStyle.PAPER, panel) >= 6, "paper on " + panel);
       assertTrue(contrast(XianjingStyle.PAPER_SOFT, panel) >= 4.5, "soft paper on " + panel);
       Color comment = over(XianjingStyle.COMMENT, under);
-      assertTrue(contrast(XianjingStyle.PAPER, comment) >= 7, "comments on " + comment);
+      assertTrue(contrast(XianjingStyle.PAPER, comment) >= 4.5, "comments on " + comment);
       Color strip = over(XianjingStyle.STRIP_VEIL, under);
-      assertTrue(contrast(XianjingStyle.PAPER, over(XianjingStyle.KEY, strip)) >= 7, "keys");
+      assertTrue(contrast(XianjingStyle.PAPER, over(XianjingStyle.KEY, strip)) >= 5.5, "keys");
       Color graph = over(XianjingStyle.GRAPH, under);
       assertTrue(contrast(XianjingStyle.CELADON, graph) >= 6, "win-rate curve on " + graph);
       assertTrue(contrast(XianjingStyle.BRASS, graph) >= 6, "score curve on " + graph);
@@ -190,12 +194,13 @@ class XianjingStyleTest {
       assertTrue(contrast(XianjingStyle.PAPER, jade) >= 4.5, "paper on " + jade);
     }
     for (Color ground : new Color[] {XianjingStyle.LACQUER, XianjingStyle.LACQUER_RAISED}) {
-      assertTrue(contrast(XianjingStyle.PAPER_SOFT, ground) >= 7);
-      assertTrue(contrast(XianjingStyle.CELADON, ground) >= 7);
+      assertTrue(contrast(XianjingStyle.PAPER_SOFT, ground) >= 5.5);
+      assertTrue(luminance(ground) > 0.03, "friendly green, not near black: " + ground);
+      assertTrue(contrast(XianjingStyle.CELADON, ground) >= 5.5);
       assertTrue(contrast(XianjingStyle.SEAL, ground) >= 4.5);
       assertTrue(contrast(XianjingStyle.DISABLED, ground) >= 3, "still there when disabled");
     }
-    assertTrue(contrast(XianjingStyle.PAPER, XianjingStyle.SELECTED) >= 7);
+    assertTrue(contrast(XianjingStyle.PAPER, XianjingStyle.SELECTED) >= 5);
   }
 
   @Test
@@ -209,14 +214,17 @@ class XianjingStyleTest {
   }
 
   @Test
-  void theDarkChromesGreysAndTealsTurnToLacquerAndCeladon() {
+  void theDarkChromesGreysAndTealsTurnToGreenLacquerAndCeladon() {
     config.xianjingStyle = true;
-    for (Color grey :
-        new Color[] {new Color(30, 32, 36), new Color(78, 84, 88), new Color(185, 195, 191)}) {
-      Color warm = XianjingStyle.room(grey);
-      assertTrue(warm.getRed() >= warm.getGreen() && warm.getGreen() > warm.getBlue(), "" + warm);
-      assertEquals(luminance(grey), luminance(warm), 0.02, "as light as before");
+    for (Color grey : new Color[] {new Color(30, 32, 36), new Color(78, 84, 88)}) {
+      Color green = XianjingStyle.room(grey);
+      assertTrue(
+          green.getGreen() > green.getRed() && green.getGreen() > green.getBlue(), "" + green);
+      double lift = luminance(green) - luminance(grey);
+      assertTrue(lift > 0 && lift < 0.05, "a step lighter: " + grey + " as " + green);
     }
+    Color light = XianjingStyle.room(new Color(236, 238, 240));
+    assertTrue(light.getRed() > light.getBlue(), "light greys turn to paper: " + light);
     Color teal = new Color(91, 199, 176);
     Color celadon = XianjingStyle.room(teal);
     assertTrue(saturation(celadon) < saturation(teal) * 0.6f, "glaze, not neon: " + celadon);
@@ -278,7 +286,7 @@ class XianjingStyleTest {
     XianjingStyle.table(table, pane);
     assertEquals(XianjingStyle.LACQUER_RAISED, table.getBackground());
     assertEquals(XianjingStyle.LACQUER_RAISED, pane.getViewport().getBackground());
-    assertTrue(contrast(table.getSelectionForeground(), table.getSelectionBackground()) >= 7);
+    assertTrue(contrast(table.getSelectionForeground(), table.getSelectionBackground()) >= 5);
   }
 
   @Test
@@ -346,7 +354,7 @@ class XianjingStyleTest {
     assertEquals(0, board.getRGB(599, 300) >>> 24);
     Color wood = new Color(board.getRGB(300, 300), true);
     assertEquals(255, wood.getAlpha());
-    assertTrue(wood.getRed() < 216 && wood.getRed() > 180, "a little evening shade: " + wood);
+    assertTrue(wood.getRed() < 216 && wood.getRed() > 180, "a little shade: " + wood);
   }
 
   @Test

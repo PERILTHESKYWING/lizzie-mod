@@ -25,11 +25,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The optional 仙境 (celestial) look: a Go room at dusk. Ink-wash mountains in mist lie behind the
- * whole window, the panels are dark lacquer that lets a little of them through, text is the white
- * of paper, and celadon marks what can be pressed. It is built on the dark (Apple-style) chrome, so
- * everything that works there works here. While it is off every method hands back the colour its
- * caller already used, so the other looks stay exactly as they were.
+ * The optional 仙境 (celestial) look: a Go room that looks out on a green valley. Rounded hills and a
+ * river in warm morning mist lie behind the whole window, the panels are green lacquer that lets a
+ * little of them through, text is the white of paper, and fresh green marks what can be pressed.
+ * The board is the only wood. Calm and friendly: nothing near black, no jagged rock, no bare tree.
+ * It is built on the dark (Apple-style) chrome, so everything that works there works here. While it
+ * is off every method hands back the colour its caller already used, so the other looks stay
+ * exactly as they were.
  */
 public final class XianjingStyle {
   /** The switch in the ui section of config.txt. */
@@ -39,84 +41,87 @@ public final class XianjingStyle {
   private static final Logger LOG = LoggerFactory.getLogger(XianjingStyle.class);
 
   /** Main text: paper, never pure white. */
-  static final Color PAPER = new Color(236, 232, 221);
+  static final Color PAPER = new Color(246, 243, 232);
 
   /** Secondary text, still above 4.5:1 on every dark surface here. */
-  static final Color PAPER_SOFT = new Color(186, 181, 167);
+  static final Color PAPER_SOFT = new Color(210, 214, 198);
 
   /** Text of what cannot be pressed right now: quiet, but still there. */
-  static final Color DISABLED = new Color(124, 119, 108);
+  static final Color DISABLED = new Color(144, 154, 142);
 
-  /** Dialog surfaces, and the toolbar strips when the painting is missing. */
-  static final Color LACQUER = new Color(30, 28, 24);
+  /** Dialog surfaces, and the toolbar strips when the painting is missing: green lacquer. */
+  static final Color LACQUER = new Color(44, 65, 55);
 
   /** Menus, lists and fields: one step nearer than the dialog they open over. */
-  static final Color LACQUER_RAISED = new Color(41, 38, 33);
+  static final Color LACQUER_RAISED = new Color(54, 77, 66);
 
   /** The selected row of a list or menu. */
-  static final Color SELECTED = new Color(58, 68, 59);
+  static final Color SELECTED = new Color(74, 107, 87);
 
   /** Resting, hovered and pressed keys: paper laid thinly over the lacquer. */
-  static final Color KEY = new Color(236, 232, 221, 18);
+  static final Color KEY = new Color(246, 243, 232, 18);
 
-  static final Color KEY_HOVER = new Color(236, 232, 221, 36);
+  static final Color KEY_HOVER = new Color(246, 243, 232, 36);
 
-  static final Color KEY_PRESSED = new Color(236, 232, 221, 56);
+  static final Color KEY_PRESSED = new Color(246, 243, 232, 56);
 
-  /** Accent text and lines: celadon glaze. */
-  static final Color CELADON = new Color(150, 190, 167);
+  /** Accent text and lines: light celadon. */
+  static final Color CELADON = new Color(160, 224, 180);
 
-  /** What can be pressed first: the same green in the shade, under paper-white text. */
-  static final Color JADE = new Color(56, 88, 73);
+  /** What can be pressed first: leaf green, under paper-white text. */
+  static final Color JADE = new Color(66, 114, 72);
 
-  static final Color JADE_HOVER = new Color(66, 102, 85);
+  static final Color JADE_HOVER = new Color(70, 118, 76);
 
-  static final Color JADE_PRESSED = new Color(46, 74, 61);
+  static final Color JADE_PRESSED = new Color(54, 95, 60);
 
   /** Destructive actions: the red of a seal stamp, readable as text on lacquer. */
-  static final Color SEAL = new Color(226, 142, 122);
+  static final Color SEAL = new Color(248, 166, 144);
 
   /** The score line in the graph: brass beside the celadon win rate. */
-  static final Color BRASS = new Color(214, 170, 98);
+  static final Color BRASS = new Color(242, 200, 112);
 
-  static final Color HAIRLINE = new Color(236, 232, 221, 34);
+  static final Color HAIRLINE = new Color(246, 243, 232, 34);
 
   /** Outlines of fields, keys and pop-ups. */
-  static final Color EDGE = new Color(236, 232, 221, 52);
+  static final Color EDGE = new Color(246, 243, 232, 52);
 
   /** Chips under the graph's numbers. */
-  static final Color CHIP = new Color(17, 15, 12, 214);
+  static final Color CHIP = new Color(28, 41, 35, 226);
 
   /** Graph grid lines. */
-  static final Color GRID = new Color(236, 232, 221, 58);
+  static final Color GRID = new Color(246, 243, 232, 58);
 
   /** The graph's own card: closed enough that no tree or ridge reads as a curve. */
-  static final Color GRAPH = new Color(24, 22, 18, 196);
+  static final Color GRAPH = new Color(39, 57, 48, 230);
 
-  /** Laid over the painting under the side panels. */
-  static final Color VEIL = new Color(22, 20, 17, 138);
+  /** Laid over the painting under the side panels: green, with the hills showing through. */
+  static final Color VEIL = new Color(45, 66, 56, 212);
 
   /** Small labels over the board area need a nearly solid card. */
-  static final Color LABEL_VEIL = new Color(24, 22, 18, 224);
+  static final Color LABEL_VEIL = new Color(40, 58, 49, 234);
 
   /** The toolbar strips: the painting shows faintly through the lacquer. */
-  static final Color STRIP_VEIL = new Color(24, 22, 18, 170);
+  static final Color STRIP_VEIL = new Color(44, 65, 55, 220);
 
-  /** The comment pane: mostly empty, so the mountains stay visible under it. */
-  static final Color COMMENT = new Color(22, 20, 17, 112);
+  /** The comment pane: mostly empty, so the hills stay visible under it. */
+  static final Color COMMENT = new Color(45, 66, 56, 180);
 
   /** The win-rate bar: slate and shell, like the stones. */
-  static final Color BAR_BLACK = new Color(20, 18, 15);
+  static final Color BAR_BLACK = new Color(24, 28, 25);
 
-  static final Color BAR_WHITE = new Color(226, 220, 205);
+  static final Color BAR_WHITE = new Color(240, 236, 224);
 
   /** Scroll bars: the track and the handle on it. */
-  static final Color TRACK = new Color(20, 18, 15);
+  static final Color TRACK = new Color(34, 49, 42);
 
-  static final Color THUMB = new Color(112, 108, 97);
+  static final Color THUMB = new Color(128, 150, 134);
 
-  /** Laid over the wood: the board stands in the same evening light as the room. */
-  static final Color WOOD_SHADE = new Color(46, 28, 12, 34);
+  /** Laid over the wood: the board stands in the same soft light as the room. */
+  static final Color WOOD_SHADE = new Color(46, 28, 12, 16);
+
+  /** How much lighter the dark chrome's black gets in this room. */
+  private static final int GREEN_LIFT = 34;
 
   private static BufferedImage painting;
   private static boolean paintingLoaded;
@@ -139,8 +144,8 @@ public final class XianjingStyle {
   }
 
   /**
-   * The slate greys and teals of the dark chrome as lacquer, paper and celadon of the same
-   * brightness; any other hue is left alone.
+   * The slate greys and teals of the dark chrome as green lacquer, paper and celadon; the darkest
+   * greys come out a step lighter, as nothing here is near black. Any other hue is left alone.
    */
   static Color toRoom(Color colour) {
     float[] hsb = Color.RGBtoHSB(colour.getRed(), colour.getGreen(), colour.getBlue(), null);
@@ -151,10 +156,11 @@ public final class XianjingStyle {
       double light =
           0.2126 * colour.getRed() + 0.7152 * colour.getGreen() + 0.0722 * colour.getBlue();
       double cool = 1 - light / 255;
+      light += GREEN_LIFT * cool * cool;
       return new Color(
-          clamp(light * (1.02 + 0.05 * cool)),
-          clamp(light * (1.0 - 0.01 * cool)),
-          clamp(light * (0.95 - 0.1 * cool)),
+          clamp(light * (1.02 - 0.32 * cool)),
+          clamp(light * (1.0 + 0.08 * cool)),
+          clamp(light * (0.95 - 0.05 * cool)),
           colour.getAlpha());
     }
     if (hsb[0] > 0.40f && hsb[0] < 0.53f) {
@@ -261,7 +267,7 @@ public final class XianjingStyle {
     g.fillOval(x, y, diameter, diameter);
     if (isOn()) {
       Color previous = g.getColor();
-      g.setColor(new Color(236, 232, 221, 84));
+      g.setColor(new Color(246, 243, 232, 84));
       g.drawOval(x, y, diameter - 1, diameter - 1);
       g.setColor(previous);
     }
@@ -273,7 +279,7 @@ public final class XianjingStyle {
    */
   static Color notice(boolean enabled, boolean rollover) {
     if (!isOn()) return null;
-    if (!enabled) return new Color(52, 50, 44, 240);
+    if (!enabled) return new Color(62, 86, 74, 240);
     return rollover ? JADE_HOVER : JADE;
   }
 
@@ -291,8 +297,8 @@ public final class XianjingStyle {
     config.commentBackgroundColor = COMMENT;
     config.winrateLineColor = CELADON;
     config.scoreMeanLineColor = BRASS;
-    config.winrateMissLineColor = new Color(112, 128, 116);
-    config.blunderBarColor = new Color(172, 84, 66);
+    config.winrateMissLineColor = new Color(136, 164, 146);
+    config.blunderBarColor = new Color(190, 98, 78);
     config.commentNodeColor = CELADON;
   }
 
@@ -410,9 +416,9 @@ public final class XianjingStyle {
   }
 
   /**
-   * Sets the board into the room: a little evening shade over the wood, a thin band around it
-   * cleared so the window's painting shows there, and one dark line where the wood starts. Nothing
-   * while the look is off.
+   * Sets the board into the room: a little shade over the wood, a thin band around it cleared so
+   * the window's painting shows there, and one dark line where the wood starts. Nothing while the
+   * look is off.
    */
   static void frameBoard(Graphics2D g, int width, int height) {
     if (!isOn() || width < 120 || height < 120) {
@@ -431,7 +437,7 @@ public final class XianjingStyle {
     g.drawRect(band, band, width - 2 * band - 1, height - 2 * band - 1);
   }
 
-  /** The evening shade over a board's wood. Nothing while the look is off. */
+  /** The soft shade over a board's wood. Nothing while the look is off. */
   static void shadeWood(Graphics2D g, int width, int height) {
     if (!isOn()) return;
     g.setColor(WOOD_SHADE);

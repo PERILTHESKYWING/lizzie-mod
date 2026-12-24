@@ -30,13 +30,13 @@ final class CandidateTableStyle {
 
   private CandidateTableStyle() {}
 
-  // The same table on lacquer for the 仙境 look (XianjingStyle).
-  private static final Color ROOM_SURFACE = new Color(27, 25, 21);
-  private static final Color ROOM_SURFACE_ALT = new Color(32, 30, 26);
-  private static final Color ROOM_HEADER = new Color(41, 38, 33);
-  private static final Color ROOM_BORDER = new Color(56, 53, 46);
-  private static final Color ROOM_TRACK = new Color(62, 58, 51);
-  private static final Color ROOM_SHARE = new Color(158, 151, 134);
+  // The same table on green lacquer for the 仙境 look (XianjingStyle).
+  private static final Color ROOM_SURFACE = new Color(42, 61, 52);
+  private static final Color ROOM_SURFACE_ALT = new Color(47, 67, 57);
+  private static final Color ROOM_HEADER = new Color(54, 77, 66);
+  private static final Color ROOM_BORDER = new Color(66, 90, 78);
+  private static final Color ROOM_TRACK = new Color(74, 99, 86);
+  private static final Color ROOM_SHARE = new Color(178, 196, 170);
 
   static Color surface() {
     return XianjingStyle.isOn() ? ROOM_SURFACE : SURFACE;

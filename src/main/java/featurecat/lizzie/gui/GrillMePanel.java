@@ -32,14 +32,18 @@ import javax.swing.Timer;
 
 /**
  * Grill Me, docked right of the board while reviewing a game: pick whose blunders to try, then for
- * each one find a better move than the game's. It is set before ink mountains at dusk, with flat
- * dark cards and big numbers; Clawd hosts from the header and pops up on the board after each
+ * each one find a better move than the game's. It is set before green hills in morning mist, with
+ * flat dark cards and big numbers; Clawd hosts from the header and pops up on the board after each
  * answer. Its buttons never take keyboard focus, so the board keeps its shortcuts.
  */
 public final class GrillMePanel extends JPanel {
   static final int WIDTH = 360;
   static final int PAD = 18;
   private static final int GAP = 14;
+
+  /** Between a card's edge and its words. */
+  private static final int CARD_PAD = 18;
+
   private static final int CHIPS = 4;
   private static final int TILE_HEIGHT = 58;
   private static final long POP_MILLIS = 460;
@@ -54,6 +58,11 @@ public final class GrillMePanel extends JPanel {
 
   /** The header's bottom: Clawd stands on it. */
   private static final int HEADER = 72;
+
+  /** The row of segments under it, down to the header band's lower edge. */
+  private static final int PROGRESS_HEIGHT = 28;
+
+  private static final int SETTINGS_TOP = HEADER + 56 + GAP;
 
   private static final int CHIP_HEIGHT = 66;
   private static final int PROMPT_HEIGHT = 112;
@@ -861,7 +870,7 @@ public final class GrillMePanel extends JPanel {
     try {
       int y;
       if (settingsOpen) {
-        y = HEADER + 56;
+        y = SETTINGS_TOP;
         for (GrillToggle toggle : toggles()) {
           toggle.setBounds(PAD, y, inner, GrillToggle.HEIGHT);
           y += GrillToggle.HEIGHT + 12;
@@ -872,14 +881,14 @@ public final class GrillMePanel extends JPanel {
       if (phase == GrillMeController.Phase.SETUP) {
         y = HEADER + 22;
         y += paragraphHeight(g, introRuns(), 20, inner, 28) + 18;
-        y += 26;
+        y += 26 + GAP;
         setupChoicesTop = y;
         for (GrillChoiceCard choice : new GrillChoiceCard[] {blackCard, whiteCard, bothCard}) {
           choice.setBounds(PAD, y, inner, 80);
           y += 80 + 12;
         }
         if (analyseButton.isVisible()) {
-          y += paragraphHeight(g, emptyRuns(), 19, inner, 26) + 14;
+          y += cardHeight(g, emptyRuns(), inner) + 14;
           analyseButton.setBounds(PAD, y, inner, 58);
         }
         return;
@@ -893,7 +902,7 @@ public final class GrillMePanel extends JPanel {
         placeButtons(y, inner);
         return;
       }
-      y = progressTop() + 16 + GAP + CHIP_HEIGHT + GAP;
+      y = statsTop() + CHIP_HEIGHT + GAP;
       promptTop = y;
       y += PROMPT_HEIGHT + GAP;
       statusTop = y;
@@ -915,8 +924,12 @@ public final class GrillMePanel extends JPanel {
     return HEADER + 8;
   }
 
+  private static int statsTop() {
+    return progressTop() + PROGRESS_HEIGHT + GAP;
+  }
+
   private static int summaryTilesTop() {
-    return HEADER + 150;
+    return HEADER + 142 + GAP;
   }
 
   private int placeButtons(int y, int inner) {
@@ -959,17 +972,23 @@ public final class GrillMePanel extends JPanel {
     return GrillMeStyle.wrap(g, runs, size, width).size() * lineHeight;
   }
 
+  /** The height of {@link #paintTextCard} with {@code runs}: nothing without words. */
+  private static int cardHeight(Graphics2D g, List<GrillMeStyle.Run> runs, int inner) {
+    int text = paragraphHeight(g, runs, 19, inner - CARD_PAD * 2, 26);
+    return text == 0 ? 0 : text + 28;
+  }
+
   private int statusHeight(Graphics2D g, int inner) {
     switch (controller.phase()) {
       case ANSWERING:
-        return paragraphHeight(g, answeringRuns(), 19, inner, 26);
+        return cardHeight(g, answeringRuns(), inner);
       case CHECKING:
       case REPLYING:
         return 84;
       case JUDGED:
         return verdictCardHeight();
       case NO_ENGINE:
-        return 20 + paragraphHeight(g, noEngineRuns(), 19, inner - 40, 26) + 20;
+        return cardHeight(g, noEngineRuns(), inner);
       default:
         return 0;
     }
@@ -999,6 +1018,7 @@ public final class GrillMePanel extends JPanel {
       }
       g.setColor(GrillMeStyle.CARD_EDGE);
       g.fillRect(0, 0, 1, getHeight());
+      paintHeader(g);
       GrillMeStyle.smooth(g);
       long now = clock.getAsLong();
       int inner = getWidth() - PAD * 2;
@@ -1037,6 +1057,29 @@ public final class GrillMePanel extends JPanel {
     return background;
   }
 
+  /** The solid band across the top: it holds Clawd, the buttons and every line without a card. */
+  private void paintHeader(Graphics2D g) {
+    int bottom = headerBottom();
+    g.setColor(GrillMeStyle.CARD);
+    g.fillRect(0, 0, getWidth(), bottom);
+    g.setColor(GrillMeStyle.CARD_EDGE);
+    g.fillRect(0, bottom, getWidth(), 1);
+  }
+
+  private int headerBottom() {
+    if (settingsOpen) {
+      return SETTINGS_TOP - GAP;
+    }
+    switch (controller.phase()) {
+      case SETUP:
+        return setupChoicesTop - GAP;
+      case SUMMARY:
+        return summaryTilesTop() - GAP;
+      default:
+        return progressTop() + PROGRESS_HEIGHT;
+    }
+  }
+
   private void paintSettings(Graphics2D g) {
     String title = text("GrillMe.settings", "Settings");
     g.setFont(GrillMeStyle.font(title, Font.BOLD, 24));
@@ -1050,10 +1093,10 @@ public final class GrillMePanel extends JPanel {
     String choose = text("GrillMe.choose", "Whose blunders?");
     g.setFont(GrillMeStyle.font(choose, Font.BOLD, 19));
     g.setColor(GrillMeStyle.MUTED);
-    g.drawString(choose, PAD, setupChoicesTop - 12);
+    g.drawString(choose, PAD, setupChoicesTop - GAP - 14);
     if (analyseButton.isVisible() || (blunders.isEmpty() && analysing)) {
-      int top = setupChoicesTop + 3 * (80 + 12) + 18;
-      GrillMeStyle.paintLines(g, GrillMeStyle.wrap(g, emptyRuns(), 19, inner), 19, PAD, top, 26);
+      int top = setupChoicesTop + 3 * (80 + 12);
+      paintTextCard(g, emptyRuns(), top, inner);
     }
   }
 
@@ -1063,7 +1106,7 @@ public final class GrillMePanel extends JPanel {
       return;
     }
     paintProgress(g, session, progressTop(), inner, now);
-    paintStats(g, session, progressTop() + 16 + GAP, inner, now);
+    paintStats(g, session, statsTop(), inner, now);
     double slide = GrillMeStyle.easeOut(progress(slideAt, SLIDE_MILLIS, now));
     Graphics2D card = (Graphics2D) g.create();
     try {
@@ -1076,8 +1119,7 @@ public final class GrillMePanel extends JPanel {
     }
     switch (controller.phase()) {
       case ANSWERING:
-        GrillMeStyle.paintLines(
-            g, GrillMeStyle.wrap(g, answeringRuns(), 19, inner), 19, PAD, statusTop + 20, 26);
+        paintTextCard(g, answeringRuns(), statusTop, inner);
         break;
       case CHECKING:
         paintChecking(g, inner, text("GrillMe.checking", "Checking…"));
@@ -1089,7 +1131,7 @@ public final class GrillMePanel extends JPanel {
         paintVerdict(g, inner, now);
         break;
       case NO_ENGINE:
-        paintNotice(g, inner);
+        paintTextCard(g, noEngineRuns(), statusTop, inner);
         break;
       default:
         break;
@@ -1289,14 +1331,19 @@ public final class GrillMePanel extends JPanel {
         PAD + 18, y + 56, Math.max(6, (int) Math.round(barWidth * Math.max(0.04, done))), 6, 6, 6);
   }
 
-  private void paintNotice(Graphics2D g, int inner) {
-    GrillMeStyle.paintCard(g, PAD, statusTop, inner, statusHeight, GrillMeStyle.CARD);
+  /** A few words on a card of their own, so they never lie on the painting. */
+  private static void paintTextCard(Graphics2D g, List<GrillMeStyle.Run> runs, int top, int inner) {
+    int height = cardHeight(g, runs, inner);
+    if (height == 0) {
+      return;
+    }
+    GrillMeStyle.paintCard(g, PAD, top, inner, height, GrillMeStyle.CARD);
     GrillMeStyle.paintLines(
         g,
-        GrillMeStyle.wrap(g, noEngineRuns(), 19, inner - 40),
+        GrillMeStyle.wrap(g, runs, 19, inner - CARD_PAD * 2),
         19,
-        PAD + 20,
-        statusTop + 20 + 20,
+        PAD + CARD_PAD,
+        top + 14 + 19,
         26);
   }
 
