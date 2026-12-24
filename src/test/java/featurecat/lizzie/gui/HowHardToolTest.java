@@ -154,6 +154,23 @@ class HowHardToolTest {
   }
 
   @Test
+  void aCountClosesAnOpenFind() throws Exception {
+    open(HowHardToolTest::ranks);
+    until(() -> tool.rows().size() == 3 && tool.rows().stream().allMatch(r -> r.word() != null));
+    edt(
+        () -> {
+          tool.settle();
+          tool.open(7);
+          assertTrue(tool.rows().get(2).isOpen());
+          tool.filter(1);
+          assertFalse(tool.rows().get(2).isOpen());
+          assertNull(tool.rows().get(2).getParent());
+          assertNotNull(tool.rows().get(1).getParent());
+          return null;
+        });
+  }
+
+  @Test
   void openingARowShowsThePositionWithBothMoves() throws Exception {
     open(HowHardToolTest::ranks);
     until(() -> tool.rows().size() == 3 && tool.rows().stream().allMatch(r -> r.word() != null));
