@@ -71,6 +71,10 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
     if (!same) StudyPanel.refresh(this);
   }
 
+  String number() {
+    return number;
+  }
+
   String word() {
     return word;
   }

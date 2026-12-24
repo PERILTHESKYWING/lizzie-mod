@@ -236,6 +236,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   the search goes on elsewhere (`study/LocalLine`). With the AI Commentary's model set up, a question in words goes
   through `ask/AskAi`: the model names moves to try, KataGo tries them, and only sentences tied to a tried line are shown
   (`NothingShown` otherwise); each sentence plays its line.
+- Proverbs (Train menu, `gui/ProverbTool`, `proverbs/`): 20 sayings, each a pure test on the shape of a mistake (`Shape`,
+  `Proverb.of`), so nothing is claimed that is not on the board; at most 5 a game. Opening a row plays the mistake and the
+  answer that punishes it (`GameMoves.line`, cut by `LocalLine`). `ProverbBook` (`<workdir>/study/proverbs.jsonl`) counts
+  in how many games each came up.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko
