@@ -12,7 +12,9 @@ function put(id, text) {
   if (node.textContent !== text) node.textContent = text;
 }
 
-/** Names, captures, move number, whose turn it is and Black's winrate as a bar. */
+const closeness = (v) => `Accuracy ${v === null ? '–' : v >= 99.95 ? '100' : v.toFixed(1)}`;
+
+/** Names, accuracy up to the move the record goes on with (as on the desktop), captures, komi, whose turn it is and Black's winrate as a bar. */
 export function paintInfo(kifu, busy) {
   const { info, current } = kifu;
   const named = (name, rank, or) => (name ? `${name}${rank ? ` ${rank}` : ''}` : or);
@@ -20,6 +22,10 @@ export function paintInfo(kifu, busy) {
   put('white-name', named(info.white, info.whiteRank, 'White'));
   put('black-taken', `Captures ${current.board.taken[1]}`);
   put('white-taken', `Captures ${current.board.taken[2]}`);
+  const [black, white] = accuracy([...kifu.path(), current.main].filter(Boolean));
+  put('black-close', closeness(black));
+  put('white-close', closeness(white));
+  put('komi', `Komi ${kifu.komi}`);
   put('number', String(current.number));
   put('turn', current.toMove === BLACK ? 'Black to play' : 'White to play');
   $('turn').classList.toggle('busy', busy);
@@ -130,7 +136,7 @@ export class ProblemList {
     const top = this.box.scrollTop;
     this.box.replaceChildren(
       el('div', { className: 'filter' }, pick(0, 'All'), pick(1, 'Black'), pick(2, 'White'),
-        black !== null || white !== null ? el('span', {}, `Accuracy ${say(black)} / ${say(white)}`) : null),
+        black !== null || white !== null ? el('span', { className: 'second' }, `Accuracy ${say(black)} / ${say(white)}`) : null),
       list.length ? el('ul', {}, list.map(({ node, rank, win, points }) => el('li', {
         className: node.parent === kifu.current ? 'here' : '', onclick: () => this.onGo(node.parent),
       },

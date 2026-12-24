@@ -42,7 +42,7 @@ export function dropMenu(from, items) {
   document.body.append(sheet);
   const box = from.getBoundingClientRect();
   sheet.style.top = `${box.bottom}px`;
-  list.style.left = `${Math.max(4, Math.min(box.left, innerWidth - list.offsetWidth - 4))}px`;
+  list.style.left = `${Math.max(0, Math.min(box.left, innerWidth - list.offsetWidth))}px`;
   list.style.maxHeight = `${innerHeight - box.bottom - 8}px`;
   from.classList.add('open');
   menu = { sheet, from };

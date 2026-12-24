@@ -74,9 +74,10 @@ const candidates = () => {
 function paint() {
   const { current } = kifu;
   /* first what changes the room for everything else */
-  $('app').classList.toggle('tools', playing() || settings.tools === true);
-  $('app').classList.toggle('auto-tools', !playing() && settings.tools !== true);
-  $('toolbar').hidden = !playing() && settings.tools === false;
+  $('app').classList.toggle('tools', settings.tools === true);
+  $('app').classList.toggle('auto-tools', settings.tools !== true);
+  $('toolbar').hidden = settings.tools === false;
+  $('control').classList.toggle('playing', playing());
   const moves = candidates();
   const own = ended || (territory && current.analysis && current.analysis.ownership);
   goban.show({
@@ -91,7 +92,9 @@ function paint() {
   if (settings.tab === 'graph') {
     const line = kifu.line();
     graph.show(line, current);
-    $('draw').hidden = playing() || !!analysis.auto || line.length < 3 || line.some((n) => n.analysis);
+    const known = line.filter((n) => n.analysis).length;
+    $('draw').hidden = playing() || !!analysis.auto || line.length < 3 || known > line.length / 2;
+    $('draw').classList.toggle('aside', known > 1);
   }
   else if (settings.tab === 'tree') tree.show(kifu, version);
   else if (settings.tab === 'moves') table.show(current, moves, preview && preview.pv[0], emptyTable());
@@ -100,7 +103,7 @@ function paint() {
     $('comment').value = current.comment;
     $('comment').node = current;
   }
-  const button = $('control').firstChild;
+  const button = $('control').querySelector('.analyze');
   button.classList.toggle('on', analysis.on);
   button.setAttribute('aria-pressed', String(analysis.on));
 }
@@ -123,9 +126,6 @@ function paintStatus() {
   else if (analysis.auto) {
     left = `Auto analysis ${analysis.auto.done} of ${analysis.auto.total}`;
     stop = true;
-  } else if (preview) {
-    left = `Variation ${preview.length} of ${preview.pv.length}`;
-    right = 'Tap 1 again to play it';
   } else if (match && match.thinking) left = `${match.name} is thinking`;
   else [left, right] = playing() && !analysis.on ? ['', ''] : standing(kifu.current);
   if (!left && !right && match && match.over) left = inWords(kifu.info.result);
@@ -451,12 +451,13 @@ const title = () => {
 
 let saving = 0;
 function saveSoon() {
-  clearTimeout(saving);
-  saving = setTimeout(saveNow, 2500);
+  /* not put off by the next change: a running analysis changes something all the time */
+  saving ||= setTimeout(saveNow, 2500);
 }
 
 async function saveNow() {
   clearTimeout(saving);
+  saving = 0;
   if (kifu.empty) return;
   const line = kifu.mainLine();
   try {
@@ -695,16 +696,14 @@ function tab(name) {
   refresh();
 }
 
-/** Lizzie's toolbar; during a game against the AI only what a game needs. */
+/** Lizzie's toolbar. */
 function toolbar() {
   const pill = (label, run, look = '') => el('button', { className: `pill ${look}`, onclick: run }, label);
-  $('toolbar').replaceChildren(...(playing() ? [
-    pill('Pass', () => play(PASS), 'tint'), pill('Undo', undo), pill('Resign', resign, 'stop'), pill('New game', newGame),
-  ] : [
+  $('toolbar').replaceChildren(
     pill('New game', newGame, 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
     pill('Auto analysis', autoAnalysis, 'tint'), pill('Undo', undo), pill('Pass', () => play(PASS)),
     pill('Territory', showTerritory), pill('Theme', chooseTheme), pill(`Komi ${kifu.komi}`, changeInfo),
-  ]));
+  );
 }
 
 /* ---- wiring ---- */
@@ -724,7 +723,7 @@ function repeating(label, name, by) {
     clearTimeout(timer);
     timer = 0;
   };
-  const button = el('button', { type: 'button', 'aria-label': name }, label);
+  const button = el('button', { type: 'button', 'aria-label': name, className: Math.abs(by) > 1 ? 'far' : 'near' }, label);
   button.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     stop();
@@ -747,8 +746,12 @@ function repeating(label, name, by) {
   return button;
 }
 
+/* a game against the AI puts what it needs under the thumb, in the place of the big steps */
 $('control').append(
   el('button', { type: 'button', className: 'analyze', onclick: () => analysis.toggle() }, 'Analyze'),
+  el('button', { type: 'button', className: 'game', onclick: () => play(PASS) }, 'Pass'),
+  el('button', { type: 'button', className: 'game', onclick: undo }, 'Undo'),
+  el('button', { type: 'button', className: 'game stop', onclick: resign }, 'Resign'),
   repeating('|<', 'First move', -1000), repeating('<<', 'Back ten moves', -10), repeating('<', 'Back', -1),
   repeating('>', 'Forward', 1), repeating('>>', 'Forward ten moves', 10), repeating('>|', 'Last move', 1000),
 );

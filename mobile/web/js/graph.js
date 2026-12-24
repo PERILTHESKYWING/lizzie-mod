@@ -84,17 +84,17 @@ export class Graph {
       this.head(x, top, foot);
       return;
     }
-    let most = 10;
+    let most = 15;
     for (const [, n] of known) if (n.analysis.score !== null) most = Math.max(most, Math.abs(n.analysis.score));
     const half = (foot - top) / 2;
-    const scoreY = (s) => y(50) - (s / most) * half * 0.94;
+    const scoreY = (s) => y(50) - (s / most) * half;
     this.curve(known.filter(([, n]) => n.analysis.score !== null), (i) => x(i), (n) => scoreY(n.analysis.score), 'rgb(255,0,255)', 1.2);
     this.curve(known, (i) => x(i), (n) => y(n.analysis.winrate), 'rgb(100,180,255)', 1.7);
     for (const [i, n] of known) {
       const rank = rankOf(n);
       if (rank < 3) continue;
       ctx.beginPath();
-      ctx.arc(x(i), y(n.analysis.winrate), RANKS[rank].dot, 0, 7);
+      ctx.arc(x(i), y(n.analysis.winrate), RANKS[rank].dot * 0.7, 0, 7);
       ctx.fillStyle = RANKS[rank].colour;
       ctx.fill();
     }
@@ -143,31 +143,30 @@ export class Graph {
     ctx.stroke();
   }
 
-  /** The values where the marker is, beside it and never on top of each other. */
+  /** The two values at their markers, written on the curve with a dark edge instead of a box over it. */
   labels(list, at, w, top, foot) {
     const { ctx } = this;
-    ctx.font = '600 14px system-ui, sans-serif';
-    const height = 20;
-    const wide = list.map((l) => ctx.measureText(l.text).width + 12);
-    const room = Math.max(...wide) + 10;
-    const right = at + room < w - 4;
-    const place = list.map((l) => Math.max(top + height / 2, Math.min(foot - height / 2, l.y)));
-    if (list.length === 2 && Math.abs(place[0] - place[1]) < height + 1) {
-      const up = place[0] <= place[1] ? 0 : 1;
-      const mid = Math.max(top + height + 1, Math.min(foot - height - 1, (place[0] + place[1]) / 2));
-      place[up] = mid - height / 2 - 0.5;
-      place[1 - up] = mid + height / 2 + 0.5;
-    }
-    list.forEach((l, i) => {
-      const left = right ? at + 8 : at - 8 - wide[i];
-      ctx.fillStyle = 'rgba(15,16,18,.86)';
-      ctx.beginPath();
-      ctx.roundRect(left, place[i] - height / 2, wide[i], height, 4);
-      ctx.fill();
-      ctx.fillStyle = l.colour;
+    const gap = 14;
+    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(32,34,37,.9)';
+    const [upper, lower] = [...list].sort((a, b) => a.y - b.y);
+    const write = (l, y, free) => {
+      const wide = ctx.measureText(l.text).width;
+      let x = Math.max(4, Math.min(w - 4 - wide, at - wide / 2));
+      /* no room above or below the marker: beside it */
+      if (!free) {
+        y = Math.max(top + 5, Math.min(foot - 5, l.y));
+        x = at + 9 + wide < w - 4 ? at + 9 : at - 9 - wide;
+      }
       ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(l.text, left + 6, place[i] + 0.5);
-    });
+      ctx.strokeText(l.text, x, y);
+      ctx.fillStyle = l.colour;
+      ctx.fillText(l.text, x, y);
+    };
+    write(upper, upper.y - gap, upper.y - gap > top);
+    if (lower) write(lower, lower.y + gap, lower.y + gap < foot + 2);
   }
 }

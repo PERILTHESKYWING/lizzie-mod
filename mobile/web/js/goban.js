@@ -130,6 +130,10 @@ export class Goban {
     const shown = view.moves || [];
     if (shown.length) this.paintCandidates(shown, stones);
     if (view.next) this.paintNext(view.next, shown);
+    /* last, so no ring or neighbour runs through a number */
+    for (const [i, m] of shown.entries()) {
+      if (this.weighty(m, i) && i < 9) this.order(i + 1, this.x(m.point) + this.square * 0.41, this.y(m.point) - this.square * 0.42);
+    }
     return this.paintAim();
   }
 
@@ -275,7 +279,7 @@ export class Goban {
 
   paintNumber(p, n, colour, last) {
     this.text(String(n), this.x(p), this.y(p), this.square * 0.62, this.square * 0.74,
-      last ? '#ff2a2a' : colour === BLACK ? '#fff' : '#000', FONT(10, 500));
+      last ? (colour === BLACK ? '#ff4a4a' : '#cc0000') : colour === BLACK ? '#fff' : '#000', FONT(10, 500));
   }
 
   paintNumbers(stones) {
@@ -375,7 +379,7 @@ export class Goban {
       if (m.point === PASS || stones[m.point]) continue;
       const share = m.visits / most;
       const isNext = m.point === next;
-      const plain = i > 0 && !isNext && (share <= 0.03 || i >= 10);
+      const plain = !this.weighty(m, i);
       const x = this.x(m.point);
       const y = this.y(m.point);
       const r = radius + square / 60;
@@ -404,15 +408,22 @@ export class Goban {
         this.text(score, x, y + square * 0.21, square * 0.36, square * 0.66, '#000');
       } else {
         const value = this.view.label === 'score' ? score : this.view.label === 'visits' ? visitsText(m.visits) : win;
-        this.text(value, x, y, square * 0.52, square * 0.86, '#000');
+        this.text(value, x, y, square * 0.52, square * 0.93, '#000');
       }
-      if (i < 9) this.order(i + 1, x + square * 0.41, y - square * 0.42);
     }
+  }
+
+  /** Whether a candidate gets numbers; the ones hardly looked at are only a tint, as on the desktop. */
+  weighty(m, i) {
+    const { moves, next, node } = this.view;
+    if (m.point === PASS || node.board.stones[m.point]) return false;
+    if (i === 0 || (next && next.move.point === m.point)) return true;
+    return i < 10 && m.visits / Math.max(...moves.map((o) => o.visits)) > 0.03;
   }
 
   order(n, x, y) {
     const { ctx, square } = this;
-    const px = square * 0.36;
+    const px = Math.max(square * 0.36, 8 * this.dpr);
     ctx.fillStyle = '#ffc800';
     ctx.fillRect(x - px * 0.32, y - px * 0.44, px * 0.64, px * 0.88);
     this.text(String(n), x, y, px, px, '#000');
@@ -443,6 +454,14 @@ export class Goban {
     ctx.strokeStyle = colour === BLACK ? '#000' : '#fff';
     const dash = ((radius + square / 60) * 2 * Math.PI) / 16;
     ctx.setLineDash([dash * 1.15, dash * 0.85]);
+    if (colour === WHITE) {
+      /* white dashes would sink into the wood */
+      const { lineWidth, strokeStyle } = ctx;
+      ctx.lineWidth = lineWidth + 1.4 * this.dpr;
+      ctx.strokeStyle = 'rgba(0,0,0,.4)';
+      ctx.stroke();
+      Object.assign(ctx, { lineWidth, strokeStyle });
+    }
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -474,6 +493,22 @@ export class Goban {
     const n = this.view.size;
     if (px < 0 || py < 0 || px > this.side || py > this.side || x < 0 || y < 0 || x >= n || y >= n) return null;
     return y * n + x;
+  }
+
+  /** The candidate a quick tap means: a disc is smaller than a fingertip, so a near miss counts. */
+  meant(e, point) {
+    const { moves = [], line } = this.view;
+    if (line || !moves.length || moves.some((m) => m.point === point)) return point;
+    const box = this.canvas.getBoundingClientRect();
+    const px = (e.clientX - box.left) * this.dpr;
+    const py = (e.clientY - box.top) * this.dpr;
+    let best = point;
+    let least = Math.min(this.square * 0.85, 16 * this.dpr);
+    moves.forEach((m, i) => {
+      const d = Math.hypot(this.x(m.point) - px, this.y(m.point) - py);
+      if (d < least && this.weighty(m, i)) [best, least] = [m.point, d];
+    });
+    return best;
   }
 
   touch() {
@@ -542,7 +577,9 @@ export class Goban {
       const point = moved ? this.aim : start.point;
       start = null;
       aim(null);
-      if (!lost && point !== null) this.onTap(point, !moved && e.timeStamp - time < 350);
+      if (lost || point === null) return;
+      const quick = !moved && e.timeStamp - time < 350;
+      this.onTap(quick ? this.meant(e, point) : point, quick);
     };
     canvas.addEventListener('pointerup', (e) => end(e, false));
     canvas.addEventListener('pointercancel', (e) => end(e, true));

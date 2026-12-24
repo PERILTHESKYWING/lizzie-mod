@@ -34,8 +34,8 @@ export function newGame(going = false) {
     visits.hidden = o.kind !== 'katago';
     colour.hidden = o.kind === 'none';
   };
-  const kinds = [['human', 'Human-like'], ['katago', 'KataGo']];
-  if (!going) kinds.push(['none', 'Nobody']);
+  const kinds = [['human', 'HumanSL'], ['katago', 'KataGo']];
+  if (!going) kinds.push(['none', 'None']);
   else if (o.kind === 'none') o.kind = 'human';
   const body = [
     row('Opponent', segments(kinds, o.kind, (v) => {
