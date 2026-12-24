@@ -10,6 +10,7 @@ import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -55,6 +56,11 @@ interface StudyDesk extends HumanNetworkSource {
   /** Puts the game in {@code record} on the board; {@code then} runs when it is there. */
   void open(Path record, Runnable then);
 
+  /** How the game on the board ended, as its record says, such as "B+3.5"; "" when unknown. */
+  default String result() {
+    return "";
+  }
+
   /** Which proverbs came up in the games looked at. */
   ProverbBook proverbs();
 
@@ -69,6 +75,11 @@ interface StudyDesk extends HumanNetworkSource {
 
   /** The main board's bounds in the window's layered pane, or null when unknown. */
   Rectangle boardArea();
+
+  /** The theme's picture of a stone at a size in pixels, or null for a plain one. */
+  default BufferedImage stone(boolean black, int size) {
+    return null;
+  }
 
   /** What the tools draw over the main board; one drawing at a time. */
   StudyBoard drawing();
