@@ -110,7 +110,9 @@ public final class TsumegoReport {
 
   /** Board coordinate as Lizzie writes it: letters without I, rows counted from the bottom. */
   public static String coordinate(int x, int y, int boardHeight) {
-    return LETTERS.charAt(x) + String.valueOf(boardHeight - y);
+    String row = String.valueOf(boardHeight - y);
+    // Past Z Lizzie numbers the columns too.
+    return x < LETTERS.length() ? LETTERS.charAt(x) + row : (x + 1) + "-" + row;
   }
 
   private static String points(List<int[]> moves, int boardHeight) {

@@ -98,12 +98,13 @@ final class InfoPanelText {
 
   /**
    * The font of the rules caption, which sits between the two stones at the top of a panel {@code
-   * width} wide: the panel font, made smaller when the caption would reach the stones, whose
-   * diameters add up to {@code stones}. It keeps kerning, so the digits of "中国规则2027" are drawn.
+   * width} wide: the panel font, made smaller when the caption would reach the larger stone, {@code
+   * stone} wide (the caption is centred between them). It keeps kerning, so the digits of
+   * "中国规则2027" are drawn.
    */
-  static Font captionFont(Graphics2D g, Font panelFont, String caption, int width, int stones) {
+  static Font captionFont(Graphics2D g, Font panelFont, String caption, int width, int stone) {
     int size = panelFont.getSize();
-    int room = width / 2 - stones / 2 - 4;
+    int room = width / 2 - stone - 8;
     Font font = FittedFont.fit(g, panelFont, Font.PLAIN, caption, size, room, size);
     // fit rounds the size, which can leave the caption a few pixels too wide.
     while (font.getSize2D() > MIN_CAPTION_SIZE

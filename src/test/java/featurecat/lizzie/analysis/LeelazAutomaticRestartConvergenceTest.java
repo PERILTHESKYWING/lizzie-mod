@@ -355,7 +355,7 @@ class LeelazAutomaticRestartConvergenceTest {
               prepared
                   .execute(successor -> CompletableFuture.completedFuture(null))
                   .get(POSITIVE_WAIT_SECONDS, TimeUnit.SECONDS));
-      assertTrue(engine.startCompleted.await(POSITIVE_WAIT_SECONDS, TimeUnit.SECONDS));
+      awaitRestart(engine, restored);
       assertTrue(
           waitForRawCommandPrefix(
               engine.transport, "name", POSITIVE_WAIT_SECONDS, TimeUnit.SECONDS));
@@ -1846,6 +1846,16 @@ class LeelazAutomaticRestartConvergenceTest {
     throw new IllegalArgumentException("Missing numbered command prefix " + commandPrefix);
   }
 
+  /** Waits for the restart to start the engine again, or fails with the reason it was refused. */
+  private static void awaitRestart(ConvergingRestartLeelaz engine, CompletableFuture<?> restored)
+      throws Exception {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(POSITIVE_WAIT_SECONDS);
+    while (!engine.startCompleted.await(10L, TimeUnit.MILLISECONDS)) {
+      if (restored.isCompletedExceptionally()) restored.get();
+      assertTrue(System.nanoTime() < deadline, "the engine must be started again");
+    }
+  }
+
   private static boolean waitForRawCommandPrefix(
       ExactSnapshotRestoreProtocolFixture.Transport transport,
       String prefix,
@@ -2215,78 +2225,76 @@ class LeelazAutomaticRestartConvergenceTest {
     }
 
     private void installProtocol() {
-      transport =
-          ExactSnapshotRestoreProtocolFixture.install(
-              this,
-              command -> {
-                if (beforeCommand != null) {
-                  beforeCommand.onCommand(command);
-                }
-                if (command.startsWith("play ")) {
-                  String[] parts = command.split("\\s+");
-                  if (!"pass".equalsIgnoreCase(parts[2])) {
-                    engineStones.put(
-                        parts[2].toUpperCase(Locale.ROOT),
-                        "B".equalsIgnoreCase(parts[1]) ? Stone.BLACK : Stone.WHITE);
-                  }
-                  engineBlackToPlay = "W".equalsIgnoreCase(parts[1]);
-                } else if (command.equals("clear_board")) {
-                  clearBoardCount.incrementAndGet();
-                  engineStones.clear();
-                  engineBlackToPlay = true;
-                } else if (command.startsWith("boardsize ")) {
-                  engineBoardWidth =
-                      Integer.parseInt(command.substring("boardsize ".length()).trim());
-                  engineBoardHeight = engineBoardWidth;
-                  engineStones.clear();
-                  engineBlackToPlay = true;
-                } else if (command.startsWith("rectangular_boardsize ")) {
-                  String[] parts = command.split("\\s+");
-                  engineBoardWidth = Integer.parseInt(parts[1]);
-                  engineBoardHeight = Integer.parseInt(parts[2]);
-                  engineStones.clear();
-                  engineBlackToPlay = true;
-                } else if (command.startsWith("komi ")) {
-                  engineKomi = Double.parseDouble(command.substring("komi ".length()).trim());
-                } else if (command.startsWith("loadsgf ")
-                    || command.equals("set_position")
-                    || command.startsWith("set_position ")) {
-                  int count = loadSgfCount.incrementAndGet();
-                  if (count >= failLoadSgfAt) {
-                    return ExactSnapshotRestoreProtocolFixture.Response.error(
-                        "controlled catch-up restore failure");
-                  }
-                  if (command.startsWith("loadsgf ")) {
-                    String sgfPath = command.substring("loadsgf ".length()).trim();
-                    String sgf = Files.readString(Path.of(sgfPath));
-                    applySnapshotSgf(sgf);
-                  } else {
-                    applySetPosition(command);
-                  }
-                  if (blockFirstLoadSgf && count == 1) {
-                    // Hold the frozen route in flight so the test can navigate deterministically.
-                    return null;
-                  }
-                  if (blockSecondLoadSgf && count == 2) {
-                    // Hold the first catch-up route so the test can navigate deterministically.
-                    return null;
-                  }
-                  if (blockThirdLoadSgf && count == 3) {
-                    // Hold a navigation tail restore until the lifecycle fence has responded.
-                    return null;
-                  }
-                } else if (command.startsWith("kata-analyze")) {
-                  analyzeCount.incrementAndGet();
-                } else if (command.equals("name")) {
-                  if (failFence) {
-                    return ExactSnapshotRestoreProtocolFixture.Response.error(
-                        "controlled mirror fence failure");
-                  }
-                  // The board fence is the final gate; tests settle it explicitly.
-                  return null;
-                }
-                return ExactSnapshotRestoreProtocolFixture.Response.success();
-              });
+      transport = ExactSnapshotRestoreProtocolFixture.install(this, this::answer);
+    }
+
+    private ExactSnapshotRestoreProtocolFixture.Response answer(String command) throws Exception {
+      if (beforeCommand != null) {
+        beforeCommand.onCommand(command);
+      }
+      if (command.startsWith("play ")) {
+        String[] parts = command.split("\\s+");
+        if (!"pass".equalsIgnoreCase(parts[2])) {
+          engineStones.put(
+              parts[2].toUpperCase(Locale.ROOT),
+              "B".equalsIgnoreCase(parts[1]) ? Stone.BLACK : Stone.WHITE);
+        }
+        engineBlackToPlay = "W".equalsIgnoreCase(parts[1]);
+      } else if (command.equals("clear_board")) {
+        clearBoardCount.incrementAndGet();
+        engineStones.clear();
+        engineBlackToPlay = true;
+      } else if (command.startsWith("boardsize ")) {
+        engineBoardWidth = Integer.parseInt(command.substring("boardsize ".length()).trim());
+        engineBoardHeight = engineBoardWidth;
+        engineStones.clear();
+        engineBlackToPlay = true;
+      } else if (command.startsWith("rectangular_boardsize ")) {
+        String[] parts = command.split("\\s+");
+        engineBoardWidth = Integer.parseInt(parts[1]);
+        engineBoardHeight = Integer.parseInt(parts[2]);
+        engineStones.clear();
+        engineBlackToPlay = true;
+      } else if (command.startsWith("komi ")) {
+        engineKomi = Double.parseDouble(command.substring("komi ".length()).trim());
+      } else if (command.startsWith("loadsgf ")
+          || command.equals("set_position")
+          || command.startsWith("set_position ")) {
+        int count = loadSgfCount.incrementAndGet();
+        if (count >= failLoadSgfAt) {
+          return ExactSnapshotRestoreProtocolFixture.Response.error(
+              "controlled catch-up restore failure");
+        }
+        if (command.startsWith("loadsgf ")) {
+          String sgfPath = command.substring("loadsgf ".length()).trim();
+          String sgf = Files.readString(Path.of(sgfPath));
+          applySnapshotSgf(sgf);
+        } else {
+          applySetPosition(command);
+        }
+        if (blockFirstLoadSgf && count == 1) {
+          // Hold the frozen route in flight so the test can navigate deterministically.
+          return null;
+        }
+        if (blockSecondLoadSgf && count == 2) {
+          // Hold the first catch-up route so the test can navigate deterministically.
+          return null;
+        }
+        if (blockThirdLoadSgf && count == 3) {
+          // Hold a navigation tail restore until the lifecycle fence has responded.
+          return null;
+        }
+      } else if (command.startsWith("kata-analyze")) {
+        analyzeCount.incrementAndGet();
+      } else if (command.equals("name")) {
+        if (failFence) {
+          return ExactSnapshotRestoreProtocolFixture.Response.error(
+              "controlled mirror fence failure");
+        }
+        // The board fence is the final gate; tests settle it explicitly.
+        return null;
+      }
+      return ExactSnapshotRestoreProtocolFixture.Response.success();
     }
 
     @Override
@@ -2304,8 +2312,11 @@ class LeelazAutomaticRestartConvergenceTest {
       isCheckingName = delayReadyAfterStart;
       isNormalEnd = false;
       isDownWithError = false;
-      installProtocol();
-      if (freshReaderOnStart) installFreshCommandOutputForTest(transport);
+      if (freshReaderOnStart) {
+        transport = ExactSnapshotRestoreProtocolFixture.installFresh(this, this::answer);
+      } else {
+        installProtocol();
+      }
       // A replacement reader must discover its own capabilities, just like a real restart.
       advertiseCommandsForTest(List.of("protocol_version", "loadsgf", "kata-analyze"));
       startCompleted.countDown();

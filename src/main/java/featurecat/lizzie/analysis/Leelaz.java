@@ -371,13 +371,11 @@ public class Leelaz {
   private volatile List<MoveData> bestMoves;
   private final Object previousAnalysisSummaryLock = new Object();
   private AnalysisSummaryBatch previousAnalysisSummaryBatch;
-  // public boolean canGetGenmoveInfo = false;
   private boolean underPonder = false;
   public boolean canGetSummaryInfo = false;
   // public boolean canGetChatInfo = false;
   // public boolean canGetGenmoveInfoGen = false;
   // public boolean getGenmoveInfoPrevious= false;
-  // private List<LeelazListener> listeners;
 
   private boolean isPondering;
   long startPonderTime;
@@ -1547,7 +1545,7 @@ public class Leelaz {
           tryToDignostic(
               Lizzie.resourceBundle.getString("Leelaz.engineFailed")
                   + ": "
-                  + (e.getLocalizedMessage() == null ? "远程算力连接失败" : e.getLocalizedMessage()),
+                  + (e.getLocalizedMessage() == null ? e : e.getLocalizedMessage()),
               true);
         } catch (JSONException diagnosticError) {
           diagnosticError.printStackTrace();

@@ -412,7 +412,7 @@ public class NewAnaGameDialog extends JDialog {
     chkUseTime = new JFontCheckBox(resourceBundle.getString("NewAnaGameDialog.moveTime"));
     contentPanel.add(chkUseTime, gbc_3); // ("AI每手用时(秒)"));
     // textFieldHandicap.addPropertyChangeListener(evt -> modifyHandicap());
-    textTime = new JTextField();
+    textTime = new JFontTextField();
     textTime.setDocument(new IntDocument());
     textTime.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
     textTime.setText(String.valueOf(Lizzie.config.maxGameThinkingTimeSeconds));
@@ -437,7 +437,7 @@ public class NewAnaGameDialog extends JDialog {
     gbc_4.gridy = 8;
     chkUsePlayouts = new JFontCheckBox(resourceBundle.getString("NewAnaGameDialog.moveVisits"));
     contentPanel.add(chkUsePlayouts, gbc_4); // ("AI每手总计算量(选填)"));
-    textPlayouts = new JTextField();
+    textPlayouts = new JFontTextField();
     textPlayouts.setDocument(new IntDocument());
     textPlayouts.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
     textPlayouts.setText(LizzieFrame.toolbar.txtAutoPlayPlayouts.getText());
@@ -463,7 +463,7 @@ public class NewAnaGameDialog extends JDialog {
     chkUseFirstPlayouts =
         new JFontCheckBox(resourceBundle.getString("NewAnaGameDialog.firstVisits"));
     contentPanel.add(chkUseFirstPlayouts, gbc_5); // ("AI每手首位计算量(选填)"));
-    textFirstPlayouts = new JTextField();
+    textFirstPlayouts = new JFontTextField();
     textFirstPlayouts.setDocument(new IntDocument());
     textFirstPlayouts.setFont(
         new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
@@ -586,7 +586,7 @@ public class NewAnaGameDialog extends JDialog {
     gbc_lblDisableWRNInGame.gridy = 13;
     contentPanel.add(lblDisableWRNInGame, gbc_lblDisableWRNInGame);
 
-    JCheckBox chkDisableWRNInGame = new JCheckBox();
+    JFontCheckBox chkDisableWRNInGame = new JFontCheckBox();
     GridBagConstraints gbc_chkDisableWRNInGame = new GridBagConstraints();
     gbc_chkDisableWRNInGame.anchor = GridBagConstraints.WEST;
     gbc_chkDisableWRNInGame.insets = new Insets(0, 0, 5, 0);

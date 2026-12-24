@@ -466,8 +466,8 @@ public class WinrateGraph {
     int step = Math.max(1, preferred.height + 1);
     int[] dys = {-step, step, -2 * step, 2 * step, -3 * step, 3 * step};
     int[] dxs = {0, preferred.width + 4, -(preferred.width + 4)};
-    for (int dy : dys) {
-      for (int dx : dxs) {
+    for (int dx : dxs) {
+      for (int dy : dys) {
         Rectangle candidate =
             clampToBounds(
                 new Rectangle(
@@ -1162,7 +1162,7 @@ public class WinrateGraph {
       lastOkMove = -1;
       movenum = node.getData().moveNumber - 1;
       if (engineGamePlaying() || Lizzie.board.isPkBoard) {
-        setMaxScoreLead(node);
+        setMaxScoreLead(node, 0);
         if (whiteKataScoreMode()) {
           double lastscoreMean = -500;
           int curmovenum = -1;
@@ -1266,9 +1266,7 @@ public class WinrateGraph {
                 new Font(
                     Config.sysDefaultFontName, Font.BOLD, largeEnough ? Utils.zoomOut(14) : 13);
             g.setFont(f);
-            int mScoreHeight =
-                scoreLeadAnchorY(posy, height, convertScoreLead(drawcurscoreMean), maxScoreLead)
-                    - 3;
+            int mScoreHeight = scoreLabelY(posy, height, drawcurscoreMean);
             int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
             int up = origParams[1] + fontHeigt;
             int down = origParams[1] + origParams[3];
@@ -1385,9 +1383,7 @@ public class WinrateGraph {
                 new Font(
                     Config.sysDefaultFontName, Font.BOLD, largeEnough ? Utils.zoomOut(14) : 13);
             g.setFont(f);
-            int mScoreHeight =
-                scoreLeadAnchorY(posy, height, convertScoreLead(drawcurscoreMean), maxScoreLead)
-                    - 3;
+            int mScoreHeight = scoreLabelY(posy, height, drawcurscoreMean);
             int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
             int up = origParams[1] + fontHeigt;
             int down = origParams[1] + origParams[3];
@@ -1403,15 +1399,15 @@ public class WinrateGraph {
         }
       } else if (Lizzie.board.isKataBoard
           || (Lizzie.leelaz != null && (Lizzie.leelaz.isSai || Lizzie.leelaz.isKatago))) {
-        setMaxScoreLead(node);
+        boolean withKomi = Lizzie.config.showKataGoScoreLeadWithKomi;
+        double komi = withKomi ? Lizzie.board.getHistory().getGameInfo().getKomi() : 0;
+        setMaxScoreLead(node, komi);
         double lastscoreMean = -500;
         lastNodeOk = false;
         while (node.previous().isPresent()) {
           if (node.getData().getPlayouts() > 0) {
 
-            double curscoreMean = blackPerspectiveScoreMean(node.getData());
-            if (Lizzie.config.showKataGoScoreLeadWithKomi)
-              curscoreMean = curscoreMean + Lizzie.board.getHistory().getGameInfo().getKomi();
+            double curscoreMean = blackPerspectiveScoreMean(node.getData()) + komi;
 
             if (node == curMove
                 || (curMove.previous().isPresent()
@@ -1500,8 +1496,7 @@ public class WinrateGraph {
       g.setColor(Color.YELLOW);
       Font f = new Font(Config.sysDefaultFontName, Font.BOLD, largeEnough ? Utils.zoomOut(14) : 14);
       g.setFont(f);
-      int mScoreHeight =
-          scoreLeadAnchorY(posy, height, convertScoreLead(drawmSoreMean), maxScoreLead) - 3;
+      int mScoreHeight = scoreLabelY(posy, height, drawmSoreMean);
       int oriScoreHeight = mScoreHeight;
       int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
       int up = origParams[1] + fontHeigt;
@@ -1523,8 +1518,6 @@ public class WinrateGraph {
       String scoreString = formatScoreLead(drawmSoreMean, Lizzie.resourceBundle);
       int stringWidth = g.getFontMetrics().stringWidth(scoreString);
       int x = posx + (mScoreMoveNum * width / numMoves) - stringWidth / 2;
-      x = Math.max(x, origParams[0]);
-      x = Math.min(x, origParams[0] + origParams[2] - stringWidth);
       drawPlacedString(g, scoreString, x, mScoreHeight, graphTextBoxes);
     }
 
@@ -1547,17 +1540,21 @@ public class WinrateGraph {
       int x = posx + (cmovenum * width / numMoves) - stringWidth / 2;
       x = Math.max(x, origParams[0]);
       x = Math.min(x, origParams[0] + origParams[2] - stringWidth);
-      if (mx >= 0) {
-        if (Math.abs(x - mx) < stringWidth) noC = true;
+      if (mx >= 0 && Math.abs(x - mx) < stringWidth) noC = true;
+      if (curScoreMoveNum >= 0) {
+        int scoreX = posx + curScoreMoveNum * width / numMoves;
+        int scoreY = scoreLabelY(posy, height, drawCurSoreMean) + WinrateGraphStyle.SCORE_LABEL_GAP;
+        graphTextBoxes.add(WinrateGraphStyle.markerBox(scoreX, scoreY));
       }
       drawPlacedString(g, wrString, x, cwrHeight, graphTextBoxes);
+      graphTextBoxes.add(
+          WinrateGraphStyle.markerBox(posx + cmovenum * width / numMoves, oriWrHeight));
     }
     if (curScoreMoveNum >= 0) {
       g.setColor(Color.YELLOW);
       Font f = new Font(Config.sysDefaultFontName, Font.BOLD, largeEnough ? Utils.zoomOut(14) : 14);
       g.setFont(f);
-      int cScoreHeight =
-          scoreLeadAnchorY(posy, height, convertScoreLead(drawCurSoreMean), maxScoreLead) - 3;
+      int cScoreHeight = scoreLabelY(posy, height, drawCurSoreMean);
       int oriScoreHeight = cScoreHeight;
       int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
       int up = origParams[1] + fontHeigt;
@@ -1594,8 +1591,6 @@ public class WinrateGraph {
       String scoreString = formatScoreLead(drawCurSoreMean, Lizzie.resourceBundle);
       int stringWidth = g.getFontMetrics().stringWidth(scoreString);
       int x = posx + (curScoreMoveNum * width / numMoves) - stringWidth / 2;
-      x = Math.max(x, origParams[0]);
-      x = Math.min(x, origParams[0] + origParams[2] - stringWidth);
       drawPlacedString(g, scoreString, x, cScoreHeight, graphTextBoxes);
     }
     if (width >= 150) {
@@ -1736,7 +1731,7 @@ public class WinrateGraph {
     FontMetrics fm = g.getFontMetrics();
     int textWidth = fm.stringWidth(text);
     int textHeight = fm.getAscent() + fm.getDescent();
-    Rectangle bounds = new Rectangle(origParams[0], origParams[1], origParams[2], origParams[3]);
+    Rectangle bounds = WinrateGraphStyle.labelBounds(origParams);
     Rectangle preferred =
         new Rectangle(preferredX, preferredY - fm.getAscent(), textWidth, textHeight);
     Rectangle placed = placeGraphLabelBox(preferred, bounds, occupied);
@@ -2088,21 +2083,25 @@ public class WinrateGraph {
     return new Color(200, 200, 200, 170);
   }
 
+  private int scoreLabelY(int posy, int height, double lead) {
+    return scoreLeadAnchorY(posy, height, convertScoreLead(lead), maxScoreLead)
+        - WinrateGraphStyle.SCORE_LABEL_GAP;
+  }
+
   private double convertScoreLead(double coreMean) {
     if (coreMean > maxScoreLead) return maxScoreLead;
     if (coreMean < 0 && Math.abs(coreMean) > maxScoreLead) return -maxScoreLead;
     return coreMean;
   }
 
-  private void setMaxScoreLead(BoardHistoryNode lastMove) {
+  /** Fits the scale to the largest lead on the curve; {@code komi} is what the curve adds. */
+  void setMaxScoreLead(BoardHistoryNode last, double komi) {
     resetMaxScoreLead();
-    while (lastMove.previous().isPresent()) {
-      Double scoreMean = Math.abs(lastMove.getData().scoreMean);
-      if (scoreMean > maxScoreLead) maxScoreLead = scoreMean;
-      lastMove = lastMove.previous().get();
+    for (BoardHistoryNode n = last; n != null; n = n.previous().orElse(null)) {
+      if (n.getData().getPlayouts() <= 0) continue;
+      double lead = Math.abs(blackPerspectiveScoreMean(n.getData()) + komi);
+      if (lead > maxScoreLead) maxScoreLead = lead;
     }
-    Double scoreMean = Math.abs(lastMove.getData().scoreMean);
-    if (scoreMean > maxScoreLead) maxScoreLead = scoreMean;
   }
 
   public void setMouseOverNode(BoardHistoryNode node) {

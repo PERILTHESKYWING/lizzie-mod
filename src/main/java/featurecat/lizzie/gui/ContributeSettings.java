@@ -326,6 +326,7 @@ public class ContributeSettings extends JDialog {
     mainPanel.add(lblPassword, gbc_lblPassword);
 
     txtPassword = new JPasswordField();
+    AppleStyleSupport.installTextFieldStyle(txtPassword);
     GridBagConstraints gbc_txtPassword = new GridBagConstraints();
     gbc_txtPassword.fill = GridBagConstraints.BOTH;
     gbc_txtPassword.insets = new Insets(0, 0, 5, 0);
@@ -393,7 +394,7 @@ public class ContributeSettings extends JDialog {
     panel_4.add(lblChkNoRatingMatches);
     lblChkNoRatingMatches.setToolTipText(noRatingMatchesTip);
 
-    chkNoRaingMatches = new JCheckBox();
+    chkNoRaingMatches = new JFontCheckBox();
     GridBagConstraints gbc_chkNoRaingMatches = new GridBagConstraints();
     gbc_chkNoRaingMatches.anchor = GridBagConstraints.WEST;
     gbc_chkNoRaingMatches.insets = new Insets(0, 0, 5, 0);

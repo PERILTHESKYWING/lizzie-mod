@@ -62,7 +62,7 @@ public final class HumanSlStrengthDialog extends JDialog {
     content.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
     content.add(status, BorderLayout.NORTH);
     content.add(progress, BorderLayout.CENTER);
-    JButton cancel = new JButton(text("HumanSL40.cancel"));
+    JButton cancel = new JFontButton(text("HumanSL40.cancel"));
     cancel.addActionListener(e -> dispose());
     JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
     actions.add(cancel);

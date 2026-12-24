@@ -145,8 +145,9 @@ public final class TsumegoSolveDialog extends JDialog {
     TsumegoPosition position =
         TsumegoProblems.fromColumns(
             Board.boardWidth, Board.boardHeight, columns(board.getStones()), attacker);
-    if (position == null) {
-      Utils.showMsg(bundle.getString("TsumegoSolve.noStones"));
+    String refusal = refusal(bundle, position);
+    if (refusal != null) {
+      Utils.showMsg(refusal);
       return false;
     }
     boolean black = blackToPlay != null ? blackToPlay : board.getHistory().isBlacksTurn();
@@ -158,6 +159,17 @@ public final class TsumegoSolveDialog extends JDialog {
             colourName(bundle, position.attacker()));
     new TsumegoSolveDialog(owner, board, bundle, position, toMove, header).setVisible(true);
     return true;
+  }
+
+  /** Why {@code position} cannot be solved, or null when it is worth trying. */
+  static String refusal(ResourceBundle bundle, TsumegoPosition position) {
+    if (position == null) {
+      return bundle.getString("TsumegoSolve.noStones");
+    }
+    int empty = TsumegoProblems.emptyPoints(position);
+    return empty <= TsumegoProblems.MAX_EMPTY
+        ? null
+        : MessageFormat.format(bundle.getString("TsumegoSolve.tooOpen"), empty);
   }
 
   static byte[] columns(Stone[] stones) {

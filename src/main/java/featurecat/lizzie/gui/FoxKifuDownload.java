@@ -25,7 +25,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
 import java.io.IOException;
-import java.text.DecimalFormat;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -229,7 +228,7 @@ public class FoxKifuDownload extends JFrame {
             }
           }
         });
-    TableCellRenderer tcr = new ColorTableCellRenderer();
+    TableCellRenderer tcr = new OnlineKifuList.RowRenderer();
     table.setDefaultRenderer(Object.class, tcr);
     scrollPane = new JScrollPane(table);
     getContentPane().add(scrollPane, BorderLayout.CENTER);
@@ -681,32 +680,13 @@ public class FoxKifuDownload extends JFrame {
     isComplete = jsonArray.length() < 100;
     String detectedNickname = null;
     for (int i = 0; i < jsonArray.length(); i++) {
-      JSONObject jsonObject = jsonArray.getJSONObject(i);
-      KifuInfo kifuInfo = new KifuInfo();
+      KifuInfo kifuInfo = readGame(jsonArray.optJSONObject(i));
+      if (kifuInfo == null) continue;
       kifuInfo.index = foxKifuInfos.size() + 1;
-      kifuInfo.playTime = jsonObject.getString("starttime");
-      kifuInfo.blackUid = jsonObject.optString("blackuid", "").trim();
-      if (kifuInfo.blackUid.isEmpty()) {
-        kifuInfo.blackUid = String.valueOf(jsonObject.optLong("blackuid"));
-      }
-      kifuInfo.whiteUid = jsonObject.optString("whiteuid", "").trim();
-      if (kifuInfo.whiteUid.isEmpty()) {
-        kifuInfo.whiteUid = String.valueOf(jsonObject.optLong("whiteuid"));
-      }
-      kifuInfo.blackName =
-          resolveFoxName(jsonObject, "blacknick", "blacknickname", "blackname", "blackenname");
-      kifuInfo.whiteName =
-          resolveFoxName(jsonObject, "whitenick", "whitenickname", "whitename", "whiteenname");
       if (detectedNickname == null) {
         if (kifuInfo.blackUid.equals(myUid)) detectedNickname = kifuInfo.blackName;
         else if (kifuInfo.whiteUid.equals(myUid)) detectedNickname = kifuInfo.whiteName;
       }
-      kifuInfo.blackRank = formatFoxRank(jsonObject.getInt("blackdan"), Lizzie.resourceBundle);
-      kifuInfo.whiteRank = formatFoxRank(jsonObject.getInt("whitedan"), Lizzie.resourceBundle);
-      kifuInfo.chessid = jsonObject.getString("chessid");
-      kifuInfo.totalMoves = jsonObject.getInt("movenum");
-      kifuInfo.isWin = isCurrentUserWin(jsonObject);
-      kifuInfo.result = buildResultText(jsonObject, kifuInfo.isWin);
       foxKifuInfos.add(kifuInfo);
     }
 
@@ -796,37 +776,51 @@ public class FoxKifuDownload extends JFrame {
     }
   }
 
-  private String buildResultText(JSONObject jsonObject, boolean isCurrentUserWin)
-      throws JSONException {
-    String result = "";
-    int winner = jsonObject.getInt("winner");
-    int point = jsonObject.getInt("point");
-    int rule = jsonObject.getInt("rule");
-    if (winner == 1 || winner == 2) {
-      if (winner == 1) {
-        result = Lizzie.resourceBundle.getString("FoxKifuDownload.black");
-      } else {
-        result = Lizzie.resourceBundle.getString("FoxKifuDownload.white");
+  /**
+   * One game of the list, or null when Fox sent it without what is needed to show and open it: one
+   * odd game must not hide the others or end the list.
+   */
+  KifuInfo readGame(JSONObject jsonObject) {
+    if (jsonObject == null || jsonObject.optString("chessid", "").isBlank()) return null;
+    try {
+      KifuInfo kifuInfo = new KifuInfo();
+      kifuInfo.playTime = jsonObject.optString("starttime", "");
+      kifuInfo.blackUid = jsonObject.optString("blackuid", "").trim();
+      if (kifuInfo.blackUid.isEmpty()) {
+        kifuInfo.blackUid = String.valueOf(jsonObject.optLong("blackuid"));
       }
-      if (point < 0) {
-        if (point == -1) result += Lizzie.resourceBundle.getString("FoxKifuDownload.winByRes");
-        else if (point == -2)
-          result += Lizzie.resourceBundle.getString("FoxKifuDownload.winByTime");
-        else result += Lizzie.resourceBundle.getString("FoxKifuDownload.win");
-      } else {
-        String unit = "";
-        if (rule == 1) unit = Lizzie.resourceBundle.getString("FoxKifuDownload.stones");
-        if (rule == 0) unit = Lizzie.resourceBundle.getString("FoxKifuDownload.points");
-        String scoreText = formatPointValue(point);
-        result +=
-            Lizzie.config.isChinese
-                ? Lizzie.resourceBundle.getString("FoxKifuDownload.win") + scoreText + unit
-                : " +" + scoreText + unit;
+      kifuInfo.whiteUid = jsonObject.optString("whiteuid", "").trim();
+      if (kifuInfo.whiteUid.isEmpty()) {
+        kifuInfo.whiteUid = String.valueOf(jsonObject.optLong("whiteuid"));
       }
-    } else {
-      result = Lizzie.resourceBundle.getString("FoxKifuDownload.other");
+      kifuInfo.blackName =
+          resolveFoxName(jsonObject, "blacknick", "blacknickname", "blackname", "blackenname");
+      kifuInfo.whiteName =
+          resolveFoxName(jsonObject, "whitenick", "whitenickname", "whitename", "whiteenname");
+      kifuInfo.blackRank = rankOf(jsonObject, "blackdan");
+      kifuInfo.whiteRank = rankOf(jsonObject, "whitedan");
+      kifuInfo.chessid = jsonObject.optString("chessid");
+      kifuInfo.totalMoves = jsonObject.optInt("movenum");
+      kifuInfo.isWin = isCurrentUserWin(jsonObject);
+      kifuInfo.result = resultOf(jsonObject);
+      return kifuInfo;
+    } catch (JSONException e) {
+      return null;
     }
-    return result;
+  }
+
+  private static String rankOf(JSONObject jsonObject, String key) {
+    return jsonObject.has(key) ? formatFoxRank(jsonObject.optInt(key), Lizzie.resourceBundle) : "";
+  }
+
+  /** The missing margin of a won game reads -3, so it is not taken for 0. */
+  private static String resultOf(JSONObject jsonObject) {
+    return OnlineKifuList.result(
+        jsonObject.optInt("winner", -1),
+        jsonObject.optInt("point", -3),
+        jsonObject.optInt("rule", -1),
+        Lizzie.config.isChinese,
+        key -> Lizzie.resourceBundle.getString("FoxKifuDownload." + key));
   }
 
   static String formatFoxRank(int rawRank, ResourceBundle resources) {
@@ -842,12 +836,8 @@ public class FoxKifuDownload extends JFrame {
         : (Math.abs(rank) + 1) + resources.getString("FoxKifuDownload.rank.kyu");
   }
 
-  private String formatPointValue(int point) {
-    return new DecimalFormat("0.##").format(point / 100.0d);
-  }
-
   private boolean isCurrentUserWin(JSONObject jsonObject) throws JSONException {
-    int winner = jsonObject.getInt("winner");
+    int winner = jsonObject.optInt("winner");
     if (winner == 1) return String.valueOf(jsonObject.optLong("blackuid")).equals(myUid);
     if (winner == 2) return String.valueOf(jsonObject.optLong("whiteuid")).equals(myUid);
     return false;
@@ -964,6 +954,9 @@ public class FoxKifuDownload extends JFrame {
     if (recentSearches.isEmpty()) {
       JLabel empty = new JFontLabel(Lizzie.resourceBundle.getString("FoxKifuDownload.recentEmpty"));
       empty.setForeground(Color.GRAY);
+      // As tall as the row's button, so the text stands level with it.
+      Dimension size = empty.getPreferredSize();
+      empty.setPreferredSize(new Dimension(size.width, size.height + 10));
       recentSearchesPanel.add(empty);
     } else {
       for (int i = 0; i < recentSearches.size(); i++) {
@@ -1085,21 +1078,6 @@ public class FoxKifuDownload extends JFrame {
       current = "";
       pendingPrevious = null;
     }
-  }
-}
-
-class ColorTableCellRenderer extends DefaultTableCellRenderer {
-
-  public Component getTableCellRendererComponent(
-      JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-    super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
-    setHorizontalAlignment(CENTER);
-    if (table.getValueAt(row, 9).toString().equals("true")) {
-      setForeground(Color.RED);
-    } else {
-      setForeground(Color.GRAY);
-    }
-    return this;
   }
 }
 

@@ -107,7 +107,7 @@ public class AutoPlay extends JFrame {
           }
         });
 
-    txtAutoPlayBranch = new JTextField();
+    txtAutoPlayBranch = new JFontTextField();
     txtAutoPlayBranch.setBounds(180, 114, 66, 24);
     contentPane.add(txtAutoPlayBranch);
     txtAutoPlayBranch.setText(

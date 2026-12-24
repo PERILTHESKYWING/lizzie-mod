@@ -681,6 +681,20 @@ class BlunderListPanelLayoutTest {
   }
 
   @Test
+  void theCommentIsReadableWhileItIsTyped() throws Exception {
+    edt(
+        () -> {
+          javax.swing.JTextPane editor = new javax.swing.JTextPane();
+          for (Color fill : new Color[] {new Color(30, 33, 38, 200), new Color(247, 249, 248)}) {
+            Lizzie.config.commentBackgroundColor = fill;
+            SidebarPanel.styleCommentEditor(editor);
+            assertTrue(contrastRatio(editor.getForeground(), editor.getBackground()) >= 7);
+            assertEquals(editor.getForeground(), editor.getCaretColor());
+          }
+        });
+  }
+
+  @Test
   void establishedOpaqueLightAndDarkPalettesRemainUnchanged() throws Exception {
     edt(
         () -> {

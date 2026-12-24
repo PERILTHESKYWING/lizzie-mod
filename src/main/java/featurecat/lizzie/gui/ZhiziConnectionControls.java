@@ -41,7 +41,7 @@ final class ZhiziConnectionControls extends JPanel {
   private final Consumer<Boolean> busy;
   private final BiFunction<String, String, String> text;
   private final JLabel status = new JLabel();
-  private final JButton disconnect = new JButton();
+  private final JButton disconnect = new JFontButton();
   private final Timer refresh;
   private boolean closing;
   private boolean disposed;

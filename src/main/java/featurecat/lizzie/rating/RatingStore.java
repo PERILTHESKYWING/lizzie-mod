@@ -27,6 +27,9 @@ public final class RatingStore {
   private final Path file;
   private final Map<String, GameRating> ratings = new HashMap<>();
 
+  /** The file ends in the middle of a line: the next one must not be glued to it. */
+  private boolean cutOff;
+
   private RatingStore(Path file) {
     this.file = file;
   }
@@ -41,6 +44,7 @@ public final class RatingStore {
   private void load() {
     if (!Files.isRegularFile(file)) return;
     try {
+      cutOff = endsMidLine(file);
       for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
         if (line.isBlank()) continue;
         try {
@@ -51,6 +55,15 @@ public final class RatingStore {
       }
     } catch (IOException e) {
       LOG.warn("Could not read rated games from {}", file, e);
+    }
+  }
+
+  private static boolean endsMidLine(Path file) throws IOException {
+    try (var in = Files.newByteChannel(file)) {
+      if (in.size() == 0) return false;
+      var last = java.nio.ByteBuffer.allocate(1);
+      in.position(in.size() - 1).read(last);
+      return last.get(0) != '\n';
     }
   }
 
@@ -76,6 +89,8 @@ public final class RatingStore {
     try (BufferedWriter out =
         Files.newBufferedWriter(
             file, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
+      if (cutOff) out.write('\n');
+      cutOff = false;
       out.write(rating.toJson().toString());
       out.write('\n');
     }

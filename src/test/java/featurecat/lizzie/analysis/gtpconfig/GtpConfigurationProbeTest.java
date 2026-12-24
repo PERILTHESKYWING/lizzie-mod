@@ -257,7 +257,7 @@ class GtpConfigurationProbeTest {
               IOException.class,
               () ->
                   new GtpConfigurationProbe()
-                      .inspect(fakeEngineCommand("stderr", "exit"), Duration.ofSeconds(2)));
+                      .inspect(fakeEngineCommand("stderr", "exit"), Duration.ofSeconds(10)));
 
       assertTrue(
           exited.getMessage().contains("Engine exited before configuration completed"),
@@ -276,6 +276,18 @@ class GtpConfigurationProbeTest {
     } finally {
       runtime.shutdown();
     }
+  }
+
+  @Test
+  void anEngineThatEndsSlowlyIsStillReportedAsExited() {
+    IOException exited =
+        assertThrows(
+            IOException.class,
+            () ->
+                new GtpConfigurationProbe()
+                    .inspect(fakeEngineCommand("exit-late"), Duration.ofSeconds(10)));
+
+    assertEquals("Engine exited before configuration completed", exited.getMessage());
   }
 
   @Test
@@ -804,6 +816,11 @@ class GtpConfigurationProbeTest {
           hangOnSchema = true;
         } else if ("exit".equals(arg)) {
           exitBeforeHandshake = true;
+        } else if ("exit-late".equals(arg)) {
+          // Its output ends well before the process does, as on a busy computer.
+          System.out.close();
+          Thread.sleep(500L);
+          return;
         } else if ("malformed-schema".equals(arg)) {
           malformedSchema = true;
         } else if ("malformed-save".equals(arg)) {

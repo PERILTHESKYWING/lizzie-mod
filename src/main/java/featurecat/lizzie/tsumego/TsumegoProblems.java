@@ -5,6 +5,12 @@ public final class TsumegoProblems {
   /** Lines added around the stones on sides where a defender stone reaches the edge of them. */
   public static final int MARGIN = 1;
 
+  /**
+   * More empty points than this in the region is a whole-board position, not a problem: the exact
+   * search never settles one, so it is not worth starting.
+   */
+  public static final int MAX_EMPTY = 90;
+
   private TsumegoProblems() {}
 
   /**
@@ -33,6 +39,19 @@ public final class TsumegoProblems {
     double black = (double) sum[TsumegoPosition.BLACK] / count[TsumegoPosition.BLACK];
     double white = (double) sum[TsumegoPosition.WHITE] / count[TsumegoPosition.WHITE];
     return black >= white ? TsumegoPosition.BLACK : TsumegoPosition.WHITE;
+  }
+
+  /** The empty points where a move of the problem may be played. */
+  public static int emptyPoints(TsumegoPosition position) {
+    int empty = 0;
+    for (int y = 0; y < position.height(); y++) {
+      for (int x = 0; x < position.width(); x++) {
+        if (position.inRegion(x, y) && position.stoneAt(x, y) == TsumegoPosition.EMPTY) {
+          empty++;
+        }
+      }
+    }
+    return empty;
   }
 
   /**

@@ -2,8 +2,8 @@ package featurecat.lizzie.update;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.gui.AppleStyleSupport;
 import featurecat.lizzie.gui.JFontButton;
-import featurecat.lizzie.gui.JFontLabel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -20,6 +20,7 @@ import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JTextArea;
@@ -92,11 +93,11 @@ public final class CheckUpdateDialog extends JDialog {
     JPanel header = new JPanel(new BorderLayout(0, 4));
     header.setOpaque(false);
 
-    JFontLabel versionLabel =
-        new JFontLabel(UpdateText.tr("WindowsUpdate.currentVersion", "当前版本", "Current version"));
+    JLabel versionLabel =
+        pageLabel(UpdateText.tr("WindowsUpdate.currentVersion", "当前版本", "Current version"));
     versionLabel.setForeground(mutedText());
 
-    JFontLabel versionValue = new JFontLabel(displayVersion());
+    JLabel versionValue = pageLabel(displayVersion());
     versionValue.setFont(versionValue.getFont().deriveFont(Font.BOLD, 16f));
 
     header.add(versionLabel, BorderLayout.NORTH);
@@ -108,8 +109,8 @@ public final class CheckUpdateDialog extends JDialog {
     JPanel form = new JPanel(new GridBagLayout());
     form.setOpaque(false);
 
-    JFontLabel channelLabel =
-        new JFontLabel(UpdateText.tr("WindowsUpdate.page.channel", "更新通道", "Update channel"));
+    JLabel channelLabel =
+        pageLabel(UpdateText.tr("WindowsUpdate.page.channel", "更新通道", "Update channel"));
     channelLabel.setLabelFor(stableButton);
 
     UpdateChannel current = UpdateChannel.current();
@@ -151,8 +152,8 @@ public final class CheckUpdateDialog extends JDialog {
     constraints.insets = new Insets(0, 0, 14, 0);
     form.add(channelRow, constraints);
 
-    JFontLabel sourceLabel =
-        new JFontLabel(UpdateText.tr("WindowsUpdate.page.source", "更新源", "Update source"));
+    JLabel sourceLabel =
+        pageLabel(UpdateText.tr("WindowsUpdate.page.source", "更新源", "Update source"));
     sourceLabel.setLabelFor(officialSourceButton);
 
     ButtonGroup sourceGroup = new ButtonGroup();
@@ -186,10 +187,8 @@ public final class CheckUpdateDialog extends JDialog {
     constraints.insets = new Insets(0, 0, 14, 0);
     form.add(sourceRow, constraints);
 
-    autoCheck.setOpaque(false);
-    autoCheck.setFont(stableButton.getFont());
-    autoDownload.setOpaque(false);
-    autoDownload.setFont(stableButton.getFont());
+    AppleStyleSupport.installCheckBoxStyle(autoCheck);
+    AppleStyleSupport.installCheckBoxStyle(autoDownload);
     autoDownload.setEnabled(autoCheck.isSelected());
     refreshAutoLabels(autoCheck, autoDownload);
     autoDownload.addActionListener(
@@ -252,7 +251,7 @@ public final class CheckUpdateDialog extends JDialog {
   }
 
   private JPanel buildFooter() {
-    JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+    JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
     footer.setOpaque(false);
     checkButton.addActionListener(e -> startCheck());
     offerButton.addActionListener(e -> coordinator.openOffer());
@@ -353,14 +352,16 @@ public final class CheckUpdateDialog extends JDialog {
     return githubSourceButton.isSelected() ? UpdateSource.GITHUB : UpdateSource.OFFICIAL_SITE;
   }
 
+  private static JLabel pageLabel(String text) {
+    JLabel label = new JLabel(text);
+    label.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
+    AppleStyleSupport.styleLabel(label);
+    return label;
+  }
+
   private static JRadioButton channelRadio(String text) {
     JRadioButton button = new JRadioButton(text);
-    button.setFont(new Font(Config.sysDefaultFontName, Font.PLAIN, Config.frameFontSize));
-    button.setOpaque(false);
-    button.setContentAreaFilled(false);
-    button.setFocusPainted(false);
-    button.setBorderPainted(false);
-    button.setBorder(BorderFactory.createEmptyBorder());
+    AppleStyleSupport.installRadioButtonStyle(button);
     button.setHorizontalAlignment(SwingConstants.LEFT);
     return button;
   }
