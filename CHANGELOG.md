@@ -4,6 +4,10 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Study tools: "Reach 5d" in "How hard was it?" no longer compares for ever when you step through the game meanwhile, a
+  count can be clicked while a Find is open, "What would they play?" keeps the other answers when you open a row early
+  and its "Play on" works again after the board moved, a failed "Ask why" gives the engine's moves back, reading ahead
+  goes on to other games when the first ones have nothing to read, and games you import reach the drills at once.
 - New in the Train menu: "Guess the next move", in a live game or one you opened. Put your move on the board before the
   player does and see which was better. In a live game a card tells you when a decisive moment comes.
 - Practice has three more drills. Puzzles: one position with one right move, as hard as you are strong, with a rating

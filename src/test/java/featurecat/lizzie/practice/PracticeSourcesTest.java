@@ -10,6 +10,7 @@ import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.PlayedGame;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
@@ -64,6 +65,16 @@ class PracticeSourcesTest {
     assertArrayEquals(new boolean[] {true, false, true, false}, game.black());
     PlayedGame longer = own.next(info -> true, 100).get(10, TimeUnit.SECONDS);
     assertTrue(longer.id().startsWith("classic-"), "too short, so one of the app's own");
+    own.close();
+  }
+
+  @Test
+  void aGameImportedLaterIsPlayedToo() throws Exception {
+    List<OpeningDatabase.GameRef> games = new ArrayList<>();
+    GameShelf own = shelf(games, "(;SZ[19];B[pd];W[dd];B[pq];W[dp])");
+    assertTrue(own.next(i -> true, 4).get(10, TimeUnit.SECONDS).id().startsWith("classic-"));
+    games.add(new OpeningDatabase.GameRef(42, INFO, true));
+    assertEquals("42", own.next(i -> true, 4).get(10, TimeUnit.SECONDS).id());
     own.close();
   }
 
