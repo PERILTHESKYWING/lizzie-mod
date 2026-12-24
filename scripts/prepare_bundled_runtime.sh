@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT_DIR/scripts/zip_tools.sh"
 CACHE_DIR="${CACHE_DIR:-$ROOT_DIR/.cache/java}"
 TEMURIN_REPO="${TEMURIN_REPO:-adoptium/temurin21-binaries}"
 TEMURIN_TAG="${TEMURIN_TAG:-}"
@@ -57,7 +58,7 @@ extract_zip_runtime() {
   tmp_dir="$(mktemp -d)"
   rm -rf "$dest_dir"
   mkdir -p "$dest_dir"
-  unzip -qo "$archive_path" -d "$tmp_dir"
+  zip_extract "$archive_path" "$tmp_dir"
   local top_dir
   top_dir="$(find "$tmp_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
   if [[ -z "$top_dir" ]]; then
@@ -88,7 +89,7 @@ extract_targz_runtime() {
 
 main() {
   require_cmd gh
-  require_cmd unzip
+  require_zip_tool
   require_cmd tar
 
   local tag
