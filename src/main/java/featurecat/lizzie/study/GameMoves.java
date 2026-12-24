@@ -78,6 +78,36 @@ public final class GameMoves {
     return move.pointsLost() >= MISTAKE && after < DECIDED && best > 1 - DECIDED;
   }
 
+  /**
+   * What a move of an analysed game was worth, or null when the search saw nothing.
+   *
+   * @param before the answer about the position it was played in
+   * @param after the answer about the position it led to
+   * @param question the position it was played in
+   */
+  public static StudyMove judge(
+      int number,
+      boolean black,
+      String played,
+      StudyAnswer before,
+      StudyAnswer after,
+      StudyQuery question) {
+    if (before == null || before.moves().isEmpty()) return null;
+    List<Candidate> candidates =
+        before.moves().stream()
+            .map(m -> new Candidate(m.move(), m.visits(), m.lead(), m.winrate()))
+            .toList();
+    boolean known = after != null && after.visits() > 0;
+    return judge(
+        number,
+        black,
+        played,
+        candidates,
+        known ? -after.lead() : Double.NaN,
+        known ? 1 - after.winrate() : Double.NaN,
+        question);
+  }
+
   private static StudyMove move(
       BoardHistoryNode before,
       BoardHistoryNode after,
@@ -85,22 +115,42 @@ public final class GameMoves {
     BoardData data = before.getData();
     List<Candidate> candidates = candidates(data);
     if (candidates.isEmpty()) return null;
-    Candidate best = candidates.get(0);
     int[] point = after.getData().lastMove.get();
-    String played = Board.convertCoordinatesToName(point[0], point[1]);
-    double lead = Double.NaN;
-    double winrate = Double.NaN;
+    BoardData next = after.getData();
+    boolean known = analysed(next);
+    return judge(
+        next.moveNumber,
+        data.blackToPlay,
+        Board.convertCoordinatesToName(point[0], point[1]),
+        candidates,
+        known
+            ? -sideToMove(next.scoreMean, next.scoreMeanIsBlackPerspective, next.blackToPlay)
+            : Double.NaN,
+        known ? 1 - next.winrate / 100 : Double.NaN,
+        query.apply(before));
+  }
+
+  /**
+   * @param leadAfter the player's lead by the search of the next position, or NaN; it counts when
+   *     the search before the move looked at the move too little
+   */
+  private static StudyMove judge(
+      int number,
+      boolean black,
+      String played,
+      List<Candidate> candidates,
+      double leadAfter,
+      double winrateAfter,
+      StudyQuery question) {
+    Candidate best = candidates.get(0);
+    double lead = leadAfter;
+    double winrate = winrateAfter;
     int enough = Math.max(LOOKED, best.visits() / 20);
     for (Candidate candidate : candidates) {
       if (candidate.move().equalsIgnoreCase(played) && candidate.visits() >= enough) {
         lead = candidate.lead();
         winrate = candidate.winrate();
       }
-    }
-    BoardData next = after.getData();
-    if (Double.isNaN(lead) && analysed(next)) {
-      lead = -sideToMove(next.scoreMean, next.scoreMeanIsBlackPerspective, next.blackToPlay);
-      winrate = 1 - next.winrate / 100;
     }
     if (Double.isNaN(lead)) return null;
     List<StudyMove.Choice> choices = new ArrayList<>();
@@ -110,15 +160,15 @@ public final class GameMoves {
           new StudyMove.Choice(candidate.move(), Math.max(0, best.lead() - candidate.lead())));
     }
     return new StudyMove(
-        after.getData().moveNumber,
-        data.blackToPlay,
+        number,
+        black,
         played,
         best.move().equalsIgnoreCase(played) ? 0 : Math.max(0, best.lead() - lead),
         best.lead(),
         best.winrate(),
         Math.max(0, best.winrate() - winrate),
         choices,
-        query.apply(before));
+        question);
   }
 
   private static boolean analysed(BoardData data) {

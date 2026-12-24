@@ -228,6 +228,14 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   next move) grows with `Staircase`; count, sente or gote and weakest group (`QuestionDrill`, `Questions`) ask KataGo and
   only take positions where the answer is clear. Every answer of every drill goes into one append-only
   `<workdir>/study/answers.jsonl` (`study/AnswerLog`); numbers about progress are counted from there.
+- My Fox games (Train menu, `gui/MyGamesTool`/`MyGamesHome`, `mygames/`): the player writes their Fox name once
+  (`study-fox-name`); finished games arrive through the explorer's Fox import (public, no login), are analysed by the study
+  engine (120 visits a move, `GameAnalysis`; it waits while the board is taken or live) and kept in `<workdir>/study/fox`.
+  A card (`gui/StudyCard`) says when one is ready; its button starts Grill Me on the game's biggest mistakes only.
+- Old mistakes (practice window's first drill, `gui/ComebackDrill`, `comeback/`): the biggest mistakes of the player's Fox
+  games come back 7, 30 and 90 days later, five a day, turned and with the colours swapped (`StudyQuery.turned`) so the
+  position has to be read again; after a right answer the board cuts to the old game. A miss starts the waiting over.
+- Grill Me's first answers go into the drills' answer log too (`GrillMeHost.answered`, `gui/GrillRecord`, kind "grill").
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.training.GrillGrade;
 import java.util.Optional;
 
 /** What Grill Me needs from the window, the board and the analysis engine. */
@@ -62,6 +63,14 @@ interface GrillMeHost {
 
   /** Whether an AI Coach game owns the board. */
   boolean coachActive();
+
+  /**
+   * The first answer to a puzzle was judged.
+   *
+   * @param position the position it was asked in
+   * @param millis how long the player thought
+   */
+  default void answered(BoardHistoryNode position, GrillGrade grade, long millis) {}
 
   /** Starts analysing the whole game, for a game that was not analysed yet. */
   void analyseGame();

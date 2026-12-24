@@ -37,6 +37,27 @@ public record GameMetadata(
     source = clean(source);
   }
 
+  /** What the root node of a record says about its game. */
+  public static GameMetadata of(SgfReader.Node root, String source) {
+    int[] size = SgfGameIndexer.parseSize(root.first("SZ"));
+    return new GameMetadata(
+        root.first("PB"),
+        root.first("PW"),
+        root.first("BR"),
+        root.first("WR"),
+        root.first("DT"),
+        SgfGameIndexer.firstNonBlank(root.first("EV"), root.first("GN")),
+        root.first("RO"),
+        root.first("PC"),
+        root.first("RE"),
+        size[0],
+        size[1],
+        root.first("RU"),
+        SgfGameIndexer.parseDouble(root.first("KM")),
+        SgfGameIndexer.parseInt(root.first("HA")),
+        source);
+  }
+
   private static String clean(String s) {
     if (s == null) return "";
     String t = s.trim().replace('\n', ' ').replace('\r', ' ');
