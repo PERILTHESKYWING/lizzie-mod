@@ -4,6 +4,8 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "Quiet music", off by default. A few plucked strings that follow the game: sparse while it is calm,
+  closer together when the position gets sharp.
 - New in the Train menu: "Highlights". The three to five big moments of a game as a short film, with the move that would
   have been better. Copy it and paste it into any chat, or save it as an animated picture.
 - New in the Train menu: "Proverbs". The old sayings your mistakes went against, each with the move, the answer that
