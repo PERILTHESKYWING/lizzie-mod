@@ -426,9 +426,10 @@ public final class ControlledGtpPeer {
       }
       try {
         int visits = 10 + analysisCount;
-        emitAnalysisLine(analysisMove(), visits);
+        // On record before it is sent: a test may end this process as soon as the line arrives.
         analysisCount++;
         writeStateUnchecked();
+        emitAnalysisLine(analysisMove(), visits);
       } catch (IOException error) {
         analysisActive = false;
         throw new UncheckedIOException(error);
