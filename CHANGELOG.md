@@ -4,6 +4,12 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "Practice", a window of its own with short drills made from real games (your own kifus, or 61 games
+  of Shusaku). Read ahead: moves only show for a moment, you keep the stones in your head and say what happened, and the lines
+  grow as you get better. Count: take off the dead stones and say who is ahead by how much. Sente or gote: does this move
+  have to be answered? Weakest group: find the group in the most danger. KataGo checks every answer.
+- Fixed: starting a round on picked mistakes from "How hard was it?" left the Grill Me panel hidden until the first click
+  on the board.
 - New in the Train menu: "What would they play?". On any position, see the favourite move of professionals from Shusaku's
   time (1850), the new opening (1935), 1990, the last year before AlphaGo (2015) and today, or of amateurs from 15 kyu to
   9 dan, with KataGo's word on each. Click one and it plays on from there as they would.
