@@ -380,7 +380,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   player's own earlier weeks up to the same weekday, then nameless stand-ins, and the page says who is who), `Streak`
   (playing or training counts, one free rest day in seven), `Seal`/`SealRules`/`NextSeals`, `Averages` (a difference
   under 1.8 standard errors is called luck, in words and in the picture), `Month`. Files: `<workdir>/opening-explorer/
-  progress/`. A study tool that trains the player calls `StudyDesk.trained()` once so the day counts.
+  progress/`. Training days: Grill Me and every answer in the
+  `AnswerLog` count; a tool without answers calls `StudyDesk.trained()`.
 - Progress window: `ProgressPage` (one painted page, no child components) with `ProgressLevelPage` (`ProgressRidge`: the
   level as the nearest mountain ridge, cut off at today), `ProgressLeaguePage`, `ProgressWallPage`/`ProgressPlates`,
   `ProgressAveragesPage`, `ProgressMonthPage`/`ProgressFilm`, `ProgressSealsPage`; `ProgressStart` asks who you are,
