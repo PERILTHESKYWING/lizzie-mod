@@ -275,6 +275,14 @@ public final class GrillMePanel extends JPanel {
     sync();
   }
 
+  /** Starts a round on mistakes another tool picked, and shows it; false when there are none. */
+  boolean start(List<GrillPuzzle> puzzles) {
+    setVisible(true); // the window makes room for a panel that shows
+    boolean started = controller.start(puzzles);
+    sync();
+    return started;
+  }
+
   /** Whether a round runs, so clicks on the board are answers. */
   boolean ownsBoard() {
     return controller.ownsBoard();

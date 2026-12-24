@@ -37,9 +37,9 @@ final class StudyUi {
   static final Color QUIET = new Color(0x8E, 0x9B, 0xAE);
 
   /** The sizes text comes in. */
-  static final int SMALL = 15;
+  static final int SMALL = 16;
 
-  static final int BODY = 17;
+  static final int BODY = 18;
   static final int LARGE = 22;
   static final int TITLE = 30;
   static final int HUGE = 54;
@@ -155,6 +155,14 @@ final class StudyUi {
     int end = text.length();
     while (end > 0 && metrics.stringWidth(text.substring(0, end) + "\u2026") > width) end--;
     return text.substring(0, end).stripTrailing() + "\u2026";
+  }
+
+  /** The text in one line, or two where it is too long; what does not fit there ends in dots. */
+  static List<String> fitTwo(FontMetrics metrics, String text, int width) {
+    List<String> lines = wrap(metrics, text, width);
+    if (lines.size() < 2) return List.of(fit(metrics, text, width));
+    String rest = text.substring(lines.get(0).length()).strip();
+    return List.of(fit(metrics, lines.get(0), width), fit(metrics, rest, width));
   }
 
   /** The baseline that centres text of {@code metrics} on {@code middle}. */

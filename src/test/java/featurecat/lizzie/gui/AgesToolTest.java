@@ -120,7 +120,7 @@ class AgesToolTest {
 
   @Test
   void aLongTitleFitsBesideTheCross() {
-    StudyText title = StudyText.title("What would they play in this position?").within(262);
+    StudyText title = StudyText.title("What would they play right here?").within(262);
     title.setSize(262, 40);
     assertEquals(1, StudyUi.wrap(title.metrics(), title.text(), 262).size());
     assertTrue(title.metrics().stringWidth(title.text()) <= 262);

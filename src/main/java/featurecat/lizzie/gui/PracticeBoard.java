@@ -1,0 +1,400 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.explorer.GoPosition;
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.IntConsumer;
+import javax.swing.Timer;
+
+/**
+ * The board of the practice window, in the look of the main one. It shows a position, sets stones
+ * down and lifts captured ones as they come, and has a {@link StudyBoard} over it for what the
+ * drills draw.
+ */
+final class PracticeBoard extends StudyPart {
+  private static final int LAND_MILLIS = 190;
+  private static final int LIFT_MILLIS = 340;
+  private static final Color PLAIN_WOOD = new Color(0xD9, 0xAE, 0x68);
+  private static final Color INK = new Color(0x1E, 0x16, 0x0C);
+
+  /** A captured stone on its way off the board. */
+  private record Lifted(int point, boolean black) {}
+
+  private final PracticeDesk desk;
+  private final StudyBoard overlay;
+  private final StudyMotion motion = new StudyMotion();
+  private final Map<Integer, String> numbers = new HashMap<>();
+  private final List<Lifted> lifted = new ArrayList<>();
+  private GoPosition position = new GoPosition(19, 19);
+  private Set<Integer> hidden = Set.of();
+  private int landing = -1;
+  private int last = -1;
+  private double moved = 1;
+  private IntConsumer clicked = point -> {};
+  private Boolean ghost;
+  private int hover = -1;
+  private Timer player;
+  private BufferedImage face;
+  private Object faceOf;
+
+  PracticeBoard(PracticeDesk desk) {
+    this.desk = desk;
+    this.overlay =
+        new StudyBoard(this::grid, desk::stone)
+            .over(point -> position.get(point) != GoPosition.EMPTY);
+    setLayout(null);
+    add(overlay);
+    MouseAdapter mouse =
+        new MouseAdapter() {
+          @Override
+          public void mousePressed(MouseEvent event) {
+            int point = pointAt(event.getPoint());
+            if (event.getButton() == MouseEvent.BUTTON1 && point >= 0) clicked.accept(point);
+          }
+
+          @Override
+          public void mouseMoved(MouseEvent event) {
+            hover(pointAt(event.getPoint()));
+          }
+
+          @Override
+          public void mouseExited(MouseEvent event) {
+            hover(-1);
+          }
+        };
+    addMouseListener(mouse);
+    addMouseMotionListener(mouse);
+  }
+
+  /** What the drills draw over the stones. */
+  StudyBoard overlay() {
+    return overlay;
+  }
+
+  void onClick(IntConsumer clicked) {
+    this.clicked = clicked;
+  }
+
+  GoPosition position() {
+    return position;
+  }
+
+  /** Shows a position at once, without marks and numbers. */
+  void show(GoPosition next) {
+    stop();
+    overlay.clear();
+    position = next.copy();
+    numbers.clear();
+    hidden = Set.of();
+    last = -1;
+    repaint();
+  }
+
+  /** The stone under the mouse shows as this colour where one can be played; null for none. */
+  void ghost(Boolean black) {
+    ghost = black;
+    repaint();
+  }
+
+  /** Stones that are off the board for now, such as ones taken for dead. */
+  void hide(Set<Integer> points) {
+    hidden = Set.copyOf(points);
+    repaint();
+  }
+
+  /** Sets a stone down, with {@code number} on it unless that is "", and lifts what it captures. */
+  void play(int point, byte colour, String number) {
+    motion.finish();
+    byte[] before = position.copyCells();
+    position.play(point, colour);
+    lifted.clear();
+    landing = -1;
+    if (point >= 0) {
+      landing = point;
+      last = point;
+      for (int p = 0; p < before.length; p++) {
+        if (before[p] == GoPosition.EMPTY || position.get(p) != GoPosition.EMPTY) continue;
+        lifted.add(new Lifted(p, before[p] == GoPosition.BLACK));
+        numbers.remove(p);
+      }
+      numbers.remove(point);
+      if (!number.isEmpty()) numbers.put(point, number);
+    }
+    motion.play(
+        lifted.isEmpty() ? LAND_MILLIS : LIFT_MILLIS,
+        t -> {
+          moved = t;
+          repaint();
+        },
+        () -> {
+          landing = -1;
+          lifted.clear();
+        });
+  }
+
+  /**
+   * Plays moves one after the other, numbered from 1.
+   *
+   * @param beat the milliseconds from one stone to the next
+   */
+  void playOut(List<Integer> points, List<Byte> colours, int beat, Runnable done) {
+    stop();
+    int[] at = {0};
+    player = new Timer(beat, null);
+    player.setInitialDelay(Math.min(beat, 200));
+    Timer own = player;
+    player.addActionListener(
+        event -> {
+          if (at[0] >= points.size()) {
+            own.stop();
+            done.run();
+            return;
+          }
+          play(points.get(at[0]), colours.get(at[0]), String.valueOf(at[0] + 1));
+          at[0]++;
+        });
+    player.start();
+  }
+
+  boolean isPlaying() {
+    return player != null && player.isRunning();
+  }
+
+  /** Stops what is being played out. */
+  void stop() {
+    if (player != null) player.stop();
+    player = null;
+    motion.finish();
+    landing = -1;
+    lifted.clear();
+  }
+
+  /** Lets what was added to the overlay come in. */
+  void draw(Runnable done) {
+    overlay.play(new java.awt.Rectangle(0, 0, getWidth(), getHeight()), done);
+  }
+
+  void draw() {
+    draw(() -> {});
+  }
+
+  private void hover(int point) {
+    if (hover == point) return;
+    hover = point;
+    if (ghost != null) repaint();
+  }
+
+  StudyBoard.Grid grid() {
+    int columns = position.width();
+    int rows = position.height();
+    double square = Math.min(getWidth() / (columns + 0.4), getHeight() / (rows + 0.4));
+    return new StudyBoard.Grid(
+        (getWidth() - square * (columns - 1)) / 2,
+        (getHeight() - square * (rows - 1)) / 2,
+        square,
+        square,
+        columns);
+  }
+
+  int pointAt(Point at) {
+    StudyBoard.Grid grid = grid();
+    int x = (int) Math.round((at.x - grid.left()) / grid.across());
+    int y = (int) Math.round((at.y - grid.top()) / grid.down());
+    if (x < 0 || y < 0 || x >= position.width() || y >= position.height()) return -1;
+    return y * position.width() + x;
+  }
+
+  @Override
+  public void doLayout() {
+    overlay.follow(new java.awt.Rectangle(0, 0, getWidth(), getHeight()));
+  }
+
+  @Override
+  protected void paintComponent(Graphics graphics) {
+    Graphics2D g = (Graphics2D) graphics.create();
+    try {
+      StudyUi.smooth(g);
+      StudyBoard.Grid grid = grid();
+      if (grid.square() < 4) return;
+      paintFace(g, grid);
+      double square = grid.square();
+      for (Lifted stone : lifted) {
+        paintStone(g, grid, stone.point(), stone.black(), 1 - moved, 1 - moved);
+      }
+      for (int p = 0; p < position.width() * position.height(); p++) {
+        byte stone = position.get(p);
+        if (stone == GoPosition.EMPTY || hidden.contains(p)) continue;
+        boolean black = stone == GoPosition.BLACK;
+        double down = p == landing ? StudyMotion.part(moved, 0, landMillisShare()) : 1;
+        paintStone(g, grid, p, black, Math.min(1, down * 2.4), down);
+        String number = numbers.get(p);
+        if (number != null) paintNumber(g, grid, p, black, number);
+        else if (p == last && numbers.isEmpty()) paintLast(g, grid, p, black);
+      }
+      if (ghost != null && hover >= 0 && position.get(hover) == GoPosition.EMPTY) {
+        paintStone(g, grid, hover, ghost, 0.5, 1);
+      }
+      if (square > 0) overlay.follow(new java.awt.Rectangle(0, 0, getWidth(), getHeight()));
+    } finally {
+      g.dispose();
+    }
+  }
+
+  private double landMillisShare() {
+    return lifted.isEmpty() ? 1 : LAND_MILLIS / (double) LIFT_MILLIS;
+  }
+
+  /** The wood and its lines, painted once per size and theme. */
+  private void paintFace(Graphics2D g, StudyBoard.Grid grid) {
+    AffineTransform view = g.getTransform();
+    double scale = Math.max(1, view.getScaleX());
+    int width = (int) Math.ceil(getWidth() * scale);
+    int height = (int) Math.ceil(getHeight() * scale);
+    BufferedImage wood = desk.wood();
+    Object key = List.of(width, height, position.width(), System.identityHashCode(wood));
+    if (face == null || !key.equals(faceOf)) {
+      face = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+      faceOf = key;
+      Graphics2D f = face.createGraphics();
+      StudyUi.smooth(f);
+      f.scale(scale, scale);
+      paintWood(f, wood, getWidth(), getHeight());
+      paintLines(f, grid);
+      f.dispose();
+    }
+    g.scale(1 / scale, 1 / scale);
+    g.drawImage(face, 0, 0, null);
+    g.setTransform(view);
+  }
+
+  static void paintWood(Graphics2D g, BufferedImage wood, int width, int height) {
+    if (wood == null) {
+      g.setColor(PLAIN_WOOD);
+      g.fillRect(0, 0, width, height);
+      return;
+    }
+    g.setRenderingHint(
+        RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+    double cover = Math.max(width / (double) wood.getWidth(), height / (double) wood.getHeight());
+    double w = wood.getWidth() * cover;
+    double h = wood.getHeight() * cover;
+    g.drawImage(
+        wood,
+        (int) Math.floor((width - w) / 2),
+        (int) Math.floor((height - h) / 2),
+        (int) Math.ceil(w),
+        (int) Math.ceil(h),
+        null);
+  }
+
+  private void paintLines(Graphics2D g, StudyBoard.Grid grid) {
+    int columns = position.width();
+    int rows = position.height();
+    double square = grid.square();
+    double right = grid.left() + square * (columns - 1);
+    double bottom = grid.top() + square * (rows - 1);
+    g.setColor(INK);
+    float thin = (float) Math.max(1, square / 34);
+    for (int x = 0; x < columns; x++) {
+      boolean edge = x == 0 || x == columns - 1;
+      g.setStroke(new BasicStroke(edge ? thin * 1.8f : thin));
+      double at = grid.left() + x * square;
+      g.draw(new Line2D.Double(at, grid.top(), at, bottom));
+    }
+    for (int y = 0; y < rows; y++) {
+      boolean edge = y == 0 || y == rows - 1;
+      g.setStroke(new BasicStroke(edge ? thin * 1.8f : thin));
+      double at = grid.top() + y * square;
+      g.draw(new Line2D.Double(grid.left(), at, right, at));
+    }
+    double dot = Math.max(2.4, square * 0.095);
+    for (int point : stars(columns, rows)) {
+      g.fill(new Ellipse2D.Double(grid.x(point) - dot, grid.y(point) - dot, 2 * dot, 2 * dot));
+    }
+  }
+
+  private static List<Integer> stars(int columns, int rows) {
+    List<Integer> stars = new ArrayList<>();
+    if (columns != rows || columns < 9) return stars;
+    int edge = columns >= 13 ? 3 : 2;
+    int[] lines =
+        columns >= 19
+            ? new int[] {edge, columns / 2, columns - 1 - edge}
+            : new int[] {edge, columns - 1 - edge};
+    for (int y : lines) for (int x : lines) stars.add(y * columns + x);
+    if (columns < 19 && columns % 2 == 1) stars.add(columns / 2 * columns + columns / 2);
+    return stars;
+  }
+
+  private void paintStone(
+      Graphics2D g, StudyBoard.Grid grid, int point, boolean black, double alpha, double down) {
+    if (alpha <= 0) return;
+    double square = grid.square();
+    double settled = StudyMotion.settle(Math.max(0, Math.min(1, down)));
+    double size = square * (0.97 + 0.16 * (1 - settled));
+    double x = grid.x(point);
+    double y = grid.y(point) - square * 0.3 * (1 - settled);
+    Graphics2D s = (Graphics2D) g.create();
+    s.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha)));
+    double shadow = square * (0.05 + 0.22 * (1 - settled));
+    s.setColor(new Color(0, 0, 0, 58));
+    s.fill(
+        new Ellipse2D.Double(
+            grid.x(point) - size / 2 + shadow / 2, grid.y(point) - size / 2 + shadow, size, size));
+    double pixels = Math.max(1, s.getTransform().getScaleX());
+    BufferedImage picture = desk.stone(black, (int) Math.round(square * 0.97 * pixels));
+    if (picture == null) {
+      Ellipse2D disc = new Ellipse2D.Double(x - size / 2, y - size / 2, size, size);
+      s.setColor(black ? new Color(0x1c, 0x1c, 0x1e) : new Color(0xf4, 0xf2, 0xec));
+      s.fill(disc);
+      s.setColor(new Color(0, 0, 0, 90));
+      s.setStroke(new BasicStroke(1f));
+      s.draw(disc);
+    } else {
+      s.setRenderingHint(
+          RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+      s.translate(x - size / 2, y - size / 2);
+      s.scale(size / picture.getWidth(), size / picture.getHeight());
+      s.drawImage(picture, 0, 0, null);
+    }
+    s.dispose();
+  }
+
+  private void paintNumber(
+      Graphics2D g, StudyBoard.Grid grid, int point, boolean black, String number) {
+    double square = grid.square();
+    g.setFont(StudyUi.font(number, true, (int) Math.round(Math.max(11, square * 0.56))));
+    FontMetrics metrics = g.getFontMetrics();
+    g.setColor(black ? new Color(0xf4, 0xf2, 0xec) : new Color(0x1c, 0x1c, 0x1e));
+    g.drawString(
+        number,
+        (float) (grid.x(point) - metrics.stringWidth(number) / 2.0),
+        StudyUi.baseline(metrics, (float) grid.y(point)));
+  }
+
+  private void paintLast(Graphics2D g, StudyBoard.Grid grid, int point, boolean black) {
+    double radius = grid.square() * 0.22;
+    g.setColor(black ? new Color(0xf4, 0xf2, 0xec) : new Color(0x1c, 0x1c, 0x1e));
+    g.setStroke(new BasicStroke((float) Math.max(1.6, grid.square() * 0.06)));
+    g.draw(
+        new Ellipse2D.Double(
+            grid.x(point) - radius, grid.y(point) - radius, 2 * radius, 2 * radius));
+  }
+}
