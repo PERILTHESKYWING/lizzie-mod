@@ -105,7 +105,8 @@ public final class PuzzleFinder {
     for (int moves : places) {
       Puzzle open = open(game, moves);
       found.add(
-          ask(engine, open, LOOK, job)
+          engine
+              .compare(open.query(), LOOK, job)
               .thenCompose(
                   look ->
                       choose(open, look, 1).isEmpty()
@@ -150,29 +151,9 @@ public final class PuzzleFinder {
     return new Puzzle(part, List.of(), List.of(), 0, 0, Puzzle.Phase.of(moves), japanese);
   }
 
-  /**
-   * A search of the position. Where one move is so much better that nothing else was tried, the
-   * others are searched without it: how far they are behind is what makes the puzzle.
-   */
-  static CompletableFuture<StudyAnswer> ask(
-      StudyEngine engine, Puzzle open, int visits, StudyEngine.Job job) {
-    return engine
-        .ask(open.query().visits(visits), job)
-        .thenCompose(
-            answer -> {
-              boolean compared = answer.moves().stream().skip(1).anyMatch(m -> m.visits() > 1);
-              if (compared || answer.moves().isEmpty()) {
-                return CompletableFuture.completedFuture(answer);
-              }
-              String best = answer.moves().get(0).move();
-              return engine
-                  .ask(open.query().without(best).visits(Math.max(10, visits / 4)), job)
-                  .thenApply(answer::and);
-            });
-  }
-
   private CompletableFuture<Optional<Puzzle>> confirm(Puzzle open, StudyEngine.Job job) {
-    return ask(engine, open, SURE, job)
+    return engine
+        .compare(open.query(), SURE, job)
         .thenCompose(
             sure -> {
               Optional<Puzzle> chosen = choose(open, sure, 8);

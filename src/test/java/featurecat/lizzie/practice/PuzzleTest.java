@@ -109,7 +109,7 @@ class PuzzleTest {
             });
     try (StudyEngine engine = new StudyEngine(() -> link)) {
       Puzzle open = PuzzleFinder.open(GAME, 7);
-      StudyAnswer answer = PuzzleFinder.ask(engine, open, 400, new StudyEngine.Job()).get();
+      StudyAnswer answer = engine.compare(open.query(), 400, new StudyEngine.Job()).get();
       Puzzle puzzle = PuzzleFinder.choose(open, answer, 8).orElseThrow();
       assertEquals(List.of(point("D6")), puzzle.right());
       assertEquals(13, puzzle.gap(), 1e-9);
