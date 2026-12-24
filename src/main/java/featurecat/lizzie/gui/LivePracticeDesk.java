@@ -43,7 +43,7 @@ final class LivePracticeDesk implements PracticeDesk {
     this.games = new GameShelf(library(library), new Random());
   }
 
-  private static GameShelf.Library library(Supplier<OpeningExplorerService> service) {
+  static GameShelf.Library library(Supplier<OpeningExplorerService> service) {
     return new GameShelf.Library() {
       @Override
       public void games(Consumer<List<OpeningDatabase.GameRef>> result) {

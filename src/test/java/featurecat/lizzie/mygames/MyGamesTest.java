@@ -29,6 +29,9 @@ import org.junit.jupiter.api.io.TempDir;
 class MyGamesTest {
   private static final int MOVES = 40;
 
+  /** Fox's list comes in parts of so many games. */
+  private static final int PAGE = 20;
+
   @TempDir Path folder;
   private final Fox fox = new Fox();
   private final FakeEngine link = new FakeEngine(MyGamesTest::answer);
@@ -36,8 +39,13 @@ class MyGamesTest {
   private final List<MyGame> ready = Collections.synchronizedList(new ArrayList<>());
   private MyGames games;
 
+  private MyGames make() {
+    return new MyGames(
+        folder, fox, engine, Duration.ZERO, Duration.ofHours(1), Duration.ofMillis(1));
+  }
+
   private MyGames start(String name) {
-    games = new MyGames(folder, fox, engine, Duration.ZERO, Duration.ofHours(1));
+    games = make();
     games.listen(
         new MyGames.Listener() {
           @Override
@@ -71,7 +79,9 @@ class MyGamesTest {
     @Override
     public List<OpeningImporter.FoxGame> games(String uid, String after) {
       assertEquals("7", uid);
-      return records.keySet().stream()
+      List<String> ids = List.copyOf(records.keySet());
+      int from = after.equals("0") ? 0 : ids.indexOf(after) + 1;
+      return ids.subList(from, Math.min(from + PAGE, ids.size())).stream()
           .map(id -> new OpeningImporter.FoxGame(id, LocalDate.of(2026, 12, 20)))
           .toList();
     }
@@ -192,6 +202,24 @@ class MyGamesTest {
   }
 
   @Test
+  void olderGamesAreKeptForTheHabitsButNotShownNorAnalysed() throws Exception {
+    fox.records.put("new", record("me", "Rival", "")); // still going on
+    for (int i = 99; i >= 10; i--) fox.records.put("g" + i, record("me", "Rival", "B+R"));
+    fox.records.put("g97", record("Someone", "Else", "B+R"));
+    start("me");
+    until(() -> ready.size() == 3 && games.all().size() == MyGames.REMEMBERED);
+    assertEquals(List.of("g99", "g98", "g96"), games.games().stream().map(MyGame::id).toList());
+    assertEquals("g99", games.all().get(0).id(), "newest first");
+    assertEquals("g39", games.all().get(MyGames.REMEMBERED - 1).id());
+    assertEquals(MOVES, games.played(games.all().get(30)).length());
+    assertEquals(3 * (MOVES + 1), link.asked.size(), "the older ones are not analysed");
+    int asked = fox.downloads.size();
+    games.look();
+    until(() -> !games.isLooking());
+    assertEquals(asked + 1, fox.downloads.size(), "only the game that is going on");
+  }
+
+  @Test
   void aNameNobodyHasIsSaid() throws Exception {
     start("nobody");
     until(() -> games.problem() != null);
@@ -205,7 +233,7 @@ class MyGamesTest {
   @Test
   void theEngineIsLeftAloneWhileItIsWantedElsewhere() throws Exception {
     fox.records.put("g1", record("me", "Rival", "B+R"));
-    games = new MyGames(folder, fox, engine, Duration.ZERO, Duration.ofHours(1));
+    games = make();
     games.hold(true);
     games.follow("me");
     until(() -> !games.games().isEmpty() && games.progress(games.games().get(0)) >= 0);

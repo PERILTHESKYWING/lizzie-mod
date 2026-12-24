@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.opponent.OpponentStyle;
 import java.util.Map;
 import java.util.function.BinaryOperator;
@@ -14,7 +15,8 @@ final class OpponentStyleText {
           "influence", new String[] {"Influence", "Outside walls, big frames and the centre."},
           "solid", new String[] {"Solid", "Stays connected and lets you start the fights."},
           "teacher",
-              new String[] {"Teacher", "Good moves that leave you a problem your rank can solve."});
+              new String[] {"Teacher", "Good moves that leave you a problem your rank can solve."},
+          "ghost", new String[] {"Ghost", ""});
 
   private OpponentStyleText() {}
 
@@ -23,6 +25,9 @@ final class OpponentStyleText {
   }
 
   static String hint(BinaryOperator<String> text, OpponentStyle style) {
+    if (style instanceof GhostStyle ghost) {
+      return GhostTool.name(ghost.ghost()) + " \u00b7 " + GhostTool.learnt(ghost.ghost());
+    }
     return text.apply("HumanSlTraining.style." + style.id() + ".hint", english(style)[1]);
   }
 

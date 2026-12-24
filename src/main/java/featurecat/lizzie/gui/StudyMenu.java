@@ -45,6 +45,7 @@ final class StudyMenu {
           new Item("study.reel", "Study.reel", "", StudyHome::highlights),
           new Item("study.ages", "Study.ages", "", StudyHome::ages),
           new Item("study.live", "Study.live", "", StudyHome::guess),
+          new Item("study.ghost", "Study.ghost", "", StudyHome::ghost),
           new Item("study.fox", "Study.fox", "", StudyHome::myGames),
           new Item("study.practice", "Study.practice", "", StudyHome::practice),
           new Item(
