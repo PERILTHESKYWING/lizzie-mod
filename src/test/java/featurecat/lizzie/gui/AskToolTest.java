@@ -9,6 +9,7 @@ import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.FakeEngine;
 import featurecat.lizzie.study.GameMovesTest;
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -81,6 +82,28 @@ class AskToolTest {
           assertTrue(desk.drawing.isEmpty());
           assertFalse(desk.suggestionsHidden);
         });
+  }
+
+  @Test
+  void aFailureGivesTheBoardBack() throws Exception {
+    FakeStudyDesk broken =
+        new FakeStudyDesk(
+            () -> {
+              throw new IOException("no engine here");
+            });
+    broken.game.root = root;
+    broken.game.current = root;
+    AskTool tool = StudyEdt.get(() -> new AskTool(broken));
+    StudyEdt.run(tool::opened);
+    StudyEdt.run(() -> tool.boardClicked(9, 9));
+    StudyEdt.until(() -> tool.notice().isShown());
+    StudyEdt.run(
+        () -> {
+          assertFalse(broken.suggestionsHidden);
+          assertTrue(broken.drawing.isEmpty(), "the stone that was tried");
+        });
+    broken.engine.close();
+    broken.myGames.close();
   }
 
   @Test

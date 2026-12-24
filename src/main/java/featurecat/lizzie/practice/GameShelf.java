@@ -39,23 +39,17 @@ public final class GameShelf implements AutoCloseable {
             t.setDaemon(true);
             return t;
           });
-  private CompletableFuture<List<OpeningDatabase.GameRef>> list;
 
   public GameShelf(Library library, Random random) {
     this.library = library;
     this.random = random;
   }
 
-  /** Looks at the library anew: games may have been added. */
-  public synchronized void refresh() {
+  /** The games of the library now: some may have been added since the last question. */
+  private CompletableFuture<List<OpeningDatabase.GameRef>> list() {
     CompletableFuture<List<OpeningDatabase.GameRef>> asked = new CompletableFuture<>();
     library.games(asked::complete);
-    list = asked;
-  }
-
-  private synchronized CompletableFuture<List<OpeningDatabase.GameRef>> list() {
-    if (list == null) refresh();
-    return list;
+    return asked;
   }
 
   /** The thread the drills prepare questions on. */
