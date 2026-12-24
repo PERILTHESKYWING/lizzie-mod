@@ -1,0 +1,123 @@
+package featurecat.lizzie.gui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import featurecat.lizzie.ask.AskAi;
+import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.study.FakeEngine;
+import featurecat.lizzie.study.GameMovesTest;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+class AskToolTest {
+  private final FakeStudyDesk desk = new FakeStudyDesk(() -> new FakeEngine(AskToolTest::answer));
+  private final BoardHistoryNode root = new BoardHistoryNode(BoardData.empty(19, 19));
+
+  {
+    desk.game.root = root;
+    desk.game.current = root;
+  }
+
+  @AfterEach
+  void stop() {
+    desk.engine.close();
+    desk.myGames.close();
+  }
+
+  /** D4 is best for Black; after anything else White answers at R4 and is 5 points better off. */
+  private static JSONObject answer(JSONObject query) {
+    JSONArray moves = query.getJSONArray("moves");
+    if (moves.isEmpty()) {
+      return FakeEngine.lead(1)
+          .put("moveInfos", new JSONArray().put(FakeEngine.move("D4", 200, 1, "Q16")));
+    }
+    double lead = moves.getJSONArray(0).getString(1).equals("D4") ? -1 : 4;
+    return FakeEngine.lead(lead)
+        .put("moveInfos", new JSONArray().put(FakeEngine.move("R4", 200, lead, "C16")));
+  }
+
+  private AskTool open() throws Exception {
+    AskTool tool = StudyEdt.get(() -> new AskTool(desk));
+    StudyEdt.run(tool::opened);
+    return tool;
+  }
+
+  @Test
+  void aClickShowsTheAnswerToTheMoveAndTheBetterOne() throws Exception {
+    AskTool tool = open();
+    assertFalse(desk.suggestionsHidden, "the engine's moves help to choose what to ask about");
+    StudyEdt.run(() -> assertTrue(tool.boardClicked(9, 9)));
+    assertTrue(desk.suggestionsHidden, "but not beside the answer's stones");
+    StudyEdt.until(() -> tool.word().equals(StudyTexts.get("Study.ask.loses", "K10", "5")));
+    assertEquals(
+        StudyTexts.get("Study.ask.answer", StudyTexts.get("Study.white"), "R4"), tool.line());
+    StudyEdt.run(() -> tool.betterButton().doClick());
+    assertEquals(StudyTexts.get("Study.ask.best", "D4"), tool.word(), "what is on the board");
+    assertEquals("", tool.line());
+    StudyEdt.run(() -> tool.boardClicked(3, 15));
+    StudyEdt.until(() -> tool.word().equals(StudyTexts.get("Study.ask.best", "D4")));
+    assertEquals("", tool.line());
+  }
+
+  @Test
+  void anotherPositionStartsAnew() throws Exception {
+    AskTool tool = open();
+    StudyEdt.run(() -> tool.boardClicked(9, 9));
+    StudyEdt.until(() -> !tool.line().isEmpty());
+    StudyEdt.run(
+        () -> {
+          desk.game.current = root.add(GameMovesTest.move(15, 3, true, 1));
+          tool.boardChanged();
+          assertEquals(StudyTexts.get("Study.ask.hint"), tool.word());
+          assertTrue(desk.drawing.isEmpty());
+          assertFalse(desk.suggestionsHidden);
+        });
+  }
+
+  @Test
+  void aQuestionInWordsIsAnsweredWithSentencesThatPlayTheirLine() throws Exception {
+    Deque<String> replies =
+        new ArrayDeque<>(
+            List.of(
+                "{\"test\": [[\"K10\"]]}",
+                "{\"say\": [{\"text\": \"White takes R4.\", \"test\": 1}]}"));
+    desk.model =
+        new AskModels.Talk() {
+          @Override
+          public String reply(List<AskAi.Turn> talk) {
+            return replies.removeFirst();
+          }
+
+          @Override
+          public void stop() {}
+        };
+    AskTool tool = open();
+    StudyEdt.until(tool::canTalk);
+    StudyEdt.run(
+        () -> {
+          tool.field().setText("Why not the middle?");
+          tool.send();
+        });
+    StudyEdt.until(() -> tool.sentences().size() == 1);
+    assertEquals("Why not the middle?", tool.word());
+    assertEquals("White takes R4.", tool.sentences().get(0).text());
+    StudyEdt.run(() -> assertFalse(desk.drawing.isEmpty(), "its line is on the board"));
+  }
+
+  @Test
+  void theModelIsToldTheLanguageByItsEnglishName() {
+    assertEquals("English", AskTool.language(Locale.ROOT));
+    assertEquals("Korean", AskTool.language(Locale.KOREA));
+    assertEquals("Simplified Chinese", AskTool.language(Locale.SIMPLIFIED_CHINESE));
+    assertEquals("Traditional Chinese", AskTool.language(new Locale("zh", "HK")));
+  }
+}

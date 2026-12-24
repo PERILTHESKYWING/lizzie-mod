@@ -20,6 +20,7 @@ final class TrainingFunctions {
         entry("menu.captureTsumeGo", TSUMEGO, "Menu.captureTsumeGo", ""),
         entry("study.howHard", TRAIN, "Study.howHard", ""),
         entry("study.worth", TRAIN, "Study.worth", ""),
+        entry("study.ask", TRAIN, "Study.ask", ""),
         entry("study.ages", TRAIN, "Study.ages", ""),
         entry("study.fox", TRAIN, "Study.fox", ""),
         entry("study.practice", TRAIN, "Study.practice", ""),

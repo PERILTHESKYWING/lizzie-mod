@@ -240,6 +240,11 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   games come back 7, 30 and 90 days later, five a day, turned and with the colours swapped (`StudyQuery.turned`) so the
   position has to be read again; after a right answer the board cuts to the old game. A miss starts the waiting over.
 - Grill Me's first answers go into the drills' answer log too (`GrillMeHost.answered`, `gui/GrillRecord`, kind "grill").
+- Ask why (Train menu, `gui/AskTool`): a click on the board plays that move for KataGo (`ask/WhyNot`: points lost, the
+  answer, groups that live or die, areas that change hands with their points) without a language model. Lines stop where
+  the search goes on elsewhere (`study/LocalLine`). With the AI Commentary's model set up, a question in words goes
+  through `ask/AskAi`: the model names moves to try, KataGo tries them, and only sentences tied to a tried line are shown
+  (`NothingShown` otherwise); each sentence plays its line.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko
