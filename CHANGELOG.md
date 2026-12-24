@@ -4,6 +4,10 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- The AI Coach's opponent plays more like a real person of its rank. Every level now uses the human-style model's profile of its own Fox rank (Fox 3D used to play a sharpened 3k) and was checked against 380 real Fox games from 17k to 9D: the dan levels choose the moves real players choose clearly more often, and the kyu levels give away as many points a move as real players do instead of more. In handicap games it plays like someone giving stones. It also needs much less computing per move at dan levels, since the human-style network is only asked once per move.
+- AI Coach has playing styles: Natural, Fighter, Territory, Influence, Solid and Teacher. A style changes which moves the opponent likes, not how strong it is. The Teacher plays good moves that leave you a position players of your level can solve but often miss, and eases off when it is far ahead.
+- In live feedback the coach points out hard spots, positions where at least half the players of the level miss the good moves, says how many find one, and counts the ones you solved at the end of the game.
+- Chinese and Japanese text in the AI Coach panel fills its lines and no longer starts one with a full stop or comma.
 - Puzzles in the Practice window: a big move that waits on the board for a while is asked for once, not at every turn, and
   puzzles that come with a later version of the app join the ones you already have.
 - The card about a finished Fox game or a live game's decisive moment stays in the window's corner when the window
