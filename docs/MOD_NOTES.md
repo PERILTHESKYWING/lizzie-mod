@@ -225,6 +225,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   time (taking back a stone). Think first (`gui/ThinkFirst`, `think-first` in the ui config): the engine's moves stay
   hidden for 5 s in every new position, through `WholeGameAnalysisResultView.isHidden` like Grill Me. `gui/StudyCaption`
   is one line at the foot of the board (`StudyHome.say`), for things a tool says once; it never takes the mouse.
+- Practice window (Train menu, `gui/PracticeWindow`): its own board (`PracticeBoard`) with a column of drills (`gui/Drill`,
+  one at a time; the window's list in `StudyHome.practiceWindow`), headless questions in `practice/`. Games come from
+  `GameShelf`: the Opening Explorer's library, or 61 of Shusaku's (`resources/practice/classics.txt`) without one. Read
+  ahead (`ReadingFinder`: moves played close together in a real game, then captured stone / liberties / alive or dead /
+  next move) grows with `Staircase`; count, sente or gote and weakest group (`QuestionDrill`, `Questions`) ask KataGo and
+  only take positions where the answer is clear. Every answer of every drill goes into one append-only
+  `<workdir>/study/answers.jsonl` (`study/AnswerLog`); numbers about progress are counted from there.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

@@ -37,6 +37,33 @@ class GrillMePanelTest {
   }
 
   @Test
+  void aRoundFromAnotherToolShowsThePanelBeforeTheWindowMakesRoom() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          boolean[] shown = {false};
+          GrillMePanel[] made = {null};
+          GrillMeControllerTest.FakeHost host =
+              new GrillMeControllerTest.FakeHost() {
+                @Override
+                public void relayout() {
+                  shown[0] = made[0].isVisible();
+                }
+              };
+          GrillMeControllerTest.analysePuzzle(host);
+          GrillMePanel panel = panel(host, new GrillMeSettings(() -> null));
+          made[0] = panel;
+          assertFalse(panel.isVisible());
+          assertTrue(panel.start(panel.controller().blunders()));
+          assertTrue(shown[0], "the panel gets its column at once");
+          assertTrue(panel.isVisible());
+          panel.controller().close();
+          panel.sync();
+          assertFalse(panel.start(java.util.List.of()));
+          assertFalse(panel.isVisible());
+        });
+  }
+
+  @Test
   void aGoodAnswerPopsUpClawdWithALineOfPraise() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {

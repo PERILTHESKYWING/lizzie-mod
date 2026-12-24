@@ -57,7 +57,7 @@ class GrillMeControllerTest {
   }
 
   /** A board of one game: Black Q16, White's blunder D4, Black C3. */
-  static final class FakeHost implements GrillMeHost {
+  static class FakeHost implements GrillMeHost {
     final BoardHistoryNode root = new BoardHistoryNode(BoardData.empty(19, 19));
     BoardHistoryNode gameRoot = root;
     final BoardHistoryNode first;
