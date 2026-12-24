@@ -5,6 +5,7 @@ import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.AnalysisRequestBuilder;
 import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.HumanLens;
@@ -47,6 +48,7 @@ final class LiveStudyDesk implements StudyDesk {
   private final Supplier<Config> config;
   private final Set<Object> hiding = new HashSet<>();
   private final PracticeDesk practice;
+  private final MyGames myGames;
   private ThemedStones stones;
   private Theme stonesOf;
 
@@ -62,6 +64,7 @@ final class LiveStudyDesk implements StudyDesk {
     drawing.over(p -> game.occupied(p % game.boardWidth(), p / game.boardWidth()));
     this.engine = new StudyEngine(() -> start(config.get()));
     this.lens = new HumanLens(engine, folder().resolve("human-views.jsonl"));
+    this.myGames = new MyGames(folder().resolve("fox"), new FoxImportSource(), engine);
     this.practice =
         new LivePracticeDesk(
             this,
@@ -137,6 +140,36 @@ final class LiveStudyDesk implements StudyDesk {
   @Override
   public PracticeDesk practice() {
     return practice;
+  }
+
+  @Override
+  public MyGames myGames() {
+    return myGames;
+  }
+
+  @Override
+  public void openMyGames() {
+    frame.toFront();
+    frame.study.myGames();
+  }
+
+  @Override
+  public String foxName() {
+    Config current = config.get();
+    boolean named = current != null && !current.lastFoxQueryByUid && current.lastFoxName != null;
+    return named ? current.lastFoxName : "";
+  }
+
+  @Override
+  public void open(Path record, Runnable then) {
+    if (!frame.loadFile(record.toFile(), true, false)) return;
+    // Loading ends with steps of its own on the event thread; the game is on the board after them.
+    SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(then));
+  }
+
+  @Override
+  public Rectangle window() {
+    return frame.mainPanel == null ? null : frame.mainPanel.getBounds();
   }
 
   @Override

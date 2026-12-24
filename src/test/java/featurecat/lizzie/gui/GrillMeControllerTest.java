@@ -12,6 +12,7 @@ import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
+import featurecat.lizzie.training.GrillGrade;
 import featurecat.lizzie.training.GrillPicker;
 import featurecat.lizzie.training.GrillSession;
 import featurecat.lizzie.training.GrillVerdict;
@@ -192,6 +193,13 @@ class GrillMeControllerTest {
 
     @Override
     public void analyseGame() {}
+
+    @Override
+    public void answered(BoardHistoryNode position, GrillGrade grade, long millis) {
+      answers.add(GrillRecord.of(StudyDesk.key(this, position), position, grade, millis));
+    }
+
+    final List<featurecat.lizzie.study.AnswerLog.Answer> answers = new ArrayList<>();
   }
 
   private long now;
@@ -223,6 +231,27 @@ class GrillMeControllerTest {
     assertTrue(host.hidden);
     assertSame(controller.marks(), host.marks);
     assertEquals(3, controller.marks().gameMove()[0], "D4 is crossed out");
+  }
+
+  @Test
+  void theFirstAnswerToAPuzzleIsKept() {
+    FakeHost host = new FakeHost();
+    analysePuzzle(host);
+    GrillMeController controller = controller(host);
+    controller.open();
+    controller.start(GrillPicker.Side.WHITE);
+    now += 4000;
+    controller.answer(16, 15); // R4, looked at hard enough to be judged at once
+    assertEquals(1, host.answers.size());
+    var answer = host.answers.get(0);
+    assertEquals("grill", answer.kind());
+    assertEquals("R4", answer.answer());
+    assertEquals("Q4", answer.right());
+    assertEquals(4000, answer.millis());
+    assertEquals(1, answer.level(), "asked after the game's first move");
+    controller.retry();
+    controller.answer(15, 15);
+    assertEquals(1, host.answers.size(), "a second try does not count");
   }
 
   @Test

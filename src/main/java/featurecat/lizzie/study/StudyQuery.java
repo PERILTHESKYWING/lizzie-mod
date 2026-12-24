@@ -1,5 +1,6 @@
 package featurecat.lizzie.study;
 
+import featurecat.lizzie.explorer.BoardSymmetry;
 import featurecat.lizzie.explorer.GoPosition;
 import java.util.Collection;
 import java.util.List;
@@ -92,11 +93,39 @@ public final class StudyQuery {
     return json.getInt("boardYSize");
   }
 
+  /** The board after the query's moves. */
+  public GoPosition position() {
+    GoPosition position = new GoPosition(width(), height());
+    JSONArray stones = json.optJSONArray("initialStones");
+    for (int i = 0; stones != null && i < stones.length(); i++) {
+      JSONArray stone = stones.getJSONArray(i);
+      position.setStone(point(stone.getString(1), width(), height()), colour(stone));
+    }
+    JSONArray moves = json.getJSONArray("moves");
+    for (int i = 0; i < moves.length(); i++) {
+      JSONArray move = moves.getJSONArray(i);
+      position.play(point(move.getString(1), width(), height()), colour(move));
+    }
+    position.setBlackToMove(blackToMove());
+    return position;
+  }
+
+  private static byte colour(JSONArray stone) {
+    return "B".equalsIgnoreCase(stone.getString(0)) ? GoPosition.BLACK : GoPosition.WHITE;
+  }
+
   /** The side to move after the query's moves. */
   public boolean blackToMove() {
     JSONArray moves = json.getJSONArray("moves");
     if (moves.isEmpty()) return !"W".equalsIgnoreCase(json.optString("initialPlayer", "B"));
     return !"B".equalsIgnoreCase(moves.getJSONArray(moves.length() - 1).getString(0));
+  }
+
+  /** The point of the last move, or {@link GoPosition#PASS} for none. */
+  public int lastPoint() {
+    JSONArray moves = json.getJSONArray("moves");
+    if (moves.isEmpty()) return GoPosition.PASS;
+    return point(moves.getJSONArray(moves.length() - 1).getString(1), width(), height());
   }
 
   /** How many moves lead to the position asked about. */
@@ -144,6 +173,37 @@ public final class StudyQuery {
     JSONArray moves = next.json.getJSONArray("moves");
     while (moves.length() > count) moves.remove(moves.length() - 1);
     return next;
+  }
+
+  /**
+   * The same position on a turned board, and with the colours (and the komi) swapped if {@code
+   * swapped}; as good or bad for the side to move as this one.
+   */
+  public StudyQuery turned(BoardSymmetry turn, boolean swapped) {
+    StudyQuery next = copy();
+    for (String key : List.of("initialStones", "moves")) {
+      JSONArray stones = next.json.optJSONArray(key);
+      for (int i = 0; stones != null && i < stones.length(); i++) {
+        JSONArray stone = stones.getJSONArray(i);
+        if (swapped) stone.put(0, colour(stone) == GoPosition.BLACK ? "W" : "B");
+        stone.put(1, turned(stone.getString(1), turn));
+      }
+    }
+    if (swapped) {
+      next.json.put("komi", -json.optDouble("komi", 0));
+      String first = json.optString("initialPlayer", "B");
+      next.json.put("initialPlayer", "B".equalsIgnoreCase(first) ? "W" : "B");
+    }
+    return next;
+  }
+
+  /** The name a point of this board has on the turned one. */
+  public String turned(String move, BoardSymmetry turn) {
+    int point = point(move, width(), height());
+    if (point < 0) return move;
+    int x = turn.mapX(point % width(), point / width(), width(), height());
+    int y = turn.mapY(point % width(), point / width(), width(), height());
+    return name(y * width() + x, width(), height());
   }
 
   /** The position after {@code move} by the side to move. */

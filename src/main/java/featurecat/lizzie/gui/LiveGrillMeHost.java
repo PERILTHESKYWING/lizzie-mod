@@ -5,6 +5,7 @@ import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.training.GrillGrade;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -233,8 +234,14 @@ final class LiveGrillMeHost implements GrillMeHost {
   }
 
   @Override
-  public void trained() {
-    LiveProgress.trained();
+  public void answered(BoardHistoryNode position, GrillGrade grade, long millis) {
+    if (frame.study == null) return;
+    frame
+        .study
+        .desk()
+        .practice()
+        .answers()
+        .add(GrillRecord.of(StudyDesk.key(this, position), position, grade, millis));
   }
 
   @Override

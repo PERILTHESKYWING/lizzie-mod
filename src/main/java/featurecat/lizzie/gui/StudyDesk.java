@@ -1,15 +1,33 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.explorer.BoardPositionAdapter;
+import featurecat.lizzie.mygames.MyGames;
+import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
 import java.awt.Rectangle;
+import java.nio.file.Path;
 import java.util.List;
 
 /** What the study tools need from the main window: its game and board, and the study engine. */
 interface StudyDesk extends HumanNetworkSource {
+  /** The position's key in the answer log, the same whichever way the board is turned. */
+  static String key(GrillMeHost game, BoardHistoryNode node) {
+    BoardData position = node.getData();
+    return BoardPositionAdapter.canonical(
+            game.boardWidth(),
+            game.boardHeight(),
+            position.stones,
+            node.previous().map(parent -> parent.getData().stones).orElse(null),
+            position.lastMove,
+            position.blackToPlay)
+        .key()
+        .toString();
+  }
+
   /** The game on the board. */
   GrillMeHost game();
 
@@ -21,6 +39,23 @@ interface StudyDesk extends HumanNetworkSource {
 
   /** What the practice window's drills need. */
   PracticeDesk practice();
+
+  /** The player's own finished Fox games. */
+  MyGames myGames();
+
+  /** Brings the main window to the front with the list of the player's own games. */
+  default void openMyGames() {}
+
+  /** The Fox name used elsewhere in the app, as a first guess for the player's, or "". */
+  default String foxName() {
+    return "";
+  }
+
+  /** Puts the game in {@code record} on the board; {@code then} runs when it is there. */
+  void open(Path record, Runnable then);
+
+  /** The part of the window with the board and its side panels, or null when unknown. */
+  Rectangle window();
 
   /** The position of {@code node} as a question for the engine, with the game's rules and komi. */
   StudyQuery query(BoardHistoryNode node);

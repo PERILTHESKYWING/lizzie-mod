@@ -5,6 +5,7 @@ import featurecat.lizzie.study.CriticalMoments;
 import featurecat.lizzie.util.Utils;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -23,6 +24,7 @@ final class StudyHome {
   private WorthTool worth;
   private AgesTool ages;
   private PracticeWindow practice;
+  private final MyGamesHome myGames;
 
   StudyHome(StudyDesk desk) {
     this.desk = desk;
@@ -34,6 +36,7 @@ final class StudyHome {
             desk::boardTaken,
             hidden -> desk.hideSuggestions("think first", hidden),
             System::currentTimeMillis);
+    this.myGames = new MyGamesHome(desk, panel, this::myGames);
   }
 
   StudyPanel panel() {
@@ -45,6 +48,7 @@ final class StudyHome {
     window.add(desk.drawing(), Integer.valueOf(12));
     window.add(panel, Integer.valueOf(13));
     window.add(caption, Integer.valueOf(14));
+    window.add(myGames.card(), Integer.valueOf(14));
   }
 
   StudyDesk desk() {
@@ -74,6 +78,11 @@ final class StudyHome {
     open(ages);
   }
 
+  /** "My Fox games": the player's own games, analysed. */
+  void myGames() {
+    open(myGames.tool());
+  }
+
   /** The practice window with its drills. */
   void practice() {
     if (practice == null) practice = practiceWindow(desk.practice());
@@ -86,6 +95,7 @@ final class StudyHome {
     return new PracticeWindow(
         board,
         List.of(
+            new ComebackDrill(desk, board, Clock.systemDefaultZone()),
             new ReadAheadDrill(desk, board, new Random()),
             new CountDrill(desk, board, questions),
             new SenteDrill(desk, board, questions),
@@ -153,6 +163,7 @@ final class StudyHome {
   void look() {
     desk.drawing().follow(desk.boardArea());
     thinkFirst.look();
+    myGames.look();
     panel.look();
   }
 
@@ -165,5 +176,6 @@ final class StudyHome {
   void shutDown() {
     desk.engine().close();
     desk.practice().close();
+    desk.myGames().close();
   }
 }

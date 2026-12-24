@@ -69,6 +69,13 @@ final class GrillMeController {
   private GrillSession.Award award;
   private int target;
   private int visits;
+
+  /** When the puzzle was shown, and how long the player thought about the first answer. */
+  private long askedAt;
+
+  private long thoughtFor;
+  private boolean firstAnswer;
+
   private long answeredAt;
   private long gainedAt;
   private int marksVersion;
@@ -342,6 +349,9 @@ final class GrillMeController {
     answerPoint = new int[] {x, y};
     answerMove = Board.convertCoordinatesToName(x, y);
     before = position(node.getData());
+    if (firstAnswer) {
+      thoughtFor = clock.getAsLong() - askedAt;
+    }
     GrillPuzzle puzzle = puzzle();
     Optional<GrillGrade> direct = GrillJudge.fromSearchBefore(before, puzzle, answerMove);
     if (direct.isPresent()) {
@@ -412,7 +422,10 @@ final class GrillMeController {
 
   private void judged(GrillGrade value) {
     grade = value;
-    host.trained();
+    if (firstAnswer && fightMove <= 1) {
+      firstAnswer = false;
+      host.answered(puzzleNode, value, thoughtFor);
+    }
     award = fightMove > 1 ? session.fightMove(value, stepHinted) : session.answer(value);
     phase = Phase.JUDGED;
     marks.showArea(null);
@@ -1046,6 +1059,8 @@ final class GrillMeController {
         marks.clear();
         showGameMove();
         phase = Phase.ANSWERING;
+        askedAt = clock.getAsLong();
+        firstAnswer = true;
         host.show(node);
         host.keepAnalysing();
         host.refreshBoard();

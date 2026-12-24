@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.OpeningDatabase;
+import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.practice.GameShelf;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.HumanLens;
@@ -17,6 +18,8 @@ final class FakePracticeDesk implements PracticeDesk {
   final StudyEngine engine;
   final HumanLens lens;
   final AnswerLog answers;
+  final MyGames myGames;
+  int opened;
   final GameShelf games =
       new GameShelf(
           new GameShelf.Library() {
@@ -35,6 +38,7 @@ final class FakePracticeDesk implements PracticeDesk {
   FakePracticeDesk(Path folder, StudyEngine.Starter starter) {
     engine = new StudyEngine(starter);
     lens = new HumanLens(engine, null);
+    myGames = new MyGames(folder.resolve("fox"), new NoFox(), engine);
     answers = new AnswerLog(folder.resolve("answers.jsonl"));
   }
 
@@ -64,6 +68,16 @@ final class FakePracticeDesk implements PracticeDesk {
   }
 
   @Override
+  public MyGames myGames() {
+    return myGames;
+  }
+
+  @Override
+  public void openMyGames() {
+    opened++;
+  }
+
+  @Override
   public BufferedImage wood() {
     return null;
   }
@@ -83,6 +97,7 @@ final class FakePracticeDesk implements PracticeDesk {
   public void close() {
     games.close();
     engine.close();
+    myGames.close();
     answers.close();
   }
 }
