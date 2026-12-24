@@ -28,9 +28,11 @@ final class StudyHome {
   private ProverbTool proverbs;
   private HighlightsTool highlights;
   private GuessTool guess;
+  private GhostTool ghost;
   private PracticeWindow practice;
   private final MyGamesHome myGames;
   private final LiveAlerts alerts;
+  private final GhostHome ghosts;
 
   StudyHome(StudyDesk desk) {
     this.desk = desk;
@@ -49,6 +51,7 @@ final class StudyHome {
             () -> thinkFirst.isHolding() || desk.boardTaken());
     this.myGames = new MyGamesHome(desk, panel, this::myGames);
     this.alerts = new LiveAlerts(desk, this::guess);
+    this.ghosts = new GhostHome(desk, this::ghost);
   }
 
   StudyPanel panel() {
@@ -62,6 +65,7 @@ final class StudyHome {
     window.add(caption, Integer.valueOf(14));
     window.add(myGames.card(), Integer.valueOf(14));
     window.add(alerts.card(), Integer.valueOf(14));
+    window.add(ghosts.card(), Integer.valueOf(14));
   }
 
   StudyDesk desk() {
@@ -112,6 +116,17 @@ final class StudyHome {
   void guess() {
     if (guess == null) guess = new GuessTool(desk);
     open(guess);
+  }
+
+  /** "Your ghost": an opponent made of the player's games. */
+  void ghost() {
+    if (ghost == null) ghost = new GhostTool(desk);
+    open(ghost);
+  }
+
+  /** The ghost in the AI Coach. */
+  GhostHome ghosts() {
+    return ghosts;
   }
 
   /** "My Fox games": the player's own games, analysed. */
@@ -209,6 +224,7 @@ final class StudyHome {
     music.look();
     myGames.look();
     alerts.look();
+    ghosts.look();
     panel.look();
   }
 

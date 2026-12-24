@@ -1,6 +1,6 @@
 package featurecat.lizzie.gui;
 
-import featurecat.lizzie.opponent.OpponentStyles;
+import featurecat.lizzie.opponent.OpponentStyle;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlTrainingConfig;
 import featurecat.lizzie.training.HumanThinkTime;
@@ -67,6 +67,8 @@ final class CoachSetupForm extends JPanel {
   private final boolean fromCurrentAvailable;
   private final int maxHandicap;
   private final double evenKomi;
+  private final List<OpponentStyle> styles;
+  private final CoachLevel ghostWanted;
   private TrainingMode mode = TrainingMode.LIVE_FEEDBACK;
   private int handicap;
   private boolean more;
@@ -90,6 +92,8 @@ final class CoachSetupForm extends JPanel {
     this.fromCurrentAvailable = context.fromCurrentAvailable();
     this.maxHandicap = context.maxHandicap();
     this.evenKomi = context.evenKomi();
+    this.styles = context.styles();
+    this.ghostWanted = context.ghostWanted();
     moreHeader = new MoreHeader();
     setOpaque(false);
     slider =
@@ -120,12 +124,8 @@ final class CoachSetupForm extends JPanel {
     style =
         new CoachSetupWidgets.Segmented(
             t("HumanSlTraining.style", "Playing style"),
-            OpponentStyles.ALL.stream()
-                .map(choice -> OpponentStyleText.name(text, choice))
-                .toList(),
-            OpponentStyles.ALL.stream()
-                .map(choice -> CoachSetupWidgets.Segmented.Dot.NONE)
-                .toList(),
+            styles.stream().map(choice -> OpponentStyleText.name(text, choice)).toList(),
+            styles.stream().map(choice -> CoachSetupWidgets.Segmented.Dot.NONE).toList(),
             index -> repaint());
     for (TrainingMode choice : TrainingMode.CHOICES) {
       String[] label = choice.label();
@@ -206,12 +206,16 @@ final class CoachSetupForm extends JPanel {
   /** Shows the settings of the last game. */
   void restore(HumanSlTrainingConfig config, boolean moreVisible) {
     slider.setValue(config.level.ordinal(), false);
-    style.select(OpponentStyles.ALL.indexOf(config.style), false);
+    style.select(styles.indexOf(config.style), false);
     selectMode(config.mode.choice());
     color.select(colorIndex(config.playerColor), false);
     pace.select(config.pace.ordinal(), false);
     handicap = Math.max(0, Math.min(maxHandicap, config.handicap));
     more = moreVisible;
+    if (ghostWanted != null) {
+      style.select(styles.size() - 1, false);
+      slider.setValue(ghostWanted.ordinal(), false);
+    }
     updateMoreControls();
     repaint();
   }
@@ -222,7 +226,7 @@ final class CoachSetupForm extends JPanel {
         .mode(mode)
         .opponentPreset(OpponentPreset.RANK)
         .level(level())
-        .style(OpponentStyles.ALL.get(style.selected()))
+        .style(styles.get(style.selected()))
         .playerColor(stones() > 0 ? HumanSlTrainingConfig.PlayerColor.BLACK : playerColor())
         .pace(HumanThinkTime.Pace.values()[pace.selected()])
         .moveTimeSeconds(10)
@@ -364,7 +368,7 @@ final class CoachSetupForm extends JPanel {
   }
 
   private String styleHint() {
-    return OpponentStyleText.hint(text, OpponentStyles.ALL.get(style.selected()));
+    return OpponentStyleText.hint(text, styles.get(style.selected()));
   }
 
   private String paceHint() {

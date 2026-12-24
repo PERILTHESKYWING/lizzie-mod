@@ -25,6 +25,7 @@ final class TrainingFunctions {
         entry("study.reel", TRAIN, "Study.reel", ""),
         entry("study.ages", TRAIN, "Study.ages", ""),
         entry("study.live", TRAIN, "Study.live", ""),
+        entry("study.ghost", TRAIN, "Study.ghost", ""),
         entry("study.fox", TRAIN, "Study.fox", ""),
         entry("study.practice", TRAIN, "Study.practice", ""),
         entry("study.nextCritical", TRAIN, "Study.nextCritical", "Alt+Down"),
