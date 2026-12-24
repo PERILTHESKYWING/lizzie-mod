@@ -24,6 +24,7 @@ final class StudyHome {
   private WorthTool worth;
   private AgesTool ages;
   private AskTool ask;
+  private ProverbTool proverbs;
   private PracticeWindow practice;
   private final MyGamesHome myGames;
 
@@ -83,6 +84,12 @@ final class StudyHome {
   void ask() {
     if (ask == null) ask = new AskTool(desk);
     open(ask);
+  }
+
+  /** "Proverbs" on the game on the board. */
+  void proverbs() {
+    if (proverbs == null) proverbs = new ProverbTool(desk);
+    open(proverbs);
   }
 
   /** "My Fox games": the player's own games, analysed. */

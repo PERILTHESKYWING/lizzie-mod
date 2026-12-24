@@ -6,6 +6,7 @@ import featurecat.lizzie.analysis.AnalysisRequestBuilder;
 import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.mygames.MyGames;
+import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.HumanLens;
@@ -49,6 +50,7 @@ final class LiveStudyDesk implements StudyDesk {
   private final Set<Object> hiding = new HashSet<>();
   private final PracticeDesk practice;
   private final MyGames myGames;
+  private ProverbBook proverbs;
   private ThemedStones stones;
   private Theme stonesOf;
 
@@ -165,6 +167,12 @@ final class LiveStudyDesk implements StudyDesk {
     if (!frame.loadFile(record.toFile(), true, false)) return;
     // Loading ends with steps of its own on the event thread; the game is on the board after them.
     SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(then));
+  }
+
+  @Override
+  public ProverbBook proverbs() {
+    if (proverbs == null) proverbs = new ProverbBook(folder().resolve("proverbs.jsonl"));
+    return proverbs;
   }
 
   @Override
