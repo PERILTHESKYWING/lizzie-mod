@@ -53,6 +53,21 @@ class ThemedStonesTest {
   }
 
   @Test
+  void draggingTheWindowDoesNotKeepEverySizeItPassed() {
+    ThemedStones stones =
+        new ThemedStones(List.of(solid(Color.BLACK)), List.of(solid(Color.WHITE)), 0);
+    BufferedImage small = null;
+    for (int size = 20; size < 60; size++) {
+      stones.stone(true, size, 0);
+      stones.stone(false, size, 0);
+      BufferedImage again = stones.stone(true, 12, 0); // the small board's, used at every paint
+      if (small != null) assertSame(small, again, "sizes in use stay");
+      small = again;
+    }
+    assertEquals(8, stones.cachedImages());
+  }
+
+  @Test
   void falloffDarkensTowardTheLowerRightOnly() {
     assertEquals(0, ThemedStones.falloffAlpha(0.05, 0, 0, 900, 900));
     assertEquals(13, ThemedStones.falloffAlpha(0.05, 900, 900, 900, 900));

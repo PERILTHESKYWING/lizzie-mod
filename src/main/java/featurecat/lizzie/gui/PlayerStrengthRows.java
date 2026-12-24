@@ -102,7 +102,11 @@ final class PlayerStrengthRows extends JComponent
 
       // the games behind the level, read at the end of the bar
       g.setFont(base.deriveFont(Font.PLAIN, 14f));
-      String games = MessageFormat.format(text.apply("rating.games"), player.games().size());
+      int count = player.games().size();
+      String games =
+          count == 1
+              ? text.apply("rating.oneGame")
+              : MessageFormat.format(text.apply("rating.games"), count);
       int gamesWidth = g.getFontMetrics().stringWidth(games);
       g.setColor(selected ? Color.WHITE : ExplorerTheme.TEXT);
       g.drawString(games, w - 14 - gamesWidth, 47);

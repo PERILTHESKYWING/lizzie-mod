@@ -22,14 +22,18 @@ final class MoveStatusLine {
   private static final float MIN_SIZE = 6f;
   private static final float MIN_RATIO = 1.2f;
 
-  record Layout(Font leadFont, Font previousFont, int previousX, int baseline) {}
+  /** Smaller than this the lead is written short instead. */
+  static final float READABLE_SIZE = 10f;
+
+  record Layout(String lead, Font leadFont, Font previousFont, int previousX, int baseline) {}
 
   private MoveStatusLine() {}
 
   /**
    * Draws {@code lead} and {@code previousMove} side by side, starting at {@code x} and centred on
-   * {@code centerY}, within {@code maxWidth} and {@code maxHeight}. {@code change} is the change
-   * the previous move made for the side that played it and picks the colour.
+   * {@code centerY}, within {@code maxWidth} and {@code maxHeight}. In a panel too narrow to read
+   * both, {@code shortLead} stands in for {@code lead}. {@code change} is the change the previous
+   * move made for the side that played it and picks the colour.
    */
   static void draw(
       Graphics2D g,
@@ -40,13 +44,17 @@ final class MoveStatusLine {
       double maxWidth,
       int maxSize,
       String lead,
+      String shortLead,
       String previousMove,
       double change) {
     Layout layout = layout(g, base, x, centerY, maxHeight, maxWidth, maxSize, lead, previousMove);
+    if (layout.leadFont().getSize2D() < READABLE_SIZE && !shortLead.isEmpty()) {
+      layout = layout(g, base, x, centerY, maxHeight, maxWidth, maxSize, shortLead, previousMove);
+    }
     Color leadColor = g.getColor();
-    if (!lead.isEmpty()) {
+    if (!layout.lead().isEmpty()) {
       g.setFont(layout.leadFont());
-      g.drawString(lead, x, layout.baseline());
+      g.drawString(layout.lead(), x, layout.baseline());
     }
     if (!previousMove.isEmpty()) {
       g.setFont(layout.previousFont());
@@ -90,7 +98,7 @@ final class MoveStatusLine {
     }
     FontMetrics metrics = g.getFontMetrics(previousMove.isEmpty() ? leadFont : previousFont);
     int baseline = centerY + (metrics.getAscent() - metrics.getDescent()) / 2;
-    return new Layout(leadFont, previousFont, x + width(g, leadFont, leadText), baseline);
+    return new Layout(lead, leadFont, previousFont, x + width(g, leadFont, leadText), baseline);
   }
 
   /** Green for a gain, red for a loss, and {@code even} when the change rounds to zero. */

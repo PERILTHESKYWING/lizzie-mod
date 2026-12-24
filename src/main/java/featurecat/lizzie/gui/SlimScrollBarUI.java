@@ -6,9 +6,13 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.util.List;
 import java.util.function.Supplier;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
 /** A slim scroll bar: a rounded thumb, no track and no arrow buttons. */
@@ -23,6 +27,15 @@ final class SlimScrollBarUI extends BasicScrollBarUI {
 
   SlimScrollBarUI(Color thumbColor) {
     this.thumbColor = () -> thumbColor;
+  }
+
+  /** Gives both bars of a pane on the main window this look, over the pane's own background. */
+  static void install(JScrollPane pane) {
+    for (JScrollBar bar : List.of(pane.getVerticalScrollBar(), pane.getHorizontalScrollBar())) {
+      bar.setUI(new SlimScrollBarUI());
+      bar.setOpaque(false);
+      bar.setBorder(BorderFactory.createEmptyBorder());
+    }
   }
 
   @Override

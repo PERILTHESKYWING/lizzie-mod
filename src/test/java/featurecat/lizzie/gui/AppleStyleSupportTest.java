@@ -4,17 +4,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.ConfigTestHelper;
 import featurecat.lizzie.Lizzie;
 import java.awt.Color;
-import java.awt.Insets;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GraphicsEnvironment;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import javax.swing.JButton;
-import javax.swing.JPanel;
+import javax.swing.JDialog;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.plaf.ButtonUI;
@@ -106,19 +109,6 @@ class AppleStyleSupportTest {
   }
 
   @Test
-  void dialogButtonsHaveRoomForTheFocusRing() {
-    config(true);
-    JPanel row = new JPanel();
-    JFontButton button = new JFontButton("Cancel");
-    row.add(button);
-    AppleStyleSupport.padDialogButtons(row);
-    Insets insets = button.getInsets();
-    int text = button.getFontMetrics(button.getFont()).getHeight();
-    assertTrue(insets.top >= 4 && insets.bottom >= 4, insets.toString());
-    assertTrue(button.getPreferredSize().height >= text + 8);
-  }
-
-  @Test
   void settingsSavedWithTheOldLightCelestialLookComeUpDark() throws Exception {
     Files.createDirectories(tempDir.resolve("save"));
     Files.writeString(
@@ -134,5 +124,26 @@ class AppleStyleSupportTest {
 
     Files.writeString(tempDir.resolve("config.txt"), "{\"ui\":{\"is-apple-style\":false}}");
     assertFalse(ConfigTestHelper.createBootstrapped(tempDir).isAppleStyle);
+  }
+
+  @Test
+  void aButtonOfADialogHasRoomAroundItsText() {
+    assumeFalse(GraphicsEnvironment.isHeadless());
+    JDialog dialog = new JDialog();
+    try {
+      JButton button = new JButton("Confirm");
+      AppleStyleSupport.installButtonStyle(button);
+      int outside = button.getPreferredSize().height;
+      dialog.getContentPane().setLayout(new FlowLayout());
+      dialog.getContentPane().add(button);
+      int text = button.getFontMetrics(button.getFont()).getHeight();
+      assertTrue(outside < text + 5, "toolbars size their own buttons");
+      assertTrue(button.getPreferredSize().height >= text + 8);
+
+      button.setPreferredSize(new Dimension(80, 17));
+      assertEquals(17, button.getPreferredSize().height, "a size set by hand is kept");
+    } finally {
+      dialog.dispose();
+    }
   }
 }

@@ -77,6 +77,7 @@ public final class OfflineBoardAcceptanceTest {
               dialog.setGameInfo(Lizzie.board.getHistory().getGameInfo());
               assertDoesNotThrow(dialog::apply);
               assertEquals(8.5, Lizzie.board.getHistory().getGameInfo().getKomi());
+              verifyGameInfoKomiMarksResultsStale(dialog);
             } finally {
               dialog.dispose();
             }
@@ -120,6 +121,26 @@ public final class OfflineBoardAcceptanceTest {
     } finally {
       System.exit(exit);
     }
+  }
+
+  private static void verifyGameInfoKomiMarksResultsStale(GameInfoDialog dialog) {
+    featurecat.lizzie.rules.BoardData root = Lizzie.board.getHistory().getStart().getData();
+    featurecat.lizzie.rules.AnalysisPayloads.applyPrimary(
+        root,
+        "KataGo 45.0 500 1.5 20.0 0\n"
+            + "move D4 visits 300 winrate 5500 prior 1200 scoreMean 1.50 order 0 pv D4 Q16");
+    root.isChanged = false;
+    dialog.setGameInfo(Lizzie.board.getHistory().getGameInfo());
+    dialog.apply();
+    org.junit.jupiter.api.Assertions.assertFalse(root.isChanged, "the komi stayed the same");
+    dialog.setGameInfo(Lizzie.board.getHistory().getGameInfo());
+    dialog.setKomiTextForTest("0.5");
+    dialog.apply();
+    assertEquals(0.5, Lizzie.board.getHistory().getGameInfo().getKomi());
+    assertTrue(root.isChanged, "results of the old komi are stale");
+    dialog.setGameInfo(Lizzie.board.getHistory().getGameInfo());
+    dialog.setKomiTextForTest("8.5");
+    dialog.apply();
   }
 
   private static void verifyOfflineEstimateMenus() {

@@ -16,12 +16,12 @@ import java.util.TreeMap;
  * follows the same choice as the request ({@code AnalysisEngine#resolveLocalAnalysisRules}), and
  * compares rules as {@link KataGoRules}.
  */
-final class AnalysisRulesSignature {
+public final class AnalysisRulesSignature {
   private static final String TROMP_TAYLOR = "tromp-taylor";
 
   private AnalysisRulesSignature() {}
 
-  static String of(Config config) {
+  public static String of(Config config) {
     if (config == null) return "";
     if (!config.analysisUseCurrentRules) return canonical(config.analysisSpecificRules);
     if (hasText(config.currentKataGoRules)) return canonical(config.currentKataGoRules);

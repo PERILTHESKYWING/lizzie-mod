@@ -13,7 +13,6 @@ import featurecat.lizzie.util.Utils;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
-import java.awt.GridLayout;
 import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
@@ -27,6 +26,8 @@ import java.util.ResourceBundle;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JPanel;
@@ -75,23 +76,25 @@ public final class TsumegoHuntDialog extends JDialog {
             "<html><body style='width:380px'>"
                 + bundle.getString("TsumegoHunt.note")
                 + "</body></html>");
-    JPanel text = new JPanel(new GridLayout(0, 1, 0, 6));
-    text.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
+    JPanel text = new JPanel();
+    text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+    text.setBorder(BorderFactory.createEmptyBorder(12, 14, 8, 14));
     text.add(note);
+    text.add(Box.createVerticalStrut(12));
     text.add(samples);
+    text.add(Box.createVerticalStrut(6));
     text.add(status);
     JFontButton load = new JFontButton(bundle.getString("TsumegoHunt.samples"));
     load.addActionListener(e -> loadSamples());
     startStop.addActionListener(e -> startOrStop());
     next.addActionListener(e -> openNext());
-    JFontButton close = new JFontButton(bundle.getString("TsumegoCreate.cancel"));
+    JFontButton close = new JFontButton(bundle.getString("TsumegoSolve.close"));
     close.addActionListener(e -> dispose());
     JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
     buttons.add(load);
     buttons.add(startStop);
     buttons.add(next);
     buttons.add(close);
-    AppleStyleSupport.padDialogButtons(buttons);
     getContentPane().add(text, BorderLayout.CENTER);
     getContentPane().add(buttons, BorderLayout.SOUTH);
     refresh();
@@ -100,7 +103,8 @@ public final class TsumegoHuntDialog extends JDialog {
   }
 
   /**
-   * Shows the hunt window and starts the hunt if it is not running yet.
+   * Shows the hunt window. The first time it also starts the hunt; later it starts only a hunt the
+   * user left running, so looking at the problems found does not put the GPU back to work.
    *
    * @param settings the app's settings, for the analysis engine command
    * @param open loads a problem file onto the board; false when that failed
@@ -114,7 +118,7 @@ public final class TsumegoHuntDialog extends JDialog {
     HuntLibrary lib = library(bundle, settings);
     TsumegoHuntDialog dialog = new TsumegoHuntDialog(owner, bundle, open);
     showing = dialog;
-    if (!lib.running()) {
+    if (!lib.running() && (lib.resumeWanted() || !lib.usedBefore())) {
       dialog.startOrStop();
     }
     dialog.setVisible(true);
@@ -298,28 +302,27 @@ public final class TsumegoHuntDialog extends JDialog {
     refresh();
   }
 
+  static String statusText(ResourceBundle bundle, long positions, int found, String error) {
+    String counts = MessageFormat.format(bundle.getString("TsumegoHunt.status"), positions, found);
+    return error.isEmpty()
+        ? counts
+        : counts + " " + MessageFormat.format(bundle.getString("TsumegoHunt.stopped"), error);
+  }
+
   private void refresh() {
     samples.setText(
         sampleCount == 0
             ? bundle.getString("TsumegoHunt.cornersOnly")
             : MessageFormat.format(bundle.getString("TsumegoHunt.samplesLoaded"), sampleCount));
-    TrapHunt.Stats s = lastStats;
-    String counts =
-        MessageFormat.format(
-            bundle.getString("TsumegoHunt.status"),
-            s.positions,
-            s.traps,
-            s.unsettled,
-            s.hiddenAnswer,
-            lastFound);
-    status.setText(
-        lastError.isEmpty()
-            ? counts
-            : counts
-                + " "
-                + MessageFormat.format(bundle.getString("TsumegoHunt.stopped"), lastError));
+    status.setText(statusText(bundle, lastStats.positions, lastFound, lastError));
     boolean running = library != null && library.running();
-    startStop.setText(bundle.getString(running ? "TsumegoHunt.stop" : "TsumegoHunt.start"));
+    boolean stopping = running && library.stopping(); // the engine finishes its search first
+    startStop.setText(
+        bundle.getString(
+            stopping
+                ? "TsumegoSolve.stopping"
+                : running ? "TsumegoHunt.stop" : "TsumegoHunt.start"));
+    startStop.setEnabled(!stopping);
     int waiting = library == null ? 0 : library.fresh().size();
     next.setText(MessageFormat.format(bundle.getString("TsumegoHunt.next"), waiting));
     next.setEnabled(waiting > 0);

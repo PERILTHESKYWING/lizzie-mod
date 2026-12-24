@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+import java.util.function.UnaryOperator;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -32,6 +33,8 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Follows Fox games live from their share links, in the same look as the Yike Live Center. Fox only
@@ -40,6 +43,7 @@ import javax.swing.SwingUtilities;
  */
 public class FoxLiveDialog extends JFrame {
   private static final long serialVersionUID = 1L;
+  private static final Logger LOGGER = LoggerFactory.getLogger(FoxLiveDialog.class);
 
   private final ResourceBundle bundle = Lizzie.resourceBundle;
   private final JTextField linkField =
@@ -260,22 +264,30 @@ public class FoxLiveDialog extends JFrame {
           stopButton.setEnabled(false);
         }
       }
-      case STOPPED -> status("FoxLiveDialog.stopped", "Stopped following.");
+      case STOPPED -> {} // stopFollowing says so
     }
   }
 
   private void loadRecord(FoxShareLink link) {
+    loadRecord(
+        link,
+        chessId -> {
+          GetFoxRequest fox = new GetFoxRequest(null);
+          try {
+            return fox.gameSgf(chessId);
+          } finally {
+            fox.shutdown();
+          }
+        });
+  }
+
+  void loadRecord(FoxShareLink link, UnaryOperator<String> recordOf) {
+    live = false; // also when a live game was followed until now
     status("FoxLiveDialog.loadingRecord", "Loading the game record...");
     Thread t =
         new Thread(
             () -> {
-              GetFoxRequest fox = new GetFoxRequest(null);
-              String sgf;
-              try {
-                sgf = fox.gameSgf(link.chessId());
-              } finally {
-                fox.shutdown();
-              }
+              String sgf = recordOrNull(link, recordOf);
               SwingUtilities.invokeLater(
                   () -> {
                     if (following != link) return;
@@ -294,6 +306,15 @@ public class FoxLiveDialog extends JFrame {
     t.start();
   }
 
+  private static String recordOrNull(FoxShareLink link, UnaryOperator<String> recordOf) {
+    try {
+      return recordOf.apply(link.chessId());
+    } catch (RuntimeException e) {
+      LOGGER.info("Fox game record {} could not be loaded", link.chessId(), e);
+      return null;
+    }
+  }
+
   /** The board follows a game that is still being played. */
   boolean isLive() {
     return live;
@@ -301,10 +322,12 @@ public class FoxLiveDialog extends JFrame {
 
   /** Stops following, for example because another live sync starts. */
   public void stopFollowing() {
+    boolean active = following != null && stopButton.isEnabled();
     stopWatcher();
-    following = null;
+    following = null; // the watcher's own "stopped" comes later and is ignored
     live = false;
     stopButton.setEnabled(false);
+    if (active) status("FoxLiveDialog.stopped", "Stopped following.");
   }
 
   private void stopWatcher() {

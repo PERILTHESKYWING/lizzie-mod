@@ -159,6 +159,22 @@ class AnalysisCacheControllerTest {
   }
 
   @Test
+  void aGameIsStillFilledWhenTheEngineIsReadyAfterTheRetriesRanOut() {
+    storeAnalysedGame();
+    boolean[] ready = {false};
+    AnalysisCacheController controller =
+        controllerWith(history -> ready[0] ? scope(history) : null);
+    BoardHistoryList game = game();
+    controller.gameOpened(game);
+    while (!retries.isEmpty()) retries.poll().run();
+    ready[0] = true;
+
+    assertEquals(MOVES.length + 1, controller.gameOpened(game), "asked again once it is ready");
+    assertEquals(0, controller.gameOpened(game), "and only once");
+    controller.saveAndFlush(5000);
+  }
+
+  @Test
   void anotherEnginesResultsAreNotStoredAsThisEngines() {
     AnalysisCacheController first = controller();
     BoardHistoryList game = game();

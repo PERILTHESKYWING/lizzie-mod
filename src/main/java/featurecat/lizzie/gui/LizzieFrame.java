@@ -732,7 +732,7 @@ public class LizzieFrame extends JFrame {
     tempGamePanel.setFocusable(false);
     tempGamePanel.enableInputMethods(false);
     tempGameScrollPanel.getVerticalScrollBar().setUnitIncrement(16);
-    tempGameScrollPanel.getVerticalScrollBar().setUI(new DemoScrollBarUI());
+    SlimScrollBarUI.install(tempGameScrollPanel);
 
     tempGamePanelAll.add(tempGamePanelTop, Integer.valueOf(2));
     tempGamePanelAll.add(tempGameScrollPanel, Integer.valueOf(1));
@@ -775,18 +775,15 @@ public class LizzieFrame extends JFrame {
     varTreeScrollPane.setBorder(BorderFactory.createEmptyBorder());
     varTreeScrollPane.setFocusable(false);
     varTreeScrollPane.getHorizontalScrollBar().setFocusable(false);
-    varTreeScrollPane.getVerticalScrollBar().setUI(new DemoScrollBarUI());
-    varTreeScrollPane.getHorizontalScrollBar().setUI(new DemoScrollBarUI());
+    SlimScrollBarUI.install(varTreeScrollPane);
     varTreeScrollPane.getVerticalScrollBar().setUnitIncrement(16);
     varTreeScrollPane.getHorizontalScrollBar().setUnitIncrement(16);
     varTreeScrollPane.setVisible(Lizzie.config.showVariationGraph);
     commentEditTextPane = new JIMSendTextPane(true);
-    commentEditTextPane.setBorder(BorderFactory.createEmptyBorder());
-    commentEditTextPane.setBackground(Color.LIGHT_GRAY);
-    commentEditTextPane.setForeground(Color.WHITE);
+    SidebarPanel.styleCommentEditor(commentEditTextPane);
     commentEditPane = new JScrollPane(commentEditTextPane);
     commentEditPane.setBorder(BorderFactory.createEmptyBorder());
-    commentEditPane.getVerticalScrollBar().setUI(new DemoScrollBarUI());
+    SlimScrollBarUI.install(commentEditPane);
     commentEditPane.setVisible(false);
     varTreePane.addMouseListener(
         new MouseAdapter() {
@@ -866,7 +863,7 @@ public class LizzieFrame extends JFrame {
             setCommentEditable(false);
           }
         });
-    listScrollpane.getVerticalScrollBar().setUI(new DemoScrollBarUI2(false));
+    SlimScrollBarUI.install(listScrollpane);
     hiddenColumn(1, listTable);
     listTable.getColumnModel().getColumn(0).setPreferredWidth(44);
     listTable.getColumnModel().getColumn(2).setPreferredWidth(30);
@@ -1497,7 +1494,7 @@ public class LizzieFrame extends JFrame {
         javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
     commentScrollPane.getVerticalScrollBar().setUnitIncrement(16);
     commentScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-    commentScrollPane.getVerticalScrollBar().setUI(new DemoScrollBarUI());
+    SlimScrollBarUI.install(commentScrollPane);
     commentTextArea.addMouseListener(
         new MouseAdapter() {
           public void mouseClicked(MouseEvent e) {
@@ -7830,7 +7827,7 @@ public class LizzieFrame extends JFrame {
     if (minScrollpaneWhite != null)
       minScrollpaneWhite.setBackground(
           useMorandi ? MorandiPalette.COOL_GRAY : new Color(158, 158, 158));
-    if (commentEditTextPane != null) commentEditTextPane.setForeground(Color.WHITE);
+    if (commentEditTextPane != null) SidebarPanel.styleCommentEditor(commentEditTextPane);
     if (windowMenuStrip != null) {
       windowMenuStrip.refreshColors();
       windowMenuStrip.repaint();
@@ -8631,8 +8628,6 @@ public class LizzieFrame extends JFrame {
     strokeRadius = 2;
     g.setColor(XianjingStyle.text(Color.WHITE));
     // Last move
-    // validLastWinrate && validWinrate
-    //   if (true) {
     boolean isKataStyle = AnalysisFieldDisplay.hasScore(curData);
     String text =
         AnalysisFieldDisplay.summary(
@@ -8674,6 +8669,8 @@ public class LizzieFrame extends JFrame {
           width * 20 / 21,
           Math.round(Config.frameFontSize * Lizzie.javaScaleFactor) + 4,
           text,
+          AnalysisFieldDisplay.shortLead(
+              Lizzie.resourceBundle, curData, Lizzie.config.showKataGoScoreLeadWithKomi),
           validLastWinrate && validWinrate
               ? MoveStatusText.previousMove(
                   Lizzie.resourceBundle,
@@ -9046,7 +9043,7 @@ public class LizzieFrame extends JFrame {
       }
     }
     if (usingSpecificRues && !moveOrRules.isEmpty()) {
-      g.setFont(InfoPanelText.captionFont(g, panelFont, moveOrRules, width, bdiam + wdiam));
+      g.setFont(InfoPanelText.captionFont(g, panelFont, moveOrRules, width, max(bdiam, wdiam)));
       int mw = g.getFontMetrics().stringWidth(moveOrRules);
       int textX = posX - strokeRadius + width / 2 - mw / 2;
       int textY = isSmallCap ? posY + height * 5 / 16 : middle.captionBaseline();
@@ -10913,6 +10910,7 @@ public class LizzieFrame extends JFrame {
                   || !whiteEngine.isLoaded())))) return;
       String text = Lizzie.board.getHistory().getCurrentHistoryNode().getData().comment;
       if (text.length() > 0) text = text + '\n';
+      SidebarPanel.styleCommentEditor(commentEditTextPane);
       commentEditTextPane.setText(text);
       commentEditPane.setVisible(true);
       commentEditTextPane.requestFocus(true);
@@ -13414,7 +13412,7 @@ public class LizzieFrame extends JFrame {
                       + (Lizzie.config.showDoubleMenu ? topPanelHeight : 0),
                   Utils.zoomIn(vw),
                   Utils.zoomIn(vh));
-
+              followVarTree(false);
               canDrawCurColor = true;
               completeDrawTree = true;
             } catch (Exception e) {
@@ -13496,6 +13494,17 @@ public class LizzieFrame extends JFrame {
     g0.dispose();
   }
 
+  private void followVarTree(boolean toEnd) {
+    BoardHistoryList history = Lizzie.board.getHistory();
+    boolean atStart = history.getCurrentHistoryNode() == history.getStart();
+    VarTreeScroll.follow(
+        varTreeScrollPane,
+        atStart ? new Point() : new Point(varTreeCurX, varTreeCurY),
+        new Dimension(varTreeMaxX, varTreeMaxY),
+        new Dimension(varTreeW, varTreeH),
+        toEnd);
+  }
+
   public void renderVarTree(int vw, int vh, boolean changeSize, boolean needGetEnd) {
     if (shouldShowSimpleVariation()) return;
     if (!completeDrawTree) {
@@ -13529,39 +13538,7 @@ public class LizzieFrame extends JFrame {
                     (int) (cachedVarImage2.getHeight() / Lizzie.javaScaleFactor)));
             varTreePane.revalidate();
             canDrawCurColor = true;
-            JScrollBar jScrollBarW = varTreeScrollPane.getHorizontalScrollBar();
-            if (varTreeCurX <= varTreeW / 2
-                || Lizzie.board.getHistory().getCurrentHistoryNode()
-                    == Lizzie.board.getHistory().getStart()) jScrollBarW.setValue(0);
-            else {
-              jScrollBarW.setValue(
-                  (int)
-                      ((((varTreeCurX - varTreeW / 2f) / varTreeMaxX) * jScrollBarW.getMaximum())));
-            }
-
-            JScrollBar jScrollBarH = varTreeScrollPane.getVerticalScrollBar();
-            if (needGetEnd) {
-              new Thread() {
-                public void run() {
-                  try {
-                    Thread.sleep(1000);
-                  } catch (InterruptedException e1) {
-                    e1.printStackTrace();
-                  }
-                  jScrollBarH.setValue(9999);
-                }
-              }.start();
-            } else {
-              if (varTreeCurY <= varTreeH / 2
-                  || Lizzie.board.getHistory().getCurrentHistoryNode()
-                      == Lizzie.board.getHistory().getStart()) // 129,155
-              jScrollBarH.setValue(0);
-              else
-                jScrollBarH.setValue(
-                    (int)
-                        ((((varTreeCurY - varTreeH / 2f) / varTreeMaxY)
-                            * jScrollBarH.getMaximum()))); // 设置垂直滚动条位置
-            }
+            followVarTree(needGetEnd);
             if (changeSize) {
               if (vh < 100 || varTreeMaxX == vw)
                 varTreeScrollPane.setHorizontalScrollBarPolicy(
@@ -14547,7 +14524,8 @@ public class LizzieFrame extends JFrame {
             (Graphics2D) g, getText(), getFont(), text, getWidth(), getHeight());
         return;
       }
-      if (column == 0) setText(CandidateTableStyle.rankWithMove(getText(), moveName));
+      if (column == 0) CandidateTableText.fitMove(this, moveName);
+      else CandidateTableText.fit(this);
       super.paintComponent(g);
       CandidateTableStyle.paintBars((Graphics2D) g, column, getText(), getWidth(), getHeight());
     }
@@ -16998,10 +16976,10 @@ public class LizzieFrame extends JFrame {
     GameInfo gameInfo = board.getHistory().getGameInfo();
     boolean oriPlaySound = Lizzie.config.playSound;
     Lizzie.config.playSound = false;
-    board.saveListForEdit();
     BoardHistoryNode current = board.getHistory().getCurrentHistoryNode();
     MoveLinkedList listHead = board.getMoveLinkedListAfter(current);
     if (listHead == null) {
+      board.saveListForEdit(); // the delete below saves it itself
       board.place(coords[0], coords[1], isBlack ? Stone.BLACK : Stone.WHITE);
     } else {
       InsertedMoveAnalysis keptAnalysis = InsertedMoveAnalysis.capture(current);

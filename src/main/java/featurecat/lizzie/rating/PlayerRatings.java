@@ -234,7 +234,7 @@ public final class PlayerRatings {
   }
 
   /** A sortable form of an SGF date ("2025-03-04", "2025/3/4 20:15", "2025-03-04,05"). */
-  static String dateKey(String date) {
+  public static String dateKey(String date) {
     if (date == null) return "";
     StringBuilder key = new StringBuilder();
     int field = 0;

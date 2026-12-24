@@ -7,7 +7,6 @@ import static java.lang.Math.max;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
-import featurecat.lizzie.gui.LizzieFrame.HtmlKit;
 import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.search.FunctionCatalog;
@@ -80,7 +79,6 @@ import javax.swing.JColorChooser;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
-import javax.swing.JEditorPane;
 import javax.swing.JFileChooser;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
@@ -95,7 +93,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.JTextPane;
 import javax.swing.ListCellRenderer;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
@@ -103,8 +100,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
-import javax.swing.event.HyperlinkEvent;
-import javax.swing.event.HyperlinkListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
@@ -115,8 +110,6 @@ import javax.swing.table.TableColumn;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.InternationalFormatter;
 import javax.swing.text.JTextComponent;
-import javax.swing.text.html.HTMLDocument;
-import javax.swing.text.html.StyleSheet;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -5092,12 +5085,8 @@ public class ConfigDialog2 extends JDialog {
               int stoneY = y + squareLength * 3;
 
               g.setColor(Color.BLACK);
-              for (int i = 0; i < Board.boardWidth; i++) {
-                g.drawLine(x, y + squareLength * i, height, y + squareLength * i);
-              }
-              for (int i = 0; i < Board.boardHeight; i++) {
-                g.drawLine(x + squareLength * i, y, x + squareLength * i, width);
-              }
+              ThemePreviewGrid.paint(
+                  g, x, y, squareLength, Board.boardWidth, Board.boardHeight, width, height);
 
               BufferedImage blackStoneImage = null;
               try {
@@ -5847,58 +5836,6 @@ public class ConfigDialog2 extends JDialog {
 
     @Override
     public void actionPerformed(ActionEvent e) {}
-  }
-
-  private class LinkLabel extends JTextPane {
-    public LinkLabel(String text) {
-      super();
-
-      HTMLDocument htmlDoc;
-      HtmlKit htmlKit;
-      StyleSheet htmlStyle;
-
-      htmlKit = new HtmlKit();
-      htmlDoc = (HTMLDocument) htmlKit.createDefaultDocument();
-      htmlStyle = htmlKit.getStyleSheet();
-      boolean apple = AppleStyleSupport.isAppleStyleEnabled();
-      java.awt.Color fg = apple ? java.awt.Color.WHITE : java.awt.Color.BLACK;
-      // Let the component's parent background show through for a uniform look.
-      String style =
-          "body {color:#"
-              + String.format("%02x%02x%02x", fg.getRed(), fg.getGreen(), fg.getBlue())
-              + "; font-family:"
-              + Config.sysDefaultFontName
-              + ";"
-              + (Lizzie.config.commentFontSize > 0
-                  ? "font-size:" + Lizzie.config.commentFontSize
-                  : "")
-              + "}"
-              + " a {color:#"
-              + (apple ? "8ab4f8" : "1565c0")
-              + "}";
-      htmlStyle.addRule(style);
-
-      setEditorKit(htmlKit);
-      setDocument(htmlDoc);
-      setText(text);
-      setEditable(false);
-      setOpaque(false);
-      setBackground(new Color(0, 0, 0, 0));
-      putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
-      addHyperlinkListener(
-          new HyperlinkListener() {
-            public void hyperlinkUpdate(HyperlinkEvent e) {
-              if (HyperlinkEvent.EventType.ACTIVATED.equals(e.getEventType())) {
-                if (Desktop.isDesktopSupported()) {
-                  try {
-                    Desktop.getDesktop().browse(e.getURL().toURI());
-                  } catch (Exception ex) {
-                  }
-                }
-              }
-            }
-          });
-    }
   }
 
   class BlunderNodeTableModel extends AbstractTableModel {
@@ -6873,5 +6810,7 @@ public class ConfigDialog2 extends JDialog {
     activeModernNavIndex = defaultModernNavIndexForTab(index);
     tabbedPane.setSelectedIndex(index);
     syncModernTabSelection();
+    // Opened on another page, the keyboard starts there too, not on the first entry.
+    SwingUtilities.invokeLater(() -> modernNavItems.get(activeModernNavIndex).requestFocus());
   }
 }

@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.util.ModUpdateManifest;
 import java.awt.Component;
 import java.io.IOException;
@@ -65,7 +66,7 @@ public final class ModUpdateNotice {
       return;
     }
     if (r == null) return;
-    ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
+    ResourceBundle bundle = Lizzie.resourceBundle;
     String title = bundle.getString("ModUpdater.title");
     if (r.applied()) {
       JOptionPane.showMessageDialog(

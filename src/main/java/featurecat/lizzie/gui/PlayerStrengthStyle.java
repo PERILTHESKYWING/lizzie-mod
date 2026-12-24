@@ -16,10 +16,13 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.plaf.basic.BasicSplitPaneDivider;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
 import javax.swing.table.DefaultTableCellRenderer;
 
 /**
@@ -57,6 +60,25 @@ final class PlayerStrengthStyle {
             BorderFactory.createEmptyBorder(5, 10, 5, 10)));
     hover(b, ExplorerTheme.HEADER, ExplorerTheme.TRACK);
     return b;
+  }
+
+  /** A one-pixel divider in the border colour (the look and feel's own is a bright line). */
+  static void thinDivider(JSplitPane split) {
+    split.setUI(
+        new BasicSplitPaneUI() {
+          @Override
+          public BasicSplitPaneDivider createDefaultDivider() {
+            return new BasicSplitPaneDivider(this) {
+              @Override
+              public void paint(Graphics g) {
+                g.setColor(ExplorerTheme.BORDER);
+                g.fillRect(0, 0, getWidth(), getHeight());
+              }
+            };
+          }
+        });
+    split.setBorder(BorderFactory.createEmptyBorder());
+    split.setDividerSize(1);
   }
 
   private static void hover(JButton b, Color normal, Color over) {
@@ -117,7 +139,7 @@ final class PlayerStrengthStyle {
                   });
               menu.add(item);
             }
-            menu.show(this, 0, getHeight());
+            DarkMenu.style(menu).show(this, 0, getHeight());
           });
     }
 

@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import java.awt.Dimension;
 import java.awt.Toolkit;
@@ -36,10 +37,11 @@ public class SetAnalysisRules extends JDialog {
 
     editor = new KataRulesEditor(getContentPane(), resourceBundle);
     int below = editor.bottom();
-    if (Lizzie.config.analysisSpecificRules.isEmpty()) {
+    Config config = Lizzie.config;
+    if (config.analysisSpecificRules.isEmpty()) {
       editor.applyPreset("tromp-taylor");
     } else {
-      editor.apply(new JSONObject(Lizzie.config.analysisSpecificRules));
+      editor.apply(new JSONObject(config.analysisSpecificRules));
     }
 
     JFontButton btnCancel =
@@ -58,9 +60,10 @@ public class SetAnalysisRules extends JDialog {
     btnApply.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.analysisSpecificRules = editor.toJson().toString();
-            Lizzie.config.uiConfig.put(
-                "analysis-specific-rules", Lizzie.config.analysisSpecificRules);
+            String rules = editor.toJson().toString();
+            AnalysisRulesChange.apply(
+                config, Lizzie.board, () -> config.analysisSpecificRules = rules);
+            config.uiConfig.put("analysis-specific-rules", rules);
             setVisible(false);
           }
         });
