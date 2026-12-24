@@ -4,6 +4,8 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- The card about a finished Fox game or a live game's decisive moment stays in the window's corner when the window
+  changes its size; and "Can I tenuki?" says so when nothing is left to play, where it used to ask again.
 - Bug hunt over the features the mod already had:
   - Player strength: grading a big library no longer freezes the window, the game or player you selected stays selected while grades come in, and the game table sorts dates, levels, shares and results by their value (it sorted them as text). Closing the window during a run stops it cleanly.
   - AI Coach: handicap stones work on every board from 7x7 up (only 19x19 worked), and a handicap no longer slips into a game that starts from the position on the board.
