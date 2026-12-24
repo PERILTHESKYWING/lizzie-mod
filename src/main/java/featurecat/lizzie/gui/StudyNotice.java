@@ -9,13 +9,13 @@ import featurecat.lizzie.study.HumanLens;
  * which it offers to download, and everything else, which it says as the engine said it.
  */
 final class StudyNotice {
-  private final StudyDesk desk;
+  private final HumanNetworkSource desk;
   private final StudyText text = StudyText.muted("");
   private final StudyColumn view = new StudyColumn();
   private StudyButton button;
   private boolean downloading;
 
-  StudyNotice(StudyDesk desk) {
+  StudyNotice(HumanNetworkSource desk) {
     this.desk = desk;
     view.put(text, 0);
     view.setVisible(false);

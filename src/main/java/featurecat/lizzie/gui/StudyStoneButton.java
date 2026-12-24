@@ -4,6 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
@@ -16,6 +17,7 @@ final class StudyStoneButton extends JButton {
 
   private final boolean black;
   private boolean chosen;
+  private String word = "";
 
   StudyStoneButton(boolean black, String name, Runnable action) {
     this.black = black;
@@ -28,6 +30,13 @@ final class StudyStoneButton extends JButton {
     setToolTipText(name);
     getAccessibleContext().setAccessibleName(name);
     addActionListener(event -> action.run());
+  }
+
+  /** Writes the colour beside the stone. */
+  StudyStoneButton withWord() {
+    word = getAccessibleContext().getAccessibleName();
+    setToolTipText(null);
+    return this;
   }
 
   void setChosen(boolean value) {
@@ -49,7 +58,17 @@ final class StudyStoneButton extends JButton {
         g.setColor(StudyUi.RAISED);
         g.fillRoundRect(0, 0, getWidth(), getHeight(), StudyUi.ARC, StudyUi.ARC);
       }
-      paintStone(g, black, getWidth() / 2.0, getHeight() / 2.0, chosen ? 13 : 10);
+      double radius = chosen ? 13 : 10;
+      if (word.isEmpty()) {
+        paintStone(g, black, getWidth() / 2.0, getHeight() / 2.0, radius);
+        return;
+      }
+      g.setFont(StudyUi.font(word, true, StudyUi.BODY));
+      FontMetrics metrics = g.getFontMetrics();
+      double left = (getWidth() - 36 - metrics.stringWidth(word)) / 2.0;
+      paintStone(g, black, left + 13, getHeight() / 2.0, radius);
+      g.setColor(chosen ? StudyUi.TEXT : StudyUi.MUTED);
+      g.drawString(word, (float) left + 36, StudyUi.baseline(metrics, getHeight() / 2f));
     } finally {
       g.dispose();
     }
