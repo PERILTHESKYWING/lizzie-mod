@@ -58,6 +58,24 @@ class ProgressPinsTest {
     assertEquals(Seal.values().length, pictures.size());
   }
 
+  /** A plain disc is nothing to wish for: the picture must be seen before the badge is earned. */
+  @Test
+  void aBadgeToComeStillShowsItsPicture() {
+    for (Seal s : Seal.values()) {
+      BufferedImage im = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
+      Graphics2D g = im.createGraphics();
+      ProgressPins.badge(g, s, false, 0, 0, SIZE);
+      g.dispose();
+      int[] greens = new int[SIZE * SIZE / 4];
+      for (int i = 0; i < greens.length; i++) {
+        greens[i] = im.getRGB(SIZE / 4 + i % (SIZE / 2), SIZE / 4 + i / (SIZE / 2)) >> 8 & 255;
+      }
+      java.util.Arrays.sort(greens);
+      int spread = greens[greens.length * 95 / 100] - greens[greens.length * 5 / 100];
+      assertTrue(spread >= 30, s + " is a plain disc: " + spread);
+    }
+  }
+
   @Test
   void everyLeagueHasACrestOfItsOwn() {
     Set<Long> pictures = new HashSet<>();

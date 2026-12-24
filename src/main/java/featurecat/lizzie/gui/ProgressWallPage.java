@@ -19,7 +19,7 @@ final class ProgressWallPage extends ProgressPage {
   private static final int PLATE = 46;
   private static final int GAP = 11;
   private static final int TALL = 188;
-  private static final int RAIL = 238;
+  private static final int RAIL = 226;
   private static final int TOP = 110;
 
   /** How much larger the player's own plate is, and how much lower it hangs. */

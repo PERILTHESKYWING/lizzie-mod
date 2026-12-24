@@ -2,8 +2,10 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.rating.SkillTrack;
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
@@ -21,10 +23,10 @@ import java.util.Map;
 
 /**
  * The player's level as the nearest hill: the higher the ground, the stronger the play. The path
- * along its top is the level itself, nothing is added to it; the hill fades into the mist below and
- * ends at today, for nothing is known of the days after. The heights are named with levels as they
- * are written everywhere else ("2.0 kyu", "1.0 dan"), so a level can be read off the picture. Every
- * game won is a pine on the slope, a taller one for a better game.
+ * along its top is the level itself, nothing is added to it; the path ends at today and the hill is
+ * lost in the mist beyond, for nothing is known of the days after. The heights are named with
+ * levels as they are written everywhere else ("2.0 kyu", "1.0 dan"), so a level can be read off the
+ * picture. Every game won is a pine on the slope, a taller one for a better game.
  */
 final class ProgressRidge {
   /** Room beyond today, for the names of the heights. */
@@ -32,6 +34,9 @@ final class ProgressRidge {
 
   /** Ranks the picture shows at least: less would make hills out of doubt. */
   private static final double SPAN = 1.3;
+
+  /** How far beyond the path the ground is still seen before it is lost in the mist. */
+  private static final double MIST = 60;
 
   private static final Color PATH = new Color(0xF6, 0xC6, 0x55);
 
@@ -189,7 +194,6 @@ final class ProgressRidge {
       g.draw(new Line2D.Double(area.getX(), y, area.getMaxX(), y));
     }
     paintInk(g, area, top, bottom, right, perDay, drawn);
-    paintPines(g, area, top, bottom, perDay, drawn);
     Path2D.Double line = new Path2D.Double();
     double end = area.getX() + (right - area.getX()) * drawn;
     for (double x = area.getX(); x < end + 1; x += 2) {
@@ -201,6 +205,7 @@ final class ProgressRidge {
     g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     g.setColor(PATH);
     g.draw(line);
+    paintPines(g, area, top, bottom, perDay, drawn);
     // the heights are named in the sky past today, where no line crosses the names
     for (int d = (int) Math.ceil(low); d <= high; d++) {
       ProgressStyle.right(
@@ -256,7 +261,7 @@ final class ProgressRidge {
       double perDay,
       double drawn) {
     double scale = Math.max(1, g.getTransform().getScaleX());
-    int w = (int) Math.ceil((right - area.getX()) * scale);
+    int w = (int) Math.ceil(area.getWidth() * scale);
     int h = (int) Math.ceil(area.getHeight() * scale);
     String key = w + "x" + h + ":" + top + ":" + bottom;
     if (ink == null || !key.equals(inkKey)) {
@@ -290,7 +295,17 @@ final class ProgressRidge {
     }
     g.setRenderingHint(
         RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-    strip(g, area, scale, 0, (right - area.getX()) * drawn);
+    double end = (right - area.getX()) * drawn;
+    strip(g, area, scale, 0, end);
+    Composite before = g.getComposite();
+    double step = 2 / scale;
+    for (double x = 0; x < MIST; x += step) {
+      double t = x / MIST;
+      g.setComposite(
+          AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (1 - t * t * (3 - 2 * t))));
+      strip(g, area, scale, end + x, step);
+    }
+    g.setComposite(before);
   }
 
   /** The pines, those further down the slope in front of the others. */

@@ -21,21 +21,21 @@ final class ProgressSealsPage extends ProgressPage {
   private static final int FIRST = 350;
 
   /** The painting with the badge that is shown large. */
-  static final int HERO = 250;
+  static final int HERO = 160;
 
-  private static final int LARGE = 184;
-  private static final int LARGE_TOP = 40;
-  private static final int GAP = 18;
+  private static final int LARGE = 128;
+  private static final int LARGE_TOP = 14;
+  private static final int GAP = 14;
 
   /** Room between the edge of the card and the first badge. */
   private static final int INSIDE = 24;
 
   /** A row of badges: its heading, the pins and two lines for their names. */
-  private static final int HEADING = 42;
+  private static final int HEADING = 40;
 
   private static final int NAMES = 50;
 
-  private static final int GOALS = 158;
+  private static final int GOALS = 118;
 
   /** The least room between two names. */
   private static final double APART = 8;
@@ -136,15 +136,16 @@ final class ProgressSealsPage extends ProgressPage {
 
   @Override
   int heightFor(int width) {
-    return (int) (HERO + GAP + card(width) + GAP + GOALS + GAP + 8);
+    return (int) (HERO + GAP + GOALS + GAP + card(width) + GAP + 8);
   }
 
   @Override
   void paint(Graphics2D g, int width, int height) {
-    ProgressStyle.cover(g, ProgressStyle.picture("cranes"), 0, 0, width, HERO, 0.5, 0.05);
+    ProgressStyle.cover(g, ProgressStyle.picture("cranes"), 0, 0, width, HERO, 0.2, 0.15);
     double pad = ProgressStyle.PAD;
     double wide = width - 2 * pad;
-    double top = HERO + GAP;
+    List<NextSeals.Goal> goals = goals();
+    double top = HERO + GAP + (goals.isEmpty() ? 0 : GOALS + GAP);
     ProgressStyle.card(g, pad, top, wide, card(width), ProgressStyle.CARD);
     double left = pad + INSIDE;
     double room = wide - 2 * INSIDE;
@@ -197,7 +198,7 @@ final class ProgressSealsPage extends ProgressPage {
       y += size + NAMES;
     }
     large(g, pointed, pad, width);
-    next(g, pad, top + card(width) + GAP, wide);
+    next(g, goals, pad, HERO + GAP, wide);
   }
 
   /** The badge everything is said about: under the mouse, just coming, or the newest one. */
@@ -318,16 +319,18 @@ final class ProgressSealsPage extends ProgressPage {
     ProgressPins.badge(g, s, x - off, y - off - lift, grown, size, shown);
   }
 
+  private List<NextSeals.Goal> goals() {
+    return NextSeals.of(
+        data.stamps().keySet(),
+        data.ranked() ? data.level() : Double.NaN,
+        data.track().points().get(0).hindsight(),
+        data.games(),
+        data.streak().days(),
+        NEXT);
+  }
+
   /** The badges that are nearest, and how much of each is there already. */
-  private void next(Graphics2D g, double x, double y, double room) {
-    List<NextSeals.Goal> goals =
-        NextSeals.of(
-            data.stamps().keySet(),
-            data.ranked() ? data.level() : Double.NaN,
-            data.track().points().get(0).hindsight(),
-            data.games(),
-            data.streak().days(),
-            NEXT);
+  private void next(Graphics2D g, List<NextSeals.Goal> goals, double x, double y, double room) {
     if (goals.isEmpty()) return;
     ProgressStyle.card(g, x, y, room, GOALS, ProgressStyle.CARD);
     ProgressStyle.text(
@@ -337,15 +340,15 @@ final class ProgressSealsPage extends ProgressPage {
         ProgressStyle.HEAD - 2,
         ProgressStyle.TEXT,
         x + INSIDE,
-        y + 36);
+        y + 30);
     double each = (room - 2 * INSIDE - 20 * (NEXT - 1)) / NEXT;
-    double r = 42;
+    double r = 33;
     double at = x + INSIDE;
     for (NextSeals.Goal goal : goals) {
-      double cy = y + 100;
+      double cy = y + 77;
       ProgressArt.ring(g, at + r + 4, cy, r, goal.share());
-      double size = 2 * r - 18;
-      ProgressPins.badge(g, goal.seal(), false, at + 4 + 9, cy - size / 2, size);
+      double size = 2 * r - 14;
+      ProgressPins.badge(g, goal.seal(), false, at + 4 + 7, cy - size / 2, size);
       double tx = at + 2 * r + 24;
       double wide = each - 2 * r - 24;
       ProgressStyle.fitted(

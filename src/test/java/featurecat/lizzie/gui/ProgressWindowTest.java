@@ -104,6 +104,14 @@ class ProgressWindowTest {
     SwingUtilities.invokeAndWait(work);
   }
 
+  /** At the size the window opens with, the ten places are all there, the player's own too. */
+  @Test
+  void theWholeTableOfTheLeagueIsSeenWithoutScrolling() {
+    int title = 40;
+    assertTrue(
+        ProgressLeaguePage.lastRow() <= 820 - title, "ends at " + ProgressLeaguePage.lastRow());
+  }
+
   @Test
   void everyPageDrawsInEveryLanguage() throws Exception {
     Progress p = progress(40);

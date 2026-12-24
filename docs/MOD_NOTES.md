@@ -432,12 +432,19 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   progress/`. Training days: every answer in the `AnswerLog` counts (Grill Me's too); a tool without answers calls
   `StudyDesk.trained()`.
 - Progress window: `ProgressPage` (one painted page, no child components) with `ProgressLevelPage` (`ProgressRidge`: the
-  level as the nearest mountain ridge, cut off at today), `ProgressLeaguePage`, `ProgressWallPage`/`ProgressPlates`,
-  `ProgressAveragesPage`, `ProgressMonthPage`/`ProgressFilm`, `ProgressSealsPage`; `ProgressStart` asks who you are,
-  `ProgressFeed` fetches and grades, `ProgressSeen` remembers what was shown so things move only when they changed.
-  Pictures `assets/progress/`, subset fonts `YujiSyuku-Plates` (plates), `MaShanZheng-Names` (names it lacks),
-  `ZenAntique-Seals` (only the seals' characters: a new seal needs a new subset). Two rounds of five critics, the second
-  better on every page; do not go back to one picture of a rising line without heights, or to comparing without luck.
+  level as the nearest hill, lost in mist after today; every pine on it is a game won), `ProgressLeaguePage`,
+  `ProgressWallPage`/`ProgressPlates`, `ProgressAveragesPage`, `ProgressMonthPage`/`ProgressFilm`, `ProgressSealsPage` (the
+  Badges page; the code says seal); `ProgressStart` asks who you are, `ProgressFeed` fetches and grades, `ProgressSeen`
+  remembers what was shown so things move only when they changed.
+- Progress look: the first one (near-black room, wood, red seal characters) was "extremely ugly and lifeless ... just a bunch
+  of wood" and its mountains "haunted" to XIAO (2026-12-24), though critics had liked it. Now light green hills in the
+  morning, warm white cards on cream, a deep green list, colours in `ProgressStyle`; the only wood is the plates and the
+  board. Badges and league crests are enamel pins with a picture each (`ProgressPins`: one sheet `pins.jpg` +
+  `pins-mask.png`, 9 columns of 320 px, order `Seal` then `League`; a new seal needs a new cell), small things are drawn by
+  `ProgressArt`. Paintings and pins were made with the Dop hub's image generator; sources and scripts are in the project
+  files (`progress-window/art/`). Subset fonts `YujiSyuku-Plates` (plates), `MaShanZheng-Names` (names it lacks). Do not go
+  back to dark or wooden surfaces, to one rising line without heights, or to comparing without luck; the player's own row
+  must show on League without scrolling at 1200x820.
 - Handicap points come from `rules/HandicapPoints` (any board from 7x7), used by `Board.setupFixedHandicap` and the AI
   Coach's setup. Rule changes that make analysis stale go through `gui/AnalysisRulesChange.apply`.
 - Mod updater: a downloaded jar waits next to the running one; `ModUpdater.launcherConfig` also finds a launcher config

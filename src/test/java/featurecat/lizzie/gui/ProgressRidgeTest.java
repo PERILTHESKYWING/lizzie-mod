@@ -51,6 +51,23 @@ class ProgressRidgeTest {
     assertTrue(differs(bare, one, 1) < all);
   }
 
+  /** The hill is lost in the mist after today: it must not end in a wall, like a cut picture. */
+  @Test
+  void theHillDoesNotEndInAWall() {
+    for (double drawn : new double[] {0.5, 1}) {
+      BufferedImage image = drawing(ridge(2, 2.2, 2.4, 2.4, 2.5, 2.6, 2.6, 2.7), drawn);
+      int end = (int) ((600 - ProgressRidge.AHEAD) * drawn);
+      int most = 0;
+      for (int x = end - 10; x < end + 85; x++) {
+        int here = image.getRGB(x, 235) >> 8 & 255;
+        int next = image.getRGB(x + 1, 235) >> 8 & 255;
+        most = Math.max(most, Math.abs(here - next));
+      }
+      assertTrue(most <= 12, "a step of " + most + " beside the path's end");
+      assertEquals(0, image.getRGB(end + 88, 235) & 0xffffff, "nothing is known of tomorrow");
+    }
+  }
+
   private static int differs(ProgressRidge a, ProgressRidge b, double drawn) {
     BufferedImage one = drawing(a, drawn);
     BufferedImage other = drawing(b, drawn);

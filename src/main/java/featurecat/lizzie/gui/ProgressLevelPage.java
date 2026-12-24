@@ -182,7 +182,8 @@ final class ProgressLevelPage extends ProgressPage {
     double level = data.level();
     if (level >= 11) return texts.format("give", ProgressTexts.one(data.sd()));
     int next = (int) Math.floor(level) + 1;
-    String grade = texts.grade(ProgressTexts.gradeOf(next + 1e-6));
+    // the height as it is written beside the hill, so that the numbers add up
+    String grade = next >= 10 ? texts.grade(ProgressTexts.gradeOf(next + 1e-6)) : texts.level(next);
     String more = ProgressTexts.one(Math.max(0.1, next - level));
     if (!data.ranked() && level < 4) return texts.format("unranked", more, grade);
     return texts.format("toNext", more, grade, ProgressTexts.one(data.sd()));

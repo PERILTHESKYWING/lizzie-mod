@@ -15,7 +15,8 @@ import java.awt.image.BufferedImage;
 import java.util.Map;
 
 /**
- * Draws name plates on red cords: light cypress with brush writing, green enamel for the grades.
+ * Draws name plates on red cords: light cypress with brush writing, green enamel for the grades,
+ * red lacquer for the player.
  */
 final class ProgressPlates {
   private static final int STRIPS = 4;
@@ -23,14 +24,16 @@ final class ProgressPlates {
   /** Boards on the picture; the last one is too grey to use. */
   private static final int PIECES = 5;
 
+  private static final Color LACQUER = new Color(0xB4, 0x33, 0x24);
+
   /** What a plate is on the wall. */
   enum Kind {
     /** The name of a grade: green enamel with white characters. */
     GRADE,
     PLAYER,
-    /** The one the player passes next: a red rim. */
+    /** The one the player passes next: a thin red rim. */
     NEXT,
-    /** The player's own, with room for their league's crest at the foot. */
+    /** The player's own: red lacquer, with room for their league's crest at the foot. */
     MINE
   }
 
@@ -52,10 +55,10 @@ final class ProgressPlates {
     double off = mine ? 7 : 4;
     g.setColor(new Color(0x4A, 0x38, 0x16, 70));
     g.fill(new RoundRectangle2D.Double(x + off / 2, y + off, w, h, 6, 6));
-    if (enamel) {
+    if (enamel || mine) {
       g.setColor(new Color(0xC9, 0x97, 0x36));
       g.fill(body);
-      g.setColor(ProgressStyle.HILL);
+      g.setColor(mine ? LACQUER : ProgressStyle.HILL);
       g.fill(new RoundRectangle2D.Double(x + 2.4, y + 2.4, w - 4.8, h - 4.8, 4, 4));
     } else {
       Shape clip = g.getClip();
@@ -70,7 +73,7 @@ final class ProgressPlates {
     }
     if (kind == Kind.NEXT) {
       g.setColor(ProgressStyle.DOWN);
-      g.setStroke(new java.awt.BasicStroke(3f));
+      g.setStroke(new java.awt.BasicStroke(2f));
       g.draw(new RoundRectangle2D.Double(x - 2.5, y - 2.5, w + 5, h + 5, 9, 9));
     }
     double foot = mine ? w * 0.86 : 0;
@@ -81,7 +84,7 @@ final class ProgressPlates {
         y + h * 0.045,
         w,
         h * 0.91 - foot,
-        enamel ? ProgressStyle.SIDE_TEXT : ProgressStyle.BRUSH);
+        enamel || mine ? ProgressStyle.SIDE_TEXT : ProgressStyle.BRUSH);
   }
 
   /** The cord a plate hangs on, from the rod above it. */

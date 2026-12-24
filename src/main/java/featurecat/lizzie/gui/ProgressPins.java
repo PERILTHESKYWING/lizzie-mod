@@ -18,7 +18,7 @@ import javax.imageio.ImageIO;
 
 /**
  * The enamel pins of the progress window: a round one for every badge, a shield for every league.
- * One that is not earned yet is the same picture pressed into plain paper, without its colours.
+ * One that is not earned yet is the same picture, faded like an old print.
  *
  * <p>All of them lie on one sheet, {@code pins.jpg} with its outlines in {@code pins-mask.png}, in
  * the order of {@link Seal} and then of {@link League}.
@@ -28,6 +28,9 @@ final class ProgressPins {
 
   /** Room around a pin for its shadow, as a share of its size. */
   private static final double AROUND = 0.08;
+
+  /** How light a badge that is not earned is on the whole, from 0 to 1. */
+  private static final double PALE = 0.66;
 
   private static final Map<String, BufferedImage> KEPT = new ConcurrentHashMap<>();
   private static SoftReference<BufferedImage> sheet = new SoftReference<>(null);
@@ -110,21 +113,68 @@ final class ProgressPins {
     return im;
   }
 
-  /** The picture without colours: paper that is a little lower where the enamel would be dark. */
+  /** The picture almost without colours: pale, yet clear enough to see what is to be won. */
   private static BufferedImage pressed(BufferedImage pin) {
     BufferedImage out =
         new BufferedImage(pin.getWidth(), pin.getHeight(), BufferedImage.TYPE_INT_ARGB);
-    Color low = new Color(0xCF, 0xC6, 0xAF);
-    Color high = new Color(0xF6, 0xF1, 0xE3);
+    Color low = new Color(0xAE, 0xA5, 0x8C);
+    Color high = new Color(0xFA, 0xF6, 0xEA);
+    // every picture uses the whole range from dark to light, or a dark one would be a plain disc
+    double[] range = range(pin);
+    double bend = bend(pin, range);
     for (int y = 0; y < pin.getHeight(); y++) {
       for (int x = 0; x < pin.getWidth(); x++) {
         int p = pin.getRGB(x, y);
-        double light = (0.35 * (p >> 16 & 255) + 0.5 * (p >> 8 & 255) + 0.15 * (p & 255)) / 255.0;
-        Color c = StudyUi.mix(low, high, Math.min(1, light * 1.1));
+        Color c = StudyUi.mix(low, high, Math.pow(share(p, range), bend));
+        c = StudyUi.mix(c, new Color(p), 0.05);
         out.setRGB(x, y, p & 0xff000000 | c.getRGB() & 0xffffff);
       }
     }
     return out;
+  }
+
+  private static double light(int p) {
+    return 0.35 * (p >> 16 & 255) + 0.5 * (p >> 8 & 255) + 0.15 * (p & 255);
+  }
+
+  /** Where a colour lies between the dark and the light end, from 0 to 1. */
+  private static double share(int p, double[] range) {
+    return Math.max(0, Math.min(1, (light(p) - range[0]) / Math.max(1, range[1] - range[0])));
+  }
+
+  /** The power that makes every picture as light as the others on the whole. */
+  private static double bend(BufferedImage pin, double[] range) {
+    int w = pin.getWidth();
+    double low = 0.15;
+    double high = 3;
+    for (int i = 0; i < 14; i++) {
+      double middle = (low + high) / 2;
+      double sum = 0;
+      int n = 0;
+      for (int p : pin.getRGB(0, 0, w, pin.getHeight(), null, 0, w)) {
+        if (p >>> 24 <= 200) continue;
+        sum += Math.pow(share(p, range), middle);
+        n++;
+      }
+      if (sum > PALE * n) low = middle;
+      else high = middle;
+    }
+    return (low + high) / 2;
+  }
+
+  /** The dark and the light end of a picture, without its few extremes. */
+  private static double[] range(BufferedImage pin) {
+    int[] pixels = pin.getRGB(0, 0, pin.getWidth(), pin.getHeight(), null, 0, pin.getWidth());
+    double[] lights =
+        java.util.Arrays.stream(pixels)
+            .filter(p -> p >>> 24 > 200)
+            .mapToDouble(ProgressPins::light)
+            .sorted()
+            .toArray();
+    if (lights.length == 0) return new double[] {0, 255};
+    return new double[] {
+      lights[lights.length / 25], lights[lights.length - 1 - lights.length / 12]
+    };
   }
 
   /** The same picture with the shadow a pin throws on the paper it is stuck to. */

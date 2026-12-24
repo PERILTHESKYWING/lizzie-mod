@@ -22,22 +22,25 @@ import java.util.Map;
  */
 final class ProgressLeaguePage extends ProgressPage {
   /** The painting, and the card with the nine crests that lies over its foot. */
-  private static final int PAINTING = 262;
+  private static final int PAINTING = 176;
 
-  private static final int WAY = 206;
-  private static final int WAY_TALL = 146;
+  private static final int WAY = 128;
+  private static final int WAY_TALL = 126;
   static final int HERO = WAY + WAY_TALL;
 
-  private static final int HEADING = 24;
-  private static final int ROW = 50;
+  private static final int HEADING = 22;
+  private static final int ROW = 44;
 
   /** Room for the line under the three who move up. */
-  private static final int CUT = 28;
+  private static final int CUT = 26;
 
-  private static final int GAP = 18;
+  private static final int GAP = 14;
+
+  /** The names of the columns above the table. */
+  private static final int COLUMNS = 36;
 
   /** The league's own crest beside its name. */
-  private static final int CREST = 156;
+  private static final int CREST = 104;
 
   private static final int CLIMB_MILLIS = 1100;
   private static final int SORT_MILLIS = 1500;
@@ -156,19 +159,24 @@ final class ProgressLeaguePage extends ProgressPage {
     repaint();
   }
 
+  /** Where the last of the ten places ends. */
+  static int lastRow() {
+    return HERO + GAP + COLUMNS + LeagueWeek.TABLE * ROW + CUT;
+  }
+
   @Override
   int heightFor(int width) {
-    return HERO + GAP + 44 + LeagueWeek.TABLE * ROW + CUT + 10 + 78;
+    return lastRow() + 8 + 78;
   }
 
   @Override
   void paint(Graphics2D g, int width, int height) {
     hero(g, width);
     double card = width - 2.0 * ProgressStyle.PAD;
-    double tall = 44 + LeagueWeek.TABLE * ROW + CUT + 10;
+    double tall = COLUMNS + LeagueWeek.TABLE * ROW + CUT + 8;
     ProgressStyle.card(g, ProgressStyle.PAD, HERO + GAP, card, tall, ProgressStyle.CARD);
     int pad = ProgressStyle.PAD + 10;
-    double y = HERO + GAP + 44;
+    double y = HERO + GAP + COLUMNS;
     double w = card - 20;
     ProgressStyle.right(
         g,
@@ -321,22 +329,22 @@ final class ProgressLeaguePage extends ProgressPage {
 
   private void hero(Graphics2D g, int width) {
     int pad = ProgressStyle.PAD;
-    ProgressStyle.cover(g, ProgressStyle.picture("path"), 0, 0, width, PAINTING, 0.5, 0.35);
+    ProgressStyle.cover(g, ProgressStyle.picture("path"), 0, 0, width, PAINTING, 1, 0.5);
     way(g, pad, width - 2.0 * pad);
     LeagueBook.Result week = week();
     League now = week.week().league();
     // the new crest takes the old one's place when it has landed on the way below
     League shown = climb() < 0.9 && climbFrom >= 0 ? League.values()[climbFrom] : now;
-    ProgressPins.crest(g, shown, true, pad, 28, CREST);
-    double left = pad + CREST + 22;
+    ProgressPins.crest(g, shown, true, pad, 13, CREST);
+    double left = pad + CREST + 18;
     double end = width - pad;
     String name = texts.format("league.name", texts.of(shown.key()));
     boolean turns = data.weeks().size() > 1;
     ProgressStyle.fitted(
-        g, name, true, 40, ProgressStyle.TEXT, left, 74, end - left - (turns ? 100 : 0));
+        g, name, true, 36, ProgressStyle.TEXT, left, 50, end - left - (turns ? 100 : 0));
     if (turns) {
-      turnButton(g, end - 88, 28, true, back < data.weeks().size() - 1);
-      turnButton(g, end - 42, 28, false, back > 0);
+      turnButton(g, end - 88, 20, true, back < data.weeks().size() - 1);
+      turnButton(g, end - 42, 20, false, back > 0);
     }
     String under;
     double x = left;
@@ -344,12 +352,12 @@ final class ProgressLeaguePage extends ProgressPage {
       long days = ChronoUnit.DAYS.between(data.today(), week.week().sunday()) + 1;
       under = days <= 1 ? texts.get("league.lastDay") : texts.format("league.daysLeft", days);
       String place = week.games() == 0 ? texts.get("league.notYet") : texts.place(week.place());
-      x += 16 + ProgressStyle.text(g, place, true, HEADING, ProgressStyle.TEXT, x, 112);
+      x += 16 + ProgressStyle.text(g, place, true, HEADING, ProgressStyle.TEXT, x, 82);
       if (now != League.SPIRIT && week.games() > 0) {
         int missing = missing(table);
         String toGo =
             missing == 0 ? texts.get("league.isUp") : texts.format("league.toUp", missing);
-        ProgressStyle.fitted(g, toGo, true, HEADING - 4, ProgressStyle.TEXT, left, 144, end - left);
+        ProgressStyle.fitted(g, toGo, true, HEADING - 3, ProgressStyle.TEXT, left, 111, end - left);
       }
     } else {
       under =
@@ -360,7 +368,7 @@ final class ProgressLeaguePage extends ProgressPage {
               week.games() == 0 ? "-" : texts.place(week.place()));
     }
     ProgressStyle.fitted(
-        g, under, false, ProgressStyle.BODY + 2, ProgressStyle.TEXT, x, 112, end - x);
+        g, under, false, ProgressStyle.BODY + 2, ProgressStyle.TEXT, x, 82, end - x);
   }
 
   /** The nine crests in a row, those still to be reached without their colours. */
@@ -370,13 +378,13 @@ final class ProgressLeaguePage extends ProgressPage {
     int now = week().week().league().ordinal();
     double climb = climb();
     double each = (w - 20) / n;
-    double middle = WAY + 60;
+    double middle = WAY + 50;
     double first = left + 10 + each / 2;
     g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     g.setColor(ProgressStyle.TRACK);
     g.draw(new java.awt.geom.Line2D.Double(first, middle, first + (n - 1) * each, middle));
-    double usual = Math.min(66, each - 8);
-    double large = Math.min(92, each + 6);
+    double usual = Math.min(58, each - 8);
+    double large = Math.min(80, each + 6);
     double stands = climb < 1 ? climbFrom + (now - climbFrom) * hop(climb) : now;
     if (stands > 0) {
       g.setColor(ProgressStyle.GOLD);
@@ -392,10 +400,10 @@ final class ProgressLeaguePage extends ProgressPage {
       Color c = i == now ? ProgressStyle.TEXT : ProgressStyle.MUTED;
       double room = each - 6;
       if (ProgressStyle.width(g, name, i == now, ProgressStyle.SMALL) <= room) {
-        ProgressStyle.centred(g, name, i == now, ProgressStyle.SMALL, c, cx, WAY + 130);
+        ProgressStyle.centred(g, name, i == now, ProgressStyle.SMALL, c, cx, WAY + 111);
       } else {
         ProgressStyle.fitted(
-            g, name, i == now, ProgressStyle.SMALL, c, cx - room / 2, WAY + 130, room);
+            g, name, i == now, ProgressStyle.SMALL, c, cx - room / 2, WAY + 111, room);
       }
       zone(new Rectangle2D.Double(cx - each / 2, WAY, each, WAY_TALL), null, name);
     }

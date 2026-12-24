@@ -9,7 +9,10 @@ import featurecat.lizzie.progress.Progress;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.geom.Line2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 
@@ -19,10 +22,10 @@ import java.util.List;
  */
 final class ProgressAveragesPage extends ProgressPage {
   /** The painting, and where the cards begin under it. */
-  private static final int PAINTING = 184;
+  private static final int PAINTING = 104;
 
   private static final int HEAD = PAINTING + 18;
-  private static final int CARD = 306;
+  private static final int CARD = 316;
 
   /** Room for the sign before a card's question. */
   private static final int SIGN = 40;
@@ -69,7 +72,7 @@ final class ProgressAveragesPage extends ProgressPage {
   void paint(Graphics2D g, int width, int height) {
     int pad = ProgressStyle.PAD;
     List<MyGame> games = games();
-    ProgressStyle.cover(g, ProgressStyle.picture("lake"), 0, 0, width, PAINTING, 0.5, 0.42);
+    ProgressStyle.cover(g, ProgressStyle.picture("lake"), 0, 0, width, PAINTING, 0.2, 0.5);
     ProgressStyle.text(
         g, texts.format("averages.of", games.size()), true, 34, ProgressStyle.TEXT, pad, 54);
     double x = width - pad;
@@ -119,7 +122,7 @@ final class ProgressAveragesPage extends ProgressPage {
     ProgressArt.question(g, split, x + 34, y + 31);
     ProgressStyle.fitted(
         g,
-        texts.get("split." + split.name().toLowerCase(java.util.Locale.ROOT)),
+        question(split),
         true,
         ProgressStyle.HEAD - 2,
         ProgressStyle.TEXT,
@@ -164,17 +167,15 @@ final class ProgressAveragesPage extends ProgressPage {
       foot(g, texts.get("averages.few"), x, y, w);
       return;
     }
-    String doubt = texts.get("averages.doubt");
-    double tw = ProgressStyle.width(g, doubt, false, ProgressStyle.SMALL);
-    ProgressStyle.right(
-        g, doubt, false, ProgressStyle.SMALL, ProgressStyle.MUTED, x + w - 22, y + 38);
-    g.setColor(SURE);
-    g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-    g.draw(new Line2D.Double(x + w - 22 - tw - 34, y + 33, x + w - 22 - tw - 12, y + 33));
     double to = x + w - 22 - 84;
     double from = from(g, x, to, List.of(Split.COLOUR, Split.OPPONENT));
     double at = y + 86;
     double step = bars.size() == 2 ? 50 : 42;
+    Point2D.Double mark =
+        legend(g, List.of(Split.COLOUR, Split.OPPONENT), "averages.doubt", x, y, w, from);
+    g.setColor(SURE);
+    g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    g.draw(new Line2D.Double(mark.x, mark.y - 5, mark.x + 22, mark.y - 5));
     // the heights of the ranks, named under the lines
     double deep = at + step * (bars.size() - 1) + 18;
     int lowest = (int) Math.ceil(scale[0]);
@@ -354,21 +355,21 @@ final class ProgressAveragesPage extends ProgressPage {
     return Double.isFinite(apart) ? apart : 0;
   }
 
-  private static Color colour(Group group) {
-    return switch (group) {
-      case OPENING, HELD -> ProgressStyle.JADE;
-      case MIDDLE -> ProgressStyle.GOLD;
-      default -> ProgressStyle.BLUE;
-    };
+  /** What players of the same level do: a mark across the bar. */
+  private static void peers(Graphics2D g, double x, double y, double h) {
+    g.setColor(ProgressStyle.CARD);
+    g.fill(new RoundRectangle2D.Double(x - 3.5, y, 7, h, 4, 4));
+    g.setColor(ProgressStyle.TEXT);
+    g.fill(new RoundRectangle2D.Double(x - 1.5, y, 3, h, 2, 2));
   }
 
-  /** What players of the same level do, as far as luck lets it be told apart. */
-  private static void peers(Graphics2D g, double x, double y, double w, double h) {
-    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.10));
-    g.fill(new RoundRectangle2D.Double(x, y, w, h, 6, 6));
-    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.8));
-    g.setStroke(new BasicStroke(1.6f));
-    g.draw(new RoundRectangle2D.Double(x, y, w, h, 6, 6));
+  /** The stretch around that mark in which a bar may end by luck: the bar is darker there. */
+  private static void luck(Graphics2D g, RoundRectangle2D bar, double a, double z) {
+    Shape clip = g.getClip();
+    g.clip(bar);
+    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.15));
+    g.fill(new Rectangle2D.Double(a, bar.getY(), z - a, bar.getHeight()));
+    g.setClip(clip);
   }
 
   private void bars(
@@ -388,7 +389,8 @@ final class ProgressAveragesPage extends ProgressPage {
       label(g, b, x, at);
       double length = to - from;
       double share = b.enough() ? Math.min(1, b.value() / full) * t : 0;
-      ProgressArt.bar(g, from, at - 8, length, 16, share, colour(b.group()));
+      ProgressArt.bar(
+          g, from, at - 8, length, 16, share, percent ? ProgressStyle.JADE : ProgressStyle.BLUE);
       if (b.enough()) {
         ProgressStyle.right(
             g,
@@ -404,28 +406,48 @@ final class ProgressAveragesPage extends ProgressPage {
         // a bar that ends inside this range differs by no more than luck
         double luck = b.enough() ? REAL * Math.hypot(b.error(), p.error()) : 0;
         if (!Double.isFinite(luck)) luck = 0;
-        double a = from + length * Math.max(0, Math.min(1, (p.value() - luck) / full)) - 1.5;
-        double z = from + length * Math.min(1, (p.value() + luck) / full) + 1.5;
-        peers(g, a, at - 13, z - a, 26);
+        double a = from + length * Math.max(0, Math.min(1, (p.value() - luck) / full));
+        double z = from + length * Math.min(1, (p.value() + luck) / full);
+        luck(g, new RoundRectangle2D.Double(from, at - 8, length, 16, 16, 16), a, z);
+        peers(g, from + length * Math.min(1, p.value() / full), at - 13, 26);
         marked = true;
       }
       at += bars.size() == 2 ? 56 : 46;
     }
-    if (marked) {
-      String words = texts.get("averages.peers");
-      double tw = ProgressStyle.width(g, words, false, ProgressStyle.SMALL);
-      double room =
-          w
-              - 44
-              - SIGN
-              - ProgressStyle.width(g, texts.get("split.stage"), true, ProgressStyle.HEAD - 2);
-      boolean above = tw + 56 < room;
-      // beside the question, or under the bars where they begin
-      double lx = above ? x + w - 22 - tw : from + 32;
-      double ly = above ? y + 38 : y + 220;
-      peers(g, lx - 32, ly - 15, 22, 19);
-      ProgressStyle.fitted(
-          g, words, false, ProgressStyle.SMALL, ProgressStyle.MUTED, lx, ly, x + w - 14 - lx);
+    if (!marked) return;
+    Point2D.Double mark =
+        legend(g, List.of(Split.STAGE, Split.LEAD), "averages.peers", x, y, w, from);
+    RoundRectangle2D sample = new RoundRectangle2D.Double(mark.x, mark.y - 10, 22, 10, 10, 10);
+    g.setColor(ProgressStyle.TRACK);
+    g.fill(sample);
+    luck(g, sample, mark.x, mark.x + 22);
+    peers(g, mark.x + 11, mark.y - 15, 20);
+  }
+
+  /**
+   * What a mark on a card means: beside the questions of its column, or under the bars where they
+   * begin when there is no room.
+   *
+   * @return where the mark itself goes, 22 wide, on the line of the words
+   */
+  private Point2D.Double legend(
+      Graphics2D g, List<Split> column, String key, double x, double y, double w, double from) {
+    String words = texts.get(key);
+    double tw = ProgressStyle.width(g, words, false, ProgressStyle.SMALL);
+    double question = 0;
+    for (Split split : column) {
+      question =
+          Math.max(question, ProgressStyle.width(g, question(split), true, ProgressStyle.HEAD - 2));
     }
+    boolean beside = tw + 56 < w - 44 - SIGN - question;
+    double lx = beside ? x + w - 22 - tw : from + 32;
+    double ly = beside ? y + 38 : y + 230;
+    ProgressStyle.fitted(
+        g, words, false, ProgressStyle.SMALL, ProgressStyle.MUTED, lx, ly, x + w - 14 - lx);
+    return new Point2D.Double(lx - 32, ly);
+  }
+
+  private String question(Split split) {
+    return texts.get("split." + split.name().toLowerCase(java.util.Locale.ROOT));
   }
 }
