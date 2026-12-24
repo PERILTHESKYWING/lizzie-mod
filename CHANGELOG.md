@@ -4,6 +4,7 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- The Windows installer and portable packages of the mod are built again after every update; since December 15 the build had stopped because GitHub's Windows machines no longer have the unzip command.
 - Five more puzzles come with the Practice window, checked with KataGo.
 - Your ghost, new in the Train menu: an opponent made of your own Fox games. Play it in the AI Coach, or hold a game
   against it to see which mistakes you make every time, where you beat yourself and where you usually do better. Players

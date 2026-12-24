@@ -310,6 +310,8 @@ BASH_SYNTAX_FILES = (
     "scripts/create_macos_drag_dmg.sh",
     "scripts/prepare_bundled_katago.sh",
     "scripts/test_prepare_bundled_katago.sh",
+    "scripts/zip_tools.sh",
+    "scripts/test_zip_tools.sh",
     "scripts/package_macos_dmg.sh",
     "scripts/validate_macos_dmg_layout.sh",
     "scripts/package_release.sh",
@@ -559,6 +561,13 @@ def portable_steps(maven: str, bash: str) -> list[Step]:
         Step(
             "Verify bundled KataGo shell logic",
             bash_login_command(bash, "scripts/test_prepare_bundled_katago.sh"),
+            env={"PYTHON_BIN": python},
+        )
+    )
+    steps.append(
+        Step(
+            "Verify zip tools without unzip",
+            bash_login_command(bash, "scripts/test_zip_tools.sh"),
             env={"PYTHON_BIN": python},
         )
     )
