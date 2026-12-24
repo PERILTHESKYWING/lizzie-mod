@@ -13,6 +13,10 @@ final class StudyNotice {
   private final StudyText text = StudyText.muted("");
   private final StudyColumn view = new StudyColumn();
   private StudyButton button;
+
+  /** What the button does now: one with the same words may do something else later. */
+  private Runnable pressed;
+
   private boolean downloading;
 
   StudyNotice(HumanNetworkSource desk) {
@@ -49,10 +53,11 @@ final class StudyNotice {
 
   void show(String message, String label, Runnable action) {
     text.setText(message);
+    pressed = action;
     boolean same = button != null && label != null && button.getText().equals(label);
     if (!same) {
       if (button != null) view.remove(button);
-      button = label == null ? null : StudyButton.plain(label, action);
+      button = label == null ? null : StudyButton.plain(label, () -> pressed.run());
       if (button != null) view.put(button, 14);
     }
     view.setVisible(true);

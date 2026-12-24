@@ -201,6 +201,7 @@ final class ReadAheadDrill implements Drill {
                         findingJudged = false;
                         engineFailed = failure != null;
                         if (found != null) judged = found.orElse(null);
+                        if (judged != null && stage == Stage.WAITING) next();
                       }));
     }
   }
@@ -208,7 +209,9 @@ final class ReadAheadDrill implements Drill {
   private void found(Optional<Reading> found) {
     findingReady = false;
     ready = found == null ? null : found.orElse(null);
-    if (open && stage == Stage.WAITING && ready != null) next();
+    if (!open || stage != Stage.WAITING) return;
+    if (ready != null) next();
+    else if (found != null) prepare(); // nothing of this length in those games: on to others
   }
 
   /** Looks through games until one has a question of this length. */
