@@ -254,6 +254,15 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   answer is hidden. It is silent while the app is not in front. It has its own audio line, not `SoundMixer`'s, so the stone
   clicks keep their timing, with the same 25 Hz hum under the rests so XIAO's speakers do not cut off the next note.
   Without a sound device it asks again once a minute.
+- Puzzles, Three minutes, Guess the move (practice window; `practice/Puzzle*`, `gui/PuzzleDrill`, `RushDrill`,
+  `GuessDrill`): a puzzle is a position of a real game with one good move (the next one 3+ points worse, or 2+ when 10%+
+  of the win hangs on it) that KataGo's instinct and the human network at some rank miss; its rating is the rank where
+  half find it (1d = 2000, 75 a rank), and the player's own rating moves with every first try (`PuzzleRating`).
+  `PuzzleFinder` searches a second time without the best move where that one took every visit, or the clearest puzzles
+  look like ones where nothing else was tried. `PuzzlePool` mines more from the player's games in the background and
+  starts from `resources/practice/puzzles.jsonl`: games the human network played with itself at 9k to 7d and Shusaku's
+  games, checked with b18 at 400 visits (no other real players' games in the repository). On the practice board a circle
+  in a stone is the last move, a red ring what the player tried, a green ring what is right.
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

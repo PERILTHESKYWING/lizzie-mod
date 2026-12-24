@@ -220,11 +220,7 @@ final class ComebackDrill implements Drill {
 
   private void place() {
     board.show(now.position());
-    int last = now.lastPoint();
-    if (last >= 0) {
-      board.overlay().ring(last, StudyUi.MARK, 0);
-      board.draw();
-    }
+    board.last(now.lastPoint());
     board.ghost(now.blackToMove());
     board.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     ask.ask(
