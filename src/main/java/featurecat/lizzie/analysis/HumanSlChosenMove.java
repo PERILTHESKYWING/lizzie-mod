@@ -42,37 +42,39 @@ final class HumanSlChosenMove {
   }
 
   /**
-   * @param moveInfos the analysis response's moveInfos, utilities from the side to move
-   * @param humanMoves the legal moves with their HumanSL odds; a pass only when it is allowed
+   * Step 3: draws one of {@code moves} by {@code weights} at the temperature of the move number.
+   *
    * @param randomValue uniform in [0, 1)
    * @return the chosen move, or null when no move has any weight
    */
-  static String choose(
-      JSONArray moveInfos,
-      List<HumanLikeMoveSelector.Candidate> humanMoves,
+  static String draw(
+      List<String> moves,
+      double[] weights,
       HumanSlPlaySettings play,
       int moveNumber,
       int boardWidth,
       int boardHeight,
-      boolean allowPass,
       double randomValue) {
-    Weights weights = weights(moveInfos, humanMoves, play, allowPass);
     double temperature =
         interpolateEarly(
             moveNumber,
             boardWidth,
             boardHeight,
-            play.temperatureHalflife(),
+            HumanSlPlaySettings.TEMPERATURE_HALFLIFE,
             play.temperatureEarly(),
             play.temperature());
     int index =
         sampleIndex(
-            temperatureWeights(weights.values(), temperature, play.temperatureOnlyBelowProb()),
-            randomValue);
-    return index < 0 ? null : weights.moves().get(index);
+            temperatureWeights(weights, temperature, play.temperatureOnlyBelowProb()), randomValue);
+    return index < 0 ? null : moves.get(index);
   }
 
-  /** Steps 1 and 2: the PiKL-shifted human odds, with the pass at its search share. */
+  /**
+   * Steps 1 and 2: the PiKL-shifted human odds, with the pass at its search share.
+   *
+   * @param moveInfos the analysis response's moveInfos, utilities from the side to move
+   * @param humanMoves the legal moves with their HumanSL odds; a pass only when it is allowed
+   */
   static Weights weights(
       JSONArray moveInfos,
       List<HumanLikeMoveSelector.Candidate> humanMoves,
@@ -149,7 +151,7 @@ final class HumanSlChosenMove {
       for (int i = 0; i < searched; i++) {
         values[i] = allowPass || !"pass".equals(moves.get(i)) ? selectionValues.get(i) : 0.0;
       }
-    } else if (play.ignorePass()) {
+    } else {
       keepSearchShareOfPass(moves, values, selectionValues, searched, allowPass);
     }
     return new Weights(moves, values);

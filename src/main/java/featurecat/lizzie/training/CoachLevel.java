@@ -1,107 +1,62 @@
 package featurecat.lizzie.training;
 
-import static featurecat.lizzie.training.HumanSlPlaySettings.policy;
-import static featurecat.lizzie.training.HumanSlPlaySettings.search;
+import static featurecat.lizzie.training.HumanSlPlaySettings.beyond;
+import static featurecat.lizzie.training.HumanSlPlaySettings.person;
 
 /**
  * The opponent strengths of AI 陪练, weakest first: the rows of the community table that lines
  * KataGo's human-style levels up with Fox / Tygem ranks and real-world (Chinese amateur) grades,
- * each with the KataGo settings that play it. Up to 1 kyu the AI plays the raw HumanSL policy of a
- * pre-AlphaZero profile; from 1 dan it searches, and each 强 half step sits between two dan levels.
- * The settings are those of the gtp_human*_example.cfg configs the table was measured with.
+ * each with the settings that play it. Up to 9 dan a level plays the HumanSL profile of its own Fox
+ * rank, and each 强 half step sits between two dan levels.
+ *
+ * <p>The settings were measured on positions from real Fox games of 17 kyu to 9 dan ({@code
+ * docs/ai-coach.md}): they predict what players of the rank play, and lose as many points a move as
+ * they do. Judged on the same positions, every level loses less than the one before it.
  */
 public enum CoachLevel {
-  KYU_10(Kind.KYU, 10, "17-18K", Grade.AMATEUR_KYU, 10, policy("preaz_20k")),
-  KYU_9(Kind.KYU, 9, "15-16K", Grade.AMATEUR_KYU, 9, policy("preaz_18k")),
-  KYU_8(Kind.KYU, 8, "13-14K", Grade.AMATEUR_KYU, 8, policy("preaz_16k")),
-  KYU_7(Kind.KYU, 7, "11-12K", Grade.AMATEUR_KYU, 7, policy("preaz_14k")),
-  KYU_6(Kind.KYU, 6, "9-10K", Grade.AMATEUR_KYU, 6, policy("preaz_12k")),
-  KYU_5(Kind.KYU, 5, "7-8K", Grade.AMATEUR_KYU, 5, policy("preaz_11k")),
-  KYU_4(Kind.KYU, 4, "5-6K", Grade.AMATEUR_KYU, 4, policy("preaz_10k")),
-  KYU_3(Kind.KYU, 3, "3-4K", Grade.AMATEUR_KYU, 3, policy("preaz_9k")),
-  KYU_2(Kind.KYU, 2, "2K", Grade.AMATEUR_KYU, 2, policy("preaz_8k")),
-  KYU_1(Kind.KYU, 1, "1K", Grade.AMATEUR_KYU, 1, policy("preaz_7k")),
-  DAN_1(Kind.DAN, 1, "1D", Grade.AMATEUR_DAN, 1, search("rank_5k")),
-  STRONG_DAN_1(Kind.STRONG_DAN, 1, "1-2D", Grade.AMATEUR_DAN, 2, halfStep("rank_4k")),
-  DAN_2(Kind.DAN, 2, "2D", Grade.AMATEUR_DAN, 2, search("rank_4k")),
-  STRONG_DAN_2(Kind.STRONG_DAN, 2, "2-3D", Grade.AMATEUR_DAN, 3, halfStep("rank_3k")),
-  DAN_3(Kind.DAN, 3, "3D", Grade.AMATEUR_DAN, 3, search("rank_3k")),
-  STRONG_DAN_3(Kind.STRONG_DAN, 3, "3-4D", Grade.AMATEUR_DAN, 3, halfStep("rank_2k")),
-  DAN_4(Kind.DAN, 4, "4D", Grade.AMATEUR_DAN, 4, search("rank_2k")),
-  STRONG_DAN_4(Kind.STRONG_DAN, 4, "4-5D", Grade.AMATEUR_DAN, 4, halfStep("rank_1k")),
-  DAN_5(Kind.DAN, 5, "5D", Grade.AMATEUR_DAN, 4, search("rank_1k")),
-  STRONG_DAN_5(Kind.STRONG_DAN, 5, "5-6D", Grade.AMATEUR_DAN, 5, halfStep("rank_1d")),
-  DAN_6(Kind.DAN, 6, "6D", Grade.AMATEUR_DAN, 5, search("rank_1d").pikl(1.25)),
-  STRONG_DAN_6(
-      Kind.STRONG_DAN,
-      6,
-      "6-7D",
-      Grade.AMATEUR_DAN,
-      5,
-      search("rank_2d").visits(80).pikl(1.0).rootWeightless(0.2)),
-  DAN_7(
-      Kind.DAN,
-      7,
-      "7D",
-      Grade.AMATEUR_DAN,
-      5,
-      search("rank_3d").visits(80).pikl(1.25).rootWeightless(0.2)),
-  STRONG_DAN_7(
-      Kind.STRONG_DAN,
-      7,
-      "7-8D",
-      Grade.AMATEUR_DAN,
-      5,
-      search("rank_3d").visits(80).pikl(1.0).rootWeightless(0.5)),
-  DAN_8(
-      Kind.DAN,
-      8,
-      "8D",
-      Grade.AMATEUR_DAN,
-      5,
-      search("rank_3d").visits(80).pikl(0.9).scoreUtility(1.0)),
-  STRONG_DAN_8(
-      Kind.STRONG_DAN,
-      8,
-      "8-9D",
-      Grade.AMATEUR_DAN,
-      5,
-      search("rank_4d").visits(100).pikl(1.25).rootWeightless(0.2).scoreUtility(1.0)),
-  DAN_9(
-      Kind.DAN,
-      9,
-      "9D",
-      Grade.AMATEUR_DAN,
-      6,
-      search("rank_4d").visits(100).pikl(0.95).rootWeightless(0.9).scoreUtility(1.0)),
-  STRONG_DAN_9(
-      Kind.STRONG_DAN,
-      9,
-      "9D",
-      Grade.TOP_AMATEUR,
-      0,
-      search("rank_6d").visits(100).pikl(0.95).rootWeightless(0.4)),
-  DAN_10(
-      Kind.DAN,
-      10,
-      "9D",
-      Grade.PRO,
-      0,
-      search("rank_7d").visits(100).pikl(0.8).rootWeightless(0.3).permanentExploration(2.0)),
+  KYU_10(Kind.KYU, 10, "17-18K", Grade.AMATEUR_KYU, 10, person("rank_17k")),
+  KYU_9(Kind.KYU, 9, "15-16K", Grade.AMATEUR_KYU, 9, person("rank_15k")),
+  KYU_8(Kind.KYU, 8, "13-14K", Grade.AMATEUR_KYU, 8, person("rank_13k")),
+  KYU_7(Kind.KYU, 7, "11-12K", Grade.AMATEUR_KYU, 7, person("rank_11k")),
+  KYU_6(Kind.KYU, 6, "9-10K", Grade.AMATEUR_KYU, 6, person("rank_9k")),
+  KYU_5(Kind.KYU, 5, "7-8K", Grade.AMATEUR_KYU, 5, person("rank_7k")),
+  KYU_4(Kind.KYU, 4, "5-6K", Grade.AMATEUR_KYU, 4, person("rank_5k")),
+  KYU_3(Kind.KYU, 3, "3-4K", Grade.AMATEUR_KYU, 3, person("rank_3k")),
+  KYU_2(Kind.KYU, 2, "2K", Grade.AMATEUR_KYU, 2, person("rank_2k")),
+  KYU_1(Kind.KYU, 1, "1K", Grade.AMATEUR_KYU, 1, person("rank_1k")),
+  DAN_1(Kind.DAN, 1, "1D", Grade.AMATEUR_DAN, 1, person("rank_1d")),
+  STRONG_DAN_1(Kind.STRONG_DAN, 1, "1-2D", Grade.AMATEUR_DAN, 2, halfStep("rank_1d")),
+  DAN_2(Kind.DAN, 2, "2D", Grade.AMATEUR_DAN, 2, person("rank_2d")),
+  STRONG_DAN_2(Kind.STRONG_DAN, 2, "2-3D", Grade.AMATEUR_DAN, 3, halfStep("rank_2d")),
+  DAN_3(Kind.DAN, 3, "3D", Grade.AMATEUR_DAN, 3, person("rank_3d")),
+  STRONG_DAN_3(Kind.STRONG_DAN, 3, "3-4D", Grade.AMATEUR_DAN, 3, halfStep("rank_3d")),
+  DAN_4(Kind.DAN, 4, "4D", Grade.AMATEUR_DAN, 4, person("rank_4d")),
+  STRONG_DAN_4(Kind.STRONG_DAN, 4, "4-5D", Grade.AMATEUR_DAN, 4, halfStep("rank_4d")),
+  DAN_5(Kind.DAN, 5, "5D", Grade.AMATEUR_DAN, 4, person("rank_5d")),
+  STRONG_DAN_5(Kind.STRONG_DAN, 5, "5-6D", Grade.AMATEUR_DAN, 5, halfStep("rank_5d")),
+  DAN_6(Kind.DAN, 6, "6D", Grade.AMATEUR_DAN, 5, person("rank_6d")),
+  STRONG_DAN_6(Kind.STRONG_DAN, 6, "6-7D", Grade.AMATEUR_DAN, 5, halfStep("rank_6d")),
+  DAN_7(Kind.DAN, 7, "7D", Grade.AMATEUR_DAN, 5, person("rank_7d")),
+  STRONG_DAN_7(Kind.STRONG_DAN, 7, "7-8D", Grade.AMATEUR_DAN, 5, halfStep("rank_7d")),
+  DAN_8(Kind.DAN, 8, "8D", Grade.AMATEUR_DAN, 5, person("rank_8d")),
+  STRONG_DAN_8(Kind.STRONG_DAN, 8, "8-9D", Grade.AMATEUR_DAN, 5, halfStep("rank_8d")),
+  DAN_9(Kind.DAN, 9, "9D", Grade.AMATEUR_DAN, 6, person("rank_9d")),
+  STRONG_DAN_9(Kind.STRONG_DAN, 9, "9D", Grade.TOP_AMATEUR, 0, halfStep("rank_9d")),
+  DAN_10(Kind.DAN, 10, "9D", Grade.PRO, 0, beyond("rank_9d")),
   STRONG_DAN_10(
       Kind.STRONG_DAN,
       10,
       "10D",
       Grade.TOP_PRO,
       0,
-      search("rank_8d").visits(200).pikl(0.25).rootWeightless(0.9).moveTime(2)),
+      beyond("rank_9d").visits(200).pikl(0.15).moveTime(2)),
   DAN_11(
       Kind.DAN,
       11,
       "10D",
       Grade.BEYOND_TOP_PRO,
       0,
-      search("rank_9d").visits(400).pikl(0.01).rootWeightless(1.0).moveTime(2));
+      beyond("rank_9d").visits(400).pikl(0.01).explore(1.0, 5.0).moveTime(2));
 
   /** The level a new game starts at. */
   public static final CoachLevel DEFAULT = DAN_3;
@@ -140,9 +95,12 @@ public enum CoachLevel {
     this.play = play;
   }
 
-  /** The 强 configs: a rank_ profile one step up, explored less, with human odds cut later. */
+  /**
+   * 强: a player of the rank who misreads less. On the measured positions half the lambda is worth
+   * half a rank, and a lambda of 0.7 already more than a whole one.
+   */
   private static HumanSlPlaySettings halfStep(String profile) {
-    return search(profile).pikl(1.25).rootWeightless(0.1).onlyBelowProb(0.01);
+    return person(profile).pikl(1.0);
   }
 
   public Kind kind() {

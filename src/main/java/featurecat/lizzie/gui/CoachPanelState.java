@@ -180,8 +180,7 @@ record CoachPanelState(
             + " · "
             + (game.isAwaitingDecision()
                 ? text.apply("CoachPanel.waitsForYou", "Waits for your decision")
-                : MessageFormat.format(
-                    text.apply("CoachPanel.imitates", "Plays like a {0} player"), opponent)),
+                : character(game, opponent, text)),
         status,
         tone,
         !humanBlack,
@@ -199,6 +198,16 @@ record CoachPanelState(
         reviewer == null ? null : prompt(game, opponent, text),
         over ? summary(game, reviewer, text) : null,
         reviewer == null ? null : history(reviewer, over, text));
+  }
+
+  /** How it plays: its style, or when that is natural, like a player of the rank. */
+  private static String character(
+      HumanSlGameController game, String opponent, BinaryOperator<String> text) {
+    String style = game.opponentStyle();
+    return style != null
+        ? style
+        : MessageFormat.format(
+            text.apply("CoachPanel.imitates", "Plays like a {0} player"), opponent);
   }
 
   private static WinChance winChance(
@@ -436,6 +445,13 @@ record CoachPanelState(
       stats.add(
           MessageFormat.format(
               text.apply("CoachPanel.stat.mistakes", "{0} key mistakes"), reviewer.keyMistakes()));
+      if (reviewer.hardSpots() > 0) {
+        stats.add(
+            MessageFormat.format(
+                text.apply("CoachPanel.stat.hard", "{0} of {1} hard spots solved"),
+                reviewer.hardSpotsSolved(),
+                reviewer.hardSpots()));
+      }
       stats.add(
           MessageFormat.format(
               text.apply("CoachPanel.stat.hints", "{0} hints"), game.assist().hintsUsed()));
@@ -532,12 +548,7 @@ record CoachPanelState(
   }
 
   static String explanation(MoveFeedback feedback, String opponent, BinaryOperator<String> text) {
-    String share =
-        Double.isNaN(feedback.humanShare())
-            ? ""
-            : MessageFormat.format(
-                text.apply("CoachPanel.why.share", "{0} of players at this level play it."),
-                percent(feedback.humanShare()));
+    String share = share(feedback, text);
     switch (feedback.verdict()) {
       case BRILLIANT:
         return MessageFormat.format(
@@ -568,6 +579,29 @@ record CoachPanelState(
                 percent(feedback.winAfter())),
             share);
     }
+  }
+
+  /**
+   * How players of the level do here: how many find a good move when it was a hard spot, otherwise
+   * how many play this one.
+   */
+  private static String share(MoveFeedback feedback, BinaryOperator<String> text) {
+    if (feedback.wasHardSpot()) {
+      return MessageFormat.format(
+          feedback.solved()
+              ? text.apply(
+                  "CoachPanel.why.hardSolved",
+                  "A hard spot: {0} of players at this level find a good move, and you did.")
+              : text.apply(
+                  "CoachPanel.why.hardMissed",
+                  "A hard spot: {0} of players at this level find a good move."),
+          percent(feedback.lesson().found()));
+    }
+    return Double.isNaN(feedback.humanShare())
+        ? ""
+        : MessageFormat.format(
+            text.apply("CoachPanel.why.share", "{0} of players at this level play it."),
+            percent(feedback.humanShare()));
   }
 
   /** Two sentences; Chinese and Japanese ones follow each other without a space. */

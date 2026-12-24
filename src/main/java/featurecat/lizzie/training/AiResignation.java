@@ -36,13 +36,13 @@ public final class AiResignation {
   }
 
   /**
-   * The resign settings of the level's config: a policy level fights on like
-   * gtp_human5k_example.cfg, a search level gives up like gtp_human9d_search_example.cfg.
+   * The resign settings of the level's rank: a kyu player fights on like gtp_human5k_example.cfg, a
+   * dan player gives up like gtp_human9d_search_example.cfg.
    */
   public static AiResignation forPlay(HumanSlPlaySettings play) {
-    return play.searches()
-        ? of(0.01, 20.0, 10, MIN_BOARD_SHARE)
-        : of(0.005, 40.0, 20, MIN_BOARD_SHARE);
+    return play.profile().endsWith("k")
+        ? of(0.005, 40.0, 20, MIN_BOARD_SHARE)
+        : of(0.01, 20.0, 10, MIN_BOARD_SHARE);
   }
 
   /** Explicit thresholds; games use {@link #forPlay}, or {@link #forProfile} for a bare profile. */

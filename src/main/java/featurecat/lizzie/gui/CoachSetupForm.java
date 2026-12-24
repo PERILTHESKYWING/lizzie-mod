@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlTrainingConfig;
 import featurecat.lizzie.training.HumanThinkTime;
@@ -22,9 +23,9 @@ import javax.swing.JPanel;
 
 /**
  * The settings of the AI Coach setup sheet, top to bottom: the opponent's strength on one scale of
- * {@link CoachLevel}s, named by Fox rank from 17-18K to 10D, the training mode as three cards,
- * colour and AI 思考时间 side by side, and the handicap, komi and starting position under 更多设置. The
- * labels and values are drawn here; the controls are {@link CoachSetupWidgets}.
+ * {@link CoachLevel}s, named by Fox rank from 17-18K to 10D, its playing style, the training mode
+ * as three cards, colour and AI 思考时间 side by side, and the handicap, komi and starting position
+ * under 更多设置. The labels and values are drawn here; the controls are {@link CoachSetupWidgets}.
  */
 final class CoachSetupForm extends JPanel {
   static final int WIDTH = 648;
@@ -32,6 +33,7 @@ final class CoachSetupForm extends JPanel {
   private static final int LABEL = 18;
   private static final int RANK_TEXT = 38;
   private static final int ROW = 60;
+  private static final int HINT_LINE = 19;
   private static final double HANDICAP_KOMI = 0.5;
 
   /** The labelled stops: 17-18K, 7-8K, 1D, 3D, 5D, 7D, 9D and 10D. */
@@ -52,6 +54,7 @@ final class CoachSetupForm extends JPanel {
   private final CoachSetupWidgets.SheetButton weaker;
   private final CoachSetupWidgets.SheetButton stronger;
   private final CoachRankTable.Link rankTable;
+  private final CoachSetupWidgets.Segmented style;
   private final List<CoachSetupWidgets.ChoiceCard> modeCards = new ArrayList<>();
   private final CoachSetupWidgets.Segmented color;
   private final CoachSetupWidgets.Segmented pace;
@@ -70,6 +73,7 @@ final class CoachSetupForm extends JPanel {
 
   // Where the drawn parts go; set by doLayout.
   private int strengthTop;
+  private int styleTop;
   private int modeTop;
   private int pairTop;
   private int moreTop;
@@ -113,6 +117,16 @@ final class CoachSetupForm extends JPanel {
                 this, text, level(), picked -> slider.setValue(picked.ordinal(), true)));
     weaker.addActionListener(event -> slider.setValue(slider.value() - 1, true));
     stronger.addActionListener(event -> slider.setValue(slider.value() + 1, true));
+    style =
+        new CoachSetupWidgets.Segmented(
+            t("HumanSlTraining.style", "Playing style"),
+            OpponentStyles.ALL.stream()
+                .map(choice -> OpponentStyleText.name(text, choice))
+                .toList(),
+            OpponentStyles.ALL.stream()
+                .map(choice -> CoachSetupWidgets.Segmented.Dot.NONE)
+                .toList(),
+            index -> repaint());
     for (TrainingMode choice : TrainingMode.CHOICES) {
       String[] label = choice.label();
       String[] description = description(choice);
@@ -175,6 +189,7 @@ final class CoachSetupForm extends JPanel {
     add(weaker);
     add(slider);
     add(stronger);
+    add(style);
     modeCards.forEach(this::add);
     add(color);
     add(pace);
@@ -191,6 +206,7 @@ final class CoachSetupForm extends JPanel {
   /** Shows the settings of the last game. */
   void restore(HumanSlTrainingConfig config, boolean moreVisible) {
     slider.setValue(config.level.ordinal(), false);
+    style.select(OpponentStyles.ALL.indexOf(config.style), false);
     selectMode(config.mode.choice());
     color.select(colorIndex(config.playerColor), false);
     pace.select(config.pace.ordinal(), false);
@@ -206,6 +222,7 @@ final class CoachSetupForm extends JPanel {
         .mode(mode)
         .opponentPreset(OpponentPreset.RANK)
         .level(level())
+        .style(OpponentStyles.ALL.get(style.selected()))
         .playerColor(stones() > 0 ? HumanSlTrainingConfig.PlayerColor.BLACK : playerColor())
         .pace(HumanThinkTime.Pace.values()[pace.selected()])
         .moveTimeSeconds(10)
@@ -242,6 +259,7 @@ final class CoachSetupForm extends JPanel {
     rankTable.setEnabled(enabled);
     weaker.setEnabled(enabled);
     stronger.setEnabled(enabled);
+    style.setEnabled(enabled);
     modeCards.forEach(card -> card.setEnabled(enabled));
     pace.setEnabled(enabled);
     moreHeader.setEnabled(enabled);
@@ -345,6 +363,10 @@ final class CoachSetupForm extends JPanel {
     return CoachLevel.at(slider.value());
   }
 
+  private String styleHint() {
+    return OpponentStyleText.hint(text, OpponentStyles.ALL.get(style.selected()));
+  }
+
   private String paceHint() {
     switch (pace.selected()) {
       case 1:
@@ -394,6 +416,11 @@ final class CoachSetupForm extends JPanel {
       stronger.setBounds(width - 36, y + 4, 36, 36);
     }
     y += 44 + 18 + SECTION_GAP;
+    styleTop = y;
+    if (place) {
+      style.setBounds(0, y + LABEL + 12, width, 42);
+    }
+    y += LABEL + 12 + 42 + 10 + HINT_LINE + SECTION_GAP;
     modeTop = y;
     y += LABEL + 12;
     int cardWidth = (width - 24) / 3;
@@ -415,7 +442,7 @@ final class CoachSetupForm extends JPanel {
     }
     FontMetrics hint = getFontMetrics(CoachSetupWidgets.font(paceHint(), Font.PLAIN, 12.5f));
     int hintLines = Math.max(1, CoachPaint.wrap(paceHint(), hint, width - half - 20).size());
-    y += LABEL + 12 + 42 + 10 + hintLines * 19 + SECTION_GAP;
+    y += LABEL + 12 + 42 + 10 + hintLines * HINT_LINE + SECTION_GAP;
     moreTop = y;
     if (place) {
       moreHeader.setBounds(0, y + 5, width, 44);
@@ -460,6 +487,11 @@ final class CoachSetupForm extends JPanel {
         g.setColor(p.faint());
         g.drawString(label, x, ticksTop + small.getAscent());
       }
+      sectionLabel(g, t("HumanSlTraining.style", "Playing style"), 0, styleTop);
+      String styleHint = styleHint();
+      g.setFont(CoachSetupWidgets.font(styleHint, Font.PLAIN, 12.5f));
+      g.setColor(p.muted());
+      g.drawString(styleHint, 0, styleTop + LABEL + 12 + 42 + 10 + g.getFontMetrics().getAscent());
       sectionLabel(g, t("HumanSlTraining.mode", "Training mode"), 0, modeTop);
       int half = (width - 20) / 2;
       sectionLabel(g, t("HumanSlTraining.color", "Your color"), 0, pairTop);
@@ -471,7 +503,7 @@ final class CoachSetupForm extends JPanel {
       int hintTop = pairTop + LABEL + 12 + 42 + 10;
       List<String> lines = CoachPaint.wrap(hint, hintMetrics, width - half - 20);
       for (int i = 0; i < lines.size(); i++) {
-        g.drawString(lines.get(i), half + 20, hintTop + i * 19 + hintMetrics.getAscent());
+        g.drawString(lines.get(i), half + 20, hintTop + i * HINT_LINE + hintMetrics.getAscent());
       }
       g.setColor(p.divider());
       g.fillRect(0, moreTop, width, 1);

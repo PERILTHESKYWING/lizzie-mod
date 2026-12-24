@@ -124,6 +124,30 @@ class MoveReviewerTest {
   }
 
   @Test
+  void theProblemsOfTheGameAreCountedWithTheSolvedOnes() throws Exception {
+    PositionReview obvious =
+        new PositionReview(
+            0.4,
+            12.0,
+            List.of(
+                new PositionReview.Candidate("Q16", 300, 0.5),
+                new PositionReview.Candidate("D4", 80, -3.5)),
+            Map.of("D4", 0.05, "Q16", 0.9));
+    BoardHistoryNode first = node(10);
+    BoardHistoryNode second = node(12);
+    BoardHistoryNode third = node(14);
+    engine.reviews.put(first, TURN);
+    engine.reviews.put(second, TURN);
+    engine.reviews.put(third, obvious);
+    reviewer.judge(first, node(11), "Q16").get();
+    reviewer.judge(second, node(13), "D4").get();
+    reviewer.judge(third, node(15), "Q16").get();
+
+    assertEquals(2, reviewer.hardSpots(), "nine in ten players find the third move");
+    assertEquals(1, reviewer.hardSpotsSolved());
+  }
+
+  @Test
   void theWorstMistakesAreTheWorstRatingsFirstListedInPlayOrder() throws Exception {
     PositionReview good = TURN;
     PositionReview blunder =

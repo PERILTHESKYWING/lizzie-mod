@@ -1,10 +1,9 @@
 package featurecat.lizzie.training;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Map;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 class CoachLevelTest {
@@ -37,39 +36,27 @@ class CoachLevelTest {
   }
 
   @Test
-  void kyuLevelsPlayTheRawPreAlphaZeroPolicyAndDanLevelsSearch() {
-    String[] kyuProfiles = {
-      "preaz_20k", "preaz_18k", "preaz_16k", "preaz_14k", "preaz_12k",
-      "preaz_11k", "preaz_10k", "preaz_9k", "preaz_8k", "preaz_7k"
-    };
-    for (int i = 0; i < kyuProfiles.length; i++) {
-      HumanSlPlaySettings play = CoachLevel.at(i).play();
-      assertEquals(kyuProfiles[i], play.profile());
-      assertFalse(play.searches());
-      assertEquals(0.85, play.temperatureEarly());
-      assertEquals(0.70, play.temperature());
-      assertEquals(0.01, play.temperatureOnlyBelowProb());
-    }
+  void everyLevelUpToNineDanPlaysTheProfileOfItsOwnFoxRank() {
     for (CoachLevel level : CoachLevel.values()) {
-      assertEquals(level.dan(), level.play().searches(), level.name());
+      if (level.ordinal() > CoachLevel.STRONG_DAN_9.ordinal()) {
+        continue;
+      }
+      // "17-18K" plays as 17k, "3D" and the half step "3-4D" as 3d.
+      String rank = level.fox().toLowerCase(Locale.ROOT);
+      String number = rank.replaceAll("[-kd].*", "");
+      String expected = "rank_" + number + rank.charAt(rank.length() - 1);
+      assertEquals(expected, level.play().profile(), level.name());
     }
   }
 
   @Test
-  void aHalfStepUpToFiveDanUsesTheProfileOfTheNextDanWithLessSearch() {
-    CoachLevel[][] steps = {
-      {CoachLevel.STRONG_DAN_1, CoachLevel.DAN_2},
-      {CoachLevel.STRONG_DAN_2, CoachLevel.DAN_3},
-      {CoachLevel.STRONG_DAN_3, CoachLevel.DAN_4},
-      {CoachLevel.STRONG_DAN_4, CoachLevel.DAN_5},
-      {CoachLevel.STRONG_DAN_5, CoachLevel.DAN_6}
-    };
-    for (CoachLevel[] step : steps) {
-      HumanSlPlaySettings strong = step[0].play();
-      assertEquals(step[1].play().profile(), strong.profile(), step[0].name());
-      assertEquals(1.25, strong.piklLambda(), step[0].name());
-      assertEquals(0.1, strong.rootExploreWeightless(), step[0].name());
-      assertEquals(0.01, strong.temperatureOnlyBelowProb(), step[0].name());
+  void aHalfStepIsTheSameRankWithFewerMisreadings() {
+    for (CoachLevel level : CoachLevel.values()) {
+      if (level.strong() && level.rank() <= 9) {
+        HumanSlPlaySettings plain = CoachLevel.at(level.ordinal() - 1).play();
+        assertEquals(plain.profile(), level.play().profile(), level.name());
+        assertTrue(level.play().piklLambda() < plain.piklLambda(), level.name());
+      }
     }
   }
 
@@ -77,46 +64,20 @@ class CoachLevelTest {
   void strongerLevelsNeverSearchLess() {
     int visits = 0;
     for (CoachLevel level : CoachLevel.values()) {
-      if (level.play().searches()) {
-        assertTrue(level.play().maxVisits() >= visits, level.name());
-        visits = level.play().maxVisits();
-      }
+      assertTrue(level.play().maxVisits() >= visits, level.name());
+      visits = level.play().maxVisits();
     }
-    assertEquals(60, CoachLevel.DAN_1.play().maxVisits());
     assertEquals(400, CoachLevel.DAN_11.play().maxVisits());
   }
 
   @Test
   void onlyTheTwoBiggestSearchesGetMoreTimePerMove() {
     for (CoachLevel level : CoachLevel.values()) {
-      boolean big = level.play().searches() && level.play().maxVisits() >= 200;
+      boolean big = level.play().maxVisits() >= 200;
       assertEquals(big ? 2 : 1, level.play().moveTimeFactor(), level.name());
     }
     assertEquals(2, CoachLevel.STRONG_DAN_10.play().moveTimeFactor());
     assertEquals(2, CoachLevel.DAN_11.play().moveTimeFactor());
-  }
-
-  @Test
-  void theSearchOverridesAreTheConfigOfTheLevel() {
-    Map<String, Object> tenDan = CoachLevel.DAN_10.play().searchOverrides();
-
-    assertEquals("rank_7d", tenDan.get("humanSLProfile"));
-    assertEquals(100, tenDan.get("maxVisits"));
-    assertEquals(8, tenDan.get("numSearchThreads"));
-    assertEquals(0.8, tenDan.get("humanSLChosenMovePiklLambda"));
-    assertEquals(0.3, tenDan.get("humanSLRootExploreProbWeightless"));
-    assertEquals(2.0, tenDan.get("humanSLCpuctPermanent"));
-    assertEquals(0.5, tenDan.get("humanSLCpuctExploration"));
-    assertEquals(0.7, tenDan.get("chosenMoveTemperatureEarly"));
-    assertEquals(0.4, tenDan.get("chosenMoveTemperature"));
-    assertEquals(1.0, tenDan.get("chosenMoveTemperatureOnlyBelowProb"));
-    assertEquals(true, tenDan.get("humanSLChosenMoveIgnorePass"));
-    assertEquals(2, tenDan.get("rootNumSymmetriesToSample"));
-    assertEquals(false, tenDan.get("ignorePreRootHistory"));
-
-    Map<String, Object> eightDan = CoachLevel.DAN_8.play().searchOverrides();
-    assertEquals(1.0, eightDan.get("staticScoreUtilityFactor"));
-    assertEquals(1.0, eightDan.get("dynamicScoreUtilityFactor"));
   }
 
   @Test
