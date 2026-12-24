@@ -46,6 +46,12 @@ export class Search {
     this.root = new Node(position);
     this.look = look;
     this.centre = null;
+    /** Workers with nothing to do until a visit ends. */
+    this.waiting = [];
+  }
+
+  wake() {
+    this.waiting.splice(0).forEach((go) => go());
   }
 
   get visits() {
@@ -59,6 +65,8 @@ export class Search {
     const next = new Search(move.node.position, this.look);
     next.root = move.node;
     next.centre = this.centre;
+    /* a visit still under way here also matters there */
+    next.waiting = this.waiting;
     return next;
   }
 
@@ -74,13 +82,17 @@ export class Search {
     };
   }
 
-  /** Chooses the next position to look at and puts a mark on the way there. Null: none is free now. */
+  /** Chooses the next position to look at and marks the way there. Null: another worker is at it. */
   descend() {
     const path = [this.root];
     let node = this.root;
     while (node.moves) {
       const move = this.pick(node, node === this.root);
-      if (!move) return null;
+      if (!move) {
+        /* nowhere to go from here: the position counts as it looked */
+        node.ended = this.value(node.look, this.root);
+        break;
+      }
       if (!move.node) {
         const next = node.position.play(move.point);
         if (!next) {
@@ -93,7 +105,6 @@ export class Search {
       path.push(node);
       if (node.ended) break;
     }
-    /* another worker is looking at this very position */
     if (!node.moves && !node.ended && node.pending) return null;
     for (const p of path) p.pending++;
     return path;
@@ -131,7 +142,7 @@ export class Search {
     return best;
   }
 
-  /** One visit. Resolves to false when there is nothing left to look at. */
+  /** One visit. Resolves to false when another worker is looking at the position it would take. */
   async visit() {
     const path = this.descend();
     if (!path) return false;
@@ -140,7 +151,7 @@ export class Search {
     try {
       if (leaf.ended) v = leaf.ended;
       else if (leaf.position.over) {
-        const lead = areaMargin(leaf.position.board, leaf.position.komi);
+        const lead = areaMargin(leaf.position.board, leaf.position.fullKomi);
         v = this.value({ blackWin: lead > 0 ? 1 : lead < 0 ? 0 : 0.5, blackLead: lead }, this.root);
         leaf.ended = v;
       } else {
@@ -153,6 +164,7 @@ export class Search {
       for (const p of path) p.pending--;
     }
     for (const p of path) p.add(v);
+    this.wake();
     return true;
   }
 
@@ -172,9 +184,13 @@ export class Search {
     const lane = async () => {
       while (!failed && !stop() && this.root.n + this.root.pending < limit) {
         try {
-          if (!(await this.visit())) return;
+          if (!(await this.visit())) {
+            await new Promise((go) => this.waiting.push(go));
+            continue;
+          }
         } catch (error) {
           failed = error;
+          this.wake();
           return;
         }
         onVisit();

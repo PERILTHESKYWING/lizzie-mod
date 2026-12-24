@@ -75,7 +75,7 @@ export class MoveTable {
     el('td', {}, Number.isFinite(m.score) ? m.score.toFixed(1) : '')));
     const top = this.box.scrollTop;
     this.box.replaceChildren(el('table', {},
-      el('thead', {}, el('tr', {}, ['#', 'Win%', 'Visits', 'Share', 'Score'].map((t) => el('th', {}, t)))),
+      el('thead', {}, el('tr', {}, ['Move', 'Win%', 'Visits', 'Share', 'Score'].map((t) => el('th', {}, t)))),
       el('tbody', {}, rows)));
     this.box.scrollTop = top;
   }
@@ -119,7 +119,7 @@ export class ProblemList {
       return;
     }
     const [black, white] = accuracy(line);
-    const say = (v) => (v === null ? '' : ` ${v.toFixed(1)}`);
+    const say = (v) => (v === null ? '–' : v.toFixed(1));
     const list = problems(line, this.colour);
     const pick = (c, label) => el('button', {
       className: `pill${this.colour === c ? ' on' : ''}`, onclick: () => {
@@ -129,8 +129,8 @@ export class ProblemList {
     }, label);
     const top = this.box.scrollTop;
     this.box.replaceChildren(
-      el('div', { className: 'filter' }, pick(0, 'All'), pick(1, `Black${say(black)}`), pick(2, `White${say(white)}`),
-        black !== null || white !== null ? el('span', {}, 'Accuracy') : null),
+      el('div', { className: 'filter' }, pick(0, 'All'), pick(1, 'Black'), pick(2, 'White'),
+        black !== null || white !== null ? el('span', {}, `Accuracy ${say(black)} / ${say(white)}`) : null),
       list.length ? el('ul', {}, list.map(({ node, rank, win, points }) => el('li', {
         className: node.parent === kifu.current ? 'here' : '', onclick: () => this.onGo(node.parent),
       },

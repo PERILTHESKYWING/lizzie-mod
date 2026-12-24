@@ -182,7 +182,7 @@ export class Goban {
     c.font = FONT(px, 500);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    const near = margin * 0.42;
+    const near = margin * 0.31;
     for (let i = 0; i < view.size; i++) {
       const x = margin + i * square - panX;
       const y = margin + i * square - panY;

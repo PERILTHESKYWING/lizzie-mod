@@ -118,7 +118,7 @@ export class Match {
 
 /** The result of a finished board: {result, margin, owner, dead}. */
 export function score(ownership, kifu, node = kifu.current) {
-  const c = count(ownership, node.board, kifu.komi, kifu.territory);
+  const c = count(ownership, node.board, kifu.komi + (kifu.territory ? 0 : kifu.given), kifu.territory);
   const { margin } = c;
   return { ...c, result: margin === 0 ? '0' : `${margin > 0 ? 'B' : 'W'}+${Math.abs(margin)}` };
 }

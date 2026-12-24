@@ -23,7 +23,7 @@ export function newGame(going = false) {
   const level = field('Level', select(levels, o.rank, (v) => {
     o.rank = v;
   }));
-  const visits = row('Visits a move', segments([[1, '1'], [10, '10'], [50, '50'], [200, '200']], o.visits, (v) => {
+  const visits = row('Visits', segments([[1, '1'], [10, '10'], [50, '50'], [200, '200']], o.visits, (v) => {
     o.visits = v;
   }));
   const colour = row('You play', segments([['black', 'Black'], ['white', 'White'], ['random', 'Random']], o.colour, (v) => {

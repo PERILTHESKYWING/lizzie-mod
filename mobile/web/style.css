@@ -70,7 +70,7 @@ button:disabled { opacity: .4; }
 .pill.on { background: var(--green); border-color: var(--green); color: #fff; }
 
 /* the dark panel: players, winrate, what the last move cost */
-#info { display: flex; align-items: center; height: 50px; padding: 0 10px; background: linear-gradient(#3b3b3b, #313131); color: var(--text); }
+#info { display: flex; align-items: center; gap: 4px; height: 50px; padding: 0 10px; background: linear-gradient(#3b3b3b, #313131); color: var(--text); }
 #info .side { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 #info .white { justify-content: flex-end; text-align: right; }
 #info .side p { min-width: 0; }
@@ -78,7 +78,7 @@ button:disabled { opacity: .4; }
 #info .side span { color: var(--soft); font-size: 14px; white-space: nowrap; }
 #info .side i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #000; }
 #info .side i.white { background: #fff; }
-#info .middle { flex: none; width: 124px; text-align: center; }
+#info .middle { flex: none; width: 102px; text-align: center; }
 #number { display: block; font-size: 19px; font-weight: 400; line-height: 1.15; }
 #turn { font-size: 14px; color: var(--soft); white-space: nowrap; }
 #turn::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #f22; vertical-align: 1px; }
@@ -115,6 +115,7 @@ button:disabled { opacity: .4; }
 .empty + .pill { display: block; margin: 0 auto; }
 #moves table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 #moves th { position: sticky; top: 0; z-index: 1; height: 28px; background: #2f3236; color: var(--soft); font-weight: 400; font-size: 14px; }
+#moves th:first-child { text-align: left; padding-left: 36px; }
 #moves td { height: 38px; padding: 0 6px; text-align: center; border-bottom: 1px solid #34373b; }
 #moves td:first-child { text-align: left; padding-left: 12px; white-space: nowrap; }
 #moves .order { display: inline-block; min-width: 24px; color: var(--soft); }
@@ -125,7 +126,7 @@ button:disabled { opacity: .4; }
 #moves td u { display: block; height: 100%; border-radius: 2px; }
 .filter { display: flex; align-items: center; gap: 6px; padding: 7px 10px; color: var(--soft); }
 .filter .pill { height: 32px; }
-.filter span { order: 1; }
+.filter span { margin-left: auto; }
 #problems ul { padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 #problems li { display: grid; grid-template-columns: 16px 34px 42px 1fr 62px 78px; align-items: center; height: 40px; padding: 0 12px; border-top: 1px solid #34373b; }
 #problems li.here { background: #2d4a6b; }
@@ -158,12 +159,12 @@ button:disabled { opacity: .4; }
 .dialog footer button, .dialog .main { min-width: 92px; height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 9px; background: #fff; }
 .dialog .main { background: var(--green) !important; border-color: var(--green) !important; color: #fff; font-weight: 600; }
 .field { display: flex; align-items: center; gap: 10px; min-height: 50px; }
-.field > span { flex: none; width: 104px; }
+.field > span { flex: none; width: 80px; }
 .field > select, .field > input, .search input { flex: 1; min-width: 0; height: 42px; padding: 0 10px; border: 1px solid #c3c8cf; border-radius: 9px; background: #fff; font-size: 16px; }
 .field.two > input:last-child { flex: 0 0 60px; }
 .field.two > span { width: 60px; }
 .segments { flex: 1; display: flex; border: 1px solid #c3c8cf; border-radius: 9px; overflow: hidden; background: #fff; }
-.segments button { flex: auto; height: 40px; padding: 0 4px; border: 0; border-left: 1px solid #dfe3e8; background: none; }
+.segments button { flex: auto; white-space: nowrap; height: 40px; padding: 0 4px; border: 0; border-left: 1px solid #dfe3e8; background: none; }
 .segments button:first-child { border-left: 0; }
 .segments button.on { background: var(--green); color: #fff; font-weight: 600; }
 .dialog textarea { width: 100%; padding: 10px; border: 1px solid #c3c8cf; border-radius: 9px; background: #fff; font-size: 16px; }
@@ -188,7 +189,7 @@ button:disabled { opacity: .4; }
 /* small phones and landscape */
 @media (max-width: 374px) {
   body { font-size: 14px; }
-  #info .middle { width: 108px; }
+  #info .middle { width: 96px; }
 }
 @media (max-height: 779px) {
   .auto-tools #toolbar { display: none; }

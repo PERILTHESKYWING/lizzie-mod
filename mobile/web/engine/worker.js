@@ -23,7 +23,7 @@ onmessage = async ({ data }) => {
   }
   try {
     const position = Position.unpack(data.position);
-    postMessage({ value: nets.evaluate(handle, position, { territory: position.territory, ...data.options }) });
+    postMessage({ value: nets.evaluate(handle, position, data.options) });
   } catch (error) {
     postMessage({ error: String(error && error.message) });
   }

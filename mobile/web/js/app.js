@@ -73,6 +73,10 @@ const candidates = () => {
 
 function paint() {
   const { current } = kifu;
+  /* first what changes the room for everything else */
+  $('app').classList.toggle('tools', playing() || settings.tools === true);
+  $('app').classList.toggle('auto-tools', !playing() && settings.tools !== true);
+  $('toolbar').hidden = !playing() && settings.tools === false;
   const moves = candidates();
   const own = ended || (territory && current.analysis && current.analysis.ownership);
   goban.show({
@@ -95,9 +99,6 @@ function paint() {
   const button = $('control').firstChild;
   button.classList.toggle('on', analysis.on);
   button.setAttribute('aria-pressed', String(analysis.on));
-  $('app').classList.toggle('tools', playing() || settings.tools === true);
-  $('app').classList.toggle('auto-tools', !playing() && settings.tools !== true);
-  $('toolbar').hidden = !playing() && settings.tools === false;
 }
 
 function emptyTable() {

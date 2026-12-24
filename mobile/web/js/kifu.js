@@ -138,6 +138,27 @@ export class Kifu {
     return !this.root.next.length && !this.root.board.stones.some(Boolean);
   }
 
+  /** What White gets on top of the komi at a node; see Position. */
+  extra(node) {
+    if (!this.territory) return this.given;
+    let ahead = 0;
+    for (let n = node; n; n = n.parent) {
+      if (n.move && n.move.point !== PASS) ahead += n.move.colour === BLACK ? 1 : -1;
+    }
+    return ahead;
+  }
+
+  /** Handicap stones on the board at the start. */
+  get given() {
+    const { stones } = this.root.board;
+    let black = 0;
+    for (const c of stones) {
+      if (c === 1) black++;
+      else if (c) return 0;
+    }
+    return black > 1 ? black : 0;
+  }
+
   /** What the engine needs to know of a node. */
   position(node = this.current) {
     const boards = [];
@@ -148,7 +169,7 @@ export class Kifu {
       moves.unshift({ point: n.move.point, colour: n.move.colour });
     }
     return new Position(node.board, {
-      komi: this.komi, toMove: node.toMove, boards, moves, territory: this.territory,
+      komi: this.komi, toMove: node.toMove, boards, moves, territory: this.territory, extra: this.extra(node),
     });
   }
 

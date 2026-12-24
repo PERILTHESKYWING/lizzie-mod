@@ -78,7 +78,6 @@ export class Nets {
     this.moves = api.lz_alloc(5 * 4);
     this.meta = api.lz_alloc(192 * 4);
     this.out = api.lz_alloc((2 * 361 + 10) * 4);
-    this.owner = api.lz_alloc(361);
   }
 
   /** Copies a model file into the engine and returns its handle. */
@@ -93,12 +92,12 @@ export class Nets {
 
   /**
    * One look at a position.
-   * @param game a Game from board.js
+   * @param position a Position from position.js
    * @returns policy (probabilities, last entry = pass, illegal points 0), and black's win chance,
    *     lead and ownership (+1 black, -1 white)
    */
-  evaluate(handle, game, { profile = null, territory = false, symmetry = 0 } = {}) {
-    const { size, boards, moves } = game;
+  evaluate(handle, position, { profile = null, symmetry = 0 } = {}) {
+    const { size, boards, moves, toMove, territory } = position;
     const area = size * size;
     const api = this.api;
     const last = boards.length - 1;
@@ -114,9 +113,8 @@ export class Nets {
     if (profile) {
       new Float32Array(api.memory.buffer, this.meta, 192).set(profileRow(profile, area));
     }
-    const toMove = game.toMove;
     api.lz_eval(
-      handle, size, this.stones, this.moves, boards[last].ko, toMove, game.komi,
+      handle, size, this.stones, this.moves, boards[last].ko, toMove, position.fullKomi,
       territory ? 1 : 0, this.meta, symmetry, this.out,
     );
     const raw = new Float32Array(api.memory.buffer, this.out, 2 * area + 10);
@@ -145,13 +143,5 @@ export class Nets {
       scoreDeviation: 20 * softplus(raw[area + 5]),
       ownership,
     };
-  }
-
-  /** Who owns each point if play stopped now, dead stones not removed. */
-  area(board) {
-    const n = board.size * board.size;
-    new Uint8Array(this.api.memory.buffer).set(board.stones, this.stones);
-    this.api.lz_area(this.stones, board.size, this.owner);
-    return new Uint8Array(this.api.memory.buffer, this.owner, n).slice();
   }
 }

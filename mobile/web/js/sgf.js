@@ -156,6 +156,7 @@ export function writeAnalysis(a, size, toMove) {
 /** Reads a record. Throws an Error with a sentence for the player when it cannot. */
 export function parse(text) {
   const top = scan(text);
+  if ((top.props.AP || []).some((v) => /foxwq/i.test(v))) fromFox(top);
   const one = (k) => (top.props[k] || [''])[0].trim();
   const size = parseInt(one('SZ') || '19', 10);
   if (![9, 13, 19].includes(size)) throw new Error('Only 9x9, 13x13 and 19x19 boards work here.');
@@ -166,7 +167,7 @@ export function parse(text) {
   const kifu = new Kifu({
     size, komi: Math.round(komi * 2) / 2, rules: one('RU') || 'Chinese',
     info: {
-      black: one('PB'), white: one('PW'), blackRank: one('BR'), whiteRank: one('WR'),
+      black: one('PB'), white: one('PW'), blackRank: rank(one('BR')), whiteRank: rank(one('WR')),
       result: one('RE'), date: one('DT'), event: one('EV') || one('GN'),
       handicap: parseInt(one('HA') || '0', 10) || 0,
     },
@@ -178,6 +179,30 @@ export function parse(text) {
     for (let i = from.next.length - 1; i >= 0; i--) jobs.push([from.next[i], node]);
   }
   return kifu;
+}
+
+/** 9段 and 3级 as 9d and 3k. */
+const rank = (s) => s.replace(/(\d+)\s*[段級级]/, (all, n) => n + (all.endsWith('段') ? 'd' : 'k'));
+
+/**
+ * Fox writes handicap stones as moves of Black in a row, and no komi for games under Japanese rules
+ * although they are played with 6.5.
+ */
+function fromFox(top) {
+  const stones = [];
+  let node = top.next[0];
+  while (node && node.props.B && node.props.B[0] && node.next.length < 2) {
+    stones.push(node);
+    [node] = node.next;
+  }
+  if (stones.length > 1) {
+    const last = stones[stones.length - 1];
+    top.props.AB = stones.map((n) => n.props.B[0]);
+    top.props.HA = [String(stones.length)];
+    top.next = last.next;
+  } else if (!Number((top.props.KM || ['0'])[0])) {
+    top.props.KM = [/chi/i.test((top.props.RU || [''])[0]) ? '7.5' : '6.5'];
+  }
 }
 
 function read(kifu, from, parent) {

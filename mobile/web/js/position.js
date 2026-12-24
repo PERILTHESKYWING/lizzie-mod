@@ -5,7 +5,7 @@ import { Board, PASS, neighbours, other } from './board.js';
  * Positions never change; playing a move gives a new one.
  */
 export class Position {
-  constructor(board, { komi = 7.5, toMove = 1, boards = [board], moves = [], territory = false } = {}) {
+  constructor(board, { komi = 7.5, toMove = 1, boards = [board], moves = [], territory = false, extra = 0 } = {}) {
     this.board = board;
     this.size = board.size;
     this.komi = komi;
@@ -13,6 +13,16 @@ export class Position {
     this.boards = boards;
     this.moves = moves;
     this.territory = territory;
+    /**
+     * What White gets on top of the komi: a point for every handicap stone under area scoring; under
+     * territory scoring a point for every stone Black has played more than White, which turns the
+     * area count of the network into territory.
+     */
+    this.extra = extra;
+  }
+
+  get fullKomi() {
+    return this.komi + this.extra;
   }
 
   /** The position after the side to move plays at a point (or passes), or null if it may not. */
@@ -25,6 +35,7 @@ export class Position {
       boards: [...this.boards.slice(-2), board],
       moves: [...this.moves.slice(-4), { point, colour: this.toMove }],
       territory: this.territory,
+      extra: this.extra + (!this.territory || point === PASS ? 0 : this.toMove === 1 ? 1 : -1),
     });
   }
 
@@ -38,7 +49,7 @@ export class Position {
   pack() {
     return {
       size: this.size, komi: this.komi, toMove: this.toMove, ko: this.board.ko,
-      territory: this.territory,
+      territory: this.territory, extra: this.extra,
       boards: this.boards.map((b) => b.stones), moves: this.moves.map((m) => m.point),
     };
   }
@@ -53,7 +64,7 @@ export class Position {
     board.ko = p.ko;
     return new Position(board, {
       komi: p.komi, toMove: p.toMove, boards, moves: p.moves.map((point) => ({ point })),
-      territory: p.territory,
+      territory: p.territory, extra: p.extra,
     });
   }
 }
