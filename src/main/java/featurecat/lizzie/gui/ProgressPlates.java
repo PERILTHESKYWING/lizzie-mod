@@ -25,6 +25,8 @@ final class ProgressPlates {
     /** The name of a grade: black lacquer with light characters. */
     GRADE,
     PLAYER,
+    /** The one the player passes next: a brass rim. */
+    NEXT,
     /** The player's own, with their seal at the foot. */
     MINE
   }
@@ -65,6 +67,11 @@ final class ProgressPlates {
       g.setColor(new Color(60, 36, 10, 70));
       g.fill(new Rectangle2D.Double(x + 1, y + h - 1.6, w - 2, 1.6));
       g.fill(new Rectangle2D.Double(x + w - 1.2, y, 1.2, h));
+    }
+    if (kind == Kind.NEXT) {
+      g.setColor(ProgressStyle.WOOD);
+      g.setStroke(new java.awt.BasicStroke(2.6f));
+      g.draw(new RoundRectangle2D.Double(x - 2.5, y - 1, w + 5, h + 3.5, 5, 5));
     }
     double s = w * 0.7;
     double foot = mine ? s + 10 : 0;

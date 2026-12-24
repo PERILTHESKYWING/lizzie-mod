@@ -105,8 +105,12 @@ final class ProgressTexts {
 
   /** Sentences one after another, with a space where the language has one. */
   String sentences(List<String> all) {
-    boolean tight = List.of("zh", "ja").contains(locale().getLanguage());
-    return String.join(tight ? "" : " ", all);
+    return String.join(writesCharacters() ? "" : " ", all);
+  }
+
+  /** Whether the reader's language is written in Chinese characters. */
+  boolean writesCharacters() {
+    return List.of("zh", "ja").contains(locale().getLanguage());
   }
 
   String month(YearMonth month) {

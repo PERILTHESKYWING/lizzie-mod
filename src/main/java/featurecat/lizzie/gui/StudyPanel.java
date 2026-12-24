@@ -21,7 +21,7 @@ final class StudyPanel extends JPanel {
   static final int WIDTH = 340;
 
   private final StudyDesk desk;
-  private final StudyText title = StudyText.title("");
+  private final StudyText title = StudyText.title("").within(WIDTH - StudyUi.PAD - 58);
   private final JButton close = new CloseButton();
   private StudyTool tool;
 
@@ -71,6 +71,7 @@ final class StudyPanel extends JPanel {
     tool = null;
     left.closed();
     remove(left.view());
+    desk.drawing().clear();
     desk.game().setMarks(null);
   }
 

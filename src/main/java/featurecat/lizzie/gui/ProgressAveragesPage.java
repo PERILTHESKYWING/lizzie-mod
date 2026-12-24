@@ -281,24 +281,43 @@ final class ProgressAveragesPage extends ProgressPage {
   private void leads(Graphics2D g, List<MyGame> games, double x, double y, double w, double t) {
     head(g, Split.LEAD, x, y, w);
     List<Bar> bars = Averages.of(Split.LEAD, games);
-    Bar held = bars.get(0);
     if (bars.stream().noneMatch(Bar::enough)) {
       foot(g, texts.get("averages.noStory"), x, y, w);
       return;
     }
     bars(g, bars, x, y, w, t, 1, true);
-    Bar peers = data.peers().get(Group.HELD);
-    String words;
-    if (!held.enough()) {
-      words = texts.get("averages.few");
-    } else if (peers == null || Math.abs(held.apart(peers)) < REAL) {
-      words =
-          texts.format(
-              "lead.plain", held.games(), (int) Math.round(held.games() * (1 - held.value())));
-    } else {
-      words = texts.get(held.value() > peers.value() ? "lead.better" : "lead.worse");
+    foot(g, leadWords(bars), x, y, w);
+  }
+
+  private String leadWords(List<Bar> bars) {
+    Bar held = bars.get(0);
+    double leads = apart(held);
+    double saves = apart(bars.get(1));
+    if (Math.max(Math.abs(leads), Math.abs(saves)) >= REAL) {
+      if (Math.abs(leads) >= Math.abs(saves)) {
+        return texts.get(leads > 0 ? "lead.better" : "lead.worse");
+      }
+      return texts.get(saves > 0 ? "lead.saves" : "lead.savesLess");
     }
-    foot(g, words, x, y, w);
+    if (!held.enough()) return texts.get("averages.few");
+    int slipped = (int) Math.round(held.games() * (1 - held.value()));
+    return texts.format("lead.plain", held.games(), slipped);
+  }
+
+  /** How sure it is that the player differs from their peers, 0 when there is nothing to compare. */
+  private double apart(Bar b) {
+    Bar p = data.peers().get(b.group());
+    double apart = p == null || !b.enough() ? 0 : b.apart(p);
+    return Double.isFinite(apart) ? apart : 0;
+  }
+
+  /** What players of the same level do, as far as luck lets it be told apart. */
+  private static void peers(Graphics2D g, double x, double y, double w, double h) {
+    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.16));
+    g.fill(new RoundRectangle2D.Double(x, y, w, h, 6, 6));
+    g.setColor(StudyUi.alpha(ProgressStyle.TEXT, 0.9));
+    g.setStroke(new BasicStroke(1.6f));
+    g.draw(new RoundRectangle2D.Double(x, y, w, h, 6, 6));
   }
 
   private void bars(
@@ -337,9 +356,12 @@ final class ProgressAveragesPage extends ProgressPage {
       }
       Bar p = data.peers().get(b.group());
       if (p != null) {
-        double px = from + length * Math.min(1, p.value() / full);
-        g.setColor(ProgressStyle.TEXT);
-        g.fill(new RoundRectangle2D.Double(px - 1.5, at - 14, 3, 28, 3, 3));
+        // a bar that ends inside this range differs by no more than luck
+        double luck = b.enough() ? REAL * Math.hypot(b.error(), p.error()) : 0;
+        if (!Double.isFinite(luck)) luck = 0;
+        double a = from + length * Math.max(0, Math.min(1, (p.value() - luck) / full)) - 1.5;
+        double z = from + length * Math.min(1, (p.value() + luck) / full) + 1.5;
+        peers(g, a, at - 13, z - a, 26);
         marked = true;
       }
       at += bars.size() == 2 ? 56 : 46;
@@ -350,9 +372,8 @@ final class ProgressAveragesPage extends ProgressPage {
       double tw = ProgressStyle.width(g, words, false, ProgressStyle.SMALL);
       double room =
           w - 44 - ProgressStyle.width(g, texts.get("split.stage"), true, ProgressStyle.HEAD - 2);
-      if (tw + 40 < room) {
-        g.setColor(ProgressStyle.TEXT);
-        g.fill(new RoundRectangle2D.Double(x + w - 22 - tw - 12, ly - 15, 3, 19, 3, 3));
+      if (tw + 56 < room) {
+        peers(g, x + w - 22 - tw - 32, ly - 15, 22, 19);
         ProgressStyle.right(
             g, words, false, ProgressStyle.SMALL, ProgressStyle.MUTED, x + w - 22, ly);
       }

@@ -1,10 +1,8 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.rating.SkillTrack;
-import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
@@ -21,11 +19,11 @@ import java.util.List;
 /**
  * The player's level as the nearest ridge of the mountains: the higher the ground, the stronger the
  * play. The line is the level itself, nothing is added to it; the ink under it thins out into the
- * mist, and beyond today there is only mist. The heights are named with levels as they are written
+ * mist and ends at today, for nothing is known of the days after. The heights are named with levels as they are written
  * everywhere else ("2.0 kyu", "1.0 dan"), so a level can be read off the picture.
  */
 final class ProgressRidge {
-  /** Room beyond today, where the ridge runs out. */
+  /** Room beyond today, for the names of the heights. */
   static final int AHEAD = 92;
 
   /** Ranks the picture shows at least: less would make hills out of doubt. */
@@ -231,7 +229,7 @@ final class ProgressRidge {
       double perDay,
       double drawn) {
     double scale = Math.max(1, g.getTransform().getScaleX());
-    int w = (int) Math.ceil(area.getWidth() * scale);
+    int w = (int) Math.ceil((right - area.getX()) * scale);
     int h = (int) Math.ceil(area.getHeight() * scale);
     String key = w + "x" + h + ":" + top + ":" + bottom;
     if (ink == null || !key.equals(inkKey)) {
@@ -239,15 +237,10 @@ final class ProgressRidge {
       inkKey = key;
       int[] column = new int[h];
       Color c = ProgressStyle.INK;
-      double endX = (right - area.getX()) * scale;
-      double fade = AHEAD * scale;
       for (int x = 0; x < w; x++) {
-        double day = from + Math.min(x, endX) / scale / perDay;
-        double beyond = Math.max(0, x - endX);
+        double day = from + x / scale / perDay;
         double level = at(day);
         double yTop = (y(level, top, bottom) - area.getY()) * scale;
-        double gone = Math.min(1, beyond / fade);
-        double strength = 1 - gone * gone * (3 - 2 * gone);
         double depth = 190 * scale;
         for (int y = 0; y < h; y++) {
           double below = y - yTop;
@@ -257,7 +250,7 @@ final class ProgressRidge {
             double t = Math.min(1, below / depth);
             a = edge * (0.95 - 0.55 * t * t * (3 - 2 * t));
           }
-          int alpha = (int) Math.round(255 * a * strength);
+          int alpha = (int) Math.round(255 * a);
           column[y] =
               alpha << 24
                   | c.getRed() * alpha / 255 << 16
@@ -269,23 +262,7 @@ final class ProgressRidge {
     }
     g.setRenderingHint(
         RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-    if (drawn >= 1) {
-      strip(g, area, scale, 0, area.getWidth());
-      return;
-    }
-    // while the ridge grows its front thins out like the end of it does
-    double front = (right - area.getX()) * drawn;
-    double soft = Math.min(AHEAD, front);
-    strip(g, area, scale, 0, front - soft);
-    Composite old = g.getComposite();
-    double step = 4;
-    for (double x = front - soft; x < front; x += step) {
-      double t = Math.min(1, (x + step / 2 - (front - soft)) / soft);
-      float a = (float) (1 - t * t * (3 - 2 * t));
-      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
-      strip(g, area, scale, x, Math.min(step, front - x));
-    }
-    g.setComposite(old);
+    strip(g, area, scale, 0, (right - area.getX()) * drawn);
   }
 
   private void strip(Graphics2D g, Rectangle2D area, double scale, double x, double w) {

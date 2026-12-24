@@ -27,14 +27,14 @@ public enum Seal {
   CLEAN("無瑕", Kind.GAME),
   PEAK("登峰", Kind.GAME),
   NINE("神品", Kind.GAME),
-  WIRE("到底", Kind.GAME),
+  WIRE("完封", Kind.GAME),
 
   // rows and long roads
   WINS_3("三連", Kind.ROAD),
   WINS_5("五連", Kind.ROAD),
   WINS_10("十連", Kind.ROAD),
   DAYS_7("七日", Kind.ROAD),
-  DAYS_30("一月", Kind.ROAD),
+  DAYS_30("滿月", Kind.ROAD),
   GAMES_100("百局", Kind.ROAD),
   GAMES_1000("千局", Kind.ROAD);
 

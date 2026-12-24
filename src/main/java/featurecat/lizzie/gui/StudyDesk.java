@@ -26,8 +26,14 @@ interface StudyDesk {
   /** The main board's bounds in the window's layered pane, or null when unknown. */
   Rectangle boardArea();
 
-  /** Hides every move the engine suggests while {@code hidden}, whatever the settings say. */
-  void hideSuggestions(boolean hidden);
+  /** What the tools draw over the main board; one drawing at a time. */
+  StudyBoard drawing();
+
+  /**
+   * Hides every move the engine suggests, whatever the settings say, until each {@code who} that
+   * asked for it asks to see them again.
+   */
+  void hideSuggestions(Object who, boolean hidden);
 
   /** Another mode, such as an AI Coach game or a Grill Me round, has the board for now. */
   boolean boardTaken();
@@ -40,6 +46,15 @@ interface StudyDesk {
 
   /** Something was trained: the day counts for the player's streak. */
   default void trained() {}
+
+  /** Plays {@code points} after {@code node} as a variation of the game, and shows its end. */
+  default void play(BoardHistoryNode node, List<Integer> points) {
+    GrillMeHost game = game();
+    game.show(node);
+    for (int point : points) {
+      if (point >= 0) game.play(point % game.boardWidth(), point / game.boardWidth());
+    }
+  }
 
   /** Starts Grill Me on these mistakes; false when it cannot start. */
   boolean grill(List<StudyMove> mistakes);

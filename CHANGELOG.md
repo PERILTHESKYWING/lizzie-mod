@@ -4,6 +4,13 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "What would they play?". On any position, see the favourite move of professionals from Shusaku's
+  time (1850), the new opening (1935), 1990, the last year before AlphaGo (2015) and today, or of amateurs from 15 kyu to
+  9 dan, with KataGo's word on each. Click one and it plays on from there as they would.
+- New in the Train menu: "How big is it?". Say where the biggest move is, or whether the last move can be left
+  unanswered, and then see it on the board: the size of every open area in points, who keeps the turn there, and what
+  the opponent does when you play elsewhere. In "How hard was it?" the row of a mistake now shows where on the board its
+  points went.
 - **Next critical moment** (Train menu, Alt+Down, and Alt+Up for the one before) jumps to the next position of the game where one move is far better than any other, and hides the engine's moves and the move played for a few seconds so you can look for it. **Think first** (Train menu, off by default) does the same in every new position.
 - **How hard was it?** A new **Train** menu opens a panel beside the board that says of each mistake whether it was a Slip (players of your rank usually find the right move), a Stretch (they find it now and then) or Beyond you, and points out moves better than your rank plays. **Reach the next rank** lists the moves where a player one rank up would have gained points, and **Grill** drills the mistakes worth training, or only the kind you click.
 - Tsumego hunt: fitted to real 5d problems. It reads further where a short search cannot tell whether the group lives, keeps shapes where the obvious move works too by changing the shape until only the hidden answer works, keeps problems whose first move is natural but whose later key move is hard, follows the main line through harmless alternatives, and no longer counts a move that only wins a ko as a second answer to a clean kill. It also learns while it runs which shapes are worth working on: a changed sample that showed a hidden tesuji is kept and changed further, and samples whose changes keep showing one are tried more often.

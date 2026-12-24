@@ -172,10 +172,7 @@ final class ProgressLevelPage extends ProgressPage {
     int next = (int) Math.floor(level) + 1;
     String grade = texts.grade(ProgressTexts.gradeOf(next + 1e-6));
     String sd = ProgressTexts.one(data.sd());
-    // kyu count down: 2 kyu is 2.9 to 2.0, so what is missing does not add up to "1 kyu"
-    return next < 1
-        ? texts.format("toNextKyu", ProgressTexts.number(next), grade, sd)
-        : texts.format("toNext", ProgressTexts.one(Math.max(0.1, next - level)), grade, sd);
+    return texts.format("toNext", ProgressTexts.one(Math.max(0.1, next - level)), grade, sd);
   }
 
   private void change(Graphics2D g, double x, double base) {

@@ -5,6 +5,7 @@ import featurecat.lizzie.util.Utils;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.Optional;
+import javax.swing.JLayeredPane;
 
 /**
  * Everything of the study tools the main window holds: the panel beside the board and its tools.
@@ -15,6 +16,8 @@ final class StudyHome {
   private final StudyCaption caption = new StudyCaption();
   private final ThinkFirst thinkFirst;
   private HowHardTool howHard;
+  private WorthTool worth;
+  private AgesTool ages;
 
   StudyHome(StudyDesk desk) {
     this.desk = desk;
@@ -24,12 +27,19 @@ final class StudyHome {
             desk.settings(),
             desk.game()::current,
             desk::boardTaken,
-            desk::hideSuggestions,
+            hidden -> desk.hideSuggestions("think first", hidden),
             System::currentTimeMillis);
   }
 
   StudyPanel panel() {
     return panel;
+  }
+
+  /** Puts the panel and what is drawn over the board into the window. */
+  void addTo(JLayeredPane window) {
+    window.add(desk.drawing(), Integer.valueOf(12));
+    window.add(panel, Integer.valueOf(13));
+    window.add(caption, Integer.valueOf(14));
   }
 
   StudyDesk desk() {
@@ -45,6 +55,18 @@ final class StudyHome {
   /** The player's level, league, name plate and seals. */
   void progress() {
     desk.showProgress();
+  }
+
+  /** "How big is it?" on the position on the board. */
+  void worth() {
+    if (worth == null) worth = new WorthTool(desk);
+    open(worth);
+  }
+
+  /** "What would they play?" in the position on the board. */
+  void ages() {
+    if (ages == null) ages = new AgesTool(desk);
+    open(ages);
   }
 
   StudyCaption caption() {
@@ -106,6 +128,7 @@ final class StudyHome {
 
   /** The window was refreshed. */
   void look() {
+    desk.drawing().follow(desk.boardArea());
     thinkFirst.look();
     panel.look();
   }

@@ -173,7 +173,7 @@ final class ProgressSealsPage extends ProgressPage {
             name(texts, s),
             false,
             ProgressStyle.SMALL,
-            StudyUi.alpha(ProgressStyle.BRUSH, stamp != null || over ? 0.95 : 0.6),
+            StudyUi.alpha(ProgressStyle.BRUSH, stamp != null || over ? 0.95 : 0.78),
             x + size / 2,
             y + size + 21);
         if (open >= 1 && stamp != null && has(stamp.gameId())) {

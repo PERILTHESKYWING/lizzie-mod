@@ -108,7 +108,7 @@ final class ProgressNav extends JComponent {
           if (p.me()) break;
           at++;
         }
-        yield texts.format("of", at, data.wall().size());
+        yield texts.place(at);
       }
       case AVERAGES -> "";
       case MONTH ->

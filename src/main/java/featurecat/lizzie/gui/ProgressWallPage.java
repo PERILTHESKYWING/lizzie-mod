@@ -22,7 +22,10 @@ final class ProgressWallPage extends ProgressPage {
   private static final int TOP = 110;
 
   /** How much larger the player's own plate is, and how much lower it hangs. */
-  private static final int OWN = 6;
+  private static final int OWN = 10;
+
+  /** Room the player's plate keeps to its neighbours besides. */
+  private static final int APART = 6;
 
   /** A plate and where it hangs; {@code plate} is null for the plate of a grade. */
   private record Spot(Progress.Plate plate, String words, double x, double y) {}
@@ -92,6 +95,7 @@ final class ProgressWallPage extends ProgressPage {
       int grade = p.me() ? mine : grade(p.level());
       boolean first = grade != last;
       double need = first ? 2 * PLATE + GAP + (x > left ? 20 : 0) : PLATE;
+      if (p.me()) need += 2 * APART;
       if (x + need > right) {
         x = left;
         y += RAIL;
@@ -103,8 +107,9 @@ final class ProgressWallPage extends ProgressPage {
         x += PLATE + GAP;
         last = grade;
       }
+      if (p.me()) x += APART;
       all.add(new Spot(p, p.name(), x, y));
-      x += PLATE + GAP;
+      x += PLATE + GAP + (p.me() ? APART : 0);
     }
     return all;
   }
@@ -190,11 +195,13 @@ final class ProgressWallPage extends ProgressPage {
     for (double y = TOP; y <= Math.max(last, height); y += RAIL) rail(g, y, width);
     Rectangle seen = g.getClipBounds();
     Spot pointed = null;
+    Progress.Plate next = next(data.wall());
     for (Spot s : spots) {
       if (seen != null && (s.y + RAIL < seen.y || s.y - 60 > seen.y + seen.height)) continue;
       if (s.plate == null) {
         ProgressPlates.paint(
             g, s.words, 3, s.x, s.y, PLATE, TALL, ProgressPlates.Kind.GRADE);
+        said(g, s);
         continue;
       }
       boolean over = over(s.x - GAP / 2.0, s.y, PLATE + GAP, TALL);
@@ -208,13 +215,47 @@ final class ProgressWallPage extends ProgressPage {
           s.y + (over ? 5 : 0),
           PLATE,
           TALL,
-          ProgressPlates.Kind.PLAYER);
+          s.plate == next ? ProgressPlates.Kind.NEXT : ProgressPlates.Kind.PLAYER);
     }
     own(g, pointed != null && pointed.plate.me());
     if (pointed != null && moved >= 1) tag(g, pointed, width);
   }
 
-  /** The place on the wall, and who hangs one place higher. */
+  /** The grade in the reader's own letters, where those are not the characters on the plate. */
+  private void said(Graphics2D g, Spot s) {
+    if (texts.writesCharacters()) return;
+    int grade = 0;
+    for (int i = spots.indexOf(s) + 1; i < spots.size(); i++) {
+      Progress.Plate p = spots.get(i).plate;
+      if (p == null) break;
+      grade = grade(p.level());
+      if (!p.me()) break;
+    }
+    String words =
+        grade >= 10 ? texts.get("unit.pro") : texts.grade(grade);
+    ProgressStyle.centred(
+        g,
+        words,
+        true,
+        ProgressStyle.SMALL,
+        StudyUi.alpha(ProgressStyle.WOOD, 0.9),
+        s.x + PLATE / 2.0,
+        s.y + TALL - 16);
+  }
+
+  /** The nearest plate above the player's that shows a stronger level, or null at the top. */
+  static Progress.Plate next(List<Progress.Plate> wall) {
+    int place = 0;
+    while (place < wall.size() && !wall.get(place).me()) place++;
+    if (place == wall.size()) return null;
+    String mine = ProgressTexts.number(wall.get(place).level());
+    for (int i = place - 1; i >= 0; i--) {
+      if (!ProgressTexts.number(wall.get(i).level()).equals(mine)) return wall.get(i);
+    }
+    return null;
+  }
+
+  /** The place on the wall, and who is the next to pass. */
   private void heading(Graphics2D g, int width) {
     List<Progress.Plate> wall = data.wall();
     int place = 0;
@@ -222,17 +263,17 @@ final class ProgressWallPage extends ProgressPage {
     double x = ProgressStyle.PAD + 4;
     ProgressStyle.text(
         g,
-        texts.format("of", place + 1, wall.size()),
+        texts.format("of", texts.place(place + 1), wall.size()),
         true,
         34,
         ProgressStyle.TEXT,
         x,
         46);
-    String next = texts.get("wall.top");
-    if (place > 0) {
-      Progress.Plate above = wall.get(place - 1);
-      next = texts.format("wall.next", above.name(), texts.level(above.level()));
-    }
+    Progress.Plate above = next(wall);
+    String next =
+        above == null
+            ? texts.get("wall.top")
+            : texts.format("wall.next", above.name(), texts.level(above.level()));
     ProgressStyle.fitted(
         g,
         next,

@@ -219,6 +219,11 @@ final class ProgressLeaguePage extends ProgressPage {
     return texts.sentences(words);
   }
 
+  /** Whether nobody but the player, in earlier weeks, sits at the table. */
+  static boolean weeksOnly(LeagueWeek week) {
+    return week.seats().stream().allMatch(s -> s.self() != null);
+  }
+
   /** Points the player still needs to stand above the line, 0 when they do. */
   static int missing(List<LeagueWeek.Line> table) {
     int mine = 0;
@@ -249,9 +254,7 @@ final class ProgressLeaguePage extends ProgressPage {
         place <= LeagueWeek.UP ? ProgressStyle.UP : ProgressStyle.MUTED,
         x + 40,
         base);
-    String name = l.me() ? data.name() : l.name();
-    if (l.self() != null) name = texts.format("league.self", texts.day(l.self()));
-    if (name.isEmpty()) name = texts.get("league.standIn");
+    String name = name(l);
     double nw =
         ProgressStyle.fitted(
             g,
@@ -280,6 +283,19 @@ final class ProgressLeaguePage extends ProgressPage {
         base);
     ProgressStyle.right(
         g, Integer.toString(points), true, ProgressStyle.BODY + 2, c, x + w - 16, base);
+  }
+
+  private String name(LeagueWeek.Line l) {
+    if (l.me()) {
+      LeagueWeek week = week().week();
+      // among nothing but their own earlier weeks the player is a week too
+      if (!weeksOnly(week)) return data.name();
+      return back == 0
+          ? texts.get("league.thisWeek")
+          : texts.format("league.self", texts.day(week.monday()));
+    }
+    if (l.self() != null) return texts.format("league.self", texts.day(l.self()));
+    return l.name().isEmpty() ? texts.get("league.standIn") : l.name();
   }
 
   private void hero(Graphics2D g, int width) {
