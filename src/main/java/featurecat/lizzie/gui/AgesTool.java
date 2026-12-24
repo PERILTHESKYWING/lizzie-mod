@@ -56,6 +56,10 @@ final class AgesTool implements StudyTool {
 
   private final StudyDesk desk;
   private final StudyAsk asking = new StudyAsk(this::failed);
+
+  /** What the chosen player plays next, while it plays on. */
+  private final StudyAsk following = new StudyAsk(this::failed);
+
   private final JPanel view = new JPanel(new BorderLayout());
   private final StudyButton erasTab;
   private final StudyButton ranksTab;
@@ -131,6 +135,7 @@ final class AgesTool implements StudyTool {
     open = false;
     askLater.stop();
     asking.drop();
+    following.drop();
     desk.hideSuggestions(this, false);
   }
 
@@ -151,6 +156,7 @@ final class AgesTool implements StudyTool {
 
   private void restart() {
     asking.drop();
+    following.drop();
     askLater.stop();
     desk.drawing().clear();
     notice.hide();
@@ -159,6 +165,7 @@ final class AgesTool implements StudyTool {
     list.clear();
     line.clear();
     playing = false;
+    playOn.setEnabled(true);
     engine = null;
     chosen = null;
     erasTab.chosen(players == ERAS);
@@ -278,8 +285,9 @@ final class AgesTool implements StudyTool {
   /** Shows one player's favourite moves with how often each is played; again shows everyone. */
   void choose(Player player) {
     if (!views.containsKey(player)) return;
-    asking.drop();
+    following.drop();
     playing = false;
+    playOn.setEnabled(true);
     line.clear();
     keep.setVisible(false);
     chosen = player == chosen ? null : player;
@@ -343,7 +351,8 @@ final class AgesTool implements StudyTool {
     }
     StudyQuery after = position.play(move);
     String profile = chosen.profile();
-    asking.ask(job -> desk.lens().view(after, profile, job), reply -> next(after, !black, reply));
+    following.ask(
+        job -> desk.lens().view(after, profile, job), reply -> next(after, !black, reply));
   }
 
   private void stopPlaying() {
@@ -375,6 +384,10 @@ final class AgesTool implements StudyTool {
 
   boolean isPlaying() {
     return playing;
+  }
+
+  StudyButton playOnButton() {
+    return playOn;
   }
 
   StudyButton keepButton() {
