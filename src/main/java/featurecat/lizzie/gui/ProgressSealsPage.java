@@ -220,10 +220,12 @@ final class ProgressSealsPage extends ProgressPage {
   /** A seal's name, on two lines when the next one is too near. */
   private List<String> lines(Graphics2D g, Seal s, double step) {
     String name = name(texts, s);
-    // one long word stays whole: its neighbours leave it the room
+    // one long Latin word stays whole, its neighbours leave it the room; other scripts can break
     double word = 0;
-    for (String part : name.split(" ")) {
-      word = Math.max(word, ProgressStyle.width(g, part, false, ProgressStyle.SMALL));
+    if (name.chars().allMatch(c -> c < 0x370)) {
+      for (String part : name.split(" ")) {
+        word = Math.max(word, ProgressStyle.width(g, part, false, ProgressStyle.SMALL));
+      }
     }
     return ProgressStyle.wrap(
         name,
