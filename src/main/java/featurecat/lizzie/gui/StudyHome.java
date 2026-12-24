@@ -20,6 +20,7 @@ final class StudyHome {
   private final StudyPanel panel;
   private final StudyCaption caption = new StudyCaption();
   private final ThinkFirst thinkFirst;
+  private final StudyMusic music;
   private HowHardTool howHard;
   private WorthTool worth;
   private AgesTool ages;
@@ -39,6 +40,11 @@ final class StudyHome {
             desk::boardTaken,
             hidden -> desk.hideSuggestions("think first", hidden),
             System::currentTimeMillis);
+    this.music =
+        new StudyMusic(
+            desk.settings(),
+            desk.game()::current,
+            () -> thinkFirst.isHolding() || desk.boardTaken());
     this.myGames = new MyGamesHome(desk, panel, this::myGames);
   }
 
@@ -131,6 +137,10 @@ final class StudyHome {
     return caption;
   }
 
+  StudyMusic music() {
+    return music;
+  }
+
   ThinkFirst thinkFirst() {
     return thinkFirst;
   }
@@ -188,6 +198,7 @@ final class StudyHome {
   void look() {
     desk.drawing().follow(desk.boardArea());
     thinkFirst.look();
+    music.look();
     myGames.look();
     panel.look();
   }
@@ -199,6 +210,7 @@ final class StudyHome {
 
   /** The app closes. */
   void shutDown() {
+    music.close();
     desk.engine().close();
     desk.practice().close();
     desk.myGames().close();

@@ -62,7 +62,13 @@ final class StudyMenu {
               "Study.thinkFirst",
               "",
               home -> home.thinkFirst().isOn(),
-              home -> home.thinkFirst().setOn(!home.thinkFirst().isOn())));
+              home -> home.thinkFirst().setOn(!home.thinkFirst().isOn())),
+          new Item(
+              "study.music",
+              "Study.music",
+              "",
+              home -> home.music().isOn(),
+              home -> home.music().setOn(!home.music().isOn())));
 
   private StudyMenu() {}
 
