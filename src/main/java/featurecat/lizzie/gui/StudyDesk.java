@@ -7,10 +7,9 @@ import featurecat.lizzie.study.StudyMove;
 import featurecat.lizzie.study.StudyQuery;
 import java.awt.Rectangle;
 import java.util.List;
-import java.util.function.DoubleConsumer;
 
 /** What the study tools need from the main window: its game and board, and the study engine. */
-interface StudyDesk {
+interface StudyDesk extends HumanNetworkSource {
   /** The game on the board. */
   GrillMeHost game();
 
@@ -19,6 +18,9 @@ interface StudyDesk {
   HumanLens lens();
 
   StudySettings settings();
+
+  /** What the practice window's drills need. */
+  PracticeDesk practice();
 
   /** The position of {@code node} as a question for the engine, with the game's rules and komi. */
   StudyQuery query(BoardHistoryNode node);
@@ -58,12 +60,4 @@ interface StudyDesk {
 
   /** Starts Grill Me on these mistakes; false when it cannot start. */
   boolean grill(List<StudyMove> mistakes);
-
-  /**
-   * Downloads KataGo's human network in the background.
-   *
-   * @param progress hears the share that is there, from 0 to 1, on the event thread
-   * @param done hears null when it is installed, else what went wrong, on the event thread
-   */
-  void downloadHumanNetwork(DoubleConsumer progress, java.util.function.Consumer<String> done);
 }

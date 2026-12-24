@@ -110,7 +110,7 @@ final class StudyText extends StudyPart implements StudyColumn.ByWidth {
     try {
       StudyUi.smooth(g);
       g.setFont(StudyUi.font(text, strong, letters()));
-      FontMetrics metrics = g.getFontMetrics();
+      FontMetrics metrics = metrics(); // the ones the height was made for
       g.setColor(shown >= 1 ? color : StudyUi.alpha(color, shown));
       List<String> lines = StudyUi.wrap(metrics, text, getWidth());
       float middle = lineHeight() / 2f;

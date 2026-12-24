@@ -71,6 +71,12 @@ final class OpeningExplorerPanel extends JPanel {
   private final Runnable relayout;
   private final Runnable repaintBoard;
   private final OpeningExplorerService service;
+
+  /** The library of kifus, which other windows use too. */
+  OpeningExplorerService service() {
+    return service;
+  }
+
   private final OpeningExplorerSettings settings;
   private final OpeningExplorerMarks marks = new OpeningExplorerMarks();
   private final ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
