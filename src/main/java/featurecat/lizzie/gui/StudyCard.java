@@ -4,12 +4,14 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.HierarchyBoundsAdapter;
+import java.awt.event.HierarchyEvent;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 
 /**
  * A small card in the corner of the window with one thing to say and two answers. It rises once and
- * then stays until it is answered.
+ * then stays until it is answered, in its corner also when the window changes its size.
  */
 final class StudyCard extends JPanel {
   private static final int WIDTH = 330;
@@ -23,12 +25,30 @@ final class StudyCard extends JPanel {
   private final StudyMotion motion = new StudyMotion();
   private StudyButton agree;
 
+  /** What was left of the window beside and below the card. */
+  private int right;
+
+  private int below;
+
   StudyCard() {
     super(new java.awt.BorderLayout());
     setOpaque(false);
     setVisible(false);
     setBorder(BorderFactory.createEmptyBorder(16, 0, 14, 0));
     add(column, java.awt.BorderLayout.CENTER);
+    addHierarchyBoundsListener(
+        new HierarchyBoundsAdapter() {
+          @Override
+          public void ancestorResized(HierarchyEvent event) {
+            if (isVisible() && event.getChanged() == getParent()) stayInCorner();
+          }
+        });
+  }
+
+  private void stayInCorner() {
+    motion.stop();
+    setLocation(
+        getParent().getWidth() - right - WIDTH, getParent().getHeight() - below - getHeight());
   }
 
   /** Shows the card in the lower right corner of {@code window}. */
@@ -54,6 +74,10 @@ final class StudyCard extends JPanel {
             window.y + window.height - height - EDGE,
             WIDTH,
             height);
+    if (getParent() != null) {
+      right = getParent().getWidth() - rest.x - rest.width;
+      below = getParent().getHeight() - rest.y - rest.height;
+    }
     boolean there = isVisible();
     setBounds(rest);
     setVisible(true);

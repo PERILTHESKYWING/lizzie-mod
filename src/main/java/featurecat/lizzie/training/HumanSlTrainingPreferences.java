@@ -1,5 +1,6 @@
 package featurecat.lizzie.training;
 
+import featurecat.lizzie.opponent.OpponentStyles;
 import java.util.Objects;
 import org.json.JSONObject;
 
@@ -54,6 +55,7 @@ public final class HumanSlTrainingPreferences {
             .mode(mode)
             .opponentPreset(opponent)
             .level(level)
+            .style(OpponentStyles.named(saved.optString("style", "")))
             .playerColor(color)
             .pace(pace)
             .handicap(handicap)
@@ -72,6 +74,7 @@ public final class HumanSlTrainingPreferences {
     saved.put("mode", config.mode.name());
     saved.put("opponent-preset", config.opponentPreset.name());
     saved.put("level", config.level.name());
+    saved.put("style", config.style.id());
     // Older versions read the number alone; they get the plain level of it, at most 9 dan.
     saved.put("rank", config.level.dan() ? Math.min(9, config.level.rank()) : config.level.rank());
     saved.put("dan-rank", config.level.dan());
