@@ -99,7 +99,8 @@ class CoachAssistTest {
   @Test
   void afterABlunderSeeingTheAiMoveMarksIt() {
     MoveFeedback blunder =
-        new MoveFeedback(5, "A1", MoveVerdict.BLUNDER, 0.48, 0.25, 13.2, 0.0, false, "Q4", 0.3);
+        new MoveFeedback(
+            5, "A1", MoveVerdict.BLUNDER, 0.48, 0.25, 13.2, 0.0, false, "Q4", 0.3, null);
 
     assist.decideAbout(blunder);
     assertEquals(blunder, assist.decision().orElseThrow());

@@ -152,6 +152,15 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - AI Coach buddy Clawd: `gui/ClawdSprite` (pixel art, poses), `gui/ClawdMotion` (moods and reactions
   as pure timelines), `gui/CoachClawd` (component: one single-shot timer that wakes only when the pose
   changes), `gui/ClawdSetting` (`ai-coach-clawd` in the ui config; switch in the coach setup).
+- The AI Coach's opponent (`docs/ai-coach.md` has the measurements): `training/CoachLevel` + `HumanSlPlaySettings` (each
+  level plays the HumanSL profile of its own Fox rank with a light PiKL; measured on 380 real Fox games, so do not go
+  back to weaker profiles sharpened by a low temperature, nor cut the rare bad moves of kyu levels: real kyu players make
+  them), `analysis/OpponentTurn` (one search per move, human network at the root only: exploring with it inside the tree
+  made a move several times slower), `opponent/` (playing styles, no `Lizzie.*`: a style only says how much it likes each
+  move, `StyleWeights` keeps good moves and mistakes at the rank's odds so the strength stays; a new style is one class
+  plus one line in `OpponentStyles`), `training/Lesson` (how many of the rank find a good move and what missing it costs:
+  the Teacher style looks for such positions, the coach panel calls them hard spots). XIAO (2026-12-23): "humansl is
+  lacking a lot".
 - Clawd on the main window's toolbar (`perch-clawd` in the ui config; View → Appearance switch, right-click hides):
   `gui/ClawdPerch` (component on basePanel layer 5, one single-shot timer, judges a single forward step after 350 ms of
   no stepping, waits up to 2.5 s for analysis, big reactions at most one per 3 s), `gui/PerchWatch` (pure: blunder >= 15

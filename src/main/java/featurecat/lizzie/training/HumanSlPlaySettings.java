@@ -1,211 +1,161 @@
 package featurecat.lizzie.training;
 
+import featurecat.lizzie.opponent.OpponentStyle;
+import featurecat.lizzie.opponent.OpponentStyles;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * How KataGo picks the AI's moves at one AI 陪练 level, after the gtp_human*_example.cfg configs the
- * levels were tuned with.
+ * How KataGo picks the AI's moves at one AI 陪练 level. Every level makes one search that also looks
+ * at the moves people play, takes the odds of the HumanSL profile, cuts those of moves the search
+ * dislikes (PiKL, {@code humanSLChosenMovePiklLambda}), and draws one move.
  *
- * <p>A policy level ({@code searches} false) plays the raw HumanSL policy of its profile, like
- * gtp_human5k_example.cfg: its lambda of 100000000 leaves the human odds untouched, so its small
- * search only judges passing and resigning. A search level searches with KataGo and shifts the
- * human policy towards the moves the search likes (PiKL, {@code humanSLChosenMovePiklLambda}): the
- * lower lambda, the more KataGo and the less the human model decides.
+ * <p>There are two families. {@link #person} plays a Fox rank: the profile of that rank, whose odds
+ * are nearly left alone, since they match what Fox players of the rank really play and how much
+ * they lose by it. {@link #beyond} is for the levels above 9 dan, where no profile is strong enough
+ * and the search decides more and more.
  *
- * @param profile the HumanSL profile, such as {@code preaz_11k} or {@code rank_3k}
- * @param searches whether the level searches; a policy level uses only its profile and the
- *     temperature, and keeps the other values of its config for reference
+ * @param profile the HumanSL profile, such as {@code rank_3d}, or {@code rank_1k_3d} for a White
+ *     player of 3 dan who gives a handicap to a 1 kyu
  * @param maxVisits KataGo's visits per move
- * @param piklLambda utility a move may lose before its human odds are cut, {@code
- *     humanSLChosenMovePiklLambda}
+ * @param piklLambda utility a move may lose before its human odds are cut to a third
  * @param rootExploreWeightless share of root visits spent on human moves, {@code
  *     humanSLRootExploreProbWeightless}
  * @param cpuctPermanent how far human moves are explored whatever they lose, {@code
  *     humanSLCpuctPermanent}
+ * @param temperatureEarly the move temperature at the start, {@code chosenMoveTemperatureEarly}
+ * @param temperature the move temperature later on, {@code chosenMoveTemperature}
  * @param temperatureOnlyBelowProb the temperature only damps moves rarer than this, {@code
  *     chosenMoveTemperatureOnlyBelowProb}
  * @param staticScoreUtility {@code staticScoreUtilityFactor}
  * @param dynamicScoreUtility {@code dynamicScoreUtilityFactor}
  * @param moveTimeFactor how many times the coach's time per move the level may search: the levels
  *     of 200 and 400 visits get twice as long, so that slower machines still reach their visits
+ * @param style the AI's character
  */
 public record HumanSlPlaySettings(
     String profile,
-    boolean searches,
     int maxVisits,
     double piklLambda,
     double rootExploreWeightless,
     double cpuctPermanent,
+    double temperatureEarly,
+    double temperature,
     double temperatureOnlyBelowProb,
     double staticScoreUtility,
     double dynamicScoreUtility,
-    int moveTimeFactor) {
+    int moveTimeFactor,
+    OpponentStyle style) {
   /** Both families sample the root from two symmetries ({@code rootNumSymmetriesToSample}). */
   public static final int ROOT_SYMMETRIES = 2;
 
-  static final int SEARCH_THREADS = 8;
+  /** Moves until the temperature is halfway to its later value. */
+  public static final double TEMPERATURE_HALFLIFE = 50.0;
 
-  /** A level that plays the raw policy of {@code profile}, as gtp_human5k_example.cfg does. */
-  public static HumanSlPlaySettings policy(String profile) {
-    return new HumanSlPlaySettings(profile, false, 40, 100000000.0, 0.0, 1000.0, 0.01, 0.3, 0.0, 1);
+  /**
+   * KataGo's advice for human-style search without noise pruning: at least this many visits for
+   * each search thread, or the threads spread the visits over moves that deserve none.
+   */
+  static final int VISITS_PER_THREAD = 20;
+
+  static final int MAX_THREADS = 8;
+
+  private static final Pattern RANK_PROFILE = Pattern.compile("(rank|preaz)_(\\d+)([kd])");
+
+  /**
+   * A player of the Fox rank {@code profile} names. The temperature only damps moves under 1%: any
+   * lower temperature on the usual moves plays unlike the rank.
+   */
+  static HumanSlPlaySettings person(String profile) {
+    return new HumanSlPlaySettings(
+        profile, 80, 2.0, 0.5, 2.0, 0.85, 0.70, 0.01, 0.1, 0.3, 1, OpponentStyles.NATURAL);
   }
 
-  /** A search level with the values of gtp_human9d_search_example.cfg's family. */
-  public static HumanSlPlaySettings search(String profile) {
-    return new HumanSlPlaySettings(profile, true, 60, 0.75, 0.8, 5.0, 1.0, 0.5, 0.5, 1);
+  /** A level above 9 dan, with the values of gtp_human9d_search_example.cfg's family. */
+  static HumanSlPlaySettings beyond(String profile) {
+    return new HumanSlPlaySettings(
+        profile, 100, 0.95, 0.8, 5.0, 0.70, 0.40, 1.0, 0.5, 0.5, 1, OpponentStyles.NATURAL);
   }
 
   HumanSlPlaySettings visits(int value) {
-    return new HumanSlPlaySettings(
-        profile,
-        searches,
-        value,
-        piklLambda,
-        rootExploreWeightless,
-        cpuctPermanent,
-        temperatureOnlyBelowProb,
-        staticScoreUtility,
-        dynamicScoreUtility,
-        moveTimeFactor);
+    return changed(draft -> draft.maxVisits = value);
   }
 
   HumanSlPlaySettings pikl(double value) {
-    return new HumanSlPlaySettings(
-        profile,
-        searches,
-        maxVisits,
-        value,
-        rootExploreWeightless,
-        cpuctPermanent,
-        temperatureOnlyBelowProb,
-        staticScoreUtility,
-        dynamicScoreUtility,
-        moveTimeFactor);
+    return changed(draft -> draft.piklLambda = value);
   }
 
-  HumanSlPlaySettings rootWeightless(double value) {
-    return new HumanSlPlaySettings(
-        profile,
-        searches,
-        maxVisits,
-        piklLambda,
-        value,
-        cpuctPermanent,
-        temperatureOnlyBelowProb,
-        staticScoreUtility,
-        dynamicScoreUtility,
-        moveTimeFactor);
-  }
-
-  HumanSlPlaySettings permanentExploration(double value) {
-    return new HumanSlPlaySettings(
-        profile,
-        searches,
-        maxVisits,
-        piklLambda,
-        rootExploreWeightless,
-        value,
-        temperatureOnlyBelowProb,
-        staticScoreUtility,
-        dynamicScoreUtility,
-        moveTimeFactor);
-  }
-
-  HumanSlPlaySettings onlyBelowProb(double value) {
-    return new HumanSlPlaySettings(
-        profile,
-        searches,
-        maxVisits,
-        piklLambda,
-        rootExploreWeightless,
-        cpuctPermanent,
-        value,
-        staticScoreUtility,
-        dynamicScoreUtility,
-        moveTimeFactor);
-  }
-
-  HumanSlPlaySettings scoreUtility(double value) {
-    return new HumanSlPlaySettings(
-        profile,
-        searches,
-        maxVisits,
-        piklLambda,
-        rootExploreWeightless,
-        cpuctPermanent,
-        temperatureOnlyBelowProb,
-        value,
-        value,
-        moveTimeFactor);
+  HumanSlPlaySettings explore(double rootWeightless, double permanent) {
+    return changed(
+        draft -> {
+          draft.rootExploreWeightless = rootWeightless;
+          draft.cpuctPermanent = permanent;
+        });
   }
 
   HumanSlPlaySettings moveTime(int factor) {
-    return new HumanSlPlaySettings(
-        profile,
-        searches,
-        maxVisits,
-        piklLambda,
-        rootExploreWeightless,
-        cpuctPermanent,
-        temperatureOnlyBelowProb,
-        staticScoreUtility,
-        dynamicScoreUtility,
-        factor);
+    return changed(draft -> draft.moveTimeFactor = factor);
   }
 
-  /** The move temperature at the start of the game, {@code chosenMoveTemperatureEarly}. */
-  public double temperatureEarly() {
-    return searches ? 0.70 : 0.85;
-  }
-
-  /** The move temperature later on, {@code chosenMoveTemperature}. */
-  public double temperature() {
-    return searches ? 0.40 : 0.70;
-  }
-
-  /** Moves until the temperature is halfway there, {@code chosenMoveTemperatureHalflife}. */
-  public double temperatureHalflife() {
-    return searches ? 50.0 : 80.0;
+  /** The same level with another character. */
+  public HumanSlPlaySettings inStyle(OpponentStyle value) {
+    return changed(draft -> draft.style = value);
   }
 
   /**
-   * Whether passing keeps the share KataGo's search gives it instead of its human odds, {@code
-   * humanSLChosenMoveIgnorePass}.
+   * The same level playing White against a player who needs {@code stones} handicap stones: a rank
+   * weaker for each stone. Players who give a handicap play differently from an even game, and the
+   * HumanSL model knows both ranks.
    */
-  public boolean ignorePass() {
-    return searches;
+  public HumanSlPlaySettings givingHandicap(int stones) {
+    Matcher rank = RANK_PROFILE.matcher(profile);
+    if (stones < 1 || !rank.matches()) {
+      return this;
+    }
+    int number = Integer.parseInt(rank.group(2));
+    // Dan ranks count up from 1, kyu ranks down from 0.
+    int white = "d".equals(rank.group(3)) ? number : 1 - number;
+    int black = Math.max(1 - 20, white - stones);
+    String ranks = rank.group(1) + "_" + rankName(black) + "_" + rankName(white);
+    return changed(draft -> draft.profile = ranks);
+  }
+
+  private static String rankName(int rank) {
+    return rank > 0 ? rank + "d" : (1 - rank) + "k";
+  }
+
+  /** The search threads the visits are enough for. */
+  int searchThreads() {
+    return Math.max(1, Math.min(MAX_THREADS, maxVisits / VISITS_PER_THREAD));
   }
 
   /**
-   * The search settings of a search level as KataGo config keys, for an analysis query's {@code
-   * overrideSettings}. KataGo's analysis engine never chooses a move itself, so the chosen-move
-   * keys only order its moveInfos; the AI's move is chosen from them the way genmove would. The
-   * configs leave {@code wideRootNoise} at genmove's default of 0, which the analysis engine would
-   * raise.
+   * The search as KataGo config keys, for an analysis query's {@code overrideSettings}. KataGo's
+   * analysis engine never chooses a move itself, so the chosen-move keys only order its moveInfos;
+   * the AI's move is chosen from them the way genmove would. {@code wideRootNoise} stays at
+   * genmove's default of 0, which the analysis engine would raise.
    */
   public Map<String, Object> searchOverrides() {
     Map<String, Object> settings = new LinkedHashMap<String, Object>();
     settings.put("maxVisits", maxVisits);
-    settings.put("numSearchThreads", SEARCH_THREADS);
+    settings.put("numSearchThreads", searchThreads());
     settings.put("humanSLProfile", profile);
     settings.put("humanSLChosenMoveProp", 1.0);
-    settings.put("humanSLChosenMoveIgnorePass", ignorePass());
+    settings.put("humanSLChosenMoveIgnorePass", true);
     settings.put("humanSLChosenMovePiklLambda", piklLambda);
     settings.put("humanSLRootExploreProbWeightless", rootExploreWeightless);
-    settings.put("humanSLRootExploreProbWeightful", 0.1);
+    settings.put("humanSLRootExploreProbWeightful", 0.0);
+    // Below the root the search is KataGo's own: exploring there with the human model costs a
+    // second network evaluation for every visit.
     settings.put("humanSLPlaExploreProbWeightless", 0.0);
-    settings.put("humanSLPlaExploreProbWeightful", 0.1);
+    settings.put("humanSLPlaExploreProbWeightful", 0.0);
     settings.put("humanSLOppExploreProbWeightless", 0.0);
-    settings.put("humanSLOppExploreProbWeightful", 0.1);
+    settings.put("humanSLOppExploreProbWeightful", 0.0);
     settings.put("humanSLCpuctExploration", 0.5);
     settings.put("humanSLCpuctPermanent", cpuctPermanent);
-    settings.put("chosenMoveTemperatureEarly", temperatureEarly());
-    settings.put("chosenMoveTemperature", temperature());
-    settings.put("chosenMoveTemperatureHalflife", temperatureHalflife());
-    settings.put("chosenMoveTemperatureOnlyBelowProb", temperatureOnlyBelowProb);
-    settings.put("chosenMoveSubtract", 0.0);
-    settings.put("chosenMovePrune", 0.0);
     settings.put("ignorePreRootHistory", false);
     settings.put("rootNumSymmetriesToSample", ROOT_SYMMETRIES);
     settings.put("useLcbForSelection", false);
@@ -217,5 +167,44 @@ public record HumanSlPlaySettings(
     settings.put("useNoisePruning", false);
     settings.put("wideRootNoise", 0.0);
     return settings;
+  }
+
+  private HumanSlPlaySettings changed(Consumer<Draft> change) {
+    Draft draft = new Draft(this);
+    change.accept(draft);
+    return new HumanSlPlaySettings(
+        draft.profile,
+        draft.maxVisits,
+        draft.piklLambda,
+        draft.rootExploreWeightless,
+        draft.cpuctPermanent,
+        temperatureEarly,
+        temperature,
+        temperatureOnlyBelowProb,
+        staticScoreUtility,
+        dynamicScoreUtility,
+        draft.moveTimeFactor,
+        draft.style);
+  }
+
+  /** The values a level may change. */
+  private static final class Draft {
+    private String profile;
+    private int maxVisits;
+    private double piklLambda;
+    private double rootExploreWeightless;
+    private double cpuctPermanent;
+    private int moveTimeFactor;
+    private OpponentStyle style;
+
+    private Draft(HumanSlPlaySettings from) {
+      profile = from.profile;
+      maxVisits = from.maxVisits;
+      piklLambda = from.piklLambda;
+      rootExploreWeightless = from.rootExploreWeightless;
+      cpuctPermanent = from.cpuctPermanent;
+      moveTimeFactor = from.moveTimeFactor;
+      style = from.style;
+    }
   }
 }
