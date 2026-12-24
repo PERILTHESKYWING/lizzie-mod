@@ -23,11 +23,13 @@ class WorthToolTest {
   private final BoardHistoryNode first = root.add(GameMovesTest.move(3, 3, true, 1));
   private final FakeStudyDesk desk = new FakeStudyDesk(() -> new FakeEngine(this::answer));
   private WorthTool tool;
+  private volatile boolean boardFull;
 
   /** Q4 is worth 4 points in gote; leaving D16 unanswered costs 6. */
   private JSONObject answer(JSONObject query) {
     String played = FakeEngine.played(query, query.getJSONArray("moves").length() > 0 ? 1 : 0);
     String only = FakeEngine.only(query);
+    if (boardFull) return FakeEngine.answer(i -> 0);
     if (only.startsWith("A") || only.startsWith("G") || only.startsWith("H")) {
       return only.equals("A19") && played.isEmpty()
           ? FakeEngine.answer(i -> 0, FakeEngine.move("D17", 50, 3))
@@ -146,6 +148,21 @@ class WorthToolTest {
     assertEquals(StudyTexts.get("Study.tenuki.no"), edt(tool::word));
     assertEquals(StudyTexts.get("Study.tenuki.no.why", "6", "D17", "Q4"), edt(tool::line));
     assertFalse(desk.drawing.isEmpty());
+  }
+
+  @Test
+  void onAFullBoardItSaysThatNothingIsLeft() throws Exception {
+    boardFull = true;
+    desk.game.current = first;
+    edt(
+        () -> {
+          tool.boardChanged();
+          tool.showPage(WorthTool.Page.TENUKI);
+          tool.answer(-1, true);
+          tool.ask();
+          return null;
+        });
+    until(() -> tool.line().equals(StudyTexts.get("Study.worth.nothing")));
   }
 
   @Test
