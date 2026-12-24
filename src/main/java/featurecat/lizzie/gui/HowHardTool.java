@@ -333,14 +333,16 @@ final class HowHardTool implements StudyTool {
       return;
     }
     StudyRank next = nextRank();
+    // The game may be read again before the answer comes.
+    List<GameMoves.Played> compared = moves;
     notice.show(StudyTexts.get("Study.comparing", next.label()));
     ask(
-        study.steps(moves.stream().map(GameMoves.Played::move).toList(), next, job),
+        study.steps(compared.stream().map(GameMoves.Played::move).toList(), next, job),
         steps -> {
           stepsDone = true;
           items.clear();
           for (GameStudy.Step step : steps) {
-            GameMoves.Played played = played(step.move());
+            GameMoves.Played played = played(compared, step.move());
             Item item = add(played, points(step.gain()));
             item.step = step;
             item.row.setWord(step.better(), StudyUi.TEXT);
@@ -356,7 +358,7 @@ final class HowHardTool implements StudyTool {
         });
   }
 
-  private GameMoves.Played played(StudyMove move) {
+  private static GameMoves.Played played(List<GameMoves.Played> moves, StudyMove move) {
     return moves.stream().filter(p -> p.move() == move).findFirst().orElseThrow();
   }
 

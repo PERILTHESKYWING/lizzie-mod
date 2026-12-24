@@ -16,7 +16,9 @@ import featurecat.lizzie.study.FakeEngine;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyRank;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import javax.swing.SwingUtilities;
 import org.json.JSONObject;
@@ -193,6 +195,29 @@ class HowHardToolTest {
           assertEquals(1, tool.tally().counts().get(0).number());
           return null;
         });
+  }
+
+  @Test
+  void theNextRankPageKeepsItsAnswerWhenTheBoardMovesMeanwhile() throws Exception {
+    CountDownLatch looked = new CountDownLatch(1);
+    open(
+        query -> {
+          try {
+            looked.await(10, TimeUnit.SECONDS);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          return ranks(query);
+        });
+    edt(
+        () -> {
+          tool.showPage(HowHardTool.Page.NEXT_RANK);
+          tool.look();
+          return null;
+        });
+    looked.countDown();
+    until(() -> tool.rows().size() == 1);
+    assertEquals("3 Q4 +5.0; ", edt(this::words));
   }
 
   @Test
