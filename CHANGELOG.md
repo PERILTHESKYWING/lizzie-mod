@@ -4,6 +4,8 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- New in the Train menu: "Proverbs". The old sayings your mistakes went against, each with the move, the answer that
+  punishes it and the better move, and over all your games which saying you go against most.
 - New in the Train menu: "Ask why". Click any point: it is played for you, and the board shows the answer to it, what dies
   or changes hands and how much it loses. With a language model set up you can also ask in words; KataGo tries every line
   the answer talks about, and each sentence plays its line on the board.
