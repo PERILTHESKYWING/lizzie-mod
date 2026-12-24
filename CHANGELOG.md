@@ -4,6 +4,8 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Puzzles in the Practice window: a big move that waits on the board for a while is asked for once, not at every turn, and
+  puzzles that come with a later version of the app join the ones you already have.
 - The card about a finished Fox game or a live game's decisive moment stays in the window's corner when the window
   changes its size; and "Can I tenuki?" says so when nothing is left to play, where it used to ask again.
 - Bug hunt over the features the mod already had:
