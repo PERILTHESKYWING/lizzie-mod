@@ -76,8 +76,7 @@ final class LivePracticeDesk implements PracticeDesk {
     if (answers == null) {
       // an answer is training: the day counts for the player's streak
       answers =
-          new AnswerLog(
-              LiveStudyDesk.folder().resolve("answers.jsonl"), LiveProgress::trained);
+          new AnswerLog(LiveStudyDesk.folder().resolve("answers.jsonl"), LiveProgress::trained);
     }
     return answers;
   }

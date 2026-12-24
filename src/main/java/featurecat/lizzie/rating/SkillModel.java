@@ -214,8 +214,7 @@ public final class SkillModel {
     Map<String, SkillTrack> tracks = new LinkedHashMap<>();
     for (Map.Entry<String, Player> e : players.entrySet()) {
       Player p = e.getValue();
-      tracks.put(
-          e.getKey(), new SkillTrack(Arrays.asList(p.points), common(p, engine * p.graded)));
+      tracks.put(e.getKey(), new SkillTrack(Arrays.asList(p.points), common(p, engine * p.graded)));
     }
     return tracks;
   }
@@ -229,9 +228,7 @@ public final class SkillModel {
   }
 
   private static long ranked(Collection<Player> players) {
-    return players.stream()
-        .filter(p -> p.games.stream().anyMatch(e -> e.declared() < 10))
-        .count();
+    return players.stream().filter(p -> p.games.stream().anyMatch(e -> e.declared() < 10)).count();
   }
 
   /**
