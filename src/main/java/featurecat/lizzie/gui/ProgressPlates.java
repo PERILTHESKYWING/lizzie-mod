@@ -25,6 +25,7 @@ final class ProgressPlates {
   private static final int PIECES = 5;
 
   private static final Color LACQUER = new Color(0xB4, 0x33, 0x24);
+  private static final Color FADED = new Color(0xC6, 0x6E, 0x59);
 
   /** What a plate is on the wall. */
   enum Kind {
@@ -33,15 +34,17 @@ final class ProgressPlates {
     PLAYER,
     /** The one the player passes next: a thin red rim. */
     NEXT,
-    /** The player's own: red lacquer, with room for their league's crest at the foot. */
-    MINE
+    /** The player's own: red lacquer, with room for the crest of their title at the foot. */
+    MINE,
+    /** The player of some time ago: the same lacquer, faded, with the month at its foot. */
+    PAST
   }
 
   private ProgressPlates() {}
 
   /**
-   * A name plate. Names in Chinese characters, kana or hangul are written from top to bottom, other
-   * names lie on their side as on a book's spine.
+   * A name plate. Names in Chinese characters, kana or hangul are written from top to bottom, with
+   * the few letters among them, other names lie on their side as on a book's spine.
    *
    * @param grain picks the piece of wood
    */
@@ -49,16 +52,17 @@ final class ProgressPlates {
       Graphics2D g, String name, int grain, double x, double y, double w, double h, Kind kind) {
     boolean enamel = kind == Kind.GRADE;
     boolean mine = kind == Kind.MINE;
+    boolean past = kind == Kind.PAST;
     Shape body = new RoundRectangle2D.Double(x, y, w, h, 6, 6);
     cord(g, x + w / 2, y, ProgressWallPage.HOOK + (mine ? ProgressWallPage.OWN : 0));
     // the player's own plate hangs in front of the others
     double off = mine ? 7 : 4;
     g.setColor(new Color(0x4A, 0x38, 0x16, 70));
     g.fill(new RoundRectangle2D.Double(x + off / 2, y + off, w, h, 6, 6));
-    if (enamel || mine) {
-      g.setColor(new Color(0xC9, 0x97, 0x36));
+    if (enamel || mine || past) {
+      g.setColor(past ? new Color(0xDD, 0xC0, 0x8A) : new Color(0xC9, 0x97, 0x36));
       g.fill(body);
-      g.setColor(mine ? LACQUER : ProgressStyle.HILL);
+      g.setColor(mine ? LACQUER : past ? FADED : ProgressStyle.HILL);
       g.fill(new RoundRectangle2D.Double(x + 2.4, y + 2.4, w - 4.8, h - 4.8, 4, 4));
     } else {
       Shape clip = g.getClip();
@@ -76,7 +80,7 @@ final class ProgressPlates {
       g.setStroke(new java.awt.BasicStroke(2f));
       g.draw(new RoundRectangle2D.Double(x - 2.5, y - 2.5, w + 5, h + 5, 9, 9));
     }
-    double foot = mine ? w * 0.86 : 0;
+    double foot = mine ? w * 0.86 : past ? w * 0.9 : 0;
     write(
         g,
         name,
@@ -84,7 +88,7 @@ final class ProgressPlates {
         y + h * 0.045,
         w,
         h * 0.91 - foot,
-        enamel || mine ? ProgressStyle.SIDE_TEXT : ProgressStyle.BRUSH);
+        enamel || mine || past ? ProgressStyle.SIDE_TEXT : ProgressStyle.BRUSH);
   }
 
   /** The cord a plate hangs on, from the rod above it. */
@@ -188,6 +192,6 @@ final class ProgressPlates {
         other++;
       }
     }
-    return wide > 0 && other <= wide;
+    return wide > 0 && (other <= wide || name.length() <= 7);
   }
 }

@@ -63,6 +63,23 @@ class SkillModelTest {
   }
 
   @Test
+  void gradesBeyondBothEndsStillGiveALevel() {
+    for (double grade : new double[] {-9, 15}) {
+      List<SkillModel.Game> games = new ArrayList<>();
+      for (int i = 0; i < 12; i++) {
+        double off = i % 3 - 1;
+        games.add(
+            new SkillModel.Game(
+                i, 20000 + i, "a", "b" + i % 2, grade + off, grade, 85, 85, NONE, NONE, 1));
+      }
+      SkillTrack track = SkillModel.fit(games).get("a");
+      for (SkillTrack.Point p : track.points()) {
+        assertTrue(Double.isFinite(p.level() + p.sd() + p.hindsight() + p.shown()), p.toString());
+      }
+    }
+  }
+
+  @Test
   void saysHowUnsureItIs() {
     double[] levels = {2, 3, 4, 5, 6};
     int within = 0;

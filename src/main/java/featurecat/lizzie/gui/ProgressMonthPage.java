@@ -1,9 +1,9 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.progress.Ledger;
 import featurecat.lizzie.progress.Month;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
-import featurecat.lizzie.progress.Seal;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -116,8 +116,8 @@ final class ProgressMonthPage extends ProgressPage {
         width - 2.0 * pad - 180);
     double turns =
         pad + mw + 32 + ProgressStyle.width(g, Integer.toString(month.getYear()), false, 30);
-    turnButton(g, turns, 62, true, index() < data.months().size() - 1, 1);
-    turnButton(g, turns + 46, 62, false, index() > 0, -1);
+    turnButton(g, turns, 62, true, index() < data.months().size() - 1, () -> turn(1));
+    turnButton(g, turns + 46, 62, false, index() > 0, () -> turn(-1));
     if (!report.games().isEmpty()) playButton(g, width - pad - 92.0, HERO - 128.0);
     double y = HERO + 40;
     if (report.games().isEmpty()) return;
@@ -135,14 +135,6 @@ final class ProgressMonthPage extends ProgressPage {
       case 9, 10, 11 -> "autumn";
       default -> "winter";
     };
-  }
-
-  private void turnButton(Graphics2D g, double x, double y, boolean left, boolean can, int by) {
-    g.setColor(can && over(x, y, 42, 36) ? ProgressStyle.RAISED : ProgressStyle.CARD);
-    g.fill(new RoundRectangle2D.Double(x, y, 42, 36, 14, 14));
-    ProgressLeaguePage.chevron(
-        g, x + 21, y + 18, left, can ? ProgressStyle.TEXT : ProgressStyle.LINE);
-    if (can) zone(x, y, 42, 36, () -> turn(by));
   }
 
   /** The button that plays the film, round and red as the evening sun. */
@@ -223,7 +215,7 @@ final class ProgressMonthPage extends ProgressPage {
     at = stones(g, -1, lost, ProgressStyle.DOWN, x, at, names, w);
     at += 14;
     at = fact(g, texts.format("month.days", report.days()), x, at, w);
-    at = fact(g, texts.format("month.points", report.points()), x, at, w);
+    at = fact(g, texts.format("points.sum", texts.count(report.points())), x, at, w);
     if (report.scalp() != null) {
       at =
           fact(
@@ -236,18 +228,19 @@ final class ProgressMonthPage extends ProgressPage {
               at,
               w);
     }
-    if (report.seals().isEmpty()) return;
+    if (report.earned().isEmpty()) return;
     at += 6;
     double size = 92;
     double cx = x;
-    for (Seal s : report.seals()) {
+    for (Ledger.News n : report.earned()) {
       if (cx + size > x + w) {
         cx = x;
-        at += size + 14;
+        at += size + 34;
         if (at + size > y + BOARD + 90) break;
       }
-      ProgressPins.badge(g, s, true, cx, at, size);
-      zone(new Ellipse2D.Double(cx, at, size, size), null, ProgressSealsPage.name(texts, s));
+      ProgressPins.badge(g, n.feat(), true, cx, at, size);
+      if (n.step() > 0) ProgressArt.stars(g, n.step(), cx + size / 2, at + size + 14, 7.5);
+      zone(new Ellipse2D.Double(cx, at, size, size), null, ProgressFeatsPage.name(texts, n.feat()));
       cx += size + 14;
     }
   }

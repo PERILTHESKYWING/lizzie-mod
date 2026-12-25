@@ -10,12 +10,15 @@ import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningImporter;
 import featurecat.lizzie.gui.ProgressFeed.End;
 import featurecat.lizzie.gui.ProgressFeed.Work;
+import featurecat.lizzie.progress.Games;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
+import featurecat.lizzie.progress.Training;
 import featurecat.lizzie.rating.FakeKataGo;
 import featurecat.lizzie.rating.GameEngine;
 import featurecat.lizzie.rating.GameRating;
 import featurecat.lizzie.rating.PlayerDirectory;
+import featurecat.lizzie.rating.PlayerNames;
 import featurecat.lizzie.rating.RatingRun;
 import featurecat.lizzie.rating.RatingStore;
 import java.io.IOException;
@@ -25,6 +28,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,6 +41,8 @@ class ProgressFeedTest {
 
   private final Map<Integer, String> records = new HashMap<>();
   private final List<OpeningDatabase.GameRef> games = new ArrayList<>();
+  private final Map<Integer, Set<Integer>> kifus = new TreeMap<>();
+  private Training.Log training = Training.Log.NONE;
   private final Heard view = new Heard();
   private final Library library = new Library();
   private long now;
@@ -48,6 +56,7 @@ class ProgressFeedTest {
     Progress progress;
     int waiting = -1;
     boolean nobody;
+    ProgressPeople people;
     int shown;
     final List<ProgressFeed.Status> statuses = new ArrayList<>();
     final List<Double> searched = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -56,6 +65,11 @@ class ProgressFeedTest {
     @Override
     public void names(List<ProgressFeed.Name> n) {
       names = n;
+    }
+
+    @Override
+    public void people(ProgressPeople p) {
+      people = p;
     }
 
     @Override
@@ -108,8 +122,25 @@ class ProgressFeedTest {
     }
 
     @Override
-    public List<OpeningDatabase.GameRef> games() {
-      return List.copyOf(games);
+    public List<OpeningDatabase.Collection> collections() {
+      List<OpeningDatabase.Collection> all = new ArrayList<>();
+      kifus.forEach(
+          (id, in) -> all.add(new OpeningDatabase.Collection(id, "kifus " + id, in.size())));
+      return all;
+    }
+
+    @Override
+    public List<OpeningDatabase.GameRef> games(Set<Integer> collections) {
+      if (collections.isEmpty()) return List.copyOf(games);
+      return games.stream()
+          .filter(g -> collections.stream().anyMatch(c -> kifus.get(c).contains(g.id())))
+          .toList();
+    }
+
+    @Override
+    public ProgressFeed.Fetch add(
+        List<Path> files, String collection, OpeningImporter.Progress progress) {
+      return coming();
     }
 
     @Override
@@ -123,6 +154,10 @@ class ProgressFeedTest {
         List<String> accounts, int most, LocalDate day, OpeningImporter.Progress progress) {
       asked = accounts;
       from = day;
+      return coming();
+    }
+
+    private ProgressFeed.Fetch coming() {
       int before = games.size();
       if (!unreachable) brings.run();
       int added = games.size() - before;
@@ -154,8 +189,9 @@ class ProgressFeedTest {
   private ProgressFeed feed() {
     return new ProgressFeed(
         library,
-        () -> PlayerDirectory.of(List.of(), List.of()),
-        () -> new ProgressFeed.Grading(48, engine, () -> "net"),
+        () -> PlayerDirectory.of(List.of(PlayerNames.read(dir)), List.of()),
+        () -> training,
+        new ProgressFeed.Grading(() -> engine.start(), () -> "net"),
         () -> TODAY,
         () -> now,
         Runnable::run,
@@ -297,7 +333,7 @@ class ProgressFeedTest {
   void gradesFromBeforeTheCourseOfAGameWasKeptAreMadeAgain() throws IOException {
     add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
     GameRating.Side side = new GameRating.Side(3, 60, 0.4, 0.7, 1.5, 0.05);
-    RatingStore.open(dir.resolve(PlayerStrengthWindow.FOLDER))
+    RatingStore.open(dir.resolve(RatingEngine.FOLDER))
         .add(
             new GameRating(
                 RatingStore.digest(records.get(1)), 101, 101, 48, "old", side, side, null));
@@ -343,5 +379,172 @@ class ProgressFeedTest {
     loadTakes = 1000;
     feed().open("me");
     assertEquals(2, view.shown, "shown early, and again with everybody");
+  }
+
+  /** A game of a collection. */
+  private void in(int collection, int id, String black, String white) {
+    add(id, "2026-12-0" + (1 + id % 9), black, white, "a.sgf", "");
+    kifus.computeIfAbsent(collection, k -> new TreeSet<>()).add(id);
+  }
+
+  @Test
+  void oldGamesFillTheGraphsButEarnNothing() {
+    for (int id = 1; id <= 6; id++) add(id, "2026-12-0" + id, "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    assertEquals(6, view.progress.games().size());
+    assertEquals(0, view.progress.ledger().points());
+    assertEquals(0, view.progress.ledger().badges());
+
+    add(7, "2026-12-23", "me", "Lee", "a.sgf", "");
+    feed.open("me");
+    feed.update();
+    assertTrue(view.progress.ledger().points() >= 300, "a game of today earns");
+    assertEquals(TODAY, view.progress.ledger().since());
+  }
+
+  @Test
+  void everybodyIsListedWithWhatIsLeftToGrade() {
+    in(1, 1, "me", "Lee");
+    in(1, 2, "Park", "Lee");
+    in(2, 3, "Kim", "Lee");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    assertEquals(4, view.people.all().size());
+    assertEquals("Lee", view.people.all().get(0).name());
+    assertEquals(3, view.people.all().get(0).waiting());
+    assertEquals(3, view.people.waiting());
+
+    feed.gradePlayer("park");
+    assertEquals(1, view.people.graded());
+    assertEquals(End.GRADED, view.last().end());
+    assertNotNull(view.people.person("park").rated());
+    assertNull(view.people.person("kim").rated());
+
+    feed.gradeAll();
+    assertEquals(3, view.people.graded());
+    assertEquals(0, view.people.waiting());
+  }
+
+  @Test
+  void onlyTheTickedKifusCountForTheListButThePlayerKeepsAllGames() {
+    in(1, 1, "me", "Lee");
+    in(2, 2, "me", "Kim");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.gradeAll();
+    feed.tick(Set.of(2));
+    assertEquals(
+        List.of("Kim", "me"),
+        view.people.all().stream().map(ProgressPeople.Person::name).sorted().toList());
+    assertEquals(Set.of(2), view.people.ticked());
+    feed.open("me");
+    assertEquals(2, view.progress.games().size());
+    assertEquals(Set.of(2), view.people.ticked(), "kept for the next time");
+
+    kifus.remove(2);
+    feed.open("me");
+    assertEquals(Set.of(), view.people.ticked(), "a collection that is gone is not asked for");
+    assertEquals(3, view.people.all().size());
+  }
+
+  @Test
+  void addedKifusShowEvenWhenOtherOnesWereTicked() {
+    in(1, 1, "me", "Lee");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.tick(Set.of(1));
+    library.brings =
+        () -> {
+          in(2, 2, "Park", "Kim");
+          in(2, 3, "Park", "Kim");
+        };
+    feed.add(List.of(dir), "kifus 2", false);
+    assertEquals(End.ADDED, view.last().end());
+    assertEquals(2, view.last().done());
+    assertEquals(4, view.people.all().size());
+  }
+
+  @Test
+  void aListOfNamesIsHungOnTheWallAndLookedForOnFox() {
+    in(1, 1, "me", "Lee");
+    library.brings = () -> add(9, "2026-12-20", "Shin", "Park", "fox:Shin:9", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+
+    feed.hang(List.of("Shin", "nobody here"));
+
+    assertEquals(List.of("Shin", "nobody here"), library.asked);
+    assertEquals(End.NOBODY, view.last().end());
+    assertEquals("nobody here", view.last().detail());
+    assertTrue(view.progress.wall().stream().anyMatch(p -> p.name().equals("Shin")));
+    assertTrue(view.people.hung().contains("shin"));
+
+    library.brings = () -> {};
+    feed.hang(List.of("Lee"));
+    assertEquals(End.HUNG, view.last().end());
+    assertEquals(1, view.last().done());
+
+    feed.takeDown("shin");
+    assertTrue(view.people.hung().stream().noneMatch("shin"::equals));
+    feed.open("me");
+    assertTrue(view.people.hung().contains("lee"), "plates are kept");
+  }
+
+  @Test
+  void aFolderHangsEverybodyInIt() {
+    in(1, 1, "me", "Lee");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings =
+        () -> {
+          in(2, 2, "Park", "Kim");
+          in(2, 3, "Shin", "me");
+        };
+    feed.add(List.of(dir), "kifus 2", true);
+    assertEquals(Set.of("park", "kim", "shin"), view.people.hung(), "but not the player");
+    assertEquals(End.HUNG, view.last().end());
+    assertEquals(3, view.last().done());
+    assertEquals(2, view.people.graded(), "their games are graded at once");
+  }
+
+  @Test
+  void twoNamesOfOnePersonAreJoined() {
+    in(1, 1, "me", "Lee");
+    in(1, 2, "me", "Lee2");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    assertEquals(3, view.people.all().size());
+    feed.join("Lee", "Lee2");
+    assertEquals(2, view.people.all().size());
+    assertEquals(2, view.people.person(view.people.all().get(1).id()).games());
+    feed.names("");
+    assertEquals(3, view.people.all().size());
+  }
+
+  @Test
+  void aDeeperSearchLooksAtShallowGradesAgain() {
+    in(1, 1, "me", "Lee");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.depth(0);
+    feed.gradeAll();
+    assertEquals(0, view.people.waiting());
+    feed.depth(1);
+    assertEquals(1, view.people.waiting());
+    assertEquals(1, view.people.depth());
+  }
+
+  @Test
+  void trainingEarnsFromTheFirstDayOn() {
+    in(1, 1, "me", "Lee");
+    training = Games.puzzles(TODAY.minusDays(1), 2, 12);
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    assertEquals(12 * 100, view.progress.ledger().on(TODAY).training());
+    assertEquals(1, view.progress.ledger().days().size(), "yesterday was before the first day");
   }
 }

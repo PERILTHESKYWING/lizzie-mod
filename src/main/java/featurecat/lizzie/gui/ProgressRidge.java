@@ -116,7 +116,7 @@ final class ProgressRidge {
   static Map<Integer, Double> won(List<MyGame> games) {
     Map<Integer, Double> best = new HashMap<>();
     for (MyGame m : games) {
-      if (m.won()) best.put(m.id(), Math.max(0, Math.min(1, (m.points() - 6) / 20.0)));
+      if (m.won()) best.put(m.id(), Math.max(0, Math.min(1, (m.points() - 800) / 2500.0)));
     }
     return best;
   }

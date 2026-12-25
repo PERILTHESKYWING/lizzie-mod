@@ -14,6 +14,8 @@ import java.util.List;
 
 /** A small board that replays a game: the position after any of its moves, captures included. */
 final class ProgressBoard {
+  static final Color LINES = new Color(0x3B, 0x2A, 0x16);
+
   private static final String COLUMNS = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
 
   private final int size;
@@ -90,11 +92,10 @@ final class ProgressBoard {
     for (int at : group) now[at] = 0;
   }
 
-  /** Draws the position after {@code move} moves in a square. */
-  void paint(Graphics2D g, double x, double y, double side, int move) {
-    int at = Math.max(0, Math.min(moves(), move));
+  /** A piece of the board's wood with its shadow. */
+  static void wood(Graphics2D g, double x, double y, double w, double h) {
     g.setColor(new Color(0x3A, 0x2C, 0x12, 90));
-    g.fill(new java.awt.geom.Rectangle2D.Double(x + 3, y + 6, side, side));
+    g.fill(new java.awt.geom.Rectangle2D.Double(x + 3, y + 6, w, h));
     BufferedImage wood = ProgressStyle.picture("plates");
     int strip = wood.getWidth() / 5;
     ProgressStyle.cover(
@@ -102,15 +103,21 @@ final class ProgressBoard {
         strip > 8 ? wood.getSubimage(strip + 4, 0, strip - 8, wood.getHeight() / 5) : wood,
         x,
         y,
-        side,
-        side,
+        w,
+        h,
         0.5,
         0.5);
     g.setColor(new Color(0xB8, 0x86, 0x3C, 70));
-    g.fill(new java.awt.geom.Rectangle2D.Double(x, y, side, side));
+    g.fill(new java.awt.geom.Rectangle2D.Double(x, y, w, h));
+  }
+
+  /** Draws the position after {@code move} moves in a square. */
+  void paint(Graphics2D g, double x, double y, double side, int move) {
+    int at = Math.max(0, Math.min(moves(), move));
+    wood(g, x, y, side, side);
     double cell = side / (size + 0.4);
     double from = cell * 0.7;
-    g.setColor(new Color(0x3B, 0x2A, 0x16));
+    g.setColor(LINES);
     g.setStroke(new BasicStroke((float) Math.max(0.7, cell * 0.045)));
     for (int i = 0; i < size; i++) {
       double p = from + i * cell;

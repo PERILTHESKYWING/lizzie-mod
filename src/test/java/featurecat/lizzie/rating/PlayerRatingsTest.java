@@ -3,6 +3,7 @@ package featurecat.lizzie.rating;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -16,13 +17,26 @@ class PlayerRatingsTest {
 
   private static PlayerRatings.Game game(
       int id, String date, String black, String white, String result, double b, double w) {
+    return game(id, date, black, "", white, "", result, b, w);
+  }
+
+  private static PlayerRatings.Game game(
+      int id,
+      String date,
+      String black,
+      String blackRank,
+      String white,
+      String whiteRank,
+      String result,
+      double b,
+      double w) {
     return new PlayerRatings.Game(
         id,
         date,
         black,
         white,
-        "",
-        "",
+        blackRank,
+        whiteRank,
         result,
         false,
         new GameRating("d" + id, 160, 160, 200, "", side(b), side(w)));
@@ -43,7 +57,8 @@ class PlayerRatingsTest {
     assertEquals("小明", xm.name());
     assertEquals(List.of("小明", "xm2010", "小明 5段"), xm.names());
     assertEquals(3, xm.games().size());
-    assertEquals(5.0, xm.strength(), 1e-9);
+    assertTrue(xm.strength() > 3.5 && xm.strength() < 6.5, "level " + xm.strength());
+    assertTrue(xm.margin() > 0.5, "three games leave room for doubt: " + xm.margin());
     assertEquals(1, xm.wins());
     assertEquals(2, xm.losses());
     // newest last, whatever the date format
@@ -52,38 +67,44 @@ class PlayerRatingsTest {
     assertTrue(xm.games().get(0).black());
     PlayerRatings.Player oppA = table.players().get(1);
     assertEquals("Opp A", oppA.name());
-    assertEquals(3.25, oppA.strength(), 1e-9);
+    assertTrue(oppA.strength() < xm.strength());
     assertEquals(3, table.players().size());
   }
 
   @Test
-  void setsTheBestAndWorstTenthAsideFromTenGames() {
+  void aKyuPlayersGamesDoNotMakeThemADanPlayer() {
+    // the grading model knows dan players only: it grades a 5 kyu's games at about 2 dan
     List<PlayerRatings.Game> games = new ArrayList<>();
-    for (int i = 0; i < 10; i++) {
-      double level = i == 0 ? -1 : i == 9 ? 12 : 5;
-      games.add(game(i, "2025-02-" + (10 + i), "Me", "Them" + i, "B+R", level, 3));
+    for (int i = 0; i < 20; i++) {
+      double mine = i % 2 == 0 ? 1.4 : 2.6;
+      String day = "2025-02-" + (i < 9 ? "0" : "") + (i + 1);
+      String won = i % 4 < 2 ? "B+R" : "W+R";
+      games.add(game(i, day, "Me", "5k", "Them" + i, "5k", won, mine, 4 - mine));
     }
     PlayerRatings.Player me =
         PlayerRatings.of(games, PlayerDirectory.of(List.of(), List.of())).players().get(0);
 
-    assertEquals(5.0, me.strength(), 1e-9);
-    assertEquals(10, me.games().size());
-    assertEquals(5.0, me.low(), 1e-9);
-    assertEquals(5.0, me.high(), 1e-9);
-    assertTrue(Double.isNaN(me.recent()));
-    assertTrue(me.margin() > 0);
+    assertEquals(20, me.games().size());
+    assertTrue(me.strength() > -6 && me.strength() < -1, "level " + me.strength());
+    assertTrue(me.low() < me.strength() && me.strength() < me.high());
   }
 
   @Test
-  void recentFormIsTheLastTenGamesOnceThereAreFifteen() {
+  void looksTenGamesBackOnceThereAreFifteen() {
     List<PlayerRatings.Game> games = new ArrayList<>();
-    for (int i = 0; i < 15; i++) {
-      games.add(game(i, "2025-03-" + (10 + i), "Me", "Them", "B+R", i < 5 ? 2 : 6, 3));
+    LocalDate start = LocalDate.of(2023, 1, 1);
+    for (int i = 0; i < 24; i++) {
+      String day = start.plusMonths(i).toString();
+      games.add(game(i, day, "Me", "Them", "", i < 14 ? 3 : 8, 5));
     }
-    PlayerRatings.Player me =
-        PlayerRatings.of(games, PlayerDirectory.of(List.of(), List.of())).players().get(0);
+    PlayerDirectory names = PlayerDirectory.of(List.of(), List.of());
 
-    assertEquals(6.0, me.recent(), 1e-9);
+    PlayerRatings.Player me = PlayerRatings.of(games, names).players().get(0);
+    assertEquals(me.games().get(13).level(), me.earlier(), 1e-12);
+    assertTrue(me.earlier() < me.strength() - 0.5, me.earlier() + " to " + me.strength());
+
+    PlayerRatings.Player young = PlayerRatings.of(games.subList(0, 14), names).players().get(0);
+    assertTrue(Double.isNaN(young.earlier()));
   }
 
   @Test

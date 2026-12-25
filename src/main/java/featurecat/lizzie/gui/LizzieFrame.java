@@ -2114,7 +2114,7 @@ public class LizzieFrame extends JFrame {
   }
 
   void showPlayerStrength() {
-    if (openingExplorer != null) openingExplorer.showPlayerStrength(false);
+    if (openingExplorer != null) openingExplorer.showPlayers(false);
   }
 
   private void activateWholeGameAnalysisResultView(BoardHistoryNode root) {

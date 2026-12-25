@@ -407,18 +407,20 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   re-analyse button, top toolbar choice (`gui/TopBarCustomization`), mod updater (`gui/ModUpdater`),
   delete all branches except main line (`rules/SideBranches` for the tree and the board step,
   `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
-- Player strength (Analyze menu and explorer ⋯ menu, `gui/PlayerStrengthWindow` + `PlayerStrengthRows`/`Chart`/`Style`): `rating/` (no
+- Player strength (Analyze menu and explorer ⋯ menu; since 2026-12-25 the Players page of Progress, XIAO: "merge pr 117 into the
+  same style as progress"): `rating/` (no
   `Lizzie.*`) grades each explorer game with the strength model `XGBOOST20TUN` (distilled from 涨棋网/Zhangqi teacher grades
-  at 500 visits, first 210 moves) through one KataGo analysis query per game (`GameEngine`, `GameRater`); a player is the
-  mean of their games (`PlayerRatings`, ± = 68% interval). Who is who: `PlayerDirectory` joins names case- and
+  at 500 visits, first 210 moves) through one KataGo analysis query per game (`GameEngine`, `GameRater`); a player's
+  level is the one Progress shows (`LibraryLevels` hands the games to `SkillModel` for both; ± = 68% interval; ticking
+  some collections only counts those games, so then it can differ). Who is who: `PlayerDirectory` joins names case- and
   space-blind, Fox nicknames from the explorer settings and `<workdir>/opening-explorer/fox-links.txt` (`explorer/FoxLinks`,
-  written by Fox import), and the user's `player-names.txt` lines `A = B, C` in that folder. Grades live in its
+  written by Fox import), and the user's `player-names.txt` lines `A = B, C` in that folder (`rating/PlayerNames`). Grades live in its
   `ratings/xgboost20tun.jsonl` keyed by the record's digest; the deepest search wins (Quick 16, Fast 64, Normal 200,
   Precise 500 visits; `PlayerStrengthChoices` saves the visits, old files the place in the list of three) and a deeper
   run redoes shallower games. Fox games stored as 100-move prefixes are marked partial. Handicap,
   non-19x19 and games under 50 moves are not graded. Checked against GoRankData's KPMC 2025 Zhangqi grades (zq): at 48
-  visits on CPU one game reads about 1 rank off either way (2 games, 4 sides). Critic rounds used GoRankData's ranks page
-  as the "3" anchor (XIAO called its UI terrible).
+  visits on CPU one game reads about 1 rank off either way (2 games, 4 sides); that grade has a column of its own on the
+  page of a dan player (it means nothing for kyu players, whom the model never met) and is never averaged.
 - Grading speed (XIAO, 2026-12-17: 4000 games at Normal showed 25 h, about 22 s a game, i.e. the GPU's ~1,900 visits/s
   for 200 visits x 211 positions; no setting makes that 1,000,000x). `RatingRun` keeps `IN_FLIGHT` (3) games in the
   engine (`GameEngine.submit`, answers read on their own thread) so it never idles between games; the engine runs one
@@ -428,17 +430,18 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   within 0.05 rank on 4 sides, 0.45 and 1.16 low on 2 (mean 0.3 low); the raw network alone (1 visit + policy) 0.8 low
   on average and up to 2.2 off, and 0.6 below Zhangqi on all 14 KPMC sides; 4 symmetries or a raw look at the top 4
   moves did not fix it (it is noisy single evaluations inflating the losses), so there is no network-only depth.
-- Player strength is its own window on K's library (`gui/PlayerStrengthLibrary` over `OpeningExplorerService`): its
-  collection picker (`gui/PlayerStrengthKifus`, ticks take effect at once, none ticked = all) and depth/sort are kept in
+- Players page (`gui/ProgressPlayersPage`, `ProgressPlayerPage`; the lists are worked out on `ProgressFeed`'s thread into one
+  `ProgressPeople`): which collections count (ticks take effect at once, none ticked = all), depth and sort are kept in
   `<workdir>/opening-explorer/player-strength.json` (`PlayerStrengthChoices`); it ignores K's player/rank/year filter.
-  Opened from K it moves to K's collections (`toFront(collections)`). XIAO's "only 255 games" (2026-12-17): the first
-  version captured K's filtered game list when it opened and an open window only came to the front. "Add kifus" imports
-  into the shared library; imports take folders (`explorer/KifuFiles`, also K's chooser). Games indexed before records
-  were stored (before PR #33) cannot be graded: importing the same files again stores their records
-  (`OpeningDatabase.addGame` fill, and a kept duplicate takes a removed copy's record), and the window says so.
-- Progress (Train menu, `gui/ProgressWindow`; XIAO, 2026-12-23: leagues, points, streaks, badges, averages, monthly
-  reports and a wall of name plates, "all based on the skill estimate", chess.com as reference with the misty mountains
-  and the dark Go room). `rating/SkillModel` is the estimate: a Kalman filter and smoother per player, all players solved
+  Opened from K it takes K's collections. XIAO's "only 255 games" (2026-12-17): the first version captured K's filtered game
+  list when it opened and an open window only came to the front. "Add kifus" imports into the shared library; imports take
+  folders (`explorer/KifuFiles`, also K's chooser). Games indexed before records were stored (before PR #33) cannot be
+  graded: importing the same files again stores their records (`OpeningDatabase.addGame` fill, and a kept duplicate takes
+  a removed copy's record), and the page says so.
+- Progress (its own toolbar button and Train menu, `gui/ProgressWindow`; XIAO, 2026-12-23: points, streaks, badges, averages,
+  monthly reports and a wall of name plates, "all based on the skill estimate", with the misty mountains; 2026-12-25: "one
+  of the main features", "like the vocabulary.com one" instead of leagues, "just competing with ones self", more graphs).
+  `rating/SkillModel` is the estimate: a Kalman filter and smoother per player, all players solved
   against each other. Measured on 4,478 graded sides (`data/strength_calibration`) and 76 Fox games: the grading model
   only knows dan players, it reads 10 kyu as 1 dan and 1 kyu as 3 dan, so `reading`/`levelOf` translate; a rank covers a
   whole interval, so "3 dan" means 3.5; a small network reads everybody higher (`high`, from the ranks in the records); a
@@ -446,30 +449,47 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   "accurate to about". Kyu levels lean on the ranks in the records: with a player's own rank withheld one game misses a
   kyu player by 3 to 6 ranks and a dan player by 1.6 to 2.5 (plain grades 5 to 8 and 2 to 3), and 78 games with only the
   opponents' ranks put a Fox 4 kyu at 4.8 kyu, but without any rank at 2.7 dan. `SkillTrack.common` carries that doubt
-  (the engine's, which more games do not cure), `Progress.ranked` words it, and no dan seal comes from it. Never score the
-  model against a rank it was given. The Player strength window still shows the plain mean of the grades (`PlayerRatings`).
-- Progress rules live in `progress/` (no `Lizzie.*`, tested): `Points` (10 for a game at your level, 2 to 26 by how
-  well it was played, 4 more for a win), `League`/`LeagueWeek`/`LeagueBook` (nine leagues named after the grades of the Classic of Go, ten seats, best
-  five games of a week, top three move up, nobody moves down; seats are library players with their real games, then the
-  player's own earlier weeks up to the same weekday, then nameless stand-ins, and the page says who is who), `Streak`
-  (playing or training counts, one free rest day in seven), `Seal`/`SealRules`/`NextSeals`, `Averages` (a difference
-  under 1.8 standard errors is called luck, in words and in the picture), `Month`. Files: `<workdir>/opening-explorer/
-  progress/`. Training days: every answer in the `AnswerLog` counts (Grill Me's too); a tool without answers calls
-  `StudyDesk.trained()`.
-- Progress window: `ProgressPage` (one painted page, no child components) with `ProgressLevelPage` (`ProgressRidge`: the
-  level as the nearest hill, lost in mist after today; every pine on it is a game won), `ProgressLeaguePage`,
-  `ProgressWallPage`/`ProgressPlates`, `ProgressAveragesPage`, `ProgressMonthPage`/`ProgressFilm`, `ProgressSealsPage` (the
-  Badges page; the code says seal); `ProgressStart` asks who you are, `ProgressFeed` fetches and grades, `ProgressSeen`
+  (the engine's, which more games do not cure), `Progress.ranked` words it, and no achievement for a level comes from it. Never score the
+  model against a rank it was given.
+  Any new window that shows a level takes it from `LibraryLevels`, never from a mean of the grades.
+- Progress rules live in `progress/` (no `Lizzie.*`, tested). **Points and achievements start on the player's first day**
+  (`Book`, `<workdir>/opening-explorer/progress/books/`): XIAO found it "wierd to just dump all my games in and get all the
+  achievements in one go", so games from before that day set the level and fill the graphs but earn nothing (being grilled on
+  their mistakes does). A game goes into the book once with the points it had then, and a step once reached stays, whatever
+  the estimate says later; training is counted anew from the `AnswerLog`. `Bookkeeper` turns book and answers into a
+  `Ledger`. `Points`: 1,500 for a game at your own level, 300 to 3,500 by how well it was played, 500 more for a win;
+  `Training` says what each kind of answer earns (the same position again after a week only). `Title`: 20 ranks by all
+  points, the animals of Go's own words, 0 to 10 million (about ten years). `Feat`: 36 achievements of four steps (badge,
+  then three stars), the last meant to take months or years; a step brings 500 to 50,000 times its weight.
+- There is no league and no table against others in Progress: `Records` (own best days, weeks, months) and the race on the
+  front page (this week against last week and the best one) count points without the achievements' bonuses
+  (`Ledger.Day.work`), or one bonus would decide a week. `ThenNow` sets the player beside themself some games ago; the wall
+  shows their old plate too. Other people are raced on purpose only: a player page draws both levels in one graph, and
+  `Rivals` are the plates the user hung with "Add players" (Fox names or a folder of kifus). `Averages`: a difference under
+  1.8 standard errors is called luck, in words and in the picture. A tool without answers calls `StudyDesk.trained()`.
+- What an update must keep (XIAO: "i already waited lone for the kifus to upload"): the library, `ratings/`, `player-names.txt`,
+  `player-strength.json`, `progress/books/`, `study/answers.jsonl`. `leagues.json` and `seals.json` of the first version are
+  no longer read and are left where they are.
+- `gui/EarnedCard` slides into whichever window trains when an answer earns a step or a title (`Earnings` looks, on a
+  worker thread, after every answer; `progress/Earned`): the pale badge turns over like a coin and its star lands.
+- Progress window: `ProgressPage` (one painted page, no child components) with `ProgressLevelPage` (the front: `ProgressRidge`,
+  the level as the nearest hill, lost in mist after today, every pine a game won; the week's race; what is nearly there),
+  `ProgressTitlesPage` (`ProgressShapes`: the shape each title is named after, played out), `ProgressFeatsPage`,
+  `ProgressGraphsPage` (`ProgressChart`, `ProgressAverages`), `ProgressMonthPage`/`ProgressFilm`, the two Players pages and
+  `ProgressWallPage`/`ProgressPlates`. In every graph up is better (points lost hang below zero), under 5 graded games a
+  player has a flat dashed line and no usual range, and the first screens of Overview (to the race) and Graphs (to "Then
+  and now") fit in 1200x820 with a title bar; `ProgressStart` asks who you are, `ProgressFeed` fetches and grades, `ProgressSeen`
   remembers what was shown so things move only when they changed.
 - Progress look: the first one (near-black room, wood, red seal characters) was "extremely ugly and lifeless ... just a bunch
-  of wood" and its mountains "haunted" to XIAO (2026-12-24), though critics had liked it. Now light green hills in the
+  of wood" and its mountains "haunted" to XIAO (2026-12-24), though critics had liked it; the light one was "pretty well
+  done" (2026-12-25). Light green hills in the
   morning, warm white cards on cream, a deep green list, colours in `ProgressStyle`; the only wood is the plates and the
-  board. Badges and league crests are enamel pins with a picture each (`ProgressPins`: one sheet `pins.jpg` +
-  `pins-mask.png`, 9 columns of 320 px, order `Seal` then `League`; a new seal needs a new cell), small things are drawn by
-  `ProgressArt`. Paintings and pins were made with the Dop hub's image generator; sources and scripts are in the project
-  files (`progress-window/art/`). Subset fonts `YujiSyuku-Plates` (plates), `MaShanZheng-Names` (names it lacks). Do not go
-  back to dark or wooden surfaces, to one rising line without heights, or to comparing without luck; the player's own row
-  must show on League without scrolling at 1200x820.
+  board. Badges and titles are enamel pins with a picture each (`ProgressPins`: one sheet `pins.jpg` +
+  `pins-mask.png`, 9 columns of 320 px, order `Feat` then `Title`; a new one needs a new cell), small things are drawn by
+  `ProgressArt`. Sources, prompts and scripts of the pictures are in the project files (`progress-window/art/pins/`); the
+  last 20 pins came from an open image model on a cloud container's CPU, about 80 s each. Subset fonts `YujiSyuku-Plates` (plates), `MaShanZheng-Names` (names it lacks). Do not go
+  back to dark or wooden surfaces, to one rising line without heights, or to comparing without luck. Texts must not touch
+  at 980x660 in any language (`TextProbe`): under 860 px a page stacks cards or drops a column rather than cut a name.
 - Handicap points come from `rules/HandicapPoints` (any board from 7x7), used by `Board.setupFixedHandicap` and the AI
   Coach's setup. Rule changes that make analysis stale go through `gui/AnalysisRulesChange.apply`.
 - Mod updater: a downloaded jar waits next to the running one; `ModUpdater.launcherConfig` also finds a launcher config

@@ -4,7 +4,6 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -14,7 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JComponent;
 import javax.swing.JList;
@@ -22,8 +20,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ListCellRenderer;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 
 /**
  * "Who are you?": one field, and under it the names in the library that fit what is written. A name
@@ -85,53 +81,7 @@ final class ProgressStart extends JPanel {
   }
 
   private JTextField field() {
-    JTextField f =
-        new JTextField() {
-          @Override
-          protected void paintComponent(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            StudyUi.smooth(g);
-            g.setColor(ProgressStyle.CARD);
-            g.fillRoundRect(
-                0, 0, getWidth(), getHeight(), 2 * ProgressStyle.ARC, 2 * ProgressStyle.ARC);
-            if (getText().isEmpty()) {
-              ProgressStyle.text(
-                  g,
-                  texts.get("who.search"),
-                  false,
-                  20,
-                  ProgressStyle.MUTED,
-                  getInsets().left,
-                  getHeight() / 2.0 + 7);
-            }
-            g.dispose();
-            super.paintComponent(graphics);
-          }
-        };
-    f.setOpaque(false);
-    f.setForeground(ProgressStyle.TEXT);
-    f.setCaretColor(ProgressStyle.JADE);
-    f.setFont(StudyUi.font("", false, 20));
-    f.putClientProperty(
-        RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-    f.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
-    f.getAccessibleContext().setAccessibleName(texts.get("who.search"));
-    f.getDocument()
-        .addDocumentListener(
-            new DocumentListener() {
-              @Override
-              public void insertUpdate(DocumentEvent e) {
-                fill();
-              }
-
-              @Override
-              public void removeUpdate(DocumentEvent e) {
-                fill();
-              }
-
-              @Override
-              public void changedUpdate(DocumentEvent e) {}
-            });
+    JTextField f = new ProgressField(texts.get("who.search"), 20, this::fill);
     f.addKeyListener(
         new KeyAdapter() {
           @Override
@@ -197,7 +147,6 @@ final class ProgressStart extends JPanel {
 
   private void fill() {
     String written = field == null ? "" : field.getText();
-    if (field != null) field.setFont(StudyUi.font(written, false, 20));
     model.clear();
     model.addAll(lines(names, written));
     if (scroll != null) revalidate();
