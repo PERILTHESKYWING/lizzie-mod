@@ -149,6 +149,9 @@ public final class PlatformCredentialStore {
       if (kind == Kind.SSH_ENGINE_PASSWORD) {
         return SSH_ENGINE_KEYCHAIN_SERVICE;
       }
+      if (kind == Kind.PHONE_IDENTITY) {
+        return "cn.lizzieyzy.next.phone-identity";
+      }
       return kind == Kind.API_KEY
           ? AI_COMMENTARY_KEYCHAIN_SERVICE
           : ZHIZI_KEYCHAIN_SERVICE_PREFIX + kind.id();
@@ -228,6 +231,9 @@ public final class PlatformCredentialStore {
     private static String label(Kind kind) {
       if (kind == Kind.SSH_ENGINE_PASSWORD) {
         return "--label=LizzieYzy Next SSH engine password";
+      }
+      if (kind == Kind.PHONE_IDENTITY) {
+        return "--label=LizzieYzy Next phone link";
       }
       return kind == Kind.API_KEY || kind == Kind.CHATGPT_SESSION
           ? "--label=LizzieYzy Next AI Commentary " + kind.id()

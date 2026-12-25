@@ -32,7 +32,7 @@ public final class StudyEngine implements AutoCloseable {
   }
 
   /** The questions of one feature, dropped together when it closes or moves on. */
-  public static final class Job {
+  public static class Job {
     private volatile boolean cancelled;
 
     public void cancel() {
