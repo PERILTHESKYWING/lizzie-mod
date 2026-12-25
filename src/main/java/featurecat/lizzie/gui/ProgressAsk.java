@@ -130,12 +130,14 @@ final class ProgressAsk {
   /**
    * Asks for the day of a game, written in any way.
    *
+   * @param game what the player knows it by
    * @param day the day it has now, or null: then today is offered
    */
-  void date(Component over, LocalDate day, Consumer<LocalDate> then) {
+  void date(Component over, String game, LocalDate day, Consumer<LocalDate> then) {
     LocalDate today = LocalDate.now();
     GameDates.Order order = GameDates.order(List.of(), today, GameDates.country());
     Slip slip = new Slip(over, texts, texts.get("games.when"), texts.get("games.whenAbout"));
+    slip.about(game);
     slip.ask(
         (day == null ? today : day).toString(),
         written -> {
@@ -183,7 +185,7 @@ final class ProgressAsk {
       JPanel content = new JPanel(new BorderLayout(0, 18));
       content.setBackground(ProgressStyle.GROUND);
       content.setBorder(BorderFactory.createEmptyBorder(24, 26, 24, 26));
-      content.add(new Words(about, width - 60), BorderLayout.NORTH);
+      content.add(new Words(about, false, width - 60), BorderLayout.NORTH);
       content.add(scroll, BorderLayout.CENTER);
       buttons.setOpaque(false);
       buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
@@ -230,16 +232,18 @@ final class ProgressAsk {
   /** A few lines of words. */
   static final class Words extends JComponent {
     private final String words;
+    private final boolean bold;
     private final int width;
 
-    Words(String words, int width) {
+    Words(String words, boolean bold, int width) {
       this.words = words;
+      this.bold = bold;
       this.width = width;
     }
 
     @Override
     public Dimension getPreferredSize() {
-      java.awt.FontMetrics fm = getFontMetrics(StudyUi.font(words, false, ProgressStyle.BODY));
+      java.awt.FontMetrics fm = getFontMetrics(StudyUi.font(words, bold, ProgressStyle.BODY));
       int lines = ProgressStyle.wrap(words, fm::stringWidth, width).size();
       return new Dimension(width, lines * 26 + 2);
     }
@@ -249,7 +253,7 @@ final class ProgressAsk {
       Graphics2D g = (Graphics2D) graphics.create();
       StudyUi.smooth(g);
       ProgressStyle.lines(
-          g, words, false, ProgressStyle.BODY, ProgressStyle.TEXT, 0, 19, getWidth());
+          g, words, bold, ProgressStyle.BODY, ProgressStyle.TEXT, 0, 19, getWidth());
       g.dispose();
     }
   }

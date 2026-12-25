@@ -216,7 +216,7 @@ class OpponentScoutTest {
         games.stream()
             .filter(g -> store.get(RatingStore.digest(records.get(g.id()))) != null)
             .count();
-    assertEquals(10, graded, "five of each");
+    assertEquals(2 * Opponents.ENOUGH, graded, "as many of each");
     assertEquals(64, store.get(RatingStore.digest(records.get(4))).visits());
 
     asked.clear();

@@ -394,7 +394,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
 
     @Override
     public void date(ProgressGames.Row game) {
-      ask.date(content, game.day(), day -> feed.date(game.id(), day));
+      ask.date(content, whose(game), game.day(), day -> feed.date(game.id(), day));
     }
 
     @Override
@@ -408,8 +408,13 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     }
 
     @Override
-    public void settle(int question) {
-      feed.settle(question);
+    public void noneOfThem() {
+      feed.noneOfThem();
+    }
+
+    @Override
+    public void removeFox(String name) {
+      feed.notMe(name);
     }
 
     @Override
@@ -436,6 +441,13 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     public void opponentsDepth(int depth) {
       app.opponentsDepth(depth);
     }
+  }
+
+  /** A game as it is known without its date: by its players, or by its file. */
+  private static String whose(ProgressGames.Row game) {
+    if (game.black().isEmpty() || game.white().isEmpty())
+      return ProgressGamesPage.from(game.source());
+    return game.black() + " – " + game.white();
   }
 
   // ---- games come in
@@ -641,6 +653,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   @Override
   public void status(ProgressFeed.Status status) {
     foot.show(status);
+    games.status(status);
     players.status(status);
     one.status(status);
     if (player == null) start.say(foot.words);
@@ -842,7 +855,9 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
 
     void show(ProgressFeed.Status s) {
       busy = s.busy();
-      words = words(texts, s);
+      // the page of games says itself what came in
+      boolean told = s.end() == ProgressFeed.End.ADDED && place == ProgressNav.Place.GAMES;
+      words = told && player != null ? "" : words(texts, s);
       games = s.total();
       double done = s.done() / (double) Math.max(1, games);
       share =

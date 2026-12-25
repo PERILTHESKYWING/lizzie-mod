@@ -699,15 +699,25 @@ class ProgressFeedTest {
           add(3, "2026-12-03", "", "Kim", "app/3.sgf", "");
         };
     feed.bring(List.of(dir), "My games");
-    assertEquals(3, view.games.arrival().nameless().id());
-    assertEquals(2, view.games.arrival().nameless().left());
+    assertEquals(List.of(3, 2), asked());
+    assertEquals(1, view.games.rows().size(), "it is not known as theirs yet");
     feed.side(3, true);
-    assertEquals(2, view.games.arrival().nameless().id());
+    assertEquals(List.of(2), asked());
     assertEquals("me", games.get(0).metadata().blackPlayer());
     assertTrue(view.games.rows().get(0).graded(), "it is graded as soon as it is theirs");
-    feed.settle(2);
-    assertNull(view.games.arrival().nameless());
     assertEquals(2, view.games.rows().size());
+    assertEquals(2, view.games.arrival().games().size(), "what came in stays in view");
+
+    feed.side(3, false);
+    assertEquals("", games.get(0).metadata().blackPlayer(), "a wrong answer can be put right");
+    assertEquals("me", games.get(0).metadata().whitePlayer());
+  }
+
+  private List<Integer> asked() {
+    return view.games.arrival().games().stream()
+        .filter(ProgressGames.Row::asks)
+        .map(ProgressGames.Row::id)
+        .toList();
   }
 
   @Test
@@ -719,17 +729,59 @@ class ProgressFeedTest {
         () -> {
           add(2, "2026-12-02", "Stone77", "Kim", "b.sgf", "");
           add(3, "2026-12-03", "Park", "Stone77", "b.sgf", "");
+          add(4, "2026-12-04", "", "", "c.sgf", "");
         };
     feed.bring(List.of(dir), "My games");
     assertEquals(List.of("Stone77", "Kim", "Park"), view.games.arrival().names());
+    feed.side(4, true);
+    assertEquals(3, view.games.arrival().names().size(), "that says nothing about the names");
     feed.alsoMe("Stone77");
     assertEquals(List.of(), view.games.arrival().names());
-    assertEquals(3, view.games.rows().size());
-    assertEquals(2, view.progress.games().size());
+    assertEquals(4, view.games.rows().size());
+    assertEquals(3, view.progress.games().size());
 
-    feed.settle(0);
     feed().open("me");
-    assertEquals(3, view.games.rows().size(), "it is written down");
+    assertEquals(4, view.games.rows().size(), "it is written down");
+  }
+
+  @Test
+  void aNameThatIsThePlayersBringsTheOlderGamesUnderItAlongAndSaysSo() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    add(2, "2020-05-06", "Stone77", "Kim", "old.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(3, "2026-12-23", "Stone77", "Park", "b.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    assertEquals(0, view.games.arrival().older());
+    feed.alsoMe("Stone77");
+    assertEquals(1, view.games.arrival().older());
+    assertEquals(3, view.games.rows().size());
+
+    feed.undo();
+    assertEquals(List.of(1), view.games.rows().stream().map(ProgressGames.Row::id).toList());
+    assertEquals(2, games.size(), "the older one stays, but it is Stone77's again");
+    assertEquals("", PlayerNames.read(dir));
+  }
+
+  @Test
+  void aWrongFoxNameIsTakenBackWithWhatItsGamesEarned() {
+    add(1, "2026-12-23", "me", "Lee", "fox:me:1", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    long own = view.progress.ledger().points();
+    library.brings = () -> add(2, "2026-12-23", "stranger", "Park", "fox:stranger:2", "");
+    feed.account("stranger");
+    assertTrue(view.progress.ledger().points() > own);
+    assertEquals(
+        List.of(
+            new ProgressGames.Account("stranger", true), new ProgressGames.Account("me", false)),
+        view.games.accounts());
+    feed.notMe("stranger");
+    assertEquals(List.of(new ProgressGames.Account("me", false)), view.games.accounts());
+    assertEquals(1, view.games.rows().size());
+    assertEquals(own, view.progress.ledger().points());
+    assertEquals(2, games.size(), "the game stays in the library");
   }
 
   @Test
@@ -740,7 +792,7 @@ class ProgressFeedTest {
     library.brings = () -> add(2, "2026-12-02", "Shin", "Kim", "b.sgf", "");
     feed.bring(List.of(dir), "My games");
     assertEquals(2, view.games.arrival().names().size());
-    feed.settle(0);
+    feed.noneOfThem();
     assertEquals(List.of(), view.games.arrival().names());
   }
 
@@ -751,7 +803,9 @@ class ProgressFeedTest {
     feed.open("me");
     library.brings = () -> add(2, "2026-12-20", "me too", "Park", "fox:me too:2", "");
     feed.account("me too");
-    assertEquals(List.of("me too", "me"), view.games.accounts());
+    assertEquals(
+        List.of("me too", "me"),
+        view.games.accounts().stream().map(ProgressGames.Account::name).toList());
     assertEquals(2, view.games.rows().size());
     library.brings = () -> {};
     feed.account("nobody here");

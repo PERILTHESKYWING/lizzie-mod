@@ -29,6 +29,7 @@ final class Slip {
   private final String title;
   private JDialog dialog;
   private final JPanel content = new JPanel();
+  private final JPanel head = new JPanel(new BorderLayout(0, 6));
   private final Said said = new Said();
   private ProgressField field;
   private StudyButton save;
@@ -39,8 +40,18 @@ final class Slip {
     this.title = title;
     content.setLayout(new BorderLayout(0, 16));
     content.setBackground(ProgressStyle.GROUND);
-    content.setBorder(BorderFactory.createEmptyBorder(24, 26, 24, 26));
-    content.add(new ProgressAsk.Words(about, WIDTH - 52), BorderLayout.NORTH);
+    content.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(ProgressStyle.LIP),
+            BorderFactory.createEmptyBorder(24, 26, 24, 26)));
+    head.setOpaque(false);
+    head.add(new ProgressAsk.Words(about, false, WIDTH - 52), BorderLayout.CENTER);
+    content.add(head, BorderLayout.NORTH);
+  }
+
+  /** What the slip is for, in a line above the rest. */
+  void about(String what) {
+    head.add(new ProgressAsk.Words(what, true, WIDTH - 52), BorderLayout.NORTH);
   }
 
   /**

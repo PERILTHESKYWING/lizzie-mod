@@ -147,8 +147,9 @@ class ProgressWindowTest {
           new ProgressGames.Row(
               i + 1,
               i > 20 ? null : TODAY.minusDays(i),
-              i % 2 == 0,
-              others[i % 4],
+              i % 2 == 0 ? 1 : -1,
+              i % 2 == 0 ? "me" : others[i % 4],
+              i % 2 == 0 ? others[i % 4] : "me",
               i % 3 == 0 ? "9 dan" : "",
               i % 3 - 1,
               "B+R",
@@ -156,21 +157,42 @@ class ProgressWindowTest {
               i < 9,
               i < 9 || i % 8 == 7 ? null : why[i % why.length]));
     }
+    List<ProgressGames.Row> came = new ArrayList<>();
+    String file = "Cup/2024-05-06 a long name of a file.sgf";
+    for (int i = 0; i < (nameless ? 5 : 40); i++) {
+      boolean mine = i % 3 == 0;
+      came.add(
+          new ProgressGames.Row(
+              i + 100,
+              i % 4 == 3 ? null : TODAY.minusDays(i),
+              mine ? 1 : 0,
+              mine ? "me" : i % 3 == 1 ? "" : "A player with quite a long name",
+              i % 3 == 1 ? "" : "\u67ef\u6f54",
+              mine ? "9 dan" : "",
+              mine ? 1 : 0,
+              i % 2 == 0 ? "B+R" : "W+12.5",
+              i == 3 ? "fox:me:77" : file,
+              false,
+              null));
+    }
     return new ProgressGames(
         rows,
-        List.of("me", "\u6211\u7684\u5f88\u957f\u7684\u91ce\u72d0\u6635\u79f0"),
+        List.of(
+            new ProgressGames.Account("me", false),
+            new ProgressGames.Account(
+                "\u6211\u7684\u5f88\u957f\u7684\u91ce\u72d0\u6635\u79f0", true)),
         List.of(
             new WatchedFolders.Folder(Path.of("Sabaki games of this year and all the last"), 1)),
         new ProgressGames.Arrival(
             1234,
             17,
             3,
-            Set.of(1, 2, 3),
+            21,
+            came,
             true,
             nameless
                 ? List.of()
-                : List.of("Kim", "\u67ef\u6f54", "Somebody with a longer name", "Lee"),
-            nameless ? new ProgressGames.Nameless(5, "Cup/2024-05-06 a long name.sgf", 12) : null));
+                : List.of("Kim", "\u67ef\u6f54", "Somebody with a longer name", "Lee")));
   }
 
   private static OpponentScout.State scouting(OpponentScout.Doing doing) {
@@ -533,34 +555,34 @@ class ProgressWindowTest {
           w.opponents(scouting(OpponentScout.Doing.OFF));
           List<String> words = says(w, 924);
           assertTrue(
-              words.contains("1,234 games added, 17 were here already, 3 could not be read"),
-              words.toString());
+              words.contains("1,234 games added, 21 older ones are yours too"), words.toString());
           assertTrue(words.contains("Which one is you?"), words.toString());
           assertTrue(words.contains("Kim"));
-          assertTrue(words.contains("No date 3"));
-          assertFalse(words.contains("Set the date"), "only what was brought shows");
-          ((ProgressGamesPage) w.page()).show(ProgressGamesPage.Shown.ALL);
-          assertTrue(says(w, 924).contains("Set the date"));
+          assertTrue(words.contains("New 40") && words.contains("No date 3"), words.toString());
           assertFalse(words.contains("Fast"), "the depth shows once it is on");
+          ProgressGamesPage page = (ProgressGamesPage) w.page();
+          assertEquals(ProgressGamesPage.Shown.NEW, page.shown(), "what was brought shows");
+          assertEquals(40, page.listed().size());
+          page.show(ProgressGamesPage.Shown.ALL);
+          w.games(games(false));
+          assertEquals(24, page.listed().size(), "turned to once");
+          page.show(ProgressGamesPage.Shown.UNDATED);
+          assertEquals(3, page.listed().size());
 
+          // a few of them stand where they came in, with their files to check the dates by
           w.games(games(true));
           w.opponents(scouting(OpponentScout.Doing.WAITING));
           words = says(w, 924);
           assertTrue(words.stream().anyMatch(t -> t.startsWith("2024-05-06")), words.toString());
-          assertTrue(words.contains("Black") && words.contains("Skip"));
+          assertEquals(2, words.stream().filter("You were"::equals).count(), words.toString());
+          assertTrue(words.contains("Set the date"));
+          assertFalse(words.contains("New 5"));
           assertTrue(words.contains("Fast"));
           assertTrue(
-              words.contains("118 / 140") && words.contains("Waits until the engine is free"),
+              words.contains("118 of 140 opponents")
+                  && words.contains("Starts by itself when the engine is free"),
               words.toString());
 
-          ProgressGamesPage page = (ProgressGamesPage) w.page();
-          page.show(ProgressGamesPage.Shown.NEW);
-          assertEquals(3, page.listed().size());
-          page.show(ProgressGamesPage.Shown.ALL);
-          w.games(games(true));
-          assertEquals(24, page.listed().size(), "turned to once");
-          page.show(ProgressGamesPage.Shown.UNDATED);
-          assertEquals(3, page.listed().size());
           ProgressGames all = games(false);
           w.games(new ProgressGames(all.rows().subList(0, 20), all.accounts(), List.of(), null));
           assertEquals(20, page.listed().size(), "nothing is left without a date");

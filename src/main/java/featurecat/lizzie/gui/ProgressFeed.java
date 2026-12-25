@@ -38,6 +38,7 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -229,8 +230,8 @@ final class ProgressFeed {
   private Progress shown;
   private ProgressGames.Came came;
 
-  /** Questions about what came in that need no answer any more: games, and 0 for the names. */
-  private final Set<Integer> settled = new HashSet<>();
+  /** The name the player said was theirs in what came in last, or null: undoing takes it back. */
+  private String joined;
 
   private PlayerRatings.Table table;
   private Map<String, SkillTrack> tracks = Map.of();
@@ -424,7 +425,7 @@ final class ProgressFeed {
 
   private void came(ProgressGames.Came what) {
     came = what;
-    settled.clear();
+    joined = null;
   }
 
   private void arrived(List<OpeningImporter.Report> reports) {
@@ -452,6 +453,7 @@ final class ProgressFeed {
         () -> {
           if (came == null || !came.undo()) return;
           try {
+            if (joined != null) left(joined);
             unearn(came.ids());
             source.remove(came.ids());
           } catch (IOException e) {
@@ -459,7 +461,7 @@ final class ProgressFeed {
             idle(End.FAILED, message(e));
             return;
           }
-          came = null;
+          came(null);
           read();
           show();
           idle(End.NONE, "");
@@ -471,13 +473,22 @@ final class ProgressFeed {
     correct(game, m -> m.withDate(day.toString()));
   }
 
-  /** The player says which side of a game that names nobody was theirs. */
+  /**
+   * The player says which side of a game that names nobody was theirs, or that it was the other.
+   */
   void side(int game, boolean black) {
     correct(
         game,
         m ->
             m.withPlayers(
-                black ? player : m.blackPlayer(), black ? m.whitePlayer() : player, m.result()));
+                black ? player : other(m.blackPlayer()),
+                black ? other(m.whitePlayer()) : player,
+                m.result()));
+  }
+
+  /** The name on the other side: not the player's own from an answer before. */
+  private String other(String name) {
+    return shelf.id(name).equals(shelf.id(player)) ? "" : name;
   }
 
   private void correct(int game, UnaryOperator<GameMetadata> better) {
@@ -508,11 +519,12 @@ final class ProgressFeed {
     }
   }
 
-  /** A question about what came in needs no answer: about one game, or 0 for the names. */
-  void settle(int question) {
+  /** None of the names in the games that came is the player's. */
+  void noneOfThem() {
     first(
         () -> {
-          settled.add(question);
+          if (came == null) return;
+          came = came.noneOfThem();
           tellGames();
         });
   }
@@ -521,10 +533,48 @@ final class ProgressFeed {
   void alsoMe(String name) {
     first(
         () -> {
+          if (came == null) return;
+          Set<Integer> before = ids(mine());
           if (!joined(name)) return;
+          Set<Integer> older = ids(mine());
+          older.removeAll(before);
+          older.removeAll(came.ids());
+          came = came.andOlder(older.size());
+          joined = name;
           show();
           if (grade(arrived(), visits())) idle(End.NONE, "");
         });
+  }
+
+  /** A name that was taken for the player's is somebody else's after all. */
+  void notMe(String name) {
+    first(
+        () -> {
+          try {
+            left(name);
+          } catch (IOException e) {
+            LOG.warn("Could not save the names", e);
+            idle(End.FAILED, message(e));
+            return;
+          }
+          if (name.equals(joined)) joined = null;
+          read();
+          show();
+          idle(End.NONE, "");
+        });
+  }
+
+  /** Takes a name from the player, and what its games brought in with it. */
+  private void left(String name) throws IOException {
+    unearn(ids(shelf.under(name)));
+    PlayerNames.leave(source.folder(), name);
+    shelf.named();
+  }
+
+  private static Set<Integer> ids(List<OpeningDatabase.GameRef> games) {
+    return games.stream()
+        .map(OpeningDatabase.GameRef::id)
+        .collect(Collectors.toCollection(HashSet::new));
   }
 
   /** The player has another name on Fox: its games come in as theirs. */
@@ -858,7 +908,8 @@ final class ProgressFeed {
   }
 
   private void tellGames() {
-    ProgressGames all = ProgressGames.of(shelf, player, folders(), came, settled);
+    ProgressGames all =
+        ProgressGames.of(shelf, player, folders(), PlayerNames.read(source.folder()), came);
     tell(() -> view.games(all));
   }
 

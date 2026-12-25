@@ -39,6 +39,9 @@ final class ProgressShelf {
 
   static final String FOX = "fox:";
 
+  /** Tells names apart as they are written, without anybody's list of who is who. */
+  private static final PlayerDirectory NAMES = PlayerDirectory.of(List.of(), List.of());
+
   private final RatingRun.Records records;
   private final RatingStore store;
   private final Supplier<PlayerDirectory> people;
@@ -122,6 +125,18 @@ final class ProgressShelf {
   List<OpeningDatabase.GameRef> of(String name) {
     String id = id(name);
     return games.stream().filter(g -> plays(g, id)).toList();
+  }
+
+  /** The games with this very name in them, whoever it is taken for. */
+  List<OpeningDatabase.GameRef> under(String name) {
+    String bare = NAMES.id(name);
+    if (bare.isEmpty()) return List.of();
+    return games.stream()
+        .filter(
+            g ->
+                NAMES.id(g.metadata().blackPlayer()).equals(bare)
+                    || NAMES.id(g.metadata().whitePlayer()).equals(bare))
+        .toList();
   }
 
   /** How many games somebody has here. */

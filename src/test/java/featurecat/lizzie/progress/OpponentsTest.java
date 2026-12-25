@@ -40,7 +40,7 @@ class OpponentsTest {
 
   @Test
   void onlyWhoIsNotKnownYetIsAskedAbout() {
-    graded.put("Known", 5);
+    graded.put("Known", Opponents.ENOUGH);
     graded.put("Here", 1);
     waiting.put("Here", 4);
     graded.put("Few", 1);
@@ -69,8 +69,8 @@ class OpponentsTest {
   void whoIsMetAgainMonthsLaterMayHaveChanged() {
     asked.put("old", DAY.minusDays(Opponents.AGAIN_DAYS + 1));
     asked.put("undated", DAY.minusDays(900));
-    graded.put("Old", 5);
-    graded.put("Undated", 5);
+    graded.put("Old", Opponents.ENOUGH);
+    graded.put("Undated", Opponents.ENOUGH);
     Opponents all = of(met("Old", DAY), met("Undated", null));
     assertEquals(List.of("Old"), all.ask());
     assertEquals(List.of("Undated"), all.known());

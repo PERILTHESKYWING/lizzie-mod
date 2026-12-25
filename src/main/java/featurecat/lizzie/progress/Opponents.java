@@ -17,8 +17,12 @@ import java.util.function.ToIntFunction;
  * @param ask opponents Fox has to be asked about, the last met first
  */
 public record Opponents(List<String> known, List<String> open, List<String> ask) {
-  /** Graded games after which more of them hardly move an opponent's level. */
-  public static final int ENOUGH = 5;
+  /**
+   * Graded games after which more of them hardly help. One game of a player whose rank is not known
+   * scatters by 2.9 ranks around it; with one game of the opponent's own that is 2.3, with three
+   * 2.0, with five 1.9 (24 Fox games, b10 at 16 visits).
+   */
+  public static final int ENOUGH = 3;
 
   /** The player's newest games whose opponents are looked at: older ones have faded. */
   public static final int MEETINGS = 200;
