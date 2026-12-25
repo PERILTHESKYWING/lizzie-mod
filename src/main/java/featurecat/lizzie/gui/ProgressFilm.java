@@ -1,8 +1,8 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.progress.Ledger;
 import featurecat.lizzie.progress.Month;
 import featurecat.lizzie.progress.MyGame;
-import featurecat.lizzie.progress.Seal;
 import featurecat.lizzie.rating.SkillTrack;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -79,10 +79,10 @@ final class ProgressFilm extends JComponent {
     if (games > 0) scenes.add(new Scene(500 + games * each + 1700, this::record));
     if (best != null && best.moves() > 0) scenes.add(new Scene(5200, this::replay));
     scenes.add(new Scene(4200, this::way));
-    if (!month.seals().isEmpty()) {
+    if (!month.earned().isEmpty()) {
       start = length();
-      for (int i = 0; i < month.seals().size(); i++) knocks.add(start + 700 + i * 520);
-      scenes.add(new Scene(700 + month.seals().size() * 520 + 1700, this::badges));
+      for (int i = 0; i < month.earned().size(); i++) knocks.add(start + 700 + i * 520);
+      scenes.add(new Scene(700 + month.earned().size() * 520 + 1700, this::badges));
     }
     total = length();
     setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -363,7 +363,7 @@ final class ProgressFilm extends JComponent {
 
   private void badges(Graphics2D g, int w, int h, double ms) {
     ProgressStyle.cover(g, ProgressStyle.picture("plaster"), 0, 0, w, h, 1, 0.2);
-    List<Seal> all = month.seals();
+    List<Ledger.News> all = month.earned();
     int per = Math.min(all.size(), 6);
     int lines = (all.size() + per - 1) / per;
     double size =
@@ -379,7 +379,7 @@ final class ProgressFilm extends JComponent {
       double off = (grown - size) / 2;
       ProgressPins.badge(
           g,
-          all.get(i),
+          all.get(i).feat(),
           left + i % per * (size + gap) - off,
           top + i / per * line - off,
           grown,
@@ -387,7 +387,7 @@ final class ProgressFilm extends JComponent {
           Math.min(1, t * 3));
       ProgressStyle.centred(
           g,
-          ProgressSealsPage.name(texts, all.get(i)),
+          ProgressFeatsPage.name(texts, all.get(i).feat()),
           true,
           22,
           ProgressStyle.BRUSH,

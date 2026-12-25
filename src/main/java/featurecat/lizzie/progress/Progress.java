@@ -25,13 +25,13 @@ import java.util.Set;
  * @param name their name
  * @param track their level over time
  * @param games their games, oldest first
- * @param weeks their league weeks, oldest first; the last one is this week
- * @param stamps every seal earned
- * @param fresh the seals stamped just now
+ * @param ledger what they have earned since their first day
+ * @param fresh what they have not been told yet
  * @param wall everybody whose level is known well enough for a name plate, and in a small library
  *     the people the player met last; strongest first
  * @param peers what players at the player's own level do on average, for the averages that have it
  * @param ranked whether any of their records names a rank; without one a kyu player reads too high
+ * @param tracks the level over time of everybody on the wall
  */
 public record Progress(
     LocalDate today,
@@ -39,14 +39,14 @@ public record Progress(
     String name,
     SkillTrack track,
     List<MyGame> games,
-    List<LeagueBook.Result> weeks,
+    Ledger ledger,
     Streak streak,
-    Map<Seal, SealBook.Stamp> stamps,
-    List<SealBook.Stamp> fresh,
+    List<Ledger.News> fresh,
     List<Plate> wall,
     Map<Averages.Group, Averages.Bar> peers,
     Set<LocalDate> trained,
-    boolean ranked) {
+    boolean ranked,
+    Map<String, SkillTrack> tracks) {
 
   /** Folder in the library's folder for what is kept between openings. */
   public static final String FOLDER = "progress";
@@ -59,6 +59,11 @@ public record Progress(
   /** With fewer plates than this, the people the player met last hang there as well. */
   static final int PLATES = 40;
 
+  /** How many months back the player's earlier plates look, and how far they have to have moved. */
+  private static final int[] EARLIER = {3, 6, 12, 24, 36};
+
+  static final double MOVED = 0.3;
+
   /** Others within this many ranks are the player's peers. */
   static final double PEER = 1.0;
 
@@ -66,9 +71,22 @@ public record Progress(
    * A name plate.
    *
    * @param won games the player won against them, {@code lost} the other way round
+   * @param then null for a player of today; the player's own plates of earlier say of when
    */
   public record Plate(
-      String id, String name, double level, int games, boolean me, int won, int lost) {}
+      String id,
+      String name,
+      double level,
+      int games,
+      boolean me,
+      int won,
+      int lost,
+      LocalDate then) {
+    /** The player's plate of today. */
+    public boolean own() {
+      return me && then == null;
+    }
+  }
 
   /** A player the user can say they are. */
   public record Candidate(String id, String name, int games, double level) {}
@@ -83,21 +101,12 @@ public record Progress(
     return track.unsure();
   }
 
-  public LeagueBook.Result week() {
-    return weeks.get(weeks.size() - 1);
-  }
-
-  /** The table of a week as it stands today, or as it ended. */
-  public List<LeagueWeek.Line> table(LeagueBook.Result week) {
-    return week.week().table(name, level(), games, today);
-  }
-
   public List<YearMonth> months() {
     return Month.with(games);
   }
 
   public Month month(YearMonth month) {
-    return Month.of(month, games, trained, stamps.values(), track);
+    return Month.of(month, games, trained, ledger, track);
   }
 
   /** The games of the library as one model, solved once and asked for any player. */
@@ -106,9 +115,11 @@ public record Progress(
     private final Map<String, String> names = new HashMap<>();
     private final Map<Integer, PlayerRatings.Game> games = new HashMap<>();
     private final PlayerDirectory directory;
+    private final List<PlayerRatings.Game> rated;
 
     public Library(List<PlayerRatings.Game> rated, PlayerDirectory directory) {
       this.directory = directory;
+      this.rated = List.copyOf(rated);
       Map<String, Map<String, Integer>> spellings = new HashMap<>();
       for (PlayerRatings.Game g : rated) {
         String b = directory.id(g.black());
@@ -157,6 +168,16 @@ public record Progress(
       return tracks.get(id);
     }
 
+    /** The level over time of everybody with a graded game. */
+    public Map<String, SkillTrack> tracks() {
+      return java.util.Collections.unmodifiableMap(tracks);
+    }
+
+    /** Everybody with a graded game, with what their games say about them. */
+    public PlayerRatings.Table table() {
+      return PlayerRatings.of(rated, directory, tracks);
+    }
+
     public PlayerRatings.Game game(int id) {
       return games.get(id);
     }
@@ -164,16 +185,13 @@ public record Progress(
     /**
      * The progress of player {@code me}, or null when they have no graded game.
      *
-     * @param folder where leagues and seals are kept
+     * @param folder where the player's book is kept
+     * @param training every answer given in training, and the days the days are counted by
+     * @param keep false while more games are being graded: what is worked out from half of the
+     *     games must not go into the book
      */
-    public Progress of(String me, LocalDate today, Path folder) {
-      return of(me, today, folder, true);
-    }
-
-    /**
-     * @param keep false while more games are being graded (see {@link LeagueBook#upTo})
-     */
-    public Progress of(String me, LocalDate today, Path folder, boolean keep) {
+    public Progress of(
+        String me, LocalDate today, Path folder, Training.Log training, boolean keep) {
       SkillTrack track = tracks.get(me);
       if (track == null) return null;
       List<MyGame> mine = mine(me, track);
@@ -182,14 +200,14 @@ public record Progress(
         if (g.outcome() == 0) continue;
         score.computeIfAbsent(directory.id(g.opponent()), k -> new int[2])[g.won() ? 0 : 1]++;
       }
-      List<Rival> rivals = new ArrayList<>();
       Set<String> hung = new java.util.LinkedHashSet<>(List.of(me));
+      for (String name : Rivals.open(folder).names()) {
+        String id = directory.id(name);
+        if (tracks.containsKey(id)) hung.add(id);
+      }
       tracks.forEach(
           (id, t) -> {
             if (t.points().size() >= PLATE_GAMES && t.sd() <= PLATE_SD) hung.add(id);
-            if (!id.equals(me) && t.points().size() >= LeagueWeek.RIVAL_GAMES) {
-              rivals.add(rival(id, t));
-            }
           });
       for (int i = mine.size() - 1; i >= 0 && hung.size() < PLATES; i--) {
         String id = directory.id(mine.get(i).opponent());
@@ -200,32 +218,57 @@ public record Progress(
         SkillTrack t = tracks.get(id);
         int[] s = score.getOrDefault(id, new int[2]);
         int count = t.points().size();
-        wall.add(new Plate(id, names.get(id), t.level(), count, id.equals(me), s[0], s[1]));
+        wall.add(new Plate(id, names.get(id), t.level(), count, id.equals(me), s[0], s[1], null));
       }
+      wall.addAll(earlier(me, track, today));
       wall.sort(Comparator.comparingDouble((Plate p) -> -p.level()).thenComparing(Plate::name));
-      Set<LocalDate> trained = PlayDays.open(folder).days();
+      Set<LocalDate> trained = new java.util.HashSet<>(PlayDays.open(folder).days());
+      for (var answer : training.answers()) {
+        if (Training.of(answer) == null) continue;
+        trained.add(LocalDate.ofInstant(answer.at(), training.zone()));
+      }
       Set<LocalDate> active = new java.util.HashSet<>(trained);
       for (MyGame g : mine) if (g.day() != null) active.add(g.day());
-      List<LeagueBook.Result> weeks =
-          LeagueBook.open(folder).upTo(today, me, track.level(), mine, rivals, keep);
-      SealBook book = SealBook.open(folder);
+      Bookkeeper.Result account;
+      synchronized (Book.LOCK) {
+        Book book = Book.open(folder, me, today);
+        Bookkeeper.enter(book, mine, track, today);
+        account = Bookkeeper.account(book, training.answers(), trained, training.zone());
+        if (keep) book.save();
+      }
       boolean ranked = mine.stream().map(g -> games.get(g.id())).anyMatch(Library::ranked);
-      List<SealBook.Stamp> fresh =
-          book.stamp(me, SealRules.of(mine, trained, ranked ? 0 : track.common()));
+      Map<String, SkillTrack> shown = new HashMap<>();
+      for (String id : hung) shown.put(id, tracks.get(id));
       return new Progress(
           today,
           me,
           names.get(me),
           track,
           mine,
-          weeks,
+          account.ledger(),
           Streak.of(active, today),
-          book.stamps(),
-          fresh,
+          keep ? account.news() : List.of(),
           List.copyOf(wall),
           peers(me, track.level()),
-          trained,
-          ranked);
+          Set.copyOf(trained),
+          ranked,
+          Map.copyOf(shown));
+    }
+
+    /** The player's plates of earlier: where they stood, as far as it was another place. */
+    private List<Plate> earlier(String me, SkillTrack track, LocalDate today) {
+      List<Plate> plates = new ArrayList<>();
+      double next = track.level();
+      for (int months : EARLIER) {
+        LocalDate day = today.minusMonths(months);
+        SkillTrack.Point then = track.on(day.toEpochDay());
+        if (then == null || track.points().indexOf(then) + 1 < PLATE_GAMES) break;
+        if (Math.abs(then.hindsight() - next) < MOVED) continue;
+        next = then.hindsight();
+        int games = track.points().indexOf(then) + 1;
+        plates.add(new Plate(me, names.get(me), next, games, true, 0, 0, day));
+      }
+      return plates;
     }
 
     private static boolean ranked(PlayerRatings.Game g) {
@@ -301,22 +344,6 @@ public record Progress(
                 g.rating()));
       }
       return List.copyOf(mine);
-    }
-
-    private Rival rival(String id, SkillTrack t) {
-      List<Rival.Game> list = new ArrayList<>();
-      for (SkillTrack.Point p : t.points()) {
-        PlayerRatings.Game g = games.get(p.gameId());
-        boolean black = directory.id(g.black()).equals(id);
-        int outcome = PlayerRatings.outcome(g.result());
-        if (!black) outcome = -outcome;
-        list.add(
-            new Rival.Game(
-                Points.of(p.shown(), p.before(), outcome),
-                outcome > 0,
-                (black ? g.white() : g.black()).trim()));
-      }
-      return new Rival(id, names.get(id), t.level(), list);
     }
   }
 }

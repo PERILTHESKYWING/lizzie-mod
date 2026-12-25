@@ -26,9 +26,9 @@ import javax.swing.KeyStroke;
 import javax.swing.WindowConstants;
 
 /**
- * Progress (Train menu): the player's level and how it moves, their league, their plate on the
- * wall, averages, months and badges, on one page each. The list on the left chooses the page; under
- * it one button fetches new games and grades them.
+ * Progress: the player's level and how it moves, their title, achievements, graphs, months and
+ * plate on the wall, and everybody else in the library, on one page each. The list on the left
+ * chooses the page; under it one button fetches new games and grades them.
  */
 final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   private static final String PAGE = "page";
@@ -45,6 +45,12 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
 
     /** The sound of a stone, when sounds are on. */
     void knock();
+
+    /** Opens the window with the drills. */
+    void train();
+
+    /** The user's list of who is who, as it is written. */
+    String names();
   }
 
   private final App app;
@@ -62,8 +68,23 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   private ProgressFeed feed;
   private String player;
   private Progress data;
-  private ProgressNav.Place place = ProgressNav.Place.LEVEL;
+  private final ProgressAsk ask;
+  private final Desk desk = new Desk();
+  private final ProgressPlayersPage players;
+  private final ProgressPlayerPage one;
+  private ProgressFeatsPage feats;
+  private ProgressPeople people;
+  private ProgressNav.Place place = ProgressNav.Place.OVERVIEW;
+
+  /** The page of one player is open in place of the list of them all. */
+  private boolean single;
+
   private ProgressFilm film;
+  private Ungraded ungraded;
+
+  /** The page to turn to as soon as the figures are there. */
+  private ProgressNav.Place wanted;
+
   private JDialog dialog;
   private Runnable onClose = () -> {};
 
@@ -71,7 +92,10 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     this.app = app;
     this.texts = texts;
     this.seen = seen;
+    ask = new ProgressAsk(texts);
     nav = new ProgressNav(texts, this::go, this::ask);
+    players = new ProgressPlayersPage(this, desk);
+    one = new ProgressPlayerPage(this, desk, () -> go(ProgressNav.Place.PLAYERS));
     foot = new Foot();
     start = new ProgressStart(texts, this::picked, name -> feed.fetchPlayer(name));
     side.add(nav, BorderLayout.CENTER);
@@ -89,11 +113,31 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     keys();
   }
 
-  /** Starts showing what {@code feed} finds. */
-  void begin(ProgressFeed feed) {
+  /**
+   * Starts showing what {@code feed} finds.
+   *
+   * @param first the page to begin with
+   */
+  void begin(ProgressFeed feed, ProgressNav.Place first) {
     this.feed = feed;
-    if (seen.player().isEmpty()) cards.show(stage, START);
+    wanted = first;
+    if (first == ProgressNav.Place.PLAYERS) go(first);
+    else if (seen.player().isEmpty()) cards.show(stage, START);
     feed.open(seen.player());
+  }
+
+  /** Comes to the front, at a page. */
+  void toFront(ProgressNav.Place at) {
+    if (at != null) {
+      wanted = at;
+      go(at);
+    }
+    if (dialog != null) dialog.toFront();
+  }
+
+  /** Takes only some of the library's collections for the list of players. */
+  void tick(java.util.Set<Integer> collections) {
+    feed.tick(collections);
   }
 
   void show(Window owner, Runnable closed) {
@@ -101,7 +145,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     dialog = new JDialog(owner, texts.get("title"), java.awt.Dialog.ModalityType.MODELESS);
     dialog.setContentPane(content);
     dialog.setSize(1200, 820);
-    dialog.setMinimumSize(new Dimension(980, 600));
+    dialog.setMinimumSize(new Dimension(980, 660));
     dialog.setLocationRelativeTo(owner);
     dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
     dialog.addWindowListener(
@@ -117,10 +161,6 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     dialog.setVisible(true);
   }
 
-  void toFront() {
-    if (dialog != null) dialog.toFront();
-  }
-
   boolean isOpen() {
     return dialog != null && dialog.isDisplayable();
   }
@@ -134,37 +174,59 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   private void newPages() {
     for (ProgressPage p : pages.values()) p.leave();
     pages.clear();
-    pages.put(ProgressNav.Place.LEVEL, new ProgressLevelPage(this, this::go));
-    pages.put(ProgressNav.Place.LEAGUE, new ProgressLeaguePage(this));
-    pages.put(ProgressNav.Place.WALL, new ProgressWallPage(this));
-    pages.put(ProgressNav.Place.AVERAGES, new ProgressAveragesPage(this));
+    pages.put(ProgressNav.Place.OVERVIEW, new ProgressLevelPage(this, this::go));
+    pages.put(ProgressNav.Place.TITLES, new ProgressTitlesPage(this));
+    feats = new ProgressFeatsPage(this);
+    pages.put(ProgressNav.Place.FEATS, feats);
+    pages.put(ProgressNav.Place.GRAPHS, new ProgressGraphsPage(this));
     pages.put(ProgressNav.Place.MONTH, new ProgressMonthPage(this, this::play));
-    pages.put(ProgressNav.Place.SEALS, new ProgressSealsPage(this));
+    pages.put(ProgressNav.Place.PLAYERS, players);
+    pages.put(ProgressNav.Place.WALL, new ProgressWallPage(this));
   }
 
   ProgressPage page() {
-    return pages.get(place);
+    return single ? one : pages.get(place);
   }
 
   ProgressNav.Place place() {
     return place;
   }
 
-  /** Turns to a page. */
+  /** Turns to a page; all but the players' need to know who the player is. */
   void go(ProgressNav.Place to) {
     if (film != null) film.finish();
-    if (data == null) return;
-    boolean same = scroll.getViewport().getView() == pages.get(to);
+    if (data == null && to != ProgressNav.Place.PLAYERS) {
+      if (player == null) ask();
+      else ungraded();
+      return;
+    }
+    turn(to, pages.get(to));
+  }
+
+  private void turn(ProgressNav.Place to, ProgressPage next) {
+    boolean same = scroll.getViewport().getView() == next;
     page().leave();
     place = to;
+    single = next == one;
     nav.choose(to);
+    if (to == ProgressNav.Place.FEATS) nav.fresh(false);
+    side.setVisible(true);
     cards.show(stage, PAGE);
     if (!same) {
-      scroll.setViewportView(page());
+      scroll.setViewportView(next);
       scroll.getVerticalScrollBar().setValue(0);
     }
     content.requestFocusInWindow();
-    page().enter();
+    next.enter();
+  }
+
+  @Override
+  public void player(String id) {
+    if (people == null || people.person(id) == null) return;
+    // the same page again is a new page when it shows somebody else
+    if (!id.equals(one.id())) scroll.setViewportView(null);
+    one.look(id);
+    turn(ProgressNav.Place.PLAYERS, one);
   }
 
   /** Asks who the player is. */
@@ -179,6 +241,91 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   private void picked(String name) {
     if (name.equals(player) && data != null) go(place);
     else feed.pick(name);
+  }
+
+  /** The player says who they are on their page: the window goes on with their own figures. */
+  private void become(String name) {
+    wanted = ProgressNav.Place.OVERVIEW;
+    feed.pick(name);
+  }
+
+  @Override
+  public void train() {
+    app.train();
+  }
+
+  @Override
+  public void addPlayers() {
+    ask.players(content, feed::hang, (files, name) -> feed.add(files, name, true));
+  }
+
+  /** What the pages of the players have done. */
+  private final class Desk implements ProgressPlayersPage.Desk {
+    @Override
+    public void addKifus() {
+      ask.files(content, (files, name) -> feed.add(files, name, false));
+    }
+
+    @Override
+    public void gradeAll() {
+      feed.gradeAll();
+    }
+
+    @Override
+    public void gradePlayer(String id) {
+      feed.gradePlayer(id);
+    }
+
+    @Override
+    public void stop() {
+      feed.stop();
+    }
+
+    @Override
+    public void tick(java.util.Set<Integer> collections) {
+      feed.tick(collections);
+    }
+
+    @Override
+    public void depth(int depth) {
+      feed.depth(depth);
+    }
+
+    @Override
+    public void sort(ProgressPeople.Sort by) {
+      feed.sort(by);
+    }
+
+    @Override
+    public void editNames() {
+      ask.names(content, app.names(), feed::names);
+    }
+
+    @Override
+    public void join(String name, String other) {
+      feed.join(name, other);
+    }
+
+    @Override
+    public void hang(String name) {
+      feed.hang(List.of(name));
+    }
+
+    @Override
+    public void takeDown(String id) {
+      feed.takeDown(id);
+    }
+
+    @Override
+    public void me(String name) {
+      become(name);
+    }
+
+    @Override
+    public void alsoIs(ProgressPeople.Person person) {
+      go(ProgressNav.Place.PLAYERS);
+      players.alsoIs(person);
+    }
   }
 
   private void play(Month month, ProgressBoard best) {
@@ -197,7 +344,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     ProgressFilm over = film;
     film = null;
     cards.show(stage, PAGE);
-    side.setVisible(data != null);
+    side.setVisible(true);
     if (over != null) stage.remove(over);
   }
 
@@ -212,6 +359,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
         () -> {
           if (film != null) film.finish();
           else if (start.isVisible() && data != null) go(place);
+          else if (single) go(ProgressNav.Place.PLAYERS);
           else if (dialog != null) dialog.dispose();
         });
   }
@@ -261,18 +409,40 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   }
 
   @Override
+  public void people(ProgressPeople now) {
+    people = now;
+    nav.people(now.all().size());
+    players.people(now);
+    one.people(now);
+    if (single && now.person(one.id()) == null) go(ProgressNav.Place.PLAYERS);
+  }
+
+  @Override
   public void progress(String name, Progress progress) {
     boolean first = !name.equals(player) || data == null;
     if (first) {
       remember(name);
       newPages();
-      place = ProgressNav.Place.LEVEL;
     }
     data = progress;
     nav.show(progress);
-    side.setVisible(film == null);
     for (ProgressPage p : pages.values()) p.show(progress);
-    if (first) go(place);
+    one.show(progress);
+    nav.fresh(feats.news() > 0);
+    if (!first) {
+      side.setVisible(film == null);
+      return;
+    }
+    // somebody who is looking at the players goes on looking
+    boolean looking = place == ProgressNav.Place.PLAYERS && wanted == null && stagesPage();
+    ProgressNav.Place to = wanted == null ? ProgressNav.Place.OVERVIEW : wanted;
+    wanted = null;
+    if (!looking && !(single && to == ProgressNav.Place.PLAYERS)) go(to);
+  }
+
+  /** Whether a page is on view, not the question who the player is. */
+  private boolean stagesPage() {
+    return scroll.isVisible();
   }
 
   private void remember(String name) {
@@ -284,8 +454,20 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   public void nothingGraded(String name, int waiting) {
     remember(name);
     data = null;
-    side.setVisible(false);
-    scroll.setViewportView(new Ungraded(name, waiting));
+    nav.nobody(name);
+    ungraded = new Ungraded(name, waiting);
+    if (wanted == ProgressNav.Place.PLAYERS) wanted = null;
+    else ungraded();
+  }
+
+  /** Shows that no game of the player is graded yet, and what to do about it. */
+  private void ungraded() {
+    page().leave();
+    single = false;
+    place = ProgressNav.Place.OVERVIEW;
+    nav.choose(place);
+    side.setVisible(true);
+    scroll.setViewportView(ungraded);
     cards.show(stage, PAGE);
   }
 
@@ -293,13 +475,16 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   public void nobody() {
     player = null;
     data = null;
-    side.setVisible(false);
-    ask();
+    nav.nobody("");
+    if (wanted == ProgressNav.Place.PLAYERS || place == ProgressNav.Place.PLAYERS) wanted = null;
+    else ask();
   }
 
   @Override
   public void status(ProgressFeed.Status status) {
     foot.show(status);
+    players.status(status);
+    one.status(status);
     if (player == null) start.say(foot.words);
     if (scroll.getViewport().getView() instanceof Ungraded page) page.show(status);
   }
@@ -355,17 +540,29 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
           s.done() == 0
               ? texts.get("fetching")
               : texts.format(s.done() == 1 ? "newGame" : "newGames", s.done());
+      case ADDING ->
+          s.done() == 0
+              ? texts.get("people.adding")
+              : texts.format(s.done() == 1 ? "newGame" : "newGames", s.done());
       case GRADING -> {
         int at = Math.min(s.done() + 1, s.total());
-        yield s.detail().isEmpty()
-            ? texts.format("grading", at, s.total())
-            : texts.format("gradingLeft", at, s.total(), s.detail());
+        if (s.detail().isEmpty()) yield texts.format("grading", at, s.total());
+        int minutes = Integer.parseInt(s.detail());
+        yield minutes < 90
+            ? texts.format("gradingLeft", at, s.total(), minutes)
+            : texts.format("gradingHours", at, s.total(), Math.round(minutes / 60.0));
       }
       case IDLE ->
           switch (s.end()) {
             case UP_TO_DATE -> texts.get("upToDate");
             case NEW_GAMES ->
                 texts.format(s.detail().equals("1") ? "newGame" : "newGames", s.detail());
+            case ADDED ->
+                s.done() == 0
+                    ? texts.get(s.total() > 0 ? "people.there" : "people.noKifus")
+                    : texts.format(s.done() == 1 ? "newGame" : "newGames", s.done());
+            case GRADED -> "";
+            case HUNG -> texts.format(s.done() == 1 ? "wall.hungOne" : "wall.hung", s.done());
             case NO_FOX -> texts.get("noFox");
             case NOBODY -> texts.format("nobody", s.detail());
             case FAILED -> texts.format("failed", s.detail());

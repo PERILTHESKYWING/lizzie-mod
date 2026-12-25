@@ -83,7 +83,7 @@ final class ProgressWallPage extends ProgressPage {
     List<Progress.Plate> plates = new ArrayList<>(data.wall());
     int now = grade(data.level());
     if (mine != now) {
-      Progress.Plate me = plates.stream().filter(Progress.Plate::me).findFirst().orElseThrow();
+      Progress.Plate me = plates.stream().filter(Progress.Plate::own).findFirst().orElseThrow();
       plates.remove(me);
       int at = 0;
       while (at < plates.size() && grade(plates.get(at).level()) >= mine) at++;
@@ -96,10 +96,10 @@ final class ProgressWallPage extends ProgressPage {
     double y = TOP;
     int last = Integer.MIN_VALUE;
     for (Progress.Plate p : plates) {
-      int grade = p.me() ? mine : grade(p.level());
+      int grade = p.own() ? mine : grade(p.level());
       boolean first = grade != last;
       double need = first ? 2 * PLATE + GAP + (x > left ? 20 : 0) : PLATE;
-      if (p.me()) need += 2 * APART;
+      if (p.own()) need += 2 * APART;
       if (x + need > right) {
         x = left;
         y += RAIL;
@@ -111,9 +111,9 @@ final class ProgressWallPage extends ProgressPage {
         x += PLATE + GAP;
         last = grade;
       }
-      if (p.me()) x += APART;
+      if (p.own()) x += APART;
       all.add(new Spot(p, p.name(), x, y));
-      x += PLATE + GAP + (p.me() ? APART : 0);
+      x += PLATE + GAP + (p.own() ? APART : 0);
     }
     return all;
   }
@@ -125,7 +125,7 @@ final class ProgressWallPage extends ProgressPage {
   }
 
   private Spot mine() {
-    return spots.stream().filter(s -> s.plate != null && s.plate.me()).findFirst().orElseThrow();
+    return spots.stream().filter(s -> s.plate != null && s.plate.own()).findFirst().orElseThrow();
   }
 
   @Override
@@ -139,7 +139,7 @@ final class ProgressWallPage extends ProgressPage {
     movedFrom = null;
     if (then != now) {
       for (Spot s : hang(width, then)) {
-        if (s.plate != null && s.plate.me()) movedFrom = new Point((int) s.x, (int) s.y);
+        if (s.plate != null && s.plate.own()) movedFrom = new Point((int) s.x, (int) s.y);
       }
     }
     Spot me = mine();
@@ -220,7 +220,7 @@ final class ProgressWallPage extends ProgressPage {
       }
       boolean over = over(s.x - GAP / 2.0, s.y, PLATE + GAP, TALL);
       if (over) pointed = s;
-      if (s.plate.me()) continue;
+      if (s.plate.own()) continue;
       ProgressPlates.paint(
           g,
           s.words,
@@ -229,9 +229,23 @@ final class ProgressWallPage extends ProgressPage {
           s.y + (over ? 5 : 0),
           PLATE,
           TALL,
-          s.plate == next ? ProgressPlates.Kind.NEXT : ProgressPlates.Kind.PLAYER);
+          s.plate.then() != null
+              ? ProgressPlates.Kind.PAST
+              : s.plate == next ? ProgressPlates.Kind.NEXT : ProgressPlates.Kind.PLAYER);
+      if (s.plate.then() != null) {
+        ProgressArt.leaf(
+            g,
+            Integer.toString(s.plate.then().getMonthValue()),
+            s.x + PLATE / 2.0,
+            s.y + (over ? 5 : 0) + TALL - 25,
+            16,
+            false);
+      } else {
+        String id = s.plate.id();
+        zone(s.x - GAP / 2.0, s.y, PLATE + GAP, TALL, () -> host.player(id));
+      }
     }
-    own(g, pointed != null && pointed.plate.me());
+    own(g, pointed != null && pointed.plate.own());
     if (pointed != null && moved >= 1) tag(g, pointed, width);
   }
 
@@ -243,7 +257,7 @@ final class ProgressWallPage extends ProgressPage {
       Progress.Plate p = spots.get(i).plate;
       if (p == null) break;
       grade = grade(p.level());
-      if (!p.me()) break;
+      if (!p.own()) break;
     }
     String words = grade >= 10 ? texts.get("unit.pro") : texts.grade(grade);
     ProgressStyle.centred(
@@ -259,7 +273,7 @@ final class ProgressWallPage extends ProgressPage {
   /** The nearest plate above the player's that shows a stronger level, or null at the top. */
   static Progress.Plate next(List<Progress.Plate> wall) {
     int place = 0;
-    while (place < wall.size() && !wall.get(place).me()) place++;
+    while (place < wall.size() && !wall.get(place).own()) place++;
     if (place == wall.size()) return null;
     String mine = ProgressTexts.number(wall.get(place).level());
     for (int i = place - 1; i >= 0; i--) {
@@ -268,27 +282,47 @@ final class ProgressWallPage extends ProgressPage {
     return null;
   }
 
+  /** The player's place among everybody; who they were earlier does not count. */
+  static int place(List<Progress.Plate> wall) {
+    int at = 1;
+    for (Progress.Plate p : wall) {
+      if (p.own()) return at;
+      if (p.then() == null) at++;
+    }
+    return at;
+  }
+
+  /** Who a plate is of: a player, or the player of some time ago. */
+  private String who(Progress.Plate p) {
+    return p.then() == null
+        ? p.name()
+        : texts.format("wall.then", texts.month(java.time.YearMonth.from(p.then())));
+  }
+
   /** The place on the wall, and who is the next to pass. */
   private void heading(Graphics2D g, int width) {
     List<Progress.Plate> wall = data.wall();
-    int place = 0;
-    while (place < wall.size() && !wall.get(place).me()) place++;
     double x = ProgressStyle.PAD + 4;
-    ProgressStyle.text(
+    String add = texts.get("wall.add");
+    double bw = buttonWidth(g, add);
+    double room = width - 2 * x - bw - 24;
+    int players = (int) wall.stream().filter(p -> p.then() == null).count();
+    ProgressStyle.fitted(
         g,
-        texts.format("of", texts.place(place + 1), wall.size()),
+        texts.format("of", texts.place(place(wall)), texts.count(players)),
         true,
         34,
         ProgressStyle.TEXT,
         x,
-        46);
+        46,
+        room);
     Progress.Plate above = next(wall);
     String next =
         above == null
             ? texts.get("wall.top")
-            : texts.format("wall.next", above.name(), texts.level(above.level()));
-    ProgressStyle.fitted(
-        g, next, false, ProgressStyle.BODY + 2, ProgressStyle.TEXT, x, 78, width - 2 * x);
+            : texts.format("wall.next", who(above), texts.level(above.level()));
+    ProgressStyle.fitted(g, next, false, ProgressStyle.BODY + 2, ProgressStyle.TEXT, x, 78, room);
+    button(g, add, width - x - bw, 24, true, host::addPlayers);
   }
 
   private void rail(Graphics2D g, double y, int width) {
@@ -345,7 +379,7 @@ final class ProgressWallPage extends ProgressPage {
       double pin = PLATE * 0.94;
       ProgressPins.crest(
           g,
-          data.week().week().league(),
+          data.ledger().title(),
           true,
           x + (PLATE + OWN - pin) / 2,
           y + TALL + OWN - pin - 8,
@@ -362,9 +396,10 @@ final class ProgressWallPage extends ProgressPage {
         s.plate.won() + s.plate.lost() == 0
             ? ""
             : texts.format("wall.score", s.plate.won(), s.plate.lost());
+    String name = who(s.plate);
     List<String> lines = new ArrayList<>(List.of(level, games));
     if (!score.isEmpty()) lines.add(score);
-    double w = ProgressStyle.width(g, s.plate.name(), true, ProgressStyle.HEAD);
+    double w = ProgressStyle.width(g, name, true, ProgressStyle.HEAD);
     for (String l : lines) w = Math.max(w, ProgressStyle.width(g, l, false, ProgressStyle.BODY));
     w = Math.min(w + 36, 330);
     double h = 52 + lines.size() * 26;
@@ -375,7 +410,7 @@ final class ProgressWallPage extends ProgressPage {
     g.fill(new java.awt.geom.RoundRectangle2D.Double(x + 2, y + 7, w, h, 28, 28));
     ProgressStyle.card(g, x, y, w, h, ProgressStyle.CARD);
     ProgressStyle.fitted(
-        g, s.plate.name(), true, ProgressStyle.HEAD, ProgressStyle.TEXT, x + 18, y + 34, w - 30);
+        g, name, true, ProgressStyle.HEAD, ProgressStyle.TEXT, x + 18, y + 34, w - 30);
     double at = y + 62;
     for (String l : lines) {
       ProgressStyle.text(g, l, false, ProgressStyle.BODY, ProgressStyle.MUTED, x + 18, at);

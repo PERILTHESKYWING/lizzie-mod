@@ -1,7 +1,7 @@
 package featurecat.lizzie.gui;
 
-import featurecat.lizzie.progress.League;
-import featurecat.lizzie.progress.Seal;
+import featurecat.lizzie.progress.Feat;
+import featurecat.lizzie.progress.Title;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Composite;
@@ -17,11 +17,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 
 /**
- * The enamel pins of the progress window: a round one for every badge, a shield for every league.
- * One that is not earned yet is the same picture, faded like an old print.
+ * The enamel pins of the progress window: a round one for every achievement, a shield for every
+ * title. One that is not earned yet is the same picture, faded like an old print.
  *
  * <p>All of them lie on one sheet, {@code pins.jpg} with its outlines in {@code pins-mask.png}, in
- * the order of {@link Seal} and then of {@link League}.
+ * the order of {@link Feat} and then of {@link Title}.
  */
 final class ProgressPins {
   private static final int COLUMNS = 9;
@@ -38,12 +38,12 @@ final class ProgressPins {
   private ProgressPins() {}
 
   /** The badge itself, or its place while it is not earned. */
-  static void badge(Graphics2D g, Seal s, boolean earned, double x, double y, double size) {
-    draw(g, s.ordinal(), earned, x, y, size, size, 1);
+  static void badge(Graphics2D g, Feat f, boolean earned, double x, double y, double size) {
+    draw(g, f.ordinal(), earned, x, y, size, size, 1);
   }
 
-  static void crest(Graphics2D g, League l, boolean reached, double x, double y, double size) {
-    draw(g, Seal.values().length + l.ordinal(), reached, x, y, size, size, 1);
+  static void crest(Graphics2D g, Title t, boolean reached, double x, double y, double size) {
+    draw(g, Feat.values().length + t.ordinal(), reached, x, y, size, size, 1);
   }
 
   /**
@@ -53,12 +53,12 @@ final class ProgressPins {
    * @param shown how much of it is there, from 0 to 1
    */
   static void badge(
-      Graphics2D g, Seal s, double x, double y, double size, double usual, double shown) {
-    draw(g, s.ordinal(), true, x, y, size, usual, shown);
+      Graphics2D g, Feat f, double x, double y, double size, double usual, double shown) {
+    draw(g, f.ordinal(), true, x, y, size, usual, shown);
   }
 
-  static void crest(Graphics2D g, League l, double x, double y, double size, double usual) {
-    draw(g, Seal.values().length + l.ordinal(), true, x, y, size, usual, 1);
+  static void crest(Graphics2D g, Title t, double x, double y, double size, double usual) {
+    draw(g, Feat.values().length + t.ordinal(), true, x, y, size, usual, 1);
   }
 
   private static void draw(
@@ -73,7 +73,7 @@ final class ProgressPins {
     if (size <= 0 || shown <= 0) return;
     double scale = Math.max(1, g.getTransform().getScaleX());
     int px = Math.max(8, (int) Math.round(usual * scale));
-    if (KEPT.size() > 220) KEPT.clear();
+    if (KEPT.size() > 400) KEPT.clear();
     BufferedImage im =
         KEPT.computeIfAbsent(index + (coloured ? "c" : "p") + px, k -> make(index, coloured, px));
     Composite before = g.getComposite();
@@ -237,7 +237,7 @@ final class ProgressPins {
       }
     } catch (IOException | IllegalArgumentException e) {
       // no pictures: the names under them still say what they are
-      all = new BufferedImage(COLUMNS * 8, 4 * 8, BufferedImage.TYPE_INT_ARGB);
+      all = new BufferedImage(COLUMNS * 8, 7 * 8, BufferedImage.TYPE_INT_ARGB);
     }
     sheet = new SoftReference<>(all);
     return all;

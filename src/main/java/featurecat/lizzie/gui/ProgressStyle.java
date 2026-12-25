@@ -319,13 +319,19 @@ final class ProgressStyle {
       while (width.applyAsDouble(line.stripTrailing()) > room && line.length() > 1) {
         int end = line.length() - 1;
         while (end > 1 && width.applyAsDouble(line.substring(0, end)) > room) end--;
-        while (end > 1 && Character.getType(line.charAt(end)) == Character.NON_SPACING_MARK) end--;
+        while (end > 1 && belongsTogether(line.charAt(end - 1), line.charAt(end))) end--;
         lines.add(line.substring(0, end));
         line = line.substring(end);
       }
     }
     if (!line.isBlank()) lines.add(line.stripTrailing());
     return lines;
+  }
+
+  /** A mark stays with its letter, and a Thai vowel written first with the letter after it. */
+  private static boolean belongsTogether(char before, char after) {
+    return Character.getType(after) == Character.NON_SPACING_MARK
+        || before >= '\u0E40' && before <= '\u0E44';
   }
 
   /** A Go stone as it lies on a board, lit from the window at the upper left. */

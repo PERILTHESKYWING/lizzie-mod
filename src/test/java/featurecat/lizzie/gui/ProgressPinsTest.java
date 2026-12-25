@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import featurecat.lizzie.progress.League;
-import featurecat.lizzie.progress.Seal;
+import featurecat.lizzie.progress.Feat;
+import featurecat.lizzie.progress.Title;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -46,7 +46,7 @@ class ProgressPinsTest {
   @Test
   void everyBadgeHasAPictureOfItsOwnThatIsPaleUntilItIsEarned() {
     Set<Long> pictures = new HashSet<>();
-    for (Seal s : Seal.values()) {
+    for (Feat s : Feat.values()) {
       Look earned = Look.of(g -> ProgressPins.badge(g, s, true, 10, 10, SIZE));
       Look pale = Look.of(g -> ProgressPins.badge(g, s, false, 10, 10, SIZE));
       assertTrue(earned.inked > SIZE * SIZE / 2, s + " fills its place");
@@ -55,13 +55,13 @@ class ProgressPinsTest {
       assertEquals(0, pale.coloured, s + " shows its colours only when it is earned");
       pictures.add(earned.picture);
     }
-    assertEquals(Seal.values().length, pictures.size());
+    assertEquals(Feat.values().length, pictures.size());
   }
 
   /** A plain disc is nothing to wish for: the picture must be seen before the badge is earned. */
   @Test
   void aBadgeToComeStillShowsItsPicture() {
-    for (Seal s : Seal.values()) {
+    for (Feat s : Feat.values()) {
       BufferedImage im = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
       Graphics2D g = im.createGraphics();
       ProgressPins.badge(g, s, false, 0, 0, SIZE);
@@ -77,16 +77,16 @@ class ProgressPinsTest {
   }
 
   @Test
-  void everyLeagueHasACrestOfItsOwn() {
+  void everyTitleHasACrestOfItsOwn() {
     Set<Long> pictures = new HashSet<>();
-    for (League l : League.values()) {
+    for (Title l : Title.values()) {
       Look crest = Look.of(g -> ProgressPins.crest(g, l, true, 10, 10, SIZE));
       assertTrue(crest.coloured > 250, l + " has colours: " + crest.coloured);
       assertEquals(
           0, Look.of(g -> ProgressPins.crest(g, l, false, 10, 10, SIZE)).coloured, l.name());
       pictures.add(crest.picture);
     }
-    assertEquals(League.values().length, pictures.size());
+    assertEquals(Title.values().length, pictures.size());
   }
 
   @Test

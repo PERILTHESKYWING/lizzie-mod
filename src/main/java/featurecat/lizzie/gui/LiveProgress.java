@@ -7,17 +7,22 @@ import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningExplorerService;
 import featurecat.lizzie.explorer.OpeningFilter;
 import featurecat.lizzie.explorer.OpeningImporter;
+import featurecat.lizzie.progress.Earned;
 import featurecat.lizzie.progress.PlayDays;
 import featurecat.lizzie.progress.Progress;
+import featurecat.lizzie.progress.Training;
 import featurecat.lizzie.rating.PlayerDirectory;
+import featurecat.lizzie.rating.PlayerNames;
+import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.util.StoneSound;
+import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -25,6 +30,8 @@ import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import javax.swing.JLayeredPane;
+import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
 
 /**
@@ -34,17 +41,73 @@ final class LiveProgress {
   /** Records fetched from Fox at once. */
   private static final int DOWNLOADS = 4;
 
+  /** The file of the {@link AnswerLog} in the study folder. */
+  static final String ANSWERS = "answers.jsonl";
+
   private LiveProgress() {}
 
-  /** Where leagues, seals and training days are kept, in the library's folder. */
+  /** Where the player's book, the wall and training days are kept, in the library's folder. */
   static Path folder(Path library) {
     return library.resolve(Progress.FOLDER);
   }
 
+  private static Path folder() {
+    return folder(Config.resolvedWorkDirPath().resolve("opening-explorer"));
+  }
+
   /** Something was trained today: the day counts for the streak. */
   static void trained() {
-    PlayDays.open(folder(Config.resolvedWorkDirPath().resolve("opening-explorer")))
-        .add(LocalDate.now());
+    PlayDays.open(folder()).add(LocalDate.now());
+  }
+
+  /**
+   * Looks after the training what it earned, and shows that where the player is.
+   *
+   * @param answers every answer in training
+   * @param main the main window's layers, for when no other window is in front
+   * @param open shows a page of the progress window
+   */
+  static Earnings earnings(
+      Supplier<List<AnswerLog.Answer>> answers,
+      Supplier<JLayeredPane> main,
+      Consumer<ProgressNav.Place> open) {
+    ExecutorService worker = worker("progress-earned");
+    EarnedCard[] card = {null};
+    return new Earnings(
+        () ->
+            Earned.by(
+                folder(), new Training.Log(answers.get(), ZoneId.systemDefault()), LocalDate.now()),
+        worker,
+        SwingUtilities::invokeLater,
+        news -> {
+          if (card[0] == null) {
+            card[0] =
+                new EarnedCard(
+                    new ProgressTexts(Lizzie.resourceBundle),
+                    () -> front(main),
+                    new StudyMotion(),
+                    open);
+          }
+          card[0].show(news);
+        });
+  }
+
+  private static JLayeredPane front(Supplier<JLayeredPane> main) {
+    Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+    if (active instanceof RootPaneContainer c && active.getWidth() > 2 * EarnedCard.WIDTH) {
+      return c.getLayeredPane();
+    }
+    return main.get();
+  }
+
+  private static ExecutorService worker(String name) {
+    return Executors.newSingleThreadExecutor(
+        r -> {
+          Thread t = new Thread(r, name);
+          t.setDaemon(true);
+          t.setPriority(Thread.MIN_PRIORITY);
+          return t;
+        });
   }
 
   /**
@@ -52,6 +115,8 @@ final class LiveProgress {
    * @param fox where Fox games come from
    * @param collection the collection fetched games go to
    * @param open shows a record on the main board at a move
+   * @param train opens the window with the drills
+   * @param first the page to begin with
    */
   static ProgressWindow open(
       Window owner,
@@ -60,42 +125,38 @@ final class LiveProgress {
       Supplier<OpeningImporter.FoxSource> fox,
       String collection,
       BiConsumer<String, Integer> open,
-      Supplier<Config> config) {
-    ExecutorService worker =
-        Executors.newSingleThreadExecutor(
-            r -> {
-              Thread t = new Thread(r, "progress");
-              t.setDaemon(true);
-              t.setPriority(Thread.MIN_PRIORITY);
-              return t;
-            });
+      Runnable train,
+      Supplier<Config> config,
+      ProgressNav.Place first) {
+    ExecutorService worker = worker("progress");
     Path folder = library.directory();
     ProgressWindow window =
         new ProgressWindow(
-            app(library, open, config),
+            app(library, open, train, config),
             new ProgressTexts(Lizzie.resourceBundle),
             ProgressSeen.open(folder(folder)));
     ProgressFeed feed =
         new ProgressFeed(
             source(library, fox, collection),
             () -> people(folder, foxNicknames.get()),
-            () ->
-                new ProgressFeed.Grading(
-                    PlayerStrengthChoices.DEPTHS[PlayerStrengthChoices.load(folder).depth()],
-                    () -> PlayerStrengthWindow.startKataGo(config.get()),
-                    () -> PlayerStrengthWindow.networkName(config.get())),
+            LiveProgress::training,
+            new ProgressFeed.Grading(
+                () -> RatingEngine.start(config.get()), () -> RatingEngine.network(config.get())),
             LocalDate::now,
             System::currentTimeMillis,
             worker,
             SwingUtilities::invokeLater,
             window);
     window.show(owner, worker::shutdown);
-    window.begin(feed);
+    window.begin(feed, first);
     return window;
   }
 
   private static ProgressWindow.App app(
-      OpeningExplorerService library, BiConsumer<String, Integer> open, Supplier<Config> config) {
+      OpeningExplorerService library,
+      BiConsumer<String, Integer> open,
+      Runnable train,
+      Supplier<Config> config) {
     return new ProgressWindow.App() {
       @Override
       public void openGame(int gameId) {
@@ -115,20 +176,30 @@ final class LiveProgress {
       public void knock() {
         if (config.get().playSound) StoneSound.play();
       }
+
+      @Override
+      public void train() {
+        train.run();
+      }
+
+      @Override
+      public String names() {
+        return PlayerNames.read(library.directory());
+      }
     };
+  }
+
+  /** Every answer ever given in training. */
+  static Training.Log training() {
+    Path file = LiveStudyDesk.folder().resolve(ANSWERS);
+    return new Training.Log(AnswerLog.read(file), ZoneId.systemDefault());
   }
 
   /** Who is who: the user's own list, their Fox nicknames, and the links Fox imports found. */
   static PlayerDirectory people(Path folder, String foxNicknames) {
-    String names = "";
-    try {
-      Path file = folder.resolve(PlayerStrengthWindow.NAMES_FILE);
-      if (Files.isRegularFile(file)) names = Files.readString(file, StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      // without the list, spellings are still joined
-    }
     return PlayerDirectory.of(
-        List.of(names), List.of(foxNicknames == null ? "" : foxNicknames, FoxLinks.read(folder)));
+        List.of(PlayerNames.read(folder)),
+        List.of(foxNicknames == null ? "" : foxNicknames, FoxLinks.read(folder)));
   }
 
   /** The library as the feed's worker reads it: it waits for the library's own thread. */
@@ -141,10 +212,32 @@ final class LiveProgress {
       }
 
       @Override
-      public List<OpeningDatabase.GameRef> games() throws IOException {
+      public List<OpeningDatabase.Collection> collections() throws IOException {
+        CompletableFuture<List<OpeningDatabase.Collection>> list = new CompletableFuture<>();
+        library.collections(list::complete);
+        return LiveProgress.await(list);
+      }
+
+      @Override
+      public List<OpeningDatabase.GameRef> games(Set<Integer> collections) throws IOException {
         CompletableFuture<List<OpeningDatabase.GameRef>> list = new CompletableFuture<>();
-        library.games(OpeningFilter.ALL, list::complete);
-        return await(list);
+        library.games(OpeningFilter.ALL.withCollections(collections), list::complete);
+        return LiveProgress.await(list);
+      }
+
+      @Override
+      public ProgressFeed.Fetch add(
+          List<Path> files, String collection, OpeningImporter.Progress progress) {
+        CompletableFuture<OpeningImporter.Report> report = new CompletableFuture<>();
+        return coming(
+            library.importFiles(
+                files,
+                collection,
+                false,
+                progress,
+                report::complete,
+                message -> report.completeExceptionally(new IOException(message))),
+            report);
       }
 
       @Override
@@ -156,7 +249,7 @@ final class LiveProgress {
       public ProgressFeed.Fetch fetch(
           List<String> accounts, int games, LocalDate from, OpeningImporter.Progress progress) {
         CompletableFuture<OpeningImporter.Report> report = new CompletableFuture<>();
-        OpeningExplorerService.ImportHandle handle =
+        return coming(
             library.importFox(
                 accounts,
                 collection,
@@ -164,18 +257,24 @@ final class LiveProgress {
                 fox.get(),
                 progress,
                 report::complete,
-                message -> report.completeExceptionally(new IOException(message)));
-        return new ProgressFeed.Fetch() {
-          @Override
-          public OpeningImporter.Report await() throws IOException {
-            return LiveProgress.await(report);
-          }
+                message -> report.completeExceptionally(new IOException(message))),
+            report);
+      }
+    };
+  }
 
-          @Override
-          public void cancel() {
-            handle.cancel();
-          }
-        };
+  private static ProgressFeed.Fetch coming(
+      OpeningExplorerService.ImportHandle handle,
+      CompletableFuture<OpeningImporter.Report> report) {
+    return new ProgressFeed.Fetch() {
+      @Override
+      public OpeningImporter.Report await() throws IOException {
+        return LiveProgress.await(report);
+      }
+
+      @Override
+      public void cancel() {
+        handle.cancel();
       }
     };
   }

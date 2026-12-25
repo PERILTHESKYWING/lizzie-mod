@@ -104,9 +104,29 @@ public final class PlayerRatings {
   private PlayerRatings() {}
 
   public static Table of(List<Game> games, PlayerDirectory directory) {
-    // the same names come up again and again, and reading one takes a while
+    UnaryOperator<String> who = remembered(directory);
+    return of(games, directory, LibraryLevels.of(games, who), who);
+  }
+
+  /**
+   * @param tracks the levels of the same games, when they are known already
+   */
+  public static Table of(
+      List<Game> games, PlayerDirectory directory, Map<String, SkillTrack> tracks) {
+    return of(games, directory, tracks, remembered(directory));
+  }
+
+  /** The same names come up again and again, and reading one takes a while. */
+  private static UnaryOperator<String> remembered(PlayerDirectory directory) {
     Map<String, String> ids = new HashMap<>();
-    UnaryOperator<String> who = name -> ids.computeIfAbsent(name, directory::id);
+    return name -> ids.computeIfAbsent(name, directory::id);
+  }
+
+  private static Table of(
+      List<Game> games,
+      PlayerDirectory directory,
+      Map<String, SkillTrack> tracks,
+      UnaryOperator<String> who) {
     Map<Integer, Game> byId = new HashMap<>();
     Map<String, Map<String, Integer>> spellings = new HashMap<>();
     List<Game> samePlayer = new ArrayList<>();
@@ -122,15 +142,14 @@ public final class PlayerRatings {
       if (g.rating().white().counts()) spelling(spellings, w, g.white());
     }
     List<Player> players = new ArrayList<>();
-    LibraryLevels.of(games, who)
-        .forEach(
-            (id, track) -> {
-              List<Performance> played = new ArrayList<>();
-              for (SkillTrack.Point p : track.points()) {
-                played.add(performance(byId.get(p.gameId()), p, id, who));
-              }
-              players.add(player(id, track, played, spellings.get(id), directory));
-            });
+    tracks.forEach(
+        (id, track) -> {
+          List<Performance> played = new ArrayList<>();
+          for (SkillTrack.Point p : track.points()) {
+            played.add(performance(byId.get(p.gameId()), p, id, who));
+          }
+          players.add(player(id, track, played, spellings.get(id), directory));
+        });
     players.sort(
         Comparator.comparingInt((Player p) -> -p.games().size())
             .thenComparing(p -> -p.strength())

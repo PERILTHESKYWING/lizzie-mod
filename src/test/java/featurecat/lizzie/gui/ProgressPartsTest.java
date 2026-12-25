@@ -5,12 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import featurecat.lizzie.progress.League;
-import featurecat.lizzie.progress.LeagueWeek;
+import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.rating.KifuGame;
 import java.nio.file.Path;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -48,24 +46,44 @@ class ProgressPartsTest {
   }
 
   @Test
-  void thePlateToPassIsOneThatShowsAStrongerLevel() {
-    Progress.Plate strong = new Progress.Plate("a", "a", -1.2, 1, false, 0, 1);
-    Progress.Plate equal = new Progress.Plate("b", "b", -2.49, 1, false, 0, 1);
-    Progress.Plate me = new Progress.Plate("me", "me", -2.51, 9, true, 0, 0);
-    assertEquals(strong, ProgressWallPage.next(List.of(strong, equal, me)));
-    assertNull(ProgressWallPage.next(List.of(equal, me)), "both read 4.5 kyu");
-    assertNull(ProgressWallPage.next(List.of(me, strong)));
+  void aRangeSaysWhatBothSidesShareOnce() {
+    ProgressTexts en = texts("en-US");
+    assertEquals("5.7 \u2013 4.6 kyu", en.range(-3.7, -2.6));
+    assertEquals("1.2 kyu \u2013 1.4 dan", en.range(0.8, 1.4));
+    assertEquals("3.8 dan", en.range(3.8, 3.8));
   }
 
   @Test
-  void aTableOfNothingButOwnWeeksIsToldApart() {
-    LocalDate monday = LocalDate.of(2026, 12, 21);
-    LeagueWeek.Seat week = new LeagueWeek.Seat("", 2, List.of(), monday.minusDays(7));
-    LeagueWeek.Seat player = new LeagueWeek.Seat("Lee", 2, List.of(), null);
-    assertTrue(
-        ProgressLeaguePage.weeksOnly(new LeagueWeek(monday, League.HUMBLE, List.of(week, week))));
-    assertFalse(
-        ProgressLeaguePage.weeksOnly(new LeagueWeek(monday, League.HUMBLE, List.of(week, player))));
+  void aThaiWordIsNotBrokenBetweenAVowelAndItsLetter() {
+    String word = "\u0E27\u0E31\u0E19\u0E40\u0E25\u0E48\u0E32";
+    for (int room = 3; room < 7; room++) {
+      for (String line : ProgressStyle.wrap(word, String::length, room)) {
+        assertFalse(line.endsWith("\u0E40"), line);
+      }
+    }
+  }
+
+  @Test
+  void quartersOfAStoneAreToldAsPoints() {
+    ProgressTexts en = texts("en-US");
+    assertEquals("Won by 0.5", ProgressLevelPage.verdict(en, result(1, "B+0.25")));
+    assertEquals("Lost by 7.5", ProgressLevelPage.verdict(en, result(-1, "W+3.75")));
+    assertEquals("Won by 3.5", ProgressLevelPage.verdict(en, result(1, "B+3.5")));
+    assertEquals("Won by 12", ProgressLevelPage.verdict(en, result(1, "B+12")));
+  }
+
+  private static MyGame result(int outcome, String result) {
+    return new MyGame(1, null, "Lee", 1, 1, 1, true, outcome, result, 1, 1, 1, 1, 0, null);
+  }
+
+  @Test
+  void thePlateToPassIsOneThatShowsAStrongerLevel() {
+    Progress.Plate strong = new Progress.Plate("a", "a", -1.2, 1, false, 0, 1, null);
+    Progress.Plate equal = new Progress.Plate("b", "b", -2.49, 1, false, 0, 1, null);
+    Progress.Plate me = new Progress.Plate("me", "me", -2.51, 9, true, 0, 0, null);
+    assertEquals(strong, ProgressWallPage.next(List.of(strong, equal, me)));
+    assertNull(ProgressWallPage.next(List.of(equal, me)), "both read 4.5 kyu");
+    assertNull(ProgressWallPage.next(List.of(me, strong)));
   }
 
   @Test
@@ -95,11 +113,11 @@ class ProgressPartsTest {
     assertEquals("", seen.player());
     seen.player("me");
     seen.put("level", 3.5);
-    seen.put("seals", "WINS_3");
+    seen.put("feats", "WINS=2");
     ProgressSeen again = ProgressSeen.open(dir.resolve("progress"));
     assertEquals("me", again.player());
     assertEquals(3.5, again.number("level", 0));
-    assertEquals("WINS_3", again.text("seals"));
+    assertEquals("WINS=2", again.text("feats"));
     again.player("other");
     assertEquals(0, ProgressSeen.open(dir.resolve("progress")).number("level", 0));
   }

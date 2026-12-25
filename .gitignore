@@ -29,3 +29,5 @@ run.log
 
 # Written by the fork build workflows
 src/main/resources/mod-build.properties
+# left by javac when it crashes or is stopped
+javac.*.args
