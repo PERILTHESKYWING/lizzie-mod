@@ -1,7 +1,0 @@
-- Progress has its own button in the main window and is a game against yourself now. Points come from your games and from every kind of training, and carry you through 20 titles named after the animals of Go, from the frog in the well to the axe that rotted while its owner watched a game. The leagues are gone.
-- 36 achievements to earn again and again: the badge first, then three stars, the last of which take months or years. When training earns one, a card with the badge slides in.
-- Points and achievements start on the day you first open Progress. Older games still set your level and fill the graphs, but a library loaded in one go no longer hands out everything at once.
-- More to see: a front page with your level as a hill and this week racing last week and your best one, a Graphs page (level, points lost, points earned, games, training over 30 days to all time), you now beside you some time ago, and your own best days, weeks and months.
-- Player strength is the Players page of Progress, in the same look. A player's level weighs every game with its opponent, its result and the ranks in the records instead of taking the plain average of the grades, which put kyu players at dan level. Open anybody to see their level over time next to yours; for dan players Zhangqi's own grade of each game stands in a column of its own.
-- Name plates: "Add players" hangs a whole list of Fox names or a folder of kifus on the wall at once, and your own plate of a while ago hangs there too.
-- Kifus, grades and names that are already in the library stay as they are.
