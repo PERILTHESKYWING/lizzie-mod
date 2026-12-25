@@ -131,9 +131,7 @@ abstract class ProgressPage extends JComponent {
 
   abstract int heightFor(int width);
 
-  /**
-   * Paints a page of the phone from top to bottom; how far down it came is the page's height.
-   */
+  /** Paints a page of the phone from top to bottom; how far down it came is the page's height. */
   double lay(Graphics2D g, int width) {
     return 0;
   }

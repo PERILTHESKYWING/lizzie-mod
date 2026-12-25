@@ -49,7 +49,19 @@ is a fix here and both always say the same.
 - The tools' files (`/study/...`) are kept in the browser's database by `store.js`; the settings in `localStorage`.
 - `ask.js` answers the tools: from the computer when it is there, else with the phone's networks and fewer visits.
 
-Quiet music, Progress, the tsumego creator and the problem hunt are on the computer only.
+Progress is the desktop's too, but its games and their grades are on the computer:
+
+- The computer works everything out and packs what the pages need (`progress/Pocket`, about 200 KB for 180 games);
+  `gui/PhoneProgress` keeps the last package, so Progress opens without the computer.
+- `gui/Phone*Page` lay out the desktop's pages one card below the other, from the same parts. For that `logic/build.sh`
+  opens the desktop's classes up (`Progress*.java` lose their `private` and the pages their `final`): a part renamed on
+  the desktop has to be renamed there, too, and the compiler says so.
+- `exchange.js` sends the training of the phone to the computer and brings the computer's here, so it counts on both. It
+  asks how the computer is doing every 2.5 s while that works and Progress is open, and not at all otherwise.
+- `progress.js` is the screen around the pages: Update, what the computer is doing, and what stands there before the
+  first package.
+
+Quiet music, the tsumego creator and the problem hunt are on the computer only.
 
 ```sh
 mobile/logic/build.sh             # needs a JDK 21 and Maven; --words only the texts and pictures
@@ -97,6 +109,14 @@ scans it (`lib/jsqr.js`). `pc.js` opens a WebRTC data channel straight to the ad
 | `review` | the coach looks at a position: `profile`, `visits`, `seconds`, `ahead` | the same |
 | `player` | `name` on Fox | `uid`, empty when nobody has that name |
 | `save` | `game`, `day`, `title`, `sgf` | when it is written |
+| `progress` | `answers` given here, `from` which of its own to send, `have` the mark of the package kept here, `update` to fetch and grade | `answers`, `count`, `more`, `busy`, `words`, `missing` (`nobody`, `ungraded`), and `packed` with its `mark` when there is a new one |
+| `answers` | the same exchange of training without the package | `answers`, `count`, `more` |
+| `players`, `person` | the list of players; one of them (`who`) | rows; the player with games and level |
+| `record` | `game` by its number | `sgf` |
+| `grade`, `stop` | grade the games of `who`; stop grading | at once, `progress` tells how it goes |
+| `me`, `hang`, `takeDown` | "This is me" for `name`; hang the plate of `name`; take down `who`'s | at once |
+
+Texts over 60,000 letters go in pieces, both ways: `+` and a part, the last one `.` and the rest.
 
 An answer with `error` says what went wrong. Without the computer the phone uses its own networks; when it comes back,
 an analysis that is still on moves over to it. Games wait in `outbox.js` until they were taken.

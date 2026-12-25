@@ -88,17 +88,6 @@ class AnswerLogTest {
 
   private static AnswerLog.Answer answer(Instant at, String kind, boolean ok, int level) {
     return new AnswerLog.Answer(
-        at,
-        kind,
-        "00ff",
-        "3",
-        "4",
-        ok,
-        level,
-        1.5,
-        "",
-        0,
-        "classic-1",
-        5200);
+        at, kind, "00ff", "3", "4", ok, level, 1.5, "", 0, "classic-1", 5200);
   }
 }

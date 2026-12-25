@@ -248,8 +248,7 @@ public class Graphics2D extends Graphics {
       double py = y + (i / 2) * height;
       across[i] =
           px * transform.getScaleX() + py * transform.getShearX() + transform.getTranslateX();
-      down[i] =
-          px * transform.getShearY() + py * transform.getScaleY() + transform.getTranslateY();
+      down[i] = px * transform.getShearY() + py * transform.getScaleY() + transform.getTranslateY();
     }
     double left = Math.min(Math.min(across[0], across[1]), Math.min(across[2], across[3]));
     double top = Math.min(Math.min(down[0], down[1]), Math.min(down[2], down[3]));

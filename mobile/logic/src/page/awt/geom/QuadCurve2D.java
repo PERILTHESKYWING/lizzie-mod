@@ -6,8 +6,7 @@ public abstract class QuadCurve2D implements Shape {
   public static class Double extends QuadCurve2D {
     private final double[] points;
 
-    public Double(
-        double fromX, double fromY, double overX, double overY, double toX, double toY) {
+    public Double(double fromX, double fromY, double overX, double overY, double toX, double toY) {
       points = new double[] {fromX, fromY, overX, overY, toX, toY};
     }
 

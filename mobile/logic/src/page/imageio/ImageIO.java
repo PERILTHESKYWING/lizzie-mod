@@ -12,8 +12,7 @@ public final class ImageIO {
   private ImageIO() {}
 
   public static BufferedImage read(InputStream file) throws IOException {
-    CanvasImageSource picture =
-        picture(new String(file.readAllBytes(), StandardCharsets.UTF_8));
+    CanvasImageSource picture = picture(new String(file.readAllBytes(), StandardCharsets.UTF_8));
     return picture == null ? null : new BufferedImage(picture, width(picture), height(picture));
   }
 

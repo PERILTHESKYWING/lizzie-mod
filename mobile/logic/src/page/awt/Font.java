@@ -20,7 +20,9 @@ public class Font {
   /** The typeface of the study tools, which the page loads before one opens. */
   private static final String STUDY = "'Lizzie Study', system-ui, sans-serif";
 
-  /** The brush writing of the name plates; the browser takes a letter from the first that has it. */
+  /**
+   * The brush writing of the name plates; the browser takes a letter from the first that has it.
+   */
   private static final String PLATES =
       "'Lizzie Plates', 'Lizzie Names', 'Kaiti SC', 'STKaiti', serif";
 

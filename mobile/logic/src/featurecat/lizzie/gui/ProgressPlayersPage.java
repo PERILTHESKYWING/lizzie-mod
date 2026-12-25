@@ -232,14 +232,7 @@ final class ProgressPlayersPage extends ProgressPage {
       if (on == g) ProgressStyle.card(g, PAD, y, w, end - y, ProgressStyle.CARD);
       end =
           ProgressStyle.lines(
-              on,
-              words,
-              false,
-              ProgressStyle.BODY,
-              ProgressStyle.TEXT,
-              PAD + SIDE,
-              y + 36,
-              in);
+              on, words, false, ProgressStyle.BODY, ProgressStyle.TEXT, PAD + SIDE, y + 36, in);
       if (failed) {
         button(on, "Try again", PAD + SIDE, end - 6, false, this::load);
         end += BUTTON + 14;

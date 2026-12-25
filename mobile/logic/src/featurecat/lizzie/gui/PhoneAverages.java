@@ -80,8 +80,7 @@ final class PhoneAverages extends ProgressAverages {
     boolean beside = column.contains(Split.COLOUR);
     double lx = beside ? x + w - 22 - ProgressStyle.width(g, words, false, size) : from + 32;
     double ly = beside ? y + 38 : y + foot - 32;
-    ProgressStyle.fitted(
-        g, words, false, size, ProgressStyle.MUTED, lx, ly, x + w - 14 - lx);
+    ProgressStyle.fitted(g, words, false, size, ProgressStyle.MUTED, lx, ly, x + w - 14 - lx);
     return new Point2D.Double(lx - 32, ly);
   }
 }

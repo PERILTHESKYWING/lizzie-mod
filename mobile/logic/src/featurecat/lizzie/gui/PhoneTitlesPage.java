@@ -52,11 +52,11 @@ final class PhoneTitlesPage extends ProgressTitlesPage {
     below = y;
     y = named(g, PAD, y, w) + GAP;
     int lines = shown(Records.of(data.ledger(), span, data.today())).size();
-    double tall = 66 + lines * LINE + 16;
+    double tall = 66 + lines * LINE + 22;
     // the desktop's card is always as high as the one beside it
     ProgressStyle.card(g, PAD, y, w, tall, ProgressStyle.CARD);
     Shape clip = g.getClip();
-    g.clip(new Rectangle2D.Double(PAD, y, w, tall - 16));
+    g.clip(new Rectangle2D.Double(PAD, y, w, tall - 20));
     records(g, PAD, y, w);
     g.setClip(clip);
     return y + tall + GAP;

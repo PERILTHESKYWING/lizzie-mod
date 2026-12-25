@@ -109,14 +109,7 @@ final class PhonePlayerPage extends ProgressPlayerPage {
     if (person == null) {
       double end =
           ProgressStyle.lines(
-              g,
-              said,
-              false,
-              ProgressStyle.BODY,
-              ProgressStyle.TEXT,
-              PAD + 4,
-              SCENE + 36,
-              w - 8);
+              g, said, false, ProgressStyle.BODY, ProgressStyle.TEXT, PAD + 4, SCENE + 36, w - 8);
       return end + GAP;
     }
     head(g, PAD, w);
@@ -200,14 +193,7 @@ final class PhonePlayerPage extends ProgressPlayerPage {
       button(g, stop, x, y, true, desk::stop);
       double at = x + buttonWidth(g, stop) + 14;
       ProgressStyle.fitted(
-          g,
-          status.words(),
-          false,
-          ProgressStyle.BODY,
-          ProgressStyle.TEXT,
-          at,
-          y + 28,
-          x + w - at);
+          g, status.words(), false, ProgressStyle.BODY, ProgressStyle.TEXT, at, y + 28, x + w - at);
       return y + BUTTON + 3 + GAP;
     }
     double[] at = {x, y};
@@ -280,12 +266,7 @@ final class PhonePlayerPage extends ProgressPlayerPage {
     if (game < 0) return end;
     String words = "Open this game";
     button(
-        g,
-        words,
-        x + (w - buttonWidth(g, words)) / 2,
-        end + 12,
-        false,
-        () -> host.openGame(game));
+        g, words, x + (w - buttonWidth(g, words)) / 2, end + 12, false, () -> host.openGame(game));
     return end + 12 + BUTTON + 4;
   }
 
@@ -349,8 +330,7 @@ final class PhonePlayerPage extends ProgressPlayerPage {
     double tall = 56 + games.size() * LINE + 8.0;
     ProgressStyle.card(g, x, y, w, tall, ProgressStyle.CARD);
     String head = texts.games(games.size());
-    ProgressStyle.text(
-        g, head, true, ProgressStyle.HEAD - 2, ProgressStyle.TEXT, x + SIDE, y + 38);
+    ProgressStyle.text(g, head, true, ProgressStyle.HEAD - 2, ProgressStyle.TEXT, x + SIDE, y + 38);
     ProgressStyle.right(
         g,
         texts.get("playedAt"),

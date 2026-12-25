@@ -90,8 +90,7 @@ final class Tiles {
   private void paint(int i) {
     Tile tile = tiles[i];
     tile.stale = false;
-    CanvasRenderingContext2D context =
-        (CanvasRenderingContext2D) tile.canvas.getContext("2d");
+    CanvasRenderingContext2D context = (CanvasRenderingContext2D) tile.canvas.getContext("2d");
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, tile.canvas.getWidth(), tile.canvas.getHeight());
     Graphics2D g = new Graphics2D(() -> context, pixels);

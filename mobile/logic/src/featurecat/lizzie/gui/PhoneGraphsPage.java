@@ -103,8 +103,7 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
   private void small(Graphics2D g, Graph k, double x, double y, double w) {
     boolean on = k == graph;
     int in = 12;
-    ProgressStyle.card(
-        g, x, y, w, SMALL_TILE - 4, on ? ProgressStyle.RAISED : ProgressStyle.CARD);
+    ProgressStyle.card(g, x, y, w, SMALL_TILE - 4, on ? ProgressStyle.RAISED : ProgressStyle.CARD);
     double room = w - 2 * in;
     int body = ProgressStyle.BODY;
     ProgressStyle.fitted(g, name(k), true, body, ProgressStyle.TEXT, x + in, y + 25, room);

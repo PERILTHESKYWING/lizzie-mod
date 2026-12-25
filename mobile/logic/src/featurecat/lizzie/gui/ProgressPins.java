@@ -2,9 +2,9 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.progress.Feat;
 import featurecat.lizzie.progress.Title;
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Composite;
-import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.WritableRaster;

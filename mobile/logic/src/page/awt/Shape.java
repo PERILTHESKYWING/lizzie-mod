@@ -61,8 +61,7 @@ public interface Shape {
     }
 
     /** Angles in degrees from three o'clock against the clock, as Java counts them. */
-    public void arc(
-        double x, double y, double across, double down, double start, double extent) {
+    public void arc(double x, double y, double across, double down, double start, double extent) {
       double from = -Math.toRadians(start);
       double to = -Math.toRadians(start + extent);
       context.moveTo(x + across * Math.cos(from), y + down * Math.sin(from));

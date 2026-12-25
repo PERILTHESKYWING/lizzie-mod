@@ -19,10 +19,7 @@ public abstract class Line2D implements Shape {
     @Override
     public Rectangle2D reach() {
       return new Rectangle2D.Double(
-          Math.min(fromX, toX),
-          Math.min(fromY, toY),
-          Math.abs(toX - fromX),
-          Math.abs(toY - fromY));
+          Math.min(fromX, toX), Math.min(fromY, toY), Math.abs(toX - fromX), Math.abs(toY - fromY));
     }
 
     @Override

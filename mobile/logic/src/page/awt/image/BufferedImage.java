@@ -91,8 +91,7 @@ public class BufferedImage {
   /** The colours of a part of the picture, with how clear they are in the upper bits. */
   public int[] getRGB(int x, int y, int width, int height, int[] into, int from, int row) {
     int[] rgb = into == null ? new int[from + row * height] : into;
-    Uint8ClampedArray bytes =
-        context().getImageData(left + x, top + y, width, height).getData();
+    Uint8ClampedArray bytes = context().getImageData(left + x, top + y, width, height).getData();
     for (int i = 0; i < width * height; i++) {
       rgb[from + i / width * row + i % width] =
           bytes.get(4 * i + 3) << 24

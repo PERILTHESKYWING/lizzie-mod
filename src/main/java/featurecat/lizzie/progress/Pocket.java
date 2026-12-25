@@ -140,8 +140,8 @@ public final class Pocket {
   // ---- at the phone
 
   /**
-   * Takes what the computer packed, its book included; a step reached here that the computer did not
-   * know of yet stays reached.
+   * Takes what the computer packed, its book included; a step reached here that the computer did
+   * not know of yet stays reached.
    *
    * @param folder where the phone keeps its copy of the book
    */

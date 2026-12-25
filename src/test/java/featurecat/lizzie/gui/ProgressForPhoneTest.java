@@ -137,8 +137,21 @@ class ProgressForPhoneTest {
         new OpeningDatabase.GameRef(
             id,
             new GameMetadata(
-                black, white, "", "", "2026-12-0" + id, "", "", "", "B+R", 19, 19, "Chinese", 7.5,
-                0, "a.sgf"),
+                black,
+                white,
+                "",
+                "",
+                "2026-12-0" + id,
+                "",
+                "",
+                "",
+                "B+R",
+                19,
+                19,
+                "Chinese",
+                7.5,
+                0,
+                "a.sgf"),
             true));
   }
 
@@ -201,8 +214,7 @@ class ProgressForPhoneTest {
       said.getJSONArray("answers").forEach(line -> lines.add((String) line));
       there.take(lines);
       assertEquals(answers.all(), there.all());
-      assertEquals(
-          Set.of(TODAY.minusDays(3)), PlayDays.open(LiveProgress.folder(dir)).days());
+      assertEquals(Set.of(TODAY.minusDays(3)), PlayDays.open(LiveProgress.folder(dir)).days());
       assertEquals(0, ask("answers", "from", 2).getJSONArray("answers").length());
       assertEquals(0, opened, "for that the library is not read");
       assertEquals(2, ask("progress", "from", 7).getJSONArray("answers").length());

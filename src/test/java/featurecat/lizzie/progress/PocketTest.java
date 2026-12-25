@@ -152,8 +152,7 @@ class PocketTest {
     assertEquals(TODAY.minusDays(40), ledger.since());
     assertTrue(ledger.points() > 0);
     // and is the one training goes to
-    Training.Log training =
-        new Training.Log(Games.puzzles(TODAY, 1, 30).answers(), ZoneOffset.UTC);
+    Training.Log training = new Training.Log(Games.puzzles(TODAY, 1, 30).answers(), ZoneOffset.UTC);
     assertFalse(Earned.by(phone, training, TODAY).isEmpty());
   }
 }

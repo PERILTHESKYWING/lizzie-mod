@@ -585,8 +585,7 @@ final class OpeningExplorerPanel extends JPanel {
   }
 
   /** The library for Progress on the user's phone. */
-  ProgressForPhone.Library forPhone(
-      java.util.function.Supplier<featurecat.lizzie.Config> config) {
+  ProgressForPhone.Library forPhone(java.util.function.Supplier<featurecat.lizzie.Config> config) {
     java.util.concurrent.Executor worker = LiveProgress.worker("phone-progress-feed");
     return new ProgressForPhone.Library() {
       @Override
@@ -595,8 +594,7 @@ final class OpeningExplorerPanel extends JPanel {
       }
 
       @Override
-      public ProgressFeed feed(
-          ProgressFeed.View view, java.util.function.Consumer<Runnable> post) {
+      public ProgressFeed feed(ProgressFeed.View view, java.util.function.Consumer<Runnable> post) {
         return LiveProgress.feed(
             service,
             () -> settings.foxNicknames,

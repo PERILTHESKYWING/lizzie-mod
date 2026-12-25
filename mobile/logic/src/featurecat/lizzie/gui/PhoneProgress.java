@@ -34,8 +34,8 @@ import org.teavm.jso.JSObject;
 import org.teavm.jso.dom.html.HTMLElement;
 
 /**
- * Progress on the phone: the desktop's pages with what the computer packed ({@link Pocket}) and
- * the training of both. The page keeps the last package, so it opens without the computer, too.
+ * Progress on the phone: the desktop's pages with what the computer packed ({@link Pocket}) and the
+ * training of both. The page keeps the last package, so it opens without the computer, too.
  */
 public final class PhoneProgress {
   /** What the page does for Progress. */

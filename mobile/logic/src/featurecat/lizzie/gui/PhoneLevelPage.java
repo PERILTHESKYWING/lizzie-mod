@@ -143,8 +143,7 @@ final class PhoneLevelPage extends ProgressLevelPage {
     long[] now = race.now();
     long points = now[now.length - 1];
     int head = ProgressStyle.HEAD - 2;
-    ProgressStyle.text(
-        g, texts.get("week.this"), true, head, ProgressStyle.TEXT, x + SIDE, y + 36);
+    ProgressStyle.text(g, texts.get("week.this"), true, head, ProgressStyle.TEXT, x + SIDE, y + 36);
     String sum = texts.format("points.sum", texts.count(points));
     ProgressStyle.right(g, sum, true, head, ProgressStyle.TEXT, x + w - SIDE, y + 36);
     ProgressStyle.lines(

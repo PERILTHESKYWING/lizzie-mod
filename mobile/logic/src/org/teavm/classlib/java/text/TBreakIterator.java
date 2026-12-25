@@ -10,7 +10,8 @@ public final class TBreakIterator {
   public static final int DONE = -1;
 
   /** Marks that never begin a line. */
-  private static final String CLOSING = ",.;:!?)]}%\u2019\u201d\u3001\u3002\uff0c\uff01\uff1f\uff1a\uff1b\uff09";
+  private static final String CLOSING =
+      ",.;:!?)]}%\u2019\u201d\u3001\u3002\uff0c\uff01\uff1f\uff1a\uff1b\uff09";
 
   private String text = "";
   private int at;

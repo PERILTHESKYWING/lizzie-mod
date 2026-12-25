@@ -66,8 +66,7 @@ final class PhoneMonthPage extends ProgressMonthPage {
     if (board != null) board.paint(g, left, y + SIDE, side, board.moves());
     double base = y + SIDE + side + 34;
     String best = texts.format("month.best", texts.level(m.shown()));
-    ProgressStyle.fitted(
-        g, best, true, ProgressStyle.BODY + 2, ProgressStyle.TEXT, left, base, in);
+    ProgressStyle.fitted(g, best, true, ProgressStyle.BODY + 2, ProgressStyle.TEXT, left, base, in);
     String against = texts.format("against", m.opponent(), texts.day(m.day()));
     ProgressStyle.fitted(
         g, against, false, ProgressStyle.BODY, ProgressStyle.TEXT, left, base + 28, in);
