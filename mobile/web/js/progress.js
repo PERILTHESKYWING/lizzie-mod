@@ -187,6 +187,7 @@ export class ProgressView {
 
   fit() {
     if (!this.shown) return;
+    this.update.hidden = !this.desk.pc.paired;
     const width = Math.min(WIDEST, this.roll.clientWidth);
     this.holder.style.width = `${width}px`;
     this.study.zoom(SCALE);

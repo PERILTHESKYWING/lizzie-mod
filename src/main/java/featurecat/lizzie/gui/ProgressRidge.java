@@ -38,6 +38,9 @@ final class ProgressRidge {
   /** How far beyond the path the ground is still seen before it is lost in the mist. */
   private static final double MIST = 60;
 
+  /** On a hill as narrow as a phone's the pines keep below the path. */
+  private static final double NARROW = 520;
+
   private static final Color PATH = new Color(0xF6, 0xC6, 0x55);
 
   private record Node(double day, double level, double sd, int game) {}
@@ -295,7 +298,8 @@ final class ProgressRidge {
     }
     g.setRenderingHint(
         RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-    double end = (right - area.getX()) * drawn;
+    // on a whole pixel, or the slices of the mist would show their edges
+    double end = Math.round((right - area.getX()) * drawn * scale) / scale;
     strip(g, area, scale, 0, end);
     Composite before = g.getComposite();
     double step = 2 / scale;
@@ -315,6 +319,7 @@ final class ProgressRidge {
     record Pine(double x, double foot, double h, double tone) {}
     List<Pine> pines = new ArrayList<>();
     double right = area.getX() + (area.getWidth() - AHEAD) * drawn;
+    boolean narrow = area.getWidth() < NARROW;
     for (Node n : nodes) {
       Double how = won.get(n.game);
       if (how == null) continue;
@@ -325,8 +330,12 @@ final class ProgressRidge {
       // they come up behind the path as it is walked
       double grown = StudyMotion.settle(Math.max(0, Math.min(1, (right - x) / 60)));
       if (grown <= 0) continue;
-      double foot = y(at(from + (x - area.getX()) / perDay), top, bottom) + 5 + 62 * deep * deep;
       double h = (17 + 13 * how) * (1 + 0.45 * deep) * grown;
+      double foot = y(at(from + (x - area.getX()) / perDay), top, bottom);
+      // where they stand close together they would hide the path
+      foot += narrow ? h + 3 + 34 * deep * deep : 5 + 62 * deep * deep;
+      // nor may they stand on the dates at its foot
+      if (narrow) foot = Math.min(foot, area.getMaxY() - 36);
       pines.add(new Pine(x, foot, h, (seed >>> 24 & 0xff) / 255.0));
     }
     pines.sort(java.util.Comparator.comparingDouble(Pine::foot));

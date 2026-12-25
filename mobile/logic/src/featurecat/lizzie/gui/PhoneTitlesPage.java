@@ -1,10 +1,13 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.progress.Records;
 import featurecat.lizzie.progress.Title;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.geom.Line2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.time.LocalDate;
 
@@ -48,8 +51,15 @@ final class PhoneTitlesPage extends ProgressTitlesPage {
     y = road(g, PAD, y, w) + GAP;
     below = y;
     y = named(g, PAD, y, w) + GAP;
+    int lines = shown(Records.of(data.ledger(), span, data.today())).size();
+    double tall = 66 + lines * LINE + 16;
+    // the desktop's card is always as high as the one beside it
+    ProgressStyle.card(g, PAD, y, w, tall, ProgressStyle.CARD);
+    Shape clip = g.getClip();
+    g.clip(new Rectangle2D.Double(PAD, y, w, tall - 16));
     records(g, PAD, y, w);
-    return y + LOWER + GAP;
+    g.setClip(clip);
+    return y + tall + GAP;
   }
 
   private void top(Graphics2D g, int width) {

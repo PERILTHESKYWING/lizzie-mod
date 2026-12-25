@@ -16,11 +16,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** The graphs: the large one first, below it the small ones to choose from. */
+/** The graphs: the small ones to choose from, below them the large one. */
 final class PhoneGraphsPage extends ProgressGraphsPage {
-  private static final int SCENE = 72;
-  private static final int PLOT = 268;
+  private static final int PLOT = 240;
+  private static final int SMALL_TILE = 92;
+  private static final int SCENE = 2 * SMALL_TILE + 34;
   private static final int SIDE = 16;
+  private static final int BETWEEN = 8;
+
+  /** The line that says what the lower slopes stand for. */
+  private static final int LOSSES = 36;
 
   PhoneGraphsPage(Host host) {
     super(host);
@@ -41,7 +46,7 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
     mouse = null;
     super.look(g);
     changed();
-    scrollRectToVisible(new Rectangle(0, SCENE, getWidth(), PLOT + 100));
+    scrollRectToVisible(new Rectangle(0, SCENE, getWidth(), PLOT + 150));
   }
 
   @Override
@@ -65,18 +70,19 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
   @Override
   double lay(Graphics2D g, int width) {
     double w = width - 2.0 * PAD;
-    ProgressStyle.cover(g, ProgressStyle.picture("lake"), 0, 0, 1000, SCENE, 0.2, 0.5);
-    spread(g, ranges(), range, PAD, 43, w, this::choose);
-    double y = SCENE + GAP;
-    y = plot(g, PAD, y, w) + GAP;
-    tile(g, Graph.LEVEL, PAD, y, w);
-    y += TILE + GAP - 4;
-    double half = (w - GAP) / 2;
-    Graph[] others = {Graph.MISTAKES, Graph.POINTS, Graph.GAMES, Graph.TRAINING};
-    for (int i = 0; i < others.length; i++) {
-      tile(g, others[i], PAD + i % 2 * (half + GAP), y, half);
-      if (i % 2 == 1) y += TILE + GAP - 4;
+    ProgressStyle.cover(g, ProgressStyle.picture("lake"), 0, 0, width, SCENE, 0.2, 0.5);
+    double each = (w - BETWEEN) / 2;
+    small(g, Graph.LEVEL, PAD, 13, each);
+    small(g, Graph.MISTAKES, PAD + each + BETWEEN, 13, each);
+    each = (w - 2 * BETWEEN) / 3;
+    double x = PAD;
+    for (Graph k : new Graph[] {Graph.POINTS, Graph.GAMES, Graph.TRAINING}) {
+      small(g, k, x, 13 + SMALL_TILE + BETWEEN, each);
+      x += each + BETWEEN;
     }
+    spread(g, ranges(), range, PAD, SCENE + 32, w, this::choose);
+    double y = SCENE + 60;
+    y = plot(g, PAD, y, w) + GAP;
     double t = StudyMotion.settle(moved);
     y = compared(g, PAD, y, w, t) + GAP;
     List<MyGame> games = games();
@@ -91,6 +97,27 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
         w);
     y += 44;
     return new PhoneAverages(texts, data).lay(g, games, PAD, y, w, t) + GAP;
+  }
+
+  /** A value to choose, lower than on the desktop: the graph has to be on the screen with them. */
+  private void small(Graphics2D g, Graph k, double x, double y, double w) {
+    boolean on = k == graph;
+    int in = 12;
+    ProgressStyle.card(
+        g, x, y, w, SMALL_TILE - 4, on ? ProgressStyle.RAISED : ProgressStyle.CARD);
+    double room = w - 2 * in;
+    int body = ProgressStyle.BODY;
+    ProgressStyle.fitted(g, name(k), true, body, ProgressStyle.TEXT, x + in, y + 25, room);
+    String value = values[k.ordinal()];
+    double wide =
+        ProgressStyle.fitted(g, value, true, 24, ProgressStyle.TEXT, x + in, y + 51, room);
+    if (k == Graph.LEVEL) change(g, x + in + wide + 10, y + 50, x + w - in);
+    spark(g, sparks[k.ordinal()], k, x + in, y + 60, room, 16);
+    if (on) {
+      g.setColor(ProgressStyle.JADE);
+      g.fill(new RoundRectangle2D.Double(x + in, y + SMALL_TILE - 9, room, 4, 4, 4));
+    }
+    zone(x, y, w, SMALL_TILE, () -> look(k));
   }
 
   private double plot(Graphics2D g, double x, double y, double w) {
@@ -167,7 +194,7 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
             ? texts.get("then.none")
             : texts.format("then.about", texts.month(YearMonth.from(now.then())), now.games());
     int size = ProgressStyle.SMALL;
-    double base = y + (now == null ? 70 : 352);
+    double base = y + (now == null ? 70 : 352 + LOSSES);
     double end =
         ProgressStyle.lines(
             Graphics2D.blind(0, 0, 1, 1), about, false, size, ProgressStyle.MUTED, left, base, in);
@@ -197,7 +224,7 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
       if (r.measure().isLoss()) {
         // the middle game has the longest name
         double each = in * (r.measure() == ThenNow.Measure.MIDDLE ? 0.38 : 0.31);
-        slope(g, r, lost, y + 142, each, t);
+        slope(g, r, lost, y + 142 + LOSSES, each, t);
         lost += each;
       } else {
         slope(g, r, sure, y + 12, in / 2, t);
@@ -208,6 +235,8 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
       g.setColor(ProgressStyle.TRACK);
       g.setStroke(new BasicStroke(1.4f));
       g.draw(new Line2D.Double(left, y + 214, left + in, y + 214));
+      String what = texts.get("graph.mistakes.about");
+      ProgressStyle.fitted(g, what, false, size, ProgressStyle.MUTED, left, y + 239, in);
     }
     return end - 4;
   }

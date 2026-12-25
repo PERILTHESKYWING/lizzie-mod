@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.progress.Month;
+import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.PlayDays;
 import featurecat.lizzie.progress.Pocket;
 import featurecat.lizzie.progress.Progress;
@@ -75,6 +76,7 @@ public final class PhoneProgress {
   private static Pocket pocket;
   private static Progress progress;
   private static ProgressSeen seen;
+  private static PhoneRecords records;
   private static ProgressNav.Place place = ProgressNav.Place.OVERVIEW;
   private static final Map<ProgressNav.Place, ProgressPage> PAGES =
       new EnumMap<>(ProgressNav.Place.class);
@@ -147,16 +149,22 @@ public final class PhoneProgress {
 
     @Override
     public void moves(int gameId, Consumer<KifuGame> then) {
-      record(
-          gameId,
+      MyGame game =
+          progress.games().stream().filter(m -> m.id() == gameId).findFirst().orElse(null);
+      String here = game == null ? null : records.get(game);
+      Consumer<String> show =
           sgf -> {
             try {
               then.accept(KifuGame.parse(sgf));
+              if (game != null) records.put(game, sgf);
+              // a page has room for a board only when there is one
+              PAGES.get(place).changed();
             } catch (IllegalArgumentException e) {
               LOG.warn("Cannot read game {}", gameId, e);
             }
-          },
-          problem -> {});
+          };
+      if (here != null) show.accept(here);
+      else record(gameId, show, problem -> {});
     }
 
     @Override
@@ -235,7 +243,7 @@ public final class PhoneProgress {
         });
   }
 
-  /** The record of a game: the computer has them all, and the best ones stay here. */
+  /** The record of a game, which the computer has. */
   private static void record(int id, Consumer<String> then, Consumer<String> problem) {
     ask(
         new JSONObject().put("do", "record").put("game", id),
@@ -248,6 +256,7 @@ public final class PhoneProgress {
     if (stage == null) {
       stage = new Stage();
       seen = ProgressSeen.open(FOLDER);
+      records = new PhoneRecords(FOLDER.resolve("records.json"));
       Desk desk = new Desk();
       PAGES.put(ProgressNav.Place.OVERVIEW, new PhoneLevelPage(desk, to -> go(to.name())));
       PAGES.put(ProgressNav.Place.TITLES, new PhoneTitlesPage(desk));

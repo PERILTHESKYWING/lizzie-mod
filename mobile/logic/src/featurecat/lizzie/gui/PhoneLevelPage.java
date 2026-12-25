@@ -39,8 +39,7 @@ final class PhoneLevelPage extends ProgressLevelPage {
   double lay(Graphics2D g, int width) {
     double w = width - 2.0 * PAD;
     double y = scene(g, width);
-    streak(g, PAD, y, w);
-    y += CARD + GAP;
+    y = days(g, PAD, y, w) + GAP;
     title(g, PAD, y, w);
     y += CARD + GAP;
     newest(g, PAD, y, w);
@@ -55,7 +54,12 @@ final class PhoneLevelPage extends ProgressLevelPage {
   /** The hill with the level over it, and the stretches of time below. */
   private double scene(Graphics2D g, int width) {
     double w = width - 2.0 * PAD;
-    ProgressStyle.cover(g, ProgressStyle.picture("hills"), 0, 0, width, SCENE, 0.5, 0);
+    // larger than the scene, which brings the sun below the words
+    Shape clip = g.getClip();
+    g.clip(new Rectangle2D.Double(0, 0, width, SCENE));
+    ProgressStyle.cover(
+        g, ProgressStyle.picture("hills"), -0.13 * width, 0, 1.26 * width, 1.26 * SCENE, 0.5, 0);
+    g.setClip(clip);
     double drawn = grows ? StudyMotion.settle(StudyMotion.part(moved, 0, 0.85)) : 1;
     Rectangle2D area = new Rectangle2D.Double(0, 0, width, SCENE);
     int game = ridge.paint(g, texts, area, RIDGE, SCENE - 62, drawn, mouse);
@@ -77,8 +81,11 @@ final class PhoneLevelPage extends ProgressLevelPage {
     MyGame pointed = null;
     for (MyGame m : data.games()) if (m.id() == game) pointed = m;
     if (pointed == null) {
-      ProgressStyle.lines(
-          g, next(), false, ProgressStyle.BODY, ProgressStyle.TEXT, PAD, base + 34, w);
+      double at =
+          ProgressStyle.lines(
+              g, next(), false, ProgressStyle.BODY, ProgressStyle.TEXT, PAD, base + 34, w);
+      ProgressStyle.text(
+          g, texts.get("pines"), false, ProgressStyle.BODY, ProgressStyle.TEXT, PAD, at);
     } else {
       String of =
           texts.format(
@@ -91,6 +98,27 @@ final class PhoneLevelPage extends ProgressLevelPage {
     double y = SCENE + 32;
     spread(g, ranges(), range, PAD, y, w, this::choose);
     return y + 26;
+  }
+
+  /** The last seven days, as on the desktop, with more room between the lanterns and the names. */
+  private double days(Graphics2D g, double x, double y, double w) {
+    double tall = CARD + 10;
+    ProgressStyle.card(g, x, y, w, tall, ProgressStyle.CARD);
+    Shape clip = g.getClip();
+    double names = y + CARD - 26;
+    // the desktop's card without its foot, and then the names again further down
+    g.clip(new Rectangle2D.Double(x, y, w, names - y));
+    streak(g, x, y, w);
+    g.setClip(clip);
+    double step = (w - 40 - 28) / 6;
+    for (int i = 0; i < 7; i++) {
+      String name = texts.weekday(data.today().minusDays(6L - i));
+      boolean today = i == 6;
+      Color c = today ? ProgressStyle.TEXT : ProgressStyle.MUTED;
+      double cx = x + 34 + i * step;
+      ProgressStyle.centred(g, name, today, ProgressStyle.SMALL, c, cx, y + tall - 12);
+    }
+    return y + tall;
   }
 
   /** The words that open a game. */
@@ -237,7 +265,7 @@ final class PhoneLevelPage extends ProgressLevelPage {
     double end = left + wide - SIDE;
     ProgressStyle.text(
         g, texts.get("games"), true, ProgressStyle.HEAD, ProgressStyle.TEXT, x, top + 38);
-    String about = texts.get("playedAt");
+    String about = "You played at";
     ProgressStyle.right(g, about, false, ProgressStyle.SMALL, ProgressStyle.MUTED, end, top + 38);
     double at = top + 52;
     java.awt.Rectangle seen = g.getClipBounds();

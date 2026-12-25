@@ -3,6 +3,8 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.progress.Ledger;
 import featurecat.lizzie.progress.MyGame;
 import java.awt.Graphics2D;
+import java.util.ArrayList;
+import java.util.List;
 
 /** A month: its painting with what it brought, its best game, and the figures below. */
 final class PhoneMonthPage extends ProgressMonthPage {
@@ -55,19 +57,20 @@ final class PhoneMonthPage extends ProgressMonthPage {
 
   private double first(Graphics2D g, double x, double y, double w) {
     MyGame m = report.best();
-    double side = w - 2 * SIDE;
+    double in = w - 2 * SIDE;
+    // without the computer there may be no record to show
+    double side = board == null ? -8 : in;
     double tall = SIDE + side + 82;
     ProgressStyle.card(g, x, y, w, tall, ProgressStyle.CARD);
     double left = x + SIDE;
-    if (board == null) ProgressStyle.card(g, left, y + SIDE, side, side, ProgressStyle.TRACK);
-    else board.paint(g, left, y + SIDE, side, board.moves());
+    if (board != null) board.paint(g, left, y + SIDE, side, board.moves());
     double base = y + SIDE + side + 34;
     String best = texts.format("month.best", texts.level(m.shown()));
     ProgressStyle.fitted(
-        g, best, true, ProgressStyle.BODY + 2, ProgressStyle.TEXT, left, base, side);
+        g, best, true, ProgressStyle.BODY + 2, ProgressStyle.TEXT, left, base, in);
     String against = texts.format("against", m.opponent(), texts.day(m.day()));
     ProgressStyle.fitted(
-        g, against, false, ProgressStyle.BODY, ProgressStyle.TEXT, left, base + 28, side);
+        g, against, false, ProgressStyle.BODY, ProgressStyle.TEXT, left, base + 28, in);
     zone(x, y, w, tall, () -> host.openGame(m.id()));
     return y + tall;
   }
@@ -96,22 +99,38 @@ final class PhoneMonthPage extends ProgressMonthPage {
     at = fact(g, texts.format("points.sum", texts.count(report.points())), x, at, w);
     if (report.scalp() != null) {
       MyGame m = report.scalp();
-      String level = texts.level(m.opponentLevel());
+      String level = texts.level(m.opponentLevel()).replace(' ', '\u00A0');
       at = fact(g, texts.format("month.scalp", m.opponent(), level), x, at, w);
     }
     if (report.earned().isEmpty()) return at;
     double pin = 84;
-    int per = (int) ((w + 14) / (pin + 14));
-    double apart = (w - per * pin) / (per - 1);
+    int per = (int) (w / 104);
+    double each = w / per;
+    List<List<String>> called = new ArrayList<>();
+    for (Ledger.News n : report.earned()) {
+      called.add(
+          ProgressStyle.wrap(
+              texts.of(n.feat().key()),
+              part -> ProgressStyle.width(g, part, false, ProgressStyle.SMALL),
+              each - 6));
+    }
+    int most = called.stream().mapToInt(List::size).max().orElse(1);
+    int tall = (int) pin + 38 + 20 * most;
     int i = 0;
     double top = at - 8;
     for (Ledger.News n : report.earned()) {
-      double px = x + i % per * (pin + apart);
-      double py = top + i / per * (pin + 32);
+      double px = x + i % per * each + (each - pin) / 2;
+      double py = top + i / per * tall;
       ProgressPins.badge(g, n.feat(), true, px, py, pin);
       if (n.step() > 0) ProgressArt.stars(g, n.step(), px + pin / 2, py + pin + 14, 7.5);
+      double under = py + pin + (n.step() > 0 ? 42 : 22);
+      for (String name : called.get(i)) {
+        ProgressStyle.centred(
+            g, name, false, ProgressStyle.SMALL, ProgressStyle.TEXT, px + pin / 2, under);
+        under += 20;
+      }
       i++;
     }
-    return top + (i + per - 1) / per * (pin + 32) + 6;
+    return top + (i + per - 1) / per * tall + 2;
   }
 }
