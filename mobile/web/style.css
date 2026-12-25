@@ -420,3 +420,14 @@ h2.card { font-size: 20px; }
 }
 .switch { display: flex; align-items: center; justify-content: space-between; min-height: 50px; }
 .switch input { width: 26px; height: 26px; accent-color: var(--green); }
+
+/* Progress: the desktop's pages one at a time, each as long as it likes */
+#progress { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: #f4efdf; color: #2a2a25; font-family: 'Lizzie Study', system-ui, sans-serif; }
+#progress header { flex: none; display: flex; align-items: center; padding: env(safe-area-inset-top) 4px 0 14px; background: #264c3d; color: #fbf8ec; }
+#progress h1 { flex: 1; margin: 0; font-size: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#progress .round { color: #fbf8ec; }
+#progress nav { flex: none; display: flex; overflow-x: auto; background: #264c3d; scrollbar-width: none; }
+#progress nav button { flex: none; height: 44px; padding: 0 14px; border: 0; border-bottom: 4px solid transparent; background: none; color: #c6d8cb; font: inherit; font-size: 19px; font-weight: 700; }
+#progress nav button.on { color: #fbf8ec; border-color: #e9ae35; }
+.progress-roll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
+.progress-page { position: relative; margin: 0 auto; }

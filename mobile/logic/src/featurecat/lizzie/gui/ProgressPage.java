@@ -188,6 +188,26 @@ abstract class ProgressPage extends JComponent {
     }
   }
 
+  /** The same from the left edge to the right one, each with the same room. */
+  final void spread(
+      Graphics2D g, List<String> names, int chosen, double x, double y, double w, IntConsumer to) {
+    double each = w / names.size();
+    for (int i = 0; i < names.size(); i++) {
+      String name = names.get(i);
+      double tw = ProgressStyle.width(g, name, true, ProgressStyle.BODY);
+      double cx = x + (i + 0.5) * each;
+      boolean on = i == chosen;
+      Color ink = on ? ProgressStyle.TEXT : ProgressStyle.MUTED;
+      ProgressStyle.centred(g, name, true, ProgressStyle.BODY, ink, cx, y);
+      if (on) {
+        g.setColor(ProgressStyle.JADE);
+        g.fill(new RoundRectangle2D.Double(cx - tw / 2, y + 8, tw, 4, 4, 4));
+      }
+      int index = i;
+      zone(x + i * each, y - 29, each, 46, () -> to.accept(index));
+    }
+  }
+
   static double tabsWidth(Graphics2D g, List<String> names) {
     double w = 24.0 * (names.size() - 1);
     for (String name : names) w += ProgressStyle.width(g, name, true, ProgressStyle.BODY);

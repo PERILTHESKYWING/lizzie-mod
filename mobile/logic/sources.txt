@@ -168,6 +168,7 @@ progress/Ledger
 progress/Month
 progress/MyGame
 progress/PlayDays
+progress/Pocket
 progress/Points
 progress/Progress
 progress/Records

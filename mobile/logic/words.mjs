@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 /** The tools the phone has; a key begins with one of these. */
-const TOOLS = ['GrillMe', 'Study', 'CoachPanel', 'HumanSlTraining', 'HumanSlGame', 'TsumegoSolve'];
+const TOOLS = ['GrillMe', 'Study', 'CoachPanel', 'HumanSlTraining', 'HumanSlGame', 'TsumegoSolve', 'Progress'];
 
 /** What a phone does in another way than a window. */
 const OTHER = {
@@ -27,15 +27,12 @@ const OWN = {
   'Strength.none': 'Your level appears here once your Fox games are analysed.',
   'Strength.line': 'From {0} to {1}',
 };
-/** Single words of other parts of the desktop. */
-const SINGLE = /^Progress\.level\./;
-
 const [from, to] = process.argv.slice(2);
 const words = {};
 /* a line that ends in one backslash goes on in the next */
 for (const line of readFileSync(from, 'utf8').replace(/\\\r?\n\s*/g, '').split(/\r?\n/)) {
   const m = /^\s*([\w.]+)\s*[=:]\s*(.*)$/.exec(line);
-  if (!m || (!TOOLS.includes(m[1].split('.')[0]) && !SINGLE.test(m[1]))) continue;
+  if (!m || !TOOLS.includes(m[1].split('.')[0])) continue;
   /* on a phone nobody clicks */
   words[m[1]] = m[2].replace(/\b(C|c)lick\b/g, (_, c) => (c === 'C' ? 'Tap' : 'tap')).replace(/\\(u([0-9a-fA-F]{4})|.)/g, (_, c, code) => (code
     ? String.fromCharCode(parseInt(code, 16)) : { n: '\n', t: '\t', r: '\r' }[c] ?? c));

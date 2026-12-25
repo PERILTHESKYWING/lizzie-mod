@@ -18,6 +18,7 @@ import { set, settings } from './settings.js';
 import * as sgf from './sgf.js';
 import * as sound from './sound.js';
 import * as store from './store.js';
+import { ProgressView } from './progress.js';
 import { Study } from './study.js';
 import { THEMES, load as loadTheme } from './themes.js';
 import { ToolPlace } from './tool.js';
@@ -389,6 +390,7 @@ const desk = {
 
 /** The tools of the desktop's Train menu; their code loads with the first one. */
 const study = new Study(desk);
+const progress = new ProgressView(desk, study);
 
 /** Neither the tools nor the solver help in a game against the AI. */
 function busy() {
@@ -912,6 +914,8 @@ const menus = {
     } },
   ],
   Train: () => [
+    { label: WORDS['Progress.title'], run: () => progress.open() },
+    null,
     ...TRAIN.map((item) => item && { label: WORDS[item[0]], run: () => train(item[1]) }),
     null,
     { label: 'Solve tsumego…', run: solveProblem },
@@ -1151,4 +1155,4 @@ if ('serviceWorker' in navigator && VERSION !== 'dev') {
 }
 
 /* for the checks in mobile/test */
-window.lizzie = { pc, place, desk, study, train, get kifu() { return kifu; }, get match() { return match; }, analysis, goban, openText, go };
+window.lizzie = { pc, place, desk, study, progress, train, get kifu() { return kifu; }, get match() { return match; }, analysis, goban, openText, go };

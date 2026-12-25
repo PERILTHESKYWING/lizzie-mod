@@ -206,6 +206,13 @@ export class Study {
     this.code.studySize(scale);
   }
 
+  /** Another part of the app draws with the tools' code at its own size; null gives it back. */
+  zoom(scale) {
+    this.sized = '';
+    if (scale) this.code.studySize(scale);
+    else this.size();
+  }
+
   /** The width and the height for a column in its holder, in pixels of the desktop. */
   room(holder) {
     const { clientWidth: width, clientHeight: height } = holder;

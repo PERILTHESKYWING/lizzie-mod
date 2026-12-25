@@ -21,11 +21,14 @@ if [ "$1" != "--words" ]; then
     -e 's/StudyUi\.class\.getResourceAsStream("\/fonts\/" + name)/Font.file(name)/' \
     -e 's/\bFiles\.readString(/featurecat.lizzie.phoneapp.Packed.read(/' \
     -e 's/\bFiles\.createDirectories(/featurecat.lizzie.phoneapp.Packed.folders(/' \
+    -e 's/\bLocalDate\.ofInstant(/featurecat.lizzie.phoneapp.Packed.day(/' \
+    -e 's/\bCollections\.unmodifiableNavigableMap(/featurecat.lizzie.phoneapp.Packed.fixed(/' \
+    -e 's/\bLocale\.forLanguageTag(/new Locale(/' \
     -e 's/[A-Za-z0-9]*\.class\.getResourceAsStream(/featurecat.lizzie.phoneapp.Packed.open(/' {} +
   sed -i 's/gaps\.put(part, gap)/gaps.put(part, page.awt.Screen.gap(gap))/' "$SOURCES/featurecat/lizzie/gui/StudyColumn.java"
   # the phone lays out the pages of Progress in its own way, from the desktop's own parts
   find "$SOURCES/featurecat/lizzie/gui" -name 'Progress*.java' -exec sed -i -e 's/\bprivate //' \
-    -e 's/^final class/class/' {} +
+    -e 's/^final class/class/' -e 's/ProgressStyle\.PAD\b/ProgressPage.PAD/g' {} +
   mvn -B -q ${MVN_ARGS:-} process-classes
 fi
 node words.mjs "$DESKTOP/resources/l10n/DisplayStrings_en_US.properties" "$OUT/words.js"

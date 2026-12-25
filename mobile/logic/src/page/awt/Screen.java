@@ -59,6 +59,10 @@ public final class Screen {
     return Window.current().getInnerHeight();
   }
 
+  public static boolean isHeld(Component root) {
+    return holds(root);
+  }
+
   static boolean holds(Component root) {
     return ROOTS.contains(root);
   }
