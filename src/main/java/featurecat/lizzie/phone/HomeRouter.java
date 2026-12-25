@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.util.NetworkProxy;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,7 +11,6 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
-import java.net.Proxy;
 import java.net.SocketTimeoutException;
 import java.net.StandardSocketOptions;
 import java.net.URI;
@@ -267,7 +267,7 @@ final class HomeRouter implements Door {
 
   /** Reads a page, or posts {@code body} as {@code action} when there is one. */
   private static String fetch(URI page, String action, String body) throws IOException {
-    HttpURLConnection line = (HttpURLConnection) page.toURL().openConnection(Proxy.NO_PROXY);
+    HttpURLConnection line = (HttpURLConnection) NetworkProxy.openHomeConnection(page.toURL());
     line.setConnectTimeout(WAIT);
     line.setReadTimeout(WAIT);
     line.setInstanceFollowRedirects(false);
