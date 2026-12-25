@@ -7,9 +7,9 @@ const CACHE = `lizzie-app-${VERSION}`;
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',
   'js/analysis.js', 'js/app.js', 'js/board.js', 'js/bot.js', 'js/colours.js', 'js/dialogs.js', 'js/engine.js',
-  'js/fox.js', 'js/goban.js', 'js/graph.js', 'js/kifu.js', 'js/match.js', 'js/mcts.js', 'js/panels.js',
+  'js/fox.js', 'js/goban.js', 'js/graph.js', 'js/install.js', 'js/kifu.js', 'js/match.js', 'js/mcts.js', 'js/panels.js',
   'js/position.js', 'js/settings.js', 'js/sgf.js', 'js/sound.js', 'js/store.js', 'js/themes.js', 'js/tree.js',
-  'js/ui.js',
+  'js/ui.js', 'js/update.js',
   'engine/worker.js', 'engine/net.js', 'engine/lznet.wasm', 'engine/lznet-relaxed.wasm',
   'fonts/OpenSans-Semibold.woff2', 'sound/stone.wav', 'sound/take.wav', 'icons/icon-180.png', 'icons/icon-192.png',
   ...['default', 'hon-kaya', 'shin-kaya', 'bamboo'].map((t) => `themes/${t}/board.jpg`),

@@ -108,6 +108,7 @@ button:disabled { opacity: .4; }
 #graph { touch-action: none; }
 #draw { inset: auto; left: 50%; top: calc(50% - 12px); width: auto; height: 40px; transform: translate(-50%, -50%); }
 #draw.aside { left: auto; right: 12px; top: 6px; height: 34px; transform: none; }
+#draw.aside.early { left: 44px; right: auto; }
 #moves, #tree, #problems { overflow: auto; overscroll-behavior: contain; }
 #tree { background: #303030; }
 #tree canvas { position: sticky; left: 0; top: 0; display: block; }
@@ -140,9 +141,12 @@ button:disabled { opacity: .4; }
 #control button { flex: 1; border: 1px solid var(--edge); border-radius: 9px; background: #fff; font-size: 17px; padding: 0; }
 #control button:active, .pill:active { background: #e3e6ea; }
 #control .analyze { flex: 2.1; background: var(--tint); border-color: var(--tint-edge); font-size: 16px; font-weight: 600; }
+#control .delete { flex: 1.5; font-size: 15px; }
+#control button:disabled { color: #a9afb7; }
+#control .near { flex: 1.2; }
 #control .game { flex: 1.5; font-size: 16px; }
-#control .game.stop { background: #fce8e8; border-color: #f0b9b9; }
-#control:not(.playing) .game, #control.playing .analyze, #control.playing .far { display: none; }
+#app:not(.playing) .game, .playing .analyze, .playing .ten, .playing .delete { display: none; }
+@media (max-width: 350px) { #control .ten { display: none; } }
 #control .analyze.on { background: var(--green); border-color: var(--green); color: #fff; }
 
 /* menus and dialogs */
@@ -160,6 +164,11 @@ button:disabled { opacity: .4; }
 .dialog h2 { padding: 14px 16px 6px; font-size: 19px; }
 .dialog .body { flex: 1; min-height: 0; overflow: auto; padding: 6px 16px 10px; }
 .dialog p { padding: 4px 0 8px; line-height: 1.4; }
+.dialog ol { margin: 0; padding: 4px 0 6px 22px; line-height: 1.4; }
+.dialog li { padding: 4px 0 6px; }
+.dialog .share { display: inline-block; vertical-align: -4px; color: var(--green); }
+.dialog .share svg { display: block; }
+.dialog .link { font-weight: 600; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .dialog footer { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px 14px; }
 .dialog footer button, .dialog .main { min-width: 92px; height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 9px; background: #fff; }
 .dialog .main { background: var(--green) !important; border-color: var(--green) !important; color: #fff; font-weight: 600; }
@@ -207,25 +216,28 @@ button:disabled { opacity: .4; }
   .field { gap: 6px; }
   .field > span { width: 66px; }
   #turn::before { margin-right: 3px; }
+  #draw.aside { padding: 0 8px; font-size: 13px; }
 }
 /* a short screen keeps its room for the lists below the board */
 @media (max-height: 719px) {
   #info { height: 46px; }
   #info .third { display: none; }
   .filter span { display: block; }
+  /* the winrate stays unknown while you play, and the graph needs the room */
+  .playing #rate { display: none; }
 }
 @media (max-height: 779px) {
-  .auto-tools #toolbar { display: none; }
+  .auto-tools:not(.playing) #toolbar { display: none; }
 }
 @media (orientation: landscape) and (min-width: 600px) {
-  #app { display: grid; grid-template: auto 1fr / min(100dvh, 60vw) 1fr; }
+  #app { display: grid; grid-template: auto 1fr / min(100dvh, 60vw) minmax(0, 1fr); }
   #stage { grid-row: 1 / 3; align-items: center; background: #303030; }
   #goban, .tools #goban { width: min(100dvh, 60vw); }
   #head { grid-column: 2; grid-row: 1; }
   #foot { grid-column: 2; grid-row: 2; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  #toolbar { display: none; }
+  #app:not(.playing) #toolbar { display: none; }
   #menubar { height: 36px; }
   #info { height: 42px; }
   #tabs { height: 32px; }

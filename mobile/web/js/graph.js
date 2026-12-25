@@ -1,5 +1,8 @@
 import { RANKS, rankOf } from './colours.js';
 
+/** The graph is at least this many moves wide. */
+export const SHORTEST = 30;
+
 /** Lizzie's winrate graph: Black's winrate in blue, the score lead in magenta. Drag on it to go through the game. */
 export class Graph {
   constructor(canvas, { onGo }) {
@@ -52,7 +55,7 @@ export class Graph {
     const foot = h - 20;
     this.left = 34;
     this.wide = w - this.left - 12;
-    this.span = Math.max(30, nodes.length - 1);
+    this.span = Math.max(SHORTEST, nodes.length - 1);
     const x = (i) => this.left + (i / this.span) * this.wide;
     const y = (percent) => foot - (percent / 100) * (foot - top);
     ctx.font = '12px system-ui, sans-serif';
@@ -153,20 +156,27 @@ export class Graph {
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(32,34,37,.9)';
     const [upper, lower] = [...list].sort((a, b) => a.y - b.y);
+    const beside = (l) => Math.max(top + 5, Math.min(foot - 5, l.y));
     const write = (l, y, free) => {
       const wide = ctx.measureText(l.text).width;
       let x = Math.max(4, Math.min(w - 4 - wide, at - wide / 2));
       /* no room above or below the marker: beside it */
-      if (!free) {
-        y = Math.max(top + 5, Math.min(foot - 5, l.y));
-        x = at + 9 + wide < w - 4 ? at + 9 : at - 9 - wide;
-      }
+      if (!free) x = at + 9 + wide < w - 4 ? at + 9 : at - 9 - wide;
       ctx.textAlign = 'left';
       ctx.strokeText(l.text, x, y);
       ctx.fillStyle = l.colour;
       ctx.fillText(l.text, x, y);
     };
-    write(upper, upper.y - gap, upper.y - gap > top);
-    if (lower) write(lower, lower.y + gap, lower.y + gap < foot + 2);
+    const above = upper.y - gap > top;
+    let high = above ? upper.y - gap : beside(upper);
+    if (lower) {
+      const below = lower.y + gap < foot + 2;
+      let low = below ? lower.y + gap : beside(lower);
+      /* a line apart even where both markers are at the edge */
+      if (!above) low = Math.max(low, high + 17);
+      else if (!below) high = Math.min(high, low - 17);
+      write(lower, low, below);
+    }
+    write(upper, high, above);
   }
 }

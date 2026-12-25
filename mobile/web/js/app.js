@@ -4,7 +4,8 @@ import * as dialogs from './dialogs.js';
 import { human, kata } from './engine.js';
 import * as fox from './fox.js';
 import { Goban } from './goban.js';
-import { Graph } from './graph.js';
+import { Graph, SHORTEST } from './graph.js';
+import { install, installed } from './install.js';
 import { Kifu } from './kifu.js';
 import { Match, inWords, score } from './match.js';
 import { MoveTable, ProblemList, paintInfo, standing } from './panels.js';
@@ -15,6 +16,7 @@ import * as store from './store.js';
 import { THEMES, load as loadTheme } from './themes.js';
 import { Tree } from './tree.js';
 import { ask, choose, closeMenu, dropMenu, el, note, say } from './ui.js';
+import { Updates } from './update.js';
 
 const VERSION = 'dev';
 const $ = (id) => document.getElementById(id);
@@ -33,6 +35,8 @@ let territory = false;
 let ended = null;
 /** Goes up when the tree changes shape. */
 let version = 0;
+/** Set where the app is kept on the phone. */
+let updates = null;
 
 const goban = new Goban($('goban'), { onTap: tap, canAim });
 const graph = new Graph($('graph'), { onGo: (node) => go(node, true) });
@@ -76,8 +80,8 @@ function paint() {
   /* first what changes the room for everything else */
   $('app').classList.toggle('tools', settings.tools === true);
   $('app').classList.toggle('auto-tools', settings.tools !== true);
-  $('toolbar').hidden = settings.tools === false;
-  $('control').classList.toggle('playing', playing());
+  $('app').classList.toggle('playing', playing());
+  $('toolbar').hidden = settings.tools === false && !playing();
   const moves = candidates();
   const own = ended || (territory && current.analysis && current.analysis.ownership);
   goban.show({
@@ -94,7 +98,9 @@ function paint() {
     graph.show(line, current);
     const known = line.filter((n) => n.analysis).length;
     $('draw').hidden = playing() || !!analysis.auto || line.length < 3 || known > line.length / 2;
-    $('draw').classList.toggle('aside', known > 1);
+    /* once the graph has values, the button keeps to the side they are not on */
+    $('draw').classList.toggle('aside', known > 0);
+    $('draw').classList.toggle('early', line.indexOf(current) > Math.max(SHORTEST, line.length - 1) * 0.45);
   }
   else if (settings.tab === 'tree') tree.show(kifu, version);
   else if (settings.tab === 'moves') table.show(current, moves, preview && preview.pv[0], emptyTable());
@@ -106,6 +112,7 @@ function paint() {
   const button = $('control').querySelector('.analyze');
   button.classList.toggle('on', analysis.on);
   button.setAttribute('aria-pressed', String(analysis.on));
+  $('control').querySelector('.delete').disabled = !current.parent;
 }
 
 function emptyTable() {
@@ -460,6 +467,8 @@ async function saveNow() {
   saving = 0;
   if (kifu.empty) return;
   const line = kifu.mainLine();
+  /* also a game that began with a stone on the empty board comes back at the next start */
+  if (settings.game !== id) set({ game: id });
   try {
     await store.save({
       id, sgf: sgf.write(kifu), title: title(), moves: line[line.length - 1].number, result: kifu.info.result,
@@ -655,14 +664,26 @@ const menus = {
     { label: 'Tap twice to place a stone', checked: settings.twice, run: flip('twice') },
     { label: 'Play sound', checked: settings.sound, run: flip('sound') },
     null,
+    installed() ? undefined : { label: 'Add to home screen…', run: install },
+    { label: updates && updates.waiting ? 'Update to the new version' : 'Check for updates', run: checkUpdates },
     { label: 'About', run: () => dialogs.about(VERSION) },
-  ],
+  ].filter((i) => i !== undefined),
 };
+
+async function checkUpdates() {
+  note('Looking for a new version…');
+  try {
+    if (!updates || !(await updates.check())) note('This is the newest version.');
+  } catch {
+    note('No new version could be loaded. Check your connection.');
+  }
+}
 
 async function remove() {
   const { current } = kifu;
   const after1 = [...count(current)].length;
   if (after1 > 1 && !(await ask('Delete', `Delete this move and the ${after1 - 1} after it? Undo brings them back.`, 'Delete'))) return;
+  preview = null;
   kifu.remove();
   after();
 }
@@ -699,9 +720,11 @@ function tab(name) {
 /** Lizzie's toolbar. */
 function toolbar() {
   const pill = (label, run, look = '') => el('button', { className: `pill ${look}`, onclick: run }, label);
+  const pass = pill('Pass', () => play(PASS));
   $('toolbar').replaceChildren(
+    ...(playing() ? [pass, pill('Resign', resign, 'stop')] : []),
     pill('New game', newGame, 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
-    pill('Auto analysis', autoAnalysis, 'tint'), pill('Undo', undo), pill('Pass', () => play(PASS)),
+    pill('Auto analysis', autoAnalysis, 'tint'), pill('Undo', undo), ...(playing() ? [] : [pass]),
     pill('Territory', showTerritory), pill('Theme', chooseTheme), pill(`Komi ${kifu.komi}`, changeInfo),
   );
 }
@@ -723,7 +746,7 @@ function repeating(label, name, by) {
     clearTimeout(timer);
     timer = 0;
   };
-  const button = el('button', { type: 'button', 'aria-label': name, className: Math.abs(by) > 1 ? 'far' : 'near' }, label);
+  const button = el('button', { type: 'button', 'aria-label': name, className: Math.abs(by) === 1 ? 'near' : Math.abs(by) === 10 ? 'far ten' : 'far' }, label);
   button.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     stop();
@@ -746,12 +769,10 @@ function repeating(label, name, by) {
   return button;
 }
 
-/* a game against the AI puts what it needs under the thumb, in the place of the big steps */
 $('control').append(
   el('button', { type: 'button', className: 'analyze', onclick: () => analysis.toggle() }, 'Analyze'),
-  el('button', { type: 'button', className: 'game', onclick: () => play(PASS) }, 'Pass'),
+  el('button', { type: 'button', className: 'delete', 'aria-label': 'Delete move', onclick: remove }, 'Delete'),
   el('button', { type: 'button', className: 'game', onclick: undo }, 'Undo'),
-  el('button', { type: 'button', className: 'game stop', onclick: resign }, 'Resign'),
   repeating('|<', 'First move', -1000), repeating('<<', 'Back ten moves', -10), repeating('<', 'Back', -1),
   repeating('>', 'Forward', 1), repeating('>>', 'Forward ten moves', 10), repeating('>|', 'Last move', 1000),
 );
@@ -786,7 +807,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     lock = null;
     saveNow();
-  } else awake();
+  } else {
+    awake();
+    if (updates) updates.back();
+  }
 });
 window.addEventListener('pagehide', () => saveNow());
 new ResizeObserver(() => refresh()).observe($('app'));
@@ -805,7 +829,18 @@ if (settings.game) store.load(settings.game).then((game) => game && kifu.empty &
 refresh();
 
 if ('serviceWorker' in navigator && VERSION !== 'dev') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  let touched = false;
+  document.addEventListener('pointerdown', () => {
+    touched = true;
+  }, { once: true, capture: true });
+  updates = new Updates({
+    worker: navigator.serviceWorker, idle: () => !touched,
+    reload: () => saveNow().then(() => location.reload()),
+    tell: async () => {
+      if (await ask('New version', 'A new version of Lizzie is ready. Your game stays as it is.', 'Update', 'Later')) updates.back();
+    },
+  });
+  updates.start('sw.js').catch(() => {});
 }
 
 /* for the checks in mobile/test */
