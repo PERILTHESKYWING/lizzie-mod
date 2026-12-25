@@ -10,12 +10,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The painting behind Grill Me: a fairyland of sky, clouds, waterfalls and a stream through green
- * hills, painted for the mod. It is scaled to cover the panel and kept to its bottom, so the water
- * always shows under the cards; without it the panel falls back to its drawn sky.
+ * The painting behind Grill Me: rounded green hills in warm mist, and two cranes in the river at
+ * their foot, painted for the mod. It is scaled to cover the panel and kept to its bottom, so the
+ * cranes always stand under the cards; text never lies on it. Without it the panel is plain
+ * lacquer.
  */
 final class GrillScenery {
-  static final String RESOURCE = "/assets/grill-me/fairyland.jpg";
+  static final String RESOURCE = "/assets/grill-me/misty-pines.jpg";
   private static final Logger LOG = LoggerFactory.getLogger(GrillScenery.class);
 
   private GrillScenery() {}
@@ -42,13 +43,10 @@ final class GrillScenery {
     return Painting.IMAGE;
   }
 
-  /** The panel's backdrop at {@code width} x {@code height}. */
+  /** The panel's backdrop at {@code width} x {@code height}, or null without the painting. */
   static BufferedImage cover(int width, int height) {
     BufferedImage painting = painting();
-    if (painting == null) {
-      return GrillMeStyle.sky(width, height);
-    }
-    return cover(painting, width, height);
+    return painting == null ? null : cover(painting, width, height);
   }
 
   /** {@code source} scaled to cover the size, centred across and anchored at its bottom. */

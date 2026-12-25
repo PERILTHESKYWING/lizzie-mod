@@ -195,8 +195,7 @@ final class TeacherDialogView extends JPanel {
     reader.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
     reader.add(buildContextBar(), BorderLayout.NORTH);
     javax.swing.JTabbedPane tabs = readerTabs;
-    tabs.setBackground(TeacherDialogStyle.surface());
-    tabs.setForeground(TeacherDialogStyle.text());
+    TeacherDialogStyle.styleTabs(tabs);
     tabs.setName("teacherReaderTabs");
     tabs.addTab(TeacherStrings.get("Teacher.learning.lesson", "Explanation"), buildContentCards());
     evidenceText.setName("teacherEvidenceText");

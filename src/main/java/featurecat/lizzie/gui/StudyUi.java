@@ -19,10 +19,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class StudyUi {
   static final Color SURFACE = ExplorerTheme.SURFACE;
-  static final Color RAISED = new Color(0x2F, 0x32, 0x36);
-  static final Color LINE = new Color(0x3A, 0x3E, 0x44);
+  static final Color RAISED = XianjingStyle.room(new Color(0x2F, 0x32, 0x36));
+  static final Color LINE = XianjingStyle.room(new Color(0x3A, 0x3E, 0x44));
   static final Color TEXT = new Color(0xF1, 0xF0, 0xEC);
-  static final Color MUTED = new Color(0xA6, 0xAA, 0xB0);
+  static final Color MUTED = XianjingStyle.room(new Color(0xA6, 0xAA, 0xB0));
 
   /** Kaya: the main action and whatever the eye should go to. */
   static final Color WOOD = new Color(0xE3, 0xB5, 0x64);

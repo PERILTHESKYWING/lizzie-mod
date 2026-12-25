@@ -2699,10 +2699,10 @@ public class ConfigDialog2 extends JDialog {
                 new GradientPaint(
                     0,
                     0,
-                    new Color(255, 255, 250, 35),
+                    AppleStyleSupport.paper(new Color(255, 255, 250, 35), 40),
                     0,
                     getHeight(),
-                    new Color(255, 252, 244, 130)));
+                    AppleStyleSupport.paper(new Color(255, 252, 244, 130), 96)));
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
             g2.setClip(null);
             g2.setColor(new Color(219, 211, 193));
@@ -2724,9 +2724,9 @@ public class ConfigDialog2 extends JDialog {
           protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
-            g2.setColor(new Color(255, 253, 246, 224));
+            g2.setColor(AppleStyleSupport.paper(new Color(255, 253, 246, 224), 232));
             g2.fillRoundRect(10, 0, getWidth() - 20, getHeight() - 12, 18, 18);
-            g2.setColor(new Color(255, 255, 255, 128));
+            g2.setColor(AppleStyleSupport.paper(new Color(255, 255, 255, 128), 0));
             g2.drawRoundRect(10, 0, getWidth() - 21, getHeight() - 13, 18, 18);
             g2.dispose();
           }

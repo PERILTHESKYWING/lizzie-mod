@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.training.GrillVerdict;
 import java.awt.Rectangle;
-import java.awt.Shape;
 import java.awt.geom.Rectangle2D;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -77,9 +76,7 @@ class GrillPopupTest {
           assertTrue(board.contains(bounds), bounds + " inside the board");
           assertTrue(bounds.y > board.y + board.height / 2, "marks on top, card below");
           GrillPopup.Card card = popup.card();
-          Shape cloud =
-              GrillPopup.cloud(card.x(), card.y(), card.width(), card.height(), card.puff());
-          assertTrue(bounds.contains(cloud.getBounds()), "the puffs fit in the bounds");
+          assertTrue(bounds.contains(card.bounds()), "the card fits in the bounds");
           assertFalse(popup.contains(bounds.width / 2, bounds.height / 2));
 
           now[0] += GrillPopup.Timeline.total("That’s the AI’s move!");
@@ -160,7 +157,7 @@ class GrillPopupTest {
               new GrillPopup.Content(
                   "Mine!",
                   GrillQuips.Tone.CLOSE,
-                  GrillMeStyle.BLUE,
+                  GrillMeStyle.ACCENT,
                   null,
                   false,
                   ClawdScene.Kind.PLAY_STONE,

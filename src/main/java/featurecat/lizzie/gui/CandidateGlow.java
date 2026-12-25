@@ -268,7 +268,7 @@ final class CandidateGlow {
       int[] alphas = {0, 0, 90, 255, 215, 90, 0};
       Color[] colors = new Color[stops.length];
       for (int i = 0; i < stops.length; i++) {
-        Color tint = Color.getHSBColor(hue, saturation[i], 1f);
+        Color tint = XianjingStyle.candidate(hue, saturation[i], 1f);
         colors[i] = new Color(tint.getRed(), tint.getGreen(), tint.getBlue(), alphas[i]);
       }
       g.setPaint(

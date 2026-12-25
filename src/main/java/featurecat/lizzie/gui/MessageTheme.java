@@ -11,6 +11,7 @@ final class MessageTheme {
   private MessageTheme() {}
 
   static Color background() {
+    if (XianjingStyle.isOn()) return XianjingStyle.LACQUER_RAISED;
     Color color = UIManager.getColor("Panel.background");
     if (color == null || isVeryDark(color)) {
       return FALLBACK_BACKGROUND;

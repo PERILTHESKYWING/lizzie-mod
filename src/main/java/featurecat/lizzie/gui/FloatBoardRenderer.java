@@ -1177,7 +1177,7 @@ public class FloatBoardRenderer {
           float alpha =
               minAlpha + (maxAlpha - minAlpha) * max(0, (float) log(percent) / alphaFactor + 1);
 
-          Color hsbColor = Color.getHSBColor(hue, saturation, brightness);
+          Color hsbColor = XianjingStyle.candidate(hue, saturation, brightness);
           Color color =
               new Color(hsbColor.getRed(), hsbColor.getGreen(), hsbColor.getBlue(), (int) alpha);
           if (!branchOpt.isPresent()) {
@@ -1269,7 +1269,7 @@ public class FloatBoardRenderer {
           float alpha =
               minAlpha + (maxAlpha - minAlpha) * max(0, (float) log(percent) / alphaFactor + 1);
 
-          Color hsbColor = Color.getHSBColor(hue, saturation, brightness);
+          Color hsbColor = XianjingStyle.candidate(hue, saturation, brightness);
           Color color =
               new Color(hsbColor.getRed(), hsbColor.getGreen(), hsbColor.getBlue(), (int) alpha);
           if (!branchOpt.isPresent()) {
@@ -1366,7 +1366,7 @@ public class FloatBoardRenderer {
           float alphaRatio = max(0, (float) log(percentPlayouts) / alphaFactor + 1);
           alpha = minAlpha + (maxAlpha - minAlpha) * alphaRatio;
 
-          Color hsbColor = Color.getHSBColor(hue, saturation, brightness);
+          Color hsbColor = XianjingStyle.candidate(hue, saturation, brightness);
           Color color =
               new Color(hsbColor.getRed(), hsbColor.getGreen(), hsbColor.getBlue(), (int) alpha);
           boolean needSkipNumbers = (outOfOrder || lackOfPlayouts) && !isMouseOver;
@@ -1948,7 +1948,7 @@ public class FloatBoardRenderer {
           float alphaRatio = max(0, (float) log(percentPlayouts) / alphaFactor + 1);
           alpha = minAlpha + (maxAlpha - minAlpha) * alphaRatio;
 
-          Color hsbColor = Color.getHSBColor(hue, saturation, brightness);
+          Color hsbColor = XianjingStyle.candidate(hue, saturation, brightness);
           Color color =
               new Color(hsbColor.getRed(), hsbColor.getGreen(), hsbColor.getBlue(), (int) alpha);
           if (!branchOpt.isPresent()) {

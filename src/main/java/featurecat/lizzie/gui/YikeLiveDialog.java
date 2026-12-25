@@ -498,7 +498,7 @@ public class YikeLiveDialog extends JFrame {
           new java.awt.geom.Area(new java.awt.geom.RoundRectangle2D.Double(0, 0, w, h - 1, r, r));
       if (!first) shape.add(new java.awt.geom.Area(new Rectangle(0, 0, w / 2, h - 1)));
       if (!last) shape.add(new java.awt.geom.Area(new Rectangle(w / 2, 0, w - w / 2, h - 1)));
-      g.setColor(isSelected() ? new Color(0x0F, 0x76, 0x6E) : ExplorerTheme.TRACK);
+      g.setColor(isSelected() ? LiveUi.accentFill() : ExplorerTheme.TRACK);
       g.fill(shape);
       if (!last) {
         g.setColor(ExplorerTheme.HEADER);

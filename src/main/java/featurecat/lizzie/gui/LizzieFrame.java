@@ -1604,7 +1604,7 @@ public class LizzieFrame extends JFrame {
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
             g2.setColor(
                 XianjingStyle.isOn()
-                    ? XianjingStyle.AZURE
+                    ? XianjingStyle.EDGE
                     : isEnabled() ? new Color(224, 177, 83) : new Color(116, 145, 174));
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
             if (isFocusOwner()) {
@@ -8010,7 +8010,7 @@ public class LizzieFrame extends JFrame {
     }
     boardRenderer.drawTextureImage(g, wallpaper, 0, 0, drawWidth, drawHeight, false);
 
-    if (Lizzie.config.isAppleStyle) {
+    if (Lizzie.config.isAppleStyle && !XianjingStyle.isOn()) {
       g.setColor(new Color(20, 20, 20, 160));
       g.fillRect(0, 0, width, height);
     }
@@ -8027,7 +8027,8 @@ public class LizzieFrame extends JFrame {
   }
 
   private void drawContainer(Graphics g, int vx, int vy, int vw, int vh) {
-    if (Lizzie.config.usePureBackground
+    if (XianjingStyle.isOn() // the painting itself lies under the panels, sharp
+        || Lizzie.config.usePureBackground
         || vw <= 0
         || vh <= 0
         || vx < cachedBackground.getMinX()
@@ -8910,9 +8911,9 @@ public class LizzieFrame extends JFrame {
     int wdiam = (blackToPlay ? smallDiam : smallDiam * 3 / 2) * 3 / 2;
     diam = diam * 3 / 2;
     g.setColor(Color.black);
-    g.fillOval(posX + width / 4 - bdiam / 2, posY + (diam - bdiam) / 2, bdiam, bdiam);
+    XianjingStyle.blackDisc(g, posX + width / 4 - bdiam / 2, posY + (diam - bdiam) / 2, bdiam);
     g.setColor(Color.WHITE);
-    XianjingStyle.whiteDisc(g, posX + width * 3 / 4 - wdiam / 2, posY + (diam - wdiam) / 2, wdiam);
+    g.fillOval(posX + width * 3 / 4 - wdiam / 2, posY + (diam - wdiam) / 2, wdiam, wdiam);
     // The engine status dot stays where it was, followed by the side to move when there is room.
     // In the full panel the two sit under the move number instead, centred with it on the stones.
     Font turnFont = uiFont.deriveFont(Font.PLAIN, Math.max(11f, height * 0.13f));
@@ -14593,7 +14594,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void processIndependentSubboardMouseEntered() {
-    // TODO Auto-generated method stub
     independentSubBoard.mouseEntered();
   }
 

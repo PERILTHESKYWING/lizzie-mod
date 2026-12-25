@@ -231,6 +231,7 @@ public class FoxKifuDownload extends JFrame {
     TableCellRenderer tcr = new OnlineKifuList.RowRenderer();
     table.setDefaultRenderer(Object.class, tcr);
     scrollPane = new JScrollPane(table);
+    XianjingStyle.table(table, scrollPane);
     getContentPane().add(scrollPane, BorderLayout.CENTER);
     getContentPane().add(buttonPane, BorderLayout.SOUTH);
 

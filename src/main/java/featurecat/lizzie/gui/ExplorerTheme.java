@@ -9,16 +9,17 @@ import javax.swing.JTable;
 
 /**
  * The colours of the Opening Explorer and its windows: the same dark surfaces as the sidebar and
- * the candidate table beside it, so the explorer looks like part of the main window.
+ * the candidate table beside it, so the explorer looks like part of the main window. They are read
+ * once: after the 仙境 look is switched, the explorer follows at the next start.
  */
 final class ExplorerTheme {
-  static final Color SURFACE = CandidateTableStyle.SURFACE;
-  static final Color SURFACE_ALT = CandidateTableStyle.SURFACE_ALT;
-  static final Color HEADER = CandidateTableStyle.HEADER;
-  static final Color TEXT = CandidateTableStyle.TEXT;
-  static final Color MUTED = CandidateTableStyle.HEADER_TEXT;
-  static final Color BORDER = CandidateTableStyle.BORDER;
-  static final Color TRACK = new Color(0x3A, 0x3E, 0x44);
+  static final Color SURFACE = XianjingStyle.room(CandidateTableStyle.SURFACE);
+  static final Color SURFACE_ALT = XianjingStyle.room(CandidateTableStyle.SURFACE_ALT);
+  static final Color HEADER = XianjingStyle.room(CandidateTableStyle.HEADER);
+  static final Color TEXT = XianjingStyle.room(CandidateTableStyle.TEXT);
+  static final Color MUTED = XianjingStyle.room(CandidateTableStyle.HEADER_TEXT);
+  static final Color BORDER = XianjingStyle.room(CandidateTableStyle.BORDER);
+  static final Color TRACK = XianjingStyle.room(new Color(0x3A, 0x3E, 0x44));
   static final Color HOVER = new Color(255, 255, 255, 22);
   static final Color SELECTED_ROW = new Color(255, 255, 255, 34);
 
@@ -37,7 +38,7 @@ final class ExplorerTheme {
           @Override
           public void mouseEntered(java.awt.event.MouseEvent e) {
             button.setContentAreaFilled(true);
-            button.setBackground(new Color(0x3A, 0x3E, 0x44));
+            button.setBackground(TRACK);
           }
 
           @Override
@@ -59,7 +60,7 @@ final class ExplorerTheme {
     t.setForeground(TEXT);
     t.setGridColor(BORDER);
     t.setShowVerticalLines(false);
-    t.setSelectionBackground(new Color(0x2F, 0x6B, 0x5E));
+    t.setSelectionBackground(XianjingStyle.room(new Color(0x2F, 0x6B, 0x5E)));
     t.setSelectionForeground(TEXT);
     t.setRowHeight(Math.max(22, t.getRowHeight() + 4));
     t.getTableHeader().setBackground(HEADER);

@@ -25,12 +25,6 @@ import javax.swing.text.StyleConstants;
  * below with real paths and inline detail. Native editing owns IME.
  */
 final class FunctionSearchDialog extends JDialog {
-  private static final Color PAPER = new Color(0xFFFDF8);
-  private static final Color INK = new Color(0x232724);
-  private static final Color TEAL = new Color(0x0A655E);
-  private static final Color MUTED = new Color(0x53615B);
-  private static final Color LINE = new Color(0xCDBF9F);
-  private static final Color SELECTED = new Color(0xE8F1EC);
   private final ResourceBundle bundle = Lizzie.resourceBundle;
   private final Locale effectiveLocale = bundle.getLocale();
   private final Font font =
@@ -75,7 +69,7 @@ final class FunctionSearchDialog extends JDialog {
     setUndecorated(true);
     setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     JPanel surface = new JPanel(new BorderLayout());
-    surface.setBackground(PAPER);
+    surface.setBackground(paper());
     surface.setBorder(new SurfaceBorder());
     JPanel top = new JPanel(new BorderLayout(10, 0));
     top.setOpaque(false);
@@ -100,7 +94,7 @@ final class FunctionSearchDialog extends JDialog {
           protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             if (getText().isEmpty() && !inputSession.isComposing()) {
-              graphics.setColor(MUTED);
+              graphics.setColor(muted());
               graphics.setFont(getFont());
               FontMetrics metrics = graphics.getFontMetrics();
               graphics.drawString(
@@ -112,10 +106,10 @@ final class FunctionSearchDialog extends JDialog {
         };
     input.setFont(font.deriveFont((float) font.getSize() + 2));
     input.setBorder(BorderFactory.createEmptyBorder(4, 2, 4, 2));
-    input.setBackground(PAPER);
-    input.setForeground(INK);
-    input.setCaretColor(TEAL);
-    input.setSelectionColor(SELECTED);
+    input.setBackground(paper());
+    input.setForeground(ink());
+    input.setCaretColor(teal());
+    input.setSelectionColor(selected());
     input.getAccessibleContext().setAccessibleName(copy("title"));
     input.setToolTipText(copy("hint"));
     top.add(input, BorderLayout.CENTER);
@@ -129,14 +123,14 @@ final class FunctionSearchDialog extends JDialog {
       categoryNames[n + 1] = bundle.getString(categoryKeys.get(n));
     categories = new JComboBox<>(categoryNames);
     categories.setFont(font);
-    categories.setForeground(INK);
-    categories.setBackground(PAPER);
+    categories.setForeground(ink());
+    categories.setBackground(paper());
     categories.getAccessibleContext().setAccessibleName(copy("browse"));
     JPanel categoryLine = new JPanel(new BorderLayout(8, 0));
     categoryLine.setOpaque(false);
     categoryLine.add(categories, BorderLayout.WEST);
     count.setFont(font);
-    count.setForeground(MUTED);
+    count.setForeground(muted());
     categoryLine.add(count, BorderLayout.EAST);
     expansion.add(categoryLine, BorderLayout.NORTH);
     results =
@@ -159,13 +153,13 @@ final class FunctionSearchDialog extends JDialog {
           }
         };
     results.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    results.setBackground(PAPER);
+    results.setBackground(paper());
     results.setFont(font);
     results.getAccessibleContext().setAccessibleName(copy("browse"));
     results.setCellRenderer(new ResultRenderer());
     JScrollPane scroll = new JScrollPane(results);
     scroll.setBorder(BorderFactory.createEmptyBorder());
-    scroll.getViewport().setBackground(PAPER);
+    scroll.getViewport().setBackground(paper());
     scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
     expansion.add(scroll, BorderLayout.CENTER);
     activate = button(copy("activate"), this::activateSelection, true);
@@ -436,7 +430,7 @@ final class FunctionSearchDialog extends JDialog {
     JButton button = new JFontButton(label);
     AppleStyleSupport.preserveCustomButtonStyle(button);
     button.setFont(font);
-    button.setForeground(primary ? Color.WHITE : INK);
+    button.setForeground(primary ? pick(0xFFFFFF, XianjingStyle.PAPER) : ink());
     button.setUI(
         new BasicButtonUI() {
           @Override
@@ -445,15 +439,17 @@ final class FunctionSearchDialog extends JDialog {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             Color fill =
                 !button.isEnabled()
-                    ? new Color(0xE7E4DB)
+                    ? pick(0xE7E4DB, XianjingStyle.LACQUER)
                     : primary
-                        ? (button.getModel().isPressed() ? new Color(0x084D47) : TEAL)
-                        : PAPER;
+                        ? (button.getModel().isPressed()
+                            ? pick(0x084D47, XianjingStyle.JADE_PRESSED)
+                            : primaryFill())
+                        : paper();
             if (button.isEnabled() && button.getModel().isRollover())
-              fill = primary ? new Color(0x12766D) : SELECTED;
+              fill = primary ? pick(0x12766D, XianjingStyle.JADE_HOVER) : selected();
             g.setColor(fill);
             g.fillRoundRect(3, 3, component.getWidth() - 7, component.getHeight() - 7, 8, 8);
-            g.setColor(button.hasFocus() ? TEAL : LINE);
+            g.setColor(button.hasFocus() ? teal() : line());
             g.setStroke(new BasicStroke(button.hasFocus() ? 2 : 1));
             g.drawRoundRect(1, 1, component.getWidth() - 3, component.getHeight() - 3, 10, 10);
             g.dispose();
@@ -463,7 +459,7 @@ final class FunctionSearchDialog extends JDialog {
           @Override
           protected void paintText(
               Graphics g, AbstractButton component, Rectangle bounds, String text) {
-            g.setColor(component.isEnabled() ? component.getForeground() : MUTED);
+            g.setColor(component.isEnabled() ? component.getForeground() : muted());
             javax.swing.plaf.basic.BasicGraphicsUtils.drawStringUnderlineCharAt(
                 g, text, -1, bounds.x, bounds.y + g.getFontMetrics().getAscent());
           }
@@ -478,7 +474,7 @@ final class FunctionSearchDialog extends JDialog {
   private JTextArea wrap(String text, int width) {
     JTextArea area = new JTextArea(text);
     area.setFont(font);
-    area.setForeground(MUTED);
+    area.setForeground(muted());
     area.setEditable(false);
     area.setFocusable(false);
     area.setOpaque(false);
@@ -497,10 +493,10 @@ final class FunctionSearchDialog extends JDialog {
       selected = row == list.getSelectedIndex();
       removeAll();
       setLayout(new BorderLayout(0, 4));
-      setBackground(selected ? SELECTED : PAPER);
+      setBackground(selected ? selected() : paper());
       setBorder(
           BorderFactory.createCompoundBorder(
-              BorderFactory.createLineBorder(focus ? TEAL : selected ? LINE : PAPER),
+              BorderFactory.createLineBorder(focus ? teal() : selected ? line() : paper()),
               BorderFactory.createEmptyBorder(8, 10, 8, 10)));
       int width = Math.max(100, list.getFixedCellWidth() - 30);
       Availability state = availability.get(entry.id());
@@ -517,13 +513,13 @@ final class FunctionSearchDialog extends JDialog {
       StyleConstants.setFontFamily(style, font.getFamily());
       StyleConstants.setFontSize(style, font.getSize());
       StyleConstants.setBold(style, true);
-      StyleConstants.setForeground(style, reason == null ? INK : MUTED);
+      StyleConstants.setForeground(style, reason == null ? ink() : muted());
       String title = title(entry);
       String path = path(entry);
       try {
         heading.getStyledDocument().insertString(0, title, style);
         StyleConstants.setBold(style, false);
-        StyleConstants.setForeground(style, MUTED);
+        StyleConstants.setForeground(style, muted());
         heading
             .getStyledDocument()
             .insertString(heading.getDocument().getLength(), "  " + path, style);
@@ -568,9 +564,43 @@ final class FunctionSearchDialog extends JDialog {
 
     @Override
     public void paintBorder(Component component, Graphics g, int x, int y, int width, int height) {
-      g.setColor(LINE);
+      g.setColor(line());
       g.drawRoundRect(x, y, width - 1, height - 1, 12, 12);
     }
+  }
+
+  // Its own warm paper, or the dark room's colours while the 仙境 look is on.
+
+  private static Color pick(int own, Color room) {
+    return XianjingStyle.pick(new Color(own), room);
+  }
+
+  private static Color paper() {
+    return pick(0xFFFDF8, XianjingStyle.LACQUER_RAISED);
+  }
+
+  private static Color ink() {
+    return pick(0x232724, XianjingStyle.PAPER);
+  }
+
+  private static Color teal() {
+    return pick(0x0A655E, XianjingStyle.CELADON);
+  }
+
+  private static Color primaryFill() {
+    return pick(0x0A655E, XianjingStyle.JADE);
+  }
+
+  private static Color muted() {
+    return pick(0x53615B, XianjingStyle.PAPER_SOFT);
+  }
+
+  private static Color line() {
+    return pick(0xCDBF9F, XianjingStyle.EDGE);
+  }
+
+  private static Color selected() {
+    return pick(0xE8F1EC, XianjingStyle.SELECTED);
   }
 
   static final class SearchIcon implements Icon {
@@ -588,7 +618,7 @@ final class FunctionSearchDialog extends JDialog {
     public void paintIcon(Component component, Graphics graphics, int x, int y) {
       Graphics2D g = (Graphics2D) graphics.create();
       g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-      g.setColor(TEAL);
+      g.setColor(teal());
       g.setStroke(new BasicStroke(1.5f));
       g.drawOval(x + 1, y + 1, 9, 9);
       g.drawLine(x + 9, y + 9, x + 14, y + 14);

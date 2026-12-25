@@ -80,8 +80,32 @@ final class CoachSetupWidgets {
             new Color(0x55, 0x5c, 0x60),
             new Color(0x7d, 0xd7, 0xad));
 
+    /** {@link #DARK} in the light of the 仙境 look. */
+    static final Palette ROOM = DARK.map(XianjingStyle::toRoom);
+
     static Palette current() {
+      if (XianjingStyle.isOn()) return ROOM;
       return AppleStyleSupport.isAppleStyleEnabled() ? DARK : LIGHT;
+    }
+
+    private Palette map(java.util.function.UnaryOperator<Color> to) {
+      return new Palette(
+          to.apply(sheet),
+          to.apply(text),
+          to.apply(muted),
+          to.apply(faint),
+          to.apply(border),
+          to.apply(divider),
+          to.apply(accent),
+          to.apply(onAccent),
+          to.apply(selectedFill),
+          to.apply(tagFill),
+          to.apply(tagText),
+          to.apply(segment),
+          to.apply(segmentOn),
+          to.apply(track),
+          to.apply(switchOff),
+          to.apply(ready));
     }
   }
 

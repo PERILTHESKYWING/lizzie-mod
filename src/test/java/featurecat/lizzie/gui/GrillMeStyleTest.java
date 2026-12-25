@@ -19,7 +19,7 @@ class GrillMeStyleTest {
   @Test
   void thePaintingShipsAndCoversThePanelKeepingItsBottom() {
     BufferedImage painting = GrillScenery.painting();
-    assertTrue(painting != null && painting.getWidth() > 300, "the fairyland painting loads");
+    assertTrue(painting != null && painting.getWidth() > 300, "the painting of the pines loads");
 
     BufferedImage source = new BufferedImage(40, 80, BufferedImage.TYPE_INT_RGB);
     for (int y = 0; y < 80; y++) {
@@ -36,16 +36,73 @@ class GrillMeStyleTest {
   }
 
   @Test
-  void theTextReadsOverTheSkyOfThePainting() {
+  void theCardsCloseOverThePaintingSoTheirTextReads() {
     BufferedImage panel = GrillScenery.cover(360, 960);
-    double darkest = 1;
-    for (int y = 20; y < 400; y += 10) {
+    Color lightest = Color.BLACK;
+    for (int y = 0; y < 960; y += 10) {
       for (int x = 0; x < 360; x += 10) {
-        darkest = Math.min(darkest, luminance(new Color(panel.getRGB(x, y))));
+        Color here = new Color(panel.getRGB(x, y));
+        if (luminance(here) > luminance(lightest)) lightest = here;
       }
     }
-    double contrast = (darkest + 0.05) / (luminance(GrillMeStyle.TEXT) + 0.05);
-    assertTrue(contrast >= 4.5, "the header text keeps 4.5:1 over the sky: " + contrast);
+    for (Color card :
+        new Color[] {GrillMeStyle.CARD, GrillMeStyle.CARD_HOVER, GrillMeStyle.CARD_PRESSED}) {
+      BufferedImage one = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+      Graphics2D g = one.createGraphics();
+      g.setColor(lightest);
+      g.fillRect(0, 0, 1, 1);
+      g.setColor(card);
+      g.fillRect(0, 0, 1, 1);
+      g.dispose();
+      double ground = luminance(new Color(one.getRGB(0, 0))) + 0.05;
+      assertTrue((luminance(GrillMeStyle.TEXT) + 0.05) / ground >= 5.5, "text on " + card);
+      assertTrue((luminance(GrillMeStyle.ACCENT) + 0.05) / ground >= 4.5, "the hint on " + card);
+    }
+  }
+
+  @Test
+  void everyRatingReadsOnTheDarkCards() {
+    Color card = new Color(GrillMeStyle.CARD.getRGB());
+    for (Color rating :
+        new Color[] {
+          GrillMeStyle.PERFECT,
+          GrillMeStyle.GREAT,
+          GrillMeStyle.GOOD,
+          GrillMeStyle.BETTER,
+          GrillMeStyle.MISS,
+          GrillMeStyle.GOLD,
+          GrillMeStyle.MUTED
+        }) {
+      double onCard = (luminance(rating) + 0.05) / (luminance(card) + 0.05);
+      assertTrue(onCard >= 4.5, rating + " on the card: " + onCard);
+      double glyph = (luminance(rating) + 0.05) / (luminance(GrillMeStyle.ON_COLOR) + 0.05);
+      assertTrue(glyph >= 4.5, "the dark sign on " + rating + ": " + glyph);
+    }
+  }
+
+  @Test
+  void theEnsoIsDrawnRoundTheBadgeAndNeverCloses() {
+    BufferedImage image = new BufferedImage(80, 80, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = image.createGraphics();
+    GrillMeStyle.paintEnso(g, 40, 40, 26, 0, Color.WHITE);
+    assertEquals(0, painted(image), "nothing before the brush touches the paper");
+    GrillMeStyle.paintEnso(g, 40, 40, 26, 0.5, Color.WHITE);
+    int half = painted(image);
+    assertTrue(half > 0);
+    GrillMeStyle.paintEnso(g, 40, 40, 26, 1, Color.WHITE);
+    assertTrue(painted(image) > half, "it goes on round");
+    assertEquals(0, image.getRGB(40, 40) >>> 24, "the badge stays free");
+    g.dispose();
+  }
+
+  private static int painted(BufferedImage image) {
+    int count = 0;
+    for (int y = 0; y < image.getHeight(); y++) {
+      for (int x = 0; x < image.getWidth(); x++) {
+        if (image.getRGB(x, y) >>> 24 != 0) count++;
+      }
+    }
+    return count;
   }
 
   private static double luminance(Color color) {

@@ -11,6 +11,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.net.URL;
 import javax.swing.AbstractButton;
@@ -20,10 +21,12 @@ import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.UIManager;
 import javax.swing.border.AbstractBorder;
 import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.plaf.basic.BasicTabbedPaneUI;
 
 /** Visual tokens shared by the AI commentary window and its headless view tests. */
 final class TeacherDialogStyle {
@@ -75,7 +78,7 @@ final class TeacherDialogStyle {
   }
 
   static Color accentSoft() {
-    return isDark(background()) ? new Color(27, 58, 55) : new Color(229, 243, 240);
+    return isDark(background()) ? AppleStyleSupport.workspaceSelection() : new Color(229, 243, 240);
   }
 
   static Color danger() {
@@ -90,8 +93,60 @@ final class TeacherDialogStyle {
     return isDark(background()) ? new Color(238, 186, 102) : new Color(184, 118, 23);
   }
 
+  /**
+   * Flat tabs on the dark themes: the system draws its selected tab light, and the light text on it
+   * cannot be read there.
+   */
+  static void styleTabs(JTabbedPane tabs) {
+    tabs.setBackground(surface());
+    tabs.setForeground(text());
+    if (isDark(background())) tabs.setUI(new FlatTabsUI());
+  }
+
+  private static final class FlatTabsUI extends BasicTabbedPaneUI {
+    @Override
+    protected void paintTabBackground(
+        Graphics g, int placement, int index, int x, int y, int w, int h, boolean selected) {
+      g.setColor(selected ? accentSoft() : surface());
+      g.fillRect(x, y, w, h);
+    }
+
+    @Override
+    protected void paintTabBorder(
+        Graphics g, int placement, int index, int x, int y, int w, int h, boolean selected) {
+      if (selected) {
+        g.setColor(accent());
+        g.fillRect(x, y + h - 2, w, 2);
+      }
+    }
+
+    @Override
+    protected void paintContentBorder(Graphics g, int placement, int selectedIndex) {}
+
+    @Override
+    protected void paintFocusIndicator(
+        Graphics g,
+        int placement,
+        Rectangle[] tabs,
+        int index,
+        Rectangle icon,
+        Rectangle label,
+        boolean selected) {
+      if (!tabPane.hasFocus() || !selected) return;
+      Rectangle tab = tabs[index];
+      g.setColor(accent());
+      g.drawRect(tab.x + 1, tab.y + 1, tab.width - 3, tab.height - 3);
+    }
+
+    @Override
+    protected Insets getContentBorderInsets(int placement) {
+      return new Insets(6, 0, 0, 0);
+    }
+  }
+
   static void stylePrimary(AbstractButton button) {
-    styleButton(button, LIGHT_ACCENT, Color.WHITE, LIGHT_ACCENT);
+    Color fill = AppleStyleSupport.workspacePrimary(LIGHT_ACCENT);
+    styleButton(button, fill, Color.WHITE, fill);
   }
 
   static void styleSecondary(AbstractButton button) {

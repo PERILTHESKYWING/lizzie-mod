@@ -12,14 +12,22 @@ import featurecat.lizzie.ConfigTestHelper;
 import featurecat.lizzie.Lizzie;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
+import javax.swing.AbstractButton;
+import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,20 +63,25 @@ class XianjingStyleTest {
     assertSame(mine, XianjingStyle.chip(mine));
     assertSame(mine, XianjingStyle.grid(mine));
     assertSame(mine, XianjingStyle.hairline(mine));
-    assertSame(mine, XianjingStyle.change(true, mine));
+    assertSame(mine, XianjingStyle.room(mine));
+    assertSame(mine, XianjingStyle.node(mine));
+    assertSame(mine, XianjingStyle.pick(mine, Color.RED));
+    assertEquals(
+        Color.getHSBColor(0.5f, 0.9f, 0.8f), XianjingStyle.candidate(0.5f, 0.9f, 0.8f), "neon");
     assertNull(XianjingStyle.notice(true, false));
     BufferedImage theme = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
     assertSame(theme, XianjingStyle.wallpaper(theme, null, 300, 200));
   }
 
   @Test
-  void onSwapsInTheMistPalette() {
+  void onSwapsInTheRoomsPalette() {
     config.xianjingStyle = true;
     Color mine = Color.WHITE;
     assertEquals(XianjingStyle.VEIL, XianjingStyle.veil(mine));
-    assertEquals(XianjingStyle.INK, XianjingStyle.text(mine));
+    assertEquals(XianjingStyle.PAPER, XianjingStyle.text(mine));
     assertEquals(XianjingStyle.CHIP, XianjingStyle.chip(mine));
-    assertEquals(XianjingStyle.AZURE, XianjingStyle.notice(true, false));
+    assertEquals(XianjingStyle.JADE, XianjingStyle.notice(true, false));
+    assertEquals(Color.RED, XianjingStyle.pick(mine, Color.RED));
     BufferedImage theme = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
     BufferedImage wallpaper = XianjingStyle.wallpaper(theme, null, 300, 200);
     assertNotSame(theme, wallpaper);
@@ -89,9 +102,9 @@ class XianjingStyleTest {
     config.xianjingStyle = true;
     XianjingStyle.overrideTheme(config);
     assertFalse(config.usePureBackground, "the painting replaces a plain background");
-    assertEquals(XianjingStyle.INK, config.commentFontColor);
-    assertEquals(XianjingStyle.LINE_BLUE, config.winrateLineColor);
-    assertEquals(XianjingStyle.LINE_AMBER, config.scoreMeanLineColor);
+    assertEquals(XianjingStyle.PAPER, config.commentFontColor);
+    assertEquals(XianjingStyle.CELADON, config.winrateLineColor);
+    assertEquals(XianjingStyle.BRASS, config.scoreMeanLineColor);
   }
 
   @Test
@@ -107,70 +120,216 @@ class XianjingStyleTest {
   }
 
   @Test
-  void textStaysReadableOnTheMistOverAnyPainting() {
-    for (Color under : new Color[] {Color.WHITE, new Color(40, 70, 60), new Color(120, 150, 190)}) {
-      Color panel = over(XianjingStyle.VEIL, under);
-      assertTrue(contrast(XianjingStyle.INK, panel) >= 7, "ink on " + panel);
-      assertTrue(contrast(XianjingStyle.INK_SOFT, panel) >= 4.5, "soft ink on " + panel);
-    }
-    assertTrue(contrast(Color.WHITE, XianjingStyle.AZURE) >= 4.5, "white on azure keys");
-    assertTrue(contrast(Color.WHITE, over(XianjingStyle.CHIP, Color.WHITE)) >= 7, "graph chips");
-  }
-
-  @Test
-  void dataSurfacesHideThePaintingAndCurvesStandOut() {
-    Color[] darkest = {Color.BLACK, new Color(40, 70, 60)};
-    for (Color under : darkest) {
-      // The painting may only tint a panel: at most 24 levels between its darkest and lightest
-      // spots under the veil, 12 under the graph, so thin text and curves never cross a tree.
-      assertTrue(spread(XianjingStyle.VEIL, under) <= 24, "veil over " + under);
-      assertTrue(spread(XianjingStyle.GRAPH, under) <= 12, "graph over " + under);
-      assertTrue(spread(XianjingStyle.COMMENT, under) <= 24, "comments over " + under);
-      Color graph = over(XianjingStyle.GRAPH, under);
-      assertTrue(contrast(XianjingStyle.LINE_BLUE, graph) >= 6, "win-rate curve on " + graph);
-      assertTrue(contrast(XianjingStyle.LINE_AMBER, graph) >= 4.5, "score curve on " + graph);
-      assertTrue(contrast(XianjingStyle.INK_SOFT, over(XianjingStyle.VEIL, under)) >= 7);
-    }
-  }
-
-  @Test
-  void thinGraphCurvesAreThickenedOnlyWhileOn() {
-    config.xianjingStyle = false;
-    assertEquals(1.0f, XianjingStyle.curveWidth(1.0f));
+  void aPanelOnAScaledScreenShowsItsPartOfThePaintingDownToTheLastRow() {
     config.xianjingStyle = true;
-    assertEquals(XianjingStyle.MIN_CURVE, XianjingStyle.curveWidth(1.0f));
-    assertEquals(2.5f, XianjingStyle.curveWidth(2.5f));
+    // A 600x400 window at 150%: 900x600 real pixels, its panel starting 60 below the top.
+    BufferedImage whole = XianjingStyle.cover(XianjingStyle.painting(), 900, 600);
+    BufferedImage panel = XianjingStyle.cutout(null, new Rectangle(0, 90, 900, 450), 900, 600);
+    assertEquals(900, panel.getWidth());
+    assertEquals(450, panel.getHeight());
+    for (int x = 0; x < 900; x += 50) {
+      assertEquals(whole.getRGB(x, 90), panel.getRGB(x, 0), "first row at " + x);
+      assertEquals(whole.getRGB(x, 539), panel.getRGB(x, 449), "last row at " + x);
+    }
+    assertSame(panel, XianjingStyle.cutout(null, new Rectangle(0, 90, 900, 450), 900, 600));
+    assertNotSame(panel, XianjingStyle.cutout(null, new Rectangle(0, 80, 900, 450), 900, 600));
   }
 
   @Test
-  void treeNodeColoursKeepTheirHueButReadOnTheMist() {
-    Color[] nodes = {
-      Color.WHITE,
-      new Color(0, 220, 0),
-      new Color(180, 180, 0),
-      new Color(140, 202, 34),
-      new Color(0, 210, 210),
-      new Color(200, 140, 50),
-      new Color(208, 16, 19)
-    };
-    Color pane = over(XianjingStyle.VEIL, Color.BLACK);
-    for (Color node : nodes) {
-      config.xianjingStyle = false;
-      assertEquals(node, XianjingStyle.node(node));
-      config.xianjingStyle = true;
-      Color shown = XianjingStyle.node(node);
-      assertTrue(contrast(shown, pane) >= 3, node + " shown as " + shown);
-      assertTrue(contrast(shown, pane) < 3.3 || shown.equals(node), "only as deep as needed");
-      float[] before = Color.RGBtoHSB(node.getRed(), node.getGreen(), node.getBlue(), null);
-      float[] after = Color.RGBtoHSB(shown.getRed(), shown.getGreen(), shown.getBlue(), null);
-      assertEquals(before[0], after[0], 0.02f, "hue of " + node);
-    }
-    Color red = new Color(208, 16, 19);
-    assertEquals(red, XianjingStyle.node(red), "deep enough already");
+  void thePanelsWallpaperFollowsTheScreensScale() throws Exception {
+    config.xianjingStyle = true;
+    BufferedImage theme = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
+    JPanel panel = new JPanel();
+    panel.setSize(600, 340);
+    BufferedImage wallpaper = XianjingStyle.wallpaper(theme, panel, 900, 510);
+    assertEquals(900, wallpaper.getWidth());
+    assertEquals(510, wallpaper.getHeight());
+    int last = wallpaper.getRGB(450, 509) & 0xFFFFFF;
+    assertTrue(last != 0, "no black band at the bottom");
   }
 
-  private static int spread(Color veil, Color under) {
-    Color light = over(veil, Color.WHITE);
+  @Test
+  void thePaintingIsACalmGreenMorningNeitherGloomyNorWhiteNorBlue() {
+    BufferedImage painting = XianjingStyle.painting();
+    double light = 0;
+    int brightest = 0;
+    int bluest = 0;
+    int nearBlack = 0;
+    int count = 0;
+    for (int y = 0; y < painting.getHeight(); y += 16) {
+      for (int x = 0; x < painting.getWidth(); x += 16) {
+        Color c = new Color(painting.getRGB(x, y));
+        double here = c.getRed() * 0.2126 + c.getGreen() * 0.7152 + c.getBlue() * 0.0722;
+        light += here;
+        if (here < 45) nearBlack++;
+        brightest = Math.max(brightest, Math.max(c.getRed(), Math.max(c.getGreen(), c.getBlue())));
+        bluest = Math.max(bluest, c.getBlue() - c.getRed());
+        count++;
+      }
+    }
+    assertTrue(light / count > 120, "morning light, on average " + light / count);
+    assertTrue(nearBlack < count / 100, "no black rock or trees: " + nearBlack + " of " + count);
+    assertTrue(brightest < 225, "no white sky: " + brightest);
+    assertTrue(bluest < 30, "green, not blue: " + bluest);
+  }
+
+  @Test
+  void textStaysReadableOnThePanelsOverAnyPartOfThePainting() {
+    Color[] painted = {brightest(XianjingStyle.painting()), Color.BLACK};
+    for (Color under : painted) {
+      Color panel = over(XianjingStyle.VEIL, under);
+      assertTrue(contrast(XianjingStyle.PAPER, panel) >= 6, "paper on " + panel);
+      assertTrue(contrast(XianjingStyle.PAPER_SOFT, panel) >= 4.5, "soft paper on " + panel);
+      Color comment = over(XianjingStyle.COMMENT, under);
+      assertTrue(contrast(XianjingStyle.PAPER, comment) >= 4.5, "comments on " + comment);
+      Color strip = over(XianjingStyle.STRIP_VEIL, under);
+      assertTrue(contrast(XianjingStyle.PAPER, over(XianjingStyle.KEY, strip)) >= 5.5, "keys");
+      Color graph = over(XianjingStyle.GRAPH, under);
+      assertTrue(contrast(XianjingStyle.CELADON, graph) >= 6, "win-rate curve on " + graph);
+      assertTrue(contrast(XianjingStyle.BRASS, graph) >= 6, "score curve on " + graph);
+      assertTrue(contrast(XianjingStyle.PAPER, over(XianjingStyle.CHIP, under)) >= 10, "chips");
+    }
+    for (Color jade :
+        new Color[] {XianjingStyle.JADE, XianjingStyle.JADE_HOVER, XianjingStyle.JADE_PRESSED}) {
+      assertTrue(contrast(XianjingStyle.PAPER, jade) >= 4.5, "paper on " + jade);
+    }
+    for (Color ground : new Color[] {XianjingStyle.LACQUER, XianjingStyle.LACQUER_RAISED}) {
+      assertTrue(contrast(XianjingStyle.PAPER_SOFT, ground) >= 5.5);
+      assertTrue(luminance(ground) > 0.03, "friendly green, not near black: " + ground);
+      assertTrue(contrast(XianjingStyle.CELADON, ground) >= 5.5);
+      assertTrue(contrast(XianjingStyle.SEAL, ground) >= 4.5);
+      assertTrue(contrast(XianjingStyle.DISABLED, ground) >= 3, "still there when disabled");
+    }
+    assertTrue(contrast(XianjingStyle.PAPER, XianjingStyle.SELECTED) >= 5);
+  }
+
+  @Test
+  void noRidgeOfThePaintingReadsAsACurveInTheGraph() {
+    Color bright = brightest(XianjingStyle.painting());
+    assertTrue(spread(XianjingStyle.GRAPH, bright, Color.BLACK) <= 40, "under the graph");
+    assertTrue(
+        spread(XianjingStyle.GRAPH, bright, Color.BLACK)
+            < spread(XianjingStyle.VEIL, bright, Color.BLACK),
+        "the graph is closed more than the other panels");
+  }
+
+  @Test
+  void theDarkChromesGreysAndTealsTurnToGreenLacquerAndCeladon() {
+    config.xianjingStyle = true;
+    for (Color grey : new Color[] {new Color(30, 32, 36), new Color(78, 84, 88)}) {
+      Color green = XianjingStyle.room(grey);
+      assertTrue(
+          green.getGreen() > green.getRed() && green.getGreen() > green.getBlue(), "" + green);
+      double lift = luminance(green) - luminance(grey);
+      assertTrue(lift > 0 && lift < 0.05, "a step lighter: " + grey + " as " + green);
+    }
+    Color light = XianjingStyle.room(new Color(236, 238, 240));
+    assertTrue(light.getRed() > light.getBlue(), "light greys turn to paper: " + light);
+    Color teal = new Color(91, 199, 176);
+    Color celadon = XianjingStyle.room(teal);
+    assertTrue(saturation(celadon) < saturation(teal) * 0.6f, "glaze, not neon: " + celadon);
+    Color red = new Color(208, 62, 62);
+    assertEquals(red, XianjingStyle.room(red), "other hues are left alone");
+    Color veil = XianjingStyle.room(new Color(30, 32, 36, 120));
+    assertEquals(120, veil.getAlpha());
+  }
+
+  @Test
+  void moveColoursKeepTheirHueButLoseTheNeon() {
+    config.xianjingStyle = true;
+    Color best = XianjingStyle.candidate(0.5f, 0.9f, 0.9f);
+    assertTrue(saturation(best) < 0.6f, "the best move is not neon cyan: " + best);
+    assertEquals(0.5f, hue(best), 0.02f);
+    Color wood = new Color(200, 146, 86);
+    Color yellow = XianjingStyle.candidate(0.14f, 0.85f, 0.9f);
+    assertTrue(contrast(yellow, wood) >= 1.25, "yellow does not sink into the wood: " + yellow);
+    for (Color candidate : new Color[] {best, yellow}) {
+      assertTrue(contrast(Color.BLACK, candidate) >= 7, "its black numbers on " + candidate);
+    }
+
+    Color pane = over(XianjingStyle.VEIL, Color.BLACK);
+    for (Color node : new Color[] {new Color(0, 255, 0), new Color(208, 16, 19)}) {
+      Color shown = XianjingStyle.node(node);
+      assertTrue(saturation(shown) < 0.7f, node + " shown as " + shown);
+      assertEquals(hue(node), hue(shown), 0.02f);
+      assertTrue(contrast(shown, pane) >= 3, "and still stands out: " + shown);
+    }
+    assertEquals(Color.WHITE, XianjingStyle.node(Color.WHITE), "a plain move stays plain");
+  }
+
+  @Test
+  void aDisabledButtonsTextIsPaintedOnlyWhileOn() {
+    JButton button = new JButton("Stop");
+    BufferedImage image = new BufferedImage(80, 30, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = image.createGraphics();
+    Rectangle bounds = new Rectangle(4, 4, 60, 20);
+    button.setEnabled(false);
+    config.xianjingStyle = false;
+    assertFalse(XianjingStyle.paintDisabledText(g, button, bounds, "Stop"));
+    config.xianjingStyle = true;
+    assertTrue(XianjingStyle.paintDisabledText(g, button, bounds, "Stop"));
+    assertEquals(XianjingStyle.DISABLED, g.getColor());
+    button.setEnabled(true);
+    assertFalse(XianjingStyle.paintDisabledText(g, button, bounds, "Stop"));
+    g.dispose();
+  }
+
+  @Test
+  void aPlainTableTakesTheRoomsColoursOnlyWhileOn() {
+    JTable table = new JTable(2, 2);
+    JScrollPane pane = new JScrollPane(table);
+    Color before = table.getBackground();
+    config.xianjingStyle = false;
+    XianjingStyle.table(table, pane);
+    assertEquals(before, table.getBackground());
+    config.xianjingStyle = true;
+    XianjingStyle.table(table, pane);
+    assertEquals(XianjingStyle.LACQUER_RAISED, table.getBackground());
+    assertEquals(XianjingStyle.LACQUER_RAISED, pane.getViewport().getBackground());
+    assertTrue(contrast(table.getSelectionForeground(), table.getSelectionBackground()) >= 5);
+  }
+
+  @Test
+  void scrollBarArrowsAreDarkWhileOn() {
+    for (boolean enabled : new boolean[] {true, false}) {
+      JButton arrow = ScrollArrowIcon.button("smallDown");
+      arrow.setSize(9, 9);
+      arrow.setEnabled(enabled);
+      config.xianjingStyle = true;
+      BufferedImage image = new BufferedImage(9, 9, BufferedImage.TYPE_INT_ARGB);
+      Graphics2D g = image.createGraphics();
+      Icon icon = enabled ? arrow.getIcon() : arrow.getDisabledIcon();
+      icon.paintIcon(arrow, g, 0, 0);
+      g.dispose();
+      for (int at = 0; at < 9; at++) {
+        assertEquals(XianjingStyle.TRACK, new Color(image.getRGB(at, 0)), "no white rim");
+        assertEquals(XianjingStyle.TRACK, new Color(image.getRGB(at, 8)), "no white rim");
+      }
+      assertFalse(XianjingStyle.TRACK.equals(new Color(image.getRGB(4, 4))), "the arrow shows");
+    }
+  }
+
+  private static Color brightest(BufferedImage image) {
+    Color best = Color.BLACK;
+    for (int y = 0; y < image.getHeight(); y += 8) {
+      for (int x = 0; x < image.getWidth(); x += 8) {
+        Color c = new Color(image.getRGB(x, y));
+        if (luminance(c) > luminance(best)) best = c;
+      }
+    }
+    return best;
+  }
+
+  private static float hue(Color c) {
+    return Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null)[0];
+  }
+
+  private static float saturation(Color c) {
+    return Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null)[1];
+  }
+
+  private static int spread(Color veil, Color bright, Color under) {
+    Color light = over(veil, bright);
     Color dark = over(veil, under);
     return Math.max(
         light.getRed() - dark.getRed(),
@@ -195,11 +354,11 @@ class XianjingStyleTest {
     assertEquals(0, board.getRGB(599, 300) >>> 24);
     Color wood = new Color(board.getRGB(300, 300), true);
     assertEquals(255, wood.getAlpha());
-    assertTrue(wood.getBlue() > 92, "the mist moves orange wood toward honey: " + wood);
+    assertTrue(wood.getRed() < 216 && wood.getRed() > 180, "a little shade: " + wood);
   }
 
   @Test
-  void toolbarStripsArePaintedMistWhileOn() {
+  void toolbarStripsArePaintedLacquerWhileOn() {
     config.xianjingStyle = true;
     JPanel strip = new JPanel();
     strip.setSize(200, 30);
@@ -208,23 +367,23 @@ class XianjingStyleTest {
     AppleStyleSupport.paintToolbarSurface(g, strip, true);
     g.dispose();
     Color middle = new Color(image.getRGB(100, 10), true);
-    assertTrue(middle.getRed() > 230 && middle.getBlue() > 240, "mist, not chrome: " + middle);
+    assertEquals(XianjingStyle.LACQUER, middle, "no window, no painting: plain lacquer");
     Color edge = new Color(image.getRGB(100, 29), true);
-    assertTrue(edge.getRed() < middle.getRed(), "one hairline toward the board");
+    assertTrue(edge.getRed() > middle.getRed(), "one hairline toward the board");
   }
 
   @Test
-  void switchingOnMovesToTheLightChromeAndSaves() {
-    config.isAppleStyle = true;
+  void switchingOnMovesToTheDarkChromeAndSaves() {
+    config.isAppleStyle = false;
     config.useMorandiColors = true;
     List<String> calls = new ArrayList<>();
     XianjingToggle.Host host = host(calls);
     XianjingToggle.set(host, true);
     assertTrue(config.xianjingStyle);
-    assertFalse(config.isAppleStyle);
+    assertTrue(config.isAppleStyle, "the room is dark");
     assertFalse(config.useMorandiColors);
     assertTrue(config.uiConfig.getBoolean(XianjingStyle.CONFIG_KEY));
-    assertFalse(config.uiConfig.getBoolean("is-apple-style"));
+    assertTrue(config.uiConfig.getBoolean("is-apple-style"));
     assertEquals(List.of("save", "restyle", "later"), calls);
 
     calls.clear();
@@ -267,27 +426,65 @@ class XianjingStyleTest {
   }
 
   @Test
-  void turningAppleStyleOnTurnsTheLookOff() {
-    config.isAppleStyle = false;
-    config.useMorandiColors = false;
+  void turningTheDarkChromeOffTurnsTheLookOff() {
     List<String> calls = new ArrayList<>();
     XianjingToggle.set(host(calls), true);
-    JCheckBoxMenuItem apple = new JCheckBoxMenuItem("apple");
-    JCheckBoxMenuItem classic = new JCheckBoxMenuItem("classic", true);
-    JMenu menu = new JMenu("appearance");
-    ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
-    javax.swing.AbstractButton item =
-        XianjingToggle.install(menu, bundle, apple, classic, host(calls));
-    assertTrue(item.isSelected());
+    Switches menu = new Switches(calls);
+    assertTrue(menu.look.isSelected());
+    assertTrue(menu.apple.isSelected());
+    assertFalse(menu.classic.isSelected(), "a dark look never reads as classic");
     calls.clear();
-    apple.setSelected(true);
-    for (java.awt.event.ActionListener listener : apple.getActionListeners()) {
-      listener.actionPerformed(new java.awt.event.ActionEvent(apple, 0, "click"));
-    }
+    menu.click(menu.apple, false);
     assertFalse(config.xianjingStyle);
-    assertFalse(item.isSelected());
+    assertFalse(menu.look.isSelected());
+    assertTrue(menu.classic.isSelected());
     assertEquals(List.of("reload", "later"), calls, "comments and tree get their colours back");
     assertFalse(config.uiConfig.has(XianjingToggle.APPLE_BEFORE_KEY), "the new look wins");
+  }
+
+  @Test
+  void pickingClassicTurnsTheLookOff() {
+    List<String> calls = new ArrayList<>();
+    XianjingToggle.set(host(calls), true);
+    Switches menu = new Switches(calls);
+    menu.click(menu.classic, true);
+    assertFalse(config.xianjingStyle);
+    assertFalse(menu.look.isSelected());
+  }
+
+  @Test
+  void theMenuTicksFollowTheLook() {
+    List<String> calls = new ArrayList<>();
+    config.isAppleStyle = false;
+    config.useMorandiColors = false;
+    Switches menu = new Switches(calls);
+    assertTrue(menu.classic.isSelected());
+    menu.click(menu.look, true);
+    assertTrue(config.xianjingStyle);
+    assertTrue(menu.apple.isSelected());
+    assertFalse(menu.classic.isSelected());
+    menu.click(menu.look, false);
+    assertFalse(menu.apple.isSelected());
+    assertTrue(menu.classic.isSelected(), "back to the look it was turned on from");
+  }
+
+  /** View → Appearance with its three switches. */
+  private final class Switches {
+    private final JCheckBoxMenuItem apple = new JCheckBoxMenuItem("apple");
+    private final JCheckBoxMenuItem classic = new JCheckBoxMenuItem("classic");
+    private final AbstractButton look;
+
+    private Switches(List<String> calls) {
+      ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings");
+      look = XianjingToggle.install(new JMenu("appearance"), bundle, apple, classic, host(calls));
+    }
+
+    private void click(AbstractButton item, boolean on) {
+      item.setSelected(on);
+      for (ActionListener listener : item.getActionListeners()) {
+        listener.actionPerformed(new ActionEvent(item, 0, "click"));
+      }
+    }
   }
 
   private XianjingToggle.Host host(List<String> calls) {

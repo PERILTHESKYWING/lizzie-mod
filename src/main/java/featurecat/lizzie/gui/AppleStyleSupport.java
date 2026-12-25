@@ -16,6 +16,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
@@ -121,6 +122,7 @@ public final class AppleStyleSupport {
     UIManager.put("Panel.background", dialogSurfaceColor());
     UIManager.put("OptionPane.background", dialogSurfaceColor());
     UIManager.put("OptionPane.foreground", controlTextColor());
+    UIManager.put("OptionPane.messageForeground", controlTextColor());
     UIManager.put("MenuBar.background", topStripColor());
     UIManager.put("MenuBar.foreground", controlTextColor());
     UIManager.put("Menu.background", popupSurfaceColor());
@@ -143,6 +145,10 @@ public final class AppleStyleSupport {
     UIManager.put("ComboBox.foreground", controlTextColor());
     UIManager.put("ComboBox.disabledBackground", workspaceSurface());
     UIManager.put("ComboBox.disabledForeground", workspaceMuted());
+    // A focused combo box shows its value in these; the light themes keep the system's.
+    boolean dark = isAppleStyleEnabled();
+    UIManager.put("ComboBox.selectionBackground", dark ? workspaceSelection() : null);
+    UIManager.put("ComboBox.selectionForeground", dark ? controlTextColor() : null);
     UIManager.put("TextField.background", fieldBackgroundColor());
     UIManager.put("TextField.foreground", controlTextColor());
     UIManager.put("TextField.caretForeground", controlTextColor());
@@ -481,8 +487,7 @@ public final class AppleStyleSupport {
     Graphics2D g = (Graphics2D) graphics.create();
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     if (XianjingStyle.isOn()) {
-      // One flat sheet of mist with a single hairline toward the board.
-      g.setColor(XianjingStyle.MIST);
+      g.setColor(XianjingStyle.LACQUER);
       g.fillRect(0, 0, width, height);
       g.setColor(XianjingStyle.HAIRLINE);
       g.drawLine(0, top ? height - 1 : 0, width, top ? height - 1 : 0);
@@ -530,8 +535,7 @@ public final class AppleStyleSupport {
     String role = buttonRole(button);
     if (ROLE_PRIMARY.equals(role) || ROLE_DANGER.equals(role)) {
       if (XianjingStyle.isOn()) {
-        // Primary is a pale sky key with deep azure text, danger a pale rose one in seal red.
-        return ROLE_PRIMARY.equals(role) ? XianjingStyle.AZURE_DEEP : XianjingStyle.SEAL;
+        return ROLE_PRIMARY.equals(role) ? XianjingStyle.PAPER : XianjingStyle.SEAL;
       }
       // Classic mode uses flat light fills instead of saturated accent colors,
       // so black text reads better than white.
@@ -551,13 +555,12 @@ public final class AppleStyleSupport {
     if (XianjingStyle.isOn()) {
       if (ROLE_PRIMARY.equals(role)) {
         return pressed
-            ? new Color(190, 213, 238)
-            : hover ? XianjingStyle.SKY_DEEP : new Color(212, 229, 247);
+            ? XianjingStyle.JADE_PRESSED
+            : hover ? XianjingStyle.JADE_HOVER : XianjingStyle.JADE;
       }
-      if (ROLE_DANGER.equals(role)) {
-        return pressed ? XianjingStyle.SKY_DEEP : hover ? XianjingStyle.SKY : XianjingStyle.KEY;
-      }
-      return pressed ? XianjingStyle.SKY_DEEP : hover ? XianjingStyle.SKY : XianjingStyle.KEY;
+      return pressed
+          ? XianjingStyle.KEY_PRESSED
+          : hover ? XianjingStyle.KEY_HOVER : XianjingStyle.KEY;
     }
     boolean classic = isClassicEnabled() && !isAppleStyleEnabled();
     if (ROLE_PRIMARY.equals(role)) {
@@ -591,47 +594,56 @@ public final class AppleStyleSupport {
   private static Color buttonBorderColor(AbstractButton button) {
     String role = buttonRole(button);
     if (ROLE_PRIMARY.equals(role)) {
-      return XianjingStyle.isOn() ? new Color(58, 108, 162, 140) : accentBorderColor();
+      return XianjingStyle.isOn() ? XianjingStyle.HAIRLINE : accentBorderColor();
     }
     if (ROLE_DANGER.equals(role)) {
-      if (XianjingStyle.isOn()) return new Color(150, 180, 205);
+      if (XianjingStyle.isOn()) return XianjingStyle.HAIRLINE;
       return new Color(255, 130, 130, isAppleStyleEnabled() ? 180 : 220);
     }
     return controlBorderColor();
   }
 
   private static Color topStripColor() {
-    if (XianjingStyle.isOn()) return XianjingStyle.MIST;
+    if (XianjingStyle.isOn()) return XianjingStyle.LACQUER;
     if (isAppleStyleEnabled()) return new Color(24, 26, 31, 232);
     return isClassicEnabled() ? new Color(244, 245, 247) : MorandiPalette.TOOLBAR_BG;
   }
 
   private static Color bottomStripColor() {
-    if (XianjingStyle.isOn()) return XianjingStyle.MIST;
+    if (XianjingStyle.isOn()) return XianjingStyle.LACQUER;
     if (isAppleStyleEnabled()) return new Color(24, 26, 31, 232);
     return isClassicEnabled() ? new Color(244, 245, 247) : MorandiPalette.TOOLBAR_BG;
   }
 
   private static Color dialogSurfaceColor() {
-    if (XianjingStyle.isOn()) return XianjingStyle.MIST;
+    if (XianjingStyle.isOn()) return XianjingStyle.LACQUER;
     if (isAppleStyleEnabled()) return new Color(30, 33, 38);
     return isClassicEnabled() ? new Color(246, 247, 249) : MorandiPalette.CREAM_WHITE;
   }
 
+  /**
+   * A {@code light} sheet over a picture, or the dialog's own dark surface at {@code darkAlpha}.
+   */
+  static Color paper(Color light, int darkAlpha) {
+    if (!isAppleStyleEnabled()) return light;
+    Color dark = dialogSurfaceColor();
+    return new Color(dark.getRed(), dark.getGreen(), dark.getBlue(), darkAlpha);
+  }
+
   static Color popupSurfaceColor() {
-    if (XianjingStyle.isOn()) return XianjingStyle.CLOUD;
+    if (XianjingStyle.isOn()) return XianjingStyle.LACQUER_RAISED;
     if (isAppleStyleEnabled()) return new Color(38, 41, 47);
     return isClassicEnabled() ? Color.WHITE : MorandiPalette.CREAM_WHITE;
   }
 
   static Color popupSelectionColor() {
-    if (XianjingStyle.isOn()) return XianjingStyle.SKY;
+    if (XianjingStyle.isOn()) return XianjingStyle.SELECTED;
     if (isAppleStyleEnabled()) return accentFillColor(180);
     return isClassicEnabled() ? workspaceSelection() : MorandiPalette.MENU_ITEM_SELECTED;
   }
 
   private static Color fieldBackgroundColor() {
-    if (XianjingStyle.isOn()) return XianjingStyle.CLOUD;
+    if (XianjingStyle.isOn()) return XianjingStyle.LACQUER_RAISED;
     if (isAppleStyleEnabled()) return new Color(255, 255, 255, 22);
     return isClassicEnabled() ? Color.WHITE : MorandiPalette.CREAM_WHITE;
   }
@@ -675,22 +687,27 @@ public final class AppleStyleSupport {
   }
 
   public static Color workspaceBorder() {
-    if (XianjingStyle.isOn()) return new Color(208, 220, 233);
+    if (XianjingStyle.isOn()) return new Color(80, 106, 92);
     return isAppleStyleEnabled() ? new Color(78, 84, 88) : new Color(213, 220, 218);
   }
 
   public static Color workspaceMuted() {
-    if (XianjingStyle.isOn()) return XianjingStyle.INK_SOFT;
+    if (XianjingStyle.isOn()) return XianjingStyle.PAPER_SOFT;
     return isAppleStyleEnabled() ? new Color(185, 195, 191) : new Color(85, 99, 94);
   }
 
   public static Color workspaceAccent() {
-    if (XianjingStyle.isOn()) return XianjingStyle.AZURE;
+    if (XianjingStyle.isOn()) return XianjingStyle.CELADON;
     return isAppleStyleEnabled() ? new Color(91, 199, 176) : new Color(18, 107, 98);
   }
 
+  /** The fill of a window's main button: {@code own}, or jade while the 仙境 look is on. */
+  public static Color workspacePrimary(Color own) {
+    return XianjingStyle.isOn() ? XianjingStyle.JADE : own;
+  }
+
   public static Color workspaceSelection() {
-    if (XianjingStyle.isOn()) return XianjingStyle.SKY;
+    if (XianjingStyle.isOn()) return XianjingStyle.SELECTED;
     return isAppleStyleEnabled() ? new Color(37, 76, 69) : new Color(226, 241, 236);
   }
 
@@ -731,13 +748,13 @@ public final class AppleStyleSupport {
   }
 
   static Color controlTextColor() {
-    if (XianjingStyle.isOn()) return XianjingStyle.INK;
+    if (XianjingStyle.isOn()) return XianjingStyle.PAPER;
     if (isAppleStyleEnabled()) return new Color(244, 247, 251);
     return isClassicEnabled() ? new Color(31, 41, 38) : MorandiPalette.MENU_ITEM_TEXT;
   }
 
   private static Color controlBorderColor() {
-    if (XianjingStyle.isOn()) return new Color(150, 180, 205);
+    if (XianjingStyle.isOn()) return XianjingStyle.EDGE;
     if (isAppleStyleEnabled()) {
       return Lizzie.config != null && Lizzie.config.theme != null
           ? Lizzie.config.theme.glassPanelBorderColor()
@@ -757,7 +774,7 @@ public final class AppleStyleSupport {
   }
 
   private static Color accent() {
-    if (XianjingStyle.isOn()) return XianjingStyle.AZURE;
+    if (XianjingStyle.isOn()) return new Color(84, 128, 106);
     featurecat.lizzie.theme.Theme theme = Lizzie.config != null ? Lizzie.config.theme : null;
     return theme != null ? theme.glassAccentColor() : new Color(96, 165, 250);
   }
@@ -832,6 +849,13 @@ public final class AppleStyleSupport {
       }
       g.dispose();
       super.paint(graphics, component);
+    }
+
+    @Override
+    protected void paintText(Graphics g, AbstractButton button, Rectangle bounds, String text) {
+      if (!XianjingStyle.paintDisabledText(g, button, bounds, text)) {
+        super.paintText(g, button, bounds, text);
+      }
     }
   }
 

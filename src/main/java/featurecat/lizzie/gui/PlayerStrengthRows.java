@@ -26,7 +26,7 @@ final class PlayerStrengthRows extends JComponent
     implements ListCellRenderer<PlayerRatings.Player> {
   static final int HEIGHT = 60;
   static final Color ACCENT = CandidateTableStyle.SELECTED_TEXT;
-  static final Color SELECTED = new Color(0x2F, 0x6B, 0x5E);
+  static final Color SELECTED = XianjingStyle.room(new Color(0x2F, 0x6B, 0x5E));
 
   /** Lost games and falling levels. */
   static final Color LOST = new Color(0xFF, 0x8A, 0x80);
