@@ -4,7 +4,7 @@ import * as dialogs from './dialogs.js';
 import { human, kata } from './engine.js';
 import * as fox from './fox.js';
 import { Goban } from './goban.js';
-import { Graph } from './graph.js';
+import { Graph, SHORTEST } from './graph.js';
 import { install, installed } from './install.js';
 import { Kifu } from './kifu.js';
 import { Match, inWords, score } from './match.js';
@@ -100,7 +100,7 @@ function paint() {
     $('draw').hidden = playing() || !!analysis.auto || line.length < 3 || known > line.length / 2;
     /* once the graph has values, the button keeps to the side they are not on */
     $('draw').classList.toggle('aside', known > 0);
-    $('draw').classList.toggle('early', line.indexOf(current) > line.length * 0.45);
+    $('draw').classList.toggle('early', line.indexOf(current) > Math.max(SHORTEST, line.length - 1) * 0.45);
   }
   else if (settings.tab === 'tree') tree.show(kifu, version);
   else if (settings.tab === 'moves') table.show(current, moves, preview && preview.pv[0], emptyTable());

@@ -1,5 +1,8 @@
 import { RANKS, rankOf } from './colours.js';
 
+/** The graph is at least this many moves wide. */
+export const SHORTEST = 30;
+
 /** Lizzie's winrate graph: Black's winrate in blue, the score lead in magenta. Drag on it to go through the game. */
 export class Graph {
   constructor(canvas, { onGo }) {
@@ -52,7 +55,7 @@ export class Graph {
     const foot = h - 20;
     this.left = 34;
     this.wide = w - this.left - 12;
-    this.span = Math.max(30, nodes.length - 1);
+    this.span = Math.max(SHORTEST, nodes.length - 1);
     const x = (i) => this.left + (i / this.span) * this.wide;
     const y = (percent) => foot - (percent / 100) * (foot - top);
     ctx.font = '12px system-ui, sans-serif';
