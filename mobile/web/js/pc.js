@@ -118,6 +118,7 @@ export class Pc {
     this.failed = -Infinity;
     this.waking = null;
     this.waits = new Map();
+    this.pieces = '';
     this.last = 0;
     this.tries = 0;
     this.timer = 0;
@@ -233,7 +234,7 @@ export class Pc {
       setTimeout(() => no(new Lost()), PATIENCE);
     });
     opened.catch(() => {});
-    channel.onmessage = ({ data }) => this.channel === channel && this.heard(JSON.parse(data));
+    channel.onmessage = ({ data }) => this.channel === channel && this.piece(data);
     await line.setLocalDescription(await line.createOffer());
     const mid = (/^a=mid:(\S+)/m.exec(line.localDescription.sdp) || [])[1] || '0';
     await line.setRemoteDescription({ type: 'answer', sdp: await answer(pairing, mid) });
@@ -258,6 +259,7 @@ export class Pc {
     this.channel = null;
     this.about = null;
     this.waits = new Map();
+    this.pieces = '';
     this.busy = { since: 0, visits: 0, running: 0 };
     if (line) line.close();
     for (const { no } of waits.values()) no(new Lost(`The connection to ${this.name} was lost.`));
@@ -290,6 +292,19 @@ export class Pc {
       waits.set(id, { yes: end(yes), no: end(no) });
       for (const piece of pieces(JSON.stringify({ ...question, id }))) channel.send(piece);
     });
+  }
+
+  /** A long answer comes in pieces, as a long question goes, see `pieces`. */
+  piece(data) {
+    if (data[0] !== '+' && data[0] !== '.') {
+      this.heard(JSON.parse(data));
+      return;
+    }
+    this.pieces += data.slice(1);
+    if (data[0] === '+') return;
+    const whole = this.pieces;
+    this.pieces = '';
+    this.heard(JSON.parse(whole));
   }
 
   heard(said) {

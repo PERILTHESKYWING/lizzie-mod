@@ -90,8 +90,7 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
         y + 24,
         w);
     y += 44;
-    new PhoneAverages(texts, data).paint(g, games, PAD, y, w, t);
-    return y + PhoneAverages.WHOLE + GAP;
+    return new PhoneAverages(texts, data).lay(g, games, PAD, y, w, t) + GAP;
   }
 
   private double plot(Graphics2D g, double x, double y, double w) {
@@ -196,8 +195,10 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
     double sure = left;
     for (ThenNow.Row r : now.rows()) {
       if (r.measure().isLoss()) {
-        slope(g, r, lost, y + 142, in / 3, t);
-        lost += in / 3;
+        // the middle game has the longest name
+        double each = in * (r.measure() == ThenNow.Measure.MIDDLE ? 0.38 : 0.31);
+        slope(g, r, lost, y + 142, each, t);
+        lost += each;
       } else {
         slope(g, r, sure, y + 12, in / 2, t);
         sure += in / 2;

@@ -367,6 +367,8 @@ const desk = {
   /** Whether something else has the board: a game against the AI, or a round of Grill Me. */
   taken: () => playing() || (place.tool instanceof Grill && place.tool.running),
   open: (text) => openText(text),
+  /** Shows how this phone connects to the computer. */
+  pair: () => pairing(pc, outbox),
   /** Starts Grill Me on these mistakes, see Grill; true when it has the board. */
   grill(mistakes) {
     place.close();

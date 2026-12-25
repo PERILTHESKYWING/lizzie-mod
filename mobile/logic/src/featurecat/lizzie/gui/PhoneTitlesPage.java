@@ -111,7 +111,7 @@ final class PhoneTitlesPage extends ProgressTitlesPage {
       ProgressPins.crest(g, t, i < now || here, cx - size / 2, y + middle - size / 2, size);
       Color c = i <= now || t == looked ? ProgressStyle.TEXT : ProgressStyle.MUTED;
       String name = texts.of(t.key());
-      double room = each - 2;
+      double room = each + 8;
       double tw = Math.min(room, ProgressStyle.width(g, name, i == now, ProgressStyle.SMALL));
       ProgressStyle.fitted(
           g, name, i == now, ProgressStyle.SMALL, c, cx - tw / 2, y + 88, room + 1);

@@ -29,23 +29,25 @@ final class PhoneWallPage extends ProgressWallPage {
   @Override
   void heading(Graphics2D g, int width) {
     List<Progress.Plate> wall = data.wall();
-    double x = PAD + 4;
+    // the shadows of the leaves would run through the words
+    ProgressStyle.card(g, PAD, 8, width - 2.0 * PAD, 80, ProgressStyle.CARD);
+    double x = PAD + 16;
     double room = width - 2 * x;
     int players = (int) wall.stream().filter(p -> p.then() == null).count();
     ProgressStyle.fitted(
         g,
         texts.format("of", texts.place(place(wall)), texts.count(players)),
         true,
-        32,
+        28,
         ProgressStyle.TEXT,
         x,
-        40,
+        42,
         room);
     Progress.Plate above = next(wall);
     String next =
         above == null
             ? texts.get("wall.top")
             : texts.format("wall.next", who(above), texts.level(above.level()));
-    ProgressStyle.fitted(g, next, false, ProgressStyle.BODY, ProgressStyle.TEXT, x, 70, room);
+    ProgressStyle.fitted(g, next, false, ProgressStyle.BODY, ProgressStyle.TEXT, x, 71, room);
   }
 }

@@ -37,6 +37,14 @@ final class PhoneHome {
   private PhoneHost host;
   private PhoneDialog dialog;
 
+  PhoneHome(
+      StudySettings settings,
+      Supplier<StudyEngine> engine,
+      Supplier<Path> folder,
+      PhoneHost.Vault vault) {
+    this(settings, engine, folder, vault, question -> null);
+  }
+
   /**
    * @param engine what thinks for the phone
    * @param folder where the phone's games are saved

@@ -1,3 +1,4 @@
+import { Exchange } from './exchange.js';
 import { play } from './sound.js';
 import { round } from './tool.js';
 import { el, note } from './ui.js';
@@ -26,17 +27,37 @@ async function letters() {
   document.fonts.add(await face.load());
 }
 
+/** The last words of the computer stay for a moment. */
+const LINGER = 4000;
+
+/** "today 14:05", "Dec 23" */
+function when(at) {
+  const day = new Date(at);
+  return day.toDateString() === new Date().toDateString()
+    ? `today ${day.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    : day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
 export class ProgressView {
   /** @param desk the app, see app.js; study: the tools' code and the answers of the drills */
   constructor(desk, study) {
     Object.assign(this, { desk, study });
     this.holder = el('div', { className: 'progress-page' });
     this.pages = el('nav', { 'aria-label': 'Progress' });
-    this.title = el('h1', {}, 'Progress');
-    this.roll = el('div', { className: 'progress-roll' }, this.holder);
+    this.title = el('h1', { role: 'status' }, 'Progress');
+    this.update = el('button', { type: 'button', className: 'update', onclick: () => this.follow(true) }, 'Update');
+    this.from = el('p', { className: 'progress-from' });
+    this.empty = el('div', { className: 'progress-empty' });
+    this.roll = el('div', { className: 'progress-roll' }, this.empty, this.holder, this.from);
     this.view = el('section', { id: 'progress' },
-      el('header', {}, this.title, round('cross', 'Close', () => this.close())), this.pages, this.roll);
+      el('header', {}, this.title, this.update, round('cross', 'Close', () => this.close())), this.pages, this.roll);
     this.shown = false;
+    this.busy = false;
+    this.timer = 0;
+    this.exchange = new Exchange({
+      pc: desk.pc, tools: () => study.code, onSaid: (said, fresh) => this.said(said, fresh),
+    });
+    study.onAnswers = () => this.exchange.soon();
   }
 
   /** The code, the pictures and the letters, from the first use on. */
@@ -64,12 +85,88 @@ export class ProgressView {
       return;
     }
     this.fit();
-    this.show();
+    if (this.code.progressReady()) this.show();
+    this.follow();
   }
 
   show() {
+    this.empty.hidden = true;
+    this.pages.hidden = !this.code.progressReady();
     this.code.progressShow();
     this.turned();
+  }
+
+  /** Asks the computer for what is new; `update` has it fetch your games and grade them, too. */
+  async follow(update = false) {
+    const { pc } = this.desk;
+    if (!pc.paired) {
+      this.says('Your games are on your PC. Connect this phone to it once, and your progress is here, too.', ['Use my PC…', () => {
+        this.close();
+        this.desk.pair();
+      }]);
+      return;
+    }
+    if (!pc.linked) {
+      this.tell(`Looking for ${pc.name}…`, true);
+      this.says(`Looking for ${pc.name}…`);
+      if (!(await pc.call())) {
+        if (!this.shown) return;
+        this.tell(this.code.progressReady() ? `${pc.name} is not there` : null);
+        this.says(`${pc.name} did not answer. Turn it on and open Lizzie there.`, ['Try again', () => this.follow(update)]);
+        return;
+      }
+    }
+    if (!this.shown) return;
+    try {
+      await this.exchange.run(update);
+    } catch (error) {
+      if (!this.shown) return;
+      this.tell(null);
+      this.busy = false;
+      this.update.disabled = false;
+      if (this.code.progressReady()) note(error.message);
+      else this.says(error.message, ['Try again', () => this.follow(update)]);
+    }
+  }
+
+  /** The computer answered: it is still working, or there are new figures. */
+  said({ busy, words, missing, waiting }, fresh) {
+    if (busy === undefined) return;
+    const done = this.busy && !busy;
+    this.busy = busy;
+    this.code.progressSays(busy, words, done);
+    if (!this.shown) return;
+    this.update.disabled = busy;
+    if (this.code.progressReady()) {
+      if (busy || done) this.tell(words, busy);
+      if (fresh || !this.empty.hidden) this.show();
+    } else if (busy) {
+      this.says(words);
+    } else if (missing === 'ungraded') {
+      this.says(waiting === 1 ? 'One of your games can be graded.' : `${waiting} of your games can be graded.`, ['Grade them', () => this.follow(true)]);
+    } else if (missing === 'nobody') {
+      this.says('Your PC does not know yet who you are. Find your name in the list and press “This is me”.', ['Find my name', () => this.show()]);
+    }
+    this.from.textContent = this.exchange.at ? `From ${this.desk.pc.name}, ${when(this.exchange.at)}` : '';
+  }
+
+  /** In place of the title: what the computer is doing. */
+  tell(words, stays = false) {
+    clearTimeout(this.timer);
+    /* without pages the words stand where they would be */
+    if (words && !this.code.progressReady()) return;
+    this.title.textContent = words || 'Progress';
+    this.title.classList.toggle('busy', !!words);
+    if (words && !stays) this.timer = setTimeout(() => this.tell(null), LINGER);
+  }
+
+  /** In place of the pages while there are none. */
+  says(words, act = null) {
+    if (this.code.progressReady()) return;
+    this.pages.hidden = true;
+    this.empty.hidden = false;
+    this.empty.replaceChildren(el('p', {}, words),
+      ...(act ? [el('button', { type: 'button', onclick: act[1] }, act[0])] : []));
   }
 
   fit() {
@@ -94,6 +191,8 @@ export class ProgressView {
     if (!this.shown) return;
     this.shown = false;
     this.view.remove();
+    this.exchange.stop();
+    this.tell(null);
     if (!this.code) return;
     this.code.progressClose();
     this.study.zoom(null);
@@ -101,8 +200,13 @@ export class ProgressView {
 
   page() {
     return {
-      openGame: (id) => note(`game ${id}`),
-      moves: (id, answer) => answer(null, null),
+      openGame: (record) => this.desk.open(record).then((there) => there && this.close()),
+      ask: (question, answer) => this.desk.pc.ask(JSON.parse(question), 60_000).then(
+        (said) => answer(JSON.stringify(said), null),
+        (error) => answer(null, error.message || String(error)),
+      ),
+      follow: () => this.exchange.run().catch((error) => note(error.message)),
+      problem: (words) => note(words),
       train: () => {
         this.close();
         this.study.open('practice').catch((error) => note(error.message));
@@ -110,7 +214,6 @@ export class ProgressView {
       knock: () => play('stone'),
       screen: () => this.view,
       turned: () => this.turned(),
-      player: () => {},
     };
   }
 }

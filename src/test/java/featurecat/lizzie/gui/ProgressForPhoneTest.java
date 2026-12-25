@@ -188,7 +188,7 @@ class ProgressForPhoneTest {
       there.add(answer(9));
       JSONObject said =
           ask(
-              "progress",
+              "answers",
               "answers",
               new JSONArray(there.since(0)),
               "from",
@@ -203,7 +203,8 @@ class ProgressForPhoneTest {
       assertEquals(answers.all(), there.all());
       assertEquals(
           Set.of(TODAY.minusDays(3)), PlayDays.open(LiveProgress.folder(dir)).days());
-      assertEquals(0, ask("progress", "from", 2).getJSONArray("answers").length());
+      assertEquals(0, ask("answers", "from", 2).getJSONArray("answers").length());
+      assertEquals(0, opened, "for that the library is not read");
       assertEquals(2, ask("progress", "from", 7).getJSONArray("answers").length());
     }
   }

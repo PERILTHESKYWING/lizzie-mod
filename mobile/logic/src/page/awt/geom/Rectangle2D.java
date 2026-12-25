@@ -11,6 +11,13 @@ public abstract class Rectangle2D extends RectangularShape {
     pen.rect(getX(), getY(), getWidth(), getHeight());
   }
 
+  public boolean intersects(double x, double y, double width, double height) {
+    return x < getX() + getWidth()
+        && y < getY() + getHeight()
+        && x + width > getX()
+        && y + height > getY();
+  }
+
   public static class Double extends Rectangle2D {
     public double x;
     public double y;

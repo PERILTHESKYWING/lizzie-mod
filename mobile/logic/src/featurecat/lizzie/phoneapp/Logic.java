@@ -159,6 +159,31 @@ public final class Logic {
   }
 
   @JSExport
+  public static int progressAnswers() {
+    return PhoneProgress.answers();
+  }
+
+  @JSExport
+  public static String progressSince(int count) {
+    return PhoneProgress.answersSince(count);
+  }
+
+  @JSExport
+  public static void progressTakeAnswers(String lines) {
+    PhoneProgress.takeAnswers(lines);
+  }
+
+  @JSExport
+  public static String progressDays() {
+    return PhoneProgress.days();
+  }
+
+  @JSExport
+  public static void progressSays(boolean busy, String words, boolean done) {
+    PhoneProgress.says(busy, words, done);
+  }
+
+  @JSExport
   public static String progressPlaces() {
     return PhoneProgress.places();
   }

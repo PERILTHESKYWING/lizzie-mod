@@ -5,6 +5,7 @@ import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.AnalysisRequestBuilder;
 import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.analysis.remote.PhoneVault;
 import featurecat.lizzie.explorer.OpeningExplorerService;
 import featurecat.lizzie.ghost.Ghost;
 import featurecat.lizzie.ghost.GhostMaker;
@@ -103,7 +104,14 @@ final class LiveStudyDesk implements StudyDesk {
               return library[0];
             },
             () -> desk.practice().answers());
-    return new StudyHome(desk, more);
+    return new StudyHome(
+        desk,
+        new PhoneHome(
+            desk.settings(),
+            desk::engine,
+            LiveStudyDesk::phoneGames,
+            new PhoneVault(),
+            more));
   }
 
   /** Where the study tools keep their data. */

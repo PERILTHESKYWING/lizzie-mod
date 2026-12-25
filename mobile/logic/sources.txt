@@ -76,6 +76,7 @@ gui/ProgressAverages
 gui/ProgressBoard
 gui/ProgressChart
 gui/ProgressFeatsPage
+gui/ProgressField
 gui/ProgressFilm
 gui/ProgressGraphsPage
 gui/ProgressLevelPage
@@ -83,6 +84,7 @@ gui/ProgressMonthPage
 gui/ProgressNav
 gui/ProgressPage
 gui/ProgressPlates
+gui/ProgressPlayerPage
 gui/ProgressRidge
 gui/ProgressSeen
 gui/ProgressShapes
@@ -169,6 +171,7 @@ progress/Month
 progress/MyGame
 progress/PlayDays
 progress/Pocket
+progress/PocketPlayer
 progress/Points
 progress/Progress
 progress/Records

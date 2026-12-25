@@ -109,6 +109,7 @@ final class ProgressForPhone implements PhoneQuestions.More {
   public CompletableFuture<JSONObject> answer(JSONObject question) {
     return switch (question.optString("do")) {
       case "progress" -> on(() -> progress(question));
+      case "answers" -> done(() -> exchange(question));
       case "players" -> on(() -> players(question));
       case "person" -> on(() -> person(question.getString("who")));
       case "record" -> on(() -> record(question.getInt("game")));
@@ -125,12 +126,20 @@ final class ProgressForPhone implements PhoneQuestions.More {
     JSONObject get() throws IOException;
   }
 
+  /** With the library open. */
   private CompletableFuture<JSONObject> on(Work work) {
+    return done(
+        () -> {
+          begin();
+          return work.get();
+        });
+  }
+
+  private CompletableFuture<JSONObject> done(Work work) {
     CompletableFuture<JSONObject> answer = new CompletableFuture<>();
     own.execute(
         () -> {
           try {
-            begin();
             answer.complete(work.get());
           } catch (IOException | JSONException | IllegalStateException e) {
             answer.completeExceptionally(e);
@@ -323,6 +332,7 @@ final class ProgressForPhone implements PhoneQuestions.More {
 
   /** Takes in what was trained on the phone, and answers with what was trained here. */
   private JSONObject exchange(JSONObject question) {
+    Library library = open == null ? this.library.get() : open;
     AnswerLog log = answers.get();
     JSONArray sent = question.optJSONArray("answers");
     if (sent != null) {
@@ -331,8 +341,8 @@ final class ProgressForPhone implements PhoneQuestions.More {
       log.take(lines);
     }
     JSONArray days = question.optJSONArray("days");
-    if (days != null && days.length() > 0) {
-      PlayDays kept = PlayDays.open(LiveProgress.folder(open.folder()));
+    if (days != null && days.length() > 0 && library != null) {
+      PlayDays kept = PlayDays.open(LiveProgress.folder(library.folder()));
       for (int i = 0; i < days.length(); i++) kept.add(LocalDate.ofEpochDay(days.getLong(i)));
     }
     int from = question.optInt("from");
@@ -389,7 +399,7 @@ final class ProgressForPhone implements PhoneQuestions.More {
     if (p == null) throw new IllegalStateException("That player is not on this computer any more.");
     JSONObject answer =
         busy()
-            .put("id", p.id())
+            .put("who", p.id())
             .put("name", p.name())
             .put("games", p.games())
             .put("waiting", p.waiting())

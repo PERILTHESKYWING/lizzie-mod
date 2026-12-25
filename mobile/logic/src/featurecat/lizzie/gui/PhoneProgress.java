@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.progress.Month;
+import featurecat.lizzie.progress.PlayDays;
 import featurecat.lizzie.progress.Pocket;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Training;
@@ -13,9 +14,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -36,23 +39,26 @@ import org.teavm.jso.dom.html.HTMLElement;
 public final class PhoneProgress {
   /** What the page does for Progress. */
   public interface Page extends JSObject {
-    void openGame(int id);
+    void openGame(String sgf);
 
-    /** The record of a game, as SGF. */
-    void moves(int id, PhoneDesk.Answer answer);
+    /** Asks the computer; the answer is its JSON, or null and what went wrong. */
+    void ask(String question, PhoneDesk.Answer answer);
+
+    /** The computer was given work: how it is doing comes in {@link #says}. */
+    void follow();
 
     void train();
 
     void knock();
+
+    /** Something the player asked for could not be done. */
+    void problem(String words);
 
     /** The whole of the screen, for a film. */
     HTMLElement screen();
 
     /** Another page of Progress is on show, or its words changed. */
     void turned();
-
-    /** Opens the page of a player. */
-    void player(String id);
   }
 
   private static final Logger LOG = LoggerFactory.getLogger(PhoneProgress.class);
@@ -72,6 +78,10 @@ public final class PhoneProgress {
   private static ProgressNav.Place place = ProgressNav.Place.OVERVIEW;
   private static final Map<ProgressNav.Place, ProgressPage> PAGES =
       new EnumMap<>(ProgressNav.Place.class);
+  private static PhonePlayerPage player;
+
+  /** The page of a player is on show, opened from the page {@link #place} says. */
+  private static boolean onPlayer;
 
   private PhoneProgress() {}
 
@@ -132,21 +142,21 @@ public final class PhoneProgress {
 
     @Override
     public void openGame(int gameId) {
-      page.openGame(gameId);
+      record(gameId, page::openGame, page::problem);
     }
 
     @Override
     public void moves(int gameId, Consumer<KifuGame> then) {
-      page.moves(
+      record(
           gameId,
-          (sgf, problem) -> {
-            if (sgf == null) return;
+          sgf -> {
             try {
               then.accept(KifuGame.parse(sgf));
             } catch (IllegalArgumentException e) {
               LOG.warn("Cannot read game {}", gameId, e);
             }
-          });
+          },
+          problem -> {});
     }
 
     @Override
@@ -166,11 +176,71 @@ public final class PhoneProgress {
 
     @Override
     public void player(String id) {
-      page.player(id);
+      PhoneProgress.player(id);
     }
 
     @Override
     public void addPlayers() {}
+  }
+
+  /** What the page of a player has the computer do. */
+  private static final class Players implements ProgressPlayersPage.Desk {
+    private void ask(JSONObject question) {
+      PhoneProgress.ask(question, answer -> page.follow(), player::says);
+    }
+
+    @Override
+    public void gradePlayer(String id) {
+      ask(new JSONObject().put("do", "grade").put("who", id));
+    }
+
+    @Override
+    public void stop() {
+      ask(new JSONObject().put("do", "stop"));
+    }
+
+    @Override
+    public void hang(String name) {
+      ask(new JSONObject().put("do", "hang").put("name", name));
+    }
+
+    @Override
+    public void takeDown(String id) {
+      ask(new JSONObject().put("do", "takeDown").put("who", id));
+    }
+
+    @Override
+    public void me(String name) {
+      ask(new JSONObject().put("do", "me").put("name", name));
+    }
+
+    @Override
+    public void alsoIs(ProgressPeople.Person person) {}
+
+    @Override
+    public void wall() {
+      onPlayer = false;
+      if (place == ProgressNav.Place.WALL) put();
+      else go(ProgressNav.Place.WALL.name());
+    }
+  }
+
+  private static void ask(
+      JSONObject question, Consumer<JSONObject> then, Consumer<String> problem) {
+    page.ask(
+        question.toString(),
+        (text, why) -> {
+          if (text == null) problem.accept(why);
+          else then.accept(new JSONObject(text));
+        });
+  }
+
+  /** The record of a game: the computer has them all, and the best ones stay here. */
+  private static void record(int id, Consumer<String> then, Consumer<String> problem) {
+    ask(
+        new JSONObject().put("do", "record").put("game", id),
+        answer -> then.accept(answer.getString("sgf")),
+        problem);
   }
 
   public static void begin(Page host, HTMLElement holder) {
@@ -184,7 +254,9 @@ public final class PhoneProgress {
       PAGES.put(ProgressNav.Place.FEATS, new PhoneFeatsPage(desk));
       PAGES.put(ProgressNav.Place.GRAPHS, new PhoneGraphsPage(desk));
       PAGES.put(ProgressNav.Place.MONTH, new PhoneMonthPage(desk, PhoneProgress::film));
+      PAGES.put(ProgressNav.Place.PLAYERS, new ProgressPlayersPage(desk, PhoneProgress::ask));
       PAGES.put(ProgressNav.Place.WALL, new PhoneWallPage(desk));
+      player = new PhonePlayerPage(desk, new Players(), PhoneProgress::back);
       if (Files.exists(PACKED)) {
         try {
           pocket = Pocket.open(new JSONObject(Files.readString(PACKED)), FOLDER);
@@ -207,6 +279,36 @@ public final class PhoneProgress {
     return pocket != null;
   }
 
+  // The training of both: what the page sends and what comes back
+
+  public static int answers() {
+    return PhoneStudy.answers().count();
+  }
+
+  /** The answers after the first {@code count}, as a list of lines. */
+  public static String answersSince(int count) {
+    return new JSONArray(PhoneStudy.answers().since(count)).toString();
+  }
+
+  public static void takeAnswers(String lines) {
+    JSONArray all = new JSONArray(lines);
+    List<String> list = new ArrayList<>();
+    for (int i = 0; i < all.length(); i++) list.add(all.getString(i));
+    PhoneStudy.answers().take(list);
+  }
+
+  /** The days something was trained on the phone that leaves no answer. */
+  public static String days() {
+    JSONArray days = new JSONArray();
+    for (LocalDate day : PlayDays.open(FOLDER).days()) days.put(day.toEpochDay());
+    return days.toString();
+  }
+
+  /** Something was trained that leaves no answer. */
+  static void trained() {
+    PlayDays.open(FOLDER).add(LocalDate.now());
+  }
+
   /** What the computer packed; it is kept for the next time. */
   public static void take(String packed) {
     pocket = Pocket.receive(new JSONObject(packed), FOLDER, LocalDate.now());
@@ -220,24 +322,74 @@ public final class PhoneProgress {
 
   /** Works everything out again, with what was trained since, and puts it on show. */
   public static void show() {
-    if (pocket == null) return;
-    Training.Log log = new Training.Log(PhoneStudy.answers().all(), ZoneId.systemDefault());
-    progress = pocket.progress(log, LocalDate.now());
-    for (ProgressPage each : PAGES.values()) each.show(progress);
+    if (pocket == null) {
+      // only the list of players, to say who one is
+      place = ProgressNav.Place.PLAYERS;
+    } else {
+      Training.Log log = new Training.Log(PhoneStudy.answers().all(), ZoneId.systemDefault());
+      progress = pocket.progress(log, LocalDate.now());
+      for (ProgressPage each : PAGES.values()) each.show(progress);
+      player.show(progress);
+    }
     boolean came = !Screen.isHeld(stage);
     if (came) Screen.hold(stage);
-    stage.open(PAGES.get(place));
+    stage.open(onShow());
     stage.revalidate();
-    if (came) PAGES.get(place).enter();
+    if (came) onShow().enter();
+  }
+
+  private static ProgressPage onShow() {
+    return onPlayer ? player : PAGES.get(place);
+  }
+
+  private static void put() {
+    stage.open(onShow());
+    onShow().enter();
+    page.turned();
   }
 
   public static void go(String name) {
     ProgressNav.Place to = ProgressNav.Place.valueOf(name);
-    if (to == place || !PAGES.containsKey(to)) return;
+    if (to == place && !onPlayer || !PAGES.containsKey(to)) return;
     place = to;
-    stage.open(PAGES.get(to));
-    PAGES.get(to).enter();
-    page.turned();
+    onPlayer = false;
+    put();
+  }
+
+  private static void player(String id) {
+    onPlayer = true;
+    player.look(id);
+    put();
+    look();
+  }
+
+  private static void back() {
+    onPlayer = false;
+    put();
+  }
+
+  /** Asks for the player on show. */
+  private static void look() {
+    String id = player.id();
+    ask(
+        new JSONObject().put("do", "person").put("who", id),
+        answer -> {
+          if (!id.equals(player.id())) return;
+          if (answer.has("who")) player.heard(answer);
+          else player.says(answer.optString("words"));
+        },
+        problem -> {
+          if (id.equals(player.id())) player.says(problem);
+        });
+  }
+
+  /** How the computer is doing; once it is done its lists may say something else. */
+  public static void says(boolean busy, String words, boolean done) {
+    if (stage == null) return;
+    player.status(new ProgressFeed.Status(busy, words));
+    if (!done) return;
+    ((ProgressPlayersPage) PAGES.get(ProgressNav.Place.PLAYERS)).renew();
+    if (onPlayer) look();
   }
 
   /** Plays the film of a month over the whole screen. */
@@ -281,7 +433,7 @@ public final class PhoneProgress {
   }
 
   public static void close() {
-    PAGES.get(place).leave();
+    onShow().leave();
     Screen.drop(stage);
   }
 }

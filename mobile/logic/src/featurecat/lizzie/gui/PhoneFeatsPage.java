@@ -115,23 +115,23 @@ final class PhoneFeatsPage extends ProgressFeatsPage {
     return at - y;
   }
 
-  /** What there is so far, over the painting. */
+  /** What there is so far, on a card before the painting, and the newest badge on its edge. */
   private void top(Graphics2D g, int width) {
     ProgressStyle.cover(g, ProgressStyle.picture("cranes"), 0, 0, width, SCENE, 0.2, 0.15);
     Ledger ledger = data.ledger();
     Ledger.News latest = ledger.latest();
     double pin = 132;
+    double wide = width - 2.0 * PAD - pin / 2 - 6;
+    ProgressStyle.card(g, PAD, (SCENE - 118) / 2.0, wide, 116, ProgressStyle.CARD);
     Feat f = latest != null ? latest.feat() : ledger.closest(1).get(0).feat();
     ProgressPins.badge(g, f, latest != null, width - PAD - pin, (SCENE - pin) / 2, pin);
-    double x = PAD;
-    double base = 80;
-    String badges = texts.count(ledger.badges());
-    x += ProgressStyle.text(g, badges, true, 56, ProgressStyle.TEXT, x, base) + 10;
-    ProgressStyle.text(g, "earned", true, ProgressStyle.HEAD, ProgressStyle.TEXT, x, base);
-    x = PAD;
-    x += ProgressStyle.text(
-            g, texts.count(ledger.stars()), true, 34, ProgressStyle.TEXT, x, base + 46)
-        + 8;
-    ProgressStyle.text(g, "stars", true, ProgressStyle.HEAD, ProgressStyle.TEXT, x, base + 46);
+    sum(g, texts.count(ledger.badges()), 50, "earned", 84);
+    sum(g, texts.count(ledger.stars()), 34, "stars", 124);
+  }
+
+  private void sum(Graphics2D g, String count, int size, String of, double y) {
+    double x = PAD + SIDE;
+    x += ProgressStyle.text(g, count, true, size, ProgressStyle.TEXT, x, y) + 9;
+    ProgressStyle.text(g, of, true, ProgressStyle.HEAD, ProgressStyle.TEXT, x, y);
   }
 }
