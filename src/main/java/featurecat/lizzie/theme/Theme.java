@@ -59,6 +59,7 @@ public class Theme {
   public JSONObject config = new JSONObject();
   private JSONObject uiConfig = null;
   private BlunderNodeRuleSet blunderNodeRuleSet;
+  private Boolean stockBackground;
 
   public Theme() {}
 
@@ -248,6 +249,39 @@ public class Theme {
 
   public void clearBackgroundCache() {
     backgroundCached = null;
+    stockBackground = null;
+  }
+
+  /** Whether the window is filled with the bundled themes' plain grey, which nobody chose. */
+  public boolean isBackgroundFiller() {
+    return usePureBackground(true) && StockBackground.GREY.equals(pureBackgroundColor());
+  }
+
+  /** Whether neither the theme nor the player chose a background colour or picture. */
+  public boolean usesStockBackground() {
+    if (stockBackground == null) {
+      stockBackground =
+          (!usePureBackground(true) || isBackgroundFiller())
+              && StockBackground.isMetal(backgroundFile());
+    }
+    return stockBackground;
+  }
+
+  /** The picture file {@link #background()} reads, or null when it falls back to the metal. */
+  private File backgroundFile() {
+    String key = "background-image";
+    String name = "background.png";
+    File[] places = {
+      resolveConfiguredFile(getUiImagePath(CUSTOM_BACKGROUND_IMAGE_KEY), Theme.pathPrefix),
+      resolveConfiguredFile(config.optString(key, name), this.path),
+      resolveConfiguredFile(uiConfig.optString(key, name), Theme.pathPrefix)
+    };
+    for (File place : places) {
+      if (place.isFile() && place.canRead()) {
+        return place;
+      }
+    }
+    return null;
   }
 
   public boolean isUsingCustomBoardImage() {

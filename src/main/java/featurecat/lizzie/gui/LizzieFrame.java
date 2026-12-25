@@ -1603,7 +1603,7 @@ public class LizzieFrame extends JFrame {
             g2.setColor(background);
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
             g2.setColor(
-                XianjingStyle.isOn()
+                XianjingStyle.showsValley()
                     ? XianjingStyle.EDGE
                     : isEnabled() ? new Color(224, 177, 83) : new Color(116, 145, 174));
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
@@ -8010,7 +8010,7 @@ public class LizzieFrame extends JFrame {
     }
     boardRenderer.drawTextureImage(g, wallpaper, 0, 0, drawWidth, drawHeight, false);
 
-    if (Lizzie.config.isAppleStyle && !XianjingStyle.isOn()) {
+    if (Lizzie.config.isAppleStyle && !XianjingStyle.showsValley()) {
       g.setColor(new Color(20, 20, 20, 160));
       g.fillRect(0, 0, width, height);
     }
@@ -8027,7 +8027,7 @@ public class LizzieFrame extends JFrame {
   }
 
   private void drawContainer(Graphics g, int vx, int vy, int vw, int vh) {
-    if (XianjingStyle.isOn() // the painting itself lies under the panels, sharp
+    if (XianjingStyle.showsValley() // the painting itself lies under the panels, sharp
         || Lizzie.config.usePureBackground
         || vw <= 0
         || vh <= 0
