@@ -18,6 +18,7 @@ final class TrainingFunctions {
         entry("tsumego.create", TSUMEGO, "TsumegoCreate.button", ""),
         entry("tsumego.hunt", TSUMEGO, "TsumegoHunt.button", ""),
         entry("menu.captureTsumeGo", TSUMEGO, "Menu.captureTsumeGo", ""),
+        entry("study.progress", TRAIN, "Progress.title", ""),
         entry("study.howHard", TRAIN, "Study.howHard", ""),
         entry("study.worth", TRAIN, "Study.worth", ""),
         entry("study.ask", TRAIN, "Study.ask", ""),

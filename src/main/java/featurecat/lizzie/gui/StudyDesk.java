@@ -106,6 +106,12 @@ interface StudyDesk extends HumanNetworkSource {
   /** Closes the Opening Explorer when it has the column beside the board. */
   default void clearSide() {}
 
+  /** Opens the progress window. */
+  default void showProgress() {}
+
+  /** Something was trained: the day counts for the player's streak. */
+  default void trained() {}
+
   /** Plays {@code points} after {@code node} as a variation of the game, and shows its end. */
   default void play(BoardHistoryNode node, List<Integer> points) {
     GrillMeHost game = game();

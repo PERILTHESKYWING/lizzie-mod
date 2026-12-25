@@ -77,7 +77,11 @@ final class LivePracticeDesk implements PracticeDesk {
 
   @Override
   public AnswerLog answers() {
-    if (answers == null) answers = new AnswerLog(LiveStudyDesk.folder().resolve("answers.jsonl"));
+    if (answers == null) {
+      // an answer is training: the day counts for the player's streak
+      answers =
+          new AnswerLog(LiveStudyDesk.folder().resolve("answers.jsonl"), LiveProgress::trained);
+    }
     return answers;
   }
 

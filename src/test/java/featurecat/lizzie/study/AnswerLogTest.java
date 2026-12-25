@@ -31,6 +31,21 @@ class AnswerLogTest {
     }
   }
 
+  @Test
+  void everyNewAnswerIsToldAndNoOldOne() {
+    Path file = folder.resolve("answers.jsonl");
+    int[] told = {0};
+    try (AnswerLog log = new AnswerLog(file, () -> told[0]++)) {
+      log.add(answer("read", true, 5));
+      log.add(answer("read", false, 5));
+    }
+    assertEquals(2, told[0]);
+    try (AnswerLog log = new AnswerLog(file, () -> told[0]++)) {
+      assertEquals(2, log.all().size());
+    }
+    assertEquals(2, told[0]);
+  }
+
   private static AnswerLog.Answer answer(String kind, boolean ok, int level) {
     return new AnswerLog.Answer(
         Instant.parse("2026-12-23T10:00:00Z"),

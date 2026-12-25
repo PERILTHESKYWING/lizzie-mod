@@ -285,6 +285,16 @@ final class LiveStudyDesk implements StudyDesk {
   }
 
   @Override
+  public void showProgress() {
+    if (frame.openingExplorer != null) frame.openingExplorer.showProgress(config);
+  }
+
+  @Override
+  public void trained() {
+    LiveProgress.trained();
+  }
+
+  @Override
   public GhostMaker ghosts() {
     return ghosts;
   }

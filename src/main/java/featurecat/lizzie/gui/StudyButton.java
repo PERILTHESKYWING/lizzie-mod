@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.font.FontRenderContext;
 import javax.swing.JButton;
 
 /**
@@ -23,6 +24,11 @@ final class StudyButton extends JButton {
 
   private final Kind kind;
   private boolean chosen;
+  private Color face = StudyUi.RAISED;
+  private Color lit = StudyUi.LINE;
+  private boolean own;
+  private Color ink;
+  private Color inkLit;
 
   StudyButton(String label, Kind kind, Runnable action) {
     super(label);
@@ -60,6 +66,21 @@ final class StudyButton extends JButton {
     return this;
   }
 
+  /** Other surfaces than the panel's, at rest and under the mouse. */
+  StudyButton surface(Color rest, Color hover) {
+    face = rest;
+    lit = hover;
+    own = true;
+    return this;
+  }
+
+  /** Other colours for the words, for a light page. */
+  StudyButton inks(Color rest, Color hover) {
+    ink = rest;
+    inkLit = hover;
+    return this;
+  }
+
   boolean isChosen() {
     return chosen;
   }
@@ -71,9 +92,13 @@ final class StudyButton extends JButton {
   @Override
   public Dimension getPreferredSize() {
     String label = getText();
-    FontMetrics metrics = getFontMetrics(StudyUi.font(label, kind != Kind.WORDS, textSize()));
+    // as smooth() draws it: whole-pixel letters are narrower, and the label would be cut
+    double width =
+        StudyUi.font(label, kind != Kind.WORDS, textSize())
+            .getStringBounds(label, new FontRenderContext(null, true, true))
+            .getWidth();
     int side = kind == Kind.WORDS ? 2 : 18;
-    return new Dimension(metrics.stringWidth(label) + 2 * side, kind == Kind.WORDS ? 30 : 44);
+    return new Dimension((int) Math.ceil(width) + 2 * side, kind == Kind.WORDS ? 30 : 44);
   }
 
   @Override
@@ -85,12 +110,12 @@ final class StudyButton extends JButton {
       boolean pressed = isEnabled() && getModel().isArmed() && getModel().isPressed();
       Color text = StudyUi.TEXT;
       if (kind != Kind.WORDS) {
-        Color face =
-            kind == Kind.MAIN
+        Color fill =
+            kind == Kind.MAIN && !own
                 ? hover ? StudyUi.mix(StudyUi.WOOD, Color.WHITE, 0.15) : StudyUi.WOOD
-                : hover ? StudyUi.LINE : StudyUi.RAISED;
-        if (pressed) face = StudyUi.mix(face, Color.BLACK, 0.15);
-        g.setColor(isEnabled() ? face : StudyUi.RAISED);
+                : hover ? lit : face;
+        if (pressed) fill = StudyUi.mix(fill, Color.BLACK, 0.15);
+        g.setColor(isEnabled() ? fill : StudyUi.RAISED);
         if (kind != Kind.CHOICE || chosen || hover) {
           g.fillRoundRect(0, 0, getWidth(), getHeight(), StudyUi.ARC, StudyUi.ARC);
         }
@@ -99,12 +124,13 @@ final class StudyButton extends JButton {
       } else {
         text = hover ? StudyUi.TEXT : chosen ? StudyUi.WOOD : StudyUi.MUTED;
       }
+      if (ink != null) text = hover ? inkLit : ink;
       if (!isEnabled()) text = StudyUi.alpha(StudyUi.MUTED, 0.6);
       String label = getText();
       g.setFont(StudyUi.font(label, kind != Kind.WORDS, textSize()));
       FontMetrics metrics = g.getFontMetrics();
       boolean words = kind == Kind.WORDS; // in line with the text above them
-      String shown = StudyUi.fit(metrics, label, getWidth() - (words ? 0 : 8));
+      String shown = StudyUi.fit(metrics, label, getWidth() - (words ? 0 : 7));
       g.setColor(text);
       g.drawString(
           shown,

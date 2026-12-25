@@ -87,6 +87,7 @@ public final class AnswerLog implements AutoCloseable {
   private static final Logger LOG = LoggerFactory.getLogger(AnswerLog.class);
 
   private final Path file;
+  private final Runnable added;
   private final List<Answer> answers = new ArrayList<>();
   private final ExecutorService writer =
       Executors.newSingleThreadExecutor(
@@ -97,7 +98,15 @@ public final class AnswerLog implements AutoCloseable {
           });
 
   public AnswerLog(Path file) {
+    this(file, () -> {});
+  }
+
+  /**
+   * @param added told of every new answer, on the thread that gives it
+   */
+  public AnswerLog(Path file, Runnable added) {
     this.file = file;
+    this.added = added;
     if (!Files.exists(file)) return;
     try {
       for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
@@ -115,6 +124,7 @@ public final class AnswerLog implements AutoCloseable {
 
   public synchronized void add(Answer answer) {
     answers.add(answer);
+    added.run();
     if (writer.isShutdown()) return;
     writer.execute(
         () -> {

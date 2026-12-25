@@ -78,6 +78,11 @@ final class StudyHome {
     open(howHard);
   }
 
+  /** The player's level, league, name plate and seals. */
+  void progress() {
+    desk.showProgress();
+  }
+
   /** "How big is it?" on the position on the board. */
   void worth() {
     if (worth == null) worth = new WorthTool(desk);
