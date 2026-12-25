@@ -45,7 +45,7 @@ class PhoneHomeTest {
   private final StudySettings settings = new StudySettings(() -> null);
 
   private PhoneHome home() {
-    return new PhoneHome(settings, () -> null, () -> folder, vault);
+    return new PhoneHome(settings, () -> null, () -> folder, vault, question -> null);
   }
 
   private static State open(PhoneHome home) throws InterruptedException {

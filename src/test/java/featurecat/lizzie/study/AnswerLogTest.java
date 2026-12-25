@@ -46,9 +46,49 @@ class AnswerLogTest {
     assertEquals(2, told[0]);
   }
 
+  @Test
+  void whatWasAnsweredOnAnotherDeviceComesInOnceAndInOrder() {
+    Path here = folder.resolve("here.jsonl");
+    Path there = folder.resolve("there.jsonl");
+    int[] told = {0};
+    AnswerLog.Answer morning = at(8, "read");
+    AnswerLog.Answer noon = at(12, "count");
+    AnswerLog.Answer evening = at(20, "read");
+    try (AnswerLog computer = new AnswerLog(here, () -> told[0]++);
+        AnswerLog phone = new AnswerLog(there)) {
+      computer.add(morning);
+      computer.add(evening);
+      phone.add(noon);
+      assertEquals(1, computer.take(phone.since(0)));
+      assertEquals(List.of(morning, noon, evening), computer.all());
+      assertEquals(2, told[0], "it was told of where it was given");
+      // what came in last stands last, so a device only asks for what it has not seen
+      assertEquals(3, computer.count());
+      assertEquals(1, computer.since(2).size());
+      assertEquals(2, phone.take(computer.since(0)));
+      assertEquals(computer.all(), phone.all());
+      assertEquals(0, computer.take(phone.since(0)));
+      assertEquals(0, phone.take(List.of("{\"at\":\"some day\"}", "[")));
+    }
+    try (AnswerLog computer = new AnswerLog(here)) {
+      assertEquals(List.of(morning, noon, evening), computer.all());
+      assertEquals(List.of(morning, noon, evening), AnswerLog.read(here));
+      assertEquals(3, computer.count());
+      assertTrue(computer.since(2).get(0).contains("count"));
+    }
+  }
+
+  private static AnswerLog.Answer at(int hour, String kind) {
+    return answer(Instant.parse("2026-12-23T00:00:00Z").plusSeconds(3600L * hour), kind, true, 1);
+  }
+
   private static AnswerLog.Answer answer(String kind, boolean ok, int level) {
+    return answer(Instant.parse("2026-12-23T10:00:00Z"), kind, ok, level);
+  }
+
+  private static AnswerLog.Answer answer(Instant at, String kind, boolean ok, int level) {
     return new AnswerLog.Answer(
-        Instant.parse("2026-12-23T10:00:00Z"),
+        at,
         kind,
         "00ff",
         "3",

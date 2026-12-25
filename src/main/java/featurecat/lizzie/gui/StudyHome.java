@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.analysis.remote.PhoneVault;
+import featurecat.lizzie.phone.PhoneQuestions;
 import featurecat.lizzie.practice.Questions;
 import featurecat.lizzie.study.CriticalMoments;
 import featurecat.lizzie.util.Utils;
@@ -37,6 +38,13 @@ final class StudyHome {
   private final PhoneHome phone;
 
   StudyHome(StudyDesk desk) {
+    this(desk, question -> null);
+  }
+
+  /**
+   * @param more answers what the user's phone asks besides analysis
+   */
+  StudyHome(StudyDesk desk, PhoneQuestions.More more) {
     this.desk = desk;
     this.panel = new StudyPanel(desk);
     this.thinkFirst =
@@ -55,7 +63,12 @@ final class StudyHome {
     this.alerts = new LiveAlerts(desk, this::guess);
     this.ghosts = new GhostHome(desk, this::ghost);
     this.phone =
-        new PhoneHome(desk.settings(), desk::engine, LiveStudyDesk::phoneGames, new PhoneVault());
+        new PhoneHome(
+            desk.settings(),
+            desk::engine,
+            LiveStudyDesk::phoneGames,
+            new PhoneVault(),
+            more);
   }
 
   StudyPanel panel() {

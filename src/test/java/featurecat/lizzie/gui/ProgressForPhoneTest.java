@@ -1,0 +1,280 @@
+package featurecat.lizzie.gui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import featurecat.lizzie.explorer.GameMetadata;
+import featurecat.lizzie.explorer.OpeningDatabase;
+import featurecat.lizzie.explorer.OpeningImporter;
+import featurecat.lizzie.progress.PlayDays;
+import featurecat.lizzie.progress.Pocket;
+import featurecat.lizzie.progress.PocketPlayer;
+import featurecat.lizzie.progress.Training;
+import featurecat.lizzie.rating.FakeKataGo;
+import featurecat.lizzie.rating.GameEngine;
+import featurecat.lizzie.rating.PlayerDirectory;
+import featurecat.lizzie.study.AnswerLog;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ProgressForPhoneTest {
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 25);
+
+  @TempDir Path dir;
+  @TempDir Path phone;
+
+  private final Map<Integer, String> records = new HashMap<>();
+  private final List<OpeningDatabase.GameRef> games = new ArrayList<>();
+  private final ScheduledExecutorService own = Executors.newSingleThreadScheduledExecutor();
+  private AnswerLog answers;
+  private ProgressForPhone progress;
+  private boolean empty;
+  private int opened;
+  private volatile long now = 1_000_000;
+
+  /** The feed works on the same thread as the phone's questions, so each is done with in order. */
+  private final class Library implements ProgressForPhone.Library, ProgressFeed.Source {
+    @Override
+    public Path folder() {
+      return dir;
+    }
+
+    @Override
+    public ProgressFeed feed(ProgressFeed.View view, Consumer<Runnable> post) {
+      opened++;
+      return new ProgressFeed(
+          this,
+          () -> PlayerDirectory.of(List.of(), List.of()),
+          () -> Training.Log.NONE,
+          new ProgressFeed.Grading(() -> new GameEngine(new FakeKataGo()), () -> "net"),
+          () -> TODAY,
+          () -> now,
+          own,
+          post,
+          view);
+    }
+
+    @Override
+    public String record(int gameId) {
+      return records.get(gameId);
+    }
+
+    @Override
+    public List<OpeningDatabase.Collection> collections() {
+      return List.of(new OpeningDatabase.Collection(1, "kifus", games.size()));
+    }
+
+    @Override
+    public List<OpeningDatabase.GameRef> games(Set<Integer> collections) {
+      return List.copyOf(games);
+    }
+
+    @Override
+    public ProgressFeed.Fetch add(
+        List<Path> files, String collection, OpeningImporter.Progress progress) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public String load(int gameId) {
+      return records.get(gameId);
+    }
+
+    @Override
+    public ProgressFeed.Fetch fetch(
+        List<String> accounts, int most, LocalDate day, OpeningImporter.Progress progress) {
+      throw new UnsupportedOperationException();
+    }
+  }
+
+  @BeforeEach
+  void open() {
+    answers = new AnswerLog(dir.resolve("answers.jsonl"));
+    Library library = new Library();
+    progress =
+        new ProgressForPhone(
+            () -> empty ? null : library,
+            () -> answers,
+            new ProgressTexts(ResourceBundle.getBundle("l10n.DisplayStrings", Locale.US)),
+            own,
+            () -> now);
+  }
+
+  @AfterEach
+  void close() {
+    progress.close();
+    answers.close();
+  }
+
+  private void add(int id, String black, String white) {
+    records.put(id, FakeKataGo.game(100 + id, black, white, "B+R", ""));
+    games.add(
+        0,
+        new OpeningDatabase.GameRef(
+            id,
+            new GameMetadata(
+                black, white, "", "", "2026-12-0" + id, "", "", "", "B+R", 19, 19, "Chinese", 7.5,
+                0, "a.sgf"),
+            true));
+  }
+
+  private void iAm(String name) {
+    ProgressSeen.open(LiveProgress.folder(dir)).player(name);
+  }
+
+  private JSONObject ask(String what, Object... values) throws Exception {
+    JSONObject question = new JSONObject().put("do", what);
+    for (int i = 0; i < values.length; i += 2) question.put((String) values[i], values[i + 1]);
+    return new JSONObject(progress.answer(question).get(20, TimeUnit.SECONDS).toString());
+  }
+
+  /** As the phone does: again and again until the computer has nothing more to do. */
+  private JSONObject settled(String have) throws Exception {
+    JSONObject said = ask("progress", "have", have);
+    for (int i = 0; i < 200 && said.getBoolean("busy"); i++) said = ask("progress", "have", have);
+    assertFalse(said.getBoolean("busy"));
+    return said;
+  }
+
+  @Test
+  void anUpdateOnThePhoneHasTheComputerGradeAndSendsTheProgressOnce() throws Exception {
+    add(1, "me", "Lee");
+    add(2, "Lee", "me");
+    iAm("me");
+    assertTrue(ask("progress").getBoolean("busy"), "it reads the library first");
+    JSONObject before = settled("");
+    assertEquals("ungraded", before.getString("missing"));
+    assertEquals(2, before.getInt("waiting"));
+    assertFalse(before.has("packed"));
+
+    assertTrue(ask("progress", "update", true).getBoolean("busy"));
+    JSONObject after = settled("");
+    assertEquals("", after.getString("missing"));
+    Pocket pocket = Pocket.receive(after.getJSONObject("packed"), phone, TODAY);
+    assertEquals(2, pocket.progress(Training.Log.NONE, TODAY).games().size());
+    assertFalse(ask("progress", "have", after.getString("mark")).has("packed"));
+  }
+
+  @Test
+  void theTrainingOfBothCountsOnBoth() throws Exception {
+    add(1, "me", "Lee");
+    iAm("me");
+    answers.add(answer(8));
+    try (AnswerLog there = new AnswerLog(phone.resolve("answers.jsonl"))) {
+      there.add(answer(9));
+      JSONObject said =
+          ask(
+              "progress",
+              "answers",
+              new JSONArray(there.since(0)),
+              "from",
+              0,
+              "days",
+              new JSONArray().put(TODAY.minusDays(3).toEpochDay()));
+      assertEquals(2, answers.all().size());
+      assertEquals(2, said.getInt("count"));
+      List<String> lines = new ArrayList<>();
+      said.getJSONArray("answers").forEach(line -> lines.add((String) line));
+      there.take(lines);
+      assertEquals(answers.all(), there.all());
+      assertEquals(
+          Set.of(TODAY.minusDays(3)), PlayDays.open(LiveProgress.folder(dir)).days());
+      assertEquals(0, ask("progress", "from", 2).getJSONArray("answers").length());
+      assertEquals(2, ask("progress", "from", 7).getJSONArray("answers").length());
+    }
+  }
+
+  private static AnswerLog.Answer answer(int hour) {
+    Instant at = Instant.parse("2026-12-24T00:00:00Z").plusSeconds(3600L * hour);
+    return new AnswerLog.Answer(at, "puzzle", "p" + hour, "", "", true, 1, 0, "", 0, "", 900);
+  }
+
+  @Test
+  void playersAreFoundAndTheirGamesGraded() throws Exception {
+    add(1, "me", "Lee");
+    add(2, "Lee", "me");
+    add(3, "Park", "Lee");
+    iAm("me");
+    settled("");
+    ask("progress", "update", true);
+    settled("");
+
+    JSONObject all = ask("players", "sort", ProgressPeople.Sort.GAMES.ordinal());
+    assertEquals(3, all.getInt("count"));
+    assertEquals("Lee", all.getJSONArray("rows").getJSONArray(0).getString(1));
+    assertEquals("me", all.getString("me"));
+    JSONObject found = ask("players", "find", "PAR");
+    assertEquals(1, found.getInt("count"));
+    assertEquals(3, found.getJSONArray("rows").getJSONArray(0).length(), "without a grade");
+
+    JSONObject lee = ask("person", "who", "lee");
+    assertEquals(2, PocketPlayer.player(lee.getJSONObject("player")).games().size());
+    assertEquals(1, lee.getInt("waiting"));
+    assertFalse(lee.getBoolean("hung"));
+    ask("grade", "who", "lee");
+    settled("");
+    assertEquals(0, ask("person", "who", "lee").getInt("waiting"));
+    assertEquals(records.get(3), ask("record", "game", 3).getString("sgf"));
+    assertNull(progress.answer(new JSONObject().put("do", "dance")));
+    CompletableFuture<JSONObject> gone =
+        progress.answer(new JSONObject().put("do", "person").put("who", "nobody"));
+    assertThrows(ExecutionException.class, () -> gone.get(20, TimeUnit.SECONDS));
+  }
+
+  @Test
+  void aNewPlayerAndNewGamesAreNoticed() throws Exception {
+    add(1, "me", "Lee");
+    assertEquals("nobody", settled("").getString("missing"));
+    ask("me", "name", "me");
+    assertEquals("ungraded", settled("").getString("missing"));
+    assertEquals("me", ProgressSeen.open(LiveProgress.folder(dir)).player());
+    // picked in the progress window meanwhile
+    iAm("Nobody else");
+    assertEquals("nobody", settled("").getString("missing"));
+    iAm("me");
+    settled("");
+    assertEquals(1, opened);
+
+    add(2, "me", "Lee");
+    Files.writeString(dir.resolve("library.json"), "{}");
+    ask("progress");
+    assertEquals(1, opened, "not at every question");
+    now += ProgressForPhone.AGAIN_MILLIS + 1;
+    settled("");
+    assertEquals(2, settled("").getInt("waiting"));
+    assertEquals(2, opened);
+  }
+
+  @Test
+  void aComputerWithoutGamesSaysSo() {
+    empty = true;
+    CompletableFuture<JSONObject> asked = progress.answer(new JSONObject().put("do", "progress"));
+    ExecutionException e =
+        assertThrows(ExecutionException.class, () -> asked.get(20, TimeUnit.SECONDS));
+    assertTrue(e.getCause().getMessage().contains("no games"));
+  }
+}

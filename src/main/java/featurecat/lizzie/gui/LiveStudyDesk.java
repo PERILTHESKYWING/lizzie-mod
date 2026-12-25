@@ -10,6 +10,7 @@ import featurecat.lizzie.ghost.Ghost;
 import featurecat.lizzie.ghost.GhostMaker;
 import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.mygames.MyGames;
+import featurecat.lizzie.phone.PhoneQuestions;
 import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
@@ -84,6 +85,25 @@ final class LiveStudyDesk implements StudyDesk {
             () -> practice().answers().all(), frame::getLayeredPane, this::showProgress);
     this.practice = new LivePracticeDesk(this, config, kifus, this::stone, this::trained);
     this.ghosts = new GhostMaker(myGames, LivePracticeDesk.library(kifus));
+  }
+
+  /** The study tools of the main window, and what the user's phone may ask of them. */
+  static StudyHome home(
+      LizzieFrame frame,
+      Supplier<Board> board,
+      Supplier<Leelaz> boardEngine,
+      Supplier<Config> config) {
+    LiveStudyDesk desk = new LiveStudyDesk(frame, board, boardEngine, config);
+    ProgressForPhone.Library[] library = {null};
+    PhoneQuestions.More more =
+        LiveProgress.forPhone(
+            () -> {
+              OpeningExplorerPanel explorer = frame.openingExplorer;
+              if (library[0] == null && explorer != null) library[0] = explorer.forPhone(config);
+              return library[0];
+            },
+            () -> desk.practice().answers());
+    return new StudyHome(desk, more);
   }
 
   /** Where the study tools keep their data. */

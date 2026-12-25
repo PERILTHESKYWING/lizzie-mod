@@ -53,19 +53,6 @@ public final class Pocket {
    * @param folder where the player's book is kept
    */
   public static JSONObject pack(Progress p, Path folder) {
-    JSONArray track = new JSONArray();
-    for (SkillTrack.Point t : p.track().points()) {
-      track.put(
-          new JSONArray()
-              .put(t.gameId())
-              .put(t.day())
-              .put(number(t.before()))
-              .put(number(t.level()))
-              .put(number(t.sd()))
-              .put(number(t.hindsight()))
-              .put(number(t.hindsightSd()))
-              .put(number(t.shown())));
-    }
     JSONArray games = new JSONArray();
     for (MyGame g : p.games()) {
       games.put(
@@ -117,7 +104,7 @@ public final class Pocket {
         .put("name", p.name())
         .put("ranked", p.ranked())
         .put("common", number(p.track().common()))
-        .put("track", track)
+        .put("track", points(p.track()))
         .put("games", games)
         .put("wall", wall)
         .put("peers", peers)
@@ -125,7 +112,24 @@ public final class Pocket {
         .put("book", book);
   }
 
-  private static Object number(double v) {
+  static JSONArray points(SkillTrack track) {
+    JSONArray points = new JSONArray();
+    for (SkillTrack.Point t : track.points()) {
+      points.put(
+          new JSONArray()
+              .put(t.gameId())
+              .put(t.day())
+              .put(number(t.before()))
+              .put(number(t.level()))
+              .put(number(t.sd()))
+              .put(number(t.hindsight()))
+              .put(number(t.hindsightSd()))
+              .put(number(t.shown())));
+    }
+    return points;
+  }
+
+  static Object number(double v) {
     return Double.isFinite(v) ? (Object) (Math.rint(v * 10_000) / 10_000) : JSONObject.NULL;
   }
 
@@ -202,7 +206,7 @@ public final class Pocket {
         Map.of(me, track));
   }
 
-  private static double number(JSONArray a, int i) {
+  static double number(JSONArray a, int i) {
     return a.isNull(i) ? Double.NaN : a.getDouble(i);
   }
 
@@ -210,7 +214,7 @@ public final class Pocket {
     return a.isNull(i) ? null : LocalDate.ofEpochDay(a.getLong(i));
   }
 
-  private static List<SkillTrack.Point> points(JSONArray all) {
+  static List<SkillTrack.Point> points(JSONArray all) {
     List<SkillTrack.Point> points = new ArrayList<>();
     for (int i = 0; i < all.length(); i++) {
       JSONArray a = all.getJSONArray(i);

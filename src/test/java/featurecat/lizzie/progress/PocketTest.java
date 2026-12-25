@@ -84,6 +84,38 @@ class PocketTest {
   }
 
   @Test
+  void aPlayersPageHasTheSameToSay() {
+    Progress.Library library =
+        new Progress.Library(games(), PlayerDirectory.of(List.of(), List.of()));
+    PlayerRatings.Player there = library.table().players().get(0);
+    JSONObject packed =
+        new JSONObject(PocketPlayer.pack(there, library.tracks().get(there.id())).toString());
+    PlayerRatings.Player here = PocketPlayer.player(packed);
+    assertEquals(there.name(), here.name());
+    assertEquals(there.names(), here.names());
+    assertEquals(there.strength(), here.strength(), 1e-4);
+    assertEquals(there.margin(), here.margin(), 1e-4);
+    assertEquals(there.earlier(), here.earlier(), 1e-4);
+    assertEquals(there.declared(), here.declared());
+    assertEquals(there.wins(), here.wins());
+    assertEquals(there.losses(), here.losses());
+    assertEquals(there.games().size(), here.games().size());
+    for (int i = 0; i < there.games().size(); i++) {
+      PlayerRatings.Performance a = there.games().get(i);
+      PlayerRatings.Performance b = here.games().get(i);
+      assertEquals(a.game().id(), b.game().id());
+      assertEquals(a.game().date(), b.game().date());
+      assertEquals(a.opponent(), b.opponent());
+      assertEquals(a.outcome(), b.outcome());
+      assertEquals(a.side(), b.side());
+      assertEquals(a.shown(), b.shown(), 1e-4);
+      assertEquals(a.aiLike(), b.aiLike());
+    }
+    assertEquals(
+        library.tracks().get(there.id()).level(), PocketPlayer.track(packed).level(), 1e-4);
+  }
+
+  @Test
   void trainingOnThePhoneCountsBeforeTheComputerHearsOfIt() {
     Games.since(computer, "lin", TODAY.minusDays(3));
     JSONObject packed = sent(atHome(Training.Log.NONE));

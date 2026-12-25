@@ -28,6 +28,13 @@ import org.slf4j.LoggerFactory;
 public final class PhoneQuestions implements PhoneLink.Questions {
   private static final Logger LOG = LoggerFactory.getLogger(PhoneQuestions.class);
 
+  /** Answers what this package knows nothing of, such as the player's progress. */
+  @FunctionalInterface
+  public interface More {
+    /** The answer, which may take its time, or null when the question is not known here either. */
+    CompletableFuture<JSONObject> answer(JSONObject question);
+  }
+
   private static final int MOST_VISITS = 200_000;
   private static final int MOST_CANDIDATES = 20;
   private static final int LONGEST_LINE = 24;
@@ -49,16 +56,28 @@ public final class PhoneQuestions implements PhoneLink.Questions {
   private final PhoneGames games;
   private final PhonePlayers players;
   private final Supplier<JSONObject> about;
+  private final More more;
+
+  public PhoneQuestions(
+      StudyEngine engine, PhoneGames games, PhonePlayers players, Supplier<JSONObject> about) {
+    this(engine, games, players, about, question -> null);
+  }
 
   /**
    * @param about what the phone should know of this computer, asked again at every greeting
+   * @param more answers the questions that are left
    */
   public PhoneQuestions(
-      StudyEngine engine, PhoneGames games, PhonePlayers players, Supplier<JSONObject> about) {
+      StudyEngine engine,
+      PhoneGames games,
+      PhonePlayers players,
+      Supplier<JSONObject> about,
+      More more) {
     this.engine = engine;
     this.games = games;
     this.players = players;
     this.about = about;
+    this.more = more;
   }
 
   @Override
@@ -81,11 +100,17 @@ public final class PhoneQuestions implements PhoneLink.Questions {
                 (uid, problem) ->
                     phone.send(
                         uid == null ? problem(id, problem) : done(id, null).put("uid", uid)));
-        default -> phone.send(problem(id, "This Lizzie does not know that question yet."));
+        default -> more(id, question, phone);
       }
     } catch (JSONException | IllegalArgumentException e) {
       phone.send(problem(id, "The question was not understood: " + e.getMessage()));
     }
+  }
+
+  private void more(Object id, JSONObject question, PhoneLink.Phone phone) {
+    CompletableFuture<JSONObject> answer = more.answer(question);
+    if (answer == null) phone.send(problem(id, "This Lizzie does not know that question yet."));
+    else send(id, answer, phone, a -> a);
   }
 
   private static JSONObject done(Object id, String problem) {

@@ -62,6 +62,24 @@ record ProgressPeople(
     }
   }
 
+  /** The same in another order. */
+  ProgressPeople in(Sort by) {
+    return new ProgressPeople(
+        all,
+        kifus,
+        ticked,
+        depth,
+        by.ordinal(),
+        games,
+        graded,
+        waiting,
+        noRecord,
+        joined,
+        me,
+        hung,
+        tracks);
+  }
+
   Person person(String id) {
     for (Person p : all) if (p.id().equals(id)) return p;
     return null;
