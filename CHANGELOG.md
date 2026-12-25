@@ -4,6 +4,9 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- The main window has a green valley in morning mist behind the board instead of plain grey, and its side
+  panels, the opening explorer and the study tools are fresh green instead of black, in the light, soft and
+  dark looks. A background colour or picture you chose yourself stays as it is.
 - The celestial look (View → Appearance) is now a green valley in warm morning mist, instead of the
   bright white-and-blue lake: fresh green panels, paper-white text, gold and coral accents, calmer
   colours for candidate moves and the game tree. Windows that stayed white follow it too.
