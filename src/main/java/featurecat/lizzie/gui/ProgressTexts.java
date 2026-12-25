@@ -53,6 +53,16 @@ final class ProgressTexts {
     return level >= 10 ? "pro" : level >= 1 ? "dan" : "kyu";
   }
 
+  /** From one level to another; what both share is said once: 5.7 – 4.6 kyu. */
+  String range(double low, double high) {
+    String from = level(low);
+    String to = level(high);
+    if (from.equals(to)) return from;
+    return scale(low).equals(scale(high))
+        ? format("level." + scale(low), number(low) + " \u2013 " + number(high))
+        : from + " \u2013 " + to;
+  }
+
   /** The number of a level alone: 3.8, or 2.4 for a kyu. */
   static String number(double level) {
     if (!Double.isFinite(level)) return "-";
@@ -84,6 +94,11 @@ final class ProgressTexts {
     return count == 1 ? get("wall.game") : format("wall.games", count);
   }
 
+  /** A whole number as the language groups it: 12,480. */
+  String count(long n) {
+    return java.text.NumberFormat.getIntegerInstance(locale()).format(n);
+  }
+
   static String one(double v) {
     return String.format(Locale.US, "%.1f", v);
   }
@@ -103,6 +118,11 @@ final class ProgressTexts {
     return day.getDayOfWeek().getDisplayName(TextStyle.NARROW_STANDALONE, locale());
   }
 
+  /** A weekday by its name. */
+  String dayName(LocalDate day) {
+    return day.getDayOfWeek().getDisplayName(TextStyle.FULL_STANDALONE, locale());
+  }
+
   /** Sentences one after another, with a space where the language has one. */
   String sentences(List<String> all) {
     return String.join(writesCharacters() ? "" : " ", all);
@@ -115,6 +135,11 @@ final class ProgressTexts {
 
   String month(YearMonth month) {
     return month.format(DateTimeFormatter.ofPattern(get("monthPattern"), locale()));
+  }
+
+  /** A month in a few letters. */
+  String monthShort(YearMonth month) {
+    return month.getMonth().getDisplayName(TextStyle.SHORT_STANDALONE, locale());
   }
 
   String monthName(YearMonth month) {

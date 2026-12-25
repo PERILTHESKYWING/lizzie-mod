@@ -106,7 +106,6 @@ final class OpeningExplorerPanel extends JPanel {
   private OpeningExplorerService.ImportHandle runningImport;
   private JButton importButton;
   private OpeningGamesWindow lastGamesWindow;
-  private PlayerStrengthWindow strengthWindow;
   private ProgressWindow progressWindow;
   private final OpeningExplorerMoveRow rowRenderer = new OpeningExplorerMoveRow();
 
@@ -554,33 +553,21 @@ final class OpeningExplorerPanel extends JPanel {
   }
 
   /**
-   * Player strength on the explorer's library. The window is its own: it lists the library's
-   * collections and reloads whenever the choice changes.
+   * Progress at its page of players: how strong everybody in the library is.
    *
-   * @param followExplorer show the collections the explorer shows (its ⋯ menu); otherwise the ones
-   *     the window had last time (the main menu)
+   * @param followExplorer take the collections the explorer shows (its ⋯ menu); otherwise the ones
+   *     the page had last time (the main menu)
    */
-  void showPlayerStrength(boolean followExplorer) {
-    Set<Integer> collections = followExplorer ? Set.copyOf(settings.collections) : null;
-    if (strengthWindow != null && strengthWindow.isOpen()) {
-      strengthWindow.toFront(collections);
-      return;
-    }
-    strengthWindow =
-        PlayerStrengthWindow.open(
-            SwingUtilities.getWindowAncestor(this),
-            service,
-            collections,
-            settings.foxNicknames,
-            this::openGame,
-            this::text,
-            () -> featurecat.lizzie.Lizzie.config);
+  void showPlayers(boolean followExplorer) {
+    showProgress(() -> featurecat.lizzie.Lizzie.config, ProgressNav.Place.PLAYERS);
+    if (followExplorer) progressWindow.tick(Set.copyOf(settings.collections));
   }
 
-  /** Progress: the player's level, league, name plate and seals, from the explorer's library. */
-  void showProgress(java.util.function.Supplier<featurecat.lizzie.Config> config) {
+  /** Progress: the player's level, title, achievements, graphs and name plate, from the library. */
+  void showProgress(
+      java.util.function.Supplier<featurecat.lizzie.Config> config, ProgressNav.Place at) {
     if (progressWindow != null && progressWindow.isOpen()) {
-      progressWindow.toFront();
+      progressWindow.toFront(at == ProgressNav.Place.OVERVIEW ? null : at);
       return;
     }
     progressWindow =
@@ -591,7 +578,13 @@ final class OpeningExplorerPanel extends JPanel {
             foxSource,
             text("foxCollection"),
             this::openGame,
-            config);
+            this::train,
+            config,
+            at);
+  }
+
+  private void train() {
+    if (SwingUtilities.getWindowAncestor(this) instanceof LizzieFrame frame) frame.study.practice();
   }
 
   /** The games window opened last (for tests). */
@@ -606,7 +599,7 @@ final class OpeningExplorerPanel extends JPanel {
     menu.add(filter);
     JMenuItem strength = new JMenuItem(text("ratePlayers"));
     strength.setToolTipText(text("ratePlayersTip"));
-    strength.addActionListener(e -> showPlayerStrength(true));
+    strength.addActionListener(e -> showPlayers(true));
     menu.add(strength);
     JCheckBoxMenuItem variations = new JCheckBoxMenuItem(text("includeVariations"));
     variations.setSelected(settings.includeVariations);

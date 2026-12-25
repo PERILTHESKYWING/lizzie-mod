@@ -26,18 +26,22 @@ final class LivePracticeDesk implements PracticeDesk {
   private final Supplier<Config> config;
   private final BiFunction<Boolean, Integer, BufferedImage> stones;
   private final GameShelf games;
+  private final Runnable trained;
   private AnswerLog answers;
   private PuzzlePool puzzles;
 
   /**
    * @param stones the theme's stone of a colour at a size
+   * @param trained told of every answer
    */
   LivePracticeDesk(
       StudyDesk desk,
       Supplier<Config> config,
       Supplier<OpeningExplorerService> library,
-      BiFunction<Boolean, Integer, BufferedImage> stones) {
+      BiFunction<Boolean, Integer, BufferedImage> stones,
+      Runnable trained) {
     this.desk = desk;
+    this.trained = trained;
     this.config = config;
     this.stones = stones;
     this.games = new GameShelf(library(library), new Random());
@@ -76,11 +80,9 @@ final class LivePracticeDesk implements PracticeDesk {
   }
 
   @Override
-  public AnswerLog answers() {
+  public synchronized AnswerLog answers() {
     if (answers == null) {
-      // an answer is training: the day counts for the player's streak
-      answers =
-          new AnswerLog(LiveStudyDesk.folder().resolve("answers.jsonl"), LiveProgress::trained);
+      answers = new AnswerLog(LiveStudyDesk.folder().resolve(LiveProgress.ANSWERS), trained);
     }
     return answers;
   }

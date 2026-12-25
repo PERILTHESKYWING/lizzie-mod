@@ -56,6 +56,7 @@ final class LiveStudyDesk implements StudyDesk {
   private final Supplier<Config> config;
   private final Set<Object> hiding = new HashSet<>();
   private final PracticeDesk practice;
+  private final Earnings earnings;
   private final MyGames myGames;
   private final GhostMaker ghosts;
   private ProverbBook proverbs;
@@ -78,7 +79,10 @@ final class LiveStudyDesk implements StudyDesk {
     this.myGames = new MyGames(folder().resolve("fox"), new FoxImportSource(), engine);
     Supplier<OpeningExplorerService> kifus =
         () -> frame.openingExplorer == null ? null : frame.openingExplorer.service();
-    this.practice = new LivePracticeDesk(this, config, kifus, this::stone);
+    this.earnings =
+        LiveProgress.earnings(
+            () -> practice().answers().all(), frame::getLayeredPane, this::showProgress);
+    this.practice = new LivePracticeDesk(this, config, kifus, this::stone, this::trained);
     this.ghosts = new GhostMaker(myGames, LivePracticeDesk.library(kifus));
   }
 
@@ -291,12 +295,17 @@ final class LiveStudyDesk implements StudyDesk {
 
   @Override
   public void showProgress() {
-    if (frame.openingExplorer != null) frame.openingExplorer.showProgress(config);
+    showProgress(ProgressNav.Place.OVERVIEW);
+  }
+
+  private void showProgress(ProgressNav.Place page) {
+    if (frame.openingExplorer != null) frame.openingExplorer.showProgress(config, page);
   }
 
   @Override
   public void trained() {
     LiveProgress.trained();
+    earnings.trained();
   }
 
   @Override

@@ -17,8 +17,8 @@ import java.util.TreeSet;
  * @param best the game with the highest level shown, or null
  * @param scalp the strongest opponent beaten, or null
  * @param days days with a game or training
- * @param points league points of all the month's games
- * @param seals the seals stamped in the month
+ * @param points everything earned in the month
+ * @param earned the achievements that got further in the month, each with its last step
  */
 public record Month(
     YearMonth month,
@@ -33,16 +33,46 @@ public record Month(
     MyGame scalp,
     int days,
     int points,
-    List<Seal> seals) {
+    List<Ledger.News> earned) {
 
   public Month {
     games = List.copyOf(games);
-    seals = List.copyOf(seals);
+    earned = List.copyOf(earned);
   }
 
-  /** Whether the change is more than luck explains: at least one and a half times its error. */
+  /** Whether the change is more than luck explains. */
   public boolean certain() {
-    return Double.isFinite(change) && Math.abs(change) >= 1.5 * changeSd;
+    return new Change(change, changeSd).certain();
+  }
+
+  /**
+   * How much a month changed the level.
+   *
+   * @param by what every game together, later ones included, says; NaN when nothing can be said
+   */
+  record Change(double by, double sd) {
+    /** At least one and a half times its error. */
+    boolean certain() {
+      return Double.isFinite(by) && Math.abs(by) >= 1.5 * sd;
+    }
+  }
+
+  static Change change(
+      YearMonth month, List<MyGame> games, featurecat.lizzie.rating.SkillTrack track) {
+    boolean played = false;
+    for (MyGame g : games) {
+      played |= g.day() != null && YearMonth.from(g.day()).equals(month);
+    }
+    var before = track.on(month.atDay(1).toEpochDay() - 1);
+    var after = track.on(month.atEndOfMonth().toEpochDay());
+    if (before == null || after == null || !played) return new Change(Double.NaN, Double.NaN);
+    // the two estimates share most of their games, so their errors largely cancel
+    double shared = 0.5;
+    double a = before.hindsightSd();
+    double b = after.hindsightSd();
+    return new Change(
+        after.hindsight() - before.hindsight(),
+        Math.sqrt(Math.max(0.01, a * a + b * b - 2 * shared * a * b)));
   }
 
   /** The months the player has games in, newest first. */
@@ -56,7 +86,7 @@ public record Month(
       YearMonth month,
       List<MyGame> all,
       Iterable<LocalDate> trained,
-      Iterable<SealBook.Stamp> stamps,
+      Ledger ledger,
       featurecat.lizzie.rating.SkillTrack track) {
     List<MyGame> games = new ArrayList<>();
     TreeSet<LocalDate> days = new TreeSet<>();
@@ -68,13 +98,11 @@ public record Month(
     for (LocalDate d : trained) if (YearMonth.from(d).equals(month)) days.add(d);
     int won = 0;
     int lost = 0;
-    int points = 0;
     MyGame best = null;
     MyGame scalp = null;
     for (MyGame g : games) {
       if (g.won()) won++;
       if (g.outcome() < 0) lost++;
-      points += g.points();
       if (best == null || g.shown() > best.shown()) best = g;
       if (g.won()
           && Double.isFinite(g.opponentLevel())
@@ -82,24 +110,9 @@ public record Month(
         scalp = g;
       }
     }
-    List<Seal> seals = new ArrayList<>();
-    for (SealBook.Stamp s : stamps) {
-      if (s.day() != null && YearMonth.from(s.day()).equals(month)) seals.add(s.seal());
-    }
     double from = games.isEmpty() ? Double.NaN : games.get(0).before();
     double to = games.isEmpty() ? Double.NaN : games.get(games.size() - 1).after();
-    double change = Double.NaN;
-    double changeSd = Double.NaN;
-    var before = track.on(month.atDay(1).toEpochDay() - 1);
-    var after = track.on(month.atEndOfMonth().toEpochDay());
-    if (before != null && after != null && !games.isEmpty()) {
-      change = after.hindsight() - before.hindsight();
-      // the two estimates share most of their games, so their errors largely cancel
-      double shared = 0.5;
-      double a = before.hindsightSd();
-      double b = after.hindsightSd();
-      changeSd = Math.sqrt(Math.max(0.01, a * a + b * b - 2 * shared * a * b));
-    }
+    Change change = change(month, games, track);
     return new Month(
         month,
         games,
@@ -107,12 +120,12 @@ public record Month(
         lost,
         from,
         to,
-        change,
-        changeSd,
+        change.by(),
+        change.sd(),
         best,
         scalp,
         days.size(),
-        points,
-        seals);
+        ledger.between(month.atDay(1), month.atEndOfMonth()).work(),
+        ledger.best(month));
   }
 }

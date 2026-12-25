@@ -361,9 +361,9 @@ public final class SkillModel {
     return at(READS, STEPS, grade);
   }
 
-  /** How much a rank moves the grade around {@code level}. */
+  /** How much a rank moves the grade around {@code level}; beyond both ends still a little. */
   private static double slope(double level) {
-    return (reading(level + 0.5) - reading(level - 0.5));
+    return Math.max(0.05, reading(level + 0.5) - reading(level - 0.5));
   }
 
   /** The spread of one game's grade for a player of {@code level}. */

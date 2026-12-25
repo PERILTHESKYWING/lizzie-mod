@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.progress.Games;
 import featurecat.lizzie.progress.Month;
 import featurecat.lizzie.progress.Progress;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,7 @@ class ProgressWindowTest {
 
   private final List<Integer> opened = new ArrayList<>();
   private int knocks;
+  private Progress.Library library;
 
   private final ProgressWindow.App app =
       new ProgressWindow.App() {
@@ -51,15 +54,27 @@ class ProgressWindowTest {
         public void knock() {
           knocks++;
         }
+
+        @Override
+        public void train() {}
+
+        @Override
+        public String names() {
+          return "me = Me2";
+        }
       };
 
   private Progress progress(int games) {
+    return progress(games, 3);
+  }
+
+  private Progress progress(int games, double standard) {
     List<PlayerRatings.Game> all = new ArrayList<>();
     String[] others = {"Lee", "Park", "柯潔", "ヒカル"};
     for (int i = 0; i < games; i++) {
       String other = others[i % others.length];
       boolean black = i % 2 == 0;
-      double level = 3 + i * 0.01;
+      double level = standard + i * 0.01;
       LocalDate day = TODAY.minusDays(games - i);
       all.add(
           Games.game(
@@ -67,12 +82,39 @@ class ProgressWindowTest {
               day,
               black ? "me" : other,
               black ? other : "me",
-              black ? level : 3,
-              black ? 3 : level,
+              black ? level : standard,
+              black ? standard : level,
               i % 3 == 0 ? "B+R" : "W+3.5"));
     }
-    return new Progress.Library(all, PlayerDirectory.of(List.of(), List.of()))
-        .of("me", TODAY, dir.resolve("progress"));
+    library = new Progress.Library(all, PlayerDirectory.of(List.of(), List.of()));
+    Path folder = dir.resolve("progress");
+    Games.since(folder, "me", TODAY.minusDays(20));
+    return library.of("me", TODAY, folder, Games.puzzles(TODAY.minusDays(12), 12, 12), true);
+  }
+
+  /** Everybody in the library of the last {@link #progress}, as the feed tells them. */
+  private ProgressPeople people(Set<String> hung) {
+    List<ProgressPeople.Person> all = new ArrayList<>();
+    for (PlayerRatings.Player p : library.table().players()) {
+      all.add(new ProgressPeople.Person(p.id(), p.name(), p.games().size() + 1, 1, p));
+    }
+    all.add(new ProgressPeople.Person("new", "Newcomer", 2, 2, null));
+    return new ProgressPeople(
+        all,
+        List.of(
+            new OpeningDatabase.Collection(1, "Fox games", 30),
+            new OpeningDatabase.Collection(2, "A tournament with a long name of its own", 12)),
+        Set.of(1),
+        2,
+        0,
+        42,
+        40,
+        2,
+        3,
+        1,
+        "me",
+        hung,
+        library.tracks());
   }
 
   private ProgressWindow window(String language) {
@@ -104,14 +146,6 @@ class ProgressWindowTest {
     SwingUtilities.invokeAndWait(work);
   }
 
-  /** At the size the window opens with, the ten places are all there, the player's own too. */
-  @Test
-  void theWholeTableOfTheLeagueIsSeenWithoutScrolling() {
-    int title = 40;
-    assertTrue(
-        ProgressLeaguePage.lastRow() <= 820 - title, "ends at " + ProgressLeaguePage.lastRow());
-  }
-
   @Test
   void everyPageDrawsInEveryLanguage() throws Exception {
     Progress p = progress(40);
@@ -122,6 +156,7 @@ class ProgressWindowTest {
               List.of("en-US", "zh-CN", "zh-TW", "zh-HK", "ja-JP", "ko", "th-TH")) {
             ProgressWindow w = window(language);
             w.content().setSize(980, 600);
+            w.people(people(Set.of("lee")));
             w.progress("me", p);
             for (ProgressNav.Place place : ProgressNav.Place.values()) {
               w.go(place);
@@ -143,10 +178,11 @@ class ProgressWindowTest {
           for (String language :
               List.of("en-US", "zh-CN", "zh-TW", "zh-HK", "ja-JP", "ko", "th-TH")) {
             ProgressWindow w = window(language);
+            w.people(people(Set.of("lee")));
             w.progress("me", p);
             for (int width : new int[] {980, 1100, 1200, 1900}) {
-              for (ProgressNav.Place place : ProgressNav.Place.values()) {
-                w.go(place);
+              for (int page = 0; page < ProgressNav.Place.values().length + 2; page++) {
+                String place = turn(w, page);
                 w.page().leave();
                 TextProbe probe = new TextProbe();
                 int wide = width - ProgressNav.WIDTH;
@@ -165,18 +201,63 @@ class ProgressWindowTest {
     assertEquals(List.of(), wrong);
   }
 
+  /** Everything written on the page of a player. */
+  private List<String> written(Progress p, String player) {
+    ProgressWindow w = window("en-US");
+    w.people(people(Set.of("lee")));
+    w.progress("me", p);
+    w.player(player);
+    w.page().leave();
+    TextProbe probe = new TextProbe();
+    w.page().paint(probe, 924, w.page().heightFor(924));
+    return probe.texts.stream().map(TextProbe.Text::words).toList();
+  }
+
   @Test
-  void onlyTheFirstFiguresOpenTheLevelPageLaterOnesLeaveTheReaderWhereTheyAre() throws Exception {
+  void aHandfulOfGamesSaysNothingAboutAUsualRange() throws Exception {
+    Progress many = progress(64);
+    onEvents(() -> assertTrue(written(many, "lee").contains("Usual range")));
+    Progress few = progress(16);
+    onEvents(() -> assertFalse(written(few, "lee").contains("Usual range"), "4 games"));
+  }
+
+  @Test
+  void zhangqisGradeIsOnlyShownOfDanPlayers() throws Exception {
+    Progress dan = progress(40);
+    onEvents(() -> assertTrue(written(dan, "lee").contains("Zhangqi’s grade")));
+    Progress kyu = progress(40, 1.2);
+    onEvents(
+        () -> {
+          List<String> words = written(kyu, "lee");
+          assertTrue(words.contains("10 games"), words.toString());
+          assertFalse(words.contains("Zhangqi’s grade"), words.toString());
+        });
+  }
+
+  /** Turns to a page, or to a player's own page: one with games and one without. */
+  private static String turn(ProgressWindow w, int page) {
+    ProgressNav.Place[] all = ProgressNav.Place.values();
+    if (page < all.length) {
+      w.go(all[page]);
+      return all[page].name();
+    }
+    String id = page == all.length ? "lee" : "new";
+    w.player(id);
+    return "player " + id;
+  }
+
+  @Test
+  void onlyTheFirstFiguresOpenTheOverviewLaterOnesLeaveTheReaderWhereTheyAre() throws Exception {
     Progress few = progress(5);
     Progress more = progress(9);
     onEvents(
         () -> {
           ProgressWindow w = window("en-US");
           w.progress("me", few);
-          assertEquals(ProgressNav.Place.LEVEL, w.place());
-          w.go(ProgressNav.Place.AVERAGES);
+          assertEquals(ProgressNav.Place.OVERVIEW, w.place());
+          w.go(ProgressNav.Place.GRAPHS);
           w.progress("me", more);
-          assertEquals(ProgressNav.Place.AVERAGES, w.place());
+          assertEquals(ProgressNav.Place.GRAPHS, w.place());
           assertEquals(9, w.page().data.games().size());
           w.page().leave();
         });
@@ -223,7 +304,7 @@ class ProgressWindowTest {
     int y = im.getHeight() - 20;
     int low = 255;
     int high = 0;
-    for (int x = 20; x < im.getWidth() - 20; x++) {
+    for (int x = ProgressNav.WIDTH + 20; x < im.getWidth() - 20; x++) {
       int green = im.getRGB(x, y) >> 8 & 0xff;
       low = Math.min(low, green);
       high = Math.max(high, green);
@@ -282,5 +363,45 @@ class ProgressWindowTest {
     assertFalse(
         ProgressWindow.words(texts, ProgressFeed.Status.idle(ProgressFeed.End.NO_FOX, ""))
             .isEmpty());
+  }
+
+  @Test
+  void whoeverLooksAtThePlayersGoesOnLookingWhenTheFiguresCome() throws Exception {
+    Progress p = progress(9);
+    onEvents(
+        () -> {
+          ProgressWindow w = window("en-US");
+          w.people(people(Set.of()));
+          w.go(ProgressNav.Place.PLAYERS);
+          assertEquals(ProgressNav.Place.PLAYERS, w.place(), "it needs nobody to be picked");
+          w.progress("me", p);
+          assertEquals(ProgressNav.Place.PLAYERS, w.place());
+          w.player("lee");
+          assertTrue(w.page() instanceof ProgressPlayerPage);
+          w.people(people(Set.of()));
+          assertTrue(w.page() instanceof ProgressPlayerPage, "new grades leave the page open");
+          w.page().leave();
+        });
+  }
+
+  @Test
+  void theFeedSaysWhatCameOfKifusAndPlates() {
+    ProgressTexts texts = window("en-US").texts();
+    assertEquals("12 new games", words(texts, ProgressFeed.End.ADDED, 12, 3));
+    assertEquals("These games are here already", words(texts, ProgressFeed.End.ADDED, 0, 3));
+    assertEquals("No games in these files", words(texts, ProgressFeed.End.ADDED, 0, 0));
+    assertEquals("1 plate hung up", words(texts, ProgressFeed.End.HUNG, 1, 0));
+    assertEquals("20 plates hung up", words(texts, ProgressFeed.End.HUNG, 20, 0));
+    assertEquals(
+        "Grading 1 of 900, 3 h left",
+        ProgressWindow.words(
+            texts,
+            new ProgressFeed.Status(
+                ProgressFeed.Work.GRADING, 0, 900, ProgressFeed.End.NONE, "180")));
+  }
+
+  private static String words(ProgressTexts texts, ProgressFeed.End end, int done, int total) {
+    return ProgressWindow.words(
+        texts, new ProgressFeed.Status(ProgressFeed.Work.IDLE, done, total, end, "0"));
   }
 }

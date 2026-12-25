@@ -3,6 +3,7 @@ package featurecat.lizzie.progress;
 import featurecat.lizzie.rating.GameRating;
 import featurecat.lizzie.rating.GameStory;
 import featurecat.lizzie.rating.PlayerRatings;
+import featurecat.lizzie.study.AnswerLog;
 import java.time.LocalDate;
 import java.util.Random;
 
@@ -42,6 +43,22 @@ public final class Games {
     java.util.Arrays.fill(w, black);
     java.util.Arrays.fill(l, loss);
     return GameStory.of(w, l);
+  }
+
+  /** So many right puzzles a day, from {@code from} on. */
+  public static Training.Log puzzles(LocalDate from, int days, int each) {
+    java.util.List<AnswerLog.Answer> all = new java.util.ArrayList<>();
+    for (int d = 0; d < days; d++) {
+      for (int i = 0; i < each; i++) {
+        all.add(BookkeeperTest.answer(from.plusDays(d), i, "puzzle", d + "-" + i, true, 1500));
+      }
+    }
+    return new Training.Log(all, java.time.ZoneOffset.UTC);
+  }
+
+  /** Opens the player's book on an earlier day than today. */
+  public static void since(java.nio.file.Path folder, String player, LocalDate day) {
+    Book.open(folder, player, day).save();
   }
 
   static MyGame mine(int id, LocalDate day, double before, double shown, int outcome, String why) {

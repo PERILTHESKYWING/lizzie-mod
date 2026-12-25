@@ -136,21 +136,40 @@ final class ProgressArt {
     ProgressStyle.stone(g, cx, cy, r, false);
   }
 
-  /** A leaf of a calendar with a number on it. */
-  static void leaf(Graphics2D g, String day, double cx, double cy, double r, boolean me) {
-    Shape page = new RoundRectangle2D.Double(cx - r, cy - r, 2 * r, 2 * r, r * 0.5, r * 0.5);
-    g.setColor(ProgressStyle.CARD);
-    g.fill(page);
-    Shape clip = g.getClip();
-    g.clip(new Rectangle2D.Double(cx - r, cy - r, 2 * r, r * 0.55));
-    g.setColor(me ? ProgressStyle.JADE : RED);
-    g.fill(page);
-    g.setClip(clip);
-    g.setColor(me ? ProgressStyle.JADE : new Color(0xC9, 0xBF, 0xA6));
-    pen(g, 1.6);
-    g.draw(page);
-    ProgressStyle.centred(
-        g, day, true, ProgressStyle.SMALL, ProgressStyle.TEXT, cx, cy + r * 0.28 + 6);
+  static void chevron(Graphics2D g, double cx, double cy, boolean left, Color c) {
+    g.setColor(c);
+    pen(g, 2.6);
+    double d = left ? 1 : -1;
+    Path2D.Double p = new Path2D.Double();
+    p.moveTo(cx + 3.5 * d, cy - 6);
+    p.lineTo(cx - 3 * d, cy);
+    p.lineTo(cx + 3.5 * d, cy + 6);
+    g.draw(p);
+  }
+
+  /** A small triangle that points up or down. */
+  static void arrow(Graphics2D g, double cx, double cy, boolean up, Color c) {
+    double d = up ? 1 : -1;
+    Path2D.Double p = new Path2D.Double();
+    p.moveTo(cx - 6, cy + 4 * d);
+    p.lineTo(cx + 6, cy + 4 * d);
+    p.lineTo(cx, cy - 5 * d);
+    p.closePath();
+    g.setColor(c);
+    g.fill(p);
+    pen(g, 2.4);
+    g.draw(p);
+  }
+
+  /** Up to three stars in a row, the ones still to come pale. */
+  static void stars(Graphics2D g, int have, double cx, double cy, double r) {
+    for (int i = 0; i < 3; i++) {
+      double x = cx + (i - 1) * r * 2.3;
+      g.setColor(i < have ? new Color(0xB6, 0x7F, 0x14) : new Color(0xD3, 0xCA, 0xB2));
+      g.fill(star(x, cy, r + 1.2));
+      g.setColor(i < have ? new Color(0xF4, 0xC2, 0x3E) : ProgressStyle.CARD);
+      g.fill(star(x, cy, r - 0.6));
+    }
   }
 
   /** The place in a table: gold, silver and bronze for the first three. */
@@ -253,7 +272,7 @@ final class ProgressArt {
     Color gold = new Color(0xF2, 0xC2, 0x4C);
     Color paper = new Color(0xFF, 0xFA, 0xEC);
     switch (place) {
-      case LEVEL -> {
+      case OVERVIEW -> {
         g.setColor(gold);
         g.fill(new Ellipse2D.Double(x + 16, y + 2, 11, 11));
         Shape clip = g.getClip();
@@ -264,7 +283,7 @@ final class ProgressArt {
         g.fill(new Ellipse2D.Double(x - 12, y + 16, 34, 34));
         g.setClip(clip);
       }
-      case LEAGUE -> {
+      case TITLES -> {
         g.setColor(gold);
         g.fill(shield(cx, y + 0.5, 25, 28.5));
         g.setColor(new Color(0xD9, 0x4B, 0x34));
@@ -286,13 +305,21 @@ final class ProgressArt {
           g.draw(new Line2D.Double(px + 3.9, y + 11, px + 3.9, y + ends[i] - 1));
         }
       }
-      case AVERAGES -> {
+      case GRAPHS -> {
         Color[] bars = {new Color(0x7F, 0xC8, 0xE0), gold, new Color(0xEE, 0x7F, 0x62)};
         double[] tall = {13, 25, 19};
         for (int i = 0; i < 3; i++) {
           g.setColor(bars[i]);
           g.fill(new RoundRectangle2D.Double(x + 1 + i * 10, y + 28 - tall[i], 8, tall[i], 3, 3));
         }
+      }
+      case PLAYERS -> {
+        person(g, x + 8, y + 3, new Color(0x7F, 0xC8, 0xE0));
+        person(g, x + 22, y + 3, new Color(0xEE, 0x7F, 0x62));
+        g.setColor(ProgressStyle.SIDE);
+        g.fill(new Ellipse2D.Double(cx - 6.5, y + 4, 13, 13));
+        g.fill(new RoundRectangle2D.Double(cx - 10, y + 16.5, 20, 16, 15, 15));
+        person(g, cx, y + 6, gold);
       }
       case MONTH -> {
         Shape page = new RoundRectangle2D.Double(x + 1.5, y + 3, 27, 25, 6, 6);
@@ -311,7 +338,7 @@ final class ProgressArt {
           g.fill(new Ellipse2D.Double(x + 6 + i % 3 * 7, y + 14.4 + i / 3 * 6.4, 4, 4));
         }
       }
-      case SEALS -> {
+      case FEATS -> {
         Path2D.Double ribbon = new Path2D.Double();
         ribbon.moveTo(x + 6, y);
         ribbon.lineTo(x + 24, y);
@@ -396,7 +423,7 @@ final class ProgressArt {
     return p;
   }
 
-  private static Path2D star(double cx, double cy, double r) {
+  static Path2D star(double cx, double cy, double r) {
     Path2D.Double p = new Path2D.Double();
     for (int i = 0; i < 10; i++) {
       double a = Math.PI * (i / 5.0 - 0.5);

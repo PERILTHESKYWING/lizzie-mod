@@ -64,6 +64,28 @@ public record Streak(int days, int best, boolean today, List<Day> week) {
     return new Streak(alive ? run : 0, best, doneToday, week);
   }
 
+  /** How long the row was on every day played, oldest first. */
+  static List<Run> runs(Collection<LocalDate> played) {
+    List<Run> runs = new ArrayList<>();
+    LocalDate last = null;
+    LocalDate rest = null;
+    int run = 0;
+    for (LocalDate d : new TreeSet<>(played)) {
+      if (last == null || !joins(last, d, rest)) {
+        run = 1;
+        rest = null;
+      } else {
+        if (d.isAfter(last.plusDays(1))) rest = last.plusDays(1);
+        run++;
+      }
+      runs.add(new Run(d, run));
+      last = d;
+    }
+    return runs;
+  }
+
+  record Run(LocalDate day, int days) {}
+
   /** Whether {@code next} goes on with the row that ended on {@code last}. */
   private static boolean joins(LocalDate last, LocalDate next, LocalDate rest) {
     if (!next.isAfter(last.plusDays(1))) return true;

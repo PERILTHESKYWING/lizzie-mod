@@ -5,7 +5,7 @@ import java.util.ResourceBundle;
 
 /**
  * Everyday buttons of the top toolbar that open features otherwise found in the menus: Re-analyse,
- * Continue analysis, Grill Me, Undo (delete), Update mod, Update AI model and Theme.
+ * Continue analysis, Grill Me, Progress, Undo (delete), Update mod, Update AI model and Theme.
  */
 final class TopBarActions {
   private TopBarActions() {}
@@ -14,6 +14,7 @@ final class TopBarActions {
     bar.add(ReanalyzeGameButton.create(bundle, () -> ReanalyzeGameButton.run(frame)));
     bar.add(button(bundle, "TopBar.continueAnalysis", () -> ContinueAnalysisAction.run(frame)));
     bar.add(button(bundle, "GrillMe.button", () -> openGrillMe(frame)));
+    bar.add(button(bundle, "TopBar.progress", () -> frame.study.progress()));
     bar.add(button(bundle, "TopBar.undoDelete", EditUndoAction::undoForApp));
     bar.add(button(bundle, "TopBar.updateMod", () -> new ModUpdater(frame).start()));
     bar.add(button(bundle, "TopBar.updateModel", frame::updateKataGoModel));

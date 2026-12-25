@@ -58,4 +58,11 @@ class StreakTest {
     assertEquals(0, s.best());
     assertEquals(7, s.week().size());
   }
+
+  @Test
+  void theRowOnEveryDayPlayed() {
+    List<Streak.Run> runs = Streak.runs(back(0, 1, 3, 4, 9));
+    assertEquals(List.of(1, 1, 2, 3, 4), runs.stream().map(Streak.Run::days).toList());
+    assertEquals(TODAY, runs.get(4).day());
+  }
 }

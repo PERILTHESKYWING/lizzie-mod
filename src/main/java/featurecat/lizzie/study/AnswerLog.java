@@ -107,7 +107,13 @@ public final class AnswerLog implements AutoCloseable {
   public AnswerLog(Path file, Runnable added) {
     this.file = file;
     this.added = added;
-    if (!Files.exists(file)) return;
+    answers.addAll(read(file));
+  }
+
+  /** The answers in {@code file}, the oldest first, for whoever only wants to look. */
+  public static List<Answer> read(Path file) {
+    List<Answer> answers = new ArrayList<>();
+    if (!Files.exists(file)) return answers;
     try {
       for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
         if (line.isBlank()) continue;
@@ -120,6 +126,7 @@ public final class AnswerLog implements AutoCloseable {
     } catch (IOException e) {
       LOG.warn("The answers in {} could not be read", file, e);
     }
+    return answers;
   }
 
   public synchronized void add(Answer answer) {

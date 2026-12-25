@@ -17,15 +17,13 @@ import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 
 /**
- * Averages, four questions on four cards. Each card ends with what its figures really say, and says
- * so when the difference is no more than luck.
+ * Averages, four questions on four cards, at the foot of the graphs. Each card ends with what its
+ * figures really say, and says so when the difference is no more than luck.
  */
-final class ProgressAveragesPage extends ProgressPage {
-  /** The painting, and where the cards begin under it. */
-  private static final int PAINTING = 104;
-
-  private static final int HEAD = PAINTING + 18;
+final class ProgressAverages {
   private static final int CARD = 316;
+  private static final int GAP = 18;
+  static final int HEIGHT = 2 * CARD + GAP;
 
   /** Room for the sign before a card's question. */
   private static final int SIGN = 40;
@@ -41,80 +39,26 @@ final class ProgressAveragesPage extends ProgressPage {
   /** How sure a level is: a paler green behind its stone. */
   private static final Color SURE = new Color(0x9F, 0xD2, 0xB4);
 
-  private int range = 2;
+  private final ProgressTexts texts;
+  private final Progress data;
 
-  ProgressAveragesPage(Host host) {
-    super(host);
+  ProgressAverages(ProgressTexts texts, Progress data) {
+    this.texts = texts;
+    this.data = data;
   }
 
-  @Override
-  void show(Progress progress) {
-    super.show(progress);
-    if (games().size() < 10) range = ProgressLevelPage.RANGES.length - 1;
-  }
-
-  @Override
-  void enter() {
-    if (data != null) play(700);
-  }
-
-  private List<MyGame> games() {
-    int days = ProgressLevelPage.RANGES[range];
-    return Averages.since(data.games(), days == 0 ? null : data.today().minusDays(days));
-  }
-
-  @Override
-  int heightFor(int width) {
-    return HEAD + 2 * CARD + 18 + 20;
-  }
-
-  @Override
-  void paint(Graphics2D g, int width, int height) {
-    int pad = ProgressStyle.PAD;
-    List<MyGame> games = games();
-    ProgressStyle.cover(g, ProgressStyle.picture("lake"), 0, 0, width, PAINTING, 0.2, 0.5);
-    ProgressStyle.text(
-        g, texts.format("averages.of", games.size()), true, 34, ProgressStyle.TEXT, pad, 54);
-    double x = width - pad;
-    for (int i = ProgressLevelPage.RANGES.length - 1; i >= 0; i--) {
-      String name = texts.get("range." + ProgressLevelPage.RANGES[i]);
-      double w = ProgressStyle.width(g, name, true, ProgressStyle.BODY);
-      x -= w;
-      boolean chosen = i == range;
-      ProgressStyle.text(
-          g,
-          name,
-          true,
-          ProgressStyle.BODY,
-          chosen || over(x - 10, 24, w + 20, 40) ? ProgressStyle.TEXT : ProgressStyle.MUTED,
-          x,
-          50);
-      if (chosen) {
-        g.setColor(ProgressStyle.JADE);
-        g.fill(new RoundRectangle2D.Double(x, 58, w, 4, 4, 4));
-      }
-      int index = i;
-      zone(
-          x - 10,
-          24,
-          w + 20,
-          40,
-          () -> {
-            range = index;
-            play(500);
-          });
-      x -= 26;
-    }
-    double gap = 18;
-    double w = (width - 2.0 * pad - gap) / 2;
-    double t = StudyMotion.settle(moved);
+  /**
+   * @param t how far the bars have grown, from 0 to 1
+   */
+  void paint(Graphics2D g, List<MyGame> games, double x, double y, double width, double t) {
+    double w = (width - GAP) / 2;
     List<Bar> colours = Averages.of(Split.COLOUR, games);
     List<Bar> opponents = Averages.of(Split.OPPONENT, games);
     double[] scale = scale(colours, opponents);
-    levels(g, Split.COLOUR, colours, scale, pad, HEAD, w, t);
-    stages(g, games, pad + w + gap, HEAD, w, t);
-    levels(g, Split.OPPONENT, opponents, scale, pad, HEAD + CARD + gap, w, t);
-    leads(g, games, pad + w + gap, HEAD + CARD + gap, w, t);
+    levels(g, Split.COLOUR, colours, scale, x, y, w, t);
+    stages(g, games, x + w + GAP, y, w, t);
+    levels(g, Split.OPPONENT, opponents, scale, x, y + CARD + GAP, w, t);
+    leads(g, games, x + w + GAP, y + CARD + GAP, w, t);
   }
 
   private void head(Graphics2D g, Split split, double x, double y, double w) {
