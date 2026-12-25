@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Updates } from '../web/js/update.js';
 
-/** A phone with a service worker; `next` is the version the site has now. */
-function phone({ controller = {}, next = null, idle = true, now = 100 } = {}) {
+/** A phone with version 1 of the app; `site` is the version the site has, `next` what the browser loads of it. */
+function phone({ controller = {}, site = '1', next = null, answer = false } = {}) {
   const worker = new EventTarget();
   const registration = {
     installing: null, waiting: null, asked: 0,
@@ -13,9 +13,18 @@ function phone({ controller = {}, next = null, idle = true, now = 100 } = {}) {
     },
   };
   Object.assign(worker, { controller, register: async () => registration });
-  const p = { worker, registration, reloads: 0, told: 0 };
-  p.updates = new Updates({ worker, reload: () => p.reloads++, idle: () => idle, tell: () => p.told++, now: () => p.time });
-  p.time = now;
+  const p = { worker, registration, site, answer, reloads: 0, told: 0, time: 1_000_000 };
+  p.updates = new Updates({
+    worker, version: '1', reload: () => p.reloads++, now: () => p.time,
+    newest: async () => {
+      if (p.site === null) throw new TypeError('no connection');
+      return p.site;
+    },
+    tell: async () => {
+      p.told++;
+      return p.answer;
+    },
+  });
   p.arrive = () => worker.dispatchEvent(new Event('controllerchange'));
   return p;
 }
@@ -30,46 +39,86 @@ function version() {
   return v;
 }
 
-test('a version that arrives right after the start is shown at once', async () => {
+const soon = () => new Promise((go) => setImmediate(go));
+
+test('a new version asks as soon as the app opens, before it is loaded', async () => {
+  const p = phone({ site: '2' });
+  await p.updates.start('sw.js');
+  assert.equal(p.told, 1);
+  assert.equal(p.reloads, 0);
+  assert.equal(p.registration.asked, 1, 'it is loading meanwhile');
+  p.arrive();
+  await soon();
+  assert.equal(p.told, 1, 'and asks once');
+  assert.equal(p.reloads, 0);
+});
+
+test('one that the browser finds by itself asks too, and never shows itself unasked', async () => {
   const p = phone();
   await p.updates.start('sw.js');
+  assert.equal(p.told, 0);
   p.arrive();
+  await soon();
+  assert.equal(p.told, 1);
+  assert.equal(p.reloads, 0);
+});
+
+test('after Later the new version is there when you come back', async () => {
+  const p = phone({ site: '2' });
+  await p.updates.start('sw.js');
+  await p.updates.back();
+  assert.equal(p.reloads, 0, 'it is not loaded yet');
+  p.arrive();
+  await p.updates.back();
   assert.equal(p.reloads, 1);
 });
 
-test('while you are busy it asks, and shows it when you come back or look for it', async () => {
-  for (const busy of [{ idle: false }, { now: 60_000 }]) {
-    const p = phone(busy);
-    await p.updates.start('sw.js');
-    p.arrive();
-    assert.equal(p.reloads, 0);
-    assert.equal(p.told, 1);
-    assert.equal(await p.updates.check(), true);
-    assert.equal(p.reloads, 1);
-    p.updates.back();
-    assert.equal(p.reloads, 2);
-  }
+test('a question you have not answered stays when you leave the app and come back', async () => {
+  const p = phone({ site: '2' });
+  p.updates.tell = () => new Promise(() => {});
+  p.updates.start('sw.js');
+  await soon();
+  p.arrive();
+  await p.updates.back();
+  assert.equal(p.reloads, 0);
 });
 
-test('an app that stays open looks again when you come back, not every time', async () => {
-  const p = phone({ now: 1_000_000 });
+test('coming back looks for a new version, once a minute at most', async () => {
+  const p = phone();
   await p.updates.start('sw.js');
-  p.updates.back();
-  p.time += 60_000;
-  p.updates.back();
-  assert.equal(p.registration.asked, 1);
-  p.time += 600_000;
-  p.updates.back();
-  assert.equal(p.registration.asked, 2);
+  p.site = '2';
+  p.time += 30_000;
+  await p.updates.back();
+  assert.equal(p.told, 0);
+  p.time += 31_000;
+  await p.updates.back();
+  assert.equal(p.told, 1);
 });
 
-test('the first visit does not start twice', async () => {
+test('loading that failed is tried again when you come back', async () => {
+  const p = phone({ site: '2' });
+  await p.updates.start('sw.js');
+  p.time += 61_000;
+  await p.updates.back();
+  assert.equal(p.registration.asked, 2);
+  assert.equal(p.told, 1);
+});
+
+test('without a connection nothing asks', async () => {
+  const p = phone({ site: null });
+  await p.updates.start('sw.js');
+  assert.equal(p.told, 0);
+});
+
+test('the first visit does not ask', async () => {
   const p = phone({ controller: null });
   await p.updates.start('sw.js');
   p.arrive();
-  assert.equal(p.reloads, 0);
+  await soon();
+  assert.equal(p.told, 0);
   p.arrive();
-  assert.equal(p.reloads, 1);
+  await soon();
+  assert.equal(p.told, 1);
 });
 
 test('Check for updates says when there is nothing new', async () => {
@@ -81,15 +130,16 @@ test('Check for updates says when there is nothing new', async () => {
   assert.equal(p.reloads, 0);
 });
 
-test('Check for updates waits for the new version to load', async () => {
+test('Update waits for the new version to load', async () => {
   const next = version();
-  const p = phone({ next, now: 60_000 });
+  const p = phone({ next });
   await p.updates.start('sw.js');
   const checked = p.updates.check();
-  await new Promise((go) => setImmediate(go));
+  await soon();
   assert.equal(p.reloads, 0);
   /* you asked for it, so nothing asks you */
   p.arrive();
+  await soon();
   assert.equal(p.told, 0);
   next.become('activated');
   assert.equal(await checked, true);
@@ -98,7 +148,14 @@ test('Check for updates waits for the new version to load', async () => {
   const q = phone({ next: broken });
   await q.updates.start('sw.js');
   const failed = q.updates.check();
-  await new Promise((go) => setImmediate(go));
+  await soon();
   broken.become('redundant');
   await assert.rejects(failed, /could not be loaded/);
+});
+
+test('a version that was loaded already is shown without waiting', async () => {
+  const p = phone({ site: '2' });
+  await p.updates.start('sw.js');
+  assert.equal(await p.updates.check(), true);
+  assert.equal(p.reloads, 1);
 });

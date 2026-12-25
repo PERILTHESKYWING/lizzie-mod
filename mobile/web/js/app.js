@@ -23,7 +23,7 @@ import { THEMES, load as loadTheme } from './themes.js';
 import { ToolPlace } from './tool.js';
 import { Tree } from './tree.js';
 import { solve } from './tsumego.js';
-import { ask, choose, closeMenu, dropMenu, el, note, say } from './ui.js';
+import { ask, choose, closeMenu, dialog, dropMenu, el, note, say } from './ui.js';
 import { Updates } from './update.js';
 import { words } from './words.js';
 import { WORDS } from '../logic/words.js';
@@ -954,6 +954,21 @@ const menus = {
   ].filter((i) => i !== undefined),
 };
 
+/** The pop-up about a new version; it stays while that is loading. Resolves with whether you took it. */
+async function newVersion() {
+  const text = el('p', {}, 'There is a new version of Lizzie. Your game stays as it is.');
+  const update = async () => {
+    text.textContent = 'Loading the new version. It opens by itself.';
+    try {
+      return await updates.check();
+    } catch {
+      note('The new version could not be loaded. Check your connection.');
+      return false;
+    }
+  };
+  return !!(await dialog('New version', () => text, [['Later', false], ['Update', update, true]]));
+}
+
 async function checkUpdates() {
   note('Looking for a new version…');
   try {
@@ -1123,18 +1138,16 @@ refresh();
 if (study.thinks) study.load().then(refresh, () => {});
 
 if ('serviceWorker' in navigator && VERSION !== 'dev') {
-  let touched = false;
-  document.addEventListener('pointerdown', () => {
-    touched = true;
-  }, { once: true, capture: true });
   updates = new Updates({
-    worker: navigator.serviceWorker, idle: () => !touched,
+    worker: navigator.serviceWorker, version: VERSION, tell: newVersion,
+    newest: async () => (/VERSION = '([^']+)'/.exec(await (await fetch('sw.js', { cache: 'no-store' })).text()) || [])[1],
     reload: () => saveNow().then(() => location.reload()),
-    tell: async () => {
-      if (await ask('New version', 'A new version of Lizzie is ready. Your game stays as it is.', 'Update', 'Later')) updates.back();
-    },
   });
   updates.start('sw.js').catch(() => {});
+  /* for an app that stays open in front of you */
+  setInterval(() => document.hidden || updates.look(), 15 * 60_000);
+  if (settings.version && settings.version !== VERSION) note('Lizzie is updated.');
+  set({ version: VERSION });
 }
 
 /* for the checks in mobile/test */

@@ -5,3 +5,5 @@
   own code, so both say the same. With your computer connected they think with its graphics card, and Fox names can be
   looked up from the phone.
 - "How hard was it?" counted one mistake too few: the last one it listed was missing from the numbers above the list.
+- The phone app asks every time there is a new version, when you open it and when you come back to it: Update shows it
+  at once, Later keeps it for the next time you open the app. Before, it could change without a word or not look at all.
