@@ -16,6 +16,7 @@ import * as store from './store.js';
 import { THEMES, load as loadTheme } from './themes.js';
 import { Tree } from './tree.js';
 import { ask, choose, closeMenu, dropMenu, el, note, say } from './ui.js';
+import { Updates } from './update.js';
 
 const VERSION = 'dev';
 const $ = (id) => document.getElementById(id);
@@ -34,6 +35,8 @@ let territory = false;
 let ended = null;
 /** Goes up when the tree changes shape. */
 let version = 0;
+/** Set where the app is kept on the phone. */
+let updates = null;
 
 const goban = new Goban($('goban'), { onTap: tap, canAim });
 const graph = new Graph($('graph'), { onGo: (node) => go(node, true) });
@@ -659,9 +662,19 @@ const menus = {
     { label: 'Play sound', checked: settings.sound, run: flip('sound') },
     null,
     installed() ? undefined : { label: 'Add to home screen…', run: install },
+    { label: updates && updates.waiting ? 'Update to the new version' : 'Check for updates', run: checkUpdates },
     { label: 'About', run: () => dialogs.about(VERSION) },
   ].filter((i) => i !== undefined),
 };
+
+async function checkUpdates() {
+  note('Looking for a new version…');
+  try {
+    if (!updates || !(await updates.check())) note('This is the newest version.');
+  } catch {
+    note('No new version could be loaded. Check your connection.');
+  }
+}
 
 async function remove() {
   const { current } = kifu;
@@ -809,7 +822,15 @@ if (settings.game) store.load(settings.game).then((game) => game && kifu.empty &
 refresh();
 
 if ('serviceWorker' in navigator && VERSION !== 'dev') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  let touched = false;
+  document.addEventListener('pointerdown', () => {
+    touched = true;
+  }, { once: true, capture: true });
+  updates = new Updates({
+    worker: navigator.serviceWorker, idle: () => !touched,
+    reload: () => saveNow().then(() => location.reload()),
+  });
+  updates.start('sw.js').catch(() => {});
 }
 
 /* for the checks in mobile/test */
