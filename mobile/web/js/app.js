@@ -80,8 +80,8 @@ function paint() {
   /* first what changes the room for everything else */
   $('app').classList.toggle('tools', settings.tools === true);
   $('app').classList.toggle('auto-tools', settings.tools !== true);
-  $('toolbar').hidden = settings.tools === false;
-  $('control').classList.toggle('playing', playing());
+  $('app').classList.toggle('playing', playing());
+  $('toolbar').hidden = settings.tools === false && !playing();
   const moves = candidates();
   const own = ended || (territory && current.analysis && current.analysis.ownership);
   goban.show({
@@ -720,9 +720,11 @@ function tab(name) {
 /** Lizzie's toolbar. */
 function toolbar() {
   const pill = (label, run, look = '') => el('button', { className: `pill ${look}`, onclick: run }, label);
+  const pass = pill('Pass', () => play(PASS));
   $('toolbar').replaceChildren(
+    ...(playing() ? [pass, pill('Resign', resign, 'stop')] : []),
     pill('New game', newGame, 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
-    pill('Auto analysis', autoAnalysis, 'tint'), pill('Undo', undo), pill('Pass', () => play(PASS)),
+    pill('Auto analysis', autoAnalysis, 'tint'), pill('Undo', undo), ...(playing() ? [] : [pass]),
     pill('Territory', showTerritory), pill('Theme', chooseTheme), pill(`Komi ${kifu.komi}`, changeInfo),
   );
 }
@@ -767,13 +769,10 @@ function repeating(label, name, by) {
   return button;
 }
 
-/* a game against the AI puts what it needs under the thumb, in the place of the big steps */
 $('control').append(
   el('button', { type: 'button', className: 'analyze', onclick: () => analysis.toggle() }, 'Analyze'),
   el('button', { type: 'button', className: 'delete', 'aria-label': 'Delete move', onclick: remove }, 'Delete'),
-  el('button', { type: 'button', className: 'game', onclick: () => play(PASS) }, 'Pass'),
   el('button', { type: 'button', className: 'game', onclick: undo }, 'Undo'),
-  el('button', { type: 'button', className: 'game stop', onclick: resign }, 'Resign'),
   repeating('|<', 'First move', -1000), repeating('<<', 'Back ten moves', -10), repeating('<', 'Back', -1),
   repeating('>', 'Forward', 1), repeating('>>', 'Forward ten moves', 10), repeating('>|', 'Last move', 1000),
 );
