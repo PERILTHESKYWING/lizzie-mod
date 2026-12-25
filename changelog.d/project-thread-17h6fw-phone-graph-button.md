@@ -1,6 +1,0 @@
-- Lizzie on a phone: the Auto analysis button no longer covers the winrate and score on the graph while only a few moves are analysed.
-- Lizzie on a phone: Settings has "Add to home screen", with the steps for the browser you are in.
-- Lizzie on a phone: a new version now shows as soon as you open the app. If one arrives while you use it, a pop-up offers it, and Settings has "Check for updates".
-- Lizzie on a phone: a game that began with a stone on the empty board is back on the board after a restart, too.
-- Lizzie on a phone: a Delete button in the bottom bar takes the current move off the board (it asks when moves follow it).
-- Lizzie on a phone: during a game against the AI, Pass and Resign are in the toolbar under the menus, and the bottom bar has Undo with the first and last move.
