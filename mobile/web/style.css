@@ -141,9 +141,13 @@ button:disabled { opacity: .4; }
 #control button { flex: 1; border: 1px solid var(--edge); border-radius: 9px; background: #fff; font-size: 17px; padding: 0; }
 #control button:active, .pill:active { background: #e3e6ea; }
 #control .analyze { flex: 2.1; background: var(--tint); border-color: var(--tint-edge); font-size: 16px; font-weight: 600; }
+#control .delete { flex: 1.5; font-size: 15px; }
+#control button:disabled { color: #a9afb7; }
+#control .near { flex: 1.2; }
 #control .game { flex: 1.5; font-size: 16px; }
 #control .game.stop { background: #fce8e8; border-color: #f0b9b9; }
-#control:not(.playing) .game, #control.playing .analyze, #control.playing .far { display: none; }
+#control:not(.playing) .game, #control.playing .analyze, #control.playing .far, #control.playing .delete { display: none; }
+@media (max-width: 350px) { #control .ten { display: none; } }
 #control .analyze.on { background: var(--green); border-color: var(--green); color: #fff; }
 
 /* menus and dialogs */

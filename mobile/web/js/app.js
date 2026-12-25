@@ -112,6 +112,7 @@ function paint() {
   const button = $('control').querySelector('.analyze');
   button.classList.toggle('on', analysis.on);
   button.setAttribute('aria-pressed', String(analysis.on));
+  $('control').querySelector('.delete').disabled = !current.parent;
 }
 
 function emptyTable() {
@@ -682,6 +683,7 @@ async function remove() {
   const { current } = kifu;
   const after1 = [...count(current)].length;
   if (after1 > 1 && !(await ask('Delete', `Delete this move and the ${after1 - 1} after it? Undo brings them back.`, 'Delete'))) return;
+  preview = null;
   kifu.remove();
   after();
 }
@@ -742,7 +744,7 @@ function repeating(label, name, by) {
     clearTimeout(timer);
     timer = 0;
   };
-  const button = el('button', { type: 'button', 'aria-label': name, className: Math.abs(by) > 1 ? 'far' : 'near' }, label);
+  const button = el('button', { type: 'button', 'aria-label': name, className: Math.abs(by) === 1 ? 'near' : Math.abs(by) === 10 ? 'far ten' : 'far' }, label);
   button.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     stop();
@@ -768,6 +770,7 @@ function repeating(label, name, by) {
 /* a game against the AI puts what it needs under the thumb, in the place of the big steps */
 $('control').append(
   el('button', { type: 'button', className: 'analyze', onclick: () => analysis.toggle() }, 'Analyze'),
+  el('button', { type: 'button', className: 'delete', 'aria-label': 'Delete move', onclick: remove }, 'Delete'),
   el('button', { type: 'button', className: 'game', onclick: () => play(PASS) }, 'Pass'),
   el('button', { type: 'button', className: 'game', onclick: undo }, 'Undo'),
   el('button', { type: 'button', className: 'game stop', onclick: resign }, 'Resign'),

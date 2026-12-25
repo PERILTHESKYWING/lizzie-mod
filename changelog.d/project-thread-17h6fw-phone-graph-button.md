@@ -2,3 +2,4 @@
 - Lizzie on a phone: Settings has "Add to home screen", with the steps for the browser you are in.
 - Lizzie on a phone: a new version now shows as soon as you open the app. If one arrives while you use it, a pop-up offers it, and Settings has "Check for updates".
 - Lizzie on a phone: a game that began with a stone on the empty board is back on the board after a restart, too.
+- Lizzie on a phone: a Delete button in the bottom bar takes the current move off the board (it asks when moves follow it).
