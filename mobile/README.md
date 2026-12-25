@@ -18,6 +18,7 @@ the phone needs something else, it is the layout. No intro, no decorative animat
 | `web/js/kifu.js`, `sgf.js`, `position.js`, `board.js` | game records with branches, SGF with Lizzie's `LZ` analysis, rules |
 | `web/js/mcts.js`, `analysis.js`, `engine.js` | the search, Analyze and Auto analysis, the workers that run the networks |
 | `web/js/match.js`, `bot.js` | games against KataGo and the human-like network |
+| `web/js/pc.js`, `pair.js`, `outbox.js` | the computer that thinks for the phone: the line to it, the code, games on their way there |
 | `web/js/store.js`, `settings.js`, `fox.js` | games on the phone, settings, Fox's public game pages |
 | `web/engine/` | the network runner: `net.js`, `worker.js`, compiled `lznet*.wasm` |
 | `engine/` | C source of the runner, the network converter, build scripts |
@@ -50,6 +51,27 @@ mobile/build.sh /tmp/site         # the finished app in a folder, ready for any 
 `.github/workflows/mobile-app.yml` tests every change and publishes `main` to GitHub Pages once Pages is
 switched on (Settings > Pages > Source: GitHub Actions). Service workers need https.
 
+## The computer
+
+With Lizzie open on a computer, its KataGo does the work: Settings → Phone there shows a code, Settings → Use my PC here
+scans it (`lib/jsqr.js`). `pc.js` opens a WebRTC data channel straight to the address in the code; the other end is
+`featurecat.lizzie.phone` (see docs/MOD_NOTES.md). One JSON text per question, `{id, do, ...}`:
+
+| `do` | What it asks | Answer |
+| --- | --- | --- |
+| `hello` | with `key`, first on every connection | `name`, `port`, `addresses` (kept, as they change) |
+| `wake` | start the engine | when it is ready |
+| `search` | a position with `visits`; also `ownership`, `policy`, `profile`, `only` or `without` some moves | `winrate`, `lead`, `moves` (and what was asked for), for the side to move |
+| `look` | what `profile` (`rank_5k`) would play | `policy`, `lead`, `ownership` |
+| `save` | `game`, `day`, `title`, `sgf` | when it is written |
+
+An answer with `error` says what went wrong. Without the computer the phone uses its own networks; when it comes back,
+an analysis that is still on moves over to it. Games wait in `outbox.js` until they were taken.
+
+- Same Wi-Fi: Windows asks once whether Lizzie may be reached; it must be allowed for private networks.
+- Away from home: the router has to let the port in (UPnP), or both devices run Tailscale. The window on the computer says
+  which of these works. The computer must be on and awake.
+
 ## Battery
 
 - Analyze stops by itself at the visits set for a move, and nothing runs while the app is hidden.
@@ -65,3 +87,4 @@ number of the account (the desktop's Fox Kifu window shows it behind the name) o
 
 [KataGo](https://github.com/lightvector/KataGo) by David J. Wu: networks and method. Font on the
 candidates: Open Sans SemiBold, cut to the characters used, from `src/main/resources/fonts`.
+[jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe (Apache 2.0) reads the code.

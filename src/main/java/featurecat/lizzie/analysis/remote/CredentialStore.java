@@ -10,7 +10,8 @@ public interface CredentialStore {
     PASSWORD("password"),
     API_KEY("api-key"),
     CHATGPT_SESSION("chatgpt-session"),
-    SSH_ENGINE_PASSWORD("ssh-engine-password");
+    SSH_ENGINE_PASSWORD("ssh-engine-password"),
+    PHONE_IDENTITY("phone-identity");
 
     private final String id;
 

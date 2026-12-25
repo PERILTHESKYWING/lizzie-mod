@@ -191,15 +191,20 @@ export function foxGames() {
   });
 }
 
-/** How deep to analyse the whole game. ms: what one look takes on this phone, 0 when unknown. */
-export function autoAnalysis(moves, ms, lanes) {
-  const rate = (visits) => howLong((moves * visits * ms) / lanes);
-  return dialog('Auto analysis', (close) => el('div', { className: 'options' }, [
-    [1, 'Quick', 'The winrate graph.'],
-    [8, 'Normal', 'The graph and the best moves.'],
-    [30, 'Deep', 'Surer about hard moves.'],
-  ].map(([v, label, what]) => el('button', { type: 'button', onclick: () => close(v) },
-    el('span', {}, label), el('small', {}, [what, rate(v)].filter(Boolean).join(' ').replace(/ about/, ' About'))))), [['Cancel', null]]);
+/**
+ * How deep to analyse the whole game: {near, far} visits a move on the phone and on the computer.
+ * pc: {name, speed in visits a second}, or null; ms: what one look takes on this phone; 0 when unknown.
+ */
+export function autoAnalysis(moves, pc, ms, lanes) {
+  const rate = (o) => (pc ? howLong(pc.speed && (1000 * moves * o.far) / pc.speed) : howLong((moves * o.near * ms) / lanes));
+  return dialog('Auto analysis', (close) => [
+    pc ? el('p', {}, `KataGo on ${pc.name}.`) : null,
+    el('div', { className: 'options' }, [
+      [{ near: 1, far: 50 }, 'Quick', 'The winrate graph.'],
+      [{ near: 8, far: 300 }, 'Normal', 'The graph and the best moves.'],
+      [{ near: 30, far: 2000 }, 'Deep', 'Surer about hard moves.'],
+    ].map(([o, label, what]) => el('button', { type: 'button', onclick: () => close(o) },
+      el('span', {}, label), el('small', {}, [what, rate(o)].filter(Boolean).join(' ').replace(/ about/, ' About')))))].filter(Boolean), [['Cancel', null]]);
 }
 
 export function matchOver(result) {
@@ -210,6 +215,6 @@ export function about(version) {
   return dialog('About', () => [
     el('p', {}, `Lizzie on your phone, version ${version}. Your games stay on this phone.`),
     el('p', {}, 'Networks: KataGo b18c384nbt s9996604416 for analysis, KataGo HumanSL b18c384nbt for the human-like opponent. Both run on the phone and need no connection once loaded.'),
-    el('p', {}, 'Built from LizzieYzy Next (GPL-3.0).'),
+    el('p', {}, 'Built from LizzieYzy Next (GPL-3.0). Codes are read with jsQR (Apache-2.0).'),
   ]);
 }

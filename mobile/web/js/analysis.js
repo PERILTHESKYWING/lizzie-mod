@@ -1,23 +1,37 @@
 import { kata } from './engine.js';
 import { Search } from './mcts.js';
+import { Lost } from './pc.js';
 
 /** Searches kept for going on with later. */
 const KEPT = 24;
 /** At most this often the screen hears of a running search. */
 const BEAT = 250;
+/** Positions the computer gets at once; it can take a few more, for the board. */
+const FAR_LANES = 10;
+/** The first answer of the computer comes at once, the next ones go deeper. */
+const FIRST = 100;
 
 /**
  * Lizzie's two kinds of analysis: the position on the board, for as long as the limit allows, and
- * the whole game move by move. Both stop by themselves; nothing runs when they are done.
+ * the whole game move by move. Both stop by themselves; nothing runs when they are done. Your
+ * computer does the work when it is there, else the phone.
  */
 export class Analysis {
-  /** @param shows () => {kifu, node} on the screen; onChange(node) after new numbers */
-  constructor({ shows, onChange, onState, look = (p) => kata.look(p), lanes = () => kata.lanes }) {
-    Object.assign(this, { shows, onChange, onState, look, lanes });
+  /**
+   * @param shows () => {kifu, node} on the screen
+   * @param onChange (node) after new numbers
+   * @param pc the computer, see Pc
+   */
+  constructor({ shows, onChange, onState, look = (p) => kata.look(p), lanes = () => kata.lanes, pc = null }) {
+    Object.assign(this, { shows, onChange, onState, look, lanes, pc });
     this.on = false;
+    /** Visits for the position on the board, on the phone and on the computer. */
     this.limit = 100;
+    this.farLimit = 2000;
+    /** Goes up when results of before no longer count. */
+    this.epoch = 0;
     this.running = null;
-    /** {done, total, visits} of the whole-game run, or null. */
+    /** {done, total, visits, waking, lost} of the whole-game run, or null. */
     this.auto = null;
     this.error = null;
     this.searches = new Map();
@@ -37,8 +51,44 @@ export class Analysis {
     if (this.running) this.running.stopped = true;
     const { kifu, node } = this.shows();
     if (!this.on || kifu.position(node).over) return;
+    if (this.far) {
+      if (!node.analysis || node.analysis.visits < this.farLimit * 0.95) this.ponderFar(kifu, node);
+      return;
+    }
+    /* until the computer's engine runs, the phone begins */
+    if (this.pc && this.pc.linked) this.pc.wake().then((runs) => runs && this.on && this.follow());
     if (node.analysis && node.analysis.visits >= this.limit) return;
     this.ponder(kifu, node);
+  }
+
+  /** Whether the computer does the work. */
+  get far() {
+    return !!this.pc && this.pc.awake;
+  }
+
+  async ponderFar(kifu, node) {
+    const run = { stopped: false };
+    const { epoch } = this;
+    this.running = run;
+    const position = kifu.position(node);
+    try {
+      for (let visits = FIRST; !run.stopped; ) {
+        const from = performance.now();
+        const wanted = Math.min(visits, this.farLimit);
+        const found = await this.pc.search(position, wanted);
+        /* what comes back too late for the screen is still true of its position */
+        if (epoch === this.epoch && write(node, found)) this.onChange(node);
+        if (wanted === this.farLimit) break;
+        visits *= performance.now() - from < 500 ? 4 : 2;
+      }
+    } catch (error) {
+      if (this.running === run) this.running = null;
+      if (run.stopped) return;
+      if (error instanceof Lost) this.follow();
+      else this.fail(error);
+    }
+    if (this.running === run) this.running = null;
+    this.onState();
   }
 
   /** Whether the engine is thinking about the board right now. */
@@ -92,6 +142,7 @@ export class Analysis {
 
   /** Forgets every search: the komi or the rules have changed. */
   reset(kifu) {
+    this.epoch++;
     this.searches.clear();
     if (this.running) this.running.stopped = true;
     if (this.auto) this.auto.stopped = true;
@@ -100,29 +151,69 @@ export class Analysis {
     this.follow();
   }
 
-  /** Looks at every position of the main line that has had fewer visits than this. */
-  async whole(kifu, visits) {
+  /**
+   * Looks at every position of the main line that has had fewer visits than this: `near` on the
+   * phone, `far` on the computer. Resolves with whether it got to the end.
+   */
+  async whole(kifu, near, far = near) {
     this.halt();
-    const todo = kifu.mainLine().filter((n) => !n.analysis || n.analysis.visits < visits);
-    if (!todo.length) return true;
-    const run = { done: 0, total: todo.length, visits, stopped: false };
+    const run = { done: 0, total: 0, visits: near, stopped: false, waking: !!this.pc && this.pc.linked && !this.far };
     this.auto = run;
     this.error = null;
     this.onState();
+    if (run.waking) {
+      await this.pc.wake();
+      run.waking = false;
+      if (run.stopped) return false;
+    }
+    const away = this.far;
+    if (away) run.visits = far;
+    const enough = away ? far * 0.95 : near;
+    const todo = kifu.mainLine().filter((n) => !n.analysis || n.analysis.visits < enough);
+    run.total = todo.length;
+    this.onState();
+    const finished = () => {
+      run.done++;
+      this.onState();
+    };
+    const { epoch } = this;
     const lane = async () => {
       while (todo.length && !run.stopped) {
         const node = todo.shift();
         const s = this.search(kifu, node);
-        await s.run(visits, { stop: () => run.stopped });
-        run.done++;
+        await s.run(near, { stop: () => run.stopped });
         if (keep(node, s)) this.onChange(node);
-        this.onState();
+        finished();
+      }
+    };
+    const farLane = async () => {
+      while (todo.length && !run.stopped) {
+        const node = todo.shift();
+        let found;
+        try {
+          found = await this.pc.search(kifu.position(node), far);
+        } catch (error) {
+          if (!(error instanceof Lost) || run.stopped) throw error;
+          todo.unshift(node);
+          run.lost = true;
+          this.onState();
+          const there = await this.pc.back(() => run.stopped);
+          run.lost = false;
+          if (!there) {
+            throw new Error('Your PC is gone. Auto analysis can go on later.');
+          }
+          continue;
+        }
+        if (epoch !== this.epoch) return;
+        if (write(node, found)) this.onChange(node);
+        finished();
       }
     };
     try {
-      await Promise.all(Array.from({ length: this.lanes() }, lane));
+      await Promise.all(Array.from({ length: away ? FAR_LANES : this.lanes() }, away ? farLane : lane));
     } catch (error) {
       if (!run.stopped) this.fail(error);
+      run.stopped = true;
     }
     const whole = !run.stopped && !this.error;
     if (this.auto === run) this.auto = null;
@@ -137,13 +228,18 @@ export class Analysis {
   }
 }
 
-/** Keeps the deeper of two analyses. */
+/** Writes a search of the phone down, unless a deeper one is there. */
 export function keep(node, search) {
   const s = search.summary;
-  if (!s || (node.analysis && node.analysis.visits > s.visits)) return false;
-  node.analysis = {
+  return !!s && write(node, {
     visits: s.visits, winrate: s.winrate, score: s.score, moves: search.candidates.slice(0, 20),
     ownership: s.ownership ? Array.from(s.ownership) : null,
-  };
+  });
+}
+
+/** Keeps the deeper of two analyses. */
+export function write(node, analysis) {
+  if (node.analysis && node.analysis.visits > analysis.visits) return false;
+  node.analysis = analysis;
   return true;
 }

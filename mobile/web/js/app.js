@@ -1,5 +1,5 @@
 import { BLACK, PASS, WHITE } from './board.js';
-import { Analysis } from './analysis.js';
+import { Analysis, write } from './analysis.js';
 import * as dialogs from './dialogs.js';
 import { human, kata } from './engine.js';
 import * as fox from './fox.js';
@@ -8,7 +8,10 @@ import { Graph, SHORTEST } from './graph.js';
 import { install, installed } from './install.js';
 import { Kifu } from './kifu.js';
 import { Match, inWords, score } from './match.js';
+import { Outbox } from './outbox.js';
+import { pairing, standing as pcStanding } from './pair.js';
 import { MoveTable, ProblemList, paintInfo, standing } from './panels.js';
+import { Pc, understand } from './pc.js';
 import { set, settings } from './settings.js';
 import * as sgf from './sgf.js';
 import * as sound from './sound.js';
@@ -43,7 +46,19 @@ const graph = new Graph($('graph'), { onGo: (node) => go(node, true) });
 const tree = new Tree($('tree'), { onGo: (node) => go(node) });
 const table = new MoveTable($('moves'), { onPick: show });
 const problems = new ProblemList($('problems'), { onGo: (node) => go(node), onAnalyse: () => autoAnalysis() });
+/** Lizzie on your computer, once it is paired. */
+let there = false;
+const pc = new Pc({ onChange: () => {
+  if (pc.linked && !there) {
+    outbox.send();
+    if (analysis.on) analysis.follow();
+  }
+  there = pc.linked;
+  refresh();
+} });
+const outbox = new Outbox({ pc, load: store.load, all: async () => (await store.games()).map((g) => g.id) });
 const analysis = new Analysis({
+  pc,
   shows: () => ({ kifu, node: kifu.current }),
   onChange: () => {
     refresh();
@@ -131,7 +146,7 @@ function paintStatus() {
   if (loading) left = `Loading ${loading.net.name} ${Math.round(100 * loading.share)}%`;
   else if (trouble) left = trouble;
   else if (analysis.auto) {
-    left = `Auto analysis ${analysis.auto.done} of ${analysis.auto.total}`;
+    left = analysis.auto.waking ? `${pc.name} is starting KataGo` : analysis.auto.lost ? `Looking for ${pc.name}…` : `Auto analysis ${analysis.auto.done} of ${analysis.auto.total}`;
     stop = true;
   } else if (match && match.thinking) left = `${match.name} is thinking`;
   else [left, right] = playing() && !analysis.on ? ['', ''] : standing(kifu.current);
@@ -243,9 +258,12 @@ async function ownership() {
   const node = kifu.current;
   if (node.analysis && node.analysis.ownership) return;
   try {
-    const look = await kata.look(kifu.position(node));
-    node.analysis ||= { visits: 1, winrate: 100 * look.blackWin, score: look.blackLead, moves: [] };
-    node.analysis.ownership = Array.from(look.ownership);
+    if (analysis.far) write(node, await pc.search(kifu.position(node), 100));
+    if (!node.analysis || !node.analysis.ownership) {
+      const look = await kata.look(kifu.position(node));
+      node.analysis ||= { visits: 1, winrate: 100 * look.blackWin, score: look.blackLead, moves: [] };
+      node.analysis.ownership = Array.from(look.ownership);
+    }
   } catch (error) {
     analysis.error = error.message;
   }
@@ -274,7 +292,9 @@ function begin(bot, colour, over = false) {
     },
     onEnd: finished,
     onState: refresh,
+    pc,
   });
+  pc.wake();
   match.over = over;
   toolbar();
 }
@@ -351,8 +371,8 @@ function undo() {
 
 async function countNow() {
   try {
-    const look = await kata.look(kifu.position());
-    const what = score(look.ownership, kifu);
+    const { ownership: owner } = analysis.far ? await pc.search(kifu.position(), 200) : await kata.look(kifu.position());
+    const what = score(owner, kifu);
     ended = what.owner;
     refresh();
     say('Score', inWords(what.result).replace('wins', 'is ahead').replace('The game is a draw.', 'The game is even.'));
@@ -391,7 +411,7 @@ async function openText(text) {
   await saveNow();
   endMatch();
   adopt(next);
-  if (settings.quick && next.root.main && (await kata.has())) analysis.whole(next, 1);
+  if (settings.quick && next.root.main && (pc.linked || (await kata.has()))) analysis.whole(next, 1, 30);
   return true;
 }
 
@@ -444,10 +464,9 @@ function openGame(game) {
   endMatch();
   const next = sgf.parse(game.sgf);
   adopt(next, game.id, next.at(game.at));
-  if (game.match) {
-    begin(game.match.bot, game.match.colour, game.match.over);
-    if (!match.over && kifu.current.toMove === match.colour && !kifu.current.main) match.turn(kifu);
-  }
+  if (game.match) begin(game.match.bot, game.match.colour, game.match.over);
+  kept = JSON.stringify(record());
+  if (match && !match.over && kifu.current.toMove === match.colour && !kifu.current.main) match.turn(kifu);
 }
 
 const title = () => {
@@ -462,19 +481,33 @@ function saveSoon() {
   saving ||= setTimeout(saveNow, 2500);
 }
 
+/** The game as it is kept, without the time. */
+function record() {
+  const line = kifu.mainLine();
+  return {
+    id, sgf: sgf.write(kifu), title: title(), moves: line[line.length - 1].number, result: kifu.info.result,
+    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over },
+  };
+}
+
+/** What was kept last; looking at a game does not make it a newer one. */
+let kept = '';
+
 async function saveNow() {
   clearTimeout(saving);
   saving = 0;
   if (kifu.empty) return;
-  const line = kifu.mainLine();
   /* also a game that began with a stone on the empty board comes back at the next start */
   if (settings.game !== id) set({ game: id });
+  const game = record();
+  const now = JSON.stringify(game);
+  if (now === kept) return;
+  kept = now;
   try {
-    await store.save({
-      id, sgf: sgf.write(kifu), title: title(), moves: line[line.length - 1].number, result: kifu.info.result,
-      changed: Date.now(), at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over },
-    });
+    await store.save({ ...game, changed: Date.now() });
+    outbox.add(id);
   } catch {
+    kept = '';
     note('This game could not be saved on the phone.');
   }
 }
@@ -513,23 +546,26 @@ async function autoAnalysis() {
     note('There are no moves to analyse yet.');
     return;
   }
-  const visits = await dialogs.autoAnalysis(line.length, kata.speed, kata.lanes);
-  if (!visits) return;
-  if (!(await analysis.whole(kifu, visits))) return;
+  const depth = await dialogs.autoAnalysis(line.length, pc.linked ? { name: pc.name, speed: pc.speed } : null, kata.speed, kata.lanes);
+  if (!depth || !(await analysis.whole(kifu, depth.near, depth.far))) return;
   note('Auto analysis is done.');
   saveNow();
 }
 
 /** The screen stays on while a whole game is analysed, and only then. */
 let lock = null;
+let locking = false;
 async function awake() {
-  if (!navigator.wakeLock) return;
-  if (!analysis.auto) {
-    if (lock) lock.release().catch(() => {});
-    lock = null;
-  } else if (!lock && !document.hidden) {
-    lock = {};
+  if (!navigator.wakeLock || locking) return;
+  if (analysis.auto && !lock && !document.hidden) {
+    locking = true;
     lock = await navigator.wakeLock.request('screen').catch(() => null);
+    locking = false;
+  }
+  /* it may be over before the phone has agreed */
+  if (!analysis.auto && lock) {
+    lock.release().catch(() => {});
+    lock = null;
   }
 }
 
@@ -580,6 +616,7 @@ const wear = async (theme) => {
 
 const POWER = [[1, 'Low', 'Coolest, longest battery.'], [2, 'Normal', 'Two positions at a time.'], [4, 'High', 'Fastest, warms the phone.']];
 const LIMITS = [[30, '30'], [100, '100'], [300, '300'], [1000, '1000']];
+const FAR_LIMITS = [[500, '500'], [2000, '2,000'], [10_000, '10,000'], [50_000, '50,000']];
 const LABELS = [['winrate', 'Winrate'], ['score', 'Score'], ['visits', 'Visits']];
 const named = (options, v) => (options.find(([k]) => k === v) || ['', ''])[1];
 
@@ -652,12 +689,15 @@ const menus = {
     } },
   ],
   Settings: () => [
+    { label: 'Use my PC…', value: pcStanding(pc), run: () => pairing(pc, outbox) },
     { label: 'Engine power…', value: named(POWER, settings.power), run: async () => {
       if (await setBy('power', 'Engine power', POWER)) kata.power(settings.power);
     } },
-    { label: 'Visits per move…', value: String(settings.limit), run: async () => {
-      if (!(await setBy('limit', 'Visits per move', LIMITS.map(([v, l]) => [v, l, v === 100 ? 'Analyze stops by itself when it has this many.' : null])))) return;
+    { label: 'Visits per move…', value: String(pc.linked ? settings.farLimit : settings.limit), run: async () => {
+      const [key, limits, usual] = pc.linked ? ['farLimit', FAR_LIMITS, 2000] : ['limit', LIMITS, 100];
+      if (!(await setBy(key, 'Visits per move', limits.map(([v, l]) => [v, l, v === usual ? 'Analyze stops by itself when it has this many.' : null])))) return;
       analysis.limit = settings.limit;
+      analysis.farLimit = settings.farLimit;
       analysis.follow();
     } },
     { label: 'Analyse games when opened', checked: settings.quick, run: flip('quick') },
@@ -804,9 +844,10 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   kata.hold(document.hidden);
   human.hold(document.hidden);
+  pc.hold(document.hidden);
   if (document.hidden) {
     lock = null;
-    saveNow();
+    saveNow().then(() => outbox.send());
   } else {
     awake();
     if (updates) updates.back();
@@ -821,6 +862,13 @@ kata.onProgress = refresh;
 human.onProgress = refresh;
 kata.power(settings.power);
 analysis.limit = settings.limit;
+analysis.farLimit = settings.farLimit;
+/* the code on the computer's screen is a link to here */
+if (understand(location.hash)) {
+  pc.pair(location.hash);
+  history.replaceState(null, '', location.pathname + location.search);
+  pairing(pc, outbox);
+} else pc.call();
 toolbar();
 wear(settings.theme);
 document.fonts.load('600 10px "Open Sans"', '0123').then(refresh, () => {});
@@ -844,4 +892,4 @@ if ('serviceWorker' in navigator && VERSION !== 'dev') {
 }
 
 /* for the checks in mobile/test */
-window.lizzie = { get kifu() { return kifu; }, get match() { return match; }, analysis, goban, openText, go };
+window.lizzie = { pc, get kifu() { return kifu; }, get match() { return match; }, analysis, goban, openText, go };

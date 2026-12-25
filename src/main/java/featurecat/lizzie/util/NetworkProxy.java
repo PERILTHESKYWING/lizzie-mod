@@ -43,6 +43,14 @@ public final class NetworkProxy {
     }
   }
 
+  /**
+   * Opens a page of a device in this home, such as the router: always straight, whatever the
+   * settings say, since a proxy stands outside and cannot see it.
+   */
+  public static URLConnection openHomeConnection(URL url) throws IOException {
+    return url.openConnection(Proxy.NO_PROXY);
+  }
+
   public static ProxySelector proxySelector() throws IOException {
     try {
       return proxySelector(currentUiConfig());

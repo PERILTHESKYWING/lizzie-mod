@@ -2,15 +2,18 @@ package featurecat.lizzie.util;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.sun.net.httpserver.HttpServer;
 import featurecat.lizzie.ConfigTestHelper;
 import featurecat.lizzie.Lizzie;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.ProxySelector;
@@ -139,6 +142,27 @@ class NetworkProxyTest {
     assertInvalidStoredConfig(() -> NetworkProxy.configure(HttpClient.newBuilder()));
     assertInvalidStoredConfig(() -> NetworkProxy.configure(new OkHttpClient.Builder()));
     assertInvalidStoredConfig(() -> NetworkProxy.configure(testWebSocketClient()));
+  }
+
+  @Test
+  void aDeviceAtHomeIsReachedStraightWithAProxySet() throws Exception {
+    Lizzie.config = ConfigTestHelper.createForTests(tempDir.resolve("config"));
+    Lizzie.config.uiConfig =
+        ui(NetworkProxy.MODE_MANUAL)
+            .put(NetworkProxy.KEY_PROXY_HOST, "proxy.invalid")
+            .put(NetworkProxy.KEY_PROXY_PORT, 1);
+    HttpServer router = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    router.createContext("/", exchange -> exchange.sendResponseHeaders(204, -1));
+    router.start();
+    try {
+      URL page = new URL("http://127.0.0.1:" + router.getAddress().getPort() + "/");
+      HttpURLConnection line = (HttpURLConnection) NetworkProxy.openHomeConnection(page);
+
+      assertEquals(204, line.getResponseCode());
+      assertFalse(line.usingProxy());
+    } finally {
+      router.stop(0);
+    }
   }
 
   @Test

@@ -3,7 +3,7 @@ const KEY = 'lizzie';
 
 const defaults = {
   theme: 'default', coords: true, numbers: false, candidates: true, label: 'winrate', next: true,
-  sound: true, twice: false, power: 2, limit: 100, quick: true, tab: 'graph', game: null,
+  sound: true, twice: false, power: 2, limit: 100, farLimit: 2000, quick: true, tab: 'graph', game: null,
   fox: '', opponent: { kind: 'human', rank: '5k', visits: 10, colour: 'black', size: 19, handicap: 0, komi: 7.5, rules: 'Chinese' },
 };
 

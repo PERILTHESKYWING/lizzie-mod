@@ -5,7 +5,7 @@ import featurecat.lizzie.search.FunctionCatalog.TargetType;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** The functions of the Tsumego and Train menus for {@link FunctionCatalog}. */
+/** The functions of the Tsumego and Train menus, and the phone, for {@link FunctionCatalog}. */
 final class TrainingFunctions {
   private static final String TSUMEGO = "Menu.tsumeGoBtn";
   private static final String TRAIN = "Study.menu";
@@ -32,7 +32,8 @@ final class TrainingFunctions {
         entry("study.nextCritical", TRAIN, "Study.nextCritical", "Alt+Down"),
         entry("study.previousCritical", TRAIN, "Study.previousCritical", "Alt+Up"),
         entry("study.thinkFirst", TRAIN, "Study.thinkFirst", ""),
-        entry("study.music", TRAIN, "Study.music", ""));
+        entry("study.music", TRAIN, "Study.music", ""),
+        entry("engine.phone", "Menu.settings", "Phone.menu", ""));
   }
 
   private static Entry entry(String id, String menu, String title, String shortcut) {

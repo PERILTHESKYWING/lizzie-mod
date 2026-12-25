@@ -5,7 +5,7 @@ import { Board, PASS, neighbours, other } from './board.js';
  * Positions never change; playing a move gives a new one.
  */
 export class Position {
-  constructor(board, { komi = 7.5, toMove = 1, boards = [board], moves = [], territory = false, extra = 0 } = {}) {
+  constructor(board, { komi = 7.5, toMove = 1, boards = [board], moves = [], territory = false, extra = 0, question = null } = {}) {
     this.board = board;
     this.size = board.size;
     this.komi = komi;
@@ -19,6 +19,8 @@ export class Position {
      * area count of the network into territory.
      */
     this.extra = extra;
+    /** The same position with its whole history, for the computer; see Kifu.question. */
+    this.question = question;
   }
 
   get fullKomi() {
@@ -36,6 +38,10 @@ export class Position {
       moves: [...this.moves.slice(-4), { point, colour: this.toMove }],
       territory: this.territory,
       extra: this.extra + (!this.territory || point === PASS ? 0 : this.toMove === 1 ? 1 : -1),
+      question: this.question && (() => {
+        const q = this.question();
+        return { ...q, moves: [...q.moves, this.toMove, point] };
+      }),
     });
   }
 

@@ -170,7 +170,29 @@ export class Kifu {
     }
     return new Position(node.board, {
       komi: this.komi, toMove: node.toMove, boards, moves, territory: this.territory, extra: this.extra(node),
+      question: () => this.question(node),
     });
+  }
+
+  /**
+   * The same for a KataGo that knows the rules itself: the stones it starts with and every move
+   * since, as [colour, point, colour, point, ...].
+   */
+  question(node = this.current) {
+    const moves = [];
+    let from = node;
+    /* set-up stones, or a player who moves twice, begin anew */
+    while (from.move && from.toMove === other(from.move.colour)) {
+      moves.unshift(from.move.colour, from.move.point);
+      from = from.parent;
+    }
+    const stones = (colour) => [...from.board.stones.keys()].filter((p) => from.board.stones[p] === colour);
+    const { taken } = from.board;
+    return {
+      size: this.size, territory: this.territory, black: stones(BLACK), white: stones(other(BLACK)),
+      komi: this.territory ? this.komi - taken[1] + taken[2] : this.komi + this.given,
+      first: moves.length ? moves[0] : from.toMove, moves,
+    };
   }
 
   /** Whether a node ends the game with two passes. */
