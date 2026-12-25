@@ -161,6 +161,11 @@ button:disabled { opacity: .4; }
 .dialog h2 { padding: 14px 16px 6px; font-size: 19px; }
 .dialog .body { flex: 1; min-height: 0; overflow: auto; padding: 6px 16px 10px; }
 .dialog p { padding: 4px 0 8px; line-height: 1.4; }
+.dialog ol { margin: 0; padding: 4px 0 6px 22px; line-height: 1.4; }
+.dialog li { padding: 4px 0 6px; }
+.dialog .share { display: inline-block; vertical-align: -4px; color: var(--green); }
+.dialog .share svg { display: block; }
+.dialog .link { font-weight: 600; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .dialog footer { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px 14px; }
 .dialog footer button, .dialog .main { min-width: 92px; height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 9px; background: #fff; }
 .dialog .main { background: var(--green) !important; border-color: var(--green) !important; color: #fff; font-weight: 600; }

@@ -5,6 +5,7 @@ import { human, kata } from './engine.js';
 import * as fox from './fox.js';
 import { Goban } from './goban.js';
 import { Graph } from './graph.js';
+import { install, installed } from './install.js';
 import { Kifu } from './kifu.js';
 import { Match, inWords, score } from './match.js';
 import { MoveTable, ProblemList, paintInfo, standing } from './panels.js';
@@ -657,8 +658,9 @@ const menus = {
     { label: 'Tap twice to place a stone', checked: settings.twice, run: flip('twice') },
     { label: 'Play sound', checked: settings.sound, run: flip('sound') },
     null,
+    installed() ? undefined : { label: 'Add to home screen…', run: install },
     { label: 'About', run: () => dialogs.about(VERSION) },
-  ],
+  ].filter((i) => i !== undefined),
 };
 
 async function remove() {

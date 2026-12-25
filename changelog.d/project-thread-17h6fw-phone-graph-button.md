@@ -1,1 +1,2 @@
 - Lizzie on a phone: the Auto analysis button no longer covers the winrate and score on the graph while only a few moves are analysed.
+- Lizzie on a phone: Settings has "Add to home screen", with the steps for the browser you are in.
