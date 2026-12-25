@@ -4,6 +4,14 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- The celestial look (View → Appearance) is now a green valley in warm morning mist, instead of the
+  bright white-and-blue lake: fresh green panels, paper-white text, gold and coral accents, calmer
+  colours for candidate moves and the game tree. Windows that stayed white follow it too.
+- Grill Me no longer looks like a cartoon: green cards over misty hills with two cranes in the river,
+  quieter icons, a brush circle for a perfect answer and three white stones for a good round.
+- Fixed in every dark look: the text of question boxes, the statistics legend and a note in Remote Compute
+  were black on black.
+- Lizzie on a phone, in `mobile/`: the same board, candidates with winrate, visits and score, winrate graph, move list, variation tree, comments, problem moves and menus, laid out for a phone. KataGo b18 runs on the phone itself, so it also works without a connection; so does the human-like opponent (20 kyu to 9 dan). It opens, pastes, saves and shares SGF files with their analysis, reads Fox games, and stops the engine by itself to spare the battery. It installs from the browser on iPhone and Android.
 - Progress (Train menu → Progress): your level over time from your own graded games, with leagues,
   points, streaks, 24 enamel badges to earn, averages, monthly reports with a short film, and a wall
   of wooden name plates, all set in green morning hills. It reads your games from the Opening
