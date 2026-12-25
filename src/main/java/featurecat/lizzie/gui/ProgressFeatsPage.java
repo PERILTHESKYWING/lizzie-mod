@@ -42,7 +42,7 @@ final class ProgressFeatsPage extends ProgressPage {
   private static final int IN_ROW = 7;
   private static final int PIN = 92;
   private static final int HEADING = 44;
-  private static final int ROW = 172;
+  private static final int ROW = 186;
 
   /** The rows of the card: a heading, and the groups that share it. */
   private static final List<List<Feat.Group>> SECTIONS =
@@ -312,6 +312,17 @@ final class ProgressFeatsPage extends ProgressPage {
           cx,
           top + PIN + (secret(f) ? 24 : 44) + i * 19);
     }
+    if (secret(f) || tally.next() == Feat.STEPS) return;
+    String left = texts.count(tally.have()) + " / " + texts.count(tally.need());
+    if (ProgressStyle.width(g, left, false, ProgressStyle.SMALL) > at.getWidth() - 8) return;
+    ProgressStyle.centred(
+        g,
+        left,
+        false,
+        ProgressStyle.SMALL,
+        ProgressStyle.MUTED,
+        cx,
+        top + PIN + 44 + Math.min(2, lines.size()) * 19);
   }
 
   /** How much of the next step is there, around the pin. */

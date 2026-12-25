@@ -136,23 +136,6 @@ final class ProgressArt {
     ProgressStyle.stone(g, cx, cy, r, false);
   }
 
-  /** A leaf of a calendar with a number on it. */
-  static void leaf(Graphics2D g, String day, double cx, double cy, double r, boolean me) {
-    Shape page = new RoundRectangle2D.Double(cx - r, cy - r, 2 * r, 2 * r, r * 0.5, r * 0.5);
-    g.setColor(ProgressStyle.CARD);
-    g.fill(page);
-    Shape clip = g.getClip();
-    g.clip(new Rectangle2D.Double(cx - r, cy - r, 2 * r, r * 0.55));
-    g.setColor(me ? ProgressStyle.JADE : RED);
-    g.fill(page);
-    g.setClip(clip);
-    g.setColor(me ? ProgressStyle.JADE : new Color(0xC9, 0xBF, 0xA6));
-    pen(g, 1.6);
-    g.draw(page);
-    ProgressStyle.centred(
-        g, day, true, ProgressStyle.SMALL, ProgressStyle.TEXT, cx, cy + r * 0.28 + 6);
-  }
-
   static void chevron(Graphics2D g, double cx, double cy, boolean left, Color c) {
     g.setColor(c);
     pen(g, 2.6);

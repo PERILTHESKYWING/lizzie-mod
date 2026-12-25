@@ -233,13 +233,17 @@ final class ProgressWallPage extends ProgressPage {
               ? ProgressPlates.Kind.PAST
               : s.plate == next ? ProgressPlates.Kind.NEXT : ProgressPlates.Kind.PLAYER);
       if (s.plate.then() != null) {
-        ProgressArt.leaf(
+        String month = texts.monthShort(java.time.YearMonth.from(s.plate.then()));
+        double wide = ProgressStyle.width(g, month, true, ProgressStyle.SMALL);
+        ProgressStyle.fitted(
             g,
-            Integer.toString(s.plate.then().getMonthValue()),
-            s.x + PLATE / 2.0,
-            s.y + (over ? 5 : 0) + TALL - 25,
-            16,
-            false);
+            month,
+            true,
+            ProgressStyle.SMALL,
+            ProgressStyle.SIDE_TEXT,
+            s.x + (PLATE - Math.min(wide, PLATE - 8)) / 2.0,
+            s.y + (over ? 5 : 0) + TALL - 14,
+            PLATE - 8);
       } else {
         String id = s.plate.id();
         zone(s.x - GAP / 2.0, s.y, PLATE + GAP, TALL, () -> host.player(id));

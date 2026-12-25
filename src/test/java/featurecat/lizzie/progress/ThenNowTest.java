@@ -71,5 +71,13 @@ class ThenNowTest {
     }
     assertTrue(steps < jumps / 4);
     assertTrue(Trend.of(Trend.Loss.ALL, List.of(Games.mine(1, TODAY, 3, 3, 1, ""))).isEmpty());
+    assertEquals(1, Trend.turn(dots), "less is lost");
+    List<Trend.Dot> back = new ArrayList<>(dots);
+    java.util.Collections.reverse(back);
+    assertEquals(-1, Trend.turn(back));
+    assertEquals(0, Trend.turn(dots.subList(0, 9)), "too few to tell");
+    List<Trend.Dot> twice = new ArrayList<>(dots.subList(0, 20));
+    twice.addAll(dots.subList(0, 20));
+    assertEquals(0, Trend.turn(twice), "the same games again");
   }
 }

@@ -323,6 +323,7 @@ final class ProgressTitlesPage extends ProgressPage {
   /** The player's own best days, weeks and months. */
   private void records(Graphics2D g, double x, double y, double w) {
     ProgressStyle.card(g, x, y, w, LOWER, ProgressStyle.CARD);
+    zone(new Rectangle2D.Double(x, y, w, LOWER), null, texts.get("points.work"));
     List<String> names = new ArrayList<>();
     for (Records.Span s : Records.Span.values()) {
       names.add(texts.get("records." + s.name().toLowerCase(java.util.Locale.ROOT)));

@@ -118,6 +118,11 @@ final class ProgressTexts {
     return day.getDayOfWeek().getDisplayName(TextStyle.NARROW_STANDALONE, locale());
   }
 
+  /** A weekday by its name. */
+  String dayName(LocalDate day) {
+    return day.getDayOfWeek().getDisplayName(TextStyle.FULL_STANDALONE, locale());
+  }
+
   /** Sentences one after another, with a space where the language has one. */
   String sentences(List<String> all) {
     return String.join(writesCharacters() ? "" : " ", all);
@@ -130,6 +135,11 @@ final class ProgressTexts {
 
   String month(YearMonth month) {
     return month.format(DateTimeFormatter.ofPattern(get("monthPattern"), locale()));
+  }
+
+  /** A month in a few letters. */
+  String monthShort(YearMonth month) {
+    return month.getMonth().getDisplayName(TextStyle.SHORT_STANDALONE, locale());
   }
 
   String monthName(YearMonth month) {

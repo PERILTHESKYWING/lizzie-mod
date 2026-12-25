@@ -7,6 +7,7 @@ import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Records;
 import featurecat.lizzie.progress.Streak;
 import featurecat.lizzie.progress.Title;
+import featurecat.lizzie.rating.SkillTrack;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -22,9 +23,9 @@ import java.util.function.Consumer;
  * the player's own best, what is nearly earned, and the last games.
  */
 final class ProgressLevelPage extends ProgressPage {
-  static final int HERO = 384;
-  private static final int CARD = 144;
-  private static final int RACE = 274;
+  static final int HERO = 352;
+  private static final int CARD = 136;
+  private static final int RACE = 256;
   private static final int RESULTS = 124;
   private static final int GAP = 18;
   private static final int ROW = 54;
@@ -137,7 +138,7 @@ final class ProgressLevelPage extends ProgressPage {
     Rectangle2D area = new Rectangle2D.Double(0, 0, width, HERO);
     ProgressStyle.cover(g, ProgressStyle.picture("hills"), 0, 0, width, HERO, 0.5, 0);
     double drawn = grows ? StudyMotion.settle(StudyMotion.part(moved, 0, 0.85)) : 1;
-    int game = ridge.paint(g, texts, area, 190, HERO - 64, drawn, mouse);
+    int game = ridge.paint(g, texts, area, 186, HERO - 62, drawn, mouse);
     double days = HERO - 16;
     double first =
         ProgressStyle.text(
@@ -201,11 +202,16 @@ final class ProgressLevelPage extends ProgressPage {
     return texts.format("toNext", more, grade, ProgressTexts.one(data.sd()));
   }
 
-  private void change(Graphics2D g, double x, double base) {
-    double change = ridge.last() - ridge.first();
+  /** How far a level moved between two days, or 0 where that is not more than the doubt. */
+  static double moved(double first, double last, SkillTrack track) {
+    double by = last - first;
     // the two ends share many games, so half of their doubt is common
-    boolean clear = Math.abs(change) >= Math.max(0.1, data.track().sd());
-    if (!clear) {
+    return Math.abs(by) >= Math.max(0.1, track.sd()) ? by : 0;
+  }
+
+  private void change(Graphics2D g, double x, double base) {
+    double change = moved(ridge.first(), ridge.last(), data.track());
+    if (change == 0) {
       ProgressStyle.text(g, texts.get("steady"), false, 22, ProgressStyle.MUTED, x, base);
       return;
     }
@@ -424,9 +430,9 @@ final class ProgressLevelPage extends ProgressPage {
     double t = grows ? StudyMotion.settle(StudyMotion.part(moved, 0.1, 0.9)) : 1;
     java.awt.Shape clip = g.getClip();
     g.clip(new Rectangle2D.Double(left - 10, y, (right - left + 20) * t, RACE));
-    if (race.last() != null) week(g, race.last(), most, left, each, base, tall, LAST_WEEK, 3f);
+    if (race.last() != null) week(g, race.last(), most, left, each, base, tall, LAST_WEEK, 2.4f);
     if (race.best() != null) {
-      week(g, race.best(), most, left, each, base, tall, ProgressStyle.GOLD, 3f);
+      week(g, race.best(), most, left, each, base, tall, ProgressStyle.GOLD, 2.4f);
     }
     week(g, now, most, left, each, base, tall, ProgressStyle.JADE, 5f);
     g.setClip(clip);
@@ -438,7 +444,7 @@ final class ProgressLevelPage extends ProgressPage {
       boolean best = (k == 0) == bestFirst;
       long[] week = best ? race.best() : race.last();
       if (week == null) continue;
-      double ly = Math.max(free + 21, base - tall * week[6] / most + 6);
+      double ly = Math.max(free + 21, Math.min(base - 13, base - tall * week[6] / most + 6));
       ProgressStyle.fitted(
           g,
           texts.get(best ? "week.best" : "week.last"),
@@ -448,11 +454,22 @@ final class ProgressLevelPage extends ProgressPage {
           right + 16,
           ly,
           x + w - 12 - right - 16);
+      ly += 19;
+      ProgressStyle.fitted(
+          g,
+          texts.count(week[6]),
+          false,
+          ProgressStyle.SMALL,
+          ProgressStyle.MUTED,
+          right + 16,
+          ly,
+          x + w - 12 - right - 16);
       free = ly;
     }
     double px = left + (now.length - 1) * each;
     double py = base - tall * points / most;
     if (t >= 1) ProgressStyle.stone(g, px, py, 9, true);
+    zone(new RoundRectangle2D.Double(x, y, w, RACE, 20, 20), null, texts.get("points.work"));
   }
 
   /** Who is ahead: this week, or the one it is measured against. */
@@ -463,7 +480,8 @@ final class ProgressLevelPage extends ProgressPage {
     long by = race.ahead(other);
     if (by == 0) return texts.get("race.even");
     String key = (best ? "race.best." : "race.last.") + (by > 0 ? "ahead" : "behind");
-    return texts.format(key, texts.count(Math.abs(by)));
+    // week against week up to the same day: a whole week is more than what this one has so far
+    return texts.format(key, texts.count(Math.abs(by)), texts.dayName(data.today()));
   }
 
   private static void week(
@@ -544,12 +562,14 @@ final class ProgressLevelPage extends ProgressPage {
     double w = wide - 44;
     int won = 0;
     int lost = 0;
+    int open = 0;
     double opponents = 0;
     int known = 0;
     MyGame best = null;
     for (MyGame m : games()) {
       if (m.won()) won++;
-      if (m.outcome() < 0) lost++;
+      else if (m.outcome() < 0) lost++;
+      else open++;
       if (Double.isFinite(m.opponentLevel())) {
         opponents += m.opponentLevel();
         known++;
@@ -572,6 +592,16 @@ final class ProgressLevelPage extends ProgressPage {
           ProgressStyle.DOWN,
           x + w,
           y + 14);
+      if (open > 0) {
+        ProgressStyle.centred(
+            g,
+            texts.format("open", open),
+            false,
+            ProgressStyle.SMALL,
+            ProgressStyle.MUTED,
+            x + w / 2,
+            y + 14);
+      }
       g.setColor(LOST);
       g.fill(new RoundRectangle2D.Double(x, bar, w, 14, 14, 14));
       java.awt.Shape clip = g.getClip();

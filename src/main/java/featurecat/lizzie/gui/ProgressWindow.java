@@ -326,6 +326,11 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       go(ProgressNav.Place.PLAYERS);
       players.alsoIs(person);
     }
+
+    @Override
+    public void wall() {
+      go(ProgressNav.Place.WALL);
+    }
   }
 
   private void play(Month month, ProgressBoard best) {

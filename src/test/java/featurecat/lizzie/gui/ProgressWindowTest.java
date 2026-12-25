@@ -65,12 +65,16 @@ class ProgressWindowTest {
       };
 
   private Progress progress(int games) {
+    return progress(games, 3);
+  }
+
+  private Progress progress(int games, double standard) {
     List<PlayerRatings.Game> all = new ArrayList<>();
     String[] others = {"Lee", "Park", "柯潔", "ヒカル"};
     for (int i = 0; i < games; i++) {
       String other = others[i % others.length];
       boolean black = i % 2 == 0;
-      double level = 3 + i * 0.01;
+      double level = standard + i * 0.01;
       LocalDate day = TODAY.minusDays(games - i);
       all.add(
           Games.game(
@@ -78,8 +82,8 @@ class ProgressWindowTest {
               day,
               black ? "me" : other,
               black ? other : "me",
-              black ? level : 3,
-              black ? 3 : level,
+              black ? level : standard,
+              black ? standard : level,
               i % 3 == 0 ? "B+R" : "W+3.5"));
     }
     library = new Progress.Library(all, PlayerDirectory.of(List.of(), List.of()));
@@ -195,6 +199,39 @@ class ProgressWindowTest {
           }
         });
     assertEquals(List.of(), wrong);
+  }
+
+  /** Everything written on the page of a player. */
+  private List<String> written(Progress p, String player) {
+    ProgressWindow w = window("en-US");
+    w.people(people(Set.of("lee")));
+    w.progress("me", p);
+    w.player(player);
+    w.page().leave();
+    TextProbe probe = new TextProbe();
+    w.page().paint(probe, 924, w.page().heightFor(924));
+    return probe.texts.stream().map(TextProbe.Text::words).toList();
+  }
+
+  @Test
+  void aHandfulOfGamesSaysNothingAboutAUsualRange() throws Exception {
+    Progress many = progress(64);
+    onEvents(() -> assertTrue(written(many, "lee").contains("Usual range")));
+    Progress few = progress(16);
+    onEvents(() -> assertFalse(written(few, "lee").contains("Usual range"), "4 games"));
+  }
+
+  @Test
+  void zhangqisGradeIsOnlyShownOfDanPlayers() throws Exception {
+    Progress dan = progress(40);
+    onEvents(() -> assertTrue(written(dan, "lee").contains("Zhangqi’s grade")));
+    Progress kyu = progress(40, 1.2);
+    onEvents(
+        () -> {
+          List<String> words = written(kyu, "lee");
+          assertTrue(words.contains("10 games"), words.toString());
+          assertFalse(words.contains("Zhangqi’s grade"), words.toString());
+        });
   }
 
   /** Turns to a page, or to a player's own page: one with games and one without. */

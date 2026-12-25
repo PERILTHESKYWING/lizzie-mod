@@ -9,6 +9,7 @@ import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.rating.KifuGame;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -74,6 +75,44 @@ class ProgressPartsTest {
 
   private static MyGame result(int outcome, String result) {
     return new MyGame(1, null, "Lee", 1, 1, 1, true, outcome, result, 1, 1, 1, 1, 0, null);
+  }
+
+  @Test
+  void aLevelOnlyMovedWhenItIsMoreThanTheDoubt() {
+    featurecat.lizzie.rating.SkillTrack sure = track(0.4);
+    assertEquals(1.2, ProgressLevelPage.moved(3, 4.2, sure), 1e-9);
+    assertEquals(-1.2, ProgressLevelPage.moved(4.2, 3, sure), 1e-9);
+    assertEquals(0, ProgressLevelPage.moved(3, 3.3, sure));
+    assertEquals(0, ProgressLevelPage.moved(3, 3.05, track(0.01)), "too little to be written");
+  }
+
+  private static featurecat.lizzie.rating.SkillTrack track(double sd) {
+    return new featurecat.lizzie.rating.SkillTrack(
+        List.of(new featurecat.lizzie.rating.SkillTrack.Point(1, 1, 3, 3, sd, 3, sd, 3)), 0);
+  }
+
+  @Test
+  void theRaceNamesTheDayItIsMeasuredTo() {
+    LocalDate friday = LocalDate.of(2026, 12, 25);
+    assertEquals("Friday", texts("en-US").dayName(friday));
+    assertEquals("星期五", texts("zh-CN").dayName(friday));
+    assertEquals(
+        "As of Friday, 460 points ahead of your best week.",
+        texts("en-US").format("race.best.ahead", "460", texts("en-US").dayName(friday)));
+  }
+
+  @Test
+  void aFewLettersStandAmongTheCharactersOfAName() {
+    assertTrue(ProgressPlates.upright("大庄SYQ"));
+    assertTrue(ProgressPlates.upright("刘子文123"));
+    assertFalse(ProgressPlates.upright("Qingyun11"));
+    assertFalse(ProgressPlates.upright("GoMaster棋"), "too long to stand");
+  }
+
+  @Test
+  void pointsLostHangBelowZeroButAreWrittenWithoutASign() {
+    assertEquals("0.54", ProgressGraphsPage.two(-0.54));
+    assertEquals("0.00", ProgressGraphsPage.two(-0.0));
   }
 
   @Test

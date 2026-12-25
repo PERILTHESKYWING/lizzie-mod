@@ -43,8 +43,8 @@ final class ProgressPlates {
   private ProgressPlates() {}
 
   /**
-   * A name plate. Names in Chinese characters, kana or hangul are written from top to bottom, other
-   * names lie on their side as on a book's spine.
+   * A name plate. Names in Chinese characters, kana or hangul are written from top to bottom, with
+   * the few letters among them, other names lie on their side as on a book's spine.
    *
    * @param grain picks the piece of wood
    */
@@ -192,6 +192,6 @@ final class ProgressPlates {
         other++;
       }
     }
-    return wide > 0 && other <= wide;
+    return wide > 0 && (other <= wide || name.length() <= 7);
   }
 }

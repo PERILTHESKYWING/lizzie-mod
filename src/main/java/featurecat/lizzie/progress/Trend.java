@@ -79,6 +79,28 @@ public final class Trend {
     return dots;
   }
 
+  /**
+   * Which way a loss went between the first and the second half of the games.
+   *
+   * @return 1 for better (less was lost), -1 for worse, 0 when it may be luck
+   */
+  public static int turn(List<Dot> dots) {
+    int half = dots.size() / 2;
+    if (half < ThenNow.LEAST) return 0;
+    double[] then = mean(dots.subList(0, half));
+    double[] now = mean(dots.subList(dots.size() - half, dots.size()));
+    double error = Math.hypot(then[1], now[1]);
+    double by = then[0] - now[0];
+    return Math.abs(by) < 1.8 * error || by == 0 ? 0 : by > 0 ? 1 : -1;
+  }
+
+  /** The mean of the values and its standard error. */
+  private static double[] mean(List<Dot> dots) {
+    double mean = dots.stream().mapToDouble(Dot::value).average().orElse(0);
+    double squares = dots.stream().mapToDouble(d -> Math.pow(d.value() - mean, 2)).sum();
+    return new double[] {mean, Math.sqrt(squares / (dots.size() - 1.0) / dots.size())};
+  }
+
   /** The span whose bars fill a stretch of time without crowding it. */
   public static Records.Span span(LocalDate from, LocalDate to) {
     long days = ChronoUnit.DAYS.between(from, to);

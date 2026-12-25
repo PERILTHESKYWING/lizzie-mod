@@ -32,6 +32,12 @@ final class ProgressPlayerPage extends ProgressPage {
   /** A narrower table does without the AI's first choices, so that the names keep their room. */
   private static final int WIDE = 760;
 
+  /** The nail a plate hangs on, from the top of the page. */
+  private static final int NAIL = 11;
+
+  /** With fewer graded games there is a level, but neither a course nor a usual range. */
+  static final int FEW = 5;
+
   /** A move of the level this large is worth an arrow. */
   private static final double MOVED = 0.3;
 
@@ -47,6 +53,12 @@ final class ProgressPlayerPage extends ProgressPage {
   private final Map<Integer, PlayerRatings.Performance> byId = new HashMap<>();
   private boolean mine;
   private boolean onWall;
+
+  /** The player this page was last made for. */
+  private String built = "";
+
+  /** The plate was just hung up. */
+  private boolean hangs;
 
   /** Games the player won and lost against them. */
   private int won;
@@ -92,6 +104,7 @@ final class ProgressPlayerPage extends ProgressPage {
 
   @Override
   void enter() {
+    hangs = false;
     if (ready()) play(900);
   }
 
@@ -99,6 +112,8 @@ final class ProgressPlayerPage extends ProgressPage {
     person = people == null ? null : people.person(id);
     if (person == null) return;
     mine = id.equals(people.me());
+    boolean bare = id.equals(built) && !onWall;
+    built = id;
     onWall =
         people.hung().contains(id)
             || data != null && data.wall().stream().anyMatch(p -> p.id().equals(id));
@@ -116,6 +131,8 @@ final class ProgressPlayerPage extends ProgressPage {
       }
     }
     chart = chart();
+    hangs = bare && onWall && isShowing();
+    if (hangs) play(1100);
     revalidate();
     repaint();
   }
@@ -138,13 +155,37 @@ final class ProgressPlayerPage extends ProgressPage {
               texts.get("you")));
     }
     if (theirs != null) {
+      List<ProgressChart.Spot> spots = ProgressGraphsPage.level(texts, theirs, from, this::about);
+      boolean few = few();
       lines.add(
           new ProgressChart.Line(
-              ProgressGraphsPage.level(texts, theirs, from, this::about),
+              few ? flat(spots, from, today) : spots,
               mine ? ProgressStyle.UP : ProgressStyle.BLUE,
-              mine || data == null ? "" : person.name()));
+              mine || data == null ? "" : person.name(),
+              few));
     }
     return new ProgressChart(texts, from, today).heights(texts::level, 0.5).lines(lines);
+  }
+
+  private boolean few() {
+    return games.size() < FEW;
+  }
+
+  /** One height for all days: a handful of games says nothing about a way up or down. */
+  private List<ProgressChart.Spot> flat(
+      List<ProgressChart.Spot> spots, LocalDate from, LocalDate today) {
+    double level = person.level();
+    List<String> words = List.of(texts.level(level));
+    List<ProgressChart.Spot> all = new ArrayList<>();
+    all.add(new ProgressChart.Spot(from.toEpochDay(), level, 0, Double.NaN, words, -1));
+    for (ProgressChart.Spot s : spots) {
+      if (s.game() < 0) continue;
+      List<String> about = new ArrayList<>(words);
+      about.addAll(s.words().subList(1, s.words().size()));
+      all.add(new ProgressChart.Spot(s.day(), level, 0, s.dot(), about, s.game()));
+    }
+    all.add(new ProgressChart.Spot(today.toEpochDay() + 1, level, 0, Double.NaN, words, -1));
+    return all;
   }
 
   private static LocalDate earlier(LocalDate from, SkillTrack track) {
@@ -212,8 +253,12 @@ final class ProgressPlayerPage extends ProgressPage {
 
   private void head(Graphics2D g, double x, double w) {
     turnButton(g, x, 38, true, true, back);
-    ProgressArt.face(g, person.name(), x + 88, 56, 31, mine);
-    double left = x + 136;
+    double left = x + 62;
+    if (mine || onWall) {
+      // their plate, as it hangs on the wall
+      plate(g, x + 66);
+      left = x + 124;
+    }
     double right = x + w;
     if (person.rated() != null) {
       String doubt = "\u00B1 " + ProgressTexts.one(person.rated().margin());
@@ -240,6 +285,33 @@ final class ProgressPlayerPage extends ProgressPage {
       ProgressStyle.fitted(
           g, under, false, ProgressStyle.BODY, ProgressStyle.TEXT, left, 84, right - left);
     }
+  }
+
+  private void plate(Graphics2D g, double x) {
+    double fall = hangs ? StudyMotion.settle(StudyMotion.part(moved, 0, 0.35)) : 1;
+    double swing =
+        hangs && moved < 1 ? 0.2 * Math.exp(-4.2 * moved) * Math.cos(moved * 19) * (1 - moved) : 0;
+    java.awt.geom.AffineTransform old = g.getTransform();
+    g.translate(0, -PAINTING * (1 - fall));
+    g.rotate(swing, x + 16, NAIL);
+    double top = NAIL + ProgressWallPage.HOOK;
+    ProgressPlates.paint(
+        g,
+        person.name(),
+        id.hashCode(),
+        x,
+        top,
+        32,
+        74,
+        mine ? ProgressPlates.Kind.MINE : ProgressPlates.Kind.PLAYER);
+    if (mine && data != null) {
+      ProgressPins.crest(g, data.ledger().title(), true, x + 3, top + 46, 26);
+    }
+    g.setTransform(old);
+    if (fall < 1) return;
+    g.setColor(ProgressStyle.HONEY);
+    g.fill(new java.awt.geom.Ellipse2D.Double(x + 12.5, NAIL - 3.5, 7, 7));
+    zone(x - 4, 0, 42, PAINTING, desk::wall);
   }
 
   /** Their rank in the records and the other names they go by. */
@@ -307,6 +379,7 @@ final class ProgressPlayerPage extends ProgressPage {
         i -> {
           range = i;
           chart = chart();
+          hangs = false;
           play(700);
         });
     String about =
@@ -327,28 +400,28 @@ final class ProgressPlayerPage extends ProgressPage {
           w - 48);
       return;
     }
-    int game = chart.paint(g, x + 12, y + 64, w - 24, CHART - 74, moved, mouse);
+    int game = chart.paint(g, x + 12, y + 64, w - 24, CHART - 74, hangs ? 1 : moved, mouse);
     if (game < 0) return;
     zone(new Rectangle2D.Double(x, y + 50, w, CHART - 50), () -> host.openGame(game), null);
   }
 
+  /** What there is to say in one number each; a handful of games has no range and no past. */
   private void tiles(Graphics2D g, double x, double y, double w) {
     PlayerRatings.Player p = person.rated();
-    double each = (w - 3 * 12) / 4;
+    boolean past = !few() && !Double.isNaN(p.earlier());
+    int n = 2 + (few() ? 0 : 1) + (past ? 1 : 0);
+    double each = (w - (n - 1) * 12.0) / n;
     double at = x;
-    String range = texts.range(p.low(), p.high());
-    tile(g, "people.range", range, 0, at, y, each);
-    at += each + 12;
-    double by = p.strength() - p.earlier();
-    tile(
-        g,
-        "people.earlier",
-        Double.isNaN(p.earlier()) ? "\u2013" : texts.level(p.earlier()),
-        Math.abs(by) >= MOVED ? by : 0,
-        at,
-        y,
-        each);
-    at += each + 12;
+    if (!few()) {
+      tile(g, "people.range", texts.range(p.low(), p.high()), 0, at, y, each);
+      at += each + 12;
+    }
+    if (past) {
+      double by = p.strength() - p.earlier();
+      String then = texts.level(p.earlier());
+      tile(g, "people.earlier", then, Math.abs(by) >= MOVED ? by : 0, at, y, each);
+      at += each + 12;
+    }
     tile(g, "people.firstChoice", Math.round(100 * p.firstChoice()) + "%", 0, at, y, each);
     at += each + 12;
     tile(g, "people.record", p.wins() + " \u2013 " + p.losses(), 0, at, y, each);
@@ -375,6 +448,11 @@ final class ProgressPlayerPage extends ProgressPage {
 
   // ---- the games
 
+  /** Zhangqi's model has only met dan players: what it says of others would only confuse. */
+  private boolean dan() {
+    return person.level() >= 1;
+  }
+
   private void table(Graphics2D g, double x, double y, double w) {
     ProgressStyle.card(g, x, y, w, TABLE_HEAD + games.size() * ROW + 12.0, ProgressStyle.CARD);
     double right = x + w - 24;
@@ -382,8 +460,11 @@ final class ProgressPlayerPage extends ProgressPage {
       heading(g, texts.get("people.firstChoice"), right, y, 116);
       right -= 126;
     }
-    heading(g, texts.get("people.zhangqi"), right, y, 116);
-    heading(g, texts.get("playedAt"), right - 126, y, 116);
+    if (dan()) {
+      heading(g, texts.get("people.zhangqi"), right, y, 116);
+      right -= 126;
+    }
+    heading(g, texts.get("playedAt"), right, y, 116);
     ProgressStyle.fitted(
         g,
         texts.count(games.size()).equals("1")
@@ -425,7 +506,8 @@ final class ProgressPlayerPage extends ProgressPage {
     ProgressStyle.fitted(g, p.game().date(), false, body, ProgressStyle.MUTED, x + 54, base, 104);
     double right = x + w - 24;
     double grade = w < WIDE ? right : right - 126;
-    double resultAt = grade - 126 - 90 - 72;
+    double playedAt = dan() ? grade - 126 : grade;
+    double resultAt = playedAt - 90 - 72;
     List<String> notes = new ArrayList<>();
     if (p.aiLike()) notes.add(texts.get("people.aiLike"));
     if (p.game().partial()) notes.add(texts.get("people.partial"));
@@ -454,10 +536,11 @@ final class ProgressPlayerPage extends ProgressPage {
           base,
           68);
     }
-    ProgressStyle.right(
-        g, texts.level(p.shown()), true, body, ProgressStyle.TEXT, grade - 126, base);
-    ProgressStyle.right(
-        g, texts.level(p.side().rank()), false, body, ProgressStyle.MUTED, grade, base);
+    ProgressStyle.right(g, texts.level(p.shown()), true, body, ProgressStyle.TEXT, playedAt, base);
+    if (dan()) {
+      ProgressStyle.right(
+          g, texts.level(p.side().rank()), false, body, ProgressStyle.MUTED, grade, base);
+    }
     if (w >= WIDE) {
       ProgressStyle.right(
           g,

@@ -32,8 +32,16 @@ final class ProgressChart {
    */
   record Spot(double day, double value, double doubt, double dot, List<String> words, int game) {}
 
-  /** A line, its colour, and the name written at its end, or "". */
-  record Line(List<Spot> spots, Color colour, String name) {}
+  /**
+   * A line, its colour, and the name written at its end, or "".
+   *
+   * @param faint whether it is only a mark at a height, not a course
+   */
+  record Line(List<Spot> spots, Color colour, String name, boolean faint) {
+    Line(List<Spot> spots, Color colour, String name) {
+      this(spots, colour, name, false);
+    }
+  }
 
   /** A bar with its parts from the ground up. */
   record Bar(LocalDate from, LocalDate to, double[] parts, List<String> words) {}
@@ -84,12 +92,6 @@ final class ProgressChart {
   ProgressChart heights(DoubleFunction<String> height, double step) {
     this.height = height;
     this.step = step;
-    return this;
-  }
-
-  /** Puts zero at the foot of the lines too. */
-  ProgressChart fromZero() {
-    ground = true;
     return this;
   }
 
@@ -294,7 +296,11 @@ final class ProgressChart {
       g.fill(new Ellipse2D.Double(sx - 3.2, sy - 3.2, 6.4, 6.4));
     }
     g.setColor(l.colour);
-    g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    g.setStroke(
+        l.faint
+            ? new BasicStroke(
+                2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[] {7, 9}, 0)
+            : new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     if (l.spots.size() > 1) {
       g.draw(path);
     } else {

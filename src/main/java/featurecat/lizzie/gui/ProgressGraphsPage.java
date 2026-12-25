@@ -37,6 +37,9 @@ final class ProgressGraphsPage extends ProgressPage {
     TRAINING
   }
 
+  /** Room for the words over the averages. */
+  private static final int AVERAGES = 44;
+
   static final Color LOST = new Color(0xE0, 0x6A, 0x50);
   private static final Color OTHER = new Color(0xB9, 0xAF, 0x97);
   private static final Color[] STAGES = {
@@ -45,9 +48,15 @@ final class ProgressGraphsPage extends ProgressPage {
 
   static final int PAINTING = 92;
   private static final int TILE = 118;
-  private static final int CHART = 392;
-  private static final int THEN = 306;
   private static final int GAP = 18;
+
+  /** The large graph takes what a tall window leaves over, but no more than this. */
+  private static final int TALLEST = 420;
+
+  /** The large graph and the old self beside today's are both on the first screen. */
+  private static final int CHART = 284;
+
+  private static final int THEN = 232;
 
   /** How far back the player looks at themself, in days; the last one is the beginning. */
   private static final int[] AGO = {90, 180, 365, 0};
@@ -60,6 +69,9 @@ final class ProgressGraphsPage extends ProgressPage {
   private List<ThenNow> then = List.of();
   private final double[][] sparks = new double[Graph.values().length][];
   private final String[] values = new String[Graph.values().length];
+
+  /** Whether the points lost got better (1) or worse (-1), 0 when that may be luck. */
+  private int turn;
 
   ProgressGraphsPage(Host host) {
     super(host);
@@ -83,7 +95,8 @@ final class ProgressGraphsPage extends ProgressPage {
   private void lookBack() {
     List<ThenNow> all = new ArrayList<>();
     for (int days : AGO) {
-      LocalDate day = days == 0 ? LocalDate.of(1900, 1, 1) : data.today().minusDays(days);
+      // the day before the span of the graphs begins, so that both begin at the same level
+      LocalDate day = days == 0 ? LocalDate.of(1900, 1, 1) : data.today().minusDays(days + 1);
       ThenNow t = ThenNow.of(data.games(), data.track(), day);
       // looking back beyond the first games finds the first games again
       all.add(t != null && (days == 0 || !t.then().isAfter(day)) ? t : null);
@@ -122,6 +135,7 @@ final class ProgressGraphsPage extends ProgressPage {
     List<Trend.Bar> bars = Trend.bars(data.ledger(), data.games(), from, data.today());
     Ledger.Day sum = data.ledger().between(from, data.today());
     List<Trend.Dot> loss = recent(Trend.of(Trend.Loss.ALL, data.games()));
+    turn = Trend.turn(loss);
     set(
         Graph.LEVEL,
         texts.level(data.level()),
@@ -129,14 +143,14 @@ final class ProgressGraphsPage extends ProgressPage {
     set(
         Graph.MISTAKES,
         loss.isEmpty() ? "-" : two(loss.get(loss.size() - 1).smooth()),
-        loss.stream().mapToDouble(Trend.Dot::smooth).toArray());
+        loss.stream().mapToDouble(d -> -d.smooth()).toArray());
     set(
         Graph.POINTS,
         texts.count(sum.points()),
         bars.stream().mapToDouble(b -> b.earned().points()).toArray());
     set(
         Graph.GAMES,
-        texts.count(bars.stream().mapToInt(Trend.Bar::played).sum()),
+        texts.count(games().size()),
         bars.stream().mapToDouble(Trend.Bar::played).toArray());
     set(
         Graph.TRAINING,
@@ -149,8 +163,9 @@ final class ProgressGraphsPage extends ProgressPage {
     sparks[g.ordinal()] = spark;
   }
 
+  /** Points lost, which hang below zero in the graphs: up is always better. */
   static String two(double v) {
-    return String.format(Locale.US, "%.2f", v);
+    return String.format(Locale.US, "%.2f", Math.abs(v));
   }
 
   private List<Trend.Dot> recent(List<Trend.Dot> all) {
@@ -255,7 +270,7 @@ final class ProgressGraphsPage extends ProgressPage {
             spots.add(
                 new ProgressChart.Spot(
                     d.day().toEpochDay() + 0.5,
-                    d.smooth(),
+                    -d.smooth(),
                     0,
                     Double.NaN,
                     List.of(
@@ -267,7 +282,7 @@ final class ProgressGraphsPage extends ProgressPage {
           }
           lines.add(new ProgressChart.Line(spots, STAGES[i], name));
         }
-        yield c.heights(v -> two(v), 0.05).mark(null).fromZero().lines(lines);
+        yield c.heights(v -> two(v), 0.05).mark(null).lines(lines);
       }
       case POINTS -> {
         List<ProgressChart.Bar> bars = new ArrayList<>();
@@ -343,9 +358,17 @@ final class ProgressGraphsPage extends ProgressPage {
     return graph;
   }
 
+  /** How tall the large graph is in the window as it stands. */
+  private int large() {
+    int seen = getParent() == null ? 0 : getParent().getHeight();
+    int left = seen - (PAINTING + GAP + TILE + GAP + GAP + THEN + 6);
+    return Math.max(CHART, Math.min(TALLEST, left));
+  }
+
   @Override
   int heightFor(int width) {
-    return PAINTING + GAP + TILE + GAP + CHART + GAP + THEN + GAP + ProgressAverages.HEIGHT + 14;
+    int graphs = PAINTING + GAP + TILE + GAP + large() + GAP + THEN + GAP;
+    return graphs + AVERAGES + ProgressAverages.HEIGHT + 14;
   }
 
   @Override
@@ -354,7 +377,14 @@ final class ProgressGraphsPage extends ProgressPage {
     double wide = width - 2 * pad;
     // on a narrow page the boat would lie under the words
     ProgressStyle.cover(
-        g, ProgressStyle.picture("lake"), 0, 0, Math.max(width, 980), PAINTING, 0.2, 0.5);
+        g,
+        ProgressStyle.picture("lake"),
+        0,
+        0,
+        width < 860 ? 1280 : Math.max(width, 980),
+        PAINTING,
+        0.2,
+        0.5);
     double tabs = tabsWidth(g, ranges());
     ProgressStyle.fitted(
         g, texts.get("page.graphs"), true, 34, ProgressStyle.TEXT, pad, 58, wide - tabs - 30);
@@ -365,11 +395,22 @@ final class ProgressGraphsPage extends ProgressPage {
     double each = (wide - (n - 1) * 12) / n;
     for (Graph k : Graph.values()) tile(g, k, pad + k.ordinal() * (each + 12), y, each);
     y += TILE + GAP;
-    large(g, pad, y, wide);
-    y += CHART + GAP;
+    int large = large();
+    large(g, pad, y, wide, large);
+    y += large + GAP;
     then(g, pad, y, wide, t);
     y += THEN + GAP;
-    new ProgressAverages(texts, data).paint(g, games(), pad, y, wide, t);
+    List<MyGame> games = games();
+    ProgressStyle.fitted(
+        g,
+        texts.format("averages.over", texts.count(games.size())),
+        true,
+        ProgressStyle.HEAD,
+        ProgressStyle.TEXT,
+        pad,
+        y + 26,
+        wide);
+    new ProgressAverages(texts, data).paint(g, games, pad, y + AVERAGES, wide, t);
   }
 
   private String name(Graph k) {
@@ -383,8 +424,10 @@ final class ProgressGraphsPage extends ProgressPage {
         g, x, y, w, TILE - 4, on || over ? ProgressStyle.RAISED : ProgressStyle.CARD);
     ProgressStyle.fitted(
         g, name(k), true, ProgressStyle.BODY, ProgressStyle.TEXT, x + 16, y + 29, w - 28);
-    ProgressStyle.fitted(
-        g, values[k.ordinal()], true, 26, ProgressStyle.TEXT, x + 16, y + 60, w - 28);
+    double vw =
+        ProgressStyle.fitted(
+            g, values[k.ordinal()], true, 26, ProgressStyle.TEXT, x + 16, y + 60, w - 28);
+    if (k == Graph.LEVEL) change(g, x + 16 + vw + 14, y + 59, x + w - 12);
     spark(g, sparks[k.ordinal()], k, x + 16, y + 72, w - 32, 26);
     if (on) {
       g.setColor(ProgressStyle.JADE);
@@ -393,9 +436,25 @@ final class ProgressGraphsPage extends ProgressPage {
     zone(x, y, w, TILE, () -> look(k));
   }
 
+  /** How far the level moved in the time that is shown, 0 when that may be luck. */
+  private double moved() {
+    double[] course = sparks[Graph.LEVEL.ordinal()];
+    if (course.length == 0) return 0;
+    return ProgressLevelPage.moved(course[0], course[course.length - 1], data.track());
+  }
+
+  /** That change beside the level, where there is room for it. */
+  private void change(Graphics2D g, double x, double base, double right) {
+    double by = moved();
+    String words = ProgressTexts.one(Math.abs(by));
+    if (by == 0 || x + 17 + ProgressStyle.width(g, words, true, 18) > right) return;
+    Color c = by > 0 ? ProgressStyle.UP : ProgressStyle.DOWN;
+    ProgressLevelPage.arrow(g, x, base - 13, 12, by > 0, c);
+    ProgressStyle.text(g, words, true, 18, c, x + 17, base);
+  }
+
   /** The course of a value in one small stroke, or its bars. */
-  private static void spark(
-      Graphics2D g, double[] v, Graph k, double x, double y, double w, double h) {
+  private void spark(Graphics2D g, double[] v, Graph k, double x, double y, double w, double h) {
     if (v == null || v.length == 0) return;
     boolean line = k == Graph.LEVEL || k == Graph.MISTAKES;
     double low = line ? Double.POSITIVE_INFINITY : 0;
@@ -417,7 +476,9 @@ final class ProgressGraphsPage extends ProgressPage {
       }
       return;
     }
-    spark(g, v, x, y, w, h, k == Graph.LEVEL ? 0.6 : 0.1, ProgressStyle.UP);
+    double way = k == Graph.LEVEL ? moved() : turn;
+    Color c = way > 0 ? ProgressStyle.UP : way < 0 ? LOST : OTHER;
+    spark(g, v, x, y, w, h, k == Graph.LEVEL ? 0.6 : 0.1, c);
   }
 
   /**
@@ -446,8 +507,8 @@ final class ProgressGraphsPage extends ProgressPage {
     g.fill(new Ellipse2D.Double(lx - 4, ly - 4, 8, 8));
   }
 
-  private void large(Graphics2D g, double x, double y, double w) {
-    ProgressStyle.card(g, x, y, w, CHART, ProgressStyle.CARD);
+  private void large(Graphics2D g, double x, double y, double w, double h) {
+    ProgressStyle.card(g, x, y, w, h, ProgressStyle.CARD);
     double legend = legend(g, x + w - 24, y + 38);
     ProgressStyle.fitted(
         g,
@@ -470,9 +531,9 @@ final class ProgressGraphsPage extends ProgressPage {
           w - 48);
       return;
     }
-    int game = chart.paint(g, x + 12, y + 64, w - 24, CHART - 74, moved, mouse);
+    int game = chart.paint(g, x + 12, y + 60, w - 24, h - 66, moved, mouse);
     if (game < 0) return;
-    zone(new Rectangle2D.Double(x, y + 50, w, CHART - 50), () -> host.openGame(game), null);
+    zone(new Rectangle2D.Double(x, y + 50, w, h - 50), () -> host.openGame(game), null);
   }
 
   /** What the colours of the bars say; returns how wide it is. */
@@ -551,11 +612,48 @@ final class ProgressGraphsPage extends ProgressPage {
             play(600);
           });
     }
-    double each = (w - 48) / ThenNow.Measure.values().length;
-    int i = 0;
+    // the level is the longest to write
+    double each = (w - 48) / (ThenNow.Measure.values().length + 0.35);
+    double at = x + 24;
+    double lost = -1;
+    double end = -1;
     for (ThenNow.Row r : now.rows()) {
-      slope(g, r, now.then(), x + 24 + i++ * each, y + 62, each, t);
+      double room = r.measure() == ThenNow.Measure.LEVEL ? 1.35 * each : each;
+      if (r.measure().isLoss()) {
+        if (lost < 0) lost = at;
+        end = at + room;
+      }
+      slope(g, r, at, y, room, t);
+      at += room;
     }
+    if (lost >= 0) {
+      // one heading for three columns: its line goes on to the end of the last
+      double to = end - apart(each);
+      double words =
+          ProgressStyle.fitted(
+              g,
+              texts.get("graph.mistakes.about"),
+              false,
+              ProgressStyle.SMALL,
+              ProgressStyle.MUTED,
+              lost,
+              y + 67,
+              to - lost);
+      if (lost + words + 26 < to) {
+        g.setColor(ProgressStyle.LIP);
+        g.setStroke(new BasicStroke(1.4f));
+        g.draw(new Line2D.Double(lost + words + 12, y + 61.5, to, y + 61.5));
+      }
+    }
+    ProgressStyle.fitted(
+        g,
+        texts.format("then.about", texts.month(YearMonth.from(now.then())), now.games()),
+        false,
+        ProgressStyle.SMALL,
+        ProgressStyle.MUTED,
+        x + 24,
+        y + THEN - 16,
+        w - 48);
   }
 
   /** What a full rise is for a measure. */
@@ -575,9 +673,13 @@ final class ProgressGraphsPage extends ProgressPage {
     };
   }
 
+  /** The empty room at the right of a column. */
+  private static double apart(double column) {
+    return Math.max(26, Math.min(58, column * 0.3));
+  }
+
   /** One measure as a line from then to now; up is always better. */
-  private void slope(
-      Graphics2D g, ThenNow.Row r, LocalDate then, double x, double y, double w, double t) {
+  private void slope(Graphics2D g, ThenNow.Row r, double x, double y, double w, double t) {
     ProgressStyle.fitted(
         g,
         texts.of(r.measure().key()),
@@ -585,15 +687,17 @@ final class ProgressGraphsPage extends ProgressPage {
         ProgressStyle.BODY,
         ProgressStyle.TEXT,
         x,
-        y + 20,
+        y + 91,
         w - 14);
     double by = (r.now() - r.then()) / scale(r.measure());
     if (r.measure().isLoss()) by = -by;
     by = Math.max(-1, Math.min(1, by));
-    double middle = y + 118;
-    double half = 44;
-    double ax = x + 10;
-    double bx = x + w - 44;
+    double middle = y + 131;
+    double half = 22;
+    double ax = x + 9;
+    // the gap to the next measure is wider than any gap inside this one
+    double foot = x + w - apart(w);
+    double bx = foot - 9;
     double ay = middle + by * half;
     double end = middle - by * half;
     double px = ax + (bx - ax) * t;
@@ -608,39 +712,23 @@ final class ProgressGraphsPage extends ProgressPage {
     g.setStroke(new BasicStroke(3.4f));
     g.draw(new Ellipse2D.Double(ax - 6, ay - 6, 12, 12));
     g.fill(new Ellipse2D.Double(px - 9, py - 9, 18, 18));
-    // the values stand on the side the line does not come from
-    String was = value(r.measure(), r.then());
+    // what was under the hollow dot, what is under the full one
+    double base = y + 187;
+    double was =
+        ProgressStyle.text(
+            g,
+            value(r.measure(), r.then()),
+            false,
+            ProgressStyle.BODY,
+            ProgressStyle.MUTED,
+            x,
+            base);
+    if (t < 0.6) return;
     String is = value(r.measure(), r.now());
-    ProgressStyle.text(
-        g,
-        was,
-        false,
-        ProgressStyle.BODY,
-        ProgressStyle.MUTED,
-        ax - 8,
-        by >= 0 ? ay + 32 : ay - 18);
-    if (t >= 0.6) {
-      double iw = ProgressStyle.width(g, is, true, ProgressStyle.BODY + 2);
-      double tx = Math.min(x + w - 12 - iw, bx - iw / 2);
-      ProgressStyle.text(
-          g,
-          is,
-          true,
-          ProgressStyle.BODY + 2,
-          ProgressStyle.TEXT,
-          tx,
-          by >= 0 ? end - 20 : end + 34);
-    }
-    String day = texts.month(YearMonth.from(then));
-    if (r.measure() != ThenNow.Measure.LEVEL) return;
-    ProgressStyle.fitted(
-        g,
-        texts.format("then.about", day),
-        false,
-        ProgressStyle.SMALL,
-        ProgressStyle.MUTED,
-        x,
-        y + THEN - 84,
-        5 * w - 20);
+    double iw = ProgressStyle.width(g, is, true, ProgressStyle.BODY + 2);
+    double tx = Math.max(x + was + 8, foot - iw);
+    Color words =
+        !r.certain() ? ProgressStyle.TEXT : c == LOST ? ProgressStyle.DOWN : ProgressStyle.UP;
+    ProgressStyle.text(g, is, true, ProgressStyle.BODY + 2, words, tx, base);
   }
 }

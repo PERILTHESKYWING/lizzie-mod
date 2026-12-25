@@ -49,6 +49,9 @@ final class ProgressPlayersPage extends ProgressPage {
 
     /** Goes to the list of players, to pick who else {@code person} is. */
     void alsoIs(ProgressPeople.Person person);
+
+    /** Goes to the wall of name plates. */
+    void wall();
   }
 
   static final int PAINTING = 92;
@@ -390,10 +393,9 @@ final class ProgressPlayersPage extends ProgressPage {
     } else if (i > 0) {
       g.setColor(ProgressStyle.TRACK);
       g.setStroke(new java.awt.BasicStroke(1.2f));
-      g.draw(new Line2D.Double(x + 76, y, x + w - 24, y));
+      g.draw(new Line2D.Double(x + 24, y, x + w - 24, y));
     }
     double base = y + ROW / 2.0 + 7;
-    ProgressArt.face(g, p.name(), x + 44, y + ROW / 2.0, 19, me);
     double games = 118;
     double level = 190;
     // on a narrow page the name needs the room of the line
@@ -401,14 +403,21 @@ final class ProgressPlayersPage extends ProgressPage {
     double right = x + w - 24;
     double sx = right - games - level - spark;
     String rank = p.rated() == null ? "" : p.rated().declared();
-    double nameRoom = sx - 30 - (x + 76);
+    double nameRoom = sx - 30 - (x + 24);
     double rankRoom =
         rank.isEmpty()
             ? 0
             : Math.min(110, ProgressStyle.width(g, rank, false, ProgressStyle.BODY) + 12);
     double nw =
         ProgressStyle.fitted(
-            g, p.name(), true, 20, ProgressStyle.TEXT, x + 76, base, nameRoom - rankRoom);
+            g,
+            p.name(),
+            true,
+            20,
+            me ? ProgressStyle.UP : ProgressStyle.TEXT,
+            x + 24,
+            base,
+            nameRoom - rankRoom);
     if (rankRoom > 0) {
       ProgressStyle.fitted(
           g,
@@ -416,13 +425,13 @@ final class ProgressPlayersPage extends ProgressPage {
           false,
           ProgressStyle.BODY,
           ProgressStyle.MUTED,
-          x + 76 + nw + 12,
+          x + 24 + nw + 12,
           base,
           rankRoom);
     }
     if (p.rated() != null) {
       SkillTrack track = people.tracks().get(p.id());
-      if (spark > 100 && track != null && track.points().size() > 1) {
+      if (spark > 100 && track != null && p.games() >= ProgressPlayerPage.FEW) {
         double[] v = recent(track);
         ProgressGraphsPage.spark(
             g,

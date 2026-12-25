@@ -419,8 +419,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   Precise 500 visits; `PlayerStrengthChoices` saves the visits, old files the place in the list of three) and a deeper
   run redoes shallower games. Fox games stored as 100-move prefixes are marked partial. Handicap,
   non-19x19 and games under 50 moves are not graded. Checked against GoRankData's KPMC 2025 Zhangqi grades (zq): at 48
-  visits on CPU one game reads about 1 rank off either way (2 games, 4 sides); that grade has a column of its own on a
-  player's page and is never averaged.
+  visits on CPU one game reads about 1 rank off either way (2 games, 4 sides); that grade has a column of its own on the
+  page of a dan player (it means nothing for kyu players, whom the model never met) and is never averaged.
 - Grading speed (XIAO, 2026-12-17: 4000 games at Normal showed 25 h, about 22 s a game, i.e. the GPU's ~1,900 visits/s
   for 200 visits x 211 positions; no setting makes that 1,000,000x). `RatingRun` keeps `IN_FLIGHT` (3) games in the
   engine (`GameEngine.submit`, answers read on their own thread) so it never idles between games; the engine runs one
@@ -476,7 +476,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   the level as the nearest hill, lost in mist after today, every pine a game won; the week's race; what is nearly there),
   `ProgressTitlesPage` (`ProgressShapes`: the shape each title is named after, played out), `ProgressFeatsPage`,
   `ProgressGraphsPage` (`ProgressChart`, `ProgressAverages`), `ProgressMonthPage`/`ProgressFilm`, the two Players pages and
-  `ProgressWallPage`/`ProgressPlates`; `ProgressStart` asks who you are, `ProgressFeed` fetches and grades, `ProgressSeen`
+  `ProgressWallPage`/`ProgressPlates`. In every graph up is better (points lost hang below zero), under 5 graded games a
+  player has a flat dashed line and no usual range, and the first screens of Overview (to the race) and Graphs (to "Then
+  and now") fit in 1200x820 with a title bar; `ProgressStart` asks who you are, `ProgressFeed` fetches and grades, `ProgressSeen`
   remembers what was shown so things move only when they changed.
 - Progress look: the first one (near-black room, wood, red seal characters) was "extremely ugly and lifeless ... just a bunch
   of wood" and its mountains "haunted" to XIAO (2026-12-24), though critics had liked it; the light one was "pretty well
@@ -484,8 +486,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   morning, warm white cards on cream, a deep green list, colours in `ProgressStyle`; the only wood is the plates and the
   board. Badges and titles are enamel pins with a picture each (`ProgressPins`: one sheet `pins.jpg` +
   `pins-mask.png`, 9 columns of 320 px, order `Feat` then `Title`; a new one needs a new cell), small things are drawn by
-  `ProgressArt`. Sources and scripts of the pictures are in the project
-  files (`progress-window/art/`). Subset fonts `YujiSyuku-Plates` (plates), `MaShanZheng-Names` (names it lacks). Do not go
+  `ProgressArt`. Sources, prompts and scripts of the pictures are in the project files (`progress-window/art/pins/`); the
+  last 20 pins came from an open image model on a cloud container's CPU, about 80 s each. Subset fonts `YujiSyuku-Plates` (plates), `MaShanZheng-Names` (names it lacks). Do not go
   back to dark or wooden surfaces, to one rising line without heights, or to comparing without luck. Texts must not touch
   at 980x660 in any language (`TextProbe`): under 860 px a page stacks cards or drops a column rather than cut a name.
 - Handicap points come from `rules/HandicapPoints` (any board from 7x7), used by `Board.setupFixedHandicap` and the AI

@@ -80,12 +80,28 @@ final class ProgressPins {
     if (shown < 1) {
       g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) shown));
     }
-    g.setRenderingHint(
-        RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-    AffineTransform at = AffineTransform.getTranslateInstance(x - size * AROUND, y - size * AROUND);
-    double whole = size * (1 + 2 * AROUND);
-    at.scale(whole / im.getWidth(), whole / im.getHeight());
-    g.drawImage(im, at, null);
+    // the image is a pin of px pixels with whole pixels of room around it
+    double per = size / px;
+    double around = (im.getWidth() - px) / 2.0 * per;
+    AffineTransform old = g.getTransform();
+    AffineTransform at = new AffineTransform(old);
+    at.translate(x - around, y - around);
+    at.scale(per, per);
+    boolean straight = at.getShearX() == 0 && at.getShearY() == 0;
+    if (straight && Math.abs(at.getScaleX() - 1) < 0.02 && Math.abs(at.getScaleY() - 1) < 0.02) {
+      // at rest it lies on whole pixels: sharper, and nothing is read from beyond its edges
+      g.setTransform(
+          AffineTransform.getTranslateInstance(
+              Math.round(at.getTranslateX()), Math.round(at.getTranslateY())));
+      g.drawImage(im, 0, 0, null);
+      g.setTransform(old);
+    } else {
+      g.setRenderingHint(
+          RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+      g.setTransform(at);
+      g.drawImage(im, 0, 0, null);
+      g.setTransform(old);
+    }
     g.setComposite(before);
   }
 
