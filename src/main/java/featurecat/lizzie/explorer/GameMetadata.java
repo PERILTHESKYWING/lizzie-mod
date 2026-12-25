@@ -58,6 +58,31 @@ public record GameMetadata(
         source);
   }
 
+  public GameMetadata withDate(String day) {
+    return new GameMetadata(
+        blackPlayer,
+        whitePlayer,
+        blackRank,
+        whiteRank,
+        day,
+        event,
+        round,
+        place,
+        result,
+        width,
+        height,
+        rules,
+        komi,
+        handicap,
+        source);
+  }
+
+  public GameMetadata withPlayers(String black, String white, String outcome) {
+    return new GameMetadata(
+        black, white, blackRank, whiteRank, date, event, round, place, outcome, width, height,
+        rules, komi, handicap, source);
+  }
+
   private static String clean(String s) {
     if (s == null) return "";
     String t = s.trim().replace('\n', ' ').replace('\r', ' ');

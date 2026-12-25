@@ -66,6 +66,12 @@ public final class SgfGameIndexer {
     public int size() {
       return moves.length;
     }
+
+    /** The same game with more known about it than its record says. */
+    IndexedGame describedAs(GameMetadata better) {
+      return new IndexedGame(
+          better, fingerprint, mainLineMoves, keyHi, keyLo, moves, flags, prefixDigest, record);
+    }
   }
 
   private static final int MAX_MOVES_PER_LINE = 2000;
