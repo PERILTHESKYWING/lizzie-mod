@@ -101,6 +101,20 @@ public record Progress(
     return track.unsure();
   }
 
+  /**
+   * Takes back what a game brought in, before its date is corrected or it leaves the library; with
+   * a date that still counts it goes in anew.
+   *
+   * @param folder where the player's book is kept
+   */
+  public void unearn(Path folder, MyGame game) {
+    synchronized (Book.LOCK) {
+      Book book = Book.open(folder, me, today);
+      Bookkeeper.leave(book, game);
+      book.save();
+    }
+  }
+
   public List<YearMonth> months() {
     return Month.with(games);
   }
@@ -205,10 +219,19 @@ public record Progress(
         String id = directory.id(name);
         if (tracks.containsKey(id)) hung.add(id);
       }
-      tracks.forEach(
-          (id, t) -> {
-            if (t.points().size() >= PLATE_GAMES && t.sd() <= PLATE_SD) hung.add(id);
-          });
+      // those the player has met most come first: a large library knows more people than a wall
+      // holds
+      tracks.entrySet().stream()
+          .filter(e -> e.getValue().points().size() >= PLATE_GAMES && e.getValue().sd() <= PLATE_SD)
+          .map(Map.Entry::getKey)
+          .sorted(
+              Comparator.comparingInt((String id) -> -met(score, id))
+                  .thenComparingInt(id -> -tracks.get(id).points().size())
+                  .thenComparing(Comparator.naturalOrder()))
+          .filter(id -> !hung.contains(id))
+          .limit(Math.max(0, PLATES - hung.size()))
+          .toList()
+          .forEach(hung::add);
       for (int i = mine.size() - 1; i >= 0 && hung.size() < PLATES; i--) {
         String id = directory.id(mine.get(i).opponent());
         if (tracks.containsKey(id)) hung.add(id);
@@ -253,6 +276,11 @@ public record Progress(
           Set.copyOf(trained),
           ranked,
           Map.copyOf(shown));
+    }
+
+    private static int met(Map<String, int[]> score, String id) {
+      int[] s = score.get(id);
+      return s == null ? 0 : s[0] + s[1];
     }
 
     /** The player's plates of earlier: where they stood, as far as it was another place. */

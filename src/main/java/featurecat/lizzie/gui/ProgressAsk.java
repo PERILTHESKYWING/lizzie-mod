@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.explorer.GameDates;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dialog;
@@ -10,6 +11,7 @@ import java.awt.RenderingHints;
 import java.awt.Window;
 import java.io.File;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -28,10 +30,29 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 /** What the progress window asks in a window of its own: names, and files. */
 final class ProgressAsk {
-  private final ProgressTexts texts;
+  /** Where the folder of the kifus picked last is remembered. */
+  private static final String FOLDER = "kifus";
 
-  ProgressAsk(ProgressTexts texts) {
+  private final ProgressTexts texts;
+  private final ProgressSeen seen;
+
+  ProgressAsk(ProgressTexts texts, ProgressSeen seen) {
     this.texts = texts;
+    this.seen = seen;
+  }
+
+  /** Opens where kifus were found last time, or in the user's own folder. */
+  private JFileChooser chooser(String title) {
+    String last = seen.text(FOLDER);
+    JFileChooser chooser = new JFileChooser(last.isEmpty() ? null : last);
+    chooser.setDialogTitle(texts.get(title));
+    return chooser;
+  }
+
+  private boolean picked(JFileChooser chooser, Component over) {
+    if (chooser.showOpenDialog(over) != JFileChooser.APPROVE_OPTION) return false;
+    seen.put(FOLDER, chooser.getCurrentDirectory().getPath());
+    return true;
   }
 
   /**
@@ -77,15 +98,54 @@ final class ProgressAsk {
 
   /** Asks for SGF files, archives and folders; the collection is named after where they lie. */
   void files(Component over, BiConsumer<List<Path>, String> then) {
-    JFileChooser chooser = new JFileChooser();
-    chooser.setDialogTitle(texts.get("people.add"));
+    JFileChooser chooser = chooser("people.add");
     chooser.setMultiSelectionEnabled(true);
     chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
     chooser.setFileFilter(new FileNameExtensionFilter("SGF / ZIP", "sgf", "zip"));
-    if (chooser.showOpenDialog(over) != JFileChooser.APPROVE_OPTION) return;
+    if (!picked(chooser, over)) return;
     File[] picked = chooser.getSelectedFiles();
     if (picked == null || picked.length == 0) return;
     then.accept(Arrays.stream(picked).map(File::toPath).toList(), collection(picked[0]));
+  }
+
+  /** Asks for SGF files, archives and folders. */
+  void kifus(Component over, Consumer<List<Path>> then) {
+    files(over, (files, collection) -> then.accept(files));
+  }
+
+  /** Asks for one folder. */
+  void folder(Component over, Consumer<Path> then) {
+    JFileChooser chooser = chooser("games.addFolder");
+    chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+    if (!picked(chooser, over)) return;
+    if (chooser.getSelectedFile() != null) then.accept(chooser.getSelectedFile().toPath());
+  }
+
+  /** Asks for the player's name on Fox. */
+  void name(Component over, Consumer<String> then) {
+    Slip slip = new Slip(over, texts, texts.get("games.addFox"), texts.get("games.addFoxAbout"));
+    slip.ask("", written -> "", name -> name.isBlank() ? null : name.strip(), then);
+  }
+
+  /**
+   * Asks for the day of a game, written in any way.
+   *
+   * @param day the day it has now, or null: then today is offered
+   */
+  void date(Component over, LocalDate day, Consumer<LocalDate> then) {
+    LocalDate today = LocalDate.now();
+    GameDates.Order order = GameDates.order(List.of(), today, GameDates.country());
+    Slip slip = new Slip(over, texts, texts.get("games.when"), texts.get("games.whenAbout"));
+    slip.ask(
+        (day == null ? today : day).toString(),
+        written -> {
+          LocalDate read = GameDates.typed(written, order, today);
+          return read == null
+              ? texts.get("games.noDay")
+              : texts.dayName(read) + ", " + texts.dayAndYear(read);
+        },
+        written -> GameDates.typed(written, order, today),
+        then);
   }
 
   /** A folder gives its name, an archive its own without the ending, a file that of its folder. */
@@ -168,7 +228,7 @@ final class ProgressAsk {
   }
 
   /** A few lines of words. */
-  private static final class Words extends JComponent {
+  static final class Words extends JComponent {
     private final String words;
     private final int width;
 

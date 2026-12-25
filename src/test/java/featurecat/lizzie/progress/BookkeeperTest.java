@@ -321,4 +321,31 @@ class BookkeeperTest {
     assertTrue(
         Files.readString(file.resolveSibling(file.getFileName() + ".broken")).endsWith("\"key\""));
   }
+
+  @Test
+  void aGameThatDoesNotCountAfterAllTakesWhatItEarnedWithIt() {
+    MyGame first = game(1, FIRST, 1, 3, null, "B+R");
+    MyGame wrong = game(2, FIRST.plusDays(1), 1, 6, null, "B+0.5");
+    Book book = Book.open(folder, "me", FIRST);
+    Ledger before = ledger(book, List.of(first), List.of(), FIRST);
+    Ledger both = ledger(book, List.of(first, wrong), List.of(), FIRST.plusDays(1));
+    assertTrue(earned(both).contains(Feat.DRAGON));
+    Bookkeeper.leave(book, wrong);
+    Ledger after = ledger(book, List.of(first), List.of(), FIRST.plusDays(1));
+    assertEquals(before.points(), after.points());
+    assertEquals(earned(before), earned(after));
+    Bookkeeper.leave(book, wrong);
+    assertEquals(after.points(), ledger(book, List.of(first), List.of(), FIRST).points());
+  }
+
+  @Test
+  void whatWasReachedWithoutAGameOutlivesIt() {
+    MyGame dragon = game(1, FIRST, 1, 6, null, "B+R");
+    MyGame another = game(2, FIRST, 1, 6, null, "B+R");
+    Book book = Book.open(folder, "me", FIRST);
+    ledger(book, List.of(dragon, another), List.of(), FIRST);
+    Bookkeeper.leave(book, another);
+    Ledger one = ledger(book, List.of(dragon), List.of(), FIRST);
+    assertEquals(EnumSet.of(Feat.STRONGER, Feat.DRAGON), earned(one));
+  }
 }

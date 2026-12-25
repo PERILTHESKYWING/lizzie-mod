@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.rating.SkillModel;
 import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -85,6 +86,12 @@ final class ProgressTexts {
     return format("level." + scale(grade), Integer.toString(grade >= 1 ? grade : 1 - grade));
   }
 
+  /** A rank as a record gives it, in the player's own language: 3级 is 3 kyu. */
+  String rank(String declared) {
+    double level = SkillModel.declared(declared);
+    return level < 10 ? grade(gradeOf(level)) : declared.strip();
+  }
+
   /** The whole grade of a level: 3.8 is 3 for 3 dan; 1 kyu is 0, 2 kyu is -1 and so on. */
   static int gradeOf(double level) {
     return level >= 1 ? (int) Math.floor(level) : 1 - (int) Math.floor(2 - level);
@@ -126,6 +133,13 @@ final class ProgressTexts {
   /** Sentences one after another, with a space where the language has one. */
   String sentences(List<String> all) {
     return String.join(writesCharacters() ? "" : " ", all);
+  }
+
+  /** Things one after another, with the comma of the language. */
+  String list(List<String> all) {
+    String language = locale().getLanguage();
+    return String.join(
+        language.equals("zh") ? "\uFF0C" : language.equals("ja") ? "\u3001" : ", ", all);
   }
 
   /** Whether the reader's language is written in Chinese characters. */

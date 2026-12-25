@@ -109,6 +109,12 @@ interface StudyDesk extends HumanNetworkSource {
   /** Opens the progress window. */
   default void showProgress() {}
 
+  /** The app has started: what Progress does in the background may begin. */
+  default void beginProgress() {}
+
+  /** The app closes. */
+  default void closeProgress() {}
+
   /** Something was trained: the day counts for the player's streak. */
   default void trained() {}
 

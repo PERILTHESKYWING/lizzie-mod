@@ -2,6 +2,7 @@ package featurecat.lizzie.explorer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -12,6 +13,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -167,5 +170,51 @@ class ImportedDatesTest {
     assertTrue(KifuFiles.since(folder.resolve("kifus"), now).isEmpty());
     Files.setLastModifiedTime(old, FileTime.fromMillis(now + 1000));
     assertEquals(List.of(old), KifuFiles.since(folder.resolve("kifus"), now));
+  }
+
+  @Test
+  void blackIsNotTheNameOfAPlayer() throws IOException {
+    GameMetadata both = only(add(file("one.sgf", sgf("PB[Black]PW[White]", 11))));
+    assertEquals("", both.blackPlayer());
+    assertEquals("", both.whitePlayer());
+    GameMetadata named = only(add(file("Ann vs Bob.sgf", sgf("PB[Player 1]PW[Player 2]", 12))));
+    assertEquals("Ann", named.blackPlayer());
+    assertEquals("Bob", named.whitePlayer());
+    GameMetadata side = only(add(file("two.sgf", sgf("PB[\u9ed1\u65b9]PW[Whitefield]", 13))));
+    assertEquals("", side.blackPlayer());
+    assertEquals("Whitefield", side.whitePlayer());
+  }
+
+  @Test
+  void aGameGivenAsTextComesInWithWhereItIsFrom() throws Exception {
+    try (OpeningExplorerService service =
+        new OpeningExplorerService(folder.resolve("other"), Runnable::run)) {
+      CompletableFuture<OpeningImporter.Report> came = new CompletableFuture<>();
+      service.importRecords(
+          List.of(sgf("PB[me]PW[Bob]DT[2025-03-04]", 14)),
+          "Pasted game",
+          "My games",
+          came::complete,
+          why -> came.completeExceptionally(new IOException(why)));
+      OpeningImporter.Report report = came.get(20, TimeUnit.SECONDS);
+      assertEquals(1, report.gamesAdded());
+      int id = report.ids().get(0);
+      GameMetadata m = service.now(d -> d.metadata(id));
+      assertEquals("Pasted game", m.source());
+      assertEquals(
+          "My games",
+          service.now(d -> d.collections().get(0).name()),
+          "in a collection of its own");
+      assertEquals(
+          "gone",
+          assertThrows(
+                  IOException.class,
+                  () ->
+                      service.now(
+                          d -> {
+                            throw new IOException("gone");
+                          }))
+              .getMessage());
+    }
   }
 }

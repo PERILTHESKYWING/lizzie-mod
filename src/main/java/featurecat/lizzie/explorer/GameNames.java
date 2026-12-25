@@ -16,12 +16,33 @@ final class GameNames {
   private static final Pattern RESULT =
       Pattern.compile(
           "(?i)[\\s_\\-(\\[]([bw]\\+(?:r(?:esign)?|t(?:ime)?|\\d{1,3}(?:\\.\\d{1,2})?))\\b");
+
+  /** What programs write for a player nobody named. */
+  private static final Pattern NOBODY =
+      Pattern.compile(
+          "(?i)\\s*(?:black|white|player\\s*[12ab]?|unknown|anonymous|n/?a|\\?+|-+|"
+              + "(?:执|執)?[黑白](?:方|棋)?|黒|흑|백|未知|無名|无名)\\s*");
+
   private static final int LONGEST = 40;
 
   private GameNames() {}
 
-  /** Fills in the players when the record names neither, and the result when it has none. */
+  /** The name a record gives, "" when it only says "Black" or the like. */
+  static String somebody(String name) {
+    return NOBODY.matcher(name).matches() ? "" : name;
+  }
+
+  /**
+   * Fills in the players when the record names neither, and the result when it has none. "Black" is
+   * no name: with it every such game would be one player's.
+   */
   static GameMetadata fill(GameMetadata m, String path, GameDates.Order order, LocalDate today) {
+    String blackSaid = somebody(m.blackPlayer());
+    String whiteSaid = somebody(m.whitePlayer());
+    if (blackSaid.length() + whiteSaid.length()
+        < m.blackPlayer().length() + m.whitePlayer().length()) {
+      m = m.withPlayers(blackSaid, whiteSaid, m.result());
+    }
     if (!m.blackPlayer().isEmpty() || !m.whitePlayer().isEmpty()) return m;
     String name = path.substring(path.lastIndexOf('/') + 1).replaceFirst("(?i)\\.sgf$", "");
     String result = m.result();

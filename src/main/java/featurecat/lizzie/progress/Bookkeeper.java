@@ -104,6 +104,19 @@ final class Bookkeeper {
     }
   }
 
+  /**
+   * Takes a game out again: it was entered with a wrong date, or did not belong here. What was
+   * reached from its day on goes too, and comes back with the next account where it was earned
+   * without it.
+   */
+  static void leave(Book book, MyGame g) {
+    if (book.games.remove(key(g)) == null) return;
+    book.climbs.removeIf(g.day()::equals);
+    for (List<Book.Step> steps : book.steps.values()) {
+      steps.removeIf(s -> !s.day().isBefore(g.day()));
+    }
+  }
+
   private static boolean counts(MyGame g, LocalDate since, LocalDate today) {
     // a record from the time zone next door may already be from tomorrow
     return g.day() != null && !g.day().isBefore(since) && !g.day().isAfter(today.plusDays(1));

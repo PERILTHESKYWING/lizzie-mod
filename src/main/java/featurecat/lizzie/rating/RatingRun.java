@@ -69,6 +69,8 @@ public final class RatingRun {
   private final String network;
   private final Listener listener;
   private final boolean stories;
+  private int atOnce = IN_FLIGHT;
+  private Runnable before = () -> {};
   private volatile boolean stopped;
   private volatile GameEngine engine;
   private final Deque<InFlight> inFlight = new ArrayDeque<>();
@@ -111,6 +113,16 @@ public final class RatingRun {
   }
 
   /**
+   * Leaves the computer room for other things: one game at a time, and {@code before} is called
+   * before each one goes to the engine; it may wait, or {@link #stop} the run.
+   */
+  public RatingRun gently(Runnable before) {
+    this.atOnce = 1;
+    this.before = before;
+    return this;
+  }
+
+  /**
    * @param analyse false to only sort the games into rated, unratable and still to analyse
    */
   public void run(boolean analyse) {
@@ -119,7 +131,7 @@ public final class RatingRun {
       for (int id : games) {
         if (stopped) break;
         step(id, analyse);
-        while (inFlight.size() >= IN_FLIGHT && !stopped) finish(inFlight.poll());
+        while (inFlight.size() >= atOnce && !stopped) finish(inFlight.poll());
       }
       while (!inFlight.isEmpty() && !stopped) finish(inFlight.poll());
     } catch (IOException | RuntimeException e) {
@@ -162,6 +174,8 @@ public final class RatingRun {
       listener.pending(id);
       return;
     }
+    before.run();
+    if (stopped) return;
     if (engine == null) {
       engine = starter.start();
       if (stopped) return;
