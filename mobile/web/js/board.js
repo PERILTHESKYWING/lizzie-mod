@@ -41,6 +41,13 @@ export class Board {
     return b;
   }
 
+  /** How many more stones Black has played (or was given) than White, taken ones included. */
+  ahead() {
+    let ahead = this.taken[2] - this.taken[1];
+    for (const c of this.stones) if (c) ahead += c === 1 ? 1 : -1;
+    return ahead;
+  }
+
   at(x, y) {
     return this.stones[y * this.size + x];
   }

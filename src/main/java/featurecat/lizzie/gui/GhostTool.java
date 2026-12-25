@@ -47,7 +47,7 @@ final class GhostTool implements StudyTool {
   private final StudyStoneButton whiteStone;
   private final StudyText about = StudyText.muted("");
   private final StudyRow sides;
-  private final StudyTally tally = new StudyTally(this::filter);
+  private final StudyTally tally;
   private final StudyText same = StudyText.body("");
   private final StudyColumn list = new StudyColumn(StudyUi.PAD - 8);
   private final StudyButton play;
@@ -79,6 +79,7 @@ final class GhostTool implements StudyTool {
     this.study = new GhostStudy(desk.engine(), desk.lens());
     this.marks = new StudyMarks(desk, this);
     this.notice = new StudyNotice(desk);
+    this.tally = new StudyTally(this::filter, desk.isLow());
     blackStone = new StudyStoneButton(true, StudyTexts.get("Study.black"), () -> side(true));
     whiteStone = new StudyStoneButton(false, StudyTexts.get("Study.white"), () -> side(false));
     sides = StudyRow.natural(4, blackStone, whiteStone);

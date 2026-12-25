@@ -5,11 +5,17 @@ on:
     paths:
       - 'mobile/**'
       - '.github/workflows/mobile-app.yml'
+      # the training tools are the desktop's own classes, see mobile/logic/sources.txt
+      - 'src/main/java/featurecat/lizzie/**'
+      - 'src/main/resources/**'
   push:
     branches: [main]
     paths:
       - 'mobile/**'
       - '.github/workflows/mobile-app.yml'
+      # the training tools are the desktop's own classes, see mobile/logic/sources.txt
+      - 'src/main/java/featurecat/lizzie/**'
+      - 'src/main/resources/**'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +26,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Most pull requests of the desktop have nothing to do with the phone. On main it is always built:
+  # a run may have taken the place of one that did have to.
+  touched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      yes: ${{ steps.look.outputs.yes }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: look
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || git diff --name-only HEAD^1 HEAD | mobile/logic/touched.sh; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: touched
+    if: needs.touched.outputs.yes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -42,6 +67,14 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check numpy
           mobile/engine/fetch_net.sh
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: mobile/logic/pom.xml
+      - name: Make the training tools of the desktop's code
+        run: sh mobile/logic/build.sh
       - name: Test
         run: npm --prefix mobile test
       - name: Build

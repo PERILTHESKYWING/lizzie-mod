@@ -1,12 +1,7 @@
 package featurecat.lizzie.analysis;
 
 import featurecat.lizzie.opponent.Lookahead;
-import featurecat.lizzie.opponent.MoveOption;
-import featurecat.lizzie.opponent.OpponentBoard;
-import featurecat.lizzie.opponent.StyleWeights;
-import featurecat.lizzie.opponent.Turn;
 import featurecat.lizzie.rules.Board;
-import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.training.HumanSlPlaySettings;
 import featurecat.lizzie.training.PositionReview;
@@ -23,9 +18,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * One turn of the AI in a coaching game: a search with the level's settings, the odds that players
- * of its rank play each move (see {@link HumanSlChosenMove}), what its style thinks of them, and
- * one draw.
+ * One turn of the AI in a coaching game: a search with the level's settings, then the choice of
+ * {@link OpponentPick}, which may ask what the player would face after a move.
  */
 final class OpponentTurn {
   /** The engine questions of a turn; {@code HumanSlAnalysisRunner} answers them. */
@@ -37,9 +31,6 @@ final class OpponentTurn {
     /** Asks at once; an answer that did not come in time is null. */
     List<JSONObject> askAll(List<JSONObject> requests, Duration timeout) throws IOException;
   }
-
-  /** When the human policy is mostly pass, the game is over for players of that rank. */
-  static final double HUMAN_PASS_SHARE = 0.5;
 
   /** Visits for each position a style looks ahead to. */
   static final int LOOKAHEAD_VISITS = 60;
@@ -66,106 +57,10 @@ final class OpponentTurn {
       throws IOException, TimeoutException {
     long startedNanos = System.nanoTime();
     JSONObject response = engine.ask(searchRequest(engine.newId("play"), position, play), timeout);
-    Object policy = HumanSlAnalysisRunner.extractHumanPolicy(response);
-    if (policy == null) {
-      return Optional.empty();
-    }
-    BoardData data = position.getData();
-    int width = Board.boardWidth;
-    int height = Board.boardHeight;
-    double topShare =
-        HumanPolicySampler.topShare(
-            HumanSlAnalysisRunner.policyMoves(policy, width, height, data.stones, false));
-    List<HumanLikeMoveSelector.Candidate> moves =
-        HumanSlAnalysisRunner.policyMoves(policy, width, height, data.stones, allowPass);
-    SearchView view = SearchView.of(response);
-    if (allowPass && view.passEnds(position)) {
-      return Optional.of(view.choice("pass", topShare));
-    }
-    if (allowPass
-        && view.topMove() != null
-        && HumanPolicySampler.passShare(moves) >= HUMAN_PASS_SHARE) {
-      // Players of this rank would pass, but KataGo still sees a point that matters, such as a
-      // dame or a needed connection. What is left of the human policy here is noise.
-      return Optional.of(view.choice(view.topMove(), topShare));
-    }
-    JSONArray moveInfos = response.optJSONArray("moveInfos");
-    HumanSlChosenMove.Weights weights =
-        HumanSlChosenMove.weights(moveInfos, moves, play, allowPass);
     Duration left = timeout.minusNanos(System.nanoTime() - startedNanos);
     boolean time = left.toNanos() > (1.0 - LOOKAHEAD_AFTER) * timeout.toNanos();
-    double[] styled =
-        inStyle(weights, moveInfos, moves, time ? lookahead(left.dividedBy(2)) : Lookahead.NONE);
-    String move =
-        HumanSlChosenMove.draw(
-            weights.moves(), styled, play, data.moveNumber, width, height, random.getAsDouble());
-    return Optional.ofNullable(move).map(chosen -> view.choice(chosen, topShare));
-  }
-
-  /** The weights after the style has had its say on every move but a pass. */
-  private double[] inStyle(
-      HumanSlChosenMove.Weights weights,
-      JSONArray moveInfos,
-      List<HumanLikeMoveSelector.Candidate> human,
-      Lookahead lookahead) {
-    Map<String, JSONObject> infos = new HashMap<String, JSONObject>();
-    double best = Double.NaN;
-    for (int i = 0; moveInfos != null && i < moveInfos.length(); i++) {
-      JSONObject info = moveInfos.optJSONObject(i);
-      if (info != null) {
-        infos.put(info.optString("move", "").trim().toUpperCase(java.util.Locale.ROOT), info);
-        if (info.optInt("order", i) == 0) {
-          best = info.optDouble("scoreLead", Double.NaN);
-        }
-      }
-    }
-    Map<String, Double> shares = new HashMap<String, Double>();
-    double all = human.stream().mapToDouble(move -> move.probability).sum();
-    for (HumanLikeMoveSelector.Candidate move : human) {
-      shares.merge(
-          move.move.trim().toUpperCase(java.util.Locale.ROOT),
-          all > 0.0 ? move.probability / all : 0.0,
-          Double::sum);
-    }
-    List<MoveOption> options = new ArrayList<MoveOption>();
-    List<Integer> places = new ArrayList<Integer>();
-    for (int i = 0; i < weights.moves().size(); i++) {
-      String move = weights.moves().get(i);
-      if (!"pass".equals(move)) {
-        places.add(i);
-        options.add(option(move, shares.getOrDefault(move, 0.0), infos.get(move), best));
-      }
-    }
-    BoardData data = position.getData();
-    Turn turn =
-        new Turn(
-            new OpponentBoard(
-                Board.boardWidth,
-                Board.boardHeight,
-                data.stones,
-                data.blackToPlay,
-                data.moveNumber),
-            options,
-            best,
-            lookahead);
-    double[] odds = places.stream().mapToDouble(place -> weights.values()[place]).toArray();
-    double[] changed = StyleWeights.apply(play.style(), turn, odds);
-    double[] styled = weights.values().clone();
-    for (int i = 0; i < changed.length; i++) {
-      styled[places.get(i)] = changed[i];
-    }
-    return styled;
-  }
-
-  private static MoveOption option(String move, double share, JSONObject info, double best) {
-    double lead = info == null ? Double.NaN : info.optDouble("scoreLead", Double.NaN);
-    return new MoveOption(
-        move,
-        share,
-        info == null ? 0 : info.optInt("visits", 0),
-        lead,
-        info == null ? Double.NaN : info.optDouble("scoreStdev", Double.NaN),
-        Math.max(0.0, best - lead));
+    return new OpponentPick(response, position, play)
+        .choose(allowPass, time ? lookahead(left.dividedBy(2)) : Lookahead.NONE, random);
   }
 
   private Lookahead lookahead(Duration timeout) {
@@ -181,8 +76,7 @@ final class OpponentTurn {
           if (answers.get(i) != null) {
             reviews.put(
                 moves.get(i),
-                HumanSlAnalysisRunner.parseReview(
-                    answers.get(i), null, Board.boardWidth, Board.boardHeight));
+                HumanSlAnswers.review(answers.get(i), null, Board.boardWidth, Board.boardHeight));
           }
         }
       } catch (IOException e) {

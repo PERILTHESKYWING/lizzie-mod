@@ -9,6 +9,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import org.json.JSONObject;
 
 /**
@@ -105,7 +106,16 @@ public final class StudyEngine implements AutoCloseable {
    * CancellationException} when {@code job} was cancelled first.
    */
   public CompletableFuture<StudyAnswer> ask(StudyQuery query, Job job) {
-    CompletableFuture<StudyAnswer> done = new CompletableFuture<>();
+    return ask(query, job, StudyAnswer::parse);
+  }
+
+  /** As {@link #ask(StudyQuery, Job)}, with KataGo's answer as it came. */
+  public CompletableFuture<JSONObject> askRaw(StudyQuery query, Job job) {
+    return ask(query, job, reply -> reply);
+  }
+
+  private <T> CompletableFuture<T> ask(StudyQuery query, Job job, Function<JSONObject, T> reader) {
+    CompletableFuture<T> done = new CompletableFuture<>();
     synchronized (this) {
       if (closed) {
         done.cancel(false);
@@ -114,13 +124,14 @@ public final class StudyEngine implements AutoCloseable {
       waiting++;
       if (stop != null) stop.cancel(false);
       stop = null;
-      askers.execute(() -> answer(query, job, done));
+      askers.execute(() -> answer(query, job, reader, done));
     }
     return done;
   }
 
-  private void answer(StudyQuery query, Job job, CompletableFuture<StudyAnswer> done) {
-    StudyAnswer answer = null;
+  private <T> void answer(
+      StudyQuery query, Job job, Function<JSONObject, T> reader, CompletableFuture<T> done) {
+    T answer = null;
     Throwable failure = null;
     try {
       if (job.isCancelled()) throw new CancellationException();
@@ -130,7 +141,7 @@ public final class StudyEngine implements AutoCloseable {
           running.request(query.json().put("id", "study-" + nextId.incrementAndGet()), TIMEOUT);
       if (reply.has("error")) throw new java.io.IOException("KataGo: " + reply.optString("error"));
       if (job.isCancelled()) throw new CancellationException();
-      answer = StudyAnswer.parse(reply);
+      answer = reader.apply(reply);
     } catch (Exception e) {
       failure = e;
     } finally {

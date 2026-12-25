@@ -133,6 +133,7 @@ final class MyGamesHome implements MyGames.Listener, MyGamesTool.Opener {
   public void follow(String name) {
     desk.settings().put(NAME_KEY, name);
     games.follow(name);
+    games.look(); // someone waits for it
   }
 
   @Override

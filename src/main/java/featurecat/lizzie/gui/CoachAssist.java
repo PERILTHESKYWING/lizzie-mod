@@ -30,6 +30,13 @@ final class CoachAssist {
   private int hintArea = -1;
   private int hintsUsed;
 
+  CoachAssist() {}
+
+  /** For a game that goes on after {@code hintsUsed} hints. */
+  CoachAssist(int hintsUsed) {
+    this.hintsUsed = hintsUsed;
+  }
+
   CoachBoardMarks marks() {
     return marks;
   }

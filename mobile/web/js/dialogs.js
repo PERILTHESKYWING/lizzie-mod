@@ -1,11 +1,10 @@
-import { RANKS } from './bot.js';
+import { levelOf, report } from './coach.js';
 import * as fox from './fox.js';
 import { inWords } from './match.js';
 import { set, settings } from './settings.js';
 import * as store from './store.js';
 import { ask, dialog, el, field, row, segments, select } from './ui.js';
 
-export const levels = RANKS.map((r) => [r, r.replace('k', ' kyu').replace('d', ' dan')]);
 const RULES = [['Chinese', 'Chinese'], ['Japanese', 'Japanese']];
 
 /** About how long something takes: "20 s", "4 min". */
@@ -15,13 +14,27 @@ export function howLong(ms) {
   return s < 90 ? `about ${Math.max(5, Math.round(s / 5) * 5)} s` : `about ${Math.round(s / 60)} min`;
 }
 
-/** Opponent, colour, board, handicap, komi and rules. `going` leaves out what a running game has. */
-export function newGame(going = false) {
-  const o = { ...settings.opponent };
+/**
+ * Opponent, colour, board, handicap, komi and rules.
+ * @param coach what the AI Coach offers: {levels, styles, modes, usual}
+ * @param going leaves out what a running game has
+ * @param wish what is chosen at first instead of the last game's
+ */
+export function newGame(coach, { going = false, wish = {} } = {}) {
+  const o = { ...settings.opponent, ...wish };
+  o.level = levelOf(o, coach);
+  /* a ghost is there only after it was made */
+  if (!coach.styles.some((s) => s.id === o.style)) o.style = coach.styles[0].id;
   const komi = el('input', { type: 'number', step: '0.5', min: '-100', max: '100', value: String(o.komi), inputmode: 'decimal' });
   const usual = () => (o.handicap ? 0.5 : o.rules === 'Japanese' ? 6.5 : 7.5);
-  const level = field('Level', select(levels, o.rank, (v) => {
-    o.rank = v;
+  const level = field('Level', select(coach.levels.map((l) => [l.id, `${l.name} · ${l.detail}`]), o.level, (v) => {
+    o.level = v;
+  }));
+  const style = field('Style', select(coach.styles.map((s) => [s.id, s.name]), o.style, (v) => {
+    o.style = v;
+  }));
+  const mode = field('Mode', select(coach.modes.map((m) => [m.id, m.name]), o.mode, (v) => {
+    o.mode = v;
   }));
   const visits = row('Visits', segments([[1, '1'], [10, '10'], [50, '50'], [200, '200']], o.visits, (v) => {
     o.visits = v;
@@ -30,7 +43,7 @@ export function newGame(going = false) {
     o.colour = v;
   }));
   const fit = () => {
-    level.hidden = o.kind !== 'human';
+    level.hidden = style.hidden = mode.hidden = o.kind !== 'human';
     visits.hidden = o.kind !== 'katago';
     colour.hidden = o.kind === 'none';
   };
@@ -41,7 +54,7 @@ export function newGame(going = false) {
     row('Opponent', segments(kinds, o.kind, (v) => {
       o.kind = v;
       fit();
-    })), level, visits, colour,
+    })), level, style, mode, visits, colour,
   ];
   if (!going) {
     body.push(
@@ -135,8 +148,9 @@ export async function savedGames(now) {
 }
 
 /** Finished games of a Fox account. Resolves with {sgf} or null. */
-export function foxGames() {
-  const input = el('input', { type: 'text', inputmode: 'text', value: settings.fox, placeholder: 'Fox ID or share link', autocomplete: 'off', spellcheck: false });
+/** @param pc Lizzie on the computer, which finds an account by its name */
+export function foxGames(pc) {
+  const input = el('input', { type: 'text', inputmode: 'text', value: settings.fox, placeholder: 'Fox name, ID or share link', autocomplete: 'off', spellcheck: false });
   const list = el('div', { className: 'list' });
   const say = (text) => list.replaceChildren(el('p', {}, text));
   return dialog('Fox Kifu', (close) => {
@@ -166,27 +180,30 @@ export function foxGames() {
     };
     const search = async (e) => {
       if (e) e.preventDefault();
-      const what = fox.understand(input.value);
-      if (!what) {
-        say('Type the number of the account, not its name. Lizzie on your computer shows it in Fox Kifu behind the name, in brackets.');
-        return;
-      }
-      if (what.game) {
-        open(what.game);
+      const name = input.value.trim();
+      if (!name) return;
+      const { game } = fox.understand(name) || {};
+      if (game) {
+        open(game);
         return;
       }
       input.blur();
-      set({ fox: what.uid });
       say('Loading…');
       try {
+        const uid = await fox.uidOf(name, pc);
+        if (!uid) {
+          say(`Fox has no player called ${name}.`);
+          return;
+        }
+        set({ fox: name });
         list.replaceChildren();
-        if (!(await more(what.uid, '0'))) say('Fox shows no games for this account.');
+        if (!(await more(uid, '0'))) say('Fox shows no games for this account.');
       } catch (error) {
         say(error.message);
       }
     };
     if (settings.fox) search();
-    else say('Type the number of a Fox account, or paste the share link of a game.');
+    else say('Type a Fox name, which your PC looks up, or the number of an account. The share link of a game works too.');
     return [el('form', { className: 'search', onsubmit: search }, input, el('button', { className: 'main' }, 'Search')), list];
   });
 }
@@ -204,11 +221,14 @@ export function autoAnalysis(moves, pc, ms, lanes) {
       [{ near: 8, far: 300 }, 'Normal', 'The graph and the best moves.'],
       [{ near: 30, far: 2000 }, 'Deep', 'Surer about hard moves.'],
     ].map(([o, label, what]) => el('button', { type: 'button', onclick: () => close(o) },
-      el('span', {}, label), el('small', {}, [what, rate(o)].filter(Boolean).join(' ').replace(/ about/, ' About')))))].filter(Boolean), [['Cancel', null]]);
+      el('span', {}, label), el('small', {}, [what, rate(o).replace('about', 'About')].filter(Boolean).join(' ')))))].filter(Boolean), [['Cancel', null]]);
 }
 
-export function matchOver(result) {
-  return dialog('Game over', () => el('p', {}, inWords(result)), [['Close', null], ['Auto analysis', 'analyse', true]]);
+/** @param state what the coach says of the game, or null; resolves with "analyse", "again" or {go: number} */
+export function matchOver(result, state = null) {
+  return dialog('Game over', (close) => (state && state.summary
+    ? report(state, inWords(result), (go) => close({ go })) : el('p', {}, inWords(result))),
+  [['Close', null], ['Play again', 'again'], ['Auto analysis', 'analyse', true]]);
 }
 
 export function about(version) {

@@ -74,7 +74,7 @@ final class HowHardTool implements StudyTool {
   private final StudyRankPicker rank;
   private final StudyButton mistakesTab;
   private final StudyButton nextTab;
-  private final StudyTally tally = new StudyTally(this::filter);
+  private final StudyTally tally;
   private final StudyNotice notice;
   private final StudyColumn list = new StudyColumn();
   private final StudyButton grill;
@@ -102,6 +102,7 @@ final class HowHardTool implements StudyTool {
     this.study = new GameStudy(desk.engine(), desk.lens());
     this.losses = new PointLoss(desk.engine());
     this.notice = new StudyNotice(desk);
+    this.tally = new StudyTally(this::filter, desk.isLow());
     this.marks = new StudyMarks(desk, this);
     blackStone = new StudyStoneButton(true, StudyTexts.get("Study.black"), () -> side(true));
     whiteStone = new StudyStoneButton(false, StudyTexts.get("Study.white"), () -> side(false));
@@ -124,9 +125,9 @@ final class HowHardTool implements StudyTool {
     who.add(rank, BorderLayout.EAST);
     head.put(who, 0);
     head.put(StudyRow.equal(6, mistakesTab, nextTab), 10);
-    head.put(tally, 18);
+    head.put(tally, desk.isLow() ? 12 : 18);
     head.put(notice.view(), 18);
-    head.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+    head.setBorder(BorderFactory.createEmptyBorder(0, 0, desk.isLow() ? 4 : 10, 0));
     view.add(head, BorderLayout.NORTH);
     StudyColumn inset = new StudyColumn(StudyUi.PAD - 8);
     inset.put(list, 0);

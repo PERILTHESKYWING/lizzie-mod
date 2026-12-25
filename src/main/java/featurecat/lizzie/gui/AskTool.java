@@ -274,6 +274,7 @@ final class AskTool implements StudyTool {
   // A question in words
 
   private void lookForModel() {
+    if (models == null) return;
     talking.execute(
         () -> {
           AskModels.Talk found = null;
@@ -290,6 +291,7 @@ final class AskTool implements StudyTool {
 
   private void showFoot() {
     foot.clear();
+    if (models == null) return;
     if (talk == null) {
       foot.put(connectAbout, 12);
       foot.put(connect, 10);

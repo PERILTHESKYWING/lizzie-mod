@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.phone.PhoneGames;
 import featurecat.lizzie.phone.PhoneHost;
+import featurecat.lizzie.phone.PhonePlayers;
 import featurecat.lizzie.phone.PhoneQuestions;
 import featurecat.lizzie.study.StudyEngine;
 import java.awt.Window;
@@ -31,6 +32,7 @@ final class PhoneHome {
   private final Supplier<Path> folder;
   private final PhoneHost.Vault vault;
   private PhoneGames games;
+  private PhonePlayers players;
   private PhoneHost host;
   private PhoneDialog dialog;
 
@@ -103,11 +105,12 @@ final class PhoneHome {
   private PhoneHost host() {
     if (host == null) {
       games = new PhoneGames(folder.get());
+      players = new PhonePlayers(new FoxImportSource()::findUid);
       host =
           new PhoneHost(
               vault,
               port(),
-              about -> new PhoneQuestions(engine.get(), games, about),
+              about -> new PhoneQuestions(engine.get(), games, players, about),
               () -> SwingUtilities.invokeLater(this::changed));
       Runtime.getRuntime().addShutdownHook(new Thread(host::close, "phone-host-close"));
     }
@@ -132,5 +135,6 @@ final class PhoneHome {
     if (host == null) return;
     host.close();
     games.close();
+    players.close();
   }
 }

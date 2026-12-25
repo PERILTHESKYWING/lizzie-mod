@@ -72,7 +72,7 @@ public final class Comebacks {
     LocalDate since = day;
     int passed = 0;
     for (AnswerLog.Answer answer : answers) {
-      LocalDate then = LocalDate.ofInstant(answer.at(), zone);
+      LocalDate then = answer.at().atZone(zone).toLocalDate();
       passed = answer.ok() ? Math.max(passed + 1, waited(since, then)) : 0;
       since = then;
       if (passed >= WAITS.length) return new Standing(WAITS.length, null);
@@ -109,7 +109,7 @@ public final class Comebacks {
   /** The mistakes that come back today, the costliest first, from as many games as possible. */
   public List<OldMistake> on(LocalDate today) {
     long done =
-        answers.stream().filter(a -> LocalDate.ofInstant(a.at(), zone).equals(today)).count();
+        answers.stream().filter(a -> a.at().atZone(zone).toLocalDate().equals(today)).count();
     List<OldMistake> due =
         mistakes.stream()
             .filter(m -> !standing(m).isGone() && !standing(m).due().isAfter(today))

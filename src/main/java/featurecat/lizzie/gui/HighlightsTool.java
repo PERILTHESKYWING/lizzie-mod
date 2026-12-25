@@ -40,6 +40,11 @@ final class HighlightsTool implements StudyTool {
     /** Puts the file on the clipboard. */
     void copy(Path file);
 
+    /** Whether there is a place to save it to besides that. */
+    default boolean saves() {
+      return true;
+    }
+
     /** Asks where to save a file called {@code name}; empty when the user thought better of it. */
     java.util.Optional<Path> saveAs(String name);
   }
@@ -77,7 +82,7 @@ final class HighlightsTool implements StudyTool {
     this.notice = new StudyNotice(desk);
     copy = StudyButton.main(StudyTexts.get("Study.reel.copy"), this::copy);
     save = StudyButton.plain(StudyTexts.get("Study.reel.save"), this::save);
-    buttons = StudyRow.equal(8, copy, save);
+    buttons = outlet.saves() ? StudyRow.equal(8, copy, save) : StudyRow.equal(8, copy);
     lookLater = new Timer(LOOK_MILLIS, event -> look());
     lookLater.setRepeats(false);
     view.setOpaque(false);

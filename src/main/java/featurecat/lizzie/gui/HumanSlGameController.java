@@ -48,7 +48,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Runs one HumanSL coaching game, optionally alongside normal foreground analysis. */
-public final class HumanSlGameController {
+public final class HumanSlGameController implements CoachGame {
   private static final Logger LOG = LoggerFactory.getLogger(LogCategories.APP);
   private static final int AI_MOVE_RETRIES = 2;
   private static final long THINK_TIME_POLL_MILLIS = 50L;
@@ -179,7 +179,8 @@ public final class HumanSlGameController {
     return teardownComplete;
   }
 
-  boolean isStopRequested() {
+  @Override
+  public boolean isStopRequested() {
     return finished;
   }
 
@@ -187,7 +188,8 @@ public final class HumanSlGameController {
     return exitInProgress;
   }
 
-  boolean isExitRecoveryPending() {
+  @Override
+  public boolean isExitRecoveryPending() {
     return exitRecoveryPending;
   }
 
@@ -232,14 +234,17 @@ public final class HumanSlGameController {
     successfulExitCompletionOverride = successCompletionOverride;
   }
 
+  @Override
   public boolean isHumanTurn() {
     return Lizzie.board.getHistory().isBlacksTurn() == humanIsBlack;
   }
 
+  @Override
   public boolean isAiThinking() {
     return aiThinking;
   }
 
+  @Override
   public boolean hasAiFailure() {
     return aiFailed;
   }
@@ -248,14 +253,17 @@ public final class HumanSlGameController {
     return config.mode.isLiveAnalysis();
   }
 
+  @Override
   public long humanElapsedMillis() {
     return humanElapsedMillis + liveElapsed(true);
   }
 
+  @Override
   public long aiElapsedMillis() {
     return aiElapsedMillis + liveElapsed(false);
   }
 
+  @Override
   public String opponentLabel() {
     switch (config.opponentPreset) {
       case MODERN_PRO:
@@ -274,7 +282,8 @@ public final class HumanSlGameController {
   }
 
   /** The opponent's style, or null when it plays naturally. */
-  String opponentStyle() {
+  @Override
+  public String opponentStyle() {
     return config.style == OpponentStyles.NATURAL
         ? null
         : OpponentStyleText.name(this::text, config.style);
@@ -551,24 +560,28 @@ public final class HumanSlGameController {
     return !finished && !exitInProgress && !isGameOver() && !counting;
   }
 
+  @Override
   public boolean isGameOver() {
     return gameResult != null;
   }
 
   /** True while KataGo counts the game after both players passed. */
+  @Override
   public boolean isCounting() {
     return counting;
   }
 
+  @Override
   public boolean humanPlaysBlack() {
     return humanIsBlack;
   }
 
+  @Override
   public double gameKomi() {
     return gameKomi;
   }
 
-  /** Stones the player and the AI have captured so far, in that order. */
+  @Override
   public int[] captures() {
     BoardHistoryNode live = liveNode;
     if (live == null) {
@@ -584,6 +597,7 @@ public final class HumanSlGameController {
    * chance around each of the player's moves, in 边下边分析 KataGo's live analysis of each position.
    * Empty in the mode that hides analysis.
    */
+  @Override
   public double[] humanWinrates() {
     if (reviewer != null) {
       return reviewer.winChances();
@@ -606,7 +620,7 @@ public final class HumanSlGameController {
     return values.stream().mapToDouble(Double::doubleValue).toArray();
   }
 
-  /** The player's last move in this game: its move number and point, or null before any. */
+  @Override
   public String lastHumanMoveText() {
     BoardData data = lastHumanMove();
     if (data == null) {
@@ -619,8 +633,8 @@ public final class HumanSlGameController {
     return MessageFormat.format(text("CoachPanel.moveAt", "Move {0}: {1}"), data.moveNumber, point);
   }
 
-  /** The number of the player's last move in this game, or 0 before any. */
-  int lastHumanMoveNumber() {
+  @Override
+  public int lastHumanMoveNumber() {
     BoardData data = lastHumanMove();
     return data == null ? 0 : data.moveNumber;
   }
@@ -637,12 +651,12 @@ public final class HumanSlGameController {
     return null;
   }
 
-  /** How the game ended, or null while it is still on. */
+  @Override
   public GameResult result() {
     return gameResult;
   }
 
-  /** The result in words, such as 黑胜 3.5 目, or empty while the game is still on. */
+  @Override
   public String resultText() {
     GameResult result = gameResult;
     if (result == null) {
@@ -768,6 +782,7 @@ public final class HumanSlGameController {
   }
 
   /** Take-backs used in this game. */
+  @Override
   public int takeBackCount() {
     return takeBacks;
   }
@@ -1573,12 +1588,13 @@ public final class HumanSlGameController {
         && trainingStartNode == currentNode;
   }
 
-  /** The ratings of the player's moves in 边下边提醒, or null in the other modes. */
-  MoveReviewer moveReviewer() {
+  @Override
+  public MoveReviewer judgedMoves() {
     return reviewer;
   }
 
-  TrainingMode mode() {
+  @Override
+  public TrainingMode mode() {
     return config.mode;
   }
 
@@ -1635,7 +1651,7 @@ public final class HumanSlGameController {
     updateTrainingBar();
   }
 
-  /** True while the AI holds its reply to a 恶手 for the player to decide. */
+  @Override
   public boolean isAwaitingDecision() {
     return heldReply != null;
   }
@@ -1700,12 +1716,13 @@ public final class HumanSlGameController {
         && isHumanTurn();
   }
 
-  CoachAssist assist() {
+  @Override
+  public CoachAssist assist() {
     return assist;
   }
 
-  /** Moves played in this game, the AI's included. */
-  int movesPlayed() {
+  @Override
+  public int movesPlayed() {
     BoardHistoryNode live = liveNode;
     return live == null || gameStartNode == null
         ? 0

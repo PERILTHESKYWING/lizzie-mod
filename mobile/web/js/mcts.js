@@ -40,10 +40,23 @@ class Node {
   }
 }
 
+/** KataGo's utility of a look, from Black's side: the win, and points that count less the more there are. */
+export function utility(look, size, centre) {
+  const spread = look.scoreDeviation || 0;
+  const wide = (scale) => Math.hypot(scale * size, spread);
+  return look.blackWin * 2 - 1 + 0.1 * bend(look.blackLead, wide(2)) + 0.3 * bend(look.blackLead - centre, wide(0.75));
+}
+
 export class Search {
-  /** @param look (position) => promise of {policy, blackWin, blackLead, scoreDeviation, ownership} */
-  constructor(position, look) {
+  /**
+   * @param look (position) => promise of {policy, blackWin, blackLead, scoreDeviation, ownership}
+   * @param wanted (point): whether a first move is looked at; null for the ones the network sees
+   * @param every whether first moves the network has no opinion of are looked at too
+   */
+  constructor(position, look, { wanted = null, every = false } = {}) {
     this.root = new Node(position);
+    this.wanted = wanted;
+    this.every = every;
     this.look = look;
     this.centre = null;
     /** Workers with nothing to do until a visit ends. */
@@ -71,15 +84,7 @@ export class Search {
   }
 
   value(look, root) {
-    const width = root.position.size;
-    const spread = look.scoreDeviation || 0;
-    const wide = (scale) => Math.hypot(scale * width, spread);
-    return {
-      win: look.blackWin,
-      lead: look.blackLead,
-      utility: look.blackWin * 2 - 1 + 0.1 * bend(look.blackLead, wide(2))
-        + 0.3 * bend(look.blackLead - (this.centre || 0), wide(0.75)),
-    };
+    return { win: look.blackWin, lead: look.blackLead, utility: utility(look, root.position.size, this.centre || 0) };
   }
 
   /** Chooses the next position to look at and marks the way there. Null: another worker is at it. */
@@ -171,8 +176,11 @@ export class Search {
   open(node, look) {
     const area = node.position.size ** 2;
     const moves = [];
+    const first = node === this.root;
     look.policy.forEach((prior, i) => {
-      if (prior >= FAINT) moves.push({ point: i === area ? PASS : i, prior, node: null });
+      const point = i === area ? PASS : i;
+      if (prior < FAINT && !(first && this.every)) return;
+      if (!first || !this.wanted || this.wanted(point)) moves.push({ point, prior, node: null });
     });
     node.moves = moves.sort((a, b) => b.prior - a.prior);
     node.look = look;

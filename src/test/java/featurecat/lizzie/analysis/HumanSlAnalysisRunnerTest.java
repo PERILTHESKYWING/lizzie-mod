@@ -925,10 +925,10 @@ class HumanSlAnalysisRunnerTest {
                   empty, Stone.BLACK, false, zobrist(empty), 1, new int[BOARD_AREA], 0, 0, 50, 0));
 
       // 40% of a 3x3 board is 3.6 points.
-      assertFalse(HumanSlAnalysisRunner.mayPass(opening));
-      assertTrue(HumanSlAnalysisRunner.mayPass(late));
-      assertTrue(HumanSlAnalysisRunner.mayPass(pass));
-      assertFalse(HumanSlAnalysisRunner.mayPass(null));
+      assertFalse(OpponentPick.mayPass(opening));
+      assertTrue(OpponentPick.mayPass(late));
+      assertTrue(OpponentPick.mayPass(pass));
+      assertFalse(OpponentPick.mayPass(null));
     }
   }
 

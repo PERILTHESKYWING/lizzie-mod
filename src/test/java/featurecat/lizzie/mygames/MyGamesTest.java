@@ -3,6 +3,7 @@ package featurecat.lizzie.mygames;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.explorer.OpeningImporter;
@@ -16,9 +17,11 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -72,12 +75,33 @@ class MyGamesTest {
     final List<String> downloads = Collections.synchronizedList(new ArrayList<>());
 
     @Override
-    public String findUid(String accountName) {
-      return accountName.equals("me") ? "7" : "";
+    public String findUid(String accountName) throws IOException {
+      later("uid");
+      return accountName.equals("me") || accountName.equals("7") ? "7" : "";
+    }
+
+    /** The questions that were answered already; null while Fox answers at once. */
+    Set<String> known;
+
+    /** Answers every question only the second time, as the phone's Fox does. */
+    private void later(String question) throws OpeningImporter.Later {
+      if (known == null || !known.add(question)) return;
+      throw new OpeningImporter.Later() {
+        @Override
+        public void then(Runnable again) {
+          again.run();
+        }
+      };
     }
 
     @Override
-    public List<OpeningImporter.FoxGame> games(String uid, String after) {
+    public String nick(String wanted, String uid) {
+      return "me";
+    }
+
+    @Override
+    public List<OpeningImporter.FoxGame> games(String uid, String after) throws IOException {
+      later("list " + after);
       assertEquals("7", uid);
       List<String> ids = List.copyOf(records.keySet());
       int from = after.equals("0") ? 0 : ids.indexOf(after) + 1;
@@ -88,6 +112,7 @@ class MyGamesTest {
 
     @Override
     public String download(String gameId) throws IOException {
+      later(gameId);
       downloads.add(gameId);
       return records.get(gameId);
     }
@@ -217,6 +242,27 @@ class MyGamesTest {
     games.look();
     until(() -> !games.isLooking());
     assertEquals(asked + 1, fox.downloads.size(), "only the game that is going on");
+  }
+
+  @Test
+  void anAccountCanBeGivenAsANumber() throws Exception {
+    fox.records.put("g1", record("Rival", "me", "W+R"));
+    start("7");
+    until(() -> ready.size() == 1);
+    assertFalse(ready.get(0).black());
+    assertEquals("7", ready.get(0).account());
+    assertEquals("Rival", ready.get(0).opponent());
+  }
+
+  @Test
+  void aFoxThatAnswersLaterIsAskedAgain() throws Exception {
+    fox.known = Collections.synchronizedSet(new HashSet<>());
+    for (int i = 0; i < 9; i++) fox.records.put("g" + i, record("me", "Rival", "W+R"));
+    start("me");
+    until(() -> games.all().size() == 9);
+    assertEquals(MyGames.NEWEST, games.games().size());
+    assertEquals(9, fox.downloads.size());
+    assertNull(games.problem());
   }
 
   @Test

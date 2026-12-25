@@ -3,13 +3,9 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.training.MoveFeedback;
-import featurecat.lizzie.training.MoveVerdict;
 import featurecat.lizzie.training.PositionReview;
-import featurecat.lizzie.training.RankAwareWinrate;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -31,7 +27,7 @@ import org.slf4j.LoggerFactory;
  * time on their own thread, in the order they were asked for. Everything else here belongs to the
  * event thread.
  */
-final class MoveReviewer {
+final class MoveReviewer extends JudgedMoves {
   private static final Logger LOG = LoggerFactory.getLogger(LogCategories.APP);
 
   /** About a second on a mid-range GPU; the time limit keeps slow engines to the same budget. */
@@ -48,8 +44,6 @@ final class MoveReviewer {
         BoardHistoryNode position, int maxVisits, Duration maxTime, Duration timeout);
   }
 
-  private record Judged(BoardHistoryNode after, MoveFeedback feedback) {}
-
   private final Engine engine;
   private final Predicate<BoardHistoryNode> inGame;
   private final Runnable changed;
@@ -59,10 +53,6 @@ final class MoveReviewer {
   /** Finished reviews by position. Only the worker touches it. */
   private final Map<BoardHistoryNode, PositionReview> reviews = new IdentityHashMap<>();
 
-  private final List<Judged> judged = new ArrayList<>();
-  private BoardHistoryNode turn;
-  private PositionReview turnReview;
-  private BoardHistoryNode judging;
   private boolean closed;
 
   /**
@@ -98,15 +88,13 @@ final class MoveReviewer {
 
   /** It is the player's turn in {@code position}: review it while they think. */
   void playerToMove(BoardHistoryNode position) {
-    turn = position;
-    turnReview = null;
+    turnIn(position);
     submit(
         () -> {
           Optional<PositionReview> review = reviewOf(position, TURN_VISITS, TURN_TIME);
           eventThread.accept(
               () -> {
-                if (!closed && turn == position) {
-                  turnReview = review.orElse(null);
+                if (!closed && reviewed(position, review.orElse(null))) {
                   changed.run();
                 }
               });
@@ -123,9 +111,7 @@ final class MoveReviewer {
       BoardHistoryNode before, BoardHistoryNode after, String move) {
     CompletableFuture<Optional<MoveFeedback>> result = new CompletableFuture<>();
     int moveNumber = after.getData().moveNumber;
-    turn = null;
-    turnReview = null;
-    judging = after;
+    judging(after);
     boolean submitted =
         submit(
             () -> {
@@ -148,7 +134,7 @@ final class MoveReviewer {
               }
             });
     if (!submitted) {
-      judging = null;
+      stopJudging();
       result.complete(Optional.empty());
     }
     return result;
@@ -156,122 +142,14 @@ final class MoveReviewer {
 
   private void record(BoardHistoryNode after, Optional<MoveFeedback> feedback) {
     if (closed) return;
-    if (judging == after) {
-      judging = null;
-    }
-    if (feedback.isPresent() && inGame.test(after)) {
-      int moveNumber = feedback.get().moveNumber();
-      judged.removeIf(entry -> entry.feedback().moveNumber() >= moveNumber);
-      judged.add(new Judged(after, feedback.get()));
-    }
+    judged(after, feedback, inGame.test(after));
     changed.run();
-  }
-
-  /** Moves were taken back down to {@code live}: forget what was said about the moves after it. */
-  void takenBack(BoardHistoryNode live) {
-    int moveNumber = live.getData().moveNumber;
-    judged.removeIf(entry -> entry.feedback().moveNumber() > moveNumber);
-    if (judging != null && judging.getData().moveNumber > moveNumber) {
-      judging = null;
-    }
-  }
-
-  /** The judged moves, in the order they were played. */
-  List<MoveFeedback> feedback() {
-    List<MoveFeedback> moves = new ArrayList<>(judged.size());
-    for (Judged entry : judged) {
-      moves.add(entry.feedback());
-    }
-    return moves;
-  }
-
-  Optional<MoveFeedback> latest() {
-    return judged.isEmpty()
-        ? Optional.empty()
-        : Optional.of(judged.get(judged.size() - 1).feedback());
-  }
-
-  /** The review of {@code position} if the player is to move there and it is done, else null. */
-  PositionReview currentReview(BoardHistoryNode position) {
-    return turn == position ? turnReview : null;
-  }
-
-  /**
-   * The moves that swung the game, its 恶手. 问题手 are counted in the history but are not key: kyu
-   * players make five to fifteen a game.
-   */
-  int keyMistakes() {
-    return count(MoveVerdict.BLUNDER);
-  }
-
-  /**
-   * The game's {@code count} biggest mistakes, worst rating and largest drop first when choosing,
-   * listed in the order they were played.
-   */
-  List<MoveFeedback> worstMistakes(int count) {
-    return judged.stream()
-        .map(Judged::feedback)
-        .filter(feedback -> feedback.verdict().isMistake())
-        .sorted(
-            java.util.Comparator.comparing(MoveFeedback::verdict)
-                .reversed()
-                .thenComparingDouble(MoveFeedback::winChange))
-        .limit(count)
-        .sorted(java.util.Comparator.comparingInt(MoveFeedback::moveNumber))
-        .toList();
-  }
-
-  /** True from the player's move until its judgement arrives. */
-  boolean isJudging() {
-    return judging != null;
-  }
-
-  /** The positions with something to find that many players of the rank miss. */
-  int hardSpots() {
-    return (int) judged.stream().filter(entry -> entry.feedback().wasHardSpot()).count();
-  }
-
-  /** How many of {@link #hardSpots()} the player solved. */
-  int hardSpotsSolved() {
-    return (int) judged.stream().filter(entry -> entry.feedback().solved()).count();
-  }
-
-  int count(MoveVerdict verdict) {
-    int count = 0;
-    for (Judged entry : judged) {
-      if (entry.feedback().verdict() == verdict) {
-        count++;
-      }
-    }
-    return count;
-  }
-
-  /**
-   * The player's rank-aware win chance in percent, oldest first: before and after each judged move,
-   * then in the position the player is to move in once it is reviewed.
-   */
-  double[] winChances() {
-    List<Double> values = new ArrayList<>();
-    for (Judged entry : judged) {
-      values.add(entry.feedback().winBefore() * 100.0);
-      values.add(entry.feedback().winAfter() * 100.0);
-    }
-    PositionReview current = turnReview;
-    if (current != null && current.best().isPresent()) {
-      values.add(
-          RankAwareWinrate.of(current.best().get().scoreLead(), current.scoreStdev()) * 100.0);
-    }
-    double[] chances = new double[values.size()];
-    for (int i = 0; i < chances.length; i++) {
-      chances[i] = values.get(i);
-    }
-    return chances;
   }
 
   void close() {
     // The event-thread owner also rejects results already queued before worker interruption.
     closed = true;
-    judging = null;
+    stopJudging();
     worker.shutdownNow();
   }
 

@@ -113,10 +113,24 @@ public final class OpeningImporter {
   /** One game of a Fox account's list; {@code date} is null when Fox gave none. */
   public record FoxGame(String id, LocalDate date) {}
 
+  /**
+   * The answer is on its way, from a source that cannot be waited for, such as the phone's: asking
+   * again after {@link #then} gets it.
+   */
+  public abstract static class Later extends IOException {
+    /** Runs {@code again} when the answer is there, or is known not to come. */
+    public abstract void then(Runnable again);
+  }
+
   /** Where Fox games come from; the application implements it with its Fox client. */
   public interface FoxSource {
     /** Fox UID of an account name, or "" when no account has that name. */
     String findUid(String accountName) throws IOException;
+
+    /** The name in the records of the account that was looked for as {@code wanted}. */
+    default String nick(String wanted, String uid) throws IOException {
+      return wanted;
+    }
 
     /** Games of one page, newest first; {@code after} is "0" or the previous page's last id. */
     List<FoxGame> games(String uid, String after) throws IOException;

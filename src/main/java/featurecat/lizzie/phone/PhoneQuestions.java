@@ -8,7 +8,9 @@ import featurecat.lizzie.study.StudyQuery;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
@@ -19,8 +21,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * What a paired phone may ask of this computer: to search a position, to say what a player of some
- * rank would do in it, and to keep a game. Every question carries an {@code id} that its answer
- * repeats. Points are numbers, row by row from the top left, with -1 for a pass.
+ * rank would do in it, what its AI Coach needs (see {@link CoachQuestions}), to keep a game, and
+ * for the number of a player on Fox. Every question carries an {@code id} that its answer repeats.
+ * Points are numbers, row by row from the top left, with -1 for a pass.
  */
 public final class PhoneQuestions implements PhoneLink.Questions {
   private static final Logger LOG = LoggerFactory.getLogger(PhoneQuestions.class);
@@ -44,14 +47,17 @@ public final class PhoneQuestions implements PhoneLink.Questions {
 
   private final StudyEngine engine;
   private final PhoneGames games;
+  private final PhonePlayers players;
   private final Supplier<JSONObject> about;
 
   /**
    * @param about what the phone should know of this computer, asked again at every greeting
    */
-  public PhoneQuestions(StudyEngine engine, PhoneGames games, Supplier<JSONObject> about) {
+  public PhoneQuestions(
+      StudyEngine engine, PhoneGames games, PhonePlayers players, Supplier<JSONObject> about) {
     this.engine = engine;
     this.games = games;
+    this.players = players;
     this.about = about;
   }
 
@@ -64,7 +70,17 @@ public final class PhoneQuestions implements PhoneLink.Questions {
         case "wake" -> wake(id, phone);
         case "search" -> search(id, question, phone);
         case "look" -> look(id, question, phone);
+        case "turn" -> coach(id, CoachQuestions.turn(position(question), question), phone);
+        case "review" ->
+            coach(
+                id, CoachQuestions.review(position(question), profile(question), question), phone);
         case "save" -> games.save(question, problem -> phone.send(done(id, problem)));
+        case "player" ->
+            players.find(
+                question.getString("name"),
+                (uid, problem) ->
+                    phone.send(
+                        uid == null ? problem(id, problem) : done(id, null).put("uid", uid)));
         default -> phone.send(problem(id, "This Lizzie does not know that question yet."));
       }
     } catch (JSONException | IllegalArgumentException e) {
@@ -130,23 +146,31 @@ public final class PhoneQuestions implements PhoneLink.Questions {
     return names;
   }
 
-  private interface Words {
-    JSONObject of(StudyAnswer answer);
+  private void answer(
+      Object id, StudyQuery query, PhoneLink.Phone phone, Function<StudyAnswer, JSONObject> words) {
+    send(id, engine.ask(query, job(phone)), phone, words);
   }
 
-  private void answer(Object id, StudyQuery query, PhoneLink.Phone phone, Words words) {
-    StudyEngine.Job job =
-        new StudyEngine.Job() {
-          @Override
-          public boolean isCancelled() {
-            return phone.isGone();
-          }
-        };
-    engine
-        .ask(query, job)
+  private void coach(Object id, StudyQuery query, PhoneLink.Phone phone) {
+    send(id, engine.askRaw(query, job(phone)), phone, CoachQuestions::answer);
+  }
+
+  private static StudyEngine.Job job(PhoneLink.Phone phone) {
+    return new StudyEngine.Job() {
+      @Override
+      public boolean isCancelled() {
+        return phone.isGone();
+      }
+    };
+  }
+
+  private static <T> void send(
+      Object id, CompletableFuture<T> asked, PhoneLink.Phone phone, Function<T, JSONObject> words) {
+    asked
+        .thenApply(words)
         .whenComplete(
             (answer, failure) ->
-                phone.send(failure == null ? words.of(answer).put("id", id) : failed(id, failure)));
+                phone.send(failure == null ? answer.put("id", id) : failed(id, failure)));
   }
 
   private static JSONObject failed(Object id, Throwable failure) {

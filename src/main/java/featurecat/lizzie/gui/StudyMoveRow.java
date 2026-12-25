@@ -100,8 +100,9 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
         });
   }
 
+  /** From the moment the writing begins, when nothing of the word can be seen yet. */
   boolean isWritten() {
-    return written > 0;
+    return written > 0 || motion.isRunning();
   }
 
   /** Takes the word away again, for a new comparison. */

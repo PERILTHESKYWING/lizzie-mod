@@ -47,7 +47,8 @@ export class Goban {
 
   /**
    * What to show: {node, size, coords, numbers, moves (candidates), label, next, line (a variation:
-   * points), territory (who owns each point), ghost (a stone waiting for the second tap)}.
+   * points), territory (who owns each point), ghost (a stone waiting for the second tap), over (draws a training
+   * tool's marks)}.
    */
   show(view) {
     if (this.view && this.view.size !== view.size) this.unzoom();
@@ -124,9 +125,9 @@ export class Goban {
       }
       return this.paintAim();
     }
-    if (view.numbers) this.paintNumbers(stones);
-    if (node.marks) this.paintMarks(node.marks, stones);
-    if (node.move && node.move.point !== PASS && !view.numbers) this.paintLast(node);
+    if (view.numbers && !view.over) this.paintNumbers(stones);
+    if (node.marks && !view.over) this.paintMarks(node.marks, stones);
+    if (node.move && node.move.point !== PASS && (!view.numbers || view.over)) this.paintLast(node, !view.over);
     const shown = view.moves || [];
     if (shown.length) this.paintCandidates(shown, stones);
     if (view.next) this.paintNext(view.next, shown);
@@ -134,6 +135,7 @@ export class Goban {
     for (const [i, m] of shown.entries()) {
       if (this.weighty(m, i) && i < 9) this.order(i + 1, this.x(m.point) + this.square * 0.41, this.y(m.point) - this.square * 0.42);
     }
+    if (view.over) view.over(this);
     return this.paintAim();
   }
 
@@ -294,10 +296,10 @@ export class Goban {
     });
   }
 
-  paintLast(node) {
+  paintLast(node, graded) {
     const { ctx, square } = this;
     const { point, colour } = node.move;
-    const rank = rankOf(node);
+    const rank = graded ? rankOf(node) : -1;
     const ink = colour === WHITE ? '#000' : '#fff';
     ctx.beginPath();
     ctx.arc(this.x(point), this.y(point), square * 0.22, 0, 7);

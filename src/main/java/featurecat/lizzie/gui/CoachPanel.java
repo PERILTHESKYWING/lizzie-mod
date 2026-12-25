@@ -197,7 +197,7 @@ public final class CoachPanel extends JPanel {
         !stopping && active.isHumanTurn() && !active.isGameOver() && !active.isCounting());
     resignButton.setEnabled(!stopping && active.canResign());
     List<CoachButton> shown = new java.util.ArrayList<>();
-    if (active.moveReviewer() != null) {
+    if (active.judgedMoves() != null) {
       shown.add(hintButton);
     }
     shown.addAll(List.of(takeBackButton, passButton, resignButton));
