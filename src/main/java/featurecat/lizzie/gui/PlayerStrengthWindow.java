@@ -1237,9 +1237,10 @@ final class PlayerStrengthWindow {
     for (int c = 0; c < gamesModel.getColumnCount(); c++) {
       gamesTable.getColumnModel().getColumn(c).setCellRenderer(cells);
     }
-    // date, colour, opponent, level, first choice, result, note: the opponent and note give way
-    int[] widths = {104, 92, 150, 76, 112, 70, 150};
-    int[] least = {100, 88, 80, 70, 100, 60, 60};
+    // date, colour, opponent, level, Zhangqi's grade, first choice, result, note: the opponent and
+    // note give way
+    int[] widths = {104, 92, 140, 76, 112, 112, 70, 114};
+    int[] least = {100, 88, 80, 70, 84, 100, 60, 60};
     for (int c = 0; c < widths.length; c++) {
       gamesTable.getColumnModel().getColumn(c).setPreferredWidth(widths[c]);
       gamesTable.getColumnModel().getColumn(c).setMinWidth(least[c]);
@@ -1397,7 +1398,7 @@ final class PlayerStrengthWindow {
 
     @Override
     public int getColumnCount() {
-      return 7;
+      return 8;
     }
 
     @Override
@@ -1407,6 +1408,7 @@ final class PlayerStrengthWindow {
         "rating.colColour",
         "rating.colOpponent",
         "rating.colLevel",
+        "rating.colGrade",
         "rating.colFirstChoice",
         "colResult",
         "rating.colNote"
@@ -1420,9 +1422,9 @@ final class PlayerStrengthWindow {
       return switch (c) {
         case 0 -> DateCell.class;
         case 1 -> Colour.class;
-        case 3 -> Level.class;
-        case 4 -> Share.class;
-        case 5 -> Outcome.class;
+        case 3, 4 -> Level.class;
+        case 5 -> Share.class;
+        case 6 -> Outcome.class;
         default -> String.class;
       };
     }
@@ -1435,8 +1437,9 @@ final class PlayerStrengthWindow {
         case 1 -> new Colour(p.black());
         case 2 -> p.opponent();
         case 3 -> new Level(p.shown());
-        case 4 -> new Share(p.side().firstChoice());
-        case 5 -> new Outcome(p.outcome());
+        case 4 -> new Level(p.side().rank());
+        case 5 -> new Share(p.side().firstChoice());
+        case 6 -> new Outcome(p.outcome());
         default -> note(p);
       };
     }

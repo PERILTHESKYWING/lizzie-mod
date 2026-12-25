@@ -23,6 +23,9 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import javax.swing.JLabel;
+import javax.swing.JTable;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -192,6 +195,13 @@ class PlayerStrengthWindowTest {
           PlayerRatings.Player ke = w.players().getSelectedValue();
           assertEquals("柯洁", ke.name());
           assertEquals(3, w.gamesTable().getRowCount());
+          // the level they played at, and beside it the game's grade as Zhangqi gives it
+          assertEquals(
+              new PlayerStrengthWindow.Level(ke.games().get(2).shown()),
+              w.gamesTable().getValueAt(0, 3));
+          assertEquals(
+              new PlayerStrengthWindow.Level(ke.games().get(2).side().rank()),
+              w.gamesTable().getValueAt(0, 4));
           assertTrue(ke.games().get(0).side().rank() > 11, "always the engine's first choice");
           PlayerRatings.Player ann = w.players().getModel().getElementAt(0);
           assertTrue(ke.strength() > ann.strength() + 3, ke.strength() + ", " + ann.strength());
@@ -405,5 +415,25 @@ class PlayerStrengthWindowTest {
     assertEquals("–", PlayerStrengthRows.shortRank(Double.NaN, text));
     assertEquals(0.0, PlayerStrengthRows.position(-13), 1e-9);
     assertEquals(1.0, PlayerStrengthRows.position(12.5), 1e-9);
+  }
+
+  @Test
+  void theHeadingsOfNumbersStandOverTheNumbers() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          JTable table = window().gamesTable();
+          List<Integer> right = new ArrayList<>();
+          for (int c = 0; c < table.getColumnCount(); c++) {
+            JLabel head =
+                (JLabel)
+                    table
+                        .getTableHeader()
+                        .getDefaultRenderer()
+                        .getTableCellRendererComponent(
+                            table, table.getColumnName(c), false, false, -1, c);
+            if (head.getHorizontalAlignment() == SwingConstants.RIGHT) right.add(c);
+          }
+          assertEquals(List.of(3, 4, 5), right); // level, Zhangqi's grade, AI first choice
+        });
   }
 }

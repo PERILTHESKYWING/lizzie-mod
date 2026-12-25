@@ -239,7 +239,12 @@ final class PlayerStrengthStyle {
             setBackground(ExplorerTheme.HEADER);
             setForeground(ExplorerTheme.MUTED);
             setFont(t.getFont().deriveFont(Font.BOLD, 12.5f));
-            setHorizontalAlignment(column == 3 || column == 4 ? SwingConstants.RIGHT : LEFT);
+            // a heading stands over its numbers, which are set to the right
+            Class<?> kind = t.getColumnClass(column);
+            boolean number =
+                kind == PlayerStrengthWindow.Level.class
+                    || kind == PlayerStrengthWindow.Share.class;
+            setHorizontalAlignment(number ? SwingConstants.RIGHT : LEFT);
             setBorder(
                 BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 0, 1, 0, ExplorerTheme.BORDER),
