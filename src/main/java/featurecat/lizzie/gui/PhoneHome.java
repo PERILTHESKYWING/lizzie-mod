@@ -1,0 +1,136 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.phone.PhoneGames;
+import featurecat.lizzie.phone.PhoneHost;
+import featurecat.lizzie.phone.PhoneQuestions;
+import featurecat.lizzie.study.StudyEngine;
+import java.awt.Window;
+import java.nio.file.Path;
+import java.util.ResourceBundle;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
+import javax.swing.JMenuItem;
+import javax.swing.SwingUtilities;
+
+/**
+ * The user's phone at this computer: remembers whether it may connect, opens the line at start-up,
+ * and shows the window with the code to scan. Event thread only.
+ */
+final class PhoneHome {
+  static final String ON = "phone-link";
+  static final String AWAY = "phone-link-away";
+  static final String PORT = "phone-link-port";
+
+  /** Ports without a well-known use, below those systems hand out by themselves. */
+  private static final int FIRST_PORT = 41_000;
+
+  private static final int PORTS = 7_000;
+
+  private final StudySettings settings;
+  private final Supplier<StudyEngine> engine;
+  private final Supplier<Path> folder;
+  private final PhoneHost.Vault vault;
+  private PhoneGames games;
+  private PhoneHost host;
+  private PhoneDialog dialog;
+
+  /**
+   * @param engine what thinks for the phone
+   * @param folder where the phone's games are saved
+   */
+  PhoneHome(
+      StudySettings settings,
+      Supplier<StudyEngine> engine,
+      Supplier<Path> folder,
+      PhoneHost.Vault vault) {
+    this.settings = settings;
+    this.engine = engine;
+    this.folder = folder;
+    this.vault = vault;
+  }
+
+  /** The item in the Settings menu. */
+  static JMenuItem menuItem(ResourceBundle bundle, Supplier<LizzieFrame> frame) {
+    JMenuItem item = new JFontMenuItem(bundle.getString("Phone.menu"));
+    item.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "engine.phone");
+    item.addActionListener(event -> frame.get().study.phone().show(frame.get()));
+    return item;
+  }
+
+  /** Opens the line again when it was open before. */
+  void begin() {
+    if (isOn()) host().turn(true, isAway());
+  }
+
+  boolean isOn() {
+    return settings.on(ON, false);
+  }
+
+  /** Whether the phone may also come from outside the home. */
+  boolean isAway() {
+    return settings.on(AWAY, true);
+  }
+
+  void turn(boolean on) {
+    settings.put(ON, on);
+    host().turn(on, isAway());
+  }
+
+  void setAway(boolean away) {
+    settings.put(AWAY, away);
+    host().turn(isOn(), away);
+  }
+
+  void renew() {
+    host().renew();
+  }
+
+  PhoneHost.State state() {
+    return host().state();
+  }
+
+  Path games() {
+    return folder.get();
+  }
+
+  void show(Window over) {
+    if (dialog == null) dialog = new PhoneDialog(over, this);
+    dialog.look();
+    dialog.setVisible(true);
+    dialog.toFront();
+  }
+
+  private PhoneHost host() {
+    if (host == null) {
+      games = new PhoneGames(folder.get());
+      host =
+          new PhoneHost(
+              vault,
+              port(),
+              about -> new PhoneQuestions(engine.get(), games, about),
+              () -> SwingUtilities.invokeLater(this::changed));
+      Runtime.getRuntime().addShutdownHook(new Thread(host::close, "phone-host-close"));
+    }
+    return host;
+  }
+
+  /** One port for good, as the phone remembers it; another one on every computer of a home. */
+  private int port() {
+    int port = settings.number(PORT, 0);
+    if (port < 1024 || port > 65_535) {
+      port = FIRST_PORT + ThreadLocalRandom.current().nextInt(PORTS);
+      settings.put(PORT, port);
+    }
+    return port;
+  }
+
+  private void changed() {
+    if (dialog != null) dialog.look();
+  }
+
+  void close() {
+    if (host == null) return;
+    host.close();
+    games.close();
+  }
+}

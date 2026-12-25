@@ -822,7 +822,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.setMoveNumber(-1);
           }
         });
@@ -5027,7 +5026,6 @@ public class Menu extends JMenuBar {
     final JFontMenu settings = new JFontMenu(resourceBundle.getString("Menu.settings"));
     settings.setForeground(MorandiPalette.MENU_ITEM_TEXT);
     settings.setFont(baseMenuFont);
-    // settings.setFont(headFont);
     this.add(settings);
 
     final JFontMenuItem engineConfig =
@@ -5049,6 +5047,8 @@ public class Menu extends JMenuBar {
             Lizzie.frame.openRemoteComputeCenter();
           }
         });
+
+    settings.add(PhoneHome.menuItem(resourceBundle, window));
 
     final JFontMenuItem engineRules =
         new JFontMenuItem(resourceBundle.getString("Menu.engineRules")); // ("实时修改引擎规则(KataGo)(D)");

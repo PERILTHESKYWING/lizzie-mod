@@ -87,6 +87,11 @@ final class LiveStudyDesk implements StudyDesk {
     return Config.resolvedWorkDirPath().resolve("study");
   }
 
+  /** Where the games of the user's phone are saved. */
+  static Path phoneGames() {
+    return Config.resolvedWorkDirPath().resolve("phone-games");
+  }
+
   /**
    * Starts the settings' analysis engine for the study tools, with the human network when it is
    * installed.
