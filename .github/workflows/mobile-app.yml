@@ -1,0 +1,79 @@
+name: Phone app
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-app.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Keep the converted networks between runs
+        id: net
+        uses: actions/cache@v4
+        with:
+          path: mobile/web/engine/*.lznet
+          key: phone-nets-${{ hashFiles('mobile/engine/convert_net.py', 'mobile/engine/fetch_net.sh') }}
+      - name: Fetch and convert the networks
+        if: steps.net.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install --disable-pip-version-check numpy
+          mobile/engine/fetch_net.sh
+      - name: Test
+        run: npm --prefix mobile test
+      - name: Build
+        run: mobile/build.sh "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/site
+
+  # Runs once Pages is on: Settings > Pages > Source: GitHub Actions.
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - name: Is Pages on?
+        id: on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::GitHub Pages is off. Turn it on under Settings > Pages > Source: GitHub Actions, then run this workflow again."
+          fi
+      - id: site
+        if: steps.on.outputs.yes == 'true'
+        uses: actions/deploy-pages@v4

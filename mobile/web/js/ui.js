@@ -1,0 +1,134 @@
+/** Small building blocks for menus and dialogs. */
+
+export function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (k in node && typeof v !== 'string') node[k] = v;
+    else node.setAttribute(k === 'className' ? 'class' : k, v === true ? '' : v);
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+let menu = null;
+
+export function closeMenu() {
+  if (!menu) return;
+  menu.sheet.remove();
+  menu.from.classList.remove('open');
+  menu = null;
+}
+
+/**
+ * Drops a menu under a button. Items: {label, run, checked, value, off} or null for a line.
+ * `checked` true or false gives the item a tick box of its own.
+ */
+export function dropMenu(from, items) {
+  const again = menu && menu.from === from;
+  closeMenu();
+  if (again) return;
+  const list = el('div', { className: 'menu', role: 'menu' }, items.map((item) => (item
+    ? el('button', {
+      role: 'menuitem', disabled: !!item.off, onclick: () => {
+        closeMenu();
+        item.run();
+      },
+    }, el('i', {}, item.checked ? '✓' : ''), el('span', {}, item.label), item.value ? el('b', {}, item.value) : null)
+    : el('hr'))));
+  /* covers everything but the menu bar, so the tap that closes a menu does nothing else */
+  const sheet = el('div', { className: 'menu-back', onclick: (e) => e.target === sheet && closeMenu() }, list);
+  document.body.append(sheet);
+  const box = from.getBoundingClientRect();
+  sheet.style.top = `${box.bottom}px`;
+  list.style.left = `${Math.max(0, Math.min(box.left, innerWidth - list.offsetWidth))}px`;
+  list.style.maxHeight = `${innerHeight - box.bottom - 8}px`;
+  from.classList.add('open');
+  menu = { sheet, from };
+}
+
+/**
+ * Shows a dialog. `body` gets close(value) and returns nodes; buttons: [label, value or function,
+ * main]. Resolves with the value it was closed with, or null.
+ */
+export function dialog(title, body, buttons = [['Close', null]]) {
+  return new Promise((yes) => {
+    const box = el('dialog', { className: 'dialog' });
+    let value = null;
+    const close = (v = null) => {
+      value = v;
+      box.close();
+    };
+    box.append(
+      el('h2', {}, title),
+      el('div', { className: 'body' }, body(close)),
+      el('footer', {}, buttons.map(([label, what, main]) => el('button', {
+        type: 'button', className: main ? 'main' : '',
+        onclick: async () => close(typeof what === 'function' ? await what() : what),
+      }, label))),
+    );
+    box.addEventListener('close', () => {
+      box.remove();
+      yes(value);
+    });
+    /* a tap beside the dialog closes it */
+    box.addEventListener('pointerdown', (e) => {
+      if (e.target !== box) return;
+      const r = box.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+    });
+    document.body.append(box);
+    box.showModal();
+    /* no keyboard until you touch a field */
+    if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur();
+  });
+}
+
+export const say = (title, text) => dialog(title, () => el('p', {}, text));
+
+export const ask = (title, text, yes) => dialog(title, () => el('p', {}, text), [['Cancel', false], [yes, true, true]]);
+
+/** One choice from a list; options: [value, label, note]. */
+export function choose(title, options, now) {
+  return dialog(title, (close) => el('div', { className: 'options' }, options.map(([v, label, note]) => el('button', {
+    type: 'button', className: v === now ? 'on' : '', onclick: () => close({ value: v }),
+  }, el('span', {}, label), note ? el('small', {}, note) : null))), [['Cancel', null]]).then((r) => (r ? r.value : null));
+}
+
+/** A row of buttons of which one is down. */
+export function segments(options, now, onPick) {
+  const box = el('div', { className: 'segments' });
+  const paint = (value) => box.replaceChildren(...options.map(([v, label]) => el('button', {
+    type: 'button', className: v === value ? 'on' : '', 'aria-pressed': String(v === value),
+    onclick: () => {
+      paint(v);
+      onPick(v);
+    },
+  }, label)));
+  paint(now);
+  return box;
+}
+
+export const field = (label, control) => el('label', { className: 'field' }, el('span', {}, label), control);
+
+/** The same, for controls that are several buttons: a label would press the first of them. */
+export const row = (label, control) => el('div', { className: 'field' }, el('span', {}, label), control);
+
+export function select(options, now, onPick) {
+  return el('select', { onchange: (e) => onPick(e.target.value) },
+    options.map(([v, label]) => el('option', { value: v, selected: v === now }, label)));
+}
+
+let toast = 0;
+/** One line at the foot of the board for two seconds. */
+export function note(text) {
+  let box = document.getElementById('note');
+  if (!box) document.body.append(box = el('div', { id: 'note', role: 'status' }));
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(toast);
+  toast = setTimeout(() => {
+    box.hidden = true;
+  }, 2200);
+}
