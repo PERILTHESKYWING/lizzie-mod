@@ -153,20 +153,27 @@ export class Graph {
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(32,34,37,.9)';
     const [upper, lower] = [...list].sort((a, b) => a.y - b.y);
+    const beside = (l) => Math.max(top + 5, Math.min(foot - 5, l.y));
     const write = (l, y, free) => {
       const wide = ctx.measureText(l.text).width;
       let x = Math.max(4, Math.min(w - 4 - wide, at - wide / 2));
       /* no room above or below the marker: beside it */
-      if (!free) {
-        y = Math.max(top + 5, Math.min(foot - 5, l.y));
-        x = at + 9 + wide < w - 4 ? at + 9 : at - 9 - wide;
-      }
+      if (!free) x = at + 9 + wide < w - 4 ? at + 9 : at - 9 - wide;
       ctx.textAlign = 'left';
       ctx.strokeText(l.text, x, y);
       ctx.fillStyle = l.colour;
       ctx.fillText(l.text, x, y);
     };
-    write(upper, upper.y - gap, upper.y - gap > top);
-    if (lower) write(lower, lower.y + gap, lower.y + gap < foot + 2);
+    const above = upper.y - gap > top;
+    let high = above ? upper.y - gap : beside(upper);
+    if (lower) {
+      const below = lower.y + gap < foot + 2;
+      let low = below ? lower.y + gap : beside(lower);
+      /* a line apart even where both markers are at the edge */
+      if (!above) low = Math.max(low, high + 17);
+      else if (!below) high = Math.min(high, low - 17);
+      write(lower, low, below);
+    }
+    write(upper, high, above);
   }
 }

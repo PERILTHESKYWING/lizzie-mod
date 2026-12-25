@@ -1,0 +1,1 @@
+- Lizzie on a phone: the Auto analysis button no longer covers the winrate and score on the graph while only a few moves are analysed.

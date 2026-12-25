@@ -108,6 +108,7 @@ button:disabled { opacity: .4; }
 #graph { touch-action: none; }
 #draw { inset: auto; left: 50%; top: calc(50% - 12px); width: auto; height: 40px; transform: translate(-50%, -50%); }
 #draw.aside { left: auto; right: 12px; top: 6px; height: 34px; transform: none; }
+#draw.aside.early { left: 44px; right: auto; }
 #moves, #tree, #problems { overflow: auto; overscroll-behavior: contain; }
 #tree { background: #303030; }
 #tree canvas { position: sticky; left: 0; top: 0; display: block; }
@@ -207,6 +208,7 @@ button:disabled { opacity: .4; }
   .field { gap: 6px; }
   .field > span { width: 66px; }
   #turn::before { margin-right: 3px; }
+  #draw.aside { padding: 0 8px; font-size: 13px; }
 }
 /* a short screen keeps its room for the lists below the board */
 @media (max-height: 719px) {

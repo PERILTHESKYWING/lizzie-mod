@@ -94,7 +94,9 @@ function paint() {
     graph.show(line, current);
     const known = line.filter((n) => n.analysis).length;
     $('draw').hidden = playing() || !!analysis.auto || line.length < 3 || known > line.length / 2;
-    $('draw').classList.toggle('aside', known > 1);
+    /* once the graph has values, the button keeps to the side they are not on */
+    $('draw').classList.toggle('aside', known > 0);
+    $('draw').classList.toggle('early', line.indexOf(current) > line.length * 0.45);
   }
   else if (settings.tab === 'tree') tree.show(kifu, version);
   else if (settings.tab === 'moves') table.show(current, moves, preview && preview.pv[0], emptyTable());
