@@ -37,3 +37,6 @@ mkdir -p "$OUT/models/strength"
 cp "$DESKTOP"/resources/models/strength/xgboost20tun_*.json "$OUT/models/strength"
 cp "$DESKTOP/resources/assets/grill-me/misty-pines.jpg" "$DESKTOP"/resources/fonts/AlegreyaSans-*.ttf \
   "$DESKTOP"/resources/fonts/BarlowSemiCondensed-*.ttf "$OUT"
+mkdir -p "$OUT/progress"
+cp "$DESKTOP"/resources/assets/progress/* "$OUT/progress"
+cp "$DESKTOP/resources/fonts/YujiSyuku-Plates.ttf" "$DESKTOP/resources/fonts/MaShanZheng-Names.ttf" "$OUT"

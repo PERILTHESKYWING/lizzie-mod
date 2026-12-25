@@ -435,7 +435,8 @@ h2.card { font-size: 20px; }
 #progress h1.busy { font-size: 20px; font-weight: 500; }
 #progress .update { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: #396955; color: #fbf8ec; font: inherit; font-size: 18px; font-weight: 700; }
 #progress .update:disabled { visibility: hidden; }
-.progress-empty { padding: 236px 20px 26px; background: url(logic/progress/valley.jpg) 30% 0 / auto 210px no-repeat; font-size: 20px; line-height: 1.4; }
+.progress-empty { padding: 0 20px 26px; font-size: 20px; line-height: 1.4; }
+.progress-empty::before { content: ''; display: block; height: 210px; margin: 0 -20px 26px; background: url(logic/progress/valley.jpg) 30% 40% / cover; }
 .progress-empty p { margin: 0 0 18px; }
 .progress-empty button { height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: #1f7a4b; color: #fff; font: inherit; font-size: 19px; font-weight: 700; }
 .progress-from { margin: 0; padding: 4px 16px 20px; color: #666256; font-size: 18px; text-align: center; }

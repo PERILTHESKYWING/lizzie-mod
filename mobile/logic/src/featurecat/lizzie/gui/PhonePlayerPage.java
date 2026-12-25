@@ -16,6 +16,9 @@ import org.json.JSONObject;
 
 /** One player: their level over time beside the player's own, and the games it comes from. */
 final class PhonePlayerPage extends ProgressPlayerPage {
+  /** How wide the plate is. */
+  private static final int PLATE = 36;
+
   private static final int SCENE = 148;
   private static final int PLOT = 268;
   private static final int BOX = 84;
@@ -139,7 +142,7 @@ final class PhonePlayerPage extends ProgressPlayerPage {
     double left = x + 62;
     double right = x + w;
     if (mine || onWall) {
-      plate(g, right - 38);
+      plate(g, right - 42);
       right -= 54;
     }
     String under = under();
@@ -160,6 +163,34 @@ final class PhonePlayerPage extends ProgressPlayerPage {
     at += ProgressStyle.text(g, level, true, 44, ProgressStyle.TEXT, at, SCENE - 18) + 14;
     String doubt = "\u00B1 " + ProgressTexts.one(person.rated().margin());
     ProgressStyle.text(g, doubt, false, 20, ProgressStyle.TEXT, at, SCENE - 18);
+  }
+
+  /** Larger than on the desktop, where most names would be cut off at this size. */
+  @Override
+  void plate(Graphics2D g, double x) {
+    double fall = hangs ? StudyMotion.settle(StudyMotion.part(moved, 0, 0.35)) : 1;
+    double swing =
+        hangs && moved < 1 ? 0.2 * Math.exp(-4.2 * moved) * Math.cos(moved * 19) * (1 - moved) : 0;
+    java.awt.geom.AffineTransform old = g.getTransform();
+    g.translate(0, -SCENE * (1 - fall));
+    g.rotate(swing, x + PLATE / 2.0, NAIL);
+    double top = NAIL + ProgressWallPage.HOOK;
+    ProgressPlates.paint(
+        g,
+        person.name(),
+        person.id().hashCode(),
+        x,
+        top,
+        PLATE,
+        118,
+        mine ? ProgressPlates.Kind.MINE : ProgressPlates.Kind.PLAYER);
+    if (mine && data != null) {
+      ProgressPins.crest(g, data.ledger().title(), true, x + 4, top + 86, PLATE - 8);
+    }
+    g.setTransform(old);
+    if (fall < 1) return;
+    g.setColor(ProgressStyle.HONEY);
+    g.fill(new java.awt.geom.Ellipse2D.Double(x + PLATE / 2.0 - 3.5, NAIL - 3.5, 7, 7));
   }
 
   /** The buttons, in as many lines as they need; returns where they end. */

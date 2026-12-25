@@ -1,7 +1,7 @@
 import { Exchange } from './exchange.js';
 import { play } from './sound.js';
 import { round } from './tool.js';
-import { el, note } from './ui.js';
+import { ask, el, note } from './ui.js';
 
 /**
  * The desktop's Progress (mobile/logic): its own screen, whose pages the desktop's code draws. The
@@ -22,9 +22,15 @@ async function picture(name) {
   (window.lizziePictures ||= {})[`/assets/progress/${name}`] = image;
 }
 
-async function letters() {
-  const face = new FontFace('Lizzie Plates', 'url(logic/YujiSyuku-Plates.ttf)');
-  document.fonts.add(await face.load());
+/**
+ * The letters of the name plates. Those of names in Chinese are a file of 4 MB, which the browser
+ * fetches when there is such a name; `arrived` is called when it is there.
+ */
+async function letters(arrived) {
+  const names = new FontFace('Lizzie Names', 'url(logic/MaShanZheng-Names.ttf)', { unicodeRange: 'U+2E80-2FDF, U+3400-9FFF, U+F900-FAFF' });
+  document.fonts.add(names);
+  names.loaded.then(arrived, () => {});
+  document.fonts.add(await new FontFace('Lizzie Plates', 'url(logic/YujiSyuku-Plates.ttf)').load());
 }
 
 /** The last words of the computer stay for a moment. */
@@ -53,6 +59,8 @@ export class ProgressView {
       el('header', {}, this.title, this.update, round('cross', 'Close', () => this.close())), this.pages, this.roll);
     this.shown = false;
     this.busy = false;
+    /* the computer has games, but does not know which are the player's */
+    this.nobody = false;
     this.timer = 0;
     this.exchange = new Exchange({
       pc: desk.pc, tools: () => study.code, onSaid: (said, fresh) => this.said(said, fresh),
@@ -62,7 +70,7 @@ export class ProgressView {
 
   /** The code, the pictures and the letters, from the first use on. */
   load() {
-    this.loading ||= Promise.all([this.study.load(), letters(), ...PICTURES.map(picture)]).then(() => {
+    this.loading ||= Promise.all([this.study.load(), letters(() => this.fit()), ...PICTURES.map(picture)]).then(() => {
       this.code = this.study.code;
       this.code.progress(this.page(), this.holder);
       addEventListener('resize', () => this.fit());
@@ -91,6 +99,7 @@ export class ProgressView {
 
   show() {
     this.empty.hidden = true;
+    this.holder.hidden = false;
     this.pages.hidden = !this.code.progressReady();
     this.code.progressShow();
     this.turned();
@@ -124,8 +133,10 @@ export class ProgressView {
       this.tell(null);
       this.busy = false;
       this.update.disabled = false;
-      if (this.code.progressReady()) note(error.message);
-      else this.says(error.message, ['Try again', () => this.follow(update)]);
+      const words = /not know that question/.test(error.message)
+        ? `Lizzie on ${pc.name} is older than this app. Press Help → Update mod there.` : error.message;
+      if (this.code.progressReady()) note(words);
+      else this.says(words, ['Try again', () => this.follow(update)]);
     }
   }
 
@@ -138,6 +149,9 @@ export class ProgressView {
     if (!this.shown) return;
     this.update.disabled = busy;
     if (this.code.progressReady()) {
+      /* the first figures of all */
+      if (this.nobody) this.code.progressGo('OVERVIEW');
+      this.nobody = false;
       if (busy || done) this.tell(words, busy);
       if (fresh || !this.empty.hidden) this.show();
     } else if (busy) {
@@ -145,6 +159,7 @@ export class ProgressView {
     } else if (missing === 'ungraded') {
       this.says(waiting === 1 ? 'One of your games can be graded.' : `${waiting} of your games can be graded.`, ['Grade them', () => this.follow(true)]);
     } else if (missing === 'nobody') {
+      this.nobody = true;
       this.says('Your PC does not know yet who you are. Find your name in the list and press “This is me”.', ['Find my name', () => this.show()]);
     }
     this.from.textContent = this.exchange.at ? `From ${this.desk.pc.name}, ${when(this.exchange.at)}` : '';
@@ -165,6 +180,7 @@ export class ProgressView {
     if (this.code.progressReady()) return;
     this.pages.hidden = true;
     this.empty.hidden = false;
+    this.holder.hidden = true;
     this.empty.replaceChildren(el('p', {}, words),
       ...(act ? [el('button', { type: 'button', onclick: act[1] }, act[0])] : []));
   }
@@ -198,9 +214,14 @@ export class ProgressView {
     this.study.zoom(null);
   }
 
+  async openGame(record) {
+    if (this.desk.taken() && !(await ask('Open this game', 'What is on the board now stays in Saved games.', 'Open'))) return;
+    if (await this.desk.open(record)) this.close();
+  }
+
   page() {
     return {
-      openGame: (record) => this.desk.open(record).then((there) => there && this.close()),
+      openGame: (record) => this.openGame(record),
       ask: (question, answer) => this.desk.pc.ask(JSON.parse(question), 60_000).then(
         (said) => answer(JSON.stringify(said), null),
         (error) => answer(null, error.message || String(error)),

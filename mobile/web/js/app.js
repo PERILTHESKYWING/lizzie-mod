@@ -1029,7 +1029,7 @@ function toolbar() {
   $('toolbar').replaceChildren(
     ...(playing() ? [pass, pill('Resign', resign, 'stop')] : []),
     ...(commenting() ? [pill('Hint', hint, 'hint')] : []),
-    pill('New game', () => newGame(), 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
+    pill('New game', () => newGame(), 'tint'), pill(WORDS['Progress.title'], () => progress.open(), 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
     pill('Auto analysis', autoAnalysis, 'tint'), pill('Undo', undo), ...(playing() ? [] : [pass]),
     pill('Territory', showTerritory), pill('Theme', chooseTheme), pill(`Komi ${kifu.komi}`, changeInfo),
   );
