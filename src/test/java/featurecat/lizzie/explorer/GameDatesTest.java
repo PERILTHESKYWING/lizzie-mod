@@ -56,7 +56,14 @@ class GameDatesTest {
         "2025 club/3月4日 Bob.sgf | 2025-03-04",
         "2025 club/Mar 4 Bob.sgf | 2025-03-04",
         "2025 club/0314 Bob.sgf | 2025-03-14",
+        "2025/3-14 Bob.sgf | 2025-03-14",
+        "2025/Bob 03-14.sgf | 2025-03-14",
+        "2025 03 04 Bob.sgf | 2025-03-04",
+        "04 03 2025 Bob.sgf | 2025-03-04",
+        "2025 - 3 - 4 Bob.sgf | 2025-03-04",
+        "2025-03/04.sgf | 2025-03-04",
         "2025-03 Bob.sgf | 2025-03",
+        "2025/03/Bob.sgf | 2025-03",
         "Club final 2025.sgf | 2025",
         "kifu.zip!2025-03-04 Bob.sgf#3 | 2025-03-04",
       })
@@ -80,6 +87,35 @@ class GameDatesTest {
     assertEquals("", of("", path).replaceAll("^2025$", ""));
   }
 
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "Club League 2024 2-1 win.sgf | 2024",
+        "Nationals 2024 3-1.sgf | 2024",
+        "2024/2-1 win.sgf | 2024",
+        "2024/3-0 胜.sgf | 2024",
+        "2024/game 12-13.sgf | 2024",
+        "2024/board 1213.sgf | 2024",
+        "KGS 2019 1 2.sgf | 2019",
+        "game 1 2 2019.sgf | 2019",
+        "me vs jan 9 19x19.sgf | ''",
+        "me vs jan 9 19路.sgf | ''",
+      })
+  void aScoreARoundAndABoardAreNoDay(String path, String left) {
+    assertEquals(left, of("", path));
+    assertEquals("2024-05-17", of("2024-05-17", path), "and never put a real date aside");
+  }
+
+  @Test
+  void aYearOrAMonthInTheRecordIsNotContradicted() {
+    assertEquals("1846", of("1846", "Shusaku/2019/1-2 Shusaku.sgf"));
+    assertEquals("1846-09", of("1846-09", "2019-01-05/Shusaku.sgf"));
+    assertEquals("about 1840", of("about 1840", "Shusaku 2019-01-05.sgf"));
+    assertEquals("1846-09-11", of("1846-09", "1846-09-11 Shusaku.sgf"));
+    assertEquals("2024-06-01", of("2026", "2024-06-01 Bob.sgf"), "typed in later");
+  }
+
   @Test
   void aDayThatHasNotComeIsNoDay() {
     assertEquals("", of("", "20281224.sgf"));
@@ -100,6 +136,7 @@ class GameDatesTest {
     assertEquals("2024-06-02", of("2024-06-02", "2024-06-01 Bob.sgf"));
     // these figures could be anything
     assertEquals("2026-12-20", of("2026-12-20", "Bob 240601.sgf"));
+    assertEquals("2026-12-20", of("2026-12-20", "Mar-04-25 Bob.sgf"));
     // a folder is named after something else as often as not
     assertEquals("2026-12-20", of("2026-12-20", "2024-06-01/Bob.sgf"));
   }
@@ -148,6 +185,7 @@ class GameDatesTest {
   void aPlayerCanTypeADayInAnyWay() {
     assertEquals(LocalDate.of(2025, 3, 4), GameDates.typed("4/3/25", GameDates.Order.DMY, TODAY));
     assertEquals(LocalDate.of(2026, 3, 4), GameDates.typed("mar 4", GameDates.Order.DMY, TODAY));
+    assertEquals(LocalDate.of(2026, 3, 4), GameDates.typed("2026 3 4", GameDates.Order.DMY, TODAY));
     assertNull(GameDates.typed("soon", GameDates.Order.DMY, TODAY));
   }
 }

@@ -302,7 +302,8 @@ final class OpponentScout implements Runnable {
     if (isClosed() || !log.on()) return 0;
     if (report != null && report.cancelled()) return 0;
     fetched++;
-    boolean came = report != null && (report.failedGames() == 0 || report.gamesAdded() > 0);
+    boolean came =
+        report != null && (report.failedGames() == 0 || report.gamesAdded() > 0 || report.nobody());
     silent.add(name);
     if (!came) {
       if (silent.size() < NO_ANSWERS) {

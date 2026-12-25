@@ -83,6 +83,25 @@ public record GameMetadata(
         rules, komi, handicap, source);
   }
 
+  GameMetadata withSource(String from) {
+    return new GameMetadata(
+        blackPlayer,
+        whitePlayer,
+        blackRank,
+        whiteRank,
+        date,
+        event,
+        round,
+        place,
+        result,
+        width,
+        height,
+        rules,
+        komi,
+        handicap,
+        from);
+  }
+
   private static String clean(String s) {
     if (s == null) return "";
     String t = s.trim().replace('\n', ' ').replace('\r', ' ');

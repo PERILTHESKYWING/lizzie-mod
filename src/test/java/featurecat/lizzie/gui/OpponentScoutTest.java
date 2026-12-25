@@ -37,6 +37,7 @@ class OpponentScoutTest {
   private final List<String> asked = new ArrayList<>();
   private final Set<String> silent = new HashSet<>();
   private final Set<String> without = new HashSet<>();
+  private final Set<String> unknown = new HashSet<>();
   private final List<OpponentScout.State> said = new ArrayList<>();
   private int news;
   private int engines;
@@ -103,13 +104,20 @@ class OpponentScoutTest {
           String name = accounts.get(0);
           asked.add(name);
           boolean dumb = silent.contains(name);
-          int came = dumb || without.contains(name) ? 0 : most;
+          boolean gone = unknown.contains(name);
+          int came = dumb || gone || without.contains(name) ? 0 : most;
           for (int i = 0; i < came; i++) game(name, "stranger " + i, TODAY.minusDays(i));
           return new ProgressFeed.Fetch() {
             @Override
             public OpeningImporter.Report await() {
               return new OpeningImporter.Report(
-                  1, came, 0, dumb ? 1 : 0, false, List.of(), List.of());
+                  1,
+                  came,
+                  0,
+                  dumb || gone ? 1 : 0,
+                  false,
+                  gone ? List.of("fox:" + name + ": no Fox account with this name") : List.of(),
+                  List.of());
             }
 
             @Override
@@ -278,6 +286,22 @@ class OpponentScoutTest {
     steps(scout);
     assertEquals(Doing.DONE, last().doing());
     assertEquals(6, last().known(), "nobody was given up");
+  }
+
+  @Test
+  void accountsThatAreGoneDoNotHoldUpTheOthers() {
+    for (int i = 0; i < 4; i++) {
+      game("me", "gone" + i, TODAY.minusDays(i));
+      unknown.add("gone" + i);
+    }
+    game("me", "Lee", TODAY.minusDays(9));
+    OpponentScout scout = scout();
+    scout.on(true);
+    now += OpponentScout.QUIET_MILLIS;
+    steps(scout);
+    assertEquals(Doing.DONE, last().doing());
+    assertEquals(List.of("gone0", "gone1", "gone2", "gone3", "Lee"), asked);
+    assertEquals(TODAY, log.asked("gone0"), "and nobody asks about them again");
   }
 
   @Test

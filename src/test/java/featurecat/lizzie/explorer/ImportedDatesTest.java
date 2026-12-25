@@ -118,6 +118,26 @@ class ImportedDatesTest {
   }
 
   @Test
+  void wordsForAGameAndTheNumberOfARoundAreNoPlayers() throws IOException {
+    int seed = 1;
+    for (String nobody :
+        List.of(
+            "\u6211\u7684\u5bf9\u5c401",
+            "\u4eba\u673a\u5bf9\u5f08",
+            "\u7b2c3\u5bf9\u5c40",
+            "\u53cb\u8c0a\u5bf9\u6297")) {
+      GameMetadata m = only(add(file(nobody + ".sgf", sgf("", seed++))));
+      assertEquals("", m.blackPlayer() + m.whitePlayer(), nobody);
+    }
+    GameMetadata m = only(add(file("Round 2 Alice vs Bob game 3 final.sgf", sgf("", 7))));
+    assertEquals("Alice", m.blackPlayer());
+    assertEquals("Bob", m.whitePlayer());
+    m = only(add(file("R2D2 vs Bob99.sgf", sgf("", 8))));
+    assertEquals("R2D2", m.blackPlayer());
+    assertEquals("Bob99", m.whitePlayer());
+  }
+
+  @Test
   void theSameGameAgainBringsTheDayAlong() throws IOException {
     int id = add(file("bob.sgf", sgf("PB[me]PW[Bob]", 1))).ids().get(0);
     assertEquals("", db.metadata(id).date());

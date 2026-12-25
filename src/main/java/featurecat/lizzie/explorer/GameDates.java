@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,11 +46,21 @@ public final class GameDates {
           + "|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])";
   private static final String GAP = "[\\s\\-_./,']*";
   private static final String DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
-  private static final String YEAR = "(\\d{4}|\\d{2})(?!\\d)";
 
+  /** Two figures are no year when they are half of a board's size, as in "jan 9 19x19". */
+  private static final String YEAR = "(\\d{4}(?!\\d)|\\d{2}(?![\\da-z×*路道]))";
+
+  /** With the same sign twice: "2024 2-1" is a year and a score. */
   private static final Pattern YEAR_FIRST =
-      Pattern.compile(
-          "(?<!\\d)(\\d{4})\\s?[-./_, ]\\s?(\\d{1,2})\\s?[-./_, ]\\s?(\\d{1,2})(?!\\d)");
+      Pattern.compile("(?<!\\d)(\\d{4})\\s?([-./_])\\s?(\\d{1,2})\\s?\\2\\s?(\\d{1,2})(?!\\d)");
+
+  private static final Pattern YEAR_FIRST_APART =
+      Pattern.compile("(?<!\\d)(\\d{4})[ ,]\\s?(\\d{2})[ ,]\\s?(\\d{2})(?!\\d)");
+
+  /** A folder for the month: "2025-03/04 Bob". */
+  private static final Pattern MONTH_FOLDER =
+      Pattern.compile("(?<!\\d)(\\d{4})[-._](\\d{2})/(\\d{2})(?!\\d)");
+
   private static final Pattern CHARACTERS =
       Pattern.compile(
           "(?<!\\d)(\\d{4}|\\d{2})\\s*[年년][\\s/_-]*(\\d{1,2})\\s*[月월][\\s/_-]*(\\d{1,2})(?!\\d)");
@@ -65,7 +76,9 @@ public final class GameDates {
   private static final Pattern YEAR_MONTH_DAY =
       Pattern.compile("(?<!\\d)(\\d{4})" + GAP + MONTH + GAP + DAY + "(?!\\d)");
   private static final Pattern YEAR_LAST =
-      Pattern.compile("(?<!\\d)(\\d{1,2})([-./_ ])(\\d{1,2})\\2(\\d{4})(?!\\d)");
+      Pattern.compile("(?<!\\d)(\\d{1,2})([-./_])(\\d{1,2})\\2(\\d{4})(?!\\d)");
+  private static final Pattern YEAR_LAST_APART =
+      Pattern.compile("(?<!\\d)(\\d{2})( )(\\d{2}) (\\d{4})(?!\\d)");
   private static final Pattern SHORT =
       Pattern.compile("(?<![\\d.])(\\d{1,2})([-./_])(\\d{1,2})\\2(\\d{2})(?![\\d])");
   private static final Pattern SIX = Pattern.compile("(?<!\\d)(\\d{2})(\\d{2})(\\d{2})(?!\\d)");
@@ -82,8 +95,15 @@ public final class GameDates {
       Pattern.compile("(?<![\\d.+])(\\d{1,2})[-./_](\\d{1,2})(?![\\d])");
   private static final Pattern FOUR = Pattern.compile("(?<!\\d)(\\d{2})(\\d{2})(?!\\d)");
   private static final Pattern YEAR_MONTH =
-      Pattern.compile("(?<!\\d)((?:1[5-9]|20)\\d{2})\\s?[-./_年년]\\s?(\\d{1,2})(?!\\d)");
+      Pattern.compile(
+          "(?<!\\d)((?:1[5-9]|20)\\d{2})"
+              + "(?:\\s?[-._]\\s?(\\d{2})(?!\\d|\\s?[-./_]\\s?\\d)|/(\\d{2})(?=/)"
+              + "|\\s?[年년]\\s?(\\d{1,2})\\s?[月월])");
   private static final Pattern YEAR_ALONE = Pattern.compile("(?<!\\d)((?:1[5-9]|20)\\d{2})(?!\\d)");
+
+  /** After two figures: they say how something ended, not when. */
+  private static final Pattern ENDING =
+      Pattern.compile("\\s*(?:(?:win|won|loss|lost|lose|score|up|down)(?![a-z])|[胜勝负負败敗승패])");
 
   /** Where the month comes first, and where the year does. */
   private static final Set<String> MONTH_FIRST = Set.of("US", "PH", "CA");
@@ -115,15 +135,32 @@ public final class GameDates {
       if (earlier) return named.text;
       return said.startsWith(own.text) ? said : own.text;
     }
+    if (!within(named, said)) named = null;
     if (named == null) named = inFolders(parts, order, today, touched);
-    if (named != null && named.day != null) return named.text;
+    if (named != null && named.day != null && within(named, said)) return named.text;
     if (!said.isEmpty()) return said;
     return named == null ? "" : named.text;
   }
 
+  /**
+   * Whether a day goes with the year, or the month, that a record has of its date: it is in there,
+   * or it is surely the day of a game that was typed in later.
+   */
+  private static boolean within(Found f, String said) {
+    if (f == null || f.day == null) return true;
+    String plain = plain(said);
+    String part = yearAndMonth(plain);
+    if (part == null) {
+      Matcher year = YEAR_ALONE.matcher(plain);
+      if (!year.find()) return true;
+      part = year.group(1);
+    }
+    return f.text.startsWith(part) || f.sure && f.text.compareTo(part) < 0;
+  }
+
   /** The day a player wrote in a field, or null. */
   public static LocalDate typed(String text, Order order, LocalDate today) {
-    String plain = plain(text);
+    String plain = plain(text).trim().replaceAll("(?<=\\d)[\\s,]+(?=\\d)", "-");
     Found f = full(plain, order, today);
     if (f == null) f = yearless(plain, today);
     return f == null ? null : f.day;
@@ -231,7 +268,7 @@ public final class GameDates {
    * @param at gets where the date begins and ends
    */
   private static Found find(String t, Order order, LocalDate today, int[] at) {
-    Found f = first(YEAR_FIRST, t, at, true, m -> date(m, 1, 2, 3, today));
+    Found f = first(YEAR_FIRST, t, at, true, m -> date(m, 1, 3, 4, today));
     if (f == null) f = first(CHARACTERS, t, at, true, m -> date(m, 1, 2, 3, today));
     if (f == null) f = first(ERA, t, at, true, m -> era(m, today));
     if (f == null) {
@@ -245,7 +282,7 @@ public final class GameDates {
               DAY_MONTH_YEAR,
               t,
               at,
-              true,
+              m -> m.group(3).length() == 4,
               m -> day(m.group(3), month(m.group(2)), m.group(1), today));
     }
     if (f == null) {
@@ -254,7 +291,7 @@ public final class GameDates {
               MONTH_DAY_YEAR,
               t,
               at,
-              true,
+              m -> m.group(3).length() == 4,
               m -> day(m.group(3), month(m.group(1)), m.group(2), today));
     }
     if (f == null) {
@@ -273,6 +310,18 @@ public final class GameDates {
               t,
               at,
               true,
+              m -> yearLast(m.group(1), m.group(3), m.group(4), order, today));
+    }
+    if (f == null) {
+      f = first(YEAR_FIRST_APART, t, at, false, m -> date(m, 1, 2, 3, today));
+    }
+    if (f == null) {
+      f =
+          first(
+              YEAR_LAST_APART,
+              t,
+              at,
+              false,
               m -> yearLast(m.group(1), m.group(3), m.group(4), order, today));
     }
     if (f == null) f = first(CLOCK, t, at, false, m -> clock(m, today));
@@ -297,6 +346,11 @@ public final class GameDates {
   }
 
   private static Found first(Pattern p, String t, int[] at, boolean sure, Reading reading) {
+    return first(p, t, at, m -> sure, reading);
+  }
+
+  private static Found first(
+      Pattern p, String t, int[] at, Predicate<Matcher> sure, Reading reading) {
     Matcher m = p.matcher(t);
     int from = 0;
     while (from <= t.length() && m.find(from)) {
@@ -304,7 +358,7 @@ public final class GameDates {
       if (day != null) {
         at[0] = m.start();
         at[1] = m.end();
-        return Found.of(day, sure);
+        return Found.of(day, sure.test(m));
       }
       from = m.start() + 1;
     }
@@ -314,8 +368,8 @@ public final class GameDates {
   /** Whether the figures of a name are a day when read in this order and no other. */
   private static boolean strictly(String t, Order o, LocalDate today) {
     int[] at = new int[2];
-    if (first(YEAR_FIRST, t, at, true, m -> date(m, 1, 2, 3, today)) != null) return false;
-    for (Pattern p : List.of(YEAR_LAST, SHORT)) {
+    if (first(YEAR_FIRST, t, at, true, m -> date(m, 1, 3, 4, today)) != null) return false;
+    for (Pattern p : List.of(YEAR_LAST, YEAR_LAST_APART, SHORT)) {
       Matcher m = p.matcher(t);
       if (m.find()) return exactly(m.group(1), m.group(3), m.group(4), o, today) != null;
     }
@@ -402,7 +456,8 @@ public final class GameDates {
     String name = parts[parts.length - 1];
     String path = String.join("/", parts);
     int[] at = new int[2];
-    Found f = first(YEAR_FIRST, path, at, false, m -> date(m, 1, 2, 3, today));
+    Found f = first(YEAR_FIRST, path, at, false, m -> date(m, 1, 3, 4, today));
+    if (f == null) f = first(MONTH_FOLDER, path, at, false, m -> date(m, 1, 2, 3, today));
     if (f == null) f = first(CHARACTERS, path, at, false, m -> date(m, 1, 2, 3, today));
     if (f == null) {
       f =
@@ -428,22 +483,38 @@ public final class GameDates {
       if (f == null) {
         f = first(DAY_MONTH, name, at, false, m -> day(y, month(m.group(2)), m.group(1), today));
       }
-      if (f == null) f = first(TWO, name, at, false, m -> two(m, y, order, today));
-      if (f == null) f = first(FOUR, name, at, false, m -> two(m, y, order, today));
+      if (f == null) f = first(TWO, name, at, false, m -> two(m, name, y, order, today));
+      if (f == null) f = first(FOUR, name, at, false, m -> two(m, name, y, order, today));
     }
     if (f == null && touched != null) f = yearless(name, touched);
     if (f != null) return f;
-    Matcher m = YEAR_MONTH.matcher(path);
-    if (m.find() && Integer.parseInt(m.group(1)) <= today.getYear()) {
-      int month = Integer.parseInt(m.group(2));
-      if (month >= 1 && month <= 12) {
-        return new Found(null, m.group(1) + "-" + (month < 10 ? "0" : "") + month, false);
-      }
+    String month = yearAndMonth(path);
+    if (month != null && Integer.parseInt(month.substring(0, 4)) <= today.getYear()) {
+      return new Found(null, month, false);
     }
     return year == null ? null : new Found(null, year, false);
   }
 
-  private static LocalDate two(Matcher m, String year, Order order, LocalDate today) {
+  /** "2025-03" when a text names a month of a year, or null. */
+  private static String yearAndMonth(String t) {
+    Matcher m = YEAR_MONTH.matcher(t);
+    while (m.find()) {
+      String month = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(4);
+      int n = Integer.parseInt(month);
+      if (n >= 1 && n <= 12) return m.group(1) + "-" + (n < 10 ? "0" : "") + n;
+    }
+    return null;
+  }
+
+  /**
+   * A month and a day without the year. They stand at the front of the name, or have a nought in
+   * front: "game 12-13" and "2-1 win" are something else.
+   */
+  private static LocalDate two(Matcher m, String name, String year, Order order, LocalDate today) {
+    boolean front = name.substring(0, m.start()).chars().noneMatch(Character::isLetterOrDigit);
+    boolean nought = m.group(1).startsWith("0") || m.group(2).startsWith("0");
+    if (!front && !nought) return null;
+    if (ENDING.matcher(name).region(m.end(), name.length()).lookingAt()) return null;
     LocalDate monthFirst = day(year, m.group(1), m.group(2), today);
     LocalDate dayFirst = day(year, m.group(2), m.group(1), today);
     if (order == Order.DMY) return dayFirst != null ? dayFirst : monthFirst;

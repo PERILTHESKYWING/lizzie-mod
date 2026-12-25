@@ -62,6 +62,11 @@ public final class OpeningImporter {
         List<String> failures) {
       this(filesRead, gamesAdded, duplicates, failedGames, cancelled, failures, List.of());
     }
+
+    /** Whether Fox answered that it knows nobody of a name; else a failure may be the network's. */
+    public boolean nobody() {
+      return failures.stream().anyMatch(why -> why.endsWith(FoxImport.NO_ACCOUNT));
+    }
   }
 
   private final OpeningDatabase db;
@@ -282,9 +287,12 @@ public final class OpeningImporter {
   /** Saves the batch, then removes games whose moves repeat an earlier game. */
   void finish() throws IOException {
     db.commit();
-    for (Integer id : db.removeDuplicateGames(OpeningDatabase.MIN_DUPLICATE_MOVES)) {
+    for (Map.Entry<Integer, Integer> copy :
+        db.removeDuplicateGames(OpeningDatabase.MIN_DUPLICATE_MOVES).entrySet()) {
       duplicates++;
-      if (addedIds.remove(id)) added--;
+      // a fuller record of a game that was here before: that game is not new, and stays
+      boolean before = !addedIds.contains(copy.getKey());
+      if (addedIds.remove(before ? copy.getValue() : copy.getKey())) added--;
     }
   }
 

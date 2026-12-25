@@ -51,6 +51,7 @@ class ProgressFeedTest {
   private Training.Log training = Training.Log.NONE;
   private final Heard view = new Heard();
   private final Library library = new Library();
+  private RatingStore store;
   private long now;
   private long loadTakes;
   private Executor worker = Runnable::run;
@@ -128,6 +129,10 @@ class ProgressFeedTest {
     LocalDate from;
     Runnable brings = () -> {};
     boolean unreachable;
+
+    /** Whether Stop was pressed before all of it was in. */
+    boolean cut;
+
     final List<String> collections = new ArrayList<>();
 
     @Override
@@ -198,7 +203,7 @@ class ProgressFeedTest {
         @Override
         public OpeningImporter.Report await() {
           return new OpeningImporter.Report(
-              1, ids.size(), 0, unreachable ? 1 : 0, false, List.of(), ids);
+              1, ids.size(), 0, unreachable ? 1 : 0, cut, List.of(), ids);
         }
 
         @Override
@@ -228,7 +233,7 @@ class ProgressFeedTest {
         new ProgressFeed.Grading(
             () -> engine.start(),
             () -> "net",
-            () -> RatingStore.open(dir.resolve(RatingEngine.FOLDER))),
+            () -> store == null ? RatingStore.open(dir.resolve(RatingEngine.FOLDER)) : store),
         () -> TODAY,
         () -> now,
         worker,
@@ -842,6 +847,121 @@ class ProgressFeedTest {
     feed.watch(Files.createDirectory(dir.resolve("empty")));
     assertEquals(2, library.collections.size(), "nothing to take in yet");
     assertEquals(1, view.games.folders().size());
+  }
+
+  @Test
+  void aStopLeavesTheRestOfAWatchedFolderForTheNextTime() throws IOException {
+    Path folder = Files.createDirectory(dir.resolve("Sabaki"));
+    Path file = Files.writeString(folder.resolve("a.sgf"), "(;)");
+    now = 1_800_000_000_000L;
+    Files.setLastModifiedTime(file, FileTime.fromMillis(now - 1000));
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.cut = true;
+    feed.watch(folder);
+    assertEquals(1, view.games.folders().size());
+    now += 60_000;
+    feed.look();
+    assertEquals(2, library.collections.size(), "it was not through with it");
+    library.cut = false;
+    now += 60_000;
+    feed.look();
+    assertEquals(3, library.collections.size());
+    now += 60_000;
+    feed.look();
+    assertEquals(3, library.collections.size(), "now it is");
+
+    Path more = Files.writeString(folder.resolve("b.sgf"), "(;)");
+    Files.setLastModifiedTime(more, FileTime.fromMillis(now + 1000));
+    now += 60_000;
+    library.cut = true;
+    feed.look();
+    library.cut = false;
+    now += 60_000;
+    feed.look();
+    assertEquals(5, library.collections.size());
+  }
+
+  @Test
+  void whatCameForOnePlayerIsNoNewsToAnother() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(2, "2026-12-20", "me", "Park", "b.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    assertEquals(1, view.games.arrival().added());
+    feed.pick("Lee");
+    assertNull(view.games.arrival());
+    feed.undo();
+    assertEquals(2, games.size());
+  }
+
+  @Test
+  void whatCameBeforeSayingWhoOneIsStaysInView() {
+    ProgressFeed feed = feed();
+    feed.open("");
+    library.brings = () -> add(2, "2026-12-20", "me", "Park", "b.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    feed.pick("me");
+    assertEquals(1, view.games.arrival().added());
+  }
+
+  @Test
+  void aNameFromSomebodysKifusIsNoFoxAccount() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.unreachable = true;
+    feed.account("Lee");
+    assertEquals(End.NO_FOX, view.last().end());
+    assertEquals("", PlayerNames.read(dir), "it could not be taken back");
+    library.unreachable = false;
+    feed.account("Lee");
+    assertEquals(End.NOBODY, view.last().end());
+    assertEquals("", PlayerNames.read(dir));
+  }
+
+  @Test
+  void stopWhileReadingAlsoStopsWhatWouldFollowByItself() {
+    add(1, "2026-12-01", "me", "Lee", "fox:me:1", "");
+    Deque<Runnable> jobs = new ArrayDeque<>();
+    worker = jobs::add;
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.look();
+    feed.stop();
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertNull(library.asked);
+    feed.look();
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertEquals(List.of("me"), library.asked);
+  }
+
+  @Test
+  void aWrongColourDoesNotCostTheOpponentTheirName() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(2, "2026-12-03", "", "Bob", "app/2.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    feed.side(2, false);
+    feed.side(2, true);
+    assertEquals("me", games.get(0).metadata().blackPlayer());
+    assertEquals("Bob", games.get(0).metadata().whitePlayer());
+  }
+
+  @Test
+  void gradesMadeInTheBackgroundShowInAnOpenWindow() throws IOException {
+    store = RatingStore.open(dir.resolve(RatingEngine.FOLDER));
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    assertEquals(1, view.waiting);
+    GameRating.Side side = new GameRating.Side(3, 50, 0.4, 0.7, 1.5, 0.05);
+    store.add(
+        new GameRating(RatingStore.digest(records.get(1)), 101, 101, 64, "net", side, side, null));
+    feed.refresh();
+    assertEquals(1, view.progress.games().size());
   }
 
   @Test

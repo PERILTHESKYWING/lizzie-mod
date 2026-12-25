@@ -55,6 +55,9 @@ public final class OpeningDatabase {
   private static final int MERGE_THRESHOLD = 8;
   private static final String RECORDS = "records.bin";
 
+  /** Begins the source of a game that came from Fox: "fox:account:id". */
+  private static final String FOX = "fox:";
+
   /** Games shorter than this are never merged: short identical games can be different games. */
   public static final int MIN_DUPLICATE_MOVES = SgfGameIndexer.PREFIX_MOVES;
 
@@ -303,7 +306,7 @@ public final class OpeningDatabase {
     Map<String, StoredFoxGame> result = new HashMap<>();
     for (GameEntry g : games.values()) {
       String source = g.metadata.source();
-      if (!source.startsWith("fox:")) continue;
+      if (!source.startsWith(FOX)) continue;
       String id = source.substring(source.lastIndexOf(':') + 1);
       if (!id.isEmpty())
         result.putIfAbsent(id, new StoredFoxGame(g.id, g.moves, g.metadata.year()));
@@ -360,12 +363,23 @@ public final class OpeningDatabase {
     commit();
   }
 
-  /** The same game came again, this time with the day it was played. */
-  private void dateFrom(GameEntry e, GameMetadata other) {
+  /** The same game came again: what only the other copy says of it stays known. */
+  private void knownFrom(GameEntry e, GameMetadata other) {
+    GameMetadata m = e.metadata;
+    boolean nameless = m.blackPlayer().isEmpty() && m.whitePlayer().isEmpty();
+    GameMetadata named = nameless ? other : m;
+    String result = m.result().isEmpty() ? other.result() : m.result();
+    m = m.withPlayers(named.blackPlayer(), named.whitePlayer(), result);
     LocalDate today = LocalDate.now();
-    if (GameDates.day(e.metadata.date(), GameDates.Order.YMD, today) != null) return;
-    if (GameDates.day(other.date(), GameDates.Order.YMD, today) == null) return;
-    describe(e.id, e.metadata.withDate(other.date()));
+    if (GameDates.day(m.date(), GameDates.Order.YMD, today) == null
+        && GameDates.day(other.date(), GameDates.Order.YMD, today) != null) {
+      m = m.withDate(other.date());
+    }
+    // a file saved from Fox: now its account is known, and where to look for more
+    if (!m.source().startsWith(FOX) && other.source().startsWith(FOX)) {
+      m = m.withSource(other.source());
+    }
+    if (!m.equals(e.metadata)) describe(e.id, m);
   }
 
   /** Looks for the days of games that came in without one in the names of their files. */
@@ -375,7 +389,7 @@ public final class OpeningDatabase {
     List<String> names = new ArrayList<>();
     for (GameEntry g : games.values()) {
       String source = g.metadata.source();
-      if (source.startsWith("fox:")) continue;
+      if (source.startsWith(FOX)) continue;
       String date = g.metadata.date();
       if (GameDates.isPlain(date)) continue;
       open.add(g);
@@ -408,7 +422,7 @@ public final class OpeningDatabase {
         // imported before records were kept: the same file again brings the record along
         pendingFills.putIfAbsent(existing, game.record);
       }
-      dateFrom(e, game.metadata);
+      knownFrom(e, game.metadata);
       return link(e, collectionId) ? AddResult.DUPLICATE_LINKED : AddResult.DUPLICATE;
     }
     int id = nextGameId++;
@@ -476,9 +490,9 @@ public final class OpeningDatabase {
    * record match too). Games under {@code minMoves} moves are left alone. The earliest copy is kept
    * and joins the collections of the removed copies. Pending games must be committed first.
    *
-   * @return ids of the removed games
+   * @return the ids of the removed games, each with that of the copy that was kept
    */
-  public Set<Integer> removeDuplicateGames(int minMoves) throws IOException {
+  public Map<Integer, Integer> removeDuplicateGames(int minMoves) throws IOException {
     if (!pendingGames.isEmpty()) throw new IllegalStateException("commit pending games first");
     long[] h1 = new long[nextGameId];
     long[] h2 = new long[nextGameId];
@@ -511,7 +525,7 @@ public final class OpeningDatabase {
       Integer kept = keepOfGroup.get(root);
       if (kept == null || better(games.get(id), games.get(kept))) keepOfGroup.put(root, id);
     }
-    Set<Integer> removed = new LinkedHashSet<>();
+    Map<Integer, Integer> removed = new LinkedHashMap<>();
     for (Integer id : new ArrayList<>(parent.keySet())) {
       int keepId = keepOfGroup.get(find(parent, id));
       if (keepId == id) continue;
@@ -523,9 +537,9 @@ public final class OpeningDatabase {
         keep.recordOffset = g.recordOffset;
         keep.recordLength = g.recordLength;
       }
-      dateFrom(keep, g.metadata);
+      knownFrom(keep, g.metadata);
       byFingerprint.remove(g.fingerprint);
-      removed.add(id);
+      removed.put(id, keepId);
     }
     if (!removed.isEmpty() || dedupVersion < DEDUP_VERSION) {
       dedupVersion = DEDUP_VERSION;

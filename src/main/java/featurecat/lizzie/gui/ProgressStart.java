@@ -58,6 +58,7 @@ final class ProgressStart extends JPanel {
     list.setCellRenderer(new Lines());
     list.setFixedCellHeight(ROW);
     list.setFocusable(false);
+    list.setTransferHandler(null); // kifus dropped on it are for the window
     list.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     MouseAdapter mice =
         new MouseAdapter() {

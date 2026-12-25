@@ -12,7 +12,17 @@ import java.util.regex.Pattern;
 final class GameNames {
   private static final Pattern AGAINST =
       Pattern.compile(
-          "(?i)[\\s_\\-\\])】]+v(?:s|ersus)?\\.?[\\s_\\-\\[(【]+|(?<=.)\\s*[對对]\\s*(?=.)");
+          "(?i)[\\s_\\-\\])】]+v(?:s|ersus)?\\.?[\\s_\\-\\[(【]+"
+              // not the words for a game, a match and a bout: 对局 对弈 对战 对阵 对决 对手 对抗
+              + "|(?<=.)\\s*[對对](?![局弈戰战陣阵決决手抗])\\s*(?=.)");
+
+  /** Which game of a match or a tournament it was, before the names or after them. */
+  private static final String NUMBERED =
+      "(?i)(?:(?:round|rd|r|game|g|board|table|match)[\\s_#.\\-]*\\d{1,3}|第\\s*\\d{1,3}\\s*[局盘盤轮輪])";
+
+  private static final Pattern NUMBER_BEFORE = Pattern.compile("^" + NUMBERED + "(?![a-z\\d])");
+  private static final Pattern NUMBER_AFTER =
+      Pattern.compile("(?<=[\\s_\\-,.(\\[【])" + NUMBERED + "(?![a-z\\d]).*$");
   private static final Pattern RESULT =
       Pattern.compile(
           "(?i)[\\s_\\-(\\[]([bw]\\+(?:r(?:esign)?|t(?:ime)?|\\d{1,3}(?:\\.\\d{1,2})?))\\b");
@@ -57,8 +67,9 @@ final class GameNames {
     name = GameDates.without(name, order, today);
     Matcher vs = AGAINST.matcher(name);
     if (!vs.find()) return m;
-    String black = tidy(name.substring(0, vs.start()));
-    String white = tidy(name.substring(vs.end()));
+    String black =
+        tidy(NUMBER_BEFORE.matcher(tidy(name.substring(0, vs.start()))).replaceFirst(""));
+    String white = tidy(NUMBER_AFTER.matcher(tidy(name.substring(vs.end()))).replaceFirst(""));
     if (vs.find() || !fits(black) || !fits(white)) return m;
     return m.withPlayers(black, white, result);
   }

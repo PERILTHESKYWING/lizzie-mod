@@ -496,7 +496,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Days and names from file names (`explorer/GameDates`, `GameNames`, for every import, K's too): the record's own date stays
   unless the file name has a sure one more than a day earlier (it was typed in later). Day or month first is settled by the
   whole import, then by the computer's country. A name without a year takes it from the folder, then from the file's own
-  date. Names such as "Black" or "Player 1" are nobody.
+  date. Names such as "Black" or "Player 1" are nobody. A wrong date is worse than none (none is asked for in one click):
+  a year next to a score or a round ("2024 2-1 win") is no date. The same game with more moves replaces the shorter record,
+  in the library (`OpeningDatabase.knownFrom` keeps names, day and Fox account) and in the book (`Bookkeeper.shorter`).
 - "Know my opponents" on that page (off until switched on; Fast, 64 visits): `gui/OpponentScout`, one thread, fetches the 5
   newest Fox games of each opponent in the player's 200 newest Fox games and grades them one at a time, resting as long as
   each took, after 60 s in which nothing else needed the engine, and lets go at once when something does. XIAO: "it should

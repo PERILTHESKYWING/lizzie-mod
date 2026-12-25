@@ -121,6 +121,42 @@ class BookkeeperTest {
     assertEquals(1, ledger.tally(Feat.PLAYED).have());
   }
 
+  private static MyGame record(int id, String result, int moves) {
+    int outcome = result.isEmpty() ? 0 : 1;
+    return new MyGame(
+        id,
+        FIRST,
+        "Bob",
+        3,
+        3,
+        10,
+        true,
+        outcome,
+        result,
+        3,
+        3,
+        3,
+        0.5,
+        Points.of(3, 3, outcome),
+        Games.rating(3, 3, Games.story(moves, 0.6, 1)));
+  }
+
+  @Test
+  void aFullerRecordOfAGameTakesItsPlaceInTheBook() {
+    Book book = Book.open(folder, "me", FIRST);
+    // the game on the board, then the whole one from Fox
+    ledger(book, List.of(record(1, "", 120)), List.of(), FIRST);
+    Ledger ledger = ledger(book, List.of(record(2, "B+R", 210)), List.of(), FIRST);
+    assertEquals(1, ledger.tally(Feat.PLAYED).have());
+    assertEquals(1, ledger.on(FIRST).played());
+    // a second game of the day against the same player is one more, also when it is the longer one
+    ledger = ledger(book, List.of(record(2, "B+R", 210), record(3, "B+R", 260)), List.of(), FIRST);
+    assertEquals(2, ledger.tally(Feat.PLAYED).have());
+    // and one that ended otherwise is another game
+    ledger = ledger(book, List.of(record(4, "B+0.5", 280)), List.of(), FIRST);
+    assertEquals(3, ledger.tally(Feat.PLAYED).have());
+  }
+
   @Test
   void anAchievementGoesOnToItsStars() {
     Book book = Book.open(folder, "me", FIRST);

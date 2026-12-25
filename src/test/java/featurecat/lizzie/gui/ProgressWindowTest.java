@@ -180,7 +180,8 @@ class ProgressWindowTest {
         List.of(
             new ProgressGames.Account("me", false),
             new ProgressGames.Account(
-                "\u6211\u7684\u5f88\u957f\u7684\u91ce\u72d0\u6635\u79f0", true)),
+                "\u6211\u7684\u5f88\u957f\u7684\u91ce\u72d0\u6635\u79f0 and a name longer than any line",
+                true)),
         List.of(
             new WatchedFolders.Folder(Path.of("Sabaki games of this year and all the last"), 1)),
         new ProgressGames.Arrival(
@@ -267,7 +268,7 @@ class ProgressWindowTest {
             w.progress("me", p);
             w.games(games(language.length() % 2 == 0));
             w.opponents(scouting(OpponentScout.Doing.FETCHING));
-            for (int width : new int[] {980, 1100, 1200, 1900}) {
+            for (int width : new int[] {964, 980, 1100, 1200, 1900}) {
               for (int page = 0; page < ProgressNav.Place.values().length + 2; page++) {
                 String place = turn(w, page);
                 w.page().leave();
@@ -517,12 +518,17 @@ class ProgressWindowTest {
             for (OpponentScout.Doing doing : OpponentScout.Doing.values()) {
               w.games(games(doing.ordinal() % 2 == 0));
               w.opponents(scouting(doing));
-              for (int wide : new int[] {704, 924, 1600}) {
+              for (int wide : new int[] {688, 704, 924, 1600}) {
                 w.page().leave();
                 w.page().setSize(wide, w.page().heightFor(wide));
                 TextProbe probe = new TextProbe();
                 w.page().paint(probe, wide, w.page().heightFor(wide));
                 String where = language + " " + wide + " " + doing + ": ";
+                List<String> said = probe.texts.stream().map(TextProbe.Text::words).toList();
+                for (String key : List.of("choose", "paste", "board", "addFox", "addFolder")) {
+                  String button = w.texts().get("games." + key);
+                  if (!said.contains(button)) wrong.add(where + button + " is not there");
+                }
                 for (String clash : probe.clashes()) wrong.add(where + clash);
                 for (TextProbe.Text t : probe.texts) {
                   if (t.area().getMinX() < 0 || t.area().getMaxX() > wide) {

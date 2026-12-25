@@ -34,6 +34,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -233,6 +234,9 @@ final class ProgressFeed {
   /** The name the player said was theirs in what came in last, or null: undoing takes it back. */
   private String joined;
 
+  /** Games as they came, before the player said which side was theirs. */
+  private final Map<Integer, GameMetadata> asCame = new HashMap<>();
+
   private PlayerRatings.Table table;
   private Map<String, SkillTrack> tracks = Map.of();
   private long shownAt;
@@ -245,6 +249,10 @@ final class ProgressFeed {
 
   private volatile boolean stopped;
   private volatile boolean closed;
+
+  /** How often the player pressed Stop; what was to happen by itself after it does not. */
+  private final AtomicInteger stops = new AtomicInteger();
+
   private volatile Fetch fetch;
   private volatile RatingRun run;
 
@@ -285,13 +293,19 @@ final class ProgressFeed {
 
   /** Shows another player. */
   void pick(String name) {
-    stop();
+    halt();
     ask(
         () -> {
-          player = name;
+          become(name);
           show();
           idle(End.NONE, "");
         });
+  }
+
+  /** The window is somebody else's now: what came for the one before is no news to them. */
+  private void become(String name) {
+    if (!player.isEmpty() && !player.equals(name)) came(null);
+    player = name;
   }
 
   /** Fetches what is new, then grades what is not graded. */
@@ -315,17 +329,18 @@ final class ProgressFeed {
 
   /** Looks for new games by itself, and grades those that came; the older ones wait. */
   void look() {
+    int before = stops.get();
     ask(
         () -> {
-          if (player.isEmpty()) return;
-          int before = mine().size();
+          if (player.isEmpty() || stops.get() != before) return;
+          int had = mine().size();
           ProgressGames.Came last = came;
           gather();
           if (came != last) {
             show();
             if (!stopped && !grade(arrived(), visits())) return;
           }
-          int more = mine().size() - before;
+          int more = mine().size() - had;
           if (more > 0) idle(End.NEW_GAMES, Integer.toString(more));
           else idle(End.NONE, "");
         });
@@ -354,6 +369,7 @@ final class ProgressFeed {
         OpeningImporter.Report files = added(fresh, f.name());
         if (files == null) continue;
         reports.add(files);
+        if (files.cancelled()) continue; // the rest of them next time
       }
       folders.looked(f.path(), at);
     }
@@ -371,10 +387,13 @@ final class ProgressFeed {
    * @param loose the collection for files that lie in neither
    */
   void bring(List<Path> files, String loose) {
-    first(() -> brought(files, loose));
+    first(() -> brought(files, loose, () -> {}));
   }
 
-  private void brought(List<Path> files, String loose) {
+  /**
+   * @param whole done once every file was looked at
+   */
+  private void brought(List<Path> files, String loose, Runnable whole) {
     Map<String, List<Path>> collections = new LinkedHashMap<>();
     for (Path file : files) {
       collections.computeIfAbsent(collection(file, loose), k -> new ArrayList<>()).add(file);
@@ -390,6 +409,7 @@ final class ProgressFeed {
       if (report != null) reports.add(report);
       if (!choices.collections().isEmpty()) tickToo(c.getKey());
     }
+    if (!stopped && reports.stream().noneMatch(OpeningImporter.Report::cancelled)) whole.run();
     arrived(reports);
   }
 
@@ -479,11 +499,13 @@ final class ProgressFeed {
   void side(int game, boolean black) {
     correct(
         game,
-        m ->
-            m.withPlayers(
-                black ? player : other(m.blackPlayer()),
-                black ? other(m.whitePlayer()) : player,
-                m.result()));
+        m -> {
+          GameMetadata was = asCame.computeIfAbsent(game, id -> m);
+          return m.withPlayers(
+              black ? player : other(was.blackPlayer()),
+              black ? other(was.whitePlayer()) : player,
+              m.result());
+        });
   }
 
   /** The name on the other side: not the player's own from an answer before. */
@@ -583,7 +605,8 @@ final class ProgressFeed {
         () -> {
           OpeningImporter.Report report = fetched(List.of(name), FIRST_GAMES, null);
           read();
-          if (shelf.count(name) == 0) {
+          // the same name in somebody's kifus is no account
+          if (shelf.under(name).stream().noneMatch(ProgressShelf::fox)) {
             if (stopped) ended();
             else idle(reached(report) ? End.NOBODY : End.NO_FOX, name);
             return;
@@ -619,12 +642,14 @@ final class ProgressFeed {
   void watch(Path folder) {
     first(
         () -> {
-          folders().looked(folder, clock.getAsLong());
+          long at = clock.getAsLong();
           if (KifuFiles.since(folder, 0).isEmpty()) {
+            folders().looked(folder, at);
             tellGames();
             idle(End.NONE, "");
           } else {
-            brought(List.of(folder), "");
+            folders().looked(folder, 0);
+            brought(List.of(folder), "", () -> folders().looked(folder, at));
           }
         });
   }
@@ -662,7 +687,7 @@ final class ProgressFeed {
             else idle(reached ? End.NOBODY : End.NO_FOX, account);
             return;
           }
-          player = account;
+          become(account);
           show();
           if (stopped) ended();
           else if (grade(shelf.waiting(player, visits()), visits())) {
@@ -836,6 +861,11 @@ final class ProgressFeed {
 
   /** Ends what is going on; what was fetched and graded so far stays. */
   void stop() {
+    stops.incrementAndGet();
+    halt();
+  }
+
+  private void halt() {
     stopped = true;
     Fetch f = fetch;
     if (f != null) f.cancel();
@@ -1043,7 +1073,8 @@ final class ProgressFeed {
   }
 
   private static boolean reached(OpeningImporter.Report report) {
-    return report != null && (report.failedGames() == 0 || report.gamesAdded() > 0);
+    return report != null
+        && (report.failedGames() == 0 || report.gamesAdded() > 0 || report.nobody());
   }
 
   /** Waits for games on their way; null when they did not come, and why is in {@link #error}. */

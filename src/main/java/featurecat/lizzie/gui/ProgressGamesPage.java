@@ -285,12 +285,14 @@ final class ProgressGamesPage extends ProgressPage {
 
   private void drop(Graphics2D g, double x, double y, double w) {
     ProgressStyle.card(g, x, y, w, dropHeight(), ProgressStyle.CARD);
-    double side = DROP - 40;
     double left = x + 24;
+    // the board gives way to the buttons in a small window
+    double side = Math.min(DROP - 40, Math.max(90, w - 48 - 30 - buttons(g)));
     double room = w - 48 - side - 30;
     ProgressGames.Arrival a = games.arrival();
     int stones = a == null ? 0 : a.ids().size();
-    ProgressCorner.paint(g, x + w - 24 - side, y + 20, side, stones, falling > 0 ? 0 : moved);
+    double top = y + 20 + (DROP - 40 - side) / 2;
+    ProgressCorner.paint(g, x + w - 24 - side, top, side, stones, falling > 0 ? 0 : moved);
     ProgressStyle.fitted(
         g,
         texts.get("games.drop"),
@@ -316,6 +318,15 @@ final class ProgressGamesPage extends ProgressPage {
     press(g, "games.board", at, y + 126, end, false, desk::board);
     if (reading) came(g, texts.get("people.adding"), x, y + DROP, w - 48);
     else if (a != null) arrival(g, a, x, y + DROP, w);
+  }
+
+  /** The room that the buttons for adding games take. */
+  private double buttons(Graphics2D g) {
+    double room = -12;
+    for (String key : List.of("games.choose", "games.paste", "games.board")) {
+      room += buttonWidth(g, texts.get(key)) + 12;
+    }
+    return room + 1;
   }
 
   /** A button, if there is room for it; returns where the next one begins. */
@@ -497,7 +508,9 @@ final class ProgressGamesPage extends ProgressPage {
     }
     for (ProgressGames.Account account : games.accounts()) {
       ProgressArt.fox(g, left + 11, at + LINE / 2.0, 12);
-      double room = w - 48 - 36 - 60;
+      double cross = account.added() ? 40 : 0;
+      double fox = ProgressStyle.width(g, "Fox", false, ProgressStyle.BODY);
+      double room = w - 48 - 34 - cross - fox - 16;
       if (account.added()) {
         remove(g, left, at, w - 48, texts.get("games.notMe"), () -> desk.removeFox(account.name()));
       }
@@ -516,7 +529,7 @@ final class ProgressGamesPage extends ProgressPage {
           false,
           ProgressStyle.BODY,
           ProgressStyle.MUTED,
-          x + w - 24 - (account.added() ? 40 : 0),
+          x + w - 24 - cross,
           at + LINE / 2.0 + 6.5);
       at += LINE;
     }
@@ -545,7 +558,7 @@ final class ProgressGamesPage extends ProgressPage {
         there ? ProgressStyle.TEXT : ProgressStyle.MUTED,
         x + 34,
         cy + 6.5,
-        w - 34 - 44 - nw);
+        w - 34 - 40 - 16 - nw);
     ProgressStyle.right(
         g, note, false, ProgressStyle.BODY, ProgressStyle.HONEY, x + w - 40, cy + 6.5);
     zone(new Rectangle((int) x, (int) y, (int) w - 40, LINE), null, f.path().toString());

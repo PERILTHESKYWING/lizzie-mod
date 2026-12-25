@@ -48,7 +48,10 @@ final class ProgressShelf {
 
   private List<OpeningDatabase.GameRef> games = List.of();
   private final Map<Integer, GameRating> ratings = new HashMap<>();
-  private final Set<Integer> looked = new HashSet<>();
+
+  /** What the grades are filed under, for every record read once. */
+  private final Map<Integer, String> digests = new HashMap<>();
+
   private final Map<Integer, GameRater.Unrated> ungradable = new HashMap<>();
   private final Set<Integer> gradable = new HashSet<>();
   private PlayerDirectory directory = PlayerDirectory.of(List.of(), List.of());
@@ -75,18 +78,23 @@ final class ProgressShelf {
   }
 
   /**
-   * Finds the grade of a game not looked at before.
+   * Finds the grade of a game; it may have been made elsewhere since the last look.
    *
    * @return whether its record had to be read
    */
   boolean look(OpeningDatabase.GameRef g) throws IOException {
-    if (!g.hasRecord() || looked.contains(g.id())) return false;
-    String record = records.load(g.id());
-    if (record == null) return false;
-    looked.add(g.id());
-    GameRating r = store.get(RatingStore.digest(record));
+    if (!g.hasRecord()) return false;
+    String digest = digests.get(g.id());
+    boolean read = digest == null;
+    if (read) {
+      String record = records.load(g.id());
+      if (record == null) return false;
+      digest = RatingStore.digest(record);
+      digests.put(g.id(), digest);
+    }
+    GameRating r = store.get(digest);
     if (r != null) ratings.put(g.id(), r);
-    return true;
+    return read;
   }
 
   void rated(int id, GameRating rating) {
