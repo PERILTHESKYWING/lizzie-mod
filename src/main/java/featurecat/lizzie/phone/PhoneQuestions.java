@@ -5,6 +5,7 @@ import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyAnswer;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyQuery;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
@@ -88,15 +89,19 @@ public final class PhoneQuestions implements PhoneLink.Questions {
   private void search(Object id, JSONObject question, PhoneLink.Phone phone) {
     int visits = Math.max(1, Math.min(MOST_VISITS, question.getInt("visits")));
     StudyQuery query = position(question).visits(visits);
-    if (question.optBoolean("ownership")) query = query.ownership();
     int size = query.width();
+    if (question.optBoolean("ownership")) query = query.ownership();
+    if (question.optBoolean("policy")) query = query.policy();
+    if (question.has("only")) query = query.only(names(question.getJSONArray("only"), size));
+    if (question.has("without")) query = query.without(name(question.getInt("without"), size));
+    if (question.has("profile")) {
+      query = as(profile(question), query).setting("rootNumSymmetriesToSample", 2);
+    }
     answer(id, query, phone, a -> found(a, size));
   }
 
   private void look(Object id, JSONObject question, PhoneLink.Phone phone) {
-    String profile = question.getString("profile");
-    if (!PROFILE.matcher(profile).matches()) throw new IllegalArgumentException("profile");
-    StudyQuery query = position(question).visits(1).ownership().human(profile);
+    StudyQuery query = as(profile(question), position(question).visits(1).ownership());
     answer(
         id,
         query,
@@ -105,6 +110,24 @@ public final class PhoneQuestions implements PhoneLink.Questions {
             standing(a)
                 .put("ownership", numbers(a.ownership(), 100))
                 .put("policy", numbers(a.human(), 100_000)));
+  }
+
+  private static String profile(JSONObject question) {
+    String profile = question.getString("profile");
+    if (!PROFILE.matcher(profile).matches()) throw new IllegalArgumentException("profile");
+    return profile;
+  }
+
+  /** People play on from the last moves, which KataGo's analysis leaves out unless told. */
+  private static StudyQuery as(String profile, StudyQuery query) {
+    return query.human(profile).setting("ignorePreRootHistory", false);
+  }
+
+  private static List<String> names(JSONArray points, int size) {
+    List<String> names = new ArrayList<>();
+    for (int i = 0; i < points.length(); i++) names.add(name(points.getInt(i), size));
+    if (names.isEmpty()) throw new IllegalArgumentException("only");
+    return names;
   }
 
   private interface Words {
@@ -208,6 +231,8 @@ public final class PhoneQuestions implements PhoneLink.Questions {
     }
     JSONObject found = standing(answer).put("moves", moves);
     if (answer.ownership().length > 0) found.put("ownership", numbers(answer.ownership(), 100));
+    if (answer.policy().length > 0) found.put("policy", numbers(answer.policy(), 100_000));
+    if (answer.human().length > 0) found.put("human", numbers(answer.human(), 100_000));
     return found;
   }
 

@@ -104,6 +104,29 @@ class PhoneQuestionsTest {
     JSONObject answer = ask(question("look").put("profile", "rank_3k"));
     assertEquals("rank_3k", FakeEngine.profile(link.asked.get(0)));
     assertEquals(0.25, answer.getJSONArray("policy").getDouble(72));
+    JSONObject settings = link.asked.get(0).getJSONObject("overrideSettings");
+    assertFalse(settings.getBoolean("ignorePreRootHistory"));
+  }
+
+  @Test
+  void aSearchCanBeKeptToSomeMovesAndSayWhatTheNetworksWant() throws Exception {
+    katago = query -> FakeEngine.human("Q16", 0.25).put("policy", new JSONArray("[0.5,-1]"));
+    JSONObject answer =
+        ask(
+            question("search")
+                .put("visits", 40)
+                .put("policy", true)
+                .put("only", new JSONArray("[72,-1]"))
+                .put("profile", "proyear_1990"));
+    JSONObject query = link.asked.get(0);
+    JSONObject only = query.getJSONArray("allowMoves").getJSONObject(0);
+    assertEquals("[\"Q16\",\"pass\"]", only.getJSONArray("moves").toString());
+    assertEquals("proyear_1990", FakeEngine.profile(query));
+    assertEquals("[0.5,-1]", answer.getJSONArray("policy").toString());
+    assertEquals(0.25, answer.getJSONArray("human").getDouble(72));
+    ask(question("search").put("visits", 40).put("without", 72));
+    JSONObject without = link.asked.get(1).getJSONArray("avoidMoves").getJSONObject(0);
+    assertEquals("[\"Q16\"]", without.getJSONArray("moves").toString());
   }
 
   @Test
@@ -139,6 +162,8 @@ class PhoneQuestionsTest {
           question("search").put("visits", 10).put("moves", new JSONArray("[1,361]")),
           question("search").put("visits", 10).put("black", new JSONArray("[-1]")),
           question("search"),
+          question("search").put("visits", 10).put("only", new JSONArray("[361]")),
+          question("search").put("visits", 10).put("only", new JSONArray()),
           question("look").put("profile", "rank_3k\",\"x"),
           question("dance"),
           question("save")

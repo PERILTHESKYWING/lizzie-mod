@@ -61,7 +61,7 @@ scans it (`lib/jsqr.js`). `pc.js` opens a WebRTC data channel straight to the ad
 | --- | --- | --- |
 | `hello` | with `key`, first on every connection | `name`, `port`, `addresses` (kept, as they change) |
 | `wake` | start the engine | when it is ready |
-| `search` | a position with `visits`, `ownership` | `winrate`, `lead`, `moves`, for the side to move |
+| `search` | a position with `visits`; also `ownership`, `policy`, `profile`, `only` or `without` some moves | `winrate`, `lead`, `moves` (and what was asked for), for the side to move |
 | `look` | what `profile` (`rank_5k`) would play | `policy`, `lead`, `ownership` |
 | `save` | `game`, `day`, `title`, `sgf` | when it is written |
 
