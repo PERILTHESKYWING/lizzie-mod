@@ -86,8 +86,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   switch. Built on the dark Apple-style chrome (`Config` turns `isAppleStyle` on with it, so configs saved with the light
   version come up dark). Every hook returns the caller's own colour while off. A window with its own palette takes the
   room's colours through `XianjingStyle.pick(own, room)`, and `room(colour)` turns the dark chrome's slate greys and teals
-  into green lacquer and celadon. Raw pictures, the grading script (`calm.py`) and the palette are in the project files
-  (`misty-mountains/`).
+  into green lacquer and celadon. Since the same day the painting also stands behind the main window in every other look
+  (XIAO: not a bunch of wood, "especially the background in the whole app"): `XianjingStyle.showsValley()` is true when
+  neither the theme nor the player chose a background (`Theme.usesStockBackground`, `theme/StockBackground`: the bundled
+  themes' plain grey and the brushed metal count as nobody's choice), and the side panels, graph, table, explorer and
+  study tools take the green; toolbars, dialogs, candidate colours and the board's frame only change with `isOn()`. The
+  picture is decoded on its own thread at start-up and scaled bilinear, as every step of resizing covers it anew. Raw
+  pictures, the grading script (`calm.py`) and the palette are in the project files (`misty-mountains/`).
 - Rendering: `gui/FrameBuffers` (partial buffer copies), `gui/ScreenFrame` (frame in a VolatileImage,
   changed regions uploaded), `gui/DirtyRepaint` (repaint decision; overlay-only repaints just show the
   frame), `gui/ImageBuffers`, `LizzieFrame.refreshAfterNavigation` (throttled side panels).

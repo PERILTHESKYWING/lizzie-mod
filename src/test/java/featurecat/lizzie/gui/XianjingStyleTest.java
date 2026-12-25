@@ -10,12 +10,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.ConfigTestHelper;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.theme.Theme;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,6 +74,67 @@ class XianjingStyleTest {
     assertNull(XianjingStyle.notice(true, false));
     BufferedImage theme = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
     assertSame(theme, XianjingStyle.wallpaper(theme, null, 300, 200));
+  }
+
+  @Test
+  void everyOtherLookShowsThePaintingWhereNobodyChoseABackground() throws Exception {
+    config.xianjingStyle = false;
+    config.theme = themeOf("{\"use-pure-background\":true}");
+    config.usePureBackground = true;
+    config.commentBackgroundColor = config.theme.commentBackgroundColor();
+    config.commentFontColor = config.theme.commentFontColor();
+    Color line = config.winrateLineColor;
+
+    XianjingStyle.overrideTheme(config);
+
+    assertFalse(config.usePureBackground, "the grey filler gives way");
+    assertEquals(XianjingStyle.COMMENT, config.commentBackgroundColor);
+    assertEquals(XianjingStyle.PAPER, config.commentFontColor);
+    assertSame(line, config.winrateLineColor, "the graph keeps the theme's lines");
+    Color mine = new Color(1, 2, 3, 4);
+    assertEquals(XianjingStyle.VEIL, XianjingStyle.veil(mine));
+    assertEquals(XianjingStyle.PAPER, XianjingStyle.text(mine));
+    assertEquals(XianjingStyle.toRoom(mine), XianjingStyle.room(mine), "the dark panels' grey");
+    assertSame(mine, XianjingStyle.pick(mine, Color.RED), "dialogs keep the look's own colours");
+    assertSame(mine, XianjingStyle.node(mine));
+    BufferedImage grey = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
+    assertEquals(300, XianjingStyle.wallpaper(grey, null, 300, 200).getWidth());
+  }
+
+  @Test
+  void aBackgroundThatWasChosenStaysWithItsBlackPanels() throws Exception {
+    config.xianjingStyle = false;
+    config.theme =
+        themeOf(
+            "{\"use-pure-background\":true,\"pure-background-color\":[20,30,60],"
+                + "\"comment-background-color\":[0,0,0,200]}");
+    config.usePureBackground = true;
+    config.commentBackgroundColor = config.theme.commentBackgroundColor();
+
+    XianjingStyle.overrideTheme(config);
+
+    assertTrue(config.usePureBackground);
+    assertEquals(new Color(0, 0, 0, 200), config.commentBackgroundColor);
+    Color mine = new Color(1, 2, 3, 4);
+    assertSame(mine, XianjingStyle.veil(mine));
+    BufferedImage own = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
+    assertSame(own, XianjingStyle.wallpaper(own, null, 300, 200));
+  }
+
+  /** The theme the config names, with these settings in its folder. */
+  private Theme themeOf(String settings) throws Exception {
+    String previousPrefix = Theme.pathPrefix;
+    try {
+      Theme.pathPrefix = tempDir + File.separator;
+      Files.createDirectories(tempDir.resolve("mine"));
+      Files.writeString(tempDir.resolve("mine").resolve("theme.txt"), settings);
+      Theme theme = new Theme();
+      theme.getTheme(config.uiConfig.put("theme", "mine"));
+      theme.usesStockBackground(); // asked while the folder is in place
+      return theme;
+    } finally {
+      Theme.pathPrefix = previousPrefix;
+    }
   }
 
   @Test
