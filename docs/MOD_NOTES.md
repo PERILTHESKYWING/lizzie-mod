@@ -254,6 +254,20 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 - Old mistakes (practice window's first drill, `gui/ComebackDrill`, `comeback/`): the biggest mistakes of the player's Fox
   games come back 7, 30 and 90 days later, five a day, turned and with the colours swapped (`StudyQuery.turned`) so the
   position has to be read again; after a right answer the board cuts to the old game. A miss starts the waiting over.
+- The phone app (`mobile/`, its own README; published to GitHub Pages by every merge to `main` that touches it) can use
+  this computer: Settings → Phone (`gui/PhoneHome`, `gui/PhoneDialog`; `phone-link` and `phone-link-away` in the ui
+  config) shows a code, and then the phone's analysis, its bots and its saved games come here. `phone/` has no `Lizzie.*`: a
+  web page on https may open nothing but a WebRTC data channel to a computer without a certificate, so `PhoneLink` is the
+  computer's end of one in plain Java on one UDP port with one owner thread: `Stun` (answers only who knows the code's
+  password), `Dtls` (the JDK's, with the certificate of `PhoneIdentity`, whose fingerprint is in the code), `Sctp` (one
+  channel agreed on beforehand). The phone writes the SDP answer itself from the code, so there is no signalling server.
+  `PhoneIdentity` lives in the system's credential store (`analysis/remote/PhoneVault`), never in the config; a locked
+  store is never written over. `HomeRouter` asks the router by UPnP to let the port in from outside for an hour, again
+  every 30 minutes; without that, or when the provider shares one address among homes, Tailscale on both devices works
+  (its address is in the code too). `PhoneQuestions` asks the study tools' engine (`StudyEngine`), never the board's, and
+  checks every position first, since KataGo stops at some it cannot make sense of. `PhoneGames` writes SGF files to
+  `<workdir>/phone-games`: the id at a file's end finds it again, and deleting on the phone leaves the file. New
+  questions go into `PhoneQuestions` with an answer for phones that know less: phone and computer update apart.
 - Grill Me's first answers go into the drills' answer log too (`GrillMeHost.answered`, `gui/GrillRecord`, kind "grill").
 - Ask why (Train menu, `gui/AskTool`): a click on the board plays that move for KataGo (`ask/WhyNot`: points lost, the
   answer, groups that live or die, areas that change hands with their points) without a language model. Lines stop where

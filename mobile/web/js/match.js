@@ -5,13 +5,15 @@ import { Search } from './mcts.js';
 
 /** A bot answers at once when it is quick; a person takes a moment. */
 const PAUSE = 450;
+/** A bot made for the computer is this deep when the phone has to stand in. */
+const MOST_HERE = 200;
 const wait = (ms) => new Promise((yes) => setTimeout(yes, ms));
 
 /** A game against KataGo or the human-like network, played on the record that is open. */
 export class Match {
   /** @param bot {kind: 'katago', visits} or {kind: 'human', rank}; colour: the bot's */
-  constructor({ bot, colour }, { onMove, onEnd, onState, engines = { human, kata }, pause = PAUSE }) {
-    Object.assign(this, { bot, colour, onMove, onEnd, onState, engines, pause });
+  constructor({ bot, colour }, { onMove, onEnd, onState, engines = { human, kata }, pc = null, pause = PAUSE }) {
+    Object.assign(this, { bot, colour, onMove, onEnd, onState, engines, pc, pause });
     this.thinking = false;
     this.over = false;
     this.error = null;
@@ -71,17 +73,41 @@ export class Match {
   }
 
   async person(kifu) {
-    const { move, look } = await choose(kifu.position(), this.bot.rank, (p, o) => this.engine.look(p, o));
+    const { move, look } = await choose(kifu.position(), this.bot.rank, (p, o) => this.look(p, o));
     return { point: move, look: { win: look.blackWin, lead: look.blackLead } };
+  }
+
+  /** The human network, on the computer when it has it there and running. */
+  async look(position, options) {
+    if (this.pc && this.pc.awake && this.pc.human) {
+      try {
+        return await this.pc.look(position, options);
+      } catch {
+        /* the phone can do it, too */
+      }
+    }
+    return this.engine.look(position, options);
+  }
+
+  /** KataGo's answer from the computer, or null when the phone has to think itself. */
+  async fromPc(position, visits) {
+    if (!this.pc || !this.pc.awake) return null;
+    return this.pc.search(position, visits).catch(() => null);
   }
 
   async katago(kifu) {
     const position = kifu.position();
-    const s = new Search(position, (p) => this.engine.look(p));
-    await s.run(this.bot.visits, { lanes: this.engine.lanes });
-    const look = { win: s.summary.winrate / 100, lead: s.summary.score };
     const { board, toMove, size, moves } = position;
     const latest = moves[moves.length - 1];
+    const far = await this.fromPc(position, this.bot.visits);
+    if (far) {
+      const look = { win: far.winrate / 100, lead: far.score };
+      const pass = !far.moves.length || (latest && latest.point === PASS && settled(far, size));
+      return { point: pass ? PASS : far.moves[0].point, look };
+    }
+    const s = new Search(position, (p) => this.engine.look(p));
+    await s.run(Math.min(MOST_HERE, this.bot.visits), { lanes: this.engine.lanes });
+    const look = { win: s.summary.winrate / 100, lead: s.summary.score };
     if (latest && latest.point === PASS && settled(s.summary, size)) return { point: PASS, look };
     const [best] = s.candidates;
     if (best) return { point: best.point, look };
@@ -99,7 +125,9 @@ export class Match {
     this.thinking = true;
     this.onState();
     try {
-      const look = await this.engine.look(kifu.position(node), this.bot.kind === 'human' ? { profile: 'rank_9d' } : {});
+      const position = kifu.position(node);
+      const look = (await this.fromPc(position, 100))
+        || (await this.engine.look(position, this.bot.kind === 'human' ? { profile: 'rank_9d' } : {}));
       this.thinking = false;
       this.end(score(look.ownership, kifu, node));
     } catch (error) {
