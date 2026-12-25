@@ -1,7 +1,9 @@
 package page.awt;
 
+import org.teavm.jso.canvas.CanvasRenderingContext2D;
+
 /** A colour, as the desktop's code names it. */
-public class Color {
+public class Color implements Paint {
   public static final Color BLACK = new Color(0, 0, 0);
   public static final Color WHITE = new Color(255, 255, 255);
 
@@ -39,6 +41,15 @@ public class Color {
 
   public int getAlpha() {
     return alpha;
+  }
+
+  public int getRGB() {
+    return alpha << 24 | red << 16 | green << 8 | blue;
+  }
+
+  @Override
+  public void fillWith(CanvasRenderingContext2D context) {
+    context.setFillStyle(css());
   }
 
   public String css() {

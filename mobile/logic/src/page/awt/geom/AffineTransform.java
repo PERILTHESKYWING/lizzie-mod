@@ -25,6 +25,23 @@ public class AffineTransform {
     return transform;
   }
 
+  public static AffineTransform getTranslateInstance(double x, double y) {
+    AffineTransform transform = new AffineTransform();
+    transform.translate(x, y);
+    return transform;
+  }
+
+  /** Puts {@code first} before what this one does. */
+  public void concatenate(AffineTransform first) {
+    AffineTransform old = new AffineTransform(this);
+    scaleX = old.scaleX * first.scaleX + old.shearX * first.shearY;
+    shearY = old.shearY * first.scaleX + old.scaleY * first.shearY;
+    shearX = old.scaleX * first.shearX + old.shearX * first.scaleY;
+    scaleY = old.shearY * first.shearX + old.scaleY * first.scaleY;
+    moveX = old.moveX + old.scaleX * first.moveX + old.shearX * first.moveY;
+    moveY = old.moveY + old.shearY * first.moveX + old.scaleY * first.moveY;
+  }
+
   public void translate(double x, double y) {
     moveX += x * scaleX + y * shearX;
     moveY += x * shearY + y * scaleY;

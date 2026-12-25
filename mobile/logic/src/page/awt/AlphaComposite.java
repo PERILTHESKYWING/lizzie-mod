@@ -5,7 +5,7 @@ public final class AlphaComposite implements Composite {
 
   final float alpha;
 
-  private AlphaComposite(float alpha) {
+  AlphaComposite(float alpha) {
     this.alpha = alpha;
   }
 

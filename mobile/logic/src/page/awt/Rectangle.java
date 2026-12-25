@@ -1,6 +1,8 @@
 package page.awt;
 
-public class Rectangle implements Shape {
+import page.awt.geom.Rectangle2D;
+
+public class Rectangle extends Rectangle2D {
   public int x;
   public int y;
   public int width;
@@ -13,13 +15,28 @@ public class Rectangle implements Shape {
     this.height = height;
   }
 
-  public boolean contains(int px, int py) {
-    return px >= x && py >= y && px < x + width && py < y + height;
+  @Override
+  public double getX() {
+    return x;
   }
 
   @Override
-  public void trace(Pen pen) {
-    pen.rect(x, y, width, height);
+  public double getY() {
+    return y;
+  }
+
+  @Override
+  public double getWidth() {
+    return width;
+  }
+
+  @Override
+  public double getHeight() {
+    return height;
+  }
+
+  public boolean contains(int px, int py) {
+    return contains((double) px, (double) py);
   }
 
   @Override

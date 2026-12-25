@@ -1,17 +1,21 @@
 package page.awt.geom;
 
-import page.awt.Shape;
+public abstract class Rectangle2D extends RectangularShape {
+  @Override
+  public Rectangle2D reach() {
+    return this;
+  }
 
-public abstract class Rectangle2D implements Shape {
-  public abstract double getWidth();
-
-  public abstract double getHeight();
+  @Override
+  public void trace(Pen pen) {
+    pen.rect(getX(), getY(), getWidth(), getHeight());
+  }
 
   public static class Double extends Rectangle2D {
-    public final double x;
-    public final double y;
-    public final double width;
-    public final double height;
+    public double x;
+    public double y;
+    public double width;
+    public double height;
 
     public Double(double x, double y, double width, double height) {
       this.x = x;
@@ -20,10 +24,12 @@ public abstract class Rectangle2D implements Shape {
       this.height = height;
     }
 
+    @Override
     public double getX() {
       return x;
     }
 
+    @Override
     public double getY() {
       return y;
     }
@@ -36,11 +42,6 @@ public abstract class Rectangle2D implements Shape {
     @Override
     public double getHeight() {
       return height;
-    }
-
-    @Override
-    public void trace(Pen pen) {
-      pen.rect(x, y, width, height);
     }
   }
 }

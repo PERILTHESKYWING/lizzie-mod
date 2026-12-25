@@ -2,12 +2,14 @@ package page.awt;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.teavm.jso.JSBody;
 import org.teavm.jso.browser.Window;
 import org.teavm.jso.canvas.CanvasRenderingContext2D;
 import org.teavm.jso.dom.events.MouseEvent;
 import org.teavm.jso.dom.html.HTMLCanvasElement;
 import org.teavm.jso.dom.html.HTMLDocument;
 import org.teavm.jso.dom.html.HTMLElement;
+import org.teavm.jso.dom.html.TextRectangle;
 import page.awt.event.HierarchyBoundsAdapter;
 import page.awt.event.HierarchyEvent;
 import page.awt.event.MouseListener;
@@ -21,6 +23,7 @@ import page.awt.event.MouseWheelListener;
 public abstract class Component {
   private final HTMLElement element = HTMLDocument.current().createElement(tag());
   private HTMLCanvasElement canvas;
+  private Tiles tiles;
   private Container parent;
   private int x;
   private int y;
@@ -223,9 +226,63 @@ public abstract class Component {
     Screen.paint();
   }
 
+  /** Only a part changed. */
+  public void repaint(int x, int y, int width, int height) {
+    if (tiles == null) {
+      repaint();
+      return;
+    }
+    tiles.spoil(y, height);
+    Screen.paint();
+  }
+
+  /**
+   * It may be many screens high: only the part that is seen is painted, on pieces of its own, and
+   * the finger that moves up or down rolls the page.
+   */
+  public void beLong() {
+    if (tiles == null) tiles = new Tiles(this);
+    element.getStyle().setProperty("touch-action", "pan-y");
+  }
+
+  /** The part of it that is on the screen. */
+  public Rectangle getVisibleRect() {
+    TextRectangle place = element.getBoundingClientRect();
+    double top = Math.max(0, -place.getTop() / Screen.scale());
+    double bottom = Math.min(height, (Screen.height() - place.getTop()) / Screen.scale());
+    if (bottom <= top) return new Rectangle(0, 0, 0, 0);
+    return new Rectangle(0, (int) top, width, (int) Math.ceil(bottom) - (int) top);
+  }
+
+  /** Rolls the page so far that a part of it can be seen. */
+  public void scrollRectToVisible(Rectangle part) {
+    double top = element.getBoundingClientRect().getTop();
+    roll(element, top + part.y * Screen.scale(), top + (part.y + part.height) * Screen.scale());
+  }
+
+  @JSBody(
+      params = {"element", "top", "bottom"},
+      script =
+          """
+          var at = element.parentElement;
+          while (at && !(at.scrollHeight > at.clientHeight + 1
+              && /auto|scroll/.test(getComputedStyle(at).overflowY))) at = at.parentElement;
+          if (!at) return;
+          var box = at.getBoundingClientRect();
+          var by = top < box.top ? top - box.top : bottom > box.bottom ? bottom - box.bottom : 0;
+          if (by) at.scrollBy({ top: by, behavior: 'smooth' });
+          """)
+  private static native void roll(HTMLElement element, double top, double bottom);
+
   /** Paints itself and what it holds, as far as they changed. */
   void refresh() {
     if (!visible || width <= 0 || height <= 0) return;
+    if (tiles != null) {
+      if (stale) tiles.spoil(0, height);
+      stale = false;
+      tiles.paint();
+      return;
+    }
     if (stale) {
       stale = false;
       paintOver();
@@ -341,6 +398,8 @@ public abstract class Component {
   }
 
   private void press(MouseEvent event) {
+    // a part of a long page that is out of sight may know nothing yet of what lies there
+    if (tiles != null) paint(Graphics2D.blind(0, down(event) - 1, width, 3));
     each(event, MouseListener::mousePressed);
     each(event, MouseListener::mouseReleased);
     each(event, MouseListener::mouseClicked);

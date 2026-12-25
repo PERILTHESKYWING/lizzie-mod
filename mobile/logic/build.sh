@@ -17,12 +17,15 @@ if [ "$1" != "--words" ]; then
   done < sources.txt
   cp -R src/. "$SOURCES"
   find "$SOURCES/featurecat" -name '*.java' -exec sed -i -e 's/\bjavax\.swing\./page.swing./g' \
-    -e 's/\bjava\.awt\./page.awt./g' -e 's/\bjavax\.accessibility\./page.accessibility./g' \
+    -e 's/\bjava\.awt\./page.awt./g' -e 's/\bjavax\.imageio\./page.imageio./g' -e 's/\bjavax\.accessibility\./page.accessibility./g' \
     -e 's/StudyUi\.class\.getResourceAsStream("\/fonts\/" + name)/Font.file(name)/' \
     -e 's/\bFiles\.readString(/featurecat.lizzie.phoneapp.Packed.read(/' \
     -e 's/\bFiles\.createDirectories(/featurecat.lizzie.phoneapp.Packed.folders(/' \
     -e 's/[A-Za-z0-9]*\.class\.getResourceAsStream(/featurecat.lizzie.phoneapp.Packed.open(/' {} +
   sed -i 's/gaps\.put(part, gap)/gaps.put(part, page.awt.Screen.gap(gap))/' "$SOURCES/featurecat/lizzie/gui/StudyColumn.java"
+  # the phone lays out the pages of Progress in its own way, from the desktop's own parts
+  find "$SOURCES/featurecat/lizzie/gui" -name 'Progress*.java' -exec sed -i -e 's/\bprivate //' \
+    -e 's/^final class/class/' {} +
   mvn -B -q ${MVN_ARGS:-} process-classes
 fi
 node words.mjs "$DESKTOP/resources/l10n/DisplayStrings_en_US.properties" "$OUT/words.js"

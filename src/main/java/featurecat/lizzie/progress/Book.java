@@ -146,45 +146,49 @@ final class Book {
 
   private void load() {
     try {
-      JSONObject o = new JSONObject(Files.readString(file, StandardCharsets.UTF_8));
-      since = LocalDate.parse(o.getString("since"));
-      title = o.optInt("title");
-      JSONArray all = o.optJSONArray("games");
-      for (int i = 0; all != null && i < all.length(); i++) {
-        JSONObject g = all.getJSONObject(i);
-        games.put(
-            g.getString("key"),
-            new Game(
-                g.getString("key"),
-                LocalDate.parse(g.getString("day")),
-                g.getInt("outcome"),
-                g.optString("opponent"),
-                g.getInt("points"),
-                feats(g.optJSONArray("marks"))));
-      }
-      JSONArray months = o.optJSONArray("stronger");
-      for (int i = 0; months != null && i < months.length(); i++) {
-        stronger.add(YearMonth.parse(months.getString(i)));
-      }
-      JSONArray ranks = o.optJSONArray("climbs");
-      for (int i = 0; ranks != null && i < ranks.length(); i++) {
-        climbs.add(LocalDate.parse(ranks.getString(i)));
-      }
-      JSONObject reached = o.optJSONObject("steps");
-      for (String name : reached == null ? Set.<String>of() : reached.keySet()) {
-        Feat feat = feat(name);
-        if (feat == null) continue;
-        List<Step> list = new ArrayList<>();
-        JSONArray days = reached.getJSONArray(name);
-        for (int i = 0; i < Math.min(days.length(), Feat.STEPS); i++) {
-          JSONObject s = days.getJSONObject(i);
-          list.add(new Step(LocalDate.parse(s.getString("day")), s.getInt("bonus")));
-        }
-        steps.put(feat, list);
-      }
+      read(new JSONObject(Files.readString(file, StandardCharsets.UTF_8)));
     } catch (IOException | JSONException | DateTimeException e) {
       LOG.warn("Could not read all of {}", file, e);
       keepBroken();
+    }
+  }
+
+  /** Takes over what {@link #json} wrote. */
+  void read(JSONObject o) {
+    since = LocalDate.parse(o.getString("since"));
+    title = o.optInt("title");
+    JSONArray all = o.optJSONArray("games");
+    for (int i = 0; all != null && i < all.length(); i++) {
+      JSONObject g = all.getJSONObject(i);
+      games.put(
+          g.getString("key"),
+          new Game(
+              g.getString("key"),
+              LocalDate.parse(g.getString("day")),
+              g.getInt("outcome"),
+              g.optString("opponent"),
+              g.getInt("points"),
+              feats(g.optJSONArray("marks"))));
+    }
+    JSONArray months = o.optJSONArray("stronger");
+    for (int i = 0; months != null && i < months.length(); i++) {
+      stronger.add(YearMonth.parse(months.getString(i)));
+    }
+    JSONArray ranks = o.optJSONArray("climbs");
+    for (int i = 0; ranks != null && i < ranks.length(); i++) {
+      climbs.add(LocalDate.parse(ranks.getString(i)));
+    }
+    JSONObject reached = o.optJSONObject("steps");
+    for (String name : reached == null ? Set.<String>of() : reached.keySet()) {
+      Feat feat = feat(name);
+      if (feat == null) continue;
+      List<Step> list = new ArrayList<>();
+      JSONArray days = reached.getJSONArray(name);
+      for (int i = 0; i < Math.min(days.length(), Feat.STEPS); i++) {
+        JSONObject s = days.getJSONObject(i);
+        list.add(new Step(LocalDate.parse(s.getString("day")), s.getInt("bonus")));
+      }
+      steps.put(feat, list);
     }
   }
 
@@ -217,8 +221,8 @@ final class Book {
     return feats;
   }
 
-  /** Writes the book, and that training goes to it from now on. */
-  void save() {
+  /** Everything in the book. */
+  JSONObject json() {
     JSONArray all = new JSONArray();
     for (Game g : games.values()) {
       JSONArray marks = new JSONArray();
@@ -245,17 +249,20 @@ final class Book {
           }
           reached.put(feat.name(), days);
         });
-    JSONObject o =
-        new JSONObject()
-            .put("player", player)
-            .put("since", since.toString())
-            .put("title", title)
-            .put("games", all)
-            .put("stronger", months)
-            .put("climbs", ranks)
-            .put("steps", reached);
+    return new JSONObject()
+        .put("player", player)
+        .put("since", since.toString())
+        .put("title", title)
+        .put("games", all)
+        .put("stronger", months)
+        .put("climbs", ranks)
+        .put("steps", reached);
+  }
+
+  /** Writes the book, and that training goes to it from now on. */
+  void save() {
     try {
-      write(file, o);
+      write(file, json());
       write(folder.resolve(MINE), new JSONObject().put("player", player));
       if (adopted != null) Files.deleteIfExists(adopted);
       adopted = null;
