@@ -39,11 +39,11 @@ final class CandidateTableStyle {
   private static final Color ROOM_SHARE = new Color(178, 196, 170);
 
   static Color surface() {
-    return XianjingStyle.isOn() ? ROOM_SURFACE : SURFACE;
+    return XianjingStyle.showsValley() ? ROOM_SURFACE : SURFACE;
   }
 
   static Color header() {
-    return XianjingStyle.isOn() ? ROOM_HEADER : HEADER;
+    return XianjingStyle.showsValley() ? ROOM_HEADER : HEADER;
   }
 
   static Color headerText() {
@@ -55,23 +55,23 @@ final class CandidateTableStyle {
   }
 
   static Color border() {
-    return XianjingStyle.isOn() ? ROOM_BORDER : BORDER;
+    return XianjingStyle.showsValley() ? ROOM_BORDER : BORDER;
   }
 
   static Color selected() {
-    return XianjingStyle.isOn() ? XianjingStyle.KEY_HOVER : SELECTED;
+    return XianjingStyle.showsValley() ? XianjingStyle.KEY_HOVER : SELECTED;
   }
 
   static Color selectedText() {
-    return XianjingStyle.isOn() ? XianjingStyle.CELADON : SELECTED_TEXT;
+    return XianjingStyle.showsValley() ? XianjingStyle.CELADON : SELECTED_TEXT;
   }
 
   static Color changedText() {
-    return XianjingStyle.isOn() ? XianjingStyle.SEAL : CHANGED_TEXT;
+    return XianjingStyle.showsValley() ? XianjingStyle.SEAL : CHANGED_TEXT;
   }
 
   static Color rowBackground(int row) {
-    if (XianjingStyle.isOn()) return row % 2 == 0 ? ROOM_SURFACE : ROOM_SURFACE_ALT;
+    if (XianjingStyle.showsValley()) return row % 2 == 0 ? ROOM_SURFACE : ROOM_SURFACE_ALT;
     return row % 2 == 0 ? SURFACE : SURFACE_ALT;
   }
 
@@ -137,7 +137,7 @@ final class CandidateTableStyle {
     int tagX = left + rankMetrics.stringWidth(rank) + gap;
     int tagHeight = tagMetrics.getHeight() + 2;
     int tagY = (height - tagHeight) / 2;
-    g.setColor(XianjingStyle.isOn() ? XianjingStyle.JADE : TAG);
+    g.setColor(XianjingStyle.showsValley() ? XianjingStyle.JADE : TAG);
     g.fillRoundRect(tagX, tagY, tagWidth, tagHeight, 6, 6);
     g.setFont(tagFont);
     g.setColor(XianjingStyle.text(TAG_TEXT));
@@ -179,7 +179,7 @@ final class CandidateTableStyle {
     if (column != WINRATE_COLUMN && column != SHARE_COLUMN) return;
     double percent = leadingNumber(cell);
     if (Double.isNaN(percent)) return;
-    boolean room = XianjingStyle.isOn();
+    boolean room = XianjingStyle.showsValley();
     Color share = room ? ROOM_SHARE : SHARE_FILL;
     paintBar(g, percent, width, height, column == WINRATE_COLUMN ? winrateFill(room) : share);
   }
@@ -191,7 +191,7 @@ final class CandidateTableStyle {
     int barHeight = 4;
     int y = height - barHeight - 3;
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g.setColor(XianjingStyle.isOn() ? ROOM_TRACK : SHARE_TRACK);
+    g.setColor(XianjingStyle.showsValley() ? ROOM_TRACK : SHARE_TRACK);
     g.fillRoundRect(left, y, track, barHeight, barHeight, barHeight);
     int length = (int) Math.round(track * Math.max(0, Math.min(100, percent)) / 100);
     if (length > 0) {
@@ -202,6 +202,6 @@ final class CandidateTableStyle {
 
   /** The share bar alone (kept for callers that draw only the share of visits). */
   static void paintShareBar(Graphics2D g, double percent, int width, int height) {
-    paintBar(g, percent, width, height, XianjingStyle.isOn() ? ROOM_SHARE : SHARE_FILL);
+    paintBar(g, percent, width, height, XianjingStyle.showsValley() ? ROOM_SHARE : SHARE_FILL);
   }
 }

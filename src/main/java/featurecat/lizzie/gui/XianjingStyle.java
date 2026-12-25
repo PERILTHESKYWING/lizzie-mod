@@ -8,6 +8,7 @@ import java.awt.Component;
 import java.awt.Composite;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -93,7 +94,7 @@ public final class XianjingStyle {
   static final Color GRID = new Color(246, 243, 232, 58);
 
   /** The graph's own card: closed enough that no tree or ridge reads as a curve. */
-  static final Color GRAPH = new Color(39, 57, 48, 230);
+  static final Color GRAPH = new Color(39, 57, 48, 246);
 
   /** Laid over the painting under the side panels: green, with the hills showing through. */
   static final Color VEIL = new Color(45, 66, 56, 212);
@@ -112,6 +113,9 @@ public final class XianjingStyle {
 
   static final Color BAR_WHITE = new Color(240, 236, 224);
 
+  /** The comment pane of a theme that names no colour of its own. */
+  private static final Color STOCK_COMMENT = new Color(0, 0, 0, 200);
+
   /** Scroll bars: the track and the handle on it. */
   static final Color TRACK = new Color(34, 49, 42);
 
@@ -124,7 +128,7 @@ public final class XianjingStyle {
   private static final int GREEN_LIFT = 34;
 
   private static BufferedImage painting;
-  private static boolean paintingLoaded;
+  private static volatile boolean paintingLoaded;
   private static BufferedImage windowCover;
   private static BufferedImage covered;
   private static Rectangle coveredPart;
@@ -134,13 +138,34 @@ public final class XianjingStyle {
 
   /** Whether the look is switched on. */
   public static boolean isOn() {
-    Config config = Lizzie.config;
+    Config config = config();
     return config != null && config.xianjingStyle;
   }
 
-  /** A colour of the dark chrome in this room's light, or {@code colour} while the look is off. */
+  private static Config config() {
+    return Lizzie.config;
+  }
+
+  /**
+   * Whether the main window shows the painting: always in this look, and in every other look as
+   * long as neither the theme nor the player chose a background. The panels that are black in every
+   * look then take this room's green; toolbars, dialogs and the board keep the look's own colours.
+   */
+  static boolean showsValley() {
+    Config config = config();
+    return config != null && showsValley(config);
+  }
+
+  private static boolean showsValley(Config config) {
+    return config.xianjingStyle || (config.theme != null && config.theme.usesStockBackground());
+  }
+
+  /**
+   * A colour of the panels and windows that are dark in every look (opening explorer, study tools)
+   * in this room's light, or {@code colour} itself while the painting does not show.
+   */
   static Color room(Color colour) {
-    return isOn() ? toRoom(colour) : colour;
+    return showsValley() ? toRoom(colour) : colour;
   }
 
   /**
@@ -203,37 +228,37 @@ public final class XianjingStyle {
 
   /** The panel veil, or {@code fallback} while the look is off. */
   static Color veil(Color fallback) {
-    return isOn() ? VEIL : fallback;
+    return showsValley() ? VEIL : fallback;
   }
 
   /** The veil behind a small label, or {@code fallback} while the look is off. */
   static Color labelVeil(Color fallback) {
-    return isOn() ? LABEL_VEIL : fallback;
+    return showsValley() ? LABEL_VEIL : fallback;
   }
 
   /** Panel text, or {@code fallback} while the look is off. */
   static Color text(Color fallback) {
-    return isOn() ? PAPER : fallback;
+    return showsValley() ? PAPER : fallback;
   }
 
   /** Secondary panel text, or {@code fallback} while the look is off. */
   static Color softText(Color fallback) {
-    return isOn() ? PAPER_SOFT : fallback;
+    return showsValley() ? PAPER_SOFT : fallback;
   }
 
   /** Value chips on the graph, or {@code fallback} while the look is off. */
   static Color chip(Color fallback) {
-    return isOn() ? CHIP : fallback;
+    return showsValley() ? CHIP : fallback;
   }
 
   /** Grid and guide lines on the graph, or {@code fallback} while the look is off. */
   static Color grid(Color fallback) {
-    return isOn() ? GRID : fallback;
+    return showsValley() ? GRID : fallback;
   }
 
   /** A hairline edge, or {@code fallback} while the look is off. */
   static Color hairline(Color fallback) {
-    return isOn() ? HAIRLINE : fallback;
+    return showsValley() ? HAIRLINE : fallback;
   }
 
   /** A plain table in the room's colours instead of the system's white. Nothing while off. */
@@ -265,7 +290,7 @@ public final class XianjingStyle {
   /** A black disc for the side panels; on the lacquer it gets a hairline so it does not vanish. */
   static void blackDisc(Graphics2D g, int x, int y, int diameter) {
     g.fillOval(x, y, diameter, diameter);
-    if (isOn()) {
+    if (showsValley()) {
       Color previous = g.getColor();
       g.setColor(new Color(246, 243, 232, 84));
       g.drawOval(x, y, diameter - 1, diameter - 1);
@@ -278,7 +303,7 @@ public final class XianjingStyle {
    * is off.
    */
   static Color notice(boolean enabled, boolean rollover) {
-    if (!isOn()) return null;
+    if (!showsValley()) return null;
     if (!enabled) return new Color(62, 86, 74, 240);
     return rollover ? JADE_HOVER : JADE;
   }
@@ -289,7 +314,23 @@ public final class XianjingStyle {
    * reading the theme again brings every value back.
    */
   public static void overrideTheme(Config config) {
-    if (config == null || !config.xianjingStyle) {
+    if (config == null) {
+      return;
+    }
+    if (showsValley(config)) {
+      loadAhead();
+    } else {
+      forgetImages();
+    }
+    if (!config.xianjingStyle) {
+      if (config.theme != null && config.theme.isBackgroundFiller()) {
+        config.usePureBackground = false;
+      }
+      if (showsValley(config)) {
+        config.commentFontColor = lifted(config.commentFontColor, Color.WHITE, PAPER);
+        config.commentBackgroundColor =
+            lifted(config.commentBackgroundColor, STOCK_COMMENT, COMMENT);
+      }
       return;
     }
     config.usePureBackground = false;
@@ -302,6 +343,21 @@ public final class XianjingStyle {
     config.commentNodeColor = CELADON;
   }
 
+  /** Reads the painting off the event thread, so that the first window does not wait for it. */
+  private static void loadAhead() {
+    if (GraphicsEnvironment.isHeadless() || paintingLoaded) {
+      return;
+    }
+    Thread loader = new Thread(XianjingStyle::painting, "valley-painting");
+    loader.setDaemon(true);
+    loader.start();
+  }
+
+  /** {@code room} in place of the stock colour; a colour the theme chose itself stays. */
+  private static Color lifted(Color own, Color stock, Color room) {
+    return stock.equals(own) ? room : own;
+  }
+
   /**
    * The wallpaper of {@code panel} ({@code width} x {@code height}): its part of the painting as it
    * covers the whole window, so the panel and the toolbar strips show one continuous picture. While
@@ -309,7 +365,7 @@ public final class XianjingStyle {
    */
   static synchronized BufferedImage wallpaper(
       BufferedImage fallback, Component panel, int width, int height) {
-    if (!isOn() || width <= 0 || height <= 0) {
+    if (!showsValley() || width <= 0 || height <= 0) {
       return fallback;
     }
     Window window = panel == null ? null : SwingUtilities.getWindowAncestor(panel);
@@ -360,7 +416,7 @@ public final class XianjingStyle {
 
   /**
    * Lets go of the painting and its window-sized copies (tens of megabytes on a large screen) once
-   * the look is off; they are made again when it is turned back on.
+   * they are not shown; they are made again when needed.
    */
   static synchronized void forgetImages() {
     painting = null;
@@ -463,11 +519,22 @@ public final class XianjingStyle {
         LOG.warn("The 仙境 painting {} is missing", BACKDROP);
         return null;
       }
-      return ImageIO.read(in);
+      return intRgb(ImageIO.read(in));
     } catch (IOException | RuntimeException e) {
       LOG.warn("Could not read the 仙境 painting", e);
       return null;
     }
+  }
+
+  /** One int per pixel: Java2D scales the decoder's byte layout several times slower. */
+  private static BufferedImage intRgb(BufferedImage decoded) {
+    if (decoded == null) return null;
+    BufferedImage image =
+        new BufferedImage(decoded.getWidth(), decoded.getHeight(), BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = image.createGraphics();
+    g.drawImage(decoded, 0, 0, null);
+    g.dispose();
+    return image;
   }
 
   /** {@code source} scaled to cover the size, centred, keeping its proportions. */
@@ -479,9 +546,10 @@ public final class XianjingStyle {
           Math.max(width / (double) source.getWidth(), height / (double) source.getHeight());
       int drawnWidth = (int) Math.ceil(source.getWidth() * scale);
       int drawnHeight = (int) Math.ceil(source.getHeight() * scale);
+      // Runs at every step while the window is dragged larger; the mist hides what bicubic would
+      // add.
       g.setRenderingHint(
-          RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-      g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+          RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
       g.drawImage(
           source,
           (width - drawnWidth) / 2,

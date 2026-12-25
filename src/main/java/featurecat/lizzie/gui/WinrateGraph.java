@@ -312,7 +312,7 @@ public class WinrateGraph {
 
   static Color resolveGraphBackgroundColor(Color panelColor, boolean appleStyle) {
     Color fallback = appleStyle ? new Color(34, 39, 46, 150) : new Color(38, 44, 52, 158);
-    if (XianjingStyle.isOn()) return XianjingStyle.GRAPH;
+    if (XianjingStyle.showsValley()) return XianjingStyle.GRAPH;
     if (panelColor == null) {
       return fallback;
     }
