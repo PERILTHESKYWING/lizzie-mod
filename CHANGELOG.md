@@ -4,6 +4,11 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- The phone app can use this computer. Settings → Phone shows a code; scan it in the phone app under Settings → Use my
+  PC. From then on this computer's KataGo does the phone's analysis and plays its bots, and every game saved on the
+  phone is also saved here as an SGF file, in a folder the window opens. It also works away from home when the router
+  allows it or with Tailscale on both; the window says which. When the computer is off, the phone uses its own network
+  and sends its games later.
 - Progress has its own button in the main window and is a game against yourself now. Points come from your games and from every kind of training, and carry you through 20 titles named after the animals of Go, from the frog in the well to the axe that rotted while its owner watched a game. The leagues are gone.
 - 36 achievements to earn again and again: the badge first, then three stars, the last of which take months or years. When training earns one, a card with the badge slides in.
 - Points and achievements start on the day you first open Progress. Older games still set your level and fill the graphs, but a library loaded in one go no longer hands out everything at once.
