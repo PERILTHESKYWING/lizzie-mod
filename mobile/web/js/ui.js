@@ -87,7 +87,7 @@ export function dialog(title, body, buttons = [['Close', null]]) {
 
 export const say = (title, text) => dialog(title, () => el('p', {}, text));
 
-export const ask = (title, text, yes) => dialog(title, () => el('p', {}, text), [['Cancel', false], [yes, true, true]]);
+export const ask = (title, text, yes, no = 'Cancel') => dialog(title, () => el('p', {}, text), [[no, false], [yes, true, true]]);
 
 /** One choice from a list; options: [value, label, note]. */
 export function choose(title, options, now) {

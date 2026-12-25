@@ -13,8 +13,9 @@ function phone({ controller = {}, next = null, idle = true, now = 100 } = {}) {
     },
   };
   Object.assign(worker, { controller, register: async () => registration });
-  const p = { worker, registration, reloads: 0 };
-  p.updates = new Updates({ worker, reload: () => p.reloads++, idle: () => idle, now: () => now });
+  const p = { worker, registration, reloads: 0, told: 0 };
+  p.updates = new Updates({ worker, reload: () => p.reloads++, idle: () => idle, tell: () => p.told++, now: () => p.time });
+  p.time = now;
   p.arrive = () => worker.dispatchEvent(new Event('controllerchange'));
   return p;
 }
@@ -36,16 +37,30 @@ test('a version that arrives right after the start is shown at once', async () =
   assert.equal(p.reloads, 1);
 });
 
-test('it waits while you are busy, and Check for updates shows it', async () => {
+test('while you are busy it asks, and shows it when you come back or look for it', async () => {
   for (const busy of [{ idle: false }, { now: 60_000 }]) {
     const p = phone(busy);
     await p.updates.start('sw.js');
     p.arrive();
     assert.equal(p.reloads, 0);
-    assert.equal(p.updates.waiting, true);
+    assert.equal(p.told, 1);
     assert.equal(await p.updates.check(), true);
     assert.equal(p.reloads, 1);
+    p.updates.back();
+    assert.equal(p.reloads, 2);
   }
+});
+
+test('an app that stays open looks again when you come back, not every time', async () => {
+  const p = phone({ now: 1_000_000 });
+  await p.updates.start('sw.js');
+  p.updates.back();
+  p.time += 60_000;
+  p.updates.back();
+  assert.equal(p.registration.asked, 1);
+  p.time += 600_000;
+  p.updates.back();
+  assert.equal(p.registration.asked, 2);
 });
 
 test('the first visit does not start twice', async () => {
@@ -73,6 +88,9 @@ test('Check for updates waits for the new version to load', async () => {
   const checked = p.updates.check();
   await new Promise((go) => setImmediate(go));
   assert.equal(p.reloads, 0);
+  /* you asked for it, so nothing asks you */
+  p.arrive();
+  assert.equal(p.told, 0);
   next.become('activated');
   assert.equal(await checked, true);
   assert.equal(p.reloads, 1);

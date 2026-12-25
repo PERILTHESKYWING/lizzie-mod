@@ -466,6 +466,8 @@ async function saveNow() {
   saving = 0;
   if (kifu.empty) return;
   const line = kifu.mainLine();
+  /* also a game that began with a stone on the empty board comes back at the next start */
+  if (settings.game !== id) set({ game: id });
   try {
     await store.save({
       id, sgf: sgf.write(kifu), title: title(), moves: line[line.length - 1].number, result: kifu.info.result,
@@ -803,7 +805,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     lock = null;
     saveNow();
-  } else awake();
+  } else {
+    awake();
+    if (updates) updates.back();
+  }
 });
 window.addEventListener('pagehide', () => saveNow());
 new ResizeObserver(() => refresh()).observe($('app'));
@@ -829,6 +834,9 @@ if ('serviceWorker' in navigator && VERSION !== 'dev') {
   updates = new Updates({
     worker: navigator.serviceWorker, idle: () => !touched,
     reload: () => saveNow().then(() => location.reload()),
+    tell: async () => {
+      if (await ask('New version', 'A new version of Lizzie is ready. Your game stays as it is.', 'Update', 'Later')) updates.back();
+    },
   });
   updates.start('sw.js').catch(() => {});
 }
