@@ -15,7 +15,6 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.text.MessageFormat;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -23,12 +22,11 @@ import javax.swing.JComponent;
 import javax.swing.ToolTipManager;
 
 /**
- * One player's level game by game, oldest left: a dot per game (filled for a win, hollow for a
- * loss), the average of the last ten games as a line, and the player's strength as a dashed line.
+ * One player game by game, oldest left: a dot per game at the level they played it at (filled for a
+ * win, hollow for a loss), and their own level as a line through them, as it was at each game.
  * Hovering a dot names the game; clicking it picks the game in the list below.
  */
 final class PlayerStrengthChart extends JComponent {
-  static final int WINDOW = 10;
   private static final int LEFT = 64;
   private static final int RIGHT = 14;
   private static final int TOP = 30;
@@ -36,7 +34,6 @@ final class PlayerStrengthChart extends JComponent {
 
   private final Function<String, String> text;
   private List<PlayerRatings.Performance> games = List.of();
-  private double strength = Double.NaN;
   private int hover = -1;
   private int picked = -1;
   private Consumer<PlayerRatings.Performance> onPick = p -> {};
@@ -85,7 +82,6 @@ final class PlayerStrengthChart extends JComponent {
   /** Shows a player's games, oldest first. */
   void show(PlayerRatings.Player player) {
     games = player == null ? List.of() : player.games();
-    strength = player == null ? Double.NaN : player.strength();
     hover = -1;
     picked = -1;
     repaint();
@@ -97,25 +93,13 @@ final class PlayerStrengthChart extends JComponent {
     repaint();
   }
 
-  /** The mean of each game's last {@link #WINDOW} levels (fewer at the start). */
-  static List<Double> movingAverage(List<Double> levels) {
-    List<Double> out = new ArrayList<>();
-    double sum = 0;
-    for (int i = 0; i < levels.size(); i++) {
-      sum += levels.get(i);
-      if (i >= WINDOW) sum -= levels.get(i - WINDOW);
-      out.add(sum / Math.min(i + 1, WINDOW));
-    }
-    return out;
-  }
-
   /** The rank range shown: the games' levels with a little room, at least three ranks tall. */
   double[] range() {
     double lo = Double.POSITIVE_INFINITY;
     double hi = Double.NEGATIVE_INFINITY;
     for (PlayerRatings.Performance p : games) {
-      lo = Math.min(lo, p.rank());
-      hi = Math.max(hi, p.rank());
+      lo = Math.min(lo, Math.min(p.shown(), p.level()));
+      hi = Math.max(hi, Math.max(p.shown(), p.level()));
     }
     if (games.isEmpty()) return new double[] {0, 9};
     lo = Math.floor(lo - 0.3);
@@ -143,7 +127,7 @@ final class PlayerStrengthChart extends JComponent {
     double bestDistance = 9 * 9;
     for (int i = 0; i < games.size(); i++) {
       double dx = x(i) - mx;
-      double dy = y(games.get(i).rank(), range) - my;
+      double dy = y(games.get(i).shown(), range) - my;
       double d = dx * dx + dy * dy;
       if (d < bestDistance) {
         bestDistance = d;
@@ -162,7 +146,7 @@ final class PlayerStrengthChart extends JComponent {
         text.apply("rating.chartTip"),
         p.game().date().isEmpty() ? "?" : p.game().date(),
         p.opponent(),
-        PlayerStrengthRows.shortRank(p.rank(), text),
+        PlayerStrengthRows.shortRank(p.shown(), text),
         PlayerStrengthWindow.resultText(p.outcome(), text));
   }
 
@@ -183,22 +167,12 @@ final class PlayerStrengthChart extends JComponent {
       if (games.isEmpty()) return;
       double[] range = range();
       paintGrid(g, base, range);
-      List<Double> levels = new ArrayList<>();
-      for (PlayerRatings.Performance p : games) levels.add(p.rank());
-      if (Double.isFinite(strength)) {
-        g.setColor(new Color(0x6F, 0xD3, 0xC0, 120));
-        g.setStroke(
-            new BasicStroke(
-                1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] {5f, 4f}, 0f));
-        double sy = y(strength, range);
-        g.draw(new Line2D.Double(LEFT, sy, getWidth() - RIGHT, sy));
-      }
       if (games.size() >= 3) {
         Path2D line = new Path2D.Double();
-        List<Double> average = movingAverage(levels);
-        for (int i = 0; i < average.size(); i++) {
-          if (i == 0) line.moveTo(x(i), y(average.get(i), range));
-          else line.lineTo(x(i), y(average.get(i), range));
+        for (int i = 0; i < games.size(); i++) {
+          double level = y(games.get(i).level(), range);
+          if (i == 0) line.moveTo(x(i), level);
+          else line.lineTo(x(i), level);
         }
         g.setColor(ExplorerTheme.TEXT);
         g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -209,7 +183,7 @@ final class PlayerStrengthChart extends JComponent {
       for (int i = 0; i < games.size(); i++) {
         PlayerRatings.Performance p = games.get(i);
         double cx = x(i);
-        double cy = y(p.rank(), range);
+        double cy = y(p.shown(), range);
         double radius = i == hover || i == picked ? r + 2 : r;
         Ellipse2D dot = new Ellipse2D.Double(cx - radius, cy - radius, radius * 2, radius * 2);
         Color color = p.outcome() == 0 ? ExplorerTheme.MUTED : PlayerStrengthRows.ACCENT;
@@ -273,10 +247,10 @@ final class PlayerStrengthChart extends JComponent {
     FontMetrics fm = g.getFontMetrics();
     String won = text.apply("rating.won");
     String lost = text.apply("rating.lost");
-    String average = text.apply("rating.chartAverage");
-    int x = getWidth() - RIGHT - fm.stringWidth(average);
+    String level = text.apply("rating.chartLevel");
+    int x = getWidth() - RIGHT - fm.stringWidth(level);
     g.setColor(ExplorerTheme.MUTED);
-    g.drawString(average, x, 19);
+    g.drawString(level, x, 19);
     g.setColor(ExplorerTheme.TEXT);
     g.setStroke(new BasicStroke(2f));
     g.draw(new Line2D.Double(x - 22, 14, x - 6, 14));

@@ -404,8 +404,9 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `gui/DeleteSideBranchesAction` for the question; Edit menu and Ctrl+Delete; Undo delete restores).
 - Player strength (Analyze menu and explorer ⋯ menu, `gui/PlayerStrengthWindow` + `PlayerStrengthRows`/`Chart`/`Style`): `rating/` (no
   `Lizzie.*`) grades each explorer game with the strength model `XGBOOST20TUN` (distilled from 涨棋网/Zhangqi teacher grades
-  at 500 visits, first 210 moves) through one KataGo analysis query per game (`GameEngine`, `GameRater`); a player is the
-  mean of their games (`PlayerRatings`, ± = 68% interval). Who is who: `PlayerDirectory` joins names case- and
+  at 500 visits, first 210 moves) through one KataGo analysis query per game (`GameEngine`, `GameRater`); a player's
+  level is the one Progress shows (`LibraryLevels` hands the games to `SkillModel` for both; ± = 68% interval; ticking
+  some collections only counts those games, so then it can differ). Who is who: `PlayerDirectory` joins names case- and
   space-blind, Fox nicknames from the explorer settings and `<workdir>/opening-explorer/fox-links.txt` (`explorer/FoxLinks`,
   written by Fox import), and the user's `player-names.txt` lines `A = B, C` in that folder. Grades live in its
   `ratings/xgboost20tun.jsonl` keyed by the record's digest; the deepest search wins (Quick 16, Fast 64, Normal 200,
@@ -442,7 +443,8 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   kyu player by 3 to 6 ranks and a dan player by 1.6 to 2.5 (plain grades 5 to 8 and 2 to 3), and 78 games with only the
   opponents' ranks put a Fox 4 kyu at 4.8 kyu, but without any rank at 2.7 dan. `SkillTrack.common` carries that doubt
   (the engine's, which more games do not cure), `Progress.ranked` words it, and no dan seal comes from it. Never score the
-  model against a rank it was given. The Player strength window still shows the plain mean of the grades (`PlayerRatings`).
+  model against a rank it was given.
+  Any new window that shows a level takes it from `LibraryLevels`, never from a mean of the grades.
 - Progress rules live in `progress/` (no `Lizzie.*`, tested): `Points` (10 for a game at your level, 2 to 26 by how
   well it was played, 4 more for a win), `League`/`LeagueWeek`/`LeagueBook` (nine leagues named after the grades of the Classic of Go, ten seats, best
   five games of a week, top three move up, nobody moves down; seats are library players with their real games, then the

@@ -8,18 +8,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
- * Pools rated games by player. A player's strength is the level their games were played at, as 涨棋网
- * grades each game ("played at about 5 dan this game"), averaged over their games with the best and
- * worst tenth set aside once there are ten or more, so one collapse or one easy win does not move
- * it.
+ * Pools rated games by player. 涨棋网 grades each game ("played at about 5 dan this game"); a player's
+ * strength is their level now as {@link SkillModel} works it out from those grades, the same as in
+ * the Progress window.
  */
 public final class PlayerRatings {
   /** A side counts as AI-like at the strength dialog's own mark. */
   public static final double AI_LIKE = 0.70;
 
-  /** Games behind the "recent" figure, and the games a player needs before it is shown. */
+  /** Games the "ten games ago" figure looks back, and how many a player needs to have it. */
   public static final int RECENT_GAMES = 10;
 
   public static final int RECENT_MIN_GAMES = 15;
@@ -41,12 +41,20 @@ public final class PlayerRatings {
       boolean partial,
       GameRating rating) {}
 
-  /** One game from one player's side. */
+  /**
+   * One game from one player's side.
+   *
+   * @param shown the level they played it at
+   * @param level the player's level around that day, from all their games
+   */
   public record Performance(
-      Game game, boolean black, String opponent, GameRating.Side side, int outcome) {
-    public double rank() {
-      return side.rank();
-    }
+      Game game,
+      boolean black,
+      String opponent,
+      GameRating.Side side,
+      int outcome,
+      double shown,
+      double level) {
 
     public boolean aiLike() {
       return side.aiLikeness() >= AI_LIKE;
@@ -62,11 +70,11 @@ public final class PlayerRatings {
   /**
    * One player's pooled games, newest last.
    *
-   * @param strength trimmed mean level, NaN without games
-   * @param margin standard error of the mean, NaN under three games
-   * @param low lower quartile of the levels
+   * @param strength their level now
+   * @param margin how far it can be off (one standard deviation)
+   * @param low lower quartile of the levels they played at
    * @param high upper quartile
-   * @param recent mean level of the last {@link #RECENT_GAMES} games, NaN under {@link
+   * @param earlier their level before the last {@link #RECENT_GAMES} games, NaN under {@link
    *     #RECENT_MIN_GAMES}
    * @param declared the rank the records gave the player last, "" when none gave one
    */
@@ -79,7 +87,7 @@ public final class PlayerRatings {
       double margin,
       double low,
       double high,
-      double recent,
+      double earlier,
       String declared,
       double firstChoice,
       int wins,
@@ -96,58 +104,64 @@ public final class PlayerRatings {
   private PlayerRatings() {}
 
   public static Table of(List<Game> games, PlayerDirectory directory) {
-    Map<String, List<Performance>> byPlayer = new LinkedHashMap<>();
+    // the same names come up again and again, and reading one takes a while
+    Map<String, String> ids = new HashMap<>();
+    UnaryOperator<String> who = name -> ids.computeIfAbsent(name, directory::id);
+    Map<Integer, Game> byId = new HashMap<>();
     Map<String, Map<String, Integer>> spellings = new HashMap<>();
     List<Game> samePlayer = new ArrayList<>();
     for (Game g : games) {
-      String b = directory.id(g.black());
-      String w = directory.id(g.white());
+      String b = who.apply(g.black());
+      String w = who.apply(g.white());
       if (!b.isEmpty() && b.equals(w)) {
         samePlayer.add(g);
         continue;
       }
-      int blackOutcome = outcome(g.result());
-      add(
-          byPlayer,
-          spellings,
-          b,
-          g.black(),
-          new Performance(g, true, g.white(), g.rating().black(), blackOutcome));
-      add(
-          byPlayer,
-          spellings,
-          w,
-          g.white(),
-          new Performance(g, false, g.black(), g.rating().white(), -blackOutcome));
+      byId.put(g.id(), g);
+      if (g.rating().black().counts()) spelling(spellings, b, g.black());
+      if (g.rating().white().counts()) spelling(spellings, w, g.white());
     }
     List<Player> players = new ArrayList<>();
-    for (Map.Entry<String, List<Performance>> e : byPlayer.entrySet()) {
-      players.add(player(e.getKey(), e.getValue(), spellings.get(e.getKey()), directory));
-    }
+    LibraryLevels.of(games, who)
+        .forEach(
+            (id, track) -> {
+              List<Performance> played = new ArrayList<>();
+              for (SkillTrack.Point p : track.points()) {
+                played.add(performance(byId.get(p.gameId()), p, id, who));
+              }
+              players.add(player(id, track, played, spellings.get(id), directory));
+            });
     players.sort(
         Comparator.comparingInt((Player p) -> -p.games().size())
-            .thenComparing(p -> -(Double.isNaN(p.strength()) ? -99 : p.strength()))
+            .thenComparing(p -> -p.strength())
             .thenComparing(Player::name));
     return new Table(players, samePlayer);
   }
 
-  private static void add(
-      Map<String, List<Performance>> byPlayer,
-      Map<String, Map<String, Integer>> spellings,
-      String id,
-      String name,
-      Performance p) {
-    if (id.isEmpty() || !p.side().counts()) return;
-    byPlayer.computeIfAbsent(id, k -> new ArrayList<>()).add(p);
-    spellings.computeIfAbsent(id, k -> new LinkedHashMap<>()).merge(name.trim(), 1, Integer::sum);
+  private static void spelling(Map<String, Map<String, Integer>> all, String id, String name) {
+    all.computeIfAbsent(id, k -> new LinkedHashMap<>()).merge(name.trim(), 1, Integer::sum);
+  }
+
+  private static Performance performance(
+      Game g, SkillTrack.Point p, String id, UnaryOperator<String> who) {
+    boolean black = who.apply(g.black()).equals(id);
+    int outcome = outcome(g.result());
+    return new Performance(
+        g,
+        black,
+        black ? g.white() : g.black(),
+        black ? g.rating().black() : g.rating().white(),
+        black ? outcome : -outcome,
+        p.shown(),
+        p.hindsight());
   }
 
   private static Player player(
       String id,
+      SkillTrack track,
       List<Performance> games,
       Map<String, Integer> spellings,
       PlayerDirectory directory) {
-    games.sort(Comparator.comparing((Performance p) -> dateKey(p.game().date())));
     List<String> names = new ArrayList<>(spellings.keySet());
     names.sort(Comparator.comparingInt((String n) -> -spellings.get(n)));
     String preferred = directory.preferredName(id);
@@ -160,7 +174,7 @@ public final class PlayerRatings {
     int partial = 0;
     String declared = "";
     for (Performance p : games) {
-      levels.add(p.rank());
+      levels.add(p.shown());
       if (!p.declared().isEmpty()) declared = p.declared();
       firstChoice += p.side().firstChoice();
       if (p.outcome() > 0) wins++;
@@ -168,44 +182,23 @@ public final class PlayerRatings {
       if (p.aiLike()) aiLike++;
       if (p.game().partial()) partial++;
     }
-    List<Double> recent = new ArrayList<>();
-    for (int i = Math.max(0, games.size() - RECENT_GAMES); i < games.size(); i++) {
-      recent.add(games.get(i).rank());
-    }
+    int n = games.size();
     return new Player(
         id,
         name,
         names,
         List.copyOf(games),
-        trimmedMean(levels),
-        margin(levels),
+        track.level(),
+        track.unsure(),
         quantile(levels, 0.25),
         quantile(levels, 0.75),
-        games.size() >= RECENT_MIN_GAMES ? mean(recent) : Double.NaN,
+        n >= RECENT_MIN_GAMES ? games.get(n - 1 - RECENT_GAMES).level() : Double.NaN,
         declared,
-        firstChoice / games.size(),
+        firstChoice / n,
         wins,
         losses,
         aiLike,
         partial);
-  }
-
-  /** The mean without the highest and lowest tenth (none under ten values). */
-  static double trimmedMean(List<Double> values) {
-    if (values.isEmpty()) return Double.NaN;
-    List<Double> sorted = new ArrayList<>(values);
-    Collections.sort(sorted);
-    int cut = sorted.size() / 10;
-    return mean(sorted.subList(cut, sorted.size() - cut));
-  }
-
-  static double margin(List<Double> values) {
-    int n = values.size();
-    if (n < 3) return Double.NaN;
-    double mean = mean(values);
-    double sum = 0;
-    for (double v : values) sum += (v - mean) * (v - mean);
-    return Math.sqrt(sum / (n - 1)) / Math.sqrt(n);
   }
 
   static double quantile(List<Double> values, double q) {
@@ -216,13 +209,6 @@ public final class PlayerRatings {
     int lo = (int) Math.floor(at);
     int hi = (int) Math.ceil(at);
     return sorted.get(lo) + (sorted.get(hi) - sorted.get(lo)) * (at - lo);
-  }
-
-  private static double mean(List<Double> values) {
-    if (values.isEmpty()) return Double.NaN;
-    double sum = 0;
-    for (double v : values) sum += v;
-    return sum / values.size();
   }
 
   /** 1 when Black won, -1 when White won, 0 for a draw or an unknown result. */

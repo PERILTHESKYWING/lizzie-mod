@@ -84,7 +84,7 @@ final class PlayerStrengthWindow {
   static final int REFRESH_MS = 300;
 
   /** The figures in boxes under the player's name, by their text keys. */
-  private static final String[] TILES = {"range", "recent", "firstChoice", "record"};
+  private static final String[] TILES = {"range", "earlier", "firstChoice", "record"};
 
   private final PlayerStrengthLibrary library;
   private final Path folder;
@@ -602,10 +602,7 @@ final class PlayerStrengthWindow {
     playerChips.revalidate();
     playerChips.repaint();
     strengthValue.setText(PlayerStrengthRankFormatter.format(p.strength(), bundle));
-    strengthMargin.setText(
-        Double.isFinite(p.margin())
-            ? "± " + PlayerStrengthRows.one(p.margin())
-            : text.apply("rating.smallSample"));
+    strengthMargin.setText("± " + PlayerStrengthRows.one(p.margin()));
     strengthValue.setToolTipText(text.apply("rating.strengthTip"));
     strengthMargin.setToolTipText(text.apply("rating.strengthTip"));
     tile(
@@ -618,18 +615,18 @@ final class PlayerStrengthWindow {
         "",
         null,
         text.apply("rating.rangeTip"));
-    double delta = p.recent() - p.strength();
+    double delta = p.strength() - p.earlier();
     tile(
         1,
-        Double.isFinite(p.recent()) ? PlayerStrengthRows.shortRank(p.recent(), text) : "–",
-        Double.isFinite(p.recent()) && Math.abs(delta) >= 0.3
+        Double.isFinite(p.earlier()) ? PlayerStrengthRows.shortRank(p.earlier(), text) : "–",
+        Double.isFinite(p.earlier()) && Math.abs(delta) >= 0.3
             ? (delta > 0 ? "▲ " : "▼ ") + PlayerStrengthRows.one(Math.abs(delta))
             : "",
         delta > 0 ? PlayerStrengthRows.ACCENT : PlayerStrengthRows.LOST,
-        Double.isFinite(p.recent())
-            ? text.apply("rating.recentTip") + "<br>" + trend(delta)
+        Double.isFinite(p.earlier())
+            ? text.apply("rating.earlierTip") + "<br>" + trend(delta)
             : MessageFormat.format(
-                text.apply("rating.recentNeeds"), PlayerRatings.RECENT_MIN_GAMES));
+                text.apply("rating.earlierNeeds"), PlayerRatings.RECENT_MIN_GAMES));
     tile(
         2,
         Math.round(p.firstChoice() * 100) + "%",
@@ -1437,7 +1434,7 @@ final class PlayerStrengthWindow {
         case 0 -> new DateCell(p.game().date(), sortKey(p, r));
         case 1 -> new Colour(p.black());
         case 2 -> p.opponent();
-        case 3 -> new Level(p.rank());
+        case 3 -> new Level(p.shown());
         case 4 -> new Share(p.side().firstChoice());
         case 5 -> new Outcome(p.outcome());
         default -> note(p);
@@ -1517,6 +1514,10 @@ final class PlayerStrengthWindow {
 
   JButton samePlayerButton() {
     return samePlayer;
+  }
+
+  String marginText() {
+    return strengthMargin.getText();
   }
 
   String tileValue(int i) {

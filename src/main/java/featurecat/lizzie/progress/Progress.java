@@ -1,12 +1,11 @@
 package featurecat.lizzie.progress;
 
-import featurecat.lizzie.rating.GameRating;
+import featurecat.lizzie.rating.LibraryLevels;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
 import featurecat.lizzie.rating.SkillModel;
 import featurecat.lizzie.rating.SkillTrack;
 import java.nio.file.Path;
-import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -81,7 +80,7 @@ public record Progress(
 
   /** How far the level can be off, the engine included. */
   public double sd() {
-    return Math.hypot(track.sd(), track.common());
+    return track.unsure();
   }
 
   public LeagueBook.Result week() {
@@ -110,7 +109,6 @@ public record Progress(
 
     public Library(List<PlayerRatings.Game> rated, PlayerDirectory directory) {
       this.directory = directory;
-      List<SkillModel.Game> in = new ArrayList<>();
       Map<String, Map<String, Integer>> spellings = new HashMap<>();
       for (PlayerRatings.Game g : rated) {
         String b = directory.id(g.black());
@@ -119,23 +117,8 @@ public record Progress(
         spelling(spellings, b, g.black());
         spelling(spellings, w, g.white());
         games.put(g.id(), g);
-        LocalDate day = day(g.date());
-        in.add(
-            new SkillModel.Game(
-                g.id(),
-                day == null ? SkillModel.NO_DAY : day.toEpochDay(),
-                b,
-                w,
-                level(g.rating().black()),
-                level(g.rating().white()),
-                g.rating().black().moves(),
-                g.rating().white().moves(),
-                SkillModel.declared(g.blackRank()),
-                SkillModel.declared(g.whiteRank()),
-                PlayerRatings.outcome(g.result())));
       }
-      in.sort(Comparator.comparingLong(SkillModel.Game::day).thenComparingInt(SkillModel.Game::id));
-      tracks = SkillModel.fit(in);
+      tracks = LibraryLevels.of(rated, directory::id);
       for (String id : tracks.keySet()) {
         String preferred = directory.preferredName(id);
         names.put(
@@ -155,10 +138,6 @@ public record Progress(
       if (!id.isEmpty()) {
         all.computeIfAbsent(id, k -> new HashMap<>()).merge(name.trim(), 1, Integer::sum);
       }
-    }
-
-    private static double level(GameRating.Side side) {
-      return side.counts() ? side.rank() : Double.NaN;
     }
 
     /** Everybody in the library, most games first. */
@@ -338,20 +317,6 @@ public record Progress(
                 (black ? g.white() : g.black()).trim()));
       }
       return new Rival(id, names.get(id), t.level(), list);
-    }
-  }
-
-  /** The day of an SGF date, or null when it does not name one. */
-  static LocalDate day(String date) {
-    String key = PlayerRatings.dateKey(date);
-    if (key.length() != 8) return null;
-    try {
-      return LocalDate.of(
-          Integer.parseInt(key.substring(0, 4)),
-          Integer.parseInt(key.substring(4, 6)),
-          Integer.parseInt(key.substring(6)));
-    } catch (DateTimeException | NumberFormatException e) {
-      return null;
     }
   }
 }

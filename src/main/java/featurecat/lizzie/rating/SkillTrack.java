@@ -49,6 +49,11 @@ public record SkillTrack(List<Point> points, double common) {
     return last().sd();
   }
 
+  /** How far the level can be off, what is off for the whole library included. */
+  public double unsure() {
+    return Math.hypot(sd(), common);
+  }
+
   /** The level on {@code day}: after the last game up to it, or NaN before the first one. */
   public double levelOn(long day) {
     Point p = on(day);

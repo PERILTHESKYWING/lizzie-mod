@@ -1,0 +1,1 @@
+- Player strength shows the same level as Train → Progress: it weighs every game with its opponent, its result and the ranks in the records instead of taking the plain average of the grades, which put kyu players at dan level. The line in the chart is the player's own level over time, and a new figure says where they stood 10 games ago.

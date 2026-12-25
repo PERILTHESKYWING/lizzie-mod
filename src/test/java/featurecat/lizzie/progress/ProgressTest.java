@@ -59,6 +59,22 @@ class ProgressTest {
   }
 
   @Test
+  void thePlayerStrengthWindowShowsTheSameLevels() {
+    PlayerDirectory names = PlayerDirectory.of(List.of(), List.of());
+    Progress p = new Progress.Library(club(), names).of("lin", TODAY, folder);
+    PlayerRatings.Player lin = PlayerRatings.of(club(), names).players().get(0);
+    assertEquals("lin", lin.id());
+    assertEquals(p.level(), lin.strength(), 1e-12);
+    assertEquals(p.sd(), lin.margin(), 1e-12);
+    for (int i = 0; i < p.games().size(); i++) {
+      assertEquals(p.games().get(i).id(), lin.games().get(i).game().id());
+      assertEquals(p.games().get(i).shown(), lin.games().get(i).shown(), 1e-12);
+    }
+    PlayerRatings.Performance last = lin.games().get(lin.games().size() - 1);
+    assertEquals(lin.strength(), last.level(), 1e-12);
+  }
+
+  @Test
   void putsEverythingTogether() {
     Progress.Library library =
         new Progress.Library(club(), PlayerDirectory.of(List.of(), List.of()));
@@ -170,14 +186,5 @@ class ProgressTest {
     Progress q = new Progress.Library(ranked, nobody).of("me", TODAY, folder.resolve("b"));
     assertTrue(q.ranked());
     assertTrue(q.stamps().containsKey(Seal.DAN_1), "sure to about " + q.sd());
-  }
-
-  @Test
-  void datesOfRecords() {
-    assertEquals(LocalDate.of(2025, 3, 4), Progress.day("2025-03-04"));
-    assertEquals(LocalDate.of(2025, 3, 4), Progress.day("2025/3/4 20:15"));
-    assertNull(Progress.day("2025-03"));
-    assertNull(Progress.day("2025-13-40"));
-    assertNull(Progress.day(""));
   }
 }

@@ -180,19 +180,22 @@ class PlayerStrengthWindowTest {
           assertEquals(1, engines);
           assertTrue(w.toAnalyse().isEmpty());
           assertFalse(w.analyseButton().isEnabled());
-          // most games first, then strongest, then by name
-          assertEquals(List.of("Ann 4", "柯洁 2", "Cid 3段 1", "kejie 1"), names(w));
+          // most games first, then strongest: kejie won their game and Cid lost it
+          assertEquals(List.of("Ann 4", "柯洁 2", "kejie 1", "Cid 3段 1"), names(w));
 
           // Ctrl+click 柯洁 and kejie, then Same player: one person from then on, shown under the
           // name with more games.
-          w.players().setSelectedIndices(new int[] {1, 3});
+          w.players().setSelectedIndices(new int[] {1, 2});
           assertTrue(w.samePlayerButton().isEnabled());
           w.samePlayerButton().doClick();
           assertEquals(List.of("Ann 4", "柯洁 3", "Cid 3段 1"), names(w));
           PlayerRatings.Player ke = w.players().getSelectedValue();
           assertEquals("柯洁", ke.name());
           assertEquals(3, w.gamesTable().getRowCount());
-          assertTrue(ke.strength() > 11, "always the engine's first choice: " + ke.strength());
+          assertTrue(ke.games().get(0).side().rank() > 11, "always the engine's first choice");
+          PlayerRatings.Player ann = w.players().getModel().getElementAt(0);
+          assertTrue(ke.strength() > ann.strength() + 3, ke.strength() + ", " + ann.strength());
+          assertTrue(w.marginText().startsWith("± "), w.marginText());
 
           // Newest first; double-clicking a game opens its record.
           w.openGameAt(0);
@@ -393,7 +396,7 @@ class PlayerStrengthWindowTest {
   }
 
   @Test
-  void ranksReadShortAndTheChartAveragesTheLastTenGames() {
+  void ranksReadShort() {
     assertEquals("6.2d", PlayerStrengthRows.shortRank(6.2, text));
     assertEquals("1.0d", PlayerStrengthRows.shortRank(1.0, text));
     assertEquals("1.5k", PlayerStrengthRows.shortRank(0.5, text));
@@ -402,12 +405,5 @@ class PlayerStrengthWindowTest {
     assertEquals("–", PlayerStrengthRows.shortRank(Double.NaN, text));
     assertEquals(0.0, PlayerStrengthRows.position(-13), 1e-9);
     assertEquals(1.0, PlayerStrengthRows.position(12.5), 1e-9);
-
-    List<Double> levels = new ArrayList<>();
-    for (int i = 0; i < 12; i++) levels.add(i < 2 ? 0.0 : 10.0);
-    List<Double> average = PlayerStrengthChart.movingAverage(levels);
-    assertEquals(0.0, average.get(1), 1e-9);
-    assertEquals(8.0, average.get(9), 1e-9);
-    assertEquals(10.0, average.get(11), 1e-9);
   }
 }
