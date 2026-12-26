@@ -4,6 +4,12 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Progress is on the phone: your level over time, titles, achievements, the graphs, the month with its film, every
+  player and the name plates, laid out for a phone (Train menu and toolbar). Your computer has the games and works
+  everything out; the phone keeps the last state, so it opens without the computer, too. Update has the computer fetch
+  your new Fox games and grade them. Training on the phone counts on the computer and the other way round. Games open
+  on the phone's board with a tap.
+- Progress: no more fine stripes in the mist beside the hill at some display scalings.
 - The phone app has the training tools of the desktop: Grill Me, the Train menu but for Progress and Quiet music (How
   hard was it, How big is it, Ask why, Proverbs, Highlights, What would they play, Guess the next move, Practice, My
   Fox games, Your ghost, critical moments, Think first), the AI Coach with its levels, styles, live ratings and
