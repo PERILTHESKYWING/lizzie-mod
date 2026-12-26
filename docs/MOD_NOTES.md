@@ -497,9 +497,29 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   shows their old plate too. Other people are raced on purpose only: a player page draws both levels in one graph, and
   `Rivals` are the plates the user hung with "Add players" (Fox names or a folder of kifus). `Averages`: a difference under
   1.8 standard errors is called luck, in words and in the picture. A tool without answers calls `StudyDesk.trained()`.
-- What an update must keep (XIAO: "i already waited lone for the kifus to upload"): the library, `ratings/`, `player-names.txt`,
-  `player-strength.json`, `progress/books/`, `study/answers.jsonl`. `leagues.json` and `seals.json` of the first version are
-  no longer read and are left where they are.
+- What an update must keep (XIAO: "i already waited lone for the kifus to upload"): the library, `ratings/`,
+  `player-names.txt`, `player-strength.json`, `progress/` (`books/`, `mine.json`, `folders.json`, `opponents.json`),
+  `study/answers.jsonl`. `leagues.json` and `seals.json` of the first version are no longer read and are left where they are.
+- Games come in on Progress's Games page (`gui/ProgressGamesPage`; XIAO, 2026-12-25: "make adding new games from either sgf
+  or fox or files a lot more easier"): kifus, ZIPs and folders dropped anywhere on the window (`ProgressDrop`,
+  `ProgressCorner`: each falls on the little board as a stone), Ctrl+V, the game on the board, and by themselves from the
+  player's Fox names and from watched folders (`progress/WatchedFolders`), fetched and graded each time Progress opens
+  (`ProgressFeed.look`); the older ungraded games wait for Update. A folder or ZIP becomes a collection of its own, the rest
+  go to "My games". A long grading makes room for new games: `ProgressFeed.first` stops the run, takes them in and lets it go
+  on. What cannot be known is asked in one line there (which name is you, which colour you had, the day) and never guessed: a
+  game without a day counts for the level only. `Progress.unearn` takes a game's points back when its day is corrected or it
+  is undone, with every step reached from that day on; the next account gives back what is still earned.
+- Days and names from file names (`explorer/GameDates`, `GameNames`, for every import, K's too): the record's own date stays
+  unless the file name has a sure one more than a day earlier (it was typed in later). Day or month first is settled by the
+  whole import, then by the computer's country. A name without a year takes it from the folder, then from the file's own
+  date. Names such as "Black" or "Player 1" are nobody. A wrong date is worse than none (none is asked for in one click):
+  a year next to a score or a round ("2024 2-1 win") is no date. The same game with more moves replaces the shorter record,
+  in the library (`OpeningDatabase.knownFrom` keeps names, day and Fox account) and in the book (`Bookkeeper.shorter`).
+- "Know my opponents" on that page (off until switched on; Fast, 64 visits): `gui/OpponentScout`, one thread, fetches the 3
+  newest Fox games of each opponent in the player's 200 newest Fox games and grades them one at a time, resting as long as
+  each took, after 60 s in which nothing else needed the engine, and lets go at once when something does. XIAO: "it should
+  only run in background". `progress/OpponentLog` remembers who was asked (again after 90 days). Their games are in the
+  collection "Opponents on Fox"; the wall hangs at most 40 plates by itself, those met most, or it would fill with strangers.
 - `gui/EarnedCard` slides into whichever window trains when an answer earns a step or a title (`Earnings` looks, on a
   worker thread, after every answer; `progress/Earned`): the pale badge turns over like a coin and its star lands.
 - Progress window: `ProgressPage` (one painted page, no child components) with `ProgressLevelPage` (the front: `ProgressRidge`,

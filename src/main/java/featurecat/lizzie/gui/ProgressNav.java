@@ -17,6 +17,7 @@ import javax.swing.JComponent;
 final class ProgressNav extends JComponent {
   enum Place {
     OVERVIEW,
+    GAMES,
     TITLES,
     FEATS,
     GRAPHS,
@@ -29,6 +30,9 @@ final class ProgressNav extends JComponent {
   private static final int HEAD = 118;
   private static final int ROW = 54;
 
+  /** How low a row gets before the last ones are cut off. */
+  private static final int LEAST_ROW = 44;
+
   /** Where the player's name begins, beside the crest of their title. */
   private static final int NAME = 100;
 
@@ -40,6 +44,7 @@ final class ProgressNav extends JComponent {
   private int hover = -1;
   private boolean fresh;
   private int people = -1;
+  private int games = -1;
 
   /** The player's name while there are no figures, "" when nobody is picked. */
   private String unknown = "";
@@ -73,8 +78,14 @@ final class ProgressNav extends JComponent {
 
   private int rowAt(int y) {
     if (y < HEAD) return 99;
-    int row = (y - HEAD) / ROW;
+    int row = (y - HEAD) / row();
     return row < Place.values().length ? row : -1;
+  }
+
+  /** The height of a row: in a low window they stand closer. */
+  private int row() {
+    int room = (getHeight() - HEAD) / Place.values().length;
+    return Math.max(LEAST_ROW, Math.min(ROW, room));
   }
 
   private void hover(int row) {
@@ -103,6 +114,12 @@ final class ProgressNav extends JComponent {
     repaint();
   }
 
+  /** How many games the player has here. */
+  void games(int count) {
+    games = count;
+    repaint();
+  }
+
   /** Whether achievements wait on their page to be looked at. */
   void fresh(boolean waiting) {
     fresh = waiting;
@@ -122,6 +139,7 @@ final class ProgressNav extends JComponent {
   /** The figure at the end of a row. */
   private String value(Place place) {
     if (place == Place.PLAYERS) return people < 0 ? "" : texts.count(people);
+    if (place == Place.GAMES) return games < 0 ? "" : texts.count(games);
     if (data == null) return "";
     return switch (place) {
       case OVERVIEW -> ProgressTexts.number(data.level());
@@ -131,7 +149,7 @@ final class ProgressNav extends JComponent {
       case MONTH ->
           texts.monthName(
               data.months().isEmpty() ? YearMonth.from(data.today()) : data.months().get(0));
-      case PLAYERS -> "";
+      case GAMES, PLAYERS -> "";
       case WALL -> texts.place(ProgressWallPage.place(data.wall()));
     };
   }
@@ -163,13 +181,14 @@ final class ProgressNav extends JComponent {
         else head(g, unknown, "", w);
       }
       int y = HEAD;
+      int row = row();
       for (Place place : Place.values()) {
         boolean on = place == chosen;
         if (on || hover == place.ordinal()) {
           g.setColor(on ? ProgressStyle.SIDE_ON : ProgressStyle.SIDE_OVER);
-          g.fill(new RoundRectangle2D.Double(10, y + 3, w - 20, ROW - 6, 20, 20));
+          g.fill(new RoundRectangle2D.Double(10, y + 3, w - 20, row - 6, 20, 20));
         }
-        ProgressArt.sign(g, place, 41, y + ROW / 2.0);
+        ProgressArt.sign(g, place, 41, y + row / 2.0);
         ProgressStyle.text(
             g,
             texts.get("page." + place.name().toLowerCase(java.util.Locale.ROOT)),
@@ -177,7 +196,7 @@ final class ProgressNav extends JComponent {
             ProgressStyle.BODY + 1,
             ProgressStyle.SIDE_TEXT,
             70,
-            y + ROW / 2.0 + 6.5);
+            y + row / 2.0 + 6.5);
         ProgressStyle.right(
             g,
             value(place),
@@ -185,12 +204,12 @@ final class ProgressNav extends JComponent {
             ProgressStyle.BODY,
             on ? ProgressStyle.SIDE_TEXT : ProgressStyle.SIDE_MUTED,
             w - 26,
-            y + ROW / 2.0 + 6.5);
+            y + row / 2.0 + 6.5);
         if (fresh && place == Place.FEATS && !on) {
           g.setColor(ProgressStyle.GOLD);
           g.fill(new Ellipse2D.Double(49, y + 8, 12, 12));
         }
-        y += ROW;
+        y += row;
       }
     } finally {
       g.dispose();

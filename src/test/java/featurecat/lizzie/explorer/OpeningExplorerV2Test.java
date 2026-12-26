@@ -249,6 +249,7 @@ class OpeningExplorerV2Test {
     assertEquals(5, r.gamesAdded()); // alice's 3 newest + bob's 2
     assertEquals(1, r.failedGames()); // "nobody" does not exist
     assertTrue(r.failures().get(0).contains("nobody"));
+    assertTrue(r.nobody(), "Fox answered");
     assertEquals(5, db.gameCount());
     List<String> sources = new ArrayList<>();
     CanonicalPosition empty = CanonicalPosition.of(new GoPosition(19, 19));

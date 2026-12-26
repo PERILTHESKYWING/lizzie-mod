@@ -14,6 +14,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
@@ -54,10 +55,17 @@ public final class OpeningDatabase {
   private static final int MERGE_THRESHOLD = 8;
   private static final String RECORDS = "records.bin";
 
+  /** Begins the source of a game that came from Fox: "fox:account:id". */
+  private static final String FOX = "fox:";
+
   /** Games shorter than this are never merged: short identical games can be different games. */
   public static final int MIN_DUPLICATE_MOVES = SgfGameIndexer.PREFIX_MOVES;
 
   private static final int DEDUP_VERSION = 2;
+
+  /** 1: games without a day took it from the names of the files they came from. */
+  private static final int DATES_VERSION = 1;
+
   private static final int MAX_NAME = 80;
 
   private record Link(int game, int collection) {}
@@ -78,7 +86,7 @@ public final class OpeningDatabase {
     final int id;
     final String fingerprint;
     final Set<Integer> collections;
-    final GameMetadata metadata;
+    GameMetadata metadata;
     final int moves;
 
     /** Digest of the first 100 moves, "" for shorter games or games indexed before it existed. */
@@ -150,6 +158,7 @@ public final class OpeningDatabase {
   private String gamesFile;
   private int generation;
   private int dedupVersion;
+  private int datesVersion;
   private int lastAddedId;
 
   // Pending batch, written by commit().
@@ -183,6 +192,7 @@ public final class OpeningDatabase {
     if (db.dedupVersion < DEDUP_VERSION) {
       db.removeDuplicateGames(MIN_DUPLICATE_MOVES);
     }
+    if (db.datesVersion < DATES_VERSION) db.findDates();
     return db;
   }
 
@@ -296,7 +306,7 @@ public final class OpeningDatabase {
     Map<String, StoredFoxGame> result = new HashMap<>();
     for (GameEntry g : games.values()) {
       String source = g.metadata.source();
-      if (!source.startsWith("fox:")) continue;
+      if (!source.startsWith(FOX)) continue;
       String id = source.substring(source.lastIndexOf(':') + 1);
       if (!id.isEmpty())
         result.putIfAbsent(id, new StoredFoxGame(g.id, g.moves, g.metadata.year()));
@@ -325,6 +335,76 @@ public final class OpeningDatabase {
     return true;
   }
 
+  // ---------------------------------------------------------------- what is known of a game
+
+  /** What is known of a game, or null when it is not here. */
+  public GameMetadata metadata(int gameId) {
+    GameEntry e = games.get(gameId);
+    return e == null ? null : e.metadata;
+  }
+
+  /** Corrects what is known of a game; its record stays as it came. Call {@link #commit}. */
+  public void describe(int gameId, GameMetadata metadata) {
+    GameEntry e = games.get(gameId);
+    if (e == null || e.metadata.equals(metadata)) return;
+    e.metadata = metadata;
+    dirtyGames = true;
+    generation++;
+  }
+
+  /** Takes games out of every collection. */
+  public void removeGames(java.util.Collection<Integer> ids) throws IOException {
+    for (Integer id : ids) {
+      GameEntry g = games.remove(id);
+      if (g != null) byFingerprint.remove(g.fingerprint);
+    }
+    generation++;
+    dirtyGames = true;
+    commit();
+  }
+
+  /** The same game came again: what only the other copy says of it stays known. */
+  private void knownFrom(GameEntry e, GameMetadata other) {
+    GameMetadata m = e.metadata;
+    boolean nameless = m.blackPlayer().isEmpty() && m.whitePlayer().isEmpty();
+    GameMetadata named = nameless ? other : m;
+    String result = m.result().isEmpty() ? other.result() : m.result();
+    m = m.withPlayers(named.blackPlayer(), named.whitePlayer(), result);
+    LocalDate today = LocalDate.now();
+    if (GameDates.day(m.date(), GameDates.Order.YMD, today) == null
+        && GameDates.day(other.date(), GameDates.Order.YMD, today) != null) {
+      m = m.withDate(other.date());
+    }
+    // a file saved from Fox: now its account is known, and where to look for more
+    if (!m.source().startsWith(FOX) && other.source().startsWith(FOX)) {
+      m = m.withSource(other.source());
+    }
+    if (!m.equals(e.metadata)) describe(e.id, m);
+  }
+
+  /** Looks for the days of games that came in without one in the names of their files. */
+  private void findDates() throws IOException {
+    LocalDate today = LocalDate.now();
+    List<GameEntry> open = new ArrayList<>();
+    List<String> names = new ArrayList<>();
+    for (GameEntry g : games.values()) {
+      String source = g.metadata.source();
+      if (source.startsWith(FOX)) continue;
+      String date = g.metadata.date();
+      if (GameDates.isPlain(date)) continue;
+      open.add(g);
+      names.add(source);
+    }
+    GameDates.Order order = GameDates.order(names, today, GameDates.country());
+    for (GameEntry g : open) {
+      String date = GameDates.of(g.metadata.date(), g.metadata.source(), order, today, null);
+      describe(g.id, g.metadata.withDate(date));
+    }
+    datesVersion = DATES_VERSION;
+    if (!Files.exists(dir.resolve("library.json"))) return; // nothing to write about yet
+    commit();
+  }
+
   // ---------------------------------------------------------------- import
 
   /** Adds an indexed game to the pending batch (or links a duplicate). Call {@link #commit}. */
@@ -342,6 +422,7 @@ public final class OpeningDatabase {
         // imported before records were kept: the same file again brings the record along
         pendingFills.putIfAbsent(existing, game.record);
       }
+      knownFrom(e, game.metadata);
       return link(e, collectionId) ? AddResult.DUPLICATE_LINKED : AddResult.DUPLICATE;
     }
     int id = nextGameId++;
@@ -409,9 +490,9 @@ public final class OpeningDatabase {
    * record match too). Games under {@code minMoves} moves are left alone. The earliest copy is kept
    * and joins the collections of the removed copies. Pending games must be committed first.
    *
-   * @return ids of the removed games
+   * @return the ids of the removed games, each with that of the copy that was kept
    */
-  public Set<Integer> removeDuplicateGames(int minMoves) throws IOException {
+  public Map<Integer, Integer> removeDuplicateGames(int minMoves) throws IOException {
     if (!pendingGames.isEmpty()) throw new IllegalStateException("commit pending games first");
     long[] h1 = new long[nextGameId];
     long[] h2 = new long[nextGameId];
@@ -444,7 +525,7 @@ public final class OpeningDatabase {
       Integer kept = keepOfGroup.get(root);
       if (kept == null || better(games.get(id), games.get(kept))) keepOfGroup.put(root, id);
     }
-    Set<Integer> removed = new LinkedHashSet<>();
+    Map<Integer, Integer> removed = new LinkedHashMap<>();
     for (Integer id : new ArrayList<>(parent.keySet())) {
       int keepId = keepOfGroup.get(find(parent, id));
       if (keepId == id) continue;
@@ -456,8 +537,9 @@ public final class OpeningDatabase {
         keep.recordOffset = g.recordOffset;
         keep.recordLength = g.recordLength;
       }
+      knownFrom(keep, g.metadata);
       byFingerprint.remove(g.fingerprint);
-      removed.add(id);
+      removed.put(id, keepId);
     }
     if (!removed.isEmpty() || dedupVersion < DEDUP_VERSION) {
       dedupVersion = DEDUP_VERSION;
@@ -892,6 +974,7 @@ public final class OpeningDatabase {
     nextCollectionId = o.optInt("nextCollectionId", 1);
     nextFileNumber = o.optInt("nextFileNumber", 1);
     dedupVersion = o.optInt("dedupVersion", 0);
+    datesVersion = o.optInt("datesVersion", 0);
     JSONArray colls = o.optJSONArray("collections");
     if (colls != null) {
       for (int i = 0; i < colls.length(); i++) {
@@ -991,6 +1074,7 @@ public final class OpeningDatabase {
     o.put("nextCollectionId", nextCollectionId);
     o.put("nextFileNumber", nextFileNumber);
     o.put("dedupVersion", dedupVersion);
+    o.put("datesVersion", datesVersion);
     JSONArray colls = new JSONArray();
     for (Map.Entry<Integer, String> e : collectionNames.entrySet()) {
       colls.put(new JSONObject().put("id", e.getKey()).put("name", e.getValue()));

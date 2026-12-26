@@ -185,6 +185,10 @@ final class ProgressForPhone implements PhoneQuestions.More {
     @Override
     public void names(List<ProgressFeed.Name> names) {}
 
+    /** Where games come from is looked after on the computer. */
+    @Override
+    public void games(ProgressGames games) {}
+
     @Override
     public void people(ProgressPeople now) {
       hear(() -> people = now);

@@ -76,6 +76,7 @@ final class StudyHome {
     window.add(alerts.card(), Integer.valueOf(14));
     window.add(ghosts.card(), Integer.valueOf(14));
     phone.begin();
+    desk.beginProgress();
   }
 
   /** The user's phone, which may use this computer's engine. */
@@ -257,6 +258,7 @@ final class StudyHome {
   void shutDown() {
     music.close();
     phone.close();
+    desk.closeProgress();
     desk.engine().close();
     desk.practice().close();
     desk.myGames().close();

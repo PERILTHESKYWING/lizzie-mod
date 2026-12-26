@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,15 +23,20 @@ import featurecat.lizzie.rating.PlayerNames;
 import featurecat.lizzie.rating.RatingRun;
 import featurecat.lizzie.rating.RatingStore;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.LocalDate;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.Executor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -45,8 +51,10 @@ class ProgressFeedTest {
   private Training.Log training = Training.Log.NONE;
   private final Heard view = new Heard();
   private final Library library = new Library();
+  private RatingStore store;
   private long now;
   private long loadTakes;
+  private Executor worker = Runnable::run;
   private RatingRun.EngineStarter engine = () -> new GameEngine(new FakeKataGo());
 
   /** What the window was told last. */
@@ -57,6 +65,7 @@ class ProgressFeedTest {
     int waiting = -1;
     boolean nobody;
     ProgressPeople people;
+    ProgressGames games;
     int shown;
     final List<ProgressFeed.Status> statuses = new ArrayList<>();
     final List<Double> searched = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -91,6 +100,11 @@ class ProgressFeedTest {
     }
 
     @Override
+    public void games(ProgressGames g) {
+      games = g;
+    }
+
+    @Override
     public void status(ProgressFeed.Status s) {
       statuses.add(s);
       onStatus.run();
@@ -116,6 +130,11 @@ class ProgressFeedTest {
     Runnable brings = () -> {};
     boolean unreachable;
 
+    /** Whether Stop was pressed before all of it was in. */
+    boolean cut;
+
+    final List<String> collections = new ArrayList<>();
+
     @Override
     public Path folder() {
       return dir;
@@ -140,7 +159,25 @@ class ProgressFeedTest {
     @Override
     public ProgressFeed.Fetch add(
         List<Path> files, String collection, OpeningImporter.Progress progress) {
+      collections.add(collection);
       return coming();
+    }
+
+    @Override
+    public ProgressFeed.Fetch take(String record, String label, String collection) {
+      collections.add(collection);
+      return coming();
+    }
+
+    @Override
+    public void describe(int id, GameMetadata metadata) {
+      games.replaceAll(
+          g -> g.id() == id ? new OpeningDatabase.GameRef(id, metadata, g.hasRecord()) : g);
+    }
+
+    @Override
+    public void remove(Set<Integer> ids) {
+      games.removeIf(g -> ids.contains(g.id()));
     }
 
     @Override
@@ -158,13 +195,15 @@ class ProgressFeedTest {
     }
 
     private ProgressFeed.Fetch coming() {
-      int before = games.size();
+      Set<Integer> before = new TreeSet<>(games.stream().map(g -> g.id()).toList());
       if (!unreachable) brings.run();
-      int added = games.size() - before;
+      List<Integer> ids =
+          games.stream().map(g -> g.id()).filter(id -> !before.contains(id)).toList();
       return new ProgressFeed.Fetch() {
         @Override
         public OpeningImporter.Report await() {
-          return new OpeningImporter.Report(1, added, 0, unreachable ? 1 : 0, false, List.of());
+          return new OpeningImporter.Report(
+              1, ids.size(), 0, unreachable ? 1 : 0, cut, List.of(), ids);
         }
 
         @Override
@@ -191,10 +230,13 @@ class ProgressFeedTest {
         library,
         () -> PlayerDirectory.of(List.of(PlayerNames.read(dir)), List.of()),
         () -> training,
-        new ProgressFeed.Grading(() -> engine.start(), () -> "net"),
+        new ProgressFeed.Grading(
+            () -> engine.start(),
+            () -> "net",
+            () -> store == null ? RatingStore.open(dir.resolve(RatingEngine.FOLDER)) : store),
         () -> TODAY,
         () -> now,
-        Runnable::run,
+        worker,
         Runnable::run,
         view);
   }
@@ -546,5 +588,415 @@ class ProgressFeedTest {
     feed.update();
     assertEquals(12 * 100, view.progress.ledger().on(TODAY).training());
     assertEquals(1, view.progress.ledger().days().size(), "yesterday was before the first day");
+  }
+
+  // ---- games come in
+
+  @Test
+  void aFolderAndAnArchiveKeepTheirNamesAndLooseFilesGoToTheirs() throws IOException {
+    Path folder = Files.createDirectory(dir.resolve("Cup 2024"));
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(games.size() + 1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    feed.bring(
+        List.of(folder, dir.resolve("old.ZIP"), dir.resolve("a.sgf"), dir.resolve("b.sgf")),
+        "My games");
+    assertEquals(List.of("Cup 2024", "old", "My games"), library.collections);
+    assertEquals(3, view.games.arrival().added());
+    assertEquals(3, view.progress.games().size(), "graded at once");
+    assertEquals(End.ADDED, view.last().end());
+    assertEquals(3, view.last().done());
+  }
+
+  @Test
+  void onlyWhatCameIsGradedAndTheRestWaitsForAnUpdate() {
+    for (int id = 1; id <= 4; id++) add(id, "2026-12-0" + id, "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(9, "2026-12-20", "me", "Park", "b.sgf", "");
+    feed.take("(;)", "Pasted game", "My games");
+    assertEquals(List.of(9), view.progress.games().stream().map(MyGame::id).toList());
+    assertEquals(5, view.games.rows().size());
+    assertEquals(1, view.games.rows().stream().filter(ProgressGames.Row::graded).count());
+    feed.update();
+    assertEquals(5, view.progress.games().size());
+  }
+
+  @Test
+  void newFoxGamesComeInByThemselvesWithoutTouchingTheOldOnes() {
+    add(1, "2026-12-01", "me", "Lee", "fox:me:1", "");
+    add(2, "2026-12-05", "Lee", "me", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(3, "2026-12-20", "me", "Park", "fox:me:3", "");
+    feed.look();
+    assertEquals(List.of("me"), library.asked);
+    assertEquals(List.of(3), view.progress.games().stream().map(MyGame::id).toList());
+    assertEquals("1", view.last().detail());
+    assertFalse(view.games.arrival().undo(), "it would only come back");
+
+    library.brings = () -> {};
+    library.unreachable = true;
+    view.statuses.clear();
+    feed.look();
+    assertEquals(End.NONE, view.last().end(), "nobody asked, so nobody hears of trouble");
+  }
+
+  @Test
+  void whatCameByMistakeIsTakenOutAgain() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    library.brings =
+        () -> {
+          add(2, "2026-12-23", "me", "Park", "b.sgf", "");
+          add(3, "2026-12-23", "me", "Park", "b.sgf", "");
+        };
+    feed.bring(List.of(dir), "My games");
+    assertTrue(view.progress.ledger().points() > 0);
+    feed.undo();
+    assertEquals(List.of(1), games.stream().map(OpeningDatabase.GameRef::id).toList());
+    assertNull(view.games.arrival());
+    assertEquals(0, view.progress.ledger().points(), "their points go with them");
+    feed.undo();
+    assertEquals(1, games.size(), "once");
+  }
+
+  @Test
+  void anOldGameWithTodaysDateEarnsNothingOnceItsDateIsRight() {
+    add(1, "2026-12-23", "me", "Lee", "a.sgf", "");
+    add(2, "2026-12-23", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    long both = view.progress.ledger().points();
+    feed.date(1, LocalDate.of(2019, 5, 4));
+    long one = view.progress.ledger().points();
+    assertTrue(one > 0 && one < both, one + " of " + both);
+    assertEquals(LocalDate.of(2019, 5, 4), view.progress.games().get(0).day());
+
+    feed.date(1, TODAY);
+    assertEquals(both, view.progress.ledger().points(), "and again when it was today after all");
+  }
+
+  @Test
+  void aGameWithoutADateCountsForTheLevelOnlyUntilItHasOne() {
+    add(1, "", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    assertEquals(1, view.games.undated());
+    assertTrue(view.progress == null || view.progress.ledger().points() == 0);
+    feed.date(1, TODAY);
+    assertEquals(0, view.games.undated());
+    assertTrue(view.progress.ledger().points() >= 300);
+  }
+
+  @Test
+  void aGameThatNamesNobodyAsksWhichSideWasTheirs() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings =
+        () -> {
+          add(2, "2026-12-02", "", "", "app/2.sgf", "");
+          add(3, "2026-12-03", "", "Kim", "app/3.sgf", "");
+        };
+    feed.bring(List.of(dir), "My games");
+    assertEquals(List.of(3, 2), asked());
+    assertEquals(1, view.games.rows().size(), "it is not known as theirs yet");
+    feed.side(3, true);
+    assertEquals(List.of(2), asked());
+    assertEquals("me", games.get(0).metadata().blackPlayer());
+    assertTrue(view.games.rows().get(0).graded(), "it is graded as soon as it is theirs");
+    assertEquals(2, view.games.rows().size());
+    assertEquals(2, view.games.arrival().games().size(), "what came in stays in view");
+
+    feed.side(3, false);
+    assertEquals("", games.get(0).metadata().blackPlayer(), "a wrong answer can be put right");
+    assertEquals("me", games.get(0).metadata().whitePlayer());
+  }
+
+  private List<Integer> asked() {
+    return view.games.arrival().games().stream()
+        .filter(ProgressGames.Row::asks)
+        .map(ProgressGames.Row::id)
+        .toList();
+  }
+
+  @Test
+  void anotherNameOfThePlayerIsAskedForOnceAndRemembered() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings =
+        () -> {
+          add(2, "2026-12-02", "Stone77", "Kim", "b.sgf", "");
+          add(3, "2026-12-03", "Park", "Stone77", "b.sgf", "");
+          add(4, "2026-12-04", "", "", "c.sgf", "");
+        };
+    feed.bring(List.of(dir), "My games");
+    assertEquals(List.of("Stone77", "Kim", "Park"), view.games.arrival().names());
+    feed.side(4, true);
+    assertEquals(3, view.games.arrival().names().size(), "that says nothing about the names");
+    feed.alsoMe("Stone77");
+    assertEquals(List.of(), view.games.arrival().names());
+    assertEquals(4, view.games.rows().size());
+    assertEquals(3, view.progress.games().size());
+
+    feed().open("me");
+    assertEquals(4, view.games.rows().size(), "it is written down");
+  }
+
+  @Test
+  void aNameThatIsThePlayersBringsTheOlderGamesUnderItAlongAndSaysSo() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    add(2, "2020-05-06", "Stone77", "Kim", "old.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(3, "2026-12-23", "Stone77", "Park", "b.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    assertEquals(0, view.games.arrival().older());
+    feed.alsoMe("Stone77");
+    assertEquals(1, view.games.arrival().older());
+    assertEquals(3, view.games.rows().size());
+
+    feed.undo();
+    assertEquals(List.of(1), view.games.rows().stream().map(ProgressGames.Row::id).toList());
+    assertEquals(2, games.size(), "the older one stays, but it is Stone77's again");
+    assertEquals("", PlayerNames.read(dir));
+  }
+
+  @Test
+  void aWrongFoxNameIsTakenBackWithWhatItsGamesEarned() {
+    add(1, "2026-12-23", "me", "Lee", "fox:me:1", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    long own = view.progress.ledger().points();
+    library.brings = () -> add(2, "2026-12-23", "stranger", "Park", "fox:stranger:2", "");
+    feed.account("stranger");
+    assertTrue(view.progress.ledger().points() > own);
+    assertEquals(
+        List.of(
+            new ProgressGames.Account("stranger", true), new ProgressGames.Account("me", false)),
+        view.games.accounts());
+    feed.notMe("stranger");
+    assertEquals(List.of(new ProgressGames.Account("me", false)), view.games.accounts());
+    assertEquals(1, view.games.rows().size());
+    assertEquals(own, view.progress.ledger().points());
+    assertEquals(2, games.size(), "the game stays in the library");
+  }
+
+  @Test
+  void noneOfTheNamesIsAnAnswer() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(2, "2026-12-02", "Shin", "Kim", "b.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    assertEquals(2, view.games.arrival().names().size());
+    feed.noneOfThem();
+    assertEquals(List.of(), view.games.arrival().names());
+  }
+
+  @Test
+  void aSecondFoxNameBringsItsGamesInAsThePlayers() {
+    add(1, "2026-12-01", "me", "Lee", "fox:me:1", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(2, "2026-12-20", "me too", "Park", "fox:me too:2", "");
+    feed.account("me too");
+    assertEquals(
+        List.of("me too", "me"),
+        view.games.accounts().stream().map(ProgressGames.Account::name).toList());
+    assertEquals(2, view.games.rows().size());
+    library.brings = () -> {};
+    feed.account("nobody here");
+    assertEquals(End.NOBODY, view.last().end());
+    assertEquals(2, view.games.accounts().size());
+  }
+
+  @Test
+  void aWatchedFolderBringsOnlyWhatIsNewInIt() throws IOException {
+    Path folder = Files.createDirectory(dir.resolve("Sabaki"));
+    Path old = Files.writeString(folder.resolve("old.sgf"), "(;)");
+    now = 1_800_000_000_000L;
+    Files.setLastModifiedTime(old, FileTime.fromMillis(now - 1000));
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(1, "2026-12-01", "me", "Lee", "Sabaki/old.sgf", "");
+    feed.watch(folder);
+    assertEquals(List.of("Sabaki"), library.collections);
+    assertEquals(1, view.games.folders().size());
+
+    now += 60_000;
+    library.brings = () -> add(2, "2026-12-20", "me", "Kim", "Sabaki/new.sgf", "");
+    feed.look();
+    assertEquals(1, library.collections.size(), "nothing new, nothing read");
+    Path fresh = Files.writeString(folder.resolve("new.sgf"), "(;)");
+    Files.setLastModifiedTime(fresh, FileTime.fromMillis(now + 1000));
+    now += 60_000;
+    feed.look();
+    assertEquals(List.of("Sabaki", "Sabaki"), library.collections);
+    assertEquals(2, view.games.rows().size());
+
+    feed.unwatch(folder);
+    assertEquals(0, view.games.folders().size());
+    feed.watch(Files.createDirectory(dir.resolve("empty")));
+    assertEquals(2, library.collections.size(), "nothing to take in yet");
+    assertEquals(1, view.games.folders().size());
+  }
+
+  @Test
+  void aStopLeavesTheRestOfAWatchedFolderForTheNextTime() throws IOException {
+    Path folder = Files.createDirectory(dir.resolve("Sabaki"));
+    Path file = Files.writeString(folder.resolve("a.sgf"), "(;)");
+    now = 1_800_000_000_000L;
+    Files.setLastModifiedTime(file, FileTime.fromMillis(now - 1000));
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.cut = true;
+    feed.watch(folder);
+    assertEquals(1, view.games.folders().size());
+    now += 60_000;
+    feed.look();
+    assertEquals(2, library.collections.size(), "it was not through with it");
+    library.cut = false;
+    now += 60_000;
+    feed.look();
+    assertEquals(3, library.collections.size());
+    now += 60_000;
+    feed.look();
+    assertEquals(3, library.collections.size(), "now it is");
+
+    Path more = Files.writeString(folder.resolve("b.sgf"), "(;)");
+    Files.setLastModifiedTime(more, FileTime.fromMillis(now + 1000));
+    now += 60_000;
+    library.cut = true;
+    feed.look();
+    library.cut = false;
+    now += 60_000;
+    feed.look();
+    assertEquals(5, library.collections.size());
+  }
+
+  @Test
+  void whatCameForOnePlayerIsNoNewsToAnother() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(2, "2026-12-20", "me", "Park", "b.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    assertEquals(1, view.games.arrival().added());
+    feed.pick("Lee");
+    assertNull(view.games.arrival());
+    feed.undo();
+    assertEquals(2, games.size());
+  }
+
+  @Test
+  void whatCameBeforeSayingWhoOneIsStaysInView() {
+    ProgressFeed feed = feed();
+    feed.open("");
+    library.brings = () -> add(2, "2026-12-20", "me", "Park", "b.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    feed.pick("me");
+    assertEquals(1, view.games.arrival().added());
+  }
+
+  @Test
+  void aNameFromSomebodysKifusIsNoFoxAccount() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.unreachable = true;
+    feed.account("Lee");
+    assertEquals(End.NO_FOX, view.last().end());
+    assertEquals("", PlayerNames.read(dir), "it could not be taken back");
+    library.unreachable = false;
+    feed.account("Lee");
+    assertEquals(End.NOBODY, view.last().end());
+    assertEquals("", PlayerNames.read(dir));
+  }
+
+  @Test
+  void stopWhileReadingAlsoStopsWhatWouldFollowByItself() {
+    add(1, "2026-12-01", "me", "Lee", "fox:me:1", "");
+    Deque<Runnable> jobs = new ArrayDeque<>();
+    worker = jobs::add;
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.look();
+    feed.stop();
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertNull(library.asked);
+    feed.look();
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertEquals(List.of("me"), library.asked);
+  }
+
+  @Test
+  void aWrongColourDoesNotCostTheOpponentTheirName() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    library.brings = () -> add(2, "2026-12-03", "", "Bob", "app/2.sgf", "");
+    feed.bring(List.of(dir), "My games");
+    feed.side(2, false);
+    feed.side(2, true);
+    assertEquals("me", games.get(0).metadata().blackPlayer());
+    assertEquals("Bob", games.get(0).metadata().whitePlayer());
+  }
+
+  @Test
+  void gradesMadeInTheBackgroundShowInAnOpenWindow() throws IOException {
+    store = RatingStore.open(dir.resolve(RatingEngine.FOLDER));
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    assertEquals(1, view.waiting);
+    GameRating.Side side = new GameRating.Side(3, 50, 0.4, 0.7, 1.5, 0.05);
+    store.add(
+        new GameRating(RatingStore.digest(records.get(1)), 101, 101, 64, "net", side, side, null));
+    feed.refresh();
+    assertEquals(1, view.progress.games().size());
+  }
+
+  @Test
+  void gradesMadeElsewhereShowWithoutAWord() {
+    add(1, "2026-12-01", "me", "Lee", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    view.statuses.clear();
+    RatingStore.open(dir.resolve(RatingEngine.FOLDER));
+    feed.refresh();
+    assertTrue(view.statuses.isEmpty());
+    assertEquals(1, view.waiting);
+  }
+
+  @Test
+  void aLongGradingMakesRoomForWhatIsDroppedAndGoesOn() {
+    for (int id = 1; id <= 6; id++) add(id, "2026-12-0" + id, "me", "Lee", "a.sgf", "");
+    Deque<Runnable> jobs = new ArrayDeque<>();
+    worker = jobs::add;
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    List<Integer> order = new ArrayList<>();
+    library.brings = () -> add(9, "2026-12-20", "me", "Park", "b.sgf", "");
+    view.onStatus =
+        () -> {
+          if (view.last().work() == Work.GRADING && view.last().done() == 2 && order.isEmpty()) {
+            order.add(view.progress == null ? 0 : view.progress.games().size());
+            feed.bring(List.of(dir), "My games");
+          }
+          if (view.last().end() == End.ADDED) order.add(view.progress.games().size());
+        };
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertEquals(3, order.get(1), "two of the old ones, then what was dropped");
+    assertEquals(7, view.progress.games().size(), "and the rest after it");
+    assertEquals(End.NEW_GAMES, view.last().end());
   }
 }

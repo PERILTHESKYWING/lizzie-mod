@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.explorer.FoxLinks;
+import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningExplorerService;
 import featurecat.lizzie.explorer.OpeningFilter;
@@ -13,6 +14,7 @@ import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Training;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerNames;
+import featurecat.lizzie.rating.RatingStore;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.util.StoneSound;
 import java.awt.KeyboardFocusManager;
@@ -114,28 +116,43 @@ final class LiveProgress {
     return t;
   }
 
+  /** What the window needs of the app besides the library. */
+  interface Around {
+    /** Opens the window with the drills. */
+    void train();
+
+    /** The game on the main board as a record, "" when there is none. */
+    String board();
+
+    void opponents(boolean on);
+
+    void depth(int depth);
+  }
+
+  /** The window that was opened, and what fills it. */
+  record Opened(ProgressWindow window, ProgressFeed feed) {}
+
   /**
    * @param foxNicknames the user's list of Fox accounts, read when names are joined
    * @param fox where Fox games come from
-   * @param collection the collection fetched games go to
+   * @param grades where the grades are kept
    * @param open shows a record on the main board at a move
-   * @param train opens the window with the drills
    * @param first the page to begin with
    */
-  static ProgressWindow open(
+  static Opened open(
       Window owner,
       OpeningExplorerService library,
       Supplier<String> foxNicknames,
       Supplier<OpeningImporter.FoxSource> fox,
-      String collection,
+      Supplier<RatingStore> grades,
       BiConsumer<String, Integer> open,
-      Runnable train,
       Supplier<Config> config,
-      ProgressNav.Place first) {
+      ProgressNav.Place first,
+      Around around) {
     ExecutorService worker = worker("progress");
     ProgressWindow window =
         new ProgressWindow(
-            app(library, open, train, config),
+            app(library, open, config, around),
             new ProgressTexts(Lizzie.resourceBundle),
             ProgressSeen.open(folder(library.directory())));
     ProgressFeed feed =
@@ -143,14 +160,14 @@ final class LiveProgress {
             library,
             foxNicknames,
             fox,
-            collection,
+            grades,
             config,
             worker,
             SwingUtilities::invokeLater,
             window);
     window.show(owner, worker::shutdown);
     window.begin(feed, first);
-    return window;
+    return new Opened(window, feed);
   }
 
   /**
@@ -161,17 +178,19 @@ final class LiveProgress {
       OpeningExplorerService library,
       Supplier<String> foxNicknames,
       Supplier<OpeningImporter.FoxSource> fox,
-      String collection,
+      Supplier<RatingStore> grades,
       Supplier<Config> config,
       Executor worker,
       Consumer<Runnable> post,
       ProgressFeed.View view) {
     return new ProgressFeed(
-        source(library, fox, collection),
+        source(library, fox, Lizzie.resourceBundle.getString("OpeningExplorer.foxCollection")),
         () -> people(library.directory(), foxNicknames.get()),
         LiveProgress::training,
         new ProgressFeed.Grading(
-            () -> RatingEngine.start(config.get()), () -> RatingEngine.network(config.get())),
+            () -> RatingEngine.start(config.get()),
+            () -> RatingEngine.network(config.get()),
+            grades),
         LocalDate::now,
         System::currentTimeMillis,
         worker,
@@ -198,8 +217,8 @@ final class LiveProgress {
   private static ProgressWindow.App app(
       OpeningExplorerService library,
       BiConsumer<String, Integer> open,
-      Runnable train,
-      Supplier<Config> config) {
+      Supplier<Config> config,
+      Around around) {
     return new ProgressWindow.App() {
       @Override
       public void openGame(int gameId) {
@@ -222,7 +241,22 @@ final class LiveProgress {
 
       @Override
       public void train() {
-        train.run();
+        around.train();
+      }
+
+      @Override
+      public String board() {
+        return around.board();
+      }
+
+      @Override
+      public void opponents(boolean on) {
+        around.opponents(on);
+      }
+
+      @Override
+      public void opponentsDepth(int depth) {
+        around.depth(depth);
       }
 
       @Override
@@ -281,6 +315,38 @@ final class LiveProgress {
                 report::complete,
                 message -> report.completeExceptionally(new IOException(message))),
             report);
+      }
+
+      @Override
+      public ProgressFeed.Fetch take(String record, String label, String collection) {
+        CompletableFuture<OpeningImporter.Report> report = new CompletableFuture<>();
+        return coming(
+            library.importRecords(
+                List.of(record),
+                label,
+                collection,
+                report::complete,
+                message -> report.completeExceptionally(new IOException(message))),
+            report);
+      }
+
+      @Override
+      public void describe(int id, GameMetadata metadata) throws IOException {
+        library.now(
+            games -> {
+              games.describe(id, metadata);
+              games.commit();
+              return id;
+            });
+      }
+
+      @Override
+      public void remove(Set<Integer> ids) throws IOException {
+        library.now(
+            games -> {
+              games.removeGames(ids);
+              return ids;
+            });
       }
 
       @Override

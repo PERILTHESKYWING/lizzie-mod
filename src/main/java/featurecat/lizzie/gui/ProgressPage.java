@@ -211,13 +211,24 @@ abstract class ProgressPage extends JComponent implements Scrollable {
 
   /** A button with words on it. */
   final void button(Graphics2D g, String words, double x, double y, boolean main, Runnable press) {
+    button(g, words, x, y, main, ProgressStyle.CARD, press);
+  }
+
+  /**
+   * A button with words on it.
+   *
+   * @param plain the surface of one that is not the main one: it has to stand out from what it is
+   *     on
+   */
+  final void button(
+      Graphics2D g, String words, double x, double y, boolean main, Color plain, Runnable press) {
     double w = buttonWidth(g, words);
     boolean over = over(x, y, w, BUTTON);
     Shape face = new RoundRectangle2D.Double(x, y, w, BUTTON, 16, 16);
     g.setColor(main ? new Color(0x17, 0x5F, 0x3A) : ProgressStyle.LIP);
     g.fill(new RoundRectangle2D.Double(x, y + 3, w, BUTTON, 16, 16));
     if (main) g.setColor(over ? ProgressStyle.JADE : ProgressStyle.UP);
-    else g.setColor(over ? ProgressStyle.RAISED : ProgressStyle.CARD);
+    else g.setColor(over ? ProgressStyle.RAISED : plain);
     g.fill(face);
     ProgressStyle.centred(
         g,

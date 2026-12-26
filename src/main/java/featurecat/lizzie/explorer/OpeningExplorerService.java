@@ -149,6 +149,35 @@ public final class OpeningExplorerService implements AutoCloseable {
   }
 
   /**
+   * Imports game records given as text; see {@link OpeningImporter#importRecords}.
+   *
+   * @param label what the games are said to come from
+   */
+  public ImportHandle importRecords(
+      List<String> records,
+      String label,
+      String collectionName,
+      Consumer<OpeningImporter.Report> done,
+      Consumer<String> failed) {
+    ImportHandle handle = new ImportHandle();
+    worker.execute(
+        () -> {
+          try {
+            OpeningDatabase d = db();
+            OpeningImporter.Report report =
+                OpeningImporter.importRecords(
+                    d, records, label, d.createCollection(collectionName));
+            callbacks.execute(() -> done.accept(report));
+          } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Taking in games failed", e);
+            String message = e.getMessage() == null ? e.toString() : e.getMessage();
+            callbacks.execute(() -> failed.accept(message));
+          }
+        });
+    return handle;
+  }
+
+  /**
    * Imports Fox games into the collection {@code collectionName}, or into one collection per year
    * (see {@link OpeningImporter#importFox}).
    */
@@ -299,11 +328,21 @@ public final class OpeningExplorerService implements AutoCloseable {
    * database's thread without going through the callback executor.
    */
   public String recordNow(int gameId) throws IOException {
+    return now(database -> database.record(gameId));
+  }
+
+  /** Something read from the database or done to it, on its own thread. */
+  public interface Work<T> {
+    T on(OpeningDatabase database) throws IOException;
+  }
+
+  /** Runs {@code work} on the database's thread and waits; never for the event thread. */
+  public <T> T now(Work<T> work) throws IOException {
     try {
       return java.util.concurrent.CompletableFuture.supplyAsync(
               () -> {
                 try {
-                  return db().record(gameId);
+                  return work.on(db());
                 } catch (IOException e) {
                   throw new java.io.UncheckedIOException(e);
                 }
@@ -312,7 +351,7 @@ public final class OpeningExplorerService implements AutoCloseable {
           .get();
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      throw new IOException("Interrupted while reading a game", e);
+      throw new IOException("Interrupted while waiting for the library", e);
     } catch (java.util.concurrent.ExecutionException e) {
       Throwable cause = e.getCause();
       if (cause instanceof java.io.UncheckedIOException u) throw u.getCause();

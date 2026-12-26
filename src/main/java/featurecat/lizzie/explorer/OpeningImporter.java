@@ -3,15 +3,22 @@ package featurecat.lizzie.explorer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.ToIntFunction;
+import java.util.function.UnaryOperator;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,14 +40,34 @@ public final class OpeningImporter {
     void update(int filesDone, int filesTotal, int gamesAdded, String current);
   }
 
-  /** Outcome of one import. */
+  /**
+   * Outcome of one import.
+   *
+   * @param ids the games that were not in the library before
+   */
   public record Report(
       int filesRead,
       int gamesAdded,
       int duplicates,
       int failedGames,
       boolean cancelled,
-      List<String> failures) {}
+      List<String> failures,
+      List<Integer> ids) {
+    public Report(
+        int filesRead,
+        int gamesAdded,
+        int duplicates,
+        int failedGames,
+        boolean cancelled,
+        List<String> failures) {
+      this(filesRead, gamesAdded, duplicates, failedGames, cancelled, failures, List.of());
+    }
+
+    /** Whether Fox answered that it knows nobody of a name; else a failure may be the network's. */
+    public boolean nobody() {
+      return failures.stream().anyMatch(why -> why.endsWith(FoxImport.NO_ACCOUNT));
+    }
+  }
 
   private final OpeningDatabase db;
   private final int collectionId;
@@ -52,7 +79,11 @@ public final class OpeningImporter {
   private int failed;
   private int sinceCommit;
   private final List<String> failures = new ArrayList<>();
-  private final java.util.Set<Integer> addedIds = new java.util.HashSet<>();
+  private final java.util.Set<Integer> addedIds = new java.util.LinkedHashSet<>();
+  private final LocalDate today = LocalDate.now();
+
+  /** How the files at hand write a date. */
+  private GameDates.Order order = GameDates.Order.YMD;
 
   private OpeningImporter(
       OpeningDatabase db,
@@ -75,9 +106,11 @@ public final class OpeningImporter {
       Progress progress,
       BooleanSupplier cancelled)
       throws IOException {
-    files = KifuFiles.expand(files); // folders bring every kifu file under them
+    Map<Path, String> named = KifuFiles.named(files); // folders bring every kifu file under them
+    files = List.copyOf(named.keySet());
     OpeningImporter importer =
         new OpeningImporter(db, collectionId, includeVariations, cancelled, 0);
+    importer.order = GameDates.order(names(named), importer.today, GameDates.country());
     int done = 0;
     boolean stopped = false;
     try {
@@ -93,7 +126,11 @@ public final class OpeningImporter {
             stopped = importer.importZip(file, progress, done, files.size());
           } else {
             if (Files.size(file) > MAX_SGF_BYTES) throw new IOException("file too large");
-            importer.importText(Files.readAllBytes(file), file.getFileName().toString());
+            importer.importText(
+                SgfReader.decode(Files.readAllBytes(file)),
+                file.getFileName().toString(),
+                named.get(file),
+                day(Files.getLastModifiedTime(file)));
           }
         } catch (IOException | RuntimeException e) {
           importer.fail(file.getFileName().toString(), e);
@@ -108,6 +145,59 @@ public final class OpeningImporter {
     }
     progress.update(done, files.size(), importer.added, "");
     return importer.report(done, stopped);
+  }
+
+  /** Imports records that lie in no file: one that was copied, or the game on the board. */
+  public static Report importRecords(
+      OpeningDatabase db, List<String> records, String label, int collectionId) throws IOException {
+    OpeningImporter importer = new OpeningImporter(db, collectionId, false, () -> false, 0);
+    importer.order = GameDates.order(List.of(), importer.today, GameDates.country());
+    try {
+      for (String record : records) {
+        try {
+          importer.importText(record, label, "", null);
+        } catch (IllegalArgumentException e) {
+          importer.fail(label, e);
+        }
+      }
+      importer.finish();
+    } catch (IOException | RuntimeException e) {
+      db.rollback();
+      throw e;
+    }
+    return importer.report(records.size(), false);
+  }
+
+  private static LocalDate day(FileTime time) {
+    return LocalDate.ofInstant(time.toInstant(), ZoneId.systemDefault());
+  }
+
+  /** The names of all files, those inside archives as well. */
+  private static List<String> names(Map<Path, String> files) {
+    List<String> names = new ArrayList<>();
+    files.forEach(
+        (file, name) -> {
+          if (!name.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+            names.add(name);
+            return;
+          }
+          try (ZipFile zip = new ZipFile(file.toFile(), charset(file))) {
+            zip.stream().map(ZipEntry::getName).forEach(names::add);
+          } catch (IOException | RuntimeException e) {
+            // reading it reports what is wrong
+          }
+        });
+    return names;
+  }
+
+  /** Archives made in China often name their files in the encoding of the computer there. */
+  private static Charset charset(Path zip) {
+    try (ZipFile z = new ZipFile(zip.toFile(), StandardCharsets.UTF_8)) {
+      z.stream().forEach(ZipEntry::getName);
+      return StandardCharsets.UTF_8;
+    } catch (IOException | RuntimeException e) {
+      return Charset.forName("GB18030");
+    }
   }
 
   /** One game of a Fox account's list; {@code date} is null when Fox gave none. */
@@ -211,9 +301,12 @@ public final class OpeningImporter {
   /** Saves the batch, then removes games whose moves repeat an earlier game. */
   void finish() throws IOException {
     db.commit();
-    for (Integer id : db.removeDuplicateGames(OpeningDatabase.MIN_DUPLICATE_MOVES)) {
+    for (Map.Entry<Integer, Integer> copy :
+        db.removeDuplicateGames(OpeningDatabase.MIN_DUPLICATE_MOVES).entrySet()) {
       duplicates++;
-      if (addedIds.remove(id)) added--;
+      // a fuller record of a game that was here before: that game is not new, and stays
+      boolean before = !addedIds.contains(copy.getKey());
+      if (addedIds.remove(before ? copy.getValue() : copy.getKey())) added--;
     }
   }
 
@@ -227,7 +320,8 @@ public final class OpeningImporter {
   }
 
   Report report(int done, boolean stopped) {
-    return new Report(done, added, duplicates, failed, stopped, List.copyOf(failures));
+    return new Report(
+        done, added, duplicates, failed, stopped, List.copyOf(failures), List.copyOf(addedIds));
   }
 
   /**
@@ -235,7 +329,7 @@ public final class OpeningImporter {
    */
   private boolean importZip(Path zip, Progress progress, int done, int total) throws IOException {
     int entries = 0;
-    try (ZipInputStream in = new ZipInputStream(Files.newInputStream(zip))) {
+    try (ZipInputStream in = new ZipInputStream(Files.newInputStream(zip), charset(zip))) {
       ZipEntry entry;
       while ((entry = in.getNextEntry()) != null) {
         if (cancelled.getAsBoolean()) return true;
@@ -244,7 +338,9 @@ public final class OpeningImporter {
         if (entry.isDirectory() || !entryName.toLowerCase(Locale.ROOT).endsWith(".sgf")) continue;
         String label = zip.getFileName() + "!" + entryName;
         try {
-          importText(readLimited(in), label);
+          FileTime time = entry.getLastModifiedTime();
+          importText(
+              SgfReader.decode(readLimited(in)), label, entryName, time == null ? null : day(time));
         } catch (IOException | RuntimeException e) {
           fail(label, e);
         }
@@ -267,16 +363,33 @@ public final class OpeningImporter {
     return out.toByteArray();
   }
 
-  private void importText(byte[] data, String label) throws IOException {
-    importText(SgfReader.decode(data), label);
-  }
-
-  private void importText(String text, String label) throws IOException {
-    importText(text, label, metadata -> collectionId);
+  /**
+   * @param path the file's name with its folders, for what the record itself leaves out
+   * @param touched the day the file was written, or null
+   */
+  private void importText(String text, String label, String path, LocalDate touched)
+      throws IOException {
+    importText(
+        text,
+        label,
+        m -> {
+          String date = GameDates.of(m.date(), path, order, today, touched);
+          return GameNames.fill(m.withDate(date), path, order, today);
+        },
+        m -> collectionId);
   }
 
   /** Indexes every game in {@code text} into the collection {@code collection} picks for it. */
   void importText(String text, String label, ToIntFunction<GameMetadata> collection)
+      throws IOException {
+    importText(text, label, m -> m, collection);
+  }
+
+  private void importText(
+      String text,
+      String label,
+      UnaryOperator<GameMetadata> better,
+      ToIntFunction<GameMetadata> collection)
       throws IOException {
     List<SgfReader.Node> roots = SgfReader.parse(text);
     if (roots.isEmpty()) throw new IllegalArgumentException("no SGF game found");
@@ -285,6 +398,7 @@ public final class OpeningImporter {
       try {
         SgfGameIndexer.IndexedGame game =
             SgfGameIndexer.index(roots.get(i), source, includeVariations, maxMoves);
+        game = game.describedAs(better.apply(game.metadata));
         switch (db.addGame(game, collection.applyAsInt(game.metadata))) {
           case ADDED:
             added++;

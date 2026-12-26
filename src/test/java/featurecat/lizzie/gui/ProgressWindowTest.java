@@ -9,7 +9,9 @@ import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.progress.Games;
 import featurecat.lizzie.progress.Month;
 import featurecat.lizzie.progress.Progress;
+import featurecat.lizzie.progress.WatchedFolders;
 import featurecat.lizzie.rating.FakeKataGo;
+import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.KifuGame;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
@@ -36,6 +38,9 @@ class ProgressWindowTest {
 
   private final List<Integer> opened = new ArrayList<>();
   private int knocks;
+  private String board = "";
+  private boolean opponents;
+  private int opponentsDepth = -1;
   private Progress.Library library;
 
   private final ProgressWindow.App app =
@@ -61,6 +66,21 @@ class ProgressWindowTest {
         @Override
         public String names() {
           return "me = Me2";
+        }
+
+        @Override
+        public String board() {
+          return board;
+        }
+
+        @Override
+        public void opponents(boolean on) {
+          opponents = on;
+        }
+
+        @Override
+        public void opponentsDepth(int depth) {
+          opponentsDepth = depth;
         }
       };
 
@@ -117,6 +137,70 @@ class ProgressWindowTest {
         library.tracks());
   }
 
+  /** Games of every kind, with something left to ask when {@code nameless} says so. */
+  private static ProgressGames games(boolean nameless) {
+    List<ProgressGames.Row> rows = new ArrayList<>();
+    String[] others = {"Lee", "\u67ef\u6f54", "A player with quite a long name of 9 words", ""};
+    GameRater.Unrated[] why = GameRater.Unrated.values();
+    for (int i = 0; i < 24; i++) {
+      rows.add(
+          new ProgressGames.Row(
+              i + 1,
+              i > 20 ? null : TODAY.minusDays(i),
+              i % 2 == 0 ? 1 : -1,
+              i % 2 == 0 ? "me" : others[i % 4],
+              i % 2 == 0 ? others[i % 4] : "me",
+              i % 3 == 0 ? "9 dan" : "",
+              i % 3 - 1,
+              "B+R",
+              i % 2 == 0 ? "fox:me:" + i : "Cup 2024/round " + i + ".sgf",
+              i < 9,
+              i < 9 || i % 8 == 7 ? null : why[i % why.length]));
+    }
+    List<ProgressGames.Row> came = new ArrayList<>();
+    String file = "Cup/2024-05-06 a long name of a file.sgf";
+    for (int i = 0; i < (nameless ? 5 : 40); i++) {
+      boolean mine = i % 3 == 0;
+      came.add(
+          new ProgressGames.Row(
+              i + 100,
+              i % 4 == 3 ? null : TODAY.minusDays(i),
+              mine ? 1 : 0,
+              mine ? "me" : i % 3 == 1 ? "" : "A player with quite a long name",
+              i % 3 == 1 ? "" : "\u67ef\u6f54",
+              mine ? "9 dan" : "",
+              mine ? 1 : 0,
+              i % 2 == 0 ? "B+R" : "W+12.5",
+              i == 3 ? "fox:me:77" : file,
+              false,
+              null));
+    }
+    return new ProgressGames(
+        rows,
+        List.of(
+            new ProgressGames.Account("me", false),
+            new ProgressGames.Account(
+                "\u6211\u7684\u5f88\u957f\u7684\u91ce\u72d0\u6635\u79f0 and a name longer than any line",
+                true)),
+        List.of(
+            new WatchedFolders.Folder(Path.of("Sabaki games of this year and all the last"), 1)),
+        new ProgressGames.Arrival(
+            1234,
+            17,
+            3,
+            21,
+            came,
+            true,
+            nameless
+                ? List.of()
+                : List.of("Kim", "\u67ef\u6f54", "Somebody with a longer name", "Lee")));
+  }
+
+  private static OpponentScout.State scouting(OpponentScout.Doing doing) {
+    return new OpponentScout.State(
+        doing != OpponentScout.Doing.OFF, 1, 118, 140, doing, "a very long Fox name");
+  }
+
   private ProgressWindow window(String language) {
     return new ProgressWindow(
         app,
@@ -157,6 +241,8 @@ class ProgressWindowTest {
             ProgressWindow w = window(language);
             w.content().setSize(980, 600);
             w.people(people(Set.of("lee")));
+            w.games(games(false));
+            w.opponents(scouting(OpponentScout.Doing.GRADING));
             w.progress("me", p);
             for (ProgressNav.Place place : ProgressNav.Place.values()) {
               w.go(place);
@@ -180,7 +266,9 @@ class ProgressWindowTest {
             ProgressWindow w = window(language);
             w.people(people(Set.of("lee")));
             w.progress("me", p);
-            for (int width : new int[] {980, 1100, 1200, 1900}) {
+            w.games(games(language.length() % 2 == 0));
+            w.opponents(scouting(OpponentScout.Doing.FETCHING));
+            for (int width : new int[] {964, 980, 1100, 1200, 1900}) {
               for (int page = 0; page < ProgressNav.Place.values().length + 2; page++) {
                 String place = turn(w, page);
                 w.page().leave();
@@ -403,5 +491,160 @@ class ProgressWindowTest {
   private static String words(ProgressTexts texts, ProgressFeed.End end, int done, int total) {
     return ProgressWindow.words(
         texts, new ProgressFeed.Status(ProgressFeed.Work.IDLE, done, total, end, "0"));
+  }
+
+  // ---- the page where games come in
+
+  /** What the page of games says, at a width. */
+  private static List<String> says(ProgressWindow w, int width) {
+    w.go(ProgressNav.Place.GAMES);
+    w.page().leave();
+    w.page().setSize(width, w.page().heightFor(width));
+    TextProbe probe = new TextProbe();
+    w.page().paint(probe, width, w.page().heightFor(width));
+    return probe.texts.stream().map(TextProbe.Text::words).toList();
+  }
+
+  @Test
+  void everyQuestionAndEveryStateFitsInEveryLanguage() throws Exception {
+    List<String> wrong = new ArrayList<>();
+    onEvents(
+        () -> {
+          for (String language :
+              List.of("en-US", "zh-CN", "zh-TW", "zh-HK", "ja-JP", "ko", "th-TH")) {
+            ProgressWindow w = window(language);
+            w.nothingGraded("me", 5);
+            w.go(ProgressNav.Place.GAMES);
+            for (OpponentScout.Doing doing : OpponentScout.Doing.values()) {
+              w.games(games(doing.ordinal() % 2 == 0));
+              w.opponents(scouting(doing));
+              for (int wide : new int[] {688, 704, 924, 1600}) {
+                w.page().leave();
+                w.page().setSize(wide, w.page().heightFor(wide));
+                TextProbe probe = new TextProbe();
+                w.page().paint(probe, wide, w.page().heightFor(wide));
+                String where = language + " " + wide + " " + doing + ": ";
+                List<String> said = probe.texts.stream().map(TextProbe.Text::words).toList();
+                for (String key : List.of("choose", "paste", "board", "addFox", "addFolder")) {
+                  String button = w.texts().get("games." + key);
+                  if (!said.contains(button)) wrong.add(where + button + " is not there");
+                }
+                for (String clash : probe.clashes()) wrong.add(where + clash);
+                for (TextProbe.Text t : probe.texts) {
+                  if (t.area().getMinX() < 0 || t.area().getMaxX() > wide) {
+                    wrong.add(where + t.words() + " leaves the page");
+                  }
+                  if (t.words().endsWith("\u2026") && !isName(t.words())) {
+                    wrong.add(where + t.words() + " is cut");
+                  }
+                }
+              }
+            }
+          }
+        });
+    assertEquals(List.of(), wrong);
+  }
+
+  /** Names and what is said about a file with a long name may be cut, the app's words may not. */
+  private static boolean isName(String words) {
+    return List.of("A player", "Sabaki", "Somebody", "2024-05-06", "\u6211\u7684").stream()
+        .anyMatch(words::contains);
+  }
+
+  @Test
+  void theGamesPageSaysWhatCameInAndAsksWhatItDoesNotKnow() throws Exception {
+    onEvents(
+        () -> {
+          ProgressWindow w = window("en-US");
+          w.nothingGraded("me", 5);
+          w.games(games(false));
+          w.opponents(scouting(OpponentScout.Doing.OFF));
+          List<String> words = says(w, 924);
+          assertTrue(
+              words.contains("1,234 games added, 21 older ones are yours too"), words.toString());
+          assertTrue(words.contains("Which one is you?"), words.toString());
+          assertTrue(words.contains("Kim"));
+          assertTrue(words.contains("New 40") && words.contains("No date 3"), words.toString());
+          assertFalse(words.contains("Fast"), "the depth shows once it is on");
+          ProgressGamesPage page = (ProgressGamesPage) w.page();
+          assertEquals(ProgressGamesPage.Shown.NEW, page.shown(), "what was brought shows");
+          assertEquals(40, page.listed().size());
+          page.show(ProgressGamesPage.Shown.ALL);
+          w.games(games(false));
+          assertEquals(24, page.listed().size(), "turned to once");
+          page.show(ProgressGamesPage.Shown.UNDATED);
+          assertEquals(3, page.listed().size());
+
+          // a few of them stand where they came in, with their files to check the dates by
+          w.games(games(true));
+          w.opponents(scouting(OpponentScout.Doing.WAITING));
+          words = says(w, 924);
+          assertTrue(words.stream().anyMatch(t -> t.startsWith("2024-05-06")), words.toString());
+          assertEquals(2, words.stream().filter("You were"::equals).count(), words.toString());
+          assertTrue(words.contains("Set the date"));
+          assertFalse(words.contains("New 5"));
+          assertTrue(words.contains("Fast"));
+          assertTrue(
+              words.contains("118 of 140 opponents")
+                  && words.contains("Starts by itself when the engine is free"),
+              words.toString());
+
+          ProgressGames all = games(false);
+          w.games(new ProgressGames(all.rows().subList(0, 20), all.accounts(), List.of(), null));
+          assertEquals(20, page.listed().size(), "nothing is left without a date");
+        });
+  }
+
+  @Test
+  void theGamesPageOpensAsSoonAsThePlayerIsKnown() throws Exception {
+    onEvents(
+        () -> {
+          ProgressWindow w = window("en-US");
+          w.nobody();
+          w.go(ProgressNav.Place.GAMES);
+          assertEquals(ProgressNav.Place.OVERVIEW, w.place(), "it asks who is there first");
+          w.nothingGraded("me", 0);
+          w.games(new ProgressGames(List.of(), List.of(), List.of(), null));
+          w.go(ProgressNav.Place.GAMES);
+          assertEquals(ProgressNav.Place.GAMES, w.place());
+          assertTrue(says(w, 924).contains("No games of yours yet"));
+        });
+  }
+
+  @Test
+  void aSlipSavesOnlyWhatItUnderstands() throws Exception {
+    List<LocalDate> saved = new ArrayList<>();
+    onEvents(
+        () -> {
+          Slip slip = new Slip(null, window("en-US").texts(), "When", "Write it");
+          Component content =
+              slip.fill(
+                  "2025-03-04",
+                  words -> words,
+                  words -> words.startsWith("20") ? LocalDate.parse(words) : null,
+                  saved::add);
+          ProgressField field = find(content, ProgressField.class);
+          StudyButton save = null;
+          for (StudyButton b : all(content, StudyButton.class, new ArrayList<>())) save = b;
+          assertTrue(save.isEnabled());
+          field.setText("soon");
+          assertFalse(save.isEnabled());
+          field.postActionEvent();
+          assertEquals(List.of(), saved);
+          field.setText("2025-03-05");
+          assertTrue(save.isEnabled());
+          field.postActionEvent();
+          assertEquals(List.of(LocalDate.of(2025, 3, 5)), saved);
+        });
+  }
+
+  private static <T> T find(Component c, Class<T> kind) {
+    return all(c, kind, new ArrayList<>()).get(0);
+  }
+
+  private static <T> List<T> all(Component c, Class<T> kind, List<T> into) {
+    if (kind.isInstance(c)) into.add(kind.cast(c));
+    if (c instanceof Container k) for (Component child : k.getComponents()) all(child, kind, into);
+    return into;
   }
 }

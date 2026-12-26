@@ -16,6 +16,7 @@ import featurecat.lizzie.progress.Training;
 import featurecat.lizzie.rating.FakeKataGo;
 import featurecat.lizzie.rating.GameEngine;
 import featurecat.lizzie.rating.PlayerDirectory;
+import featurecat.lizzie.rating.RatingStore;
 import featurecat.lizzie.study.AnswerLog;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,6 +52,7 @@ class ProgressForPhoneTest {
   private final List<OpeningDatabase.GameRef> games = new ArrayList<>();
   private final ScheduledExecutorService own = Executors.newSingleThreadScheduledExecutor();
   private AnswerLog answers;
+  private RatingStore grades;
   private ProgressForPhone progress;
   private boolean empty;
   private int opened;
@@ -70,7 +72,8 @@ class ProgressForPhoneTest {
           this,
           () -> PlayerDirectory.of(List.of(), List.of()),
           () -> Training.Log.NONE,
-          new ProgressFeed.Grading(() -> new GameEngine(new FakeKataGo()), () -> "net"),
+          new ProgressFeed.Grading(
+              () -> new GameEngine(new FakeKataGo()), () -> "net", () -> grades),
           () -> TODAY,
           () -> now,
           own,
@@ -100,6 +103,21 @@ class ProgressForPhoneTest {
     }
 
     @Override
+    public ProgressFeed.Fetch take(String record, String label, String collection) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void describe(int id, GameMetadata metadata) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void remove(Set<Integer> ids) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
     public String load(int gameId) {
       return records.get(gameId);
     }
@@ -114,6 +132,7 @@ class ProgressForPhoneTest {
   @BeforeEach
   void open() {
     answers = new AnswerLog(dir.resolve("answers.jsonl"));
+    grades = RatingStore.open(dir.resolve(RatingEngine.FOLDER));
     Library library = new Library();
     progress =
         new ProgressForPhone(

@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /** Enters games into a {@link Book} and works out what they and the training have earned. */
 final class Bookkeeper {
@@ -80,11 +81,13 @@ final class Bookkeeper {
    */
   static void enter(Book book, List<MyGame> games, SkillTrack track, LocalDate today) {
     Map<String, Integer> last = new HashMap<>();
+    Set<String> here = games.stream().map(Bookkeeper::key).collect(Collectors.toSet());
     for (MyGame g : games) {
       String opponent = g.opponent().toLowerCase(Locale.ROOT);
       if (counts(g, book.since, today)) {
         String key = key(g);
         if (!book.games.containsKey(key)) {
+          book.games.keySet().removeIf(k -> !here.contains(k) && shorter(k, key));
           boolean revenge = g.won() && last.getOrDefault(opponent, 0) < 0;
           Set<Feat> marks = marks(g);
           if (revenge) marks.add(Feat.REVENGE);
@@ -104,9 +107,41 @@ final class Bookkeeper {
     }
   }
 
+  /**
+   * Takes a game out again: it was entered with a wrong date, or did not belong here. What was
+   * reached from its day on goes too, and comes back with the next account where it was earned
+   * without it.
+   */
+  static void leave(Book book, MyGame g) {
+    if (book.games.remove(key(g)) == null) return;
+    book.climbs.removeIf(g.day()::equals);
+    for (List<Book.Step> steps : book.steps.values()) {
+      steps.removeIf(s -> !s.day().isBefore(g.day()));
+    }
+  }
+
   private static boolean counts(MyGame g, LocalDate since, LocalDate today) {
     // a record from the time zone next door may already be from tomorrow
     return g.day() != null && !g.day().isBefore(since) && !g.day().isAfter(today.plusDays(1));
+  }
+
+  /**
+   * Whether one key is that of the same game, written down before it was over: a fuller record
+   * takes the place of the shorter one in the library, and so it does in the book.
+   */
+  private static boolean shorter(String one, String full) {
+    int[] a = ends(one);
+    int[] b = ends(full);
+    if (!one.substring(0, a[0]).equals(full.substring(0, b[0]))) return false;
+    String result = one.substring(a[0] + 1, a[1]);
+    return (result.isEmpty() || result.equals(full.substring(b[0] + 1, b[1])))
+        && Integer.parseInt(one.substring(a[1] + 1)) <= Integer.parseInt(full.substring(b[1] + 1));
+  }
+
+  /** Where the result begins in a key, and where the number of moves does. */
+  private static int[] ends(String key) {
+    int moves = key.lastIndexOf('|');
+    return new int[] {key.lastIndexOf('|', moves - 1), moves};
   }
 
   static String key(MyGame g) {

@@ -107,7 +107,7 @@ final class OpeningExplorerPanel extends JPanel {
   private OpeningExplorerService.ImportHandle runningImport;
   private JButton importButton;
   private OpeningGamesWindow lastGamesWindow;
-  private ProgressWindow progressWindow;
+  private final ProgressHome progressHome;
   private final OpeningExplorerMoveRow rowRenderer = new OpeningExplorerMoveRow();
 
   /** Fox access, new for every import so proxy setting changes apply; replaced in tests. */
@@ -127,6 +127,13 @@ final class OpeningExplorerPanel extends JPanel {
     this.repaintBoard = repaintBoard;
     this.service = new OpeningExplorerService(directory, SwingUtilities::invokeLater);
     this.settings = OpeningExplorerSettings.load(directory);
+    this.progressHome =
+        new ProgressHome(
+            service,
+            () -> settings.foxNicknames,
+            () -> foxSource.get(),
+            this::openGame,
+            this::train);
     setOpaque(true);
     setBackground(BACKGROUND);
     setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, LINE));
@@ -560,28 +567,18 @@ final class OpeningExplorerPanel extends JPanel {
    *     the page had last time (the main menu)
    */
   void showPlayers(boolean followExplorer) {
-    showProgress(() -> featurecat.lizzie.Lizzie.config, ProgressNav.Place.PLAYERS);
-    if (followExplorer) progressWindow.tick(Set.copyOf(settings.collections));
+    showProgress(ProgressNav.Place.PLAYERS);
+    if (followExplorer) progressHome.tick(Set.copyOf(settings.collections));
   }
 
   /** Progress: the player's level, title, achievements, graphs and name plate, from the library. */
-  void showProgress(
-      java.util.function.Supplier<featurecat.lizzie.Config> config, ProgressNav.Place at) {
-    if (progressWindow != null && progressWindow.isOpen()) {
-      progressWindow.toFront(at == ProgressNav.Place.OVERVIEW ? null : at);
-      return;
-    }
-    progressWindow =
-        LiveProgress.open(
-            SwingUtilities.getWindowAncestor(this),
-            service,
-            () -> settings.foxNicknames,
-            foxSource,
-            text("foxCollection"),
-            this::openGame,
-            this::train,
-            config,
-            at);
+  void showProgress(ProgressNav.Place at) {
+    progressHome.open(SwingUtilities.getWindowAncestor(this), at);
+  }
+
+  /** Progress, which also works while its window is closed. */
+  ProgressHome progressHome() {
+    return progressHome;
   }
 
   /** The library for Progress on the user's phone. */
@@ -598,8 +595,8 @@ final class OpeningExplorerPanel extends JPanel {
         return LiveProgress.feed(
             service,
             () -> settings.foxNicknames,
-            foxSource,
-            text("foxCollection"),
+            () -> foxSource.get(),
+            progressHome.grades(),
             config,
             worker,
             post,
