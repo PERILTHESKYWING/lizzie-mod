@@ -10,7 +10,6 @@ import featurecat.lizzie.study.AnswerLog.Answer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -56,23 +55,6 @@ class BookkeeperTest {
     return new SkillTrack(points, 0);
   }
 
-  static Answer answer(
-      LocalDate day, int second, String kind, String position, boolean ok, int level) {
-    return new Answer(
-        day.atTime(LocalTime.NOON).plusSeconds(second).toInstant(ZoneOffset.UTC),
-        kind,
-        position,
-        "",
-        "",
-        ok,
-        level,
-        0,
-        "",
-        0,
-        "",
-        0);
-  }
-
   private Ledger ledger(Book book, List<MyGame> games, List<Answer> answers, LocalDate today) {
     if (!games.isEmpty()) Bookkeeper.enter(book, games, flat(games), today);
     return Bookkeeper.account(book, answers, Set.of(), ZoneOffset.UTC).ledger();
@@ -84,7 +66,7 @@ class BookkeeperTest {
     for (int i = 0; i < 900; i++) {
       games.add(game(i, FIRST.minusDays(900 - i), 1, 6, null, "B+0.5"));
     }
-    List<Answer> answers = List.of(answer(FIRST.minusDays(3), 0, "puzzle", "a", true, 2000));
+    List<Answer> answers = List.of(Games.answer(FIRST.minusDays(3), 0, "puzzle", "a", true, 2000));
     Book book = Book.open(folder, "me", FIRST);
     Ledger ledger = ledger(book, games, answers, FIRST);
     assertEquals(0, ledger.points());
@@ -197,10 +179,10 @@ class BookkeeperTest {
   void theSamePositionEarnsAgainAfterAWeek() {
     Book book = Book.open(folder, "me", FIRST);
     List<Answer> answers = new ArrayList<>();
-    for (int i = 0; i < 30; i++) answers.add(answer(FIRST, i, "puzzle", "same", true, 2000));
-    answers.add(answer(FIRST, 40, "puzzle", "other", true, 2000));
-    answers.add(answer(FIRST, 41, "puzzle", "missed", false, 2000));
-    answers.add(answer(FIRST.plusDays(7), 0, "puzzle", "same", true, 2000));
+    for (int i = 0; i < 30; i++) answers.add(Games.answer(FIRST, i, "puzzle", "same", true, 2000));
+    answers.add(Games.answer(FIRST, 40, "puzzle", "other", true, 2000));
+    answers.add(Games.answer(FIRST, 41, "puzzle", "missed", false, 2000));
+    answers.add(Games.answer(FIRST.plusDays(7), 0, "puzzle", "same", true, 2000));
     Ledger ledger = ledger(book, List.of(), answers, FIRST);
     assertEquals(200, ledger.on(FIRST).training());
     assertEquals(32, ledger.on(FIRST).asked());
@@ -218,17 +200,17 @@ class BookkeeperTest {
     Book book = Book.open(folder, "me", FIRST);
     List<Answer> answers =
         List.of(
-            answer(FIRST, 1, "rush", "a", true, 1800),
-            answer(FIRST, 2, "rush-result", "", true, 7),
-            answer(FIRST, 3, "read", "b", true, 5),
-            answer(FIRST, 4, "read", "c", true, 5),
-            answer(FIRST, 5, "count", "d", true, 0),
-            answer(FIRST, 6, "weak", "e", true, 0),
-            answer(FIRST, 7, "guess", "f", true, 0),
-            answer(FIRST, 8, "grill", "g", true, 0),
-            answer(FIRST, 9, "back", "g", true, 1),
-            answer(FIRST, 10, "ghost", "", false, 0),
-            answer(FIRST, 11, "ages", "h", true, 0));
+            Games.answer(FIRST, 1, "rush", "a", true, 1800),
+            Games.answer(FIRST, 2, "rush-result", "", true, 7),
+            Games.answer(FIRST, 3, "read", "b", true, 5),
+            Games.answer(FIRST, 4, "read", "c", true, 5),
+            Games.answer(FIRST, 5, "count", "d", true, 0),
+            Games.answer(FIRST, 6, "weak", "e", true, 0),
+            Games.answer(FIRST, 7, "guess", "f", true, 0),
+            Games.answer(FIRST, 8, "grill", "g", true, 0),
+            Games.answer(FIRST, 9, "back", "g", true, 1),
+            Games.answer(FIRST, 10, "ghost", "", false, 0),
+            Games.answer(FIRST, 11, "ages", "h", true, 0));
     Ledger ledger = ledger(book, List.of(), answers, FIRST);
     assertEquals(25 + 70 + 70 + 60 + 60 + 30 + 120 + 150 + 300, ledger.on(FIRST).training());
     assertEquals(7, ledger.tally(Feat.RUSH).have());
@@ -274,7 +256,7 @@ class BookkeeperTest {
     Book book = Book.open(folder, "me", FIRST);
     List<Answer> answers = new ArrayList<>();
     for (int i = 0; i < 40; i++)
-      answers.add(answer(FIRST.plusDays(i), 0, "guess", "p" + i, true, 0));
+      answers.add(Games.answer(FIRST.plusDays(i), 0, "guess", "p" + i, true, 0));
     Ledger ledger = ledger(book, List.of(), answers, FIRST.plusDays(39));
     assertEquals(40, ledger.tally(Feat.DAYS_ROW).have());
     assertEquals(40, ledger.tally(Feat.DAYS).have());
@@ -332,7 +314,7 @@ class BookkeeperTest {
   void trainingBeforeSayingWhoOneIsMovesAlong() {
     Book nobody = Book.mine(folder, FIRST);
     List<Answer> answers = new ArrayList<>();
-    for (int i = 0; i < 10; i++) answers.add(answer(FIRST, i, "puzzle", "p" + i, true, 2000));
+    for (int i = 0; i < 10; i++) answers.add(Games.answer(FIRST, i, "puzzle", "p" + i, true, 2000));
     Bookkeeper.account(nobody, answers, Set.of(), ZoneOffset.UTC);
     nobody.save();
     Book me = Book.open(folder, "me", FIRST.plusDays(5));

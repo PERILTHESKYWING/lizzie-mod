@@ -9,7 +9,6 @@ import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Rivals;
 import featurecat.lizzie.progress.Training;
 import featurecat.lizzie.progress.WatchedFolders;
-import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.GameRating;
 import featurecat.lizzie.rating.GradingOrder;
 import featurecat.lizzie.rating.PlayerDirectory;
@@ -18,6 +17,7 @@ import featurecat.lizzie.rating.PlayerRatings;
 import featurecat.lizzie.rating.RatingRun;
 import featurecat.lizzie.rating.RatingStore;
 import featurecat.lizzie.rating.SkillTrack;
+import featurecat.lizzie.rating.Unrated;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -229,7 +229,7 @@ final class ProgressFeed {
   private Set<Integer> ticked = Set.of();
   private String player = "";
   private Progress shown;
-  private ProgressGames.Came came;
+  private GamesOnShelf.Came came;
 
   /** The name the player said was theirs in what came in last, or null: undoing takes it back. */
   private String joined;
@@ -334,7 +334,7 @@ final class ProgressFeed {
         () -> {
           if (player.isEmpty() || stops.get() != before) return;
           int had = mine().size();
-          ProgressGames.Came last = came;
+          GamesOnShelf.Came last = came;
           gather();
           if (came != last) {
             show();
@@ -373,7 +373,7 @@ final class ProgressFeed {
       }
       folders.looked(f.path(), at);
     }
-    ProgressGames.Came sum = ProgressGames.Came.of(reports).byItself();
+    GamesOnShelf.Came sum = GamesOnShelf.Came.of(reports).byItself();
     if (sum.added() > 0) came(sum);
     if (!reports.isEmpty()) read();
     return reached;
@@ -387,7 +387,21 @@ final class ProgressFeed {
    * @param loose the collection for files that lie in neither
    */
   void bring(List<Path> files, String loose) {
-    first(() -> brought(files, loose, () -> {}));
+    bring(files, loose, () -> {});
+  }
+
+  /**
+   * @param after the files are not needed any more, whether they could be read or not
+   */
+  void bring(List<Path> files, String loose, Runnable after) {
+    first(
+        () -> {
+          try {
+            brought(files, loose, () -> {});
+          } finally {
+            after.run();
+          }
+        });
   }
 
   /**
@@ -443,13 +457,13 @@ final class ProgressFeed {
                 view.status(new Status(Work.ADDING, added, 0, End.NONE, ""))));
   }
 
-  private void came(ProgressGames.Came what) {
+  private void came(GamesOnShelf.Came what) {
     came = what;
     joined = null;
   }
 
   private void arrived(List<OpeningImporter.Report> reports) {
-    ProgressGames.Came now = ProgressGames.Came.of(reports);
+    GamesOnShelf.Came now = GamesOnShelf.Came.of(reports);
     came(now);
     read();
     show();
@@ -612,7 +626,7 @@ final class ProgressFeed {
             return;
           }
           int added = report == null ? 0 : report.gamesAdded();
-          if (added > 0) came(ProgressGames.Came.of(List.of(report)).byItself());
+          if (added > 0) came(GamesOnShelf.Came.of(List.of(report)).byItself());
           if (!joined(name)) return;
           show();
           if (stopped) ended();
@@ -939,7 +953,7 @@ final class ProgressFeed {
 
   private void tellGames() {
     ProgressGames all =
-        ProgressGames.of(shelf, player, folders(), PlayerNames.read(source.folder()), came);
+        GamesOnShelf.all(shelf, player, folders(), PlayerNames.read(source.folder()), came);
     tell(() -> view.games(all));
   }
 
@@ -1160,7 +1174,7 @@ final class ProgressFeed {
           }
 
           @Override
-          public void unrated(int gameId, GameRater.Unrated why) {
+          public void unrated(int gameId, Unrated why) {
             shelf.unrated(gameId, why);
             counted(gameId);
           }

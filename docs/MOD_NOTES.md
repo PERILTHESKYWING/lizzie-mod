@@ -54,6 +54,31 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   change. Conflicts cannot be made impossible (two PRs can change the same line), only rare.
 - CI sometimes fails on Maven Central `429 Too Many Requests` before any test runs: re-run the job.
 
+## One feature, built once
+
+XIAO (2026-12-26): "make the phone version update with the pc version so i dont have to spend 2 times the tokens to
+build one feature". The phone app (`mobile/`) is made of the desktop's own classes, so **never write a phone version of a
+feature and never tick "phone" off as later work**: build it once, in one of these places, and the merge to `main` brings
+it to the PC (Update mod) and to the phone (its update pop-up) alike.
+
+- A tool for the game on the board: a `StudyTool` that sees the window only through `StudyDesk`, opened by a method of
+  `StudyHome`, with one line in `gui/StudyItems`. Both Train menus are made of that list.
+- A drill: a `Drill` on `PracticeDesk`, with one line in `StudyHome.practiceWindow`.
+- A page of Progress: a `ProgressPage` that lays itself out from `width` down to 340 px (`ProgressGamesPage` shows how:
+  under `SLIM` it stacks), with a `ProgressNav.Place` and one line in the phone's `PhoneProgress.page`. Data that only the PC
+  has is packed as in `gui/PocketGames`. The older pages have a phone layout of their own (`Phone*Page` in `mobile/logic`):
+  something new on one of them is a method the desktop's `paint` calls and one call of it in the phone's `lay`.
+- Anything else on the main window (board, toolbars, Grill Me's and the AI Coach's panels, settings): the phone has its own
+  screen in `mobile/web/js`. Put what the feature works out into a class without `Lizzie.*` and call it from both
+  (`phoneapp/Logic` is what the page can call). Whether the phone needs it at all is a question of its own.
+
+What such a class uses comes along by itself: other classes, words (`DisplayStrings_en_US`), pictures and fonts, found from
+their names in the code. It must do without `Lizzie.*`, `LizzieFrame`, threads that wait and `phone/`. The Phone app
+workflow runs in every pull request that touches one of these classes; it says which class does not work on a phone and
+who asked for it, opens every tool, drill and page at two phone sizes and fails when words are cut off, overlap or are
+too small (pictures of all of it: the run's `phone-pictures`). So a green check is all the phone needs from a desktop
+feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix mobile test && node mobile/test/phone/open.mjs`.
+
 ## Budgets and rules in practice
 
 - `scripts/check_architecture_budget.py` counts **every line** of a budgeted file (comments and blank
@@ -268,11 +293,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   checks every position first, since KataGo stops at some it cannot make sense of. `PhoneGames` writes SGF files to
   `<workdir>/phone-games`: the id at a file's end finds it again, and deleting on the phone leaves the file. New
   questions go into `PhoneQuestions` with an answer for phones that know less: phone and computer update apart.
-- The phone's training tools are the desktop's own classes, compiled to JavaScript (`mobile/logic`, see `mobile/README.md`).
-  The classes named in `mobile/logic/sources.txt` must therefore do without `Lizzie.*`, threads that wait, and anything of
-  Swing the phone's small copy lacks (`mobile/logic/src/page`); the Phone app workflow compiles them in every pull request
-  that touches one, and names what is missing. Check at home with `sh mobile/logic/build.sh && npm --prefix mobile test`.
-  A new class that one of them uses goes into the list. What only thinks in the AI Coach was split off for it:
+- The phone's training tools are the desktop's own classes, compiled to JavaScript (`mobile/logic`, see `mobile/README.md`
+  and "One feature, built once" above). `mobile/logic/classes.mjs` finds them, starting from `phoneapp/Logic`; a file in
+  `mobile/logic/src/featurecat` takes the place of the desktop's file of that name, and what is missing of Swing goes into
+  `mobile/logic/src/page`. What only thinks in the AI Coach was split off for it:
   `analysis/OpponentPick` (the move, from one answer of KataGo), `analysis/HumanSlAnswers`, `gui/JudgedMoves` (the ratings;
   `MoveReviewer` asks for them), `gui/CoachGame` (what `CoachPanelState` reads of a game). `phone/CoachQuestions` asks
   KataGo for the phone's coach with the settings of its level.
@@ -280,10 +304,13 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   thread of its own, a `ProgressFeed` of its own that rests after 10 minutes without a question, texts and plates as in
   the window) answers what `PhoneQuestions` passes on; `progress/Pocket` and `PocketPlayer` pack a player's progress as
   the pages need it. Opening Progress on the phone only reads; fetching and grading start when Update or Grade is pressed
-  there. Training goes both ways (`AnswerLog.since`/`take`, by the line's number, each answer once). The pages on the phone
-  extend the desktop's `Progress*Page` classes: after renaming or moving something in them, the Phone app workflow says
-  what `mobile/logic/src/featurecat/lizzie/gui/Phone*Page.java` still calls by the old name. `StudyHome` and `StudyDesk`
-  are compiled for the phone and must not import `phone/`; `LiveStudyDesk.home` puts them together.
+  there. Training goes both ways (`AnswerLog.since`/`take`, by the line's number, each answer once). The Games page is the
+  desktop's own on both: `gui/GamesForPhone` packs it (`PocketGames`) and does what is pressed on the phone, kifus arrive
+  in parts (`mobile/web/js/bring.js`), and a change made from the phone does not make the PC read its library again. The
+  older pages extend the desktop's `Progress*Page` classes: after renaming or moving something in them, the Phone app
+  workflow says what `mobile/logic/src/featurecat/lizzie/gui/Phone*Page.java` still calls by the old name, or does not
+  show. `StudyHome` and `StudyDesk` are compiled for the phone and must not import `phone/`; `LiveStudyDesk.home` puts
+  them together.
 - Grill Me's first answers go into the drills' answer log too (`GrillMeHost.answered`, `gui/GrillRecord`, kind "grill").
 - Ask why (Train menu, `gui/AskTool`): a click on the board plays that move for KataGo (`ask/WhyNot`: points lost, the
   answer, groups that live or die, areas that change hands with their points) without a language model. Lines stop where

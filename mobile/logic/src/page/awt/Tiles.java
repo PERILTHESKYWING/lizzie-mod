@@ -41,7 +41,7 @@ final class Tiles {
   void paint() {
     int count = (of.getHeight() + TALL - 1) / TALL;
     if (count != tiles.length || pixels != Screen.pixels()) lay(count);
-    Rectangle seen = of.getVisibleRect();
+    Rectangle seen = of.onScreen();
     if (seen.height == 0) return;
     for (int i = 0; i < tiles.length; i++) {
       boolean near = i * TALL < seen.y + seen.height + AHEAD && (i + 1) * TALL > seen.y - AHEAD;
@@ -95,8 +95,9 @@ final class Tiles {
     context.clearRect(0, 0, tile.canvas.getWidth(), tile.canvas.getHeight());
     Graphics2D g = new Graphics2D(() -> context, pixels);
     g.translate(0, -i * TALL);
-    g.clip(new Rectangle(0, i * TALL, of.getWidth(), TALL + 1));
-    of.paint(g);
+    Rectangle part = new Rectangle(0, i * TALL, of.getWidth(), TALL + 1);
+    g.clip(part);
+    of.paintPart(g, part);
     g.dispose();
   }
 }

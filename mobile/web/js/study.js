@@ -2,8 +2,9 @@ import { Asker, NO_HUMAN } from './ask.js';
 import { BLACK, WHITE } from './board.js';
 import { human } from './engine.js';
 import * as fox from './fox.js';
+import { ITEMS } from '../logic/items.js';
 import { WORDS } from '../logic/words.js';
-import { logic } from './logic.js';
+import { files, logic } from './logic.js';
 import { Practice } from './practice.js';
 import * as sgf from './sgf.js';
 import * as store from './store.js';
@@ -24,33 +25,10 @@ const TOP = 12;
 const FOLDER = '/study';
 const ANSWERS = `${FOLDER}/answers.jsonl`;
 const KEEP = 5000;
-/** Where the tools' settings are, see Config of mobile/logic. */
-const SETTINGS = 'lizzie-study';
-const FACES = [['500', 'Medium'], ['700', 'Bold']];
+/** The switches of the menu that are on. */
+const SWITCHES = 'lizzie-switches';
 
-/** The games and puzzles that come with Lizzie. */
-const PRACTICE = ['/practice/classics.txt', '/practice/puzzles.jsonl'];
-/** What grades a game; the desktop's own model. */
-const STRENGTH = ['/models/strength/xgboost20tun_booster.json', '/models/strength/xgboost20tun_residual_calibrator.json'];
-
-/** Fetches files that the desktop's code finds in its own jar. */
-async function bring(paths) {
-  const files = window.lizzieFiles ||= {};
-  await Promise.all(paths.map(async (path) => {
-    if (files[path]) return;
-    const answer = await fetch(`logic${path}`);
-    if (!answer.ok) throw new Error('A part of Lizzie could not be loaded.');
-    files[path] = await answer.text();
-  }));
-}
-
-async function fonts() {
-  await Promise.all(FACES.map(async ([weight, name]) => {
-    const face = new FontFace('Lizzie Study', `url(logic/BarlowSemiCondensed-${name}.ttf)`, { weight });
-    document.fonts.add(await face.load());
-  }));
-}
-
+const switches = () => JSON.parse(localStorage.getItem(SWITCHES) || '[]');
 export class Study {
   /** @param desk the board and the analysis of the app, see app.js */
   constructor(desk) {
@@ -80,8 +58,8 @@ export class Study {
   }
 
   async start() {
-    const [code, files] = await Promise.all([logic(), store.files(), bring(PRACTICE), fonts()]);
-    for (const { path, text } of files) code.fileWrite(path, text);
+    const [code, kept] = await Promise.all([logic(), store.files(), files()]);
+    for (const { path, text } of kept) code.fileWrite(path, text);
     this.kept = JSON.parse(code.files(FOLDER));
     window.lizzieWords = WORDS;
     window.lizzieSays = note;
@@ -115,19 +93,14 @@ export class Study {
     ]).then(() => URL.revokeObjectURL(film));
   }
 
-  /** Whether every new position gives you time to think, also while the tools are not loaded. */
-  get thinks() {
-    if (this.code) return this.code.studyThinks();
-    try {
-      return !!JSON.parse(localStorage.getItem(SETTINGS))['think-first'];
-    } catch {
-      return false;
-    }
+  /** Whether a switch of the menu is on, also while the tools are not loaded. */
+  on(id) {
+    return this.code ? this.code.studyOn(id) : switches().includes(id);
   }
 
-  async think(on) {
-    await this.load();
-    this.code.studyThink(on);
+  /** Whether a switch is on, so the tools have to be there from the start. */
+  get awake() {
+    return switches().length > 0;
   }
 
   /** Tells the tools how large the board of the game is. */
@@ -177,7 +150,9 @@ export class Study {
       grill: (mistakes) => desk.grill(mistakes),
       read: (record) => sgf.parse(record).root,
       playGhost: () => desk.playGhost(),
-      openMyGames: () => this.open('fox'),
+      openMyGames: () => this.open('study.fox'),
+      openPractice: () => this.practice.open(),
+      openProgress: () => desk.openProgress(),
       fox: (what, of, after, answer) => fox.forTools(what, of, after, desk.pc).then(
         (found) => answer(found, null),
         (error) => answer(null, error.message || String(error)),
@@ -233,21 +208,19 @@ export class Study {
     this.code.studyFit(...room);
   }
 
-  /** Opens a tool of the menu by its name in PhoneStudy; false when it did not take the panel. */
-  async open(tool) {
-    if (tool === 'practice') {
-      await this.practice.open();
-      return true;
-    }
+  /** Opens a tool of the menu, or turns a switch; most tools take the panel, some a place of their own. */
+  async open(id) {
     await this.load();
-    if (tool === 'strength') await bring(STRENGTH);
     this.game();
-    this.code.studyOpen(tool);
-    if (this.code.studyTitle() === null) return false;
-    if (this.desk.place.tool !== this) this.desk.place.open(this);
-    else this.panel.parentElement.scrollTop = 0;
+    const before = this.code.studyTitle();
+    this.code.studyOpen(id);
+    localStorage.setItem(SWITCHES, JSON.stringify(ITEMS.filter(([each, , turns]) => turns && this.code.studyOn(each)).map(([each]) => each)));
+    const title = this.code.studyTitle();
+    if (title !== null && (title !== before || this.desk.place.tool !== this)) {
+      if (this.desk.place.tool !== this) this.desk.place.open(this);
+      else this.panel.parentElement.scrollTop = 0;
+    }
     this.desk.refresh();
-    return true;
   }
 
   /** The app has painted: another position may be on the board, or more is known of this one. */

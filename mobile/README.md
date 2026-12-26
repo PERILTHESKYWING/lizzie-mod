@@ -27,14 +27,25 @@ layout. No intro, no decorative animation.
 | `engine/` | C source of the runner, the network converter, build scripts |
 | `logic/` | makes the training tools of the desktop's Java |
 | `make_images.py` | makes `web/themes` and `web/icons` from the desktop's pictures |
-| `test/` | `npm --prefix mobile test` (needs Node 22, no packages; the networks and the training tools made before) |
+| `test/` | `npm --prefix mobile test` (needs Node 22, no packages; the networks and the training tools made before), `test/phone/open.mjs` (needs a browser and Playwright) |
 
 ## The training tools
 
 Grill Me, the Train menu, Practice, My Fox games, the ghost, the AI Coach, Player strength and the tsumego solver are not
-written again: `logic/build.sh` takes the desktop's classes named in `logic/sources.txt` and turns them into JavaScript
-with [TeaVM](https://teavm.org) (`web/logic/logic.js` and `tsumego.js`, not in the repository), so a fix on the desktop
-is a fix here and both always say the same.
+written again: `logic/build.sh` takes the desktop's classes and turns them into JavaScript
+with [TeaVM](https://teavm.org) (`web/logic/logic.js` and `tsumego.js`, not in the repository), so a feature or a fix on
+the desktop is one here and both always say the same. Nothing is listed by hand:
+
+- `logic/classes.mjs` finds the classes: what `phoneapp/Logic` opens, and whatever those use.
+- `logic/gather.mjs` finds the words, pictures and fonts in what these classes say between quotes, and writes the Train
+  menu down from the desktop's `StudyItems`.
+- `logic/why.mjs` says in a few lines what of a new class does not work on a phone, and who asked for it.
+- `logic/touched.mjs` tells the workflow whether a pull request has anything to do with the phone.
+- `test/phone/open.mjs` opens every tool, drill and page at the size of two iPhones and rolls through them. It fails when
+  one breaks or stays empty, or when words are cut off, lie on each other or are too small; with a folder behind it, it
+  leaves pictures there. `test/pages.test.mjs` names what a desktop page of Progress paints and the phone's does not.
+
+How to build something so that it is on both is in docs/MOD_NOTES.md, "One feature, built once".
 
 - `logic/src/page` is a small `java.awt` and `javax.swing` over the elements of a web page: every component is an
   element, one that paints has a canvas. It has what the tools use and no more; the compiler names what is missing.
@@ -53,7 +64,8 @@ Progress is the desktop's too, but its games and their grades are on the compute
 
 - The computer works everything out and packs what the pages need (`progress/Pocket`, about 200 KB for 180 games);
   `gui/PhoneProgress` keeps the last package, so Progress opens without the computer.
-- `gui/Phone*Page` lay out the desktop's pages one card below the other, from the same parts. For that `logic/build.sh`
+- The Games page is the desktop's own, which lays itself out for a narrow window. The other `gui/Phone*Page` lay out the
+  desktop's pages one card below the other, from the same parts. For that `logic/build.sh`
   opens the desktop's classes up (`Progress*.java` lose their `private` and the pages their `final`): a part renamed on
   the desktop has to be renamed there, too, and the compiler says so.
 - `exchange.js` sends the training of the phone to the computer and brings the computer's here, so it counts on both. It
@@ -110,6 +122,7 @@ scans it (`lib/jsqr.js`). `pc.js` opens a WebRTC data channel straight to the ad
 | `player` | `name` on Fox | `uid`, empty when nobody has that name |
 | `save` | `game`, `day`, `title`, `sgf` | when it is written |
 | `progress` | `answers` given here, `from` which of its own to send, `have` the mark of the package kept here, `update` to fetch and grade | `answers`, `count`, `more`, `busy`, `words`, `missing` (`nobody`, `ungraded`), and `packed` with its `mark` when there is a new one |
+| `games` | the page of the player's games: `have` as above, and `act` for what was pressed there (`undo`, `date`, `side`, `alsoMe`, `noneOfThem`, `addFox`, `removeFox`, `removeFolder`, `take`, `opponents`, `depth`; `bring` with `files` of a name, a part in base64 and whether the file goes on) | `busy`, `adding`, `opponents`, and `games` with their `mark` when there is something new |
 | `answers` | the same exchange of training without the package | `answers`, `count`, `more` |
 | `players`, `person` | the list of players; one of them (`who`) | rows; the player with games and level |
 | `record` | `game` by its number | `sgf` |

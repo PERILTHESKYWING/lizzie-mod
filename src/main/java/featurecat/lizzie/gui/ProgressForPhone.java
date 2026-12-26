@@ -46,6 +46,9 @@ final class ProgressForPhone implements PhoneQuestions.More {
   /** The library is looked through again when it changed, but not all the time. */
   static final long AGAIN_MILLIS = 60_000;
 
+  /** So long after the phone had the library changed, the change is taken to be that one. */
+  static final long OWN_MILLIS = 30_000;
+
   /** Answers sent at once; the phone asks for the rest. */
   static final int ANSWERS = 2000;
 
@@ -62,6 +65,8 @@ final class ProgressForPhone implements PhoneQuestions.More {
     ProgressFeed feed(ProgressFeed.View view, Consumer<Runnable> post);
 
     String record(int gameId) throws IOException;
+
+    GamesForPhone.Scout scout();
   }
 
   private final Supplier<Library> library;
@@ -75,12 +80,14 @@ final class ProgressForPhone implements PhoneQuestions.More {
   private long version;
   private long readAt;
   private long readTook;
+  private long changedAt = Long.MIN_VALUE / 2;
   private long askedAt;
   private long sentAt;
   private Progress progress;
   private JSONObject packed;
   private String mark = "";
   private ProgressPeople people;
+  private final GamesForPhone games;
 
   /** What the phone shows when there is no progress: "nobody" or "ungraded". */
   private String missing = "";
@@ -102,6 +109,7 @@ final class ProgressForPhone implements PhoneQuestions.More {
     this.texts = texts;
     this.own = own;
     this.clock = clock;
+    this.games = new GamesForPhone(texts);
   }
 
   @Override
@@ -117,6 +125,7 @@ final class ProgressForPhone implements PhoneQuestions.More {
       case "grade" -> work(feed -> feed.gradePlayer(question.getString("who")));
       case "stop" -> tell(ProgressFeed::stop);
       case "me" -> on(() -> me(question.getString("name")));
+      case "games" -> on(() -> games(question));
       default -> null;
     };
   }
@@ -185,9 +194,10 @@ final class ProgressForPhone implements PhoneQuestions.More {
     @Override
     public void names(List<ProgressFeed.Name> names) {}
 
-    /** Where games come from is looked after on the computer. */
     @Override
-    public void games(ProgressGames games) {}
+    public void games(ProgressGames now) {
+      hear(() -> games.heard(now));
+    }
 
     @Override
     public void people(ProgressPeople now) {
@@ -218,9 +228,8 @@ final class ProgressForPhone implements PhoneQuestions.More {
     public void status(ProgressFeed.Status now) {
       hear(
           () -> {
-            boolean ended = status.busy() && !now.busy();
             status = now;
-            if (!ended) return;
+            if (now.busy()) return;
             version = version(open.folder());
             if (readTook == 0) readTook = Math.max(1, clock.getAsLong() - readAt);
           });
@@ -259,7 +268,8 @@ final class ProgressForPhone implements PhoneQuestions.More {
       heard.player = player;
       starts();
       heard.feed.pick(player);
-    } else if (askedAt - readAt > Math.max(AGAIN_MILLIS, 20 * readTook)
+    } else if (askedAt - changedAt > OWN_MILLIS
+        && askedAt - readAt > Math.max(AGAIN_MILLIS, 20 * readTook)
         && version(open.folder()) != version) {
       heard.feed.close();
       read();
@@ -291,6 +301,7 @@ final class ProgressForPhone implements PhoneQuestions.More {
     heard = null;
     open = null;
     people = null;
+    games.forget();
     without("", 0);
   }
 
@@ -377,6 +388,17 @@ final class ProgressForPhone implements PhoneQuestions.More {
       rows.put(row(p));
     }
     return busy().put("rows", rows).put("count", found.size()).put("me", people.me());
+  }
+
+  private JSONObject games(JSONObject question) throws IOException {
+    if (games.act(question, heard.feed, open.scout())) changedAt = clock.getAsLong();
+    // more of the kifus are to come
+    if (question.has("last") && !question.getBoolean("last")) return new JSONObject();
+    JSONObject answer =
+        busy()
+            .put("adding", heard.status.work() == ProgressFeed.Work.ADDING)
+            .put("opponents", PocketGames.pack(open.scout().state()));
+    return games.show(answer, question.optString("have"));
   }
 
   private JSONArray row(ProgressPeople.Person p) {

@@ -9,12 +9,11 @@ import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.progress.Games;
 import featurecat.lizzie.progress.Month;
 import featurecat.lizzie.progress.Progress;
-import featurecat.lizzie.progress.WatchedFolders;
 import featurecat.lizzie.rating.FakeKataGo;
-import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.KifuGame;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
+import featurecat.lizzie.rating.Unrated;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
@@ -141,7 +140,7 @@ class ProgressWindowTest {
   private static ProgressGames games(boolean nameless) {
     List<ProgressGames.Row> rows = new ArrayList<>();
     String[] others = {"Lee", "\u67ef\u6f54", "A player with quite a long name of 9 words", ""};
-    GameRater.Unrated[] why = GameRater.Unrated.values();
+    Unrated[] why = Unrated.values();
     for (int i = 0; i < 24; i++) {
       rows.add(
           new ProgressGames.Row(
@@ -183,7 +182,8 @@ class ProgressWindowTest {
                 "\u6211\u7684\u5f88\u957f\u7684\u91ce\u72d0\u6635\u79f0 and a name longer than any line",
                 true)),
         List.of(
-            new WatchedFolders.Folder(Path.of("Sabaki games of this year and all the last"), 1)),
+            new ProgressGames.Folder(
+                "sabaki", "Sabaki games of this year and all the last", false)),
         new ProgressGames.Arrival(
             1234,
             17,
@@ -196,9 +196,9 @@ class ProgressWindowTest {
                 : List.of("Kim", "\u67ef\u6f54", "Somebody with a longer name", "Lee")));
   }
 
-  private static OpponentScout.State scouting(OpponentScout.Doing doing) {
-    return new OpponentScout.State(
-        doing != OpponentScout.Doing.OFF, 1, 118, 140, doing, "a very long Fox name");
+  private static ScoutState scouting(ScoutState.Doing doing) {
+    return new ScoutState(
+        doing != ScoutState.Doing.OFF, 1, 118, 140, doing, "a very long Fox name");
   }
 
   private ProgressWindow window(String language) {
@@ -242,7 +242,7 @@ class ProgressWindowTest {
             w.content().setSize(980, 600);
             w.people(people(Set.of("lee")));
             w.games(games(false));
-            w.opponents(scouting(OpponentScout.Doing.GRADING));
+            w.opponents(scouting(ScoutState.Doing.GRADING));
             w.progress("me", p);
             for (ProgressNav.Place place : ProgressNav.Place.values()) {
               w.go(place);
@@ -267,7 +267,7 @@ class ProgressWindowTest {
             w.people(people(Set.of("lee")));
             w.progress("me", p);
             w.games(games(language.length() % 2 == 0));
-            w.opponents(scouting(OpponentScout.Doing.FETCHING));
+            w.opponents(scouting(ScoutState.Doing.FETCHING));
             for (int width : new int[] {964, 980, 1100, 1200, 1900}) {
               for (int page = 0; page < ProgressNav.Place.values().length + 2; page++) {
                 String place = turn(w, page);
@@ -515,7 +515,7 @@ class ProgressWindowTest {
             ProgressWindow w = window(language);
             w.nothingGraded("me", 5);
             w.go(ProgressNav.Place.GAMES);
-            for (OpponentScout.Doing doing : OpponentScout.Doing.values()) {
+            for (ScoutState.Doing doing : ScoutState.Doing.values()) {
               w.games(games(doing.ordinal() % 2 == 0));
               w.opponents(scouting(doing));
               for (int wide : new int[] {688, 704, 924, 1600}) {
@@ -558,7 +558,7 @@ class ProgressWindowTest {
           ProgressWindow w = window("en-US");
           w.nothingGraded("me", 5);
           w.games(games(false));
-          w.opponents(scouting(OpponentScout.Doing.OFF));
+          w.opponents(scouting(ScoutState.Doing.OFF));
           List<String> words = says(w, 924);
           assertTrue(
               words.contains("1,234 games added, 21 older ones are yours too"), words.toString());
@@ -577,7 +577,7 @@ class ProgressWindowTest {
 
           // a few of them stand where they came in, with their files to check the dates by
           w.games(games(true));
-          w.opponents(scouting(OpponentScout.Doing.WAITING));
+          w.opponents(scouting(ScoutState.Doing.WAITING));
           words = says(w, 924);
           assertTrue(words.stream().anyMatch(t -> t.startsWith("2024-05-06")), words.toString());
           assertEquals(2, words.stream().filter("You were"::equals).count(), words.toString());

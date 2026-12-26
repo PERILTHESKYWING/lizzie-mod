@@ -43,7 +43,7 @@ public final class RatingRun {
      */
     void rated(int gameId, GameRating rating, boolean analysed);
 
-    void unrated(int gameId, GameRater.Unrated why);
+    void unrated(int gameId, Unrated why);
 
     /**
      * How far the engine is, on the thread that reads its answers.
@@ -149,7 +149,7 @@ public final class RatingRun {
   private void step(int id, boolean analyse) throws IOException {
     String record = records.load(id);
     if (record == null || record.isBlank()) {
-      listener.unrated(id, GameRater.Unrated.NO_RECORD);
+      listener.unrated(id, Unrated.NO_RECORD);
       return;
     }
     String digest = RatingStore.digest(record);
@@ -162,10 +162,10 @@ public final class RatingRun {
     try {
       game = KifuGame.parse(record);
     } catch (IllegalArgumentException e) {
-      listener.unrated(id, GameRater.Unrated.UNREADABLE);
+      listener.unrated(id, Unrated.UNREADABLE);
       return;
     }
-    GameRater.Unrated why = GameRater.unrated(game);
+    Unrated why = GameRater.unrated(game);
     if (why != null) {
       listener.unrated(id, why);
       return;
@@ -199,7 +199,7 @@ public final class RatingRun {
       turns = GameEngine.await(g.answers());
     } catch (GameEngine.Rejected e) {
       LOG.info("KataGo refused game {}: {}", g.id(), e.getMessage());
-      listener.unrated(g.id(), GameRater.Unrated.REJECTED);
+      listener.unrated(g.id(), Unrated.REJECTED);
       return;
     }
     GameRating rating = GameRater.rate(g.game(), turns, g.digest(), visits, network);

@@ -1,4 +1,7 @@
+import { bring } from './bring.js';
+import { write } from './dialogs.js';
 import { Exchange } from './exchange.js';
+import { pictures } from './logic.js';
 import { play } from './sound.js';
 import { round } from './tool.js';
 import { ask, el, note } from './ui.js';
@@ -13,25 +16,6 @@ import { ask, el, note } from './ui.js';
 const SCALE = 17 / 16;
 /** On a tablet the pages keep the width of a phone's. */
 const WIDEST = 460;
-const PICTURES = ['autumn.jpg', 'cranes.jpg', 'hills.jpg', 'lake.jpg', 'path.jpg', 'pins.jpg', 'pins-mask.png', 'plates.jpg', 'spring.jpg', 'summer.jpg', 'valley.jpg', 'winter.jpg', 'plaster.jpg'];
-
-async function picture(name) {
-  const image = new Image();
-  image.src = `logic/progress/${name}`;
-  await image.decode();
-  (window.lizziePictures ||= {})[`/assets/progress/${name}`] = image;
-}
-
-/**
- * The letters of the name plates. Those of names in Chinese are a file of 4 MB, which the browser
- * fetches when there is such a name; `arrived` is called when it is there.
- */
-async function letters(arrived) {
-  const names = new FontFace('Lizzie Names', 'url(logic/MaShanZheng-Names.ttf)', { unicodeRange: 'U+2E80-2FDF, U+3400-9FFF, U+F900-FAFF' });
-  document.fonts.add(names);
-  names.loaded.then(arrived, () => {});
-  document.fonts.add(await new FontFace('Lizzie Plates', 'url(logic/YujiSyuku-Plates.ttf)').load());
-}
 
 /** The last words of the computer stay for a moment. */
 const LINGER = 4000;
@@ -70,7 +54,7 @@ export class ProgressView {
 
   /** The code, the pictures and the letters, from the first use on. */
   load() {
-    this.loading ||= Promise.all([this.study.load(), letters(() => this.fit()), ...PICTURES.map(picture)]).then(() => {
+    this.loading ||= Promise.all([this.study.load().then(() => pictures(() => this.fit()))]).then(() => {
       this.code = this.study.code;
       this.code.progress(this.page(), this.holder);
       addEventListener('resize', () => this.fit());
@@ -220,8 +204,33 @@ export class ProgressView {
     if (await this.desk.open(record)) this.close();
   }
 
+  /** Lets you pick kifus and sends them to the computer; true when they are there. */
+  async kifus() {
+    const { pc } = this.desk;
+    if (!pc.linked) throw new Error('Your PC has to be connected to take games in.');
+    const files = await new Promise((yes) => {
+      const input = el('input', { type: 'file', multiple: true });
+      input.addEventListener('change', () => yes([...input.files]));
+      input.addEventListener('cancel', () => yes([]));
+      input.click();
+    });
+    if (!files.length) return false;
+    try {
+      await bring(files, (question) => pc.ask(question, 60_000), (part) => this.tell(`Sending ${Math.round(100 * part)}%`, true));
+    } finally {
+      this.tell(null);
+    }
+    return true;
+  }
+
   page() {
+    /** Something the player is asked for: nothing when they think better of it. */
+    const later = (what, answer) => what.then((got) => answer(got || null, null), (error) => answer(null, error.message || String(error)));
     return {
+      kifus: (answer) => later(this.kifus().then((sent) => sent && 'sent'), answer),
+      copied: (answer) => later(this.desk.copied('Add'), answer),
+      board: () => this.desk.record(),
+      write: (title, about, now, day, answer) => later(write(title, about, now, day), answer),
       openGame: (record) => this.openGame(record),
       ask: (question, answer) => this.desk.pc.ask(JSON.parse(question), 60_000).then(
         (said) => answer(JSON.stringify(said), null),
@@ -231,7 +240,7 @@ export class ProgressView {
       problem: (words) => note(words),
       train: () => {
         this.close();
-        this.study.open('practice').catch((error) => note(error.message));
+        this.study.open('study.practice').catch((error) => note(error.message));
       },
       knock: () => play('stone'),
       screen: () => this.view,

@@ -4,10 +4,10 @@ import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningImporter;
 import featurecat.lizzie.progress.OpponentLog;
 import featurecat.lizzie.progress.Opponents;
-import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.GameRating;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.RatingRun;
+import featurecat.lizzie.rating.Unrated;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -55,31 +55,9 @@ final class OpponentScout implements Runnable {
   /** How often a window that is open hears of new grades. */
   static final long NEWS_MILLIS = 60_000;
 
-  enum Doing {
-    OFF,
-    /** There is no Fox game of the player to find opponents in. */
-    NO_GAMES,
-    /** Something else needs the engine. */
-    WAITING,
-    FETCHING,
-    GRADING,
-    DONE,
-    NO_FOX,
-    FAILED
-  }
-
-  /**
-   * How far it is.
-   *
-   * @param depth the place of the search depth in {@link PlayerStrengthChoices#DEPTHS}
-   * @param known opponents who are done, of {@code all}
-   * @param detail the player it is at, or what went wrong
-   */
-  record State(boolean on, int depth, int known, int all, Doing doing, String detail) {}
-
   /** Hears the scout, on its thread. */
   interface Listener {
-    void state(State state);
+    void state(ScoutState state);
 
     /** Grades came in that change the player's level. */
     void graded();
@@ -200,7 +178,7 @@ final class OpponentScout implements Runnable {
         wait = step();
       } catch (RuntimeException e) {
         LOG.warn("Looking into the opponents' games stopped", e);
-        tell(Doing.FAILED, message(e));
+        tell(ScoutState.Doing.FAILED, message(e));
         wait = TROUBLE_MILLIS;
       }
       sleep(wait);
@@ -225,17 +203,17 @@ final class OpponentScout implements Runnable {
   /** Does one thing; returns how long to wait before the next. */
   long step() {
     if (!log.on()) {
-      tell(Doing.OFF, "");
+      tell(ScoutState.Doing.OFF, "");
       return FOREVER;
     }
     if (batch.isEmpty() && fetched == 0) look();
     if (plan.all() == 0) {
-      tell(Doing.NO_GAMES, "");
+      tell(ScoutState.Doing.NO_GAMES, "");
       return LATER_MILLIS;
     }
     long taken = taken();
     if (taken > 0) {
-      tell(Doing.WAITING, "");
+      tell(ScoutState.Doing.WAITING, "");
       return taken;
     }
     if (fetched < TOGETHER && !plan.ask().isEmpty()) return ask(plan.ask().get(0));
@@ -245,7 +223,7 @@ final class OpponentScout implements Runnable {
     batch.clear();
     if (!games.isEmpty()) return grade(games);
     if (!plan.ask().isEmpty()) return POLITE_MILLIS;
-    tell(Doing.DONE, "");
+    tell(ScoutState.Doing.DONE, "");
     return LATER_MILLIS;
   }
 
@@ -287,7 +265,7 @@ final class OpponentScout implements Runnable {
 
   /** Fetches somebody's newest games. */
   private long ask(String name) {
-    tell(Doing.FETCHING, name);
+    tell(ScoutState.Doing.FETCHING, name);
     OpeningImporter.Report report = null;
     ProgressFeed.Fetch f =
         desk.source().fetch(List.of(name), Opponents.ENOUGH, null, (a, b, c, d) -> {});
@@ -312,7 +290,7 @@ final class OpponentScout implements Runnable {
       }
       silent.clear();
       fetched = 0;
-      tell(Doing.NO_FOX, "");
+      tell(ScoutState.Doing.NO_FOX, "");
       return TROUBLE_MILLIS;
     }
     // those before this one are not there, or show their games to nobody
@@ -330,7 +308,7 @@ final class OpponentScout implements Runnable {
     String[] error = new String[1];
     long[] startedAt = {-1};
     int[] graded = {0};
-    tell(Doing.GRADING, "");
+    tell(ScoutState.Doing.GRADING, "");
     RatingRun r =
         new RatingRun(
             games,
@@ -348,7 +326,7 @@ final class OpponentScout implements Runnable {
               }
 
               @Override
-              public void unrated(int id, GameRater.Unrated why) {
+              public void unrated(int id, Unrated why) {
                 shelf.unrated(id, why);
               }
 
@@ -377,7 +355,7 @@ final class OpponentScout implements Runnable {
     }
     if (graded[0] > 0) news(true);
     if (error[0] != null) {
-      tell(Doing.FAILED, error[0]);
+      tell(ScoutState.Doing.FAILED, error[0]);
       return TROUBLE_MILLIS;
     }
     return 0;
@@ -400,9 +378,9 @@ final class OpponentScout implements Runnable {
     listener.graded();
   }
 
-  private void tell(Doing doing, String detail) {
+  private void tell(ScoutState.Doing doing, String detail) {
     listener.state(
-        new State(
+        new ScoutState(
             log.on(),
             PlayerStrengthChoices.depthOf(log.visits()),
             plan.known().size(),

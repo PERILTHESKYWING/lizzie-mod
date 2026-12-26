@@ -24,6 +24,7 @@ public abstract class Component {
   private final HTMLElement element = HTMLDocument.current().createElement(tag());
   private HTMLCanvasElement canvas;
   private Tiles tiles;
+  private Rectangle painted;
   private Container parent;
   private int x;
   private int y;
@@ -245,8 +246,24 @@ public abstract class Component {
     element.getStyle().setProperty("touch-action", "pan-y");
   }
 
-  /** The part of it that is on the screen. */
+  /** The part of it that is on the screen, or that is painted just now. */
   public Rectangle getVisibleRect() {
+    if (painted == null) return onScreen();
+    return new Rectangle(painted.x, painted.y, painted.width, painted.height);
+  }
+
+  /** Paints the part the graphics are clipped to. */
+  final void paintPart(Graphics2D g, Rectangle part) {
+    painted = part;
+    try {
+      paint(g);
+    } finally {
+      painted = null;
+    }
+  }
+
+  /** The part of it that is on the screen. */
+  final Rectangle onScreen() {
     TextRectangle place = element.getBoundingClientRect();
     double top = Math.max(0, -place.getTop() / Screen.scale());
     double bottom = Math.min(height, (Screen.height() - place.getTop()) / Screen.scale());
@@ -399,7 +416,10 @@ public abstract class Component {
 
   private void press(MouseEvent event) {
     // a part of a long page that is out of sight may know nothing yet of what lies there
-    if (tiles != null) paint(Graphics2D.blind(0, down(event) - 1, width, 3));
+    if (tiles != null) {
+      int at = down(event) - 1;
+      paintPart(Graphics2D.blind(0, at, width, 3), new Rectangle(0, at, width, 3));
+    }
     each(event, MouseListener::mousePressed);
     each(event, MouseListener::mouseReleased);
     each(event, MouseListener::mouseClicked);

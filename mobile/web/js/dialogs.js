@@ -105,15 +105,21 @@ export function gameInfo(kifu) {
   }, true]]);
 }
 
+/** One line to write, or a day to pick. Resolves with it, or null. */
+export function write(title, about, now, day) {
+  const box = el('input', { className: 'line', type: day ? 'date' : 'text', value: now, spellcheck: false, autocomplete: 'off' });
+  return dialog(title, () => [el('p', {}, about), box], [['Cancel', null], [day ? 'Save' : 'Add', () => box.value.trim() || null, true]]);
+}
+
 /** Resolves with the text of a record, or null. */
-export function paste() {
+export function paste(does = 'Open') {
   const box = el('textarea', { rows: 6, placeholder: 'SGF text or a Fox share link', spellcheck: false });
   if (navigator.clipboard && navigator.clipboard.readText) {
     navigator.clipboard.readText().then((t) => {
       if (/\(\s*;|chessid=/.test(t) && !box.value) box.value = t;
     }, () => {});
   }
-  return dialog('Paste SGF', () => box, [['Cancel', null], ['Open', () => box.value, true]]);
+  return dialog('Paste SGF', () => box, [['Cancel', null], [does, () => box.value, true]]);
 }
 
 export function copyBy(text) {

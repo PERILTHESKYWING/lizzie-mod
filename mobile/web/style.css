@@ -220,6 +220,7 @@ button:disabled { opacity: .4; }
 .segments button { flex: auto; white-space: nowrap; height: 40px; padding: 0 6px; border: 0; border-left: 1px solid #dfe3e8; background: none; }
 .segments button:first-child { border-left: 0; }
 .segments button.on { background: var(--green); color: #fff; font-weight: 600; }
+.dialog .line { width: 100%; height: 46px; padding: 0 12px; border: 1px solid #c3c8cf; border-radius: 9px; background: #fff; font-size: 18px; }
 .dialog textarea { width: 100%; padding: 10px; border: 1px solid #c3c8cf; border-radius: 9px; background: #fff; font-size: 16px; }
 .options { display: grid; gap: 8px; padding-bottom: 4px; }
 .options button { min-height: 50px; padding: 7px 14px; border: 1px solid var(--edge); border-radius: 9px; background: #fff; text-align: left; }
@@ -237,7 +238,7 @@ button:disabled { opacity: .4; }
 .list span { color: #57606a; font-size: 15px; }
 .list .delete { flex: none; color: #b42318; padding: 0 12px; }
 .list > .pill { display: block; margin: 12px auto; border: 1px solid var(--edge); background: #fff; padding: 0 16px; }
-#note { position: fixed; left: 50%; bottom: 30%; z-index: 9; transform: translateX(-50%); max-width: 90vw; padding: 10px 16px; border-radius: 9px; background: rgba(20, 22, 25, .94); color: #fff; text-align: center; }
+#note { position: fixed; left: 50%; bottom: 30%; z-index: 41; transform: translateX(-50%); max-width: 90vw; padding: 10px 16px; border-radius: 9px; background: rgba(20, 22, 25, .94); color: #fff; text-align: center; }
 
 /* small phones and landscape */
 @media (max-width: 374px) {
@@ -286,8 +287,8 @@ button:disabled { opacity: .4; }
 }
 
 /* training tools: green lacquer over misty hills, as on the desktop */
-@font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url(logic/AlegreyaSans-Medium.ttf); size-adjust: 112%; }
-@font-face { font-family: "Alegreya Sans"; font-weight: 700; src: url(logic/AlegreyaSans-Bold.ttf); size-adjust: 112%; }
+@font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url(logic/fonts/AlegreyaSans-Medium.ttf); size-adjust: 112%; }
+@font-face { font-family: "Alegreya Sans"; font-weight: 700; src: url(logic/fonts/AlegreyaSans-Bold.ttf); size-adjust: 112%; }
 #tool-head, #tool {
   --lacquer: #2c4137;
   --card: #2c4137;
@@ -304,6 +305,8 @@ button:disabled { opacity: .4; }
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--paper);
 }
+/* a canvas would write its figures in this way too, and wider than page/awt/FontMetrics measured them */
+#tool canvas { font-variant-numeric: normal; }
 .tooling #head, .tooling #foot { display: none; }
 .tooling { background: #2c4137; }
 #tool-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; background: var(--lacquer); }
@@ -344,7 +347,7 @@ button:disabled { opacity: .4; }
 .tooling #stage { background: var(--lacquer, #2c4137); }
 .tooling :is(#goban, .practice-board) { width: min(100vw, calc(100dvh - 292px)); }
 #tool { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #2c4137; }
-.grill #tool { background: #9fb79a url(logic/misty-pines.jpg) center bottom / cover; }
+.grill #tool { background: #9fb79a url(logic/assets/grill-me/misty-pines.jpg) center bottom / cover; }
 .cards { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 4px; }
 .card { flex: none; width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; font: inherit; text-align: left; }
 h2.card { font-size: 20px; }
@@ -436,7 +439,7 @@ h2.card { font-size: 20px; }
 #progress .update { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: #396955; color: #fbf8ec; font: inherit; font-size: 18px; font-weight: 700; }
 #progress .update:disabled { visibility: hidden; }
 .progress-empty { padding: 0 20px 26px; font-size: 20px; line-height: 1.4; }
-.progress-empty::before { content: ''; display: block; height: 210px; margin: 0 -20px 26px; background: url(logic/progress/valley.jpg) 30% 40% / cover; }
+.progress-empty::before { content: ''; display: block; height: 210px; margin: 0 -20px 26px; background: url(logic/assets/progress/valley.jpg) 30% 40% / cover; }
 .progress-empty p { margin: 0 0 18px; }
 .progress-empty button { height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: #1f7a4b; color: #fff; font: inherit; font-size: 19px; font-weight: 700; }
 .progress-from { margin: 0; padding: 4px 16px 20px; color: #666256; font-size: 18px; text-align: center; }

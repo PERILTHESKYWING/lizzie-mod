@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningImporter;
-import featurecat.lizzie.gui.OpponentScout.Doing;
+import featurecat.lizzie.gui.ScoutState.Doing;
 import featurecat.lizzie.progress.OpponentLog;
 import featurecat.lizzie.progress.Opponents;
 import featurecat.lizzie.rating.FakeKataGo;
@@ -38,7 +38,7 @@ class OpponentScoutTest {
   private final Set<String> silent = new HashSet<>();
   private final Set<String> without = new HashSet<>();
   private final Set<String> unknown = new HashSet<>();
-  private final List<OpponentScout.State> said = new ArrayList<>();
+  private final List<ScoutState> said = new ArrayList<>();
   private int news;
   private int engines;
   private long now = 1_000_000;
@@ -171,7 +171,7 @@ class OpponentScoutTest {
         () -> now,
         new OpponentScout.Listener() {
           @Override
-          public void state(OpponentScout.State state) {
+          public void state(ScoutState state) {
             said.add(state);
           }
 
@@ -192,7 +192,7 @@ class OpponentScoutTest {
     throw new AssertionError("it never rests: " + said);
   }
 
-  private OpponentScout.State last() {
+  private ScoutState last() {
     return said.get(said.size() - 1);
   }
 
@@ -218,7 +218,7 @@ class OpponentScoutTest {
     assertEquals(OpponentScout.LATER_MILLIS, steps(scout));
     assertEquals(List.of("Lee", "Park"), asked);
     assertEquals(1, engines, "the engine starts once for all of them");
-    assertEquals(new OpponentScout.State(true, 1, 2, 2, Doing.DONE, ""), last());
+    assertEquals(new ScoutState(true, 1, 2, 2, Doing.DONE, ""), last());
     assertTrue(news > 0);
     long graded =
         games.stream()

@@ -21,8 +21,8 @@ export class Practice {
     this.panel = el('div', { className: 'column' });
   }
 
-  async open() {
-    await this.study.load();
+  /** Its place on the screen; the tools' code opens it, see Study.open. */
+  open() {
     document.getElementById('stage').append(this.board);
     this.study.code.practice(this.board, this.panel);
     this.desk.place.open(this);

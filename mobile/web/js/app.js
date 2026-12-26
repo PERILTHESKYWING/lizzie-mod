@@ -27,6 +27,7 @@ import { solve } from './tsumego.js';
 import { ask, choose, closeMenu, dialog, dropMenu, el, note, say } from './ui.js';
 import { Updates } from './update.js';
 import { words } from './words.js';
+import { ITEMS } from '../logic/items.js';
 import { WORDS } from '../logic/words.js';
 
 const VERSION = 'dev';
@@ -382,6 +383,10 @@ const desk = {
     place.close();
     newGame({ wish: { kind: 'human', style: 'ghost', level } });
   },
+  openProgress: () => progress.open(),
+  copied,
+  /** The game on the board as a record, or "". */
+  record: () => (kifu.root.next.length ? sgf.write(kifu) : ''),
   analyse: (visits) => (visits ? analyseAll({ near: visits, far: OF_PC }) : autoAnalysis()),
   noEngine: () => 'KataGo did not answer.',
   closeTool() {
@@ -657,16 +662,18 @@ function decode(bytes) {
   }
 }
 
-async function paste() {
-  const text = await dialogs.paste();
-  if (!text || !text.trim()) return;
+/** The record of a game that was copied, also by its link on Fox, or null. */
+async function copied(does) {
+  const text = await dialogs.paste(does);
+  if (!text || !text.trim()) return null;
   const link = fox.understand(text);
-  if (!link || !link.game) {
-    openText(text);
-    return;
-  }
+  return link && link.game ? fox.sgf(link.game) : text;
+}
+
+async function paste() {
   try {
-    openText(await fox.sgf(link.game));
+    const text = await copied();
+    if (text) openText(text);
   } catch (error) {
     say('Fox Kifu', error.message);
   }
@@ -853,14 +860,6 @@ const FAR_LIMITS = [[500, '500'], [2000, '2,000'], [10_000, '10,000'], [50_000, 
 const LABELS = [['winrate', 'Winrate'], ['score', 'Score'], ['visits', 'Visits']];
 const named = (options, v) => (options.find(([k]) => k === v) || ['', ''])[1];
 
-/** The desktop's Train menu: [words, name in PhoneStudy]. */
-const TRAIN = [
-  ['GrillMe.button', 'grill'], ['Study.howHard', 'hard'], ['Study.worth', 'worth'], ['Study.ask', 'ask'],
-  ['Study.proverbs', 'proverbs'], ['Study.reel', 'highlights'], ['Study.ages', 'ages'], ['Study.live', 'guess'],
-  ['Study.ghost', 'ghost'], ['Strength.title', 'strength'], ['Study.fox', 'fox'], ['Study.practice', 'practice'], null,
-  ['Study.nextCritical', 'next'], ['Study.previousCritical', 'before'],
-];
-
 const menus = {
   File: () => [
     { label: 'Open…', run: openFile },
@@ -915,15 +914,18 @@ const menus = {
       changed(false);
     } },
   ],
-  Train: () => [
-    { label: WORDS['Progress.title'], run: () => progress.open() },
-    null,
-    ...TRAIN.map((item) => item && { label: WORDS[item[0]], run: () => train(item[1]) }),
-    null,
-    { label: 'Solve tsumego…', run: solveProblem },
-    null,
-    { label: WORDS['Study.thinkFirst'], checked: study.thinks, run: () => study.think(!study.thinks).then(refresh, (error) => note(error.message)) },
-  ],
+  /* the desktop's own, with what stands elsewhere there */
+  Train: () => {
+    const item = ([id, key]) => ({ label: WORDS[key], run: () => train(id) });
+    const turn = ([id, key]) => ({ label: WORDS[key], checked: study.on(id), run: () => study.open(id).catch((error) => note(error.message)) });
+    const [first, ...tools] = ITEMS;
+    return [
+      { label: WORDS[first[1]], run: () => progress.open() }, null,
+      item(['grill', 'GrillMe.button']), ...tools.filter(([, , turns]) => !turns).map(item), item(['strength', 'Strength.title']), null,
+      { label: 'Solve tsumego…', run: solveProblem }, null,
+      ...tools.filter(([, , turns]) => turns).map(turn),
+    ];
+  },
   Edit: () => [
     { label: 'Undo', run: undo },
     { label: 'Delete move', off: !kifu.current.parent || kifu.current.next.length > 0, run: remove },
@@ -1141,7 +1143,7 @@ document.fonts.load('600 10px "Open Sans"', '0123').then(refresh, () => {});
 store.keep();
 if (settings.game) store.load(settings.game).then((game) => game && kifu.empty && openGame(game)).catch(() => {});
 refresh();
-if (study.thinks) study.load().then(refresh, () => {});
+if (study.awake) study.load().then(refresh, () => {});
 
 if ('serviceWorker' in navigator && VERSION !== 'dev') {
   updates = new Updates({

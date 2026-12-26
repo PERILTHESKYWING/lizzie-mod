@@ -18,11 +18,15 @@ import featurecat.lizzie.rating.GameEngine;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.RatingStore;
 import featurecat.lizzie.study.AnswerLog;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -56,6 +60,9 @@ class ProgressForPhoneTest {
   private ProgressForPhone progress;
   private boolean empty;
   private int opened;
+  private final List<Path> came = new ArrayList<>();
+  private final List<String> labels = new ArrayList<>();
+  private ScoutState scouting = new ScoutState(false, 1, 0, 0, ScoutState.Doing.OFF, "");
   private volatile long now = 1_000_000;
 
   /** The feed works on the same thread as the phone's questions, so each is done with in order. */
@@ -99,22 +106,77 @@ class ProgressForPhoneTest {
     @Override
     public ProgressFeed.Fetch add(
         List<Path> files, String collection, OpeningImporter.Progress progress) {
-      throw new UnsupportedOperationException();
+      came.addAll(files);
+      List<String> sgfs = new ArrayList<>();
+      for (Path file : files) sgfs.add(read(file));
+      return taken(sgfs);
     }
 
     @Override
     public ProgressFeed.Fetch take(String record, String label, String collection) {
-      throw new UnsupportedOperationException();
+      labels.add(label);
+      return taken(List.of(record));
+    }
+
+    private String read(Path file) {
+      try {
+        return Files.readString(file);
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+
+    private ProgressFeed.Fetch taken(List<String> sgfs) {
+      List<Integer> ids = new ArrayList<>();
+      for (String sgf : sgfs) {
+        int id = games.size() + 1;
+        ProgressForPhoneTest.this.add(id, "me", "Lee");
+        records.put(id, sgf);
+        ids.add(id);
+      }
+      OpeningImporter.Report report =
+          new OpeningImporter.Report(ids.size(), ids.size(), 0, 0, false, List.of(), ids);
+      return new ProgressFeed.Fetch() {
+        @Override
+        public OpeningImporter.Report await() {
+          return report;
+        }
+
+        @Override
+        public void cancel() {}
+      };
     }
 
     @Override
-    public void describe(int id, GameMetadata metadata) {
-      throw new UnsupportedOperationException();
+    public void describe(int id, GameMetadata metadata) throws IOException {
+      Files.writeString(dir.resolve("library.json"), "{}");
+      games.replaceAll(
+          g -> g.id() == id ? new OpeningDatabase.GameRef(id, metadata, g.hasRecord()) : g);
     }
 
     @Override
     public void remove(Set<Integer> ids) {
-      throw new UnsupportedOperationException();
+      games.removeIf(g -> ids.contains(g.id()));
+    }
+
+    @Override
+    public GamesForPhone.Scout scout() {
+      return new GamesForPhone.Scout() {
+        @Override
+        public ScoutState state() {
+          return scouting;
+        }
+
+        @Override
+        public void on(boolean on) {
+          scouting = new ScoutState(on, scouting.depth(), 0, 3, ScoutState.Doing.WAITING, "");
+        }
+
+        @Override
+        public void depth(int depth) {
+          scouting = new ScoutState(scouting.on(), depth, 0, 3, ScoutState.Doing.WAITING, "");
+        }
+      };
     }
 
     @Override
@@ -299,6 +361,83 @@ class ProgressForPhoneTest {
     settled("");
     assertEquals(2, settled("").getInt("waiting"));
     assertEquals(2, opened);
+  }
+
+  /** What the phone's page of games shows once the computer is done. */
+  private ProgressGames shownGames() throws Exception {
+    // the feed begins a moment after it was asked, and is heard another moment later
+    JSONObject said = ask("games");
+    for (int i = 0, calm = 0; i < 400 && calm < 5; i++) {
+      calm = said.getBoolean("busy") ? 0 : calm + 1;
+      said = ask("games");
+    }
+    assertFalse(ask("games", "have", said.getString("mark")).has("games"), "only once");
+    return PocketGames.open(said.getJSONObject("games"));
+  }
+
+  private static JSONArray part(String name, String content, boolean more) {
+    byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+    return new JSONArray().put(name).put(Base64.getEncoder().encodeToString(bytes)).put(more);
+  }
+
+  @Test
+  void kifusOfThePhoneComeInAndGoOutAgain() throws Exception {
+    add(1, "me", "Lee");
+    iAm("me");
+    assertEquals(1, shownGames().rows().size());
+    String one = FakeKataGo.game(120, "me", "Lee", "B+R", "");
+    String two = FakeKataGo.game(130, "me", "Lee", "B+R", "");
+    JSONArray first = new JSONArray().put(part("2025-03-04.sgf", one.substring(0, 50), false));
+    assertTrue(
+        ask("games", "act", "bring", "first", true, "last", false, "files", first).isEmpty());
+    JSONArray last =
+        new JSONArray()
+            .put(part("2025-03-04.sgf", one.substring(50), true))
+            .put(part("../../2025-03-04.sgf", two, false));
+    ask("games", "act", "bring", "first", false, "last", true, "files", last);
+    ProgressGames shown = shownGames();
+    assertEquals(List.of(one, two), List.of(records.get(2), records.get(3)));
+    for (Path file : came) {
+      assertEquals("2025-03-04.sgf", file.getFileName().toString(), "its date is read from it");
+      assertFalse(Files.exists(file), "they are not needed any more");
+    }
+    assertEquals(3, shown.rows().size());
+    assertEquals(Set.of(2, 3), shown.arrival().ids());
+
+    // a correction of its own does not count as somebody else's change
+    now += ProgressForPhone.AGAIN_MILLIS + 1;
+    ask("games", "act", "date", "game", 2, "day", "2025-03-05");
+    shown = shownGames();
+    assertTrue(shown.arrival().undo());
+    assertEquals(1, opened, "the library is not read again for that");
+    assertEquals(
+        LocalDate.of(2025, 3, 5),
+        shown.rows().stream().filter(r -> r.id() == 2).findFirst().orElseThrow().day());
+    ask("games", "act", "undo");
+    assertEquals(1, shownGames().rows().size());
+
+    ask("games", "act", "take", "sgf", one, "board", true);
+    assertEquals(2, shownGames().rows().size());
+    assertEquals(List.of("Game from the board"), labels);
+  }
+
+  @Test
+  void theSearchInTheOpponentsGamesIsSwitchedFromThePhone() throws Exception {
+    add(1, "me", "Lee");
+    iAm("me");
+    ask("games", "act", "opponents", "on", true);
+    JSONObject said = ask("games", "act", "depth", "depth", 2);
+    assertEquals(
+        new ScoutState(true, 2, 0, 3, ScoutState.Doing.WAITING, ""),
+        PocketGames.scout(said.getJSONArray("opponents")));
+  }
+
+  @Test
+  void aFilesNameOnThePhoneIsMadeOneForThisComputer() {
+    assertEquals("a_b_ 2025_3_4.sgf", GamesForPhone.name("C:\\kifu/a:b? 2025*3|4.sgf"));
+    assertEquals("_nul.sgf", GamesForPhone.name("nul.sgf"));
+    assertEquals("_", GamesForPhone.name(".."));
+    assertEquals(120, GamesForPhone.name("a".repeat(200) + ".sgf").length());
   }
 
   @Test

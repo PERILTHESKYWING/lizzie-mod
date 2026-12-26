@@ -3,8 +3,7 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Opponents;
 import featurecat.lizzie.progress.Progress;
-import featurecat.lizzie.progress.WatchedFolders;
-import featurecat.lizzie.rating.GameRater;
+import featurecat.lizzie.rating.Unrated;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -13,7 +12,6 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,6 +29,11 @@ import java.util.Set;
 final class ProgressGamesPage extends ProgressPage {
   /** What the page has done. */
   interface Desk {
+    /** Whether the page is on the computer that has the games: a phone has nothing to drop. */
+    default boolean home() {
+      return true;
+    }
+
     void choose();
 
     void paste();
@@ -56,7 +59,7 @@ final class ProgressGamesPage extends ProgressPage {
 
     void addFolder();
 
-    void removeFolder(Path folder);
+    void removeFolder(String path);
 
     void opponents(boolean on);
 
@@ -76,6 +79,12 @@ final class ProgressGamesPage extends ProgressPage {
   /** Under this width what stands side by side goes one below the other. */
   private static final int NARROW = 780;
 
+  /** Under this one, a phone's, a game has two lines. */
+  private static final int SLIM = 500;
+
+  private static final int TALL_ROW = 78;
+  private static final int TALL_DROP = 304;
+
   private static final String[] DEPTHS = {"quick", "fast", "normal", "precise"};
 
   /** Which of the games the list holds. */
@@ -91,7 +100,7 @@ final class ProgressGamesPage extends ProgressPage {
   private List<ProgressGames.Row> listed = List.of();
   private Shown shown = Shown.ALL;
   private Map<Integer, MyGame> played = Map.of();
-  private OpponentScout.State opponents;
+  private ScoutState opponents;
 
   /** Games that came while the page was not in view: their stones fall when it is. */
   private int falling;
@@ -103,6 +112,12 @@ final class ProgressGamesPage extends ProgressPage {
   private boolean reading;
 
   private boolean inView;
+
+  // the measures of the width that is laid out
+  private boolean slim;
+  private int pad = ProgressStyle.PAD;
+  private int side = 24;
+  private int rowHeight = ROW;
 
   ProgressGamesPage(Host host, Desk desk) {
     super(host);
@@ -139,15 +154,15 @@ final class ProgressGamesPage extends ProgressPage {
     repaint();
   }
 
-  void status(ProgressFeed.Status status) {
-    boolean now = status.work() == ProgressFeed.Work.ADDING;
+  /** Whether kifus are being read just now. */
+  void reading(boolean now) {
     if (now == reading) return;
     reading = now;
     revalidate();
     repaint();
   }
 
-  void opponents(OpponentScout.State now) {
+  void opponents(ScoutState now) {
     boolean taller = opponents == null || opponents.on() != now.on();
     opponents = now;
     if (taller) revalidate();
@@ -230,21 +245,49 @@ final class ProgressGamesPage extends ProgressPage {
     return wide < NARROW;
   }
 
+  private void measure(int width) {
+    slim = width < SLIM;
+    pad = slim ? 12 : ProgressStyle.PAD;
+    side = slim ? 16 : 24;
+    rowHeight = slim ? TALL_ROW : ROW;
+  }
+
+  /** The painting at the top; a phone has the page's name above it already. */
+  private int painting() {
+    return slim ? 56 : PAINTING;
+  }
+
+  /** The height of what adds games, without what came in. */
+  private double addHeight() {
+    return slim ? TALL_DROP : DROP;
+  }
+
   private double dropHeight() {
-    if (reading) return DROP + 56;
-    if (games.arrival() == null) return DROP;
-    double asks = games.arrival().names().isEmpty() ? 0 : 52;
+    if (reading) return addHeight() + 56 + (slim ? 25 : 0);
+    ProgressGames.Arrival a = games.arrival();
+    if (a == null) return addHeight();
+    double undo = slim ? 25 + (a.undo() && !a.games().isEmpty() ? 40 : 0) : 0;
     int rows = arrived().size();
-    return DROP + 56 + asks + (rows == 0 ? 0 : rows * ROW + 12);
+    return addHeight()
+        + 56
+        + undo
+        + whoHeight(a.names().size())
+        + (rows == 0 ? 0 : rows * rowHeight + 12);
+  }
+
+  /** The height of the question which of the names is the player's. */
+  private double whoHeight(int names) {
+    if (names == 0) return 0;
+    return slim ? 34 + (names + 2) / 2 * 50 : 52;
   }
 
   private double selfHeight() {
     int lines = games.accounts().size() + games.folders().size();
-    return 70 + Math.max(1, lines) * LINE + 66;
+    return 70 + Math.max(1, lines) * LINE + 66 + (slim && lines == 0 ? ABOUT : 0);
   }
 
   private double opponentsHeight() {
-    return opponents != null && opponents.on() ? 236 : 136;
+    return (opponents != null && opponents.on() ? 236 : 136) + (slim ? ABOUT : 0);
   }
 
   private double sourcesHeight(double wide) {
@@ -253,20 +296,26 @@ final class ProgressGamesPage extends ProgressPage {
         : Math.max(selfHeight(), opponentsHeight());
   }
 
+  /** What the lines about the opponents need more where they are short. */
+  private static final int ABOUT = 26;
+
   @Override
   int heightFor(int width) {
-    double wide = width - 2.0 * ProgressStyle.PAD;
-    double top = PAINTING + GAP + dropHeight() + GAP + sourcesHeight(wide) + GAP + LIST_HEAD;
-    return (int) (top + Math.max(1, listed.size()) * ROW + 12 + GAP);
+    measure(width);
+    double wide = width - 2.0 * pad;
+    double top = painting() + GAP + dropHeight() + GAP + sourcesHeight(wide) + GAP + listHead();
+    return (int) (top + Math.max(1, listed.size()) * rowHeight + 12 + GAP);
   }
 
   @Override
   void paint(Graphics2D g, int width, int height) {
-    double pad = ProgressStyle.PAD;
-    double wide = width - 2 * pad;
-    ProgressStyle.cover(g, ProgressStyle.picture("valley"), 0, 0, width, PAINTING, 0.5, 0.3);
-    ProgressStyle.fitted(g, texts.get("page.games"), true, 34, ProgressStyle.TEXT, pad, 58, wide);
-    double y = PAINTING + GAP;
+    measure(width);
+    double wide = width - 2.0 * pad;
+    ProgressStyle.cover(g, ProgressStyle.picture("valley"), 0, 0, width, painting(), 0.5, 0.3);
+    if (!slim) {
+      ProgressStyle.fitted(g, texts.get("page.games"), true, 34, ProgressStyle.TEXT, pad, 58, wide);
+    }
+    double y = painting() + GAP;
     drop(g, pad, y, wide);
     y += dropHeight() + GAP;
     double tall = sourcesHeight(wide);
@@ -285,14 +334,43 @@ final class ProgressGamesPage extends ProgressPage {
 
   private void drop(Graphics2D g, double x, double y, double w) {
     ProgressStyle.card(g, x, y, w, dropHeight(), ProgressStyle.CARD);
+    if (slim) slimAdd(g, x, y, w);
+    else add(g, x, y, w);
+    ProgressGames.Arrival a = games.arrival();
+    double under = y + addHeight();
+    if (reading) came(g, texts.get("people.adding"), x, under, w - 2 * side);
+    else if (a != null) arrival(g, a, x, under, w);
+  }
+
+  /** What adds games on a phone: nothing can be dropped there, so files come first. */
+  private void slimAdd(Graphics2D g, double x, double y, double w) {
+    double left = x + side;
+    double right = x + w - side;
+    double corner = 104;
+    corner(g, right - corner, y + 18, corner);
+    double room = w - 2 * side - corner - 14;
+    String title = texts.get(desk.home() ? "games.drop" : "people.add");
+    ProgressStyle.lines(g, title, true, ProgressStyle.HEAD, ProgressStyle.TEXT, left, y + 46, room);
+    String about = texts.get(desk.home() ? "games.dropAbout" : "games.addAbout");
+    ProgressStyle.lines(
+        g, about, false, ProgressStyle.BODY, ProgressStyle.MUTED, left, y + 152, w - 2 * side);
+    double at = press(g, "games.choose", left, y + 192, right, true, desk::choose);
+    press(g, "games.paste", at, y + 192, right, false, desk::paste);
+    press(g, "games.board", left, y + 192 + BUTTON + 10, right, false, desk::board);
+  }
+
+  /** The corner of a board on which the games that came are stones. */
+  private void corner(Graphics2D g, double x, double y, double size) {
+    int stones = games.arrival() == null ? 0 : games.arrival().ids().size();
+    ProgressCorner.paint(g, x, y, size, stones, falling > 0 ? 0 : moved);
+  }
+
+  private void add(Graphics2D g, double x, double y, double w) {
     double left = x + 24;
     // the board gives way to the buttons in a small window
-    double side = Math.min(DROP - 40, Math.max(90, w - 48 - 30 - buttons(g)));
-    double room = w - 48 - side - 30;
-    ProgressGames.Arrival a = games.arrival();
-    int stones = a == null ? 0 : a.ids().size();
-    double top = y + 20 + (DROP - 40 - side) / 2;
-    ProgressCorner.paint(g, x + w - 24 - side, top, side, stones, falling > 0 ? 0 : moved);
+    double size = Math.min(DROP - 40, Math.max(90, w - 48 - 30 - buttons(g)));
+    double room = w - 48 - size - 30;
+    corner(g, x + w - 24 - size, y + 20 + (DROP - 40 - size) / 2, size);
     ProgressStyle.fitted(
         g,
         texts.get("games.drop"),
@@ -316,8 +394,6 @@ final class ProgressGamesPage extends ProgressPage {
     at = press(g, "games.choose", at, y + 126, end, true, desk::choose);
     at = press(g, "games.paste", at, y + 126, end, false, desk::paste);
     press(g, "games.board", at, y + 126, end, false, desk::board);
-    if (reading) came(g, texts.get("people.adding"), x, y + DROP, w - 48);
-    else if (a != null) arrival(g, a, x, y + DROP, w);
   }
 
   /** The room that the buttons for adding games take. */
@@ -343,25 +419,36 @@ final class ProgressGamesPage extends ProgressPage {
   private void came(Graphics2D g, String words, double x, double y, double room) {
     g.setColor(ProgressStyle.TRACK);
     g.setStroke(new BasicStroke(1.4f));
-    g.draw(new Line2D.Double(x + 24, y + 2, x + getWidth() - 2.0 * ProgressStyle.PAD - 24, y + 2));
-    ProgressStyle.fitted(
-        g, words, true, ProgressStyle.BODY, ProgressStyle.TEXT, x + 24, y + 37, room);
+    g.draw(new Line2D.Double(x + side, y + 2, x + getWidth() - 2.0 * pad - side, y + 2));
+    int body = ProgressStyle.BODY;
+    if (slim) ProgressStyle.lines(g, words, true, body, ProgressStyle.TEXT, x + side, y + 37, room);
+    else ProgressStyle.fitted(g, words, true, body, ProgressStyle.TEXT, x + side, y + 37, room);
   }
 
   /** What came in last, game by game, and what is not known of it. */
   private void arrival(Graphics2D g, ProgressGames.Arrival a, double x, double y, double w) {
     double undo = 0;
+    double line = y + 56 + (slim ? 25 : 0);
     if (a.undo() && !a.games().isEmpty()) {
-      undo = link(g, texts.get("games.undo"), x + w - 24, y + 37, desk::undo) + 20;
+      String words = texts.get("games.undo");
+      if (slim) {
+        double tw = ProgressStyle.width(g, words, true, ProgressStyle.BODY);
+        link(g, words, x + side + tw, y + 94, desk::undo);
+        line += 40;
+      } else {
+        undo = link(g, words, x + w - side, y + 37, desk::undo) + 20;
+      }
     }
-    came(g, said(a), x, y, w - 48 - undo);
-    double line = y + 56;
+    came(g, said(a), x, y, w - 2 * side - undo);
     if (!a.names().isEmpty()) {
-      who(g, a.names(), x + 24, line, w - 48);
-      line += 52;
+      if (slim) whoBelow(g, a.names(), x + side, line, w - 2 * side);
+      else who(g, a.names(), x + side, line, w - 2 * side);
+      line += whoHeight(a.names().size());
     }
     List<ProgressGames.Row> rows = arrived();
-    for (int i = 0; i < rows.size(); i++) row(g, rows.get(i), i, x, line + i * ROW, w, true);
+    for (int i = 0; i < rows.size(); i++) {
+      row(g, rows.get(i), i, x, line + i * rowHeight, w, true);
+    }
   }
 
   /** Asks which of the names is the player's. */
@@ -375,6 +462,22 @@ final class ProgressGamesPage extends ProgressPage {
       at += cw + 10;
     }
     chip(g, texts.get("games.none"), at, y, none, CHIP, false, desk::noneOfThem);
+  }
+
+  /** The same with the names two by two under the question. */
+  private void whoBelow(Graphics2D g, List<String> names, double x, double y, double w) {
+    words(g, texts.get("games.who"), x, y + 20, w);
+    double each = (w - 10) / 2;
+    for (int i = 0; i <= names.size(); i++) {
+      double at = x + i % 2 * (each + 10);
+      double top = y + 34 + i / 2 * 50;
+      if (i == names.size()) {
+        chip(g, texts.get("games.none"), at, top, each, CHIP, false, desk::noneOfThem);
+      } else {
+        String name = names.get(i);
+        chip(g, name, at, top, each, CHIP, true, () -> desk.alsoMe(name));
+      }
+    }
   }
 
   private double words(Graphics2D g, String words, double x, double y, double room) {
@@ -476,15 +579,21 @@ final class ProgressGamesPage extends ProgressPage {
 
   /** What a record came from, as the player knows it. */
   static String from(String source) {
-    if (source.startsWith(ProgressShelf.FOX)) return "Fox";
+    if (source.startsWith(ProgressGames.FOX)) return "Fox";
     return source.substring(source.lastIndexOf('/') + 1);
+  }
+
+  /** A game as it is known without its date: by its players, or by its file. */
+  static String whose(ProgressGames.Row game) {
+    if (game.nameless()) return from(game.source());
+    return game.black() + " – " + game.white();
   }
 
   // ---- by themselves
 
   private void self(Graphics2D g, double x, double y, double w, double h) {
     ProgressStyle.card(g, x, y, w, h, ProgressStyle.CARD);
-    double left = x + 24;
+    double left = x + side;
     ProgressStyle.fitted(
         g,
         texts.get("games.self"),
@@ -493,7 +602,7 @@ final class ProgressGamesPage extends ProgressPage {
         ProgressStyle.TEXT,
         left,
         y + 42,
-        w - 48);
+        w - 2 * side);
     double at = y + 66;
     if (games.accounts().isEmpty() && games.folders().isEmpty()) {
       ProgressStyle.lines(
@@ -504,15 +613,21 @@ final class ProgressGamesPage extends ProgressPage {
           ProgressStyle.MUTED,
           left,
           at + 16,
-          w - 48);
+          w - 2 * side);
     }
     for (ProgressGames.Account account : games.accounts()) {
       ProgressArt.fox(g, left + 11, at + LINE / 2.0, 12);
       double cross = account.added() ? 40 : 0;
       double fox = ProgressStyle.width(g, "Fox", false, ProgressStyle.BODY);
-      double room = w - 48 - 34 - cross - fox - 16;
+      double room = w - 2 * side - 34 - cross - fox - 16;
       if (account.added()) {
-        remove(g, left, at, w - 48, texts.get("games.notMe"), () -> desk.removeFox(account.name()));
+        remove(
+            g,
+            left,
+            at,
+            w - 2 * side,
+            texts.get("games.notMe"),
+            () -> desk.removeFox(account.name()));
       }
       ProgressStyle.fitted(
           g,
@@ -529,20 +644,22 @@ final class ProgressGamesPage extends ProgressPage {
           false,
           ProgressStyle.BODY,
           ProgressStyle.MUTED,
-          x + w - 24 - cross,
+          x + w - side - cross,
           at + LINE / 2.0 + 6.5);
       at += LINE;
     }
-    for (WatchedFolders.Folder f : games.folders()) {
-      folder(g, f, left, at, w - 48);
+    for (ProgressGames.Folder f : games.folders()) {
+      folder(g, f, left, at, w - 2 * side);
       at += LINE;
     }
     double foot = y + h - 62;
     double next = press(g, "games.addFox", left, foot, x + w - 16, false, desk::addFox);
-    press(g, "games.addFolder", next, foot, x + w - 16, false, desk::addFolder);
+    if (desk.home()) {
+      press(g, "games.addFolder", next, foot, x + w - 16, false, desk::addFolder);
+    }
   }
 
-  private void folder(Graphics2D g, WatchedFolders.Folder f, double x, double y, double w) {
+  private void folder(Graphics2D g, ProgressGames.Folder f, double x, double y, double w) {
     double cy = y + LINE / 2.0;
     g.setColor(ProgressStyle.GOLD);
     g.fill(new RoundRectangle2D.Double(x + 1, cy - 9, 9, 6, 3, 3));
@@ -561,7 +678,7 @@ final class ProgressGamesPage extends ProgressPage {
         w - 34 - 40 - 16 - nw);
     ProgressStyle.right(
         g, note, false, ProgressStyle.BODY, ProgressStyle.HONEY, x + w - 40, cy + 6.5);
-    zone(new Rectangle((int) x, (int) y, (int) w - 40, LINE), null, f.path().toString());
+    zone(new Rectangle((int) x, (int) y, (int) w - 40, LINE), null, f.path());
     remove(g, x, y, w, texts.get("games.unwatch"), () -> desk.removeFolder(f.path()));
   }
 
@@ -583,10 +700,10 @@ final class ProgressGamesPage extends ProgressPage {
 
   private void opponents(Graphics2D g, double x, double y, double w, double h) {
     ProgressStyle.card(g, x, y, w, h, ProgressStyle.CARD);
-    double left = x + 24;
+    double left = x + side;
     boolean on = opponents != null && opponents.on();
-    toggle(g, x + w - 24 - 52, y + 21, on);
-    zone(x + w - 24 - 58, y + 14, 64, 42, () -> desk.opponents(!on));
+    toggle(g, x + w - side - 52, y + 21, on);
+    zone(x + w - side - 58, y + 14, 64, 42, () -> desk.opponents(!on));
     ProgressStyle.fitted(
         g,
         texts.get("games.opponents"),
@@ -595,7 +712,7 @@ final class ProgressGamesPage extends ProgressPage {
         ProgressStyle.TEXT,
         left,
         y + 42,
-        w - 48 - 70);
+        w - 2 * side - 70);
     ProgressStyle.lines(
         g,
         texts.format("games.opponentsAbout", Opponents.ENOUGH),
@@ -604,32 +721,39 @@ final class ProgressGamesPage extends ProgressPage {
         ProgressStyle.MUTED,
         left,
         y + 78,
-        w - 48);
+        w - 2 * side);
     if (!on) return;
-    double line = y + 144;
+    double line = y + 144 + (slim ? ABOUT : 0);
     if (opponents.all() > 0) {
       String known =
           texts.format("games.known", texts.count(opponents.known()), texts.count(opponents.all()));
       double kw =
           ProgressStyle.fitted(
-              g, known, true, ProgressStyle.BODY, ProgressStyle.TEXT, left, line, (w - 48) * 0.75);
+              g,
+              known,
+              true,
+              ProgressStyle.BODY,
+              ProgressStyle.TEXT,
+              left,
+              line,
+              (w - 2 * side) * 0.75);
       ProgressArt.bar(
           g,
           left + kw + 16,
           line - 10,
-          w - 48 - kw - 16,
+          w - 2 * side - kw - 16,
           8,
           opponents.known() / (double) opponents.all(),
           ProgressStyle.JADE);
     }
     ProgressStyle.fitted(
-        g, doing(), false, ProgressStyle.BODY, ProgressStyle.MUTED, left, line + 27, w - 48);
+        g, doing(), false, ProgressStyle.BODY, ProgressStyle.MUTED, left, line + 27, w - 2 * side);
     List<String> depths = Arrays.stream(DEPTHS).map(d -> texts.get("people.depth." + d)).toList();
     double tw = tabsWidth(g, depths);
     double depth = left;
     String about = texts.get("games.depth");
     double aw = ProgressStyle.width(g, about, false, ProgressStyle.BODY);
-    if (aw + 22 + tw <= w - 48) {
+    if (aw + 22 + tw <= w - 2 * side) {
       ProgressStyle.text(
           g, about, false, ProgressStyle.BODY, ProgressStyle.MUTED, left, y + h - 28);
       depth += aw + 22;
@@ -639,8 +763,8 @@ final class ProgressGamesPage extends ProgressPage {
 
   /** What is going on about the opponents. */
   private String doing() {
-    OpponentScout.Doing doing = opponents.doing();
-    return doing == OpponentScout.Doing.FAILED
+    ScoutState.Doing doing = opponents.doing();
+    return doing == ScoutState.Doing.FAILED
         ? texts.format("failed", opponents.detail())
         : texts.format("games.doing." + doing.name().toLowerCase(Locale.ROOT), opponents.detail());
   }
@@ -654,10 +778,22 @@ final class ProgressGamesPage extends ProgressPage {
 
   // ---- the games
 
+  /** The height above the list: where the words are short of room its choices have a line. */
+  private double listHead() {
+    return LIST_HEAD + (slim && kinds().size() > 1 ? 40 : 0);
+  }
+
+  /** What the list can hold, if there is any of it. */
+  private List<Shown> kinds() {
+    List<Shown> kinds = new ArrayList<>(List.of(Shown.ALL));
+    for (Shown more : List.of(Shown.NEW, Shown.UNDATED)) if (!rows(more).isEmpty()) kinds.add(more);
+    return kinds;
+  }
+
   private void table(Graphics2D g, double x, double y, double w) {
-    double h = LIST_HEAD + Math.max(1, listed.size()) * ROW + 12.0;
+    double h = listHead() + Math.max(1, listed.size()) * rowHeight + 12.0;
     ProgressStyle.card(g, x, y, w, h, ProgressStyle.CARD);
-    double right = x + w - 24;
+    double right = x + w - side;
     String played = texts.get("playedAt");
     double pw = ProgressStyle.width(g, played, false, ProgressStyle.BODY);
     if (!listed.isEmpty()) {
@@ -670,23 +806,23 @@ final class ProgressGamesPage extends ProgressPage {
             true,
             ProgressStyle.HEAD - 2,
             ProgressStyle.TEXT,
-            x + 24,
+            x + side,
             y + 38,
-            right - pw - 24 - x - 24);
-    List<Shown> which = new ArrayList<>(List.of(Shown.ALL));
-    List<String> names = new ArrayList<>(List.of(texts.get("games.all")));
-    for (Shown more : List.of(Shown.NEW, Shown.UNDATED)) {
-      int count = rows(more).size();
-      if (count == 0) continue;
-      which.add(more);
-      names.add(
-          texts.format(more == Shown.NEW ? "games.new" : "games.undated", texts.count(count)));
-    }
+            right - pw - 24 - x - side);
+    List<Shown> which = kinds();
     if (which.size() > 1) {
-      double tw = tabsWidth(g, names);
-      tabs(g, names, which.indexOf(shown), x + 24 + all + 40 + tw, y + 38, i -> show(which.get(i)));
+      List<String> names = which.stream().map(this::kind).toList();
+      double from = x + side + (slim ? 0 : all + 40);
+      double line = y + (slim ? 78 : 38);
+      tabs(
+          g,
+          names,
+          which.indexOf(shown),
+          from + tabsWidth(g, names),
+          line,
+          i -> show(which.get(i)));
     }
-    double top = y + LIST_HEAD;
+    double top = y + listHead();
     if (listed.isEmpty()) {
       ProgressStyle.fitted(
           g,
@@ -694,18 +830,27 @@ final class ProgressGamesPage extends ProgressPage {
           false,
           ProgressStyle.BODY,
           ProgressStyle.MUTED,
-          x + 24,
+          x + side,
           top + 28,
-          w - 48);
+          w - 2 * side);
       return;
     }
     Rectangle view = getVisibleRect();
     if (view.isEmpty()) view = new Rectangle(0, 0, getWidth(), getHeight());
-    int first = (int) Math.max(0, (view.y - top) / ROW);
-    int last = (int) Math.min(listed.size() - 1, (view.y + view.height - top) / ROW);
+    int first = (int) Math.max(0, (view.y - top) / rowHeight);
+    int last = (int) Math.min(listed.size() - 1, (view.y + view.height - top) / rowHeight);
     for (int i = first; i <= last; i++) {
-      row(g, listed.get(i), i, x, top + i * ROW, w, shown == Shown.NEW);
+      row(g, listed.get(i), i, x, top + i * rowHeight, w, shown == Shown.NEW);
     }
+  }
+
+  private String kind(Shown which) {
+    String count = texts.count(rows(which).size());
+    return switch (which) {
+      case ALL -> texts.get("games.all");
+      case NEW -> texts.format("games.new", count);
+      case UNDATED -> texts.format("games.undated", count);
+    };
   }
 
   private static final double DATE = 140;
@@ -718,21 +863,25 @@ final class ProgressGamesPage extends ProgressPage {
    */
   private void row(
       Graphics2D g, ProgressGames.Row r, int i, double x, double y, double w, boolean fresh) {
-    boolean over = over(x, y, w, ROW);
+    boolean over = over(x, y, w, rowHeight);
     boolean marked = !fresh && seen.contains(r.id());
     if (over || marked) {
       g.setColor(over ? ProgressStyle.RAISED : new Color(0xE9, 0xF2, 0xE2));
-      g.fill(new RoundRectangle2D.Double(x + 8, y + 1, w - 16, ROW - 2, 16, 16));
+      g.fill(new RoundRectangle2D.Double(x + 8, y + 1, w - 16, rowHeight - 2, 16, 16));
     } else if (i > 0) {
       g.setColor(ProgressStyle.TRACK);
       g.setStroke(new BasicStroke(1.2f));
-      g.draw(new Line2D.Double(x + 24, y, x + w - 24, y));
+      g.draw(new Line2D.Double(x + side, y, x + w - side, y));
     }
     double base = y + ROW / 2.0 + 6.5;
     zone(
-        new Rectangle((int) x, (int) y, (int) w, ROW),
+        new Rectangle((int) x, (int) y, (int) w, rowHeight),
         () -> host.openGame(r.id()),
         from(r.source()));
+    if (slim) {
+      twoLines(g, r, x + side, x + w - side, y, fresh);
+      return;
+    }
     date(g, r, x + 24, y, base, fresh);
     double left = x + 24 + DATE + 20;
     double right = x + w - 24;
@@ -768,19 +917,39 @@ final class ProgressGamesPage extends ProgressPage {
 
   private static final double LEVEL = 150;
 
+  /** A game on a phone: who and how strong above, when and how it ended below. */
+  private void twoLines(
+      Graphics2D g, ProgressGames.Row r, double left, double right, double y, boolean fresh) {
+    int body = ProgressStyle.BODY;
+    double above = y + 30;
+    double below = y + 57;
+    if (fresh && r.nameless()) {
+      double at = right - Math.min(DATE, ProgressStyle.width(g, day(r), r.day() == null, body));
+      source(g, r, left, above, at - 12 - left);
+      date(g, r, at, y, above, true);
+      sides(g, r, left, right, y + 38);
+      return;
+    }
+    double level = 0;
+    if (r.side() != 0) {
+      level(g, r, right, above);
+      level = Math.min(LEVEL, levelWidth(g, r)) + 14;
+      opponent(g, r, left, y + 24 - ROW / 2.0, above, right - level - left);
+    } else {
+      both(g, r, left, y + 24 - ROW / 2.0, above, right - left);
+    }
+    date(g, r, left + 28, y + TALL_ROW - ROW, below, fresh);
+    if (r.outcome() != 0) {
+      outcome(g, r, right - ProgressStyle.width(g, ended(r), true, body), below);
+    } else {
+      ProgressStyle.right(g, r.result(), false, body, ProgressStyle.MUTED, right, below);
+    }
+  }
+
   /** A game of which only the player knows who played it; the answer can be changed. */
   private void asks(
       Graphics2D g, ProgressGames.Row r, double left, double right, double y, double base) {
-    String black = texts.get("games.black");
-    String white = texts.get("games.white");
-    double at = right - sideWidth(g, white);
-    side(g, white, false, at, y + 5, r);
-    at -= sideWidth(g, black) + 8;
-    side(g, black, true, at, y + 5, r);
-    String you = texts.get("games.side");
-    double yw = ProgressStyle.width(g, you, false, ProgressStyle.BODY);
-    at -= yw + 12;
-    ProgressStyle.text(g, you, false, ProgressStyle.BODY, ProgressStyle.TEXT, at, base);
+    double at = sides(g, r, left, right, y + 5);
     double rw = ProgressStyle.width(g, r.result(), false, ProgressStyle.BODY);
     if (rw > 0 && at - 24 - rw - left > 180) {
       ProgressStyle.right(
@@ -788,6 +957,22 @@ final class ProgressGamesPage extends ProgressPage {
       at -= 24 + rw;
     }
     source(g, r, left, base, at - 16 - left);
+  }
+
+  /** "You were" and the two stones, ending at {@code right}; returns where it begins. */
+  private double sides(Graphics2D g, ProgressGames.Row r, double left, double right, double y) {
+    String black = texts.get("games.black");
+    String white = texts.get("games.white");
+    double at = right - sideWidth(g, white);
+    side(g, white, false, at, y, r);
+    at -= sideWidth(g, black) + 8;
+    side(g, black, true, at, y, r);
+    String you = texts.get("games.side");
+    double yw = ProgressStyle.width(g, you, false, ProgressStyle.BODY);
+    at = slim ? left : at - yw - 12;
+    ProgressStyle.text(
+        g, you, false, ProgressStyle.BODY, ProgressStyle.TEXT, at, y + (ROW - 10) / 2.0 + 6.5);
+    return at;
   }
 
   private void source(Graphics2D g, ProgressGames.Row r, double x, double base, double room) {
@@ -874,13 +1059,23 @@ final class ProgressGamesPage extends ProgressPage {
     if (r.outcome() == 0) return;
     ProgressStyle.fitted(
         g,
-        texts.get(r.outcome() > 0 ? "legend.won" : "legend.lost"),
+        ended(r),
         true,
         ProgressStyle.BODY,
         r.outcome() > 0 ? ProgressStyle.UP : ProgressStyle.DOWN,
         x,
         base,
         74);
+  }
+
+  private String ended(ProgressGames.Row r) {
+    return texts.get(r.outcome() > 0 ? "legend.won" : "legend.lost");
+  }
+
+  private double levelWidth(Graphics2D g, ProgressGames.Row r) {
+    MyGame game = played.get(r.id());
+    return ProgressStyle.width(
+        g, game == null ? why(r) : texts.level(game.shown()), game != null, ProgressStyle.BODY);
   }
 
   /** How strong the player was in it, or why that is not known. */
@@ -897,6 +1092,10 @@ final class ProgressGamesPage extends ProgressPage {
     ProgressStyle.fitted(g, why, false, body, ProgressStyle.MUTED, right - ww, base, LEVEL);
   }
 
+  private String day(ProgressGames.Row r) {
+    return r.day() == null ? texts.get("games.setDate") : texts.dayAndYear(r.day());
+  }
+
   /** The day, which a click corrects. */
   private void date(
       Graphics2D g, ProgressGames.Row r, double x, double y, double base, boolean fresh) {
@@ -906,18 +1105,9 @@ final class ProgressGamesPage extends ProgressPage {
         day == null
             ? over ? ProgressStyle.JADE : ProgressStyle.HONEY
             : over ? ProgressStyle.UP : ProgressStyle.MUTED;
-    double w =
-        ProgressStyle.fitted(
-            g,
-            day == null ? texts.get("games.setDate") : texts.dayAndYear(day),
-            day == null,
-            ProgressStyle.BODY,
-            c,
-            x,
-            base,
-            DATE);
-    // of a game that has just come in the date is there to be checked
-    if (over || fresh) {
+    double w = ProgressStyle.fitted(g, day(r), day == null, ProgressStyle.BODY, c, x, base, DATE);
+    // of a game that has just come in the date is there to be checked; a finger cannot hover
+    if (over || fresh || slim) {
       g.setColor(over || day == null ? c : ProgressStyle.LINE);
       g.setStroke(new BasicStroke(1.4f));
       g.draw(new Line2D.Double(x, base + 5, x + w, base + 5));
@@ -930,7 +1120,7 @@ final class ProgressGamesPage extends ProgressPage {
 
   private String why(ProgressGames.Row r) {
     if (r.why() == null) return texts.get("people.ungraded");
-    GameRater.Unrated why = r.why();
+    Unrated why = r.why();
     return texts.get("games.why." + why.name().toLowerCase(Locale.ROOT));
   }
 }

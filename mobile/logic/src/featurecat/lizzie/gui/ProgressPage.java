@@ -64,6 +64,11 @@ abstract class ProgressPage extends JComponent {
   private final List<Zone> zones = new ArrayList<>();
   private final List<Rectangle> graphs = new ArrayList<>();
 
+  /** The height of a page without anything but words. */
+  private static final int NOTHING = 160;
+
+  private String said = "";
+
   /** The height at a width, until something changes. */
   private int measured = -1;
 
@@ -94,6 +99,11 @@ abstract class ProgressPage extends JComponent {
   void show(Progress progress) {
     data = progress;
     changed();
+  }
+
+  /** What there is to say while there is nothing to show. */
+  final void said(String words) {
+    said = words;
   }
 
   /** The page may have another height now. */
@@ -151,6 +161,7 @@ abstract class ProgressPage extends JComponent {
     zones.clear();
     graphs.clear();
     if (ready()) paint(g, getWidth(), getHeight());
+    else ProgressStyle.lines(g, said, false, ProgressStyle.BODY, ProgressStyle.TEXT, PAD + 4, 40, getWidth() - 2.0 * PAD - 8);
     g.dispose();
   }
 
@@ -225,10 +236,24 @@ abstract class ProgressPage extends JComponent {
   }
 
   final void button(Graphics2D g, String words, double x, double y, boolean main, Runnable press) {
+    button(g, words, x, y, main, ProgressStyle.CARD, press);
+  }
+
+  /**
+   * @param plain the surface of one that is not the main one
+   */
+  final void button(
+      Graphics2D g,
+      String words,
+      double x,
+      double y,
+      boolean main,
+      Color plain,
+      Runnable press) {
     double w = buttonWidth(g, words);
     g.setColor(main ? new Color(0x17, 0x5F, 0x3A) : ProgressStyle.LIP);
     g.fill(new RoundRectangle2D.Double(x, y + 3, w, BUTTON, 16, 16));
-    g.setColor(main ? ProgressStyle.UP : ProgressStyle.CARD);
+    g.setColor(main ? ProgressStyle.UP : plain);
     g.fill(new RoundRectangle2D.Double(x, y, w, BUTTON, 16, 16));
     ProgressStyle.centred(
         g,
@@ -284,6 +309,6 @@ abstract class ProgressPage extends JComponent {
   @Override
   public Dimension getPreferredSize() {
     int w = getParent() == null ? 370 : getParent().getWidth();
-    return new Dimension(w, ready() ? heightFor(w) : 0);
+    return new Dimension(w, ready() ? heightFor(w) : NOTHING);
   }
 }

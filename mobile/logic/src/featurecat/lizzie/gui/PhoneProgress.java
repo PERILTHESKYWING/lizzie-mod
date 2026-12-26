@@ -52,6 +52,18 @@ public final class PhoneProgress {
 
     void knock();
 
+    /** Lets the player pick kifus and sends them to the computer: "" when they are there. */
+    void kifus(PhoneDesk.Answer done);
+
+    /** The text of a game the player has copied. */
+    void copied(PhoneDesk.Answer sgf);
+
+    /** The game on the phone's board, or "". */
+    String board();
+
+    /** Asks the player for a line of text, or for a day. */
+    void write(String title, String about, String now, boolean day, PhoneDesk.Answer written);
+
     /** Something the player asked for could not be done. */
     void problem(String words);
 
@@ -81,6 +93,7 @@ public final class PhoneProgress {
   private static final Map<ProgressNav.Place, ProgressPage> PAGES =
       new EnumMap<>(ProgressNav.Place.class);
   private static PhonePlayerPage player;
+  private static PhoneGames games;
 
   /** The page of a player is on show, opened from the page {@link #place} says. */
   private static boolean onPlayer;
@@ -258,13 +271,7 @@ public final class PhoneProgress {
       seen = ProgressSeen.open(FOLDER);
       records = new PhoneRecords(FOLDER.resolve("records.json"));
       Desk desk = new Desk();
-      PAGES.put(ProgressNav.Place.OVERVIEW, new PhoneLevelPage(desk, to -> go(to.name())));
-      PAGES.put(ProgressNav.Place.TITLES, new PhoneTitlesPage(desk));
-      PAGES.put(ProgressNav.Place.FEATS, new PhoneFeatsPage(desk));
-      PAGES.put(ProgressNav.Place.GRAPHS, new PhoneGraphsPage(desk));
-      PAGES.put(ProgressNav.Place.MONTH, new PhoneMonthPage(desk, PhoneProgress::film));
-      PAGES.put(ProgressNav.Place.PLAYERS, new ProgressPlayersPage(desk, PhoneProgress::ask));
-      PAGES.put(ProgressNav.Place.WALL, new PhoneWallPage(desk));
+      for (ProgressNav.Place each : ProgressNav.Place.values()) PAGES.put(each, page(each, desk));
       player = new PhonePlayerPage(desk, new Players(), PhoneProgress::back);
       if (Files.exists(PACKED)) {
         try {
@@ -275,6 +282,26 @@ public final class PhoneProgress {
       }
     }
     holder.appendChild(stage.element());
+  }
+
+  /**
+   * The page of a place. A new place of the desktop's needs its line here, or the phone does not
+   * compile. Its page is the desktop's own one, if that lays out for a width of 345, too.
+   */
+  private static ProgressPage page(ProgressNav.Place place, Desk desk) {
+    return switch (place) {
+      case OVERVIEW -> new PhoneLevelPage(desk, to -> go(to.name()));
+      case GAMES -> {
+        games = new PhoneGames(desk, page, PhoneProgress::ask, FOLDER.resolve("games.json"));
+        yield games.page;
+      }
+      case TITLES -> new PhoneTitlesPage(desk);
+      case FEATS -> new PhoneFeatsPage(desk);
+      case GRAPHS -> new PhoneGraphsPage(desk);
+      case MONTH -> new PhoneMonthPage(desk, PhoneProgress::film);
+      case PLAYERS -> new ProgressPlayersPage(desk, PhoneProgress::ask);
+      case WALL -> new PhoneWallPage(desk);
+    };
   }
 
   /** The width in the desktop's pixels. */
@@ -398,6 +425,7 @@ public final class PhoneProgress {
     player.status(new ProgressFeed.Status(busy, words));
     if (!done) return;
     ((ProgressPlayersPage) PAGES.get(ProgressNav.Place.PLAYERS)).renew();
+    if (games.page.isShowing()) games.look();
     if (onPlayer) look();
   }
 

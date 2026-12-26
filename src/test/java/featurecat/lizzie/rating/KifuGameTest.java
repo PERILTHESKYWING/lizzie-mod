@@ -52,7 +52,7 @@ class KifuGameTest {
 
     assertEquals(13, g.size());
     assertArrayEquals(new String[] {"B", "K10"}, g.moves().get(0));
-    assertEquals(GameRater.Unrated.NOT_19, GameRater.unrated(g));
+    assertEquals(Unrated.NOT_19, GameRater.unrated(g));
   }
 
   @Test

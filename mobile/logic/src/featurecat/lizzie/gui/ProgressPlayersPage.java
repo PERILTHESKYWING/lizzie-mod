@@ -42,6 +42,7 @@ final class ProgressPlayersPage extends ProgressPage {
   }
 
   private static final String[] SORTS = {"games", "level", "name"};
+  static final int PAINTING = 92;
   private static final int SCENE = 72;
   private static final int HEAD = 60;
   private static final int ROW = 70;
