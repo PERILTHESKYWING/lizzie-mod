@@ -6,8 +6,9 @@ person: no store, no account, no server. It opens in the phone's browser, instal
 Screen** (iPhone) or **Install app** (Android), and then works without a connection.
 
 **The rule for changes: this is Lizzie, not an app of its own.** Colours, words, thresholds and
-drawing follow the desktop (`BoardRenderer`, `WinrateGraph`, `VariationTree`, `MoveListFrame`); where
-the phone needs something else, it is the layout. No intro, no decorative animation.
+drawing follow the desktop (`BoardRenderer`, `WinrateGraph`, `VariationTree`, `MoveListFrame`), and the
+training tools are the desktop's own code (see below); where the phone needs something else, it is the
+layout. No intro, no decorative animation.
 
 ## Layout
 
@@ -17,13 +18,42 @@ the phone needs something else, it is the layout. No intro, no decorative animat
 | `web/js/goban.js`, `graph.js`, `tree.js`, `panels.js` | what is drawn |
 | `web/js/kifu.js`, `sgf.js`, `position.js`, `board.js` | game records with branches, SGF with Lizzie's `LZ` analysis, rules |
 | `web/js/mcts.js`, `analysis.js`, `engine.js` | the search, Analyze and Auto analysis, the workers that run the networks |
-| `web/js/match.js`, `bot.js` | games against KataGo and the human-like network |
+| `web/js/match.js`, `bot.js`, `coach.js` | games against KataGo and the human-like network, the AI Coach beside them |
+| `web/js/tool.js`, `study.js`, `grill.js`, `practice.js`, `ask.js` | the training tools' place on the screen, and what they ask of the engine |
+| `web/js/tsumego.js`, `tsumego-worker.js` | the exact life-and-death solver, in a worker |
 | `web/js/pc.js`, `pair.js`, `outbox.js` | the computer that thinks for the phone: the line to it, the code, games on their way there |
 | `web/js/store.js`, `settings.js`, `fox.js` | games on the phone, settings, Fox's public game pages |
 | `web/engine/` | the network runner: `net.js`, `worker.js`, compiled `lznet*.wasm` |
 | `engine/` | C source of the runner, the network converter, build scripts |
+| `logic/` | makes the training tools of the desktop's Java |
 | `make_images.py` | makes `web/themes` and `web/icons` from the desktop's pictures |
-| `test/` | `npm --prefix mobile test` (needs Node 22, no packages) |
+| `test/` | `npm --prefix mobile test` (needs Node 22, no packages; the networks and the training tools made before) |
+
+## The training tools
+
+Grill Me, the Train menu, Practice, My Fox games, the ghost, the AI Coach, Player strength and the tsumego solver are not
+written again: `logic/build.sh` takes the desktop's classes named in `logic/sources.txt` and turns them into JavaScript
+with [TeaVM](https://teavm.org) (`web/logic/logic.js` and `tsumego.js`, not in the repository), so a fix on the desktop
+is a fix here and both always say the same.
+
+- `logic/src/page` is a small `java.awt` and `javax.swing` over the elements of a web page: every component is an
+  element, one that paints has a canvas. It has what the tools use and no more; the compiler names what is missing.
+- `logic/src/featurecat/lizzie` holds the few classes the phone has in its own way: `gui/PhoneBoard` and `PhoneDesk` (the
+  game and the window as the tools see them), `gui/PhoneCoach`, `PhoneReviewer` and `analysis/PhoneOpponent` (the coach's
+  game without the desktop's engine processes), `gui/PracticeWindow`, `gui/StrengthTool` (Player strength for one game and
+  one player; the library with everybody stays on the computer), and stand-ins for parts of Lizzie that are not here. A file
+  there takes the place of the desktop's file of that name.
+- `phoneapp/Logic` is what the page calls (`@JSExport`), `phoneapp/JsNode` how the tools see the page's game record.
+- Nothing may wait: a tool that asks gets its answer in a callback. That is why parts of the desktop's coach that only
+  think (`OpponentPick`, `JudgedMoves`, `HumanSlAnswers`) are classes of their own.
+- The tools' files (`/study/...`) are kept in the browser's database by `store.js`; the settings in `localStorage`.
+- `ask.js` answers the tools: from the computer when it is there, else with the phone's networks and fewer visits.
+
+Quiet music, Progress, the tsumego creator and the problem hunt are on the computer only.
+
+```sh
+mobile/logic/build.sh             # needs a JDK 21 and Maven; --words only the texts and pictures
+```
 
 ## The engine
 
@@ -62,7 +92,10 @@ scans it (`lib/jsqr.js`). `pc.js` opens a WebRTC data channel straight to the ad
 | `hello` | with `key`, first on every connection | `name`, `port`, `addresses` (kept, as they change) |
 | `wake` | start the engine | when it is ready |
 | `search` | a position with `visits`; also `ownership`, `policy`, `profile`, `only` or `without` some moves | `winrate`, `lead`, `moves` (and what was asked for), for the side to move |
-| `look` | what `profile` (`rank_5k`) would play | `policy`, `lead`, `ownership` |
+| `look` | what `profile` (`rank_5k`) would play (only older phones ask) | `policy`, `lead`, `ownership` |
+| `turn` | the coach's opponent is to move: `level`, `handicap` | KataGo's own answer, shortened |
+| `review` | the coach looks at a position: `profile`, `visits`, `seconds`, `ahead` | the same |
+| `player` | `name` on Fox | `uid`, empty when nobody has that name |
 | `save` | `game`, `day`, `title`, `sgf` | when it is written |
 
 An answer with `error` says what went wrong. Without the computer the phone uses its own networks; when it comes back,
@@ -80,11 +113,12 @@ an analysis that is still on moves over to it. Games wait in `outbox.js` until t
 
 ## Fox
 
-`h5.foxwq.com` answers a browser on any site, the lookup of a nickname does not. So the phone needs the
-number of the account (the desktop's Fox Kifu window shows it behind the name) or a share link.
+`h5.foxwq.com` answers a browser on any site, the lookup of a nickname does not: the computer does it. Without it the
+phone needs the number of the account (the desktop's Fox Kifu window shows it behind the name) or a share link.
 
 ## Credits
 
 [KataGo](https://github.com/lightvector/KataGo) by David J. Wu: networks and method. Font on the
 candidates: Open Sans SemiBold, cut to the characters used, from `src/main/resources/fonts`.
+[TeaVM](https://teavm.org) (Apache 2.0) turns the training tools into JavaScript; their fonts are the desktop's.
 [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe (Apache 2.0) reads the code.

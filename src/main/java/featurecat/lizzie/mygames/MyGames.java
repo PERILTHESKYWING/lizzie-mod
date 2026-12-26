@@ -99,6 +99,9 @@ public final class MyGames implements AutoCloseable {
   /** Only used on {@link #thread}. */
   private String uid = "";
 
+  /** What the records call the player; where the account was given as a number, another name. */
+  private String nick = "";
+
   private ScheduledFuture<?> checks;
 
   // Older games, read one at a time; only used on the thread
@@ -185,6 +188,7 @@ public final class MyGames implements AutoCloseable {
           older.clear();
           after = "0";
           uid = "";
+          nick = "";
           synchronized (this) {
             analysing = null;
           }
@@ -296,6 +300,7 @@ public final class MyGames implements AutoCloseable {
         uid = "";
         throw new NoSuchPlayer(name);
       }
+      if (nick.isEmpty()) nick = source.nick(name, uid);
       List<OpeningImporter.FoxGame> newest = source.games(uid, "0");
       for (OpeningImporter.FoxGame game : newest.subList(0, Math.min(NEWEST, newest.size()))) {
         boolean known;
@@ -304,6 +309,9 @@ public final class MyGames implements AutoCloseable {
         }
         if (!known) fetch(name, game, false);
       }
+    } catch (OpeningImporter.Later e) {
+      e.then(() -> onThread(this::check));
+      return;
     } catch (IOException | RuntimeException e) {
       LOG.info("Fox games of the player: {}", e.toString());
       failure = e;
@@ -328,10 +336,15 @@ public final class MyGames implements AutoCloseable {
         return;
       }
     }
+    OpeningImporter.FoxGame next = null;
     try {
-      OpeningImporter.FoxGame next = nextOlder();
+      next = nextOlder();
       if (next == null) return;
       fetch(name, next, true);
+    } catch (OpeningImporter.Later e) {
+      if (next != null) older.addFirst(next);
+      e.then(() -> onThread(this::readOlder));
+      return;
     } catch (IOException | RuntimeException e) {
       LOG.info("Older Fox games of the player: {}", e.toString()); // the next look goes on
       return;
@@ -360,7 +373,7 @@ public final class MyGames implements AutoCloseable {
   private void fetch(String name, OpeningImporter.FoxGame listed, boolean old) throws IOException {
     if (!listed.id().matches("[0-9A-Za-z_-]{1,64}")) return; // it becomes a file name
     String sgf = source.toSgf(source.download(listed.id()));
-    MyGame game = read(name, listed, sgf);
+    MyGame game = read(name, nick, listed, sgf);
     if (game == null) return; // not over yet: it is asked for again
     if (old) game = game.older();
     if (game.state() != MyGame.State.SKIPPED) write(file(game), sgf);
@@ -368,13 +381,13 @@ public final class MyGames implements AutoCloseable {
     if (!old) tellChanged();
   }
 
-  /** The game as this player's, or null while it has no result. */
-  static MyGame read(String name, OpeningImporter.FoxGame listed, String sgf) {
+  /** The game as that of the account, called {@code nick} there; null while it has no result. */
+  static MyGame read(String account, String nick, OpeningImporter.FoxGame listed, String sgf) {
     GameMetadata info = metadata(sgf);
     if (info == null || info.result().isBlank()) return null;
     PlayedGame played = PlayedGame.read(listed.id(), info, sgf);
-    boolean black = same(info.blackPlayer(), name);
-    boolean mine = black || same(info.whitePlayer(), name);
+    boolean black = same(info.blackPlayer(), nick);
+    boolean mine = black || same(info.whitePlayer(), nick);
     boolean good =
         mine
             && played != null
@@ -387,7 +400,7 @@ public final class MyGames implements AutoCloseable {
             ? (winner == 'B') == black ? MyGame.Result.WON : MyGame.Result.LOST
             : MyGame.Result.DRAW;
     return new MyGame(
-        name,
+        account,
         listed.id(),
         listed.date(),
         black,

@@ -136,7 +136,7 @@ record CoachPanelState(
   /**
    * @param text looks up a localized string by key, with an English fallback
    */
-  static CoachPanelState of(HumanSlGameController game, BinaryOperator<String> text) {
+  static CoachPanelState of(CoachGame game, BinaryOperator<String> text) {
     String opponent = game.opponentLabel();
     boolean humanBlack = game.humanPlaysBlack();
     String black = text.apply("CoachPanel.black", "Black");
@@ -171,7 +171,7 @@ record CoachPanelState(
       tone = Tone.ACTIVE;
     }
     boolean over = game.isGameOver();
-    MoveReviewer reviewer = game.moveReviewer();
+    JudgedMoves reviewer = game.judgedMoves();
     return new CoachPanelState(
         MessageFormat.format(text.apply("CoachPanel.opponent", "{0} AI"), opponent),
         (humanBlack
@@ -201,8 +201,7 @@ record CoachPanelState(
   }
 
   /** How it plays: its style, or when that is natural, like a player of the rank. */
-  private static String character(
-      HumanSlGameController game, String opponent, BinaryOperator<String> text) {
+  private static String character(CoachGame game, String opponent, BinaryOperator<String> text) {
     String style = game.opponentStyle();
     return style != null
         ? style
@@ -211,10 +210,7 @@ record CoachPanelState(
   }
 
   private static WinChance winChance(
-      HumanSlGameController game,
-      MoveReviewer reviewer,
-      String opponent,
-      BinaryOperator<String> text) {
+      CoachGame game, JudgedMoves reviewer, String opponent, BinaryOperator<String> text) {
     if (reviewer != null) {
       double marked =
           game.isAwaitingDecision()
@@ -237,10 +233,7 @@ record CoachPanelState(
   }
 
   private static MoveCard moveCard(
-      HumanSlGameController game,
-      MoveReviewer reviewer,
-      String opponent,
-      BinaryOperator<String> text) {
+      CoachGame game, JudgedMoves reviewer, String opponent, BinaryOperator<String> text) {
     String lastMove = game.lastHumanMoveText();
     if (lastMove == null) {
       return null;
@@ -275,8 +268,7 @@ record CoachPanelState(
         false);
   }
 
-  private static Prompt prompt(
-      HumanSlGameController game, String opponent, BinaryOperator<String> text) {
+  private static Prompt prompt(CoachGame game, String opponent, BinaryOperator<String> text) {
     CoachAssist assist = game.assist();
     Optional<MoveFeedback> blunder = assist.decision();
     if (game.isAwaitingDecision() && blunder.isPresent()) {
@@ -423,7 +415,7 @@ record CoachPanelState(
   }
 
   private static Summary summary(
-      HumanSlGameController game, MoveReviewer reviewer, BinaryOperator<String> text) {
+      CoachGame game, JudgedMoves reviewer, BinaryOperator<String> text) {
     GameResult result = game.result();
     String headline;
     boolean won = false;
@@ -480,7 +472,7 @@ record CoachPanelState(
                 CoachButton.Kind.SECONDARY)));
   }
 
-  private static History history(MoveReviewer reviewer, boolean over, BinaryOperator<String> text) {
+  private static History history(JudgedMoves reviewer, boolean over, BinaryOperator<String> text) {
     List<Tally> tallies = new ArrayList<>();
     for (MoveVerdict verdict : MoveVerdict.values()) {
       tallies.add(new Tally(verdict, verdictLabel(verdict, text), reviewer.count(verdict)));

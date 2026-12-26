@@ -189,26 +189,21 @@ test('a whole game goes on when the computer comes back', async () => {
   assert.equal(home.lines.length, 2);
 });
 
-test('bots play from the computer, and from the phone when it is gone', async () => {
-  const policy = Array(82).fill(0);
-  policy[50] = 1;
-  const home = await paired((q) => (q.do === 'search' ? found(q, 1, 33) : q.do === 'look' ? { visits: 1, winrate: 0.5, lead: 0, policy, ownership: Array(81).fill(0) } : {}));
+test('KataGo plays from the computer, and from the phone when it is gone', async () => {
+  const home = await paired((q) => (q.do === 'search' ? found(q, 1, 33) : {}));
   await home.pc.wake();
-  const own = { look: async () => ({ policy: Float32Array.from(policy.map((_, i) => (i === 60 ? 1 : 0))), blackLead: 0, blackWin: 0.5, ownership: new Float32Array(81) }), lanes: 1 };
-  const play = async (bot) => {
+  const own = { look: async () => ({ policy: Float32Array.from({ length: 82 }, (_, i) => (i === 60 ? 1 : 0)), blackLead: 0, blackWin: 0.5, ownership: new Float32Array(81) }), lanes: 1 };
+  const play = async (visits) => {
     const k = new Kifu({ size: 9 });
-    const m = new Match({ bot, colour: BLACK }, { onMove: (p, n) => (k.current = k.add(n, p)), onEnd: () => {}, onState: () => {}, engines: { human: own, kata: own }, pc: home.pc, pause: 0 });
+    const m = new Match({ bot: { kind: 'katago', visits }, colour: BLACK }, { onMove: (p, n) => (k.current = k.add(n, p)), onEnd: () => {}, onState: () => {}, engine: own, pc: home.pc, pause: 0 });
     await m.turn(k);
     return k.current.move.point;
   };
-  assert.equal(await play({ kind: 'katago', visits: 500 }), 33);
+  assert.equal(await play(500), 33);
   assert.equal(home.asked.at(-1).visits, 500);
-  assert.equal(await play({ kind: 'human', rank: '5k' }), 50);
-  assert.equal(home.asked.at(-1).profile, 'rank_5k');
   home.pc.hold(true);
   home.leave();
-  assert.equal(await play({ kind: 'human', rank: '5k' }), 60);
-  assert.equal(await play({ kind: 'katago', visits: 4 }), 60);
+  assert.equal(await play(4), 60);
 });
 
 test('KataGo over there gets the stones, the moves since, and a komi that counts what it cannot see', () => {

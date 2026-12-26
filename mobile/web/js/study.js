@@ -1,0 +1,292 @@
+import { Asker, NO_HUMAN } from './ask.js';
+import { BLACK, WHITE } from './board.js';
+import { human } from './engine.js';
+import * as fox from './fox.js';
+import { WORDS } from '../logic/words.js';
+import { logic } from './logic.js';
+import { Practice } from './practice.js';
+import * as sgf from './sgf.js';
+import * as store from './store.js';
+import { round } from './tool.js';
+import { dialog, el, note } from './ui.js';
+
+/**
+ * The desktop's Train menu. Its tools are the desktop's own (mobile/logic) and draw themselves into
+ * the panel below the board; this is their window: the board, the engine and the place they get.
+ */
+
+/** The width of the tools' column on the desktop; here it is as wide as the phone. */
+const COLUMN = 340;
+export const LARGEST = 1.25;
+/** The room above the first line, see .column. */
+const TOP = 12;
+/** The folder of the tools' files, and how often it is looked at while a tool is open. */
+const FOLDER = '/study';
+const KEEP = 5000;
+/** Where the tools' settings are, see Config of mobile/logic. */
+const SETTINGS = 'lizzie-study';
+const FACES = [['500', 'Medium'], ['700', 'Bold']];
+
+/** The games and puzzles that come with Lizzie. */
+const PRACTICE = ['/practice/classics.txt', '/practice/puzzles.jsonl'];
+/** What grades a game; the desktop's own model. */
+const STRENGTH = ['/models/strength/xgboost20tun_booster.json', '/models/strength/xgboost20tun_residual_calibrator.json'];
+
+/** Fetches files that the desktop's code finds in its own jar. */
+async function bring(paths) {
+  const files = window.lizzieFiles ||= {};
+  await Promise.all(paths.map(async (path) => {
+    if (files[path]) return;
+    const answer = await fetch(`logic${path}`);
+    if (!answer.ok) throw new Error('A part of Lizzie could not be loaded.');
+    files[path] = await answer.text();
+  }));
+}
+
+async function fonts() {
+  await Promise.all(FACES.map(async ([weight, name]) => {
+    const face = new FontFace('Lizzie Study', `url(logic/BarlowSemiCondensed-${name}.ttf)`, { weight });
+    document.fonts.add(await face.load());
+  }));
+}
+
+export class Study {
+  /** @param desk the board and the analysis of the app, see app.js */
+  constructor(desk) {
+    this.desk = desk;
+    this.look = 'study';
+    /** Whether the engine's moves stay out of sight. */
+    this.hidden = false;
+    this.panel = el('div', { className: 'column' });
+    this.over = el('div', { className: 'over' });
+    this.asker = new Asker({ pc: desk.pc });
+    this.scale = 0;
+    this.fitted = '';
+    this.code = null;
+    this.kept = {};
+    this.practice = new Practice(desk, this);
+  }
+
+  /** The tools' code, from the first use on. */
+  load() {
+    this.loading ||= this.start().catch((error) => {
+      this.loading = null;
+      throw error;
+    });
+    return this.loading;
+  }
+
+  async start() {
+    const [code, files] = await Promise.all([logic(), store.files(), bring(PRACTICE), fonts()]);
+    for (const { path, text } of files) code.fileWrite(path, text);
+    this.kept = JSON.parse(code.files(FOLDER));
+    window.lizzieWords = WORDS;
+    window.lizzieSays = note;
+    window.lizzieShare = (name, bytes) => this.share(new File([bytes.slice()], name, { type: 'image/gif' }));
+    document.body.append(this.over);
+    this.code = code;
+    this.game();
+    code.study(this.page(), this.panel, this.over);
+    this.size();
+    setInterval(() => this.keep(), KEEP);
+    document.addEventListener('visibilitychange', () => this.keep());
+  }
+
+  /** Holds on to the files that changed: the tools have them only as long as the page is open. */
+  keep() {
+    const now = JSON.parse(this.code.files(FOLDER));
+    for (const [path, mark] of Object.entries(now)) {
+      if (this.kept[path] !== mark) store.keepFile(path, this.code.fileRead(path)).catch(() => {});
+    }
+    for (const path of Object.keys(this.kept)) if (!(path in now)) store.dropFile(path).catch(() => {});
+    this.kept = now;
+  }
+
+  /** A film that is ready; the phone's share sheet opens only for a finger. */
+  share(file) {
+    const film = URL.createObjectURL(file);
+    dialog(WORDS['Study.reel'], () => el('img', { className: 'film', src: film, alt: '' }), [
+      ['Close', null], ['Share', () => this.desk.hand(file), true],
+    ]).then(() => URL.revokeObjectURL(film));
+  }
+
+  /** Whether every new position gives you time to think, also while the tools are not loaded. */
+  get thinks() {
+    if (this.code) return this.code.studyThinks();
+    try {
+      return !!JSON.parse(localStorage.getItem(SETTINGS))['think-first'];
+    } catch {
+      return false;
+    }
+  }
+
+  async think(on) {
+    await this.load();
+    this.code.studyThink(on);
+  }
+
+  /** Tells the tools how large the board of the game is. */
+  game() {
+    const { size } = this.desk.kifu;
+    if (this.board === size) return;
+    this.board = size;
+    this.code.studyGame(size);
+  }
+
+  page() {
+    const { desk } = this;
+    const board = {
+      root: () => desk.kifu.root,
+      current: () => desk.kifu.current,
+      show: (node) => desk.go(node),
+      play: (point) => desk.put(point),
+      remove: (node) => desk.drop(node),
+      problems: () => '[]',
+      keepAnalysing: () => {},
+      analyse: (visits) => desk.analyse(visits),
+      analysing: () => !!desk.analysis.auto,
+      hide: () => {},
+      refresh: () => desk.refresh(),
+      relayout: () => desk.refresh(),
+      player: (black) => desk.kifu.info[black ? 'black' : 'white'] || '',
+    };
+    return {
+      board: () => board,
+      ask: (query, dropped, answer) => this.asker.ask(JSON.parse(query), () => dropped()).then(
+        (found) => answer(JSON.stringify(found), null),
+        (error) => answer(null, error.message || String(error)),
+      ),
+      far: () => desk.pc.awake && desk.pc.human,
+      question: (node) => JSON.stringify(desk.kifu.question(node)),
+      result: () => desk.kifu.info.result || '',
+      place: () => JSON.stringify(this.place()),
+      room: () => JSON.stringify([innerWidth, innerHeight - this.foot()]),
+      stone: (black, size) => desk.goban.stone(black ? BLACK : WHITE, 0, size),
+      wood: () => desk.goban.images && desk.goban.images.board,
+      hideSuggestions: (hidden) => {
+        this.hidden = hidden;
+        desk.refresh();
+      },
+      boardTaken: () => desk.taken(),
+      openGame: (record, then) => desk.open(record).then((there) => there && then()),
+      grill: (mistakes) => desk.grill(mistakes),
+      read: (record) => sgf.parse(record).root,
+      playGhost: () => desk.playGhost(),
+      openMyGames: () => this.open('fox'),
+      fox: (what, of, after, answer) => fox.forTools(what, of, after, desk.pc).then(
+        (found) => answer(found, null),
+        (error) => answer(null, error.message || String(error)),
+      ),
+      humanNetwork: (done) => {
+        human.start().then(() => done(null, null), (error) => done(null, error.message));
+      },
+    };
+  }
+
+  /** The board on the screen and the first of its lines, in points of the screen. */
+  place() {
+    const { goban } = this.desk;
+    const box = goban.canvas.getBoundingClientRect();
+    const { dpr } = goban;
+    return [box.left, box.top, box.width, box.height, goban.x(0) / dpr, goban.y(0) / dpr, goban.square / dpr];
+  }
+
+  foot() {
+    const control = document.getElementById('control');
+    return control.offsetHeight ? innerHeight - control.getBoundingClientRect().top : 0;
+  }
+
+  /** The tools are as wide as the panel, larger than on the desktop as far as `most` goes. */
+  size(most = LARGEST) {
+    const width = document.getElementById('tool').clientWidth || innerWidth;
+    const scale = Math.max(0.9, Math.min(most, width / COLUMN));
+    const sized = `${scale} ${innerWidth} ${innerHeight} ${this.foot()}`;
+    if (sized === this.sized) return;
+    Object.assign(this, { scale, sized });
+    this.code.studySize(scale);
+  }
+
+  /** The width and the height for a column in its holder, in pixels of the desktop. */
+  room(holder) {
+    const { clientWidth: width, clientHeight: height } = holder;
+    return [Math.floor(width / this.scale), Math.floor((height - TOP) / this.scale) - 1];
+  }
+
+  fit() {
+    this.size();
+    const room = this.room(this.panel.parentElement);
+    const fitted = [this.scale, ...room].join();
+    if (fitted === this.fitted) return;
+    this.fitted = fitted;
+    this.code.studyFit(...room);
+  }
+
+  /** Opens a tool of the menu by its name in PhoneStudy; false when it did not take the panel. */
+  async open(tool) {
+    if (tool === 'practice') {
+      await this.practice.open();
+      return true;
+    }
+    await this.load();
+    if (tool === 'strength') await bring(STRENGTH);
+    this.game();
+    this.code.studyOpen(tool);
+    if (this.code.studyTitle() === null) return false;
+    if (this.desk.place.tool !== this) this.desk.place.open(this);
+    else this.panel.parentElement.scrollTop = 0;
+    this.desk.refresh();
+    return true;
+  }
+
+  /** The app has painted: another position may be on the board, or more is known of this one. */
+  seen() {
+    if (!this.code) return;
+    this.game();
+    this.code.studyLook();
+  }
+
+  /* ---- the place of the tool, see ToolPlace ---- */
+
+  key() {
+    return this.code.studyTitle();
+  }
+
+  head() {
+    return [el('h1', {}, this.code.studyTitle()), round('cross', 'Close', () => this.desk.closeTool())];
+  }
+
+  body() {
+    return [this.panel];
+  }
+
+  live() {
+    if (this.code.studyTitle() === null) this.desk.closeTool();
+    else {
+      /* the film has a board of its own */
+      this.desk.place.app.classList.toggle('film', this.code.studyTitle() === WORDS['Study.reel']);
+      this.fit();
+    }
+  }
+
+  paint(goban) {
+    this.code.studyPaint(goban.ctx, goban.x(0), goban.y(0), goban.square);
+  }
+
+  canAim(point) {
+    const { board, toMove } = this.desk.kifu.current;
+    return board.legal(point, toMove) || !!board.stones[point];
+  }
+
+  tap(point) {
+    if (!this.code.studyTap(point)) this.desk.play(point);
+  }
+
+  get candidates() {
+    return true;
+  }
+
+  close() {
+    this.desk.place.app.classList.remove('film');
+    this.code.studyClose();
+  }
+}

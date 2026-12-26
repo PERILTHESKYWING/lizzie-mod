@@ -1,6 +1,6 @@
 import { BLACK, PASS } from './board.js';
-import { choose, count, gives, settled } from './bot.js';
-import { human, kata } from './engine.js';
+import { count, gives, settled } from './bot.js';
+import { kata } from './engine.js';
 import { Search } from './mcts.js';
 
 /** A bot answers at once when it is quick; a person takes a moment. */
@@ -9,84 +9,145 @@ const PAUSE = 450;
 const MOST_HERE = 200;
 const wait = (ms) => new Promise((yes) => setTimeout(yes, ms));
 
-/** A game against KataGo or the human-like network, played on the record that is open. */
+/** The AI plays its reply when the rating of your move takes longer than this. */
+const PATIENCE = 4000;
+
+/** A game against KataGo or the human-like opponent, played on the record that is open. */
 export class Match {
-  /** @param bot {kind: 'katago', visits} or {kind: 'human', rank}; colour: the bot's */
-  constructor({ bot, colour }, { onMove, onEnd, onState, engines = { human, kata }, pc = null, pause = PAUSE }) {
-    Object.assign(this, { bot, colour, onMove, onEnd, onState, engines, pc, pause });
+  /**
+   * @param bot {kind: 'katago', visits} or {kind: 'human', level, style, mode, name}; colour: the bot's;
+   *   kept: what the coach knew of the game when it was put away
+   * @param coach (match) => promise of the Coach of a game with the human-like opponent
+   */
+  constructor({ bot, colour, kept = null }, { onMove, onEnd, onState, coach = null, engine = kata, pc = null, pause = PAUSE }) {
+    Object.assign(this, { bot, colour, kept, onMove, onEnd, onState, engine, pc, pause });
     this.thinking = false;
     this.over = false;
     this.error = null;
     this.run = 0;
-    /** What the bot thought of its game after each of its moves: {win, lead} of Black. */
+    /** The human-like opponent, once its code is there. */
+    this.coach = null;
+    this.coaching = bot.kind === 'human' ? coach : null;
+    /** The AI's reply while you decide about your blunder: {node, answer}. */
+    this.held = null;
+    /** What KataGo thought of its game after each of its moves: {win, lead} of Black. */
     this.looks = [];
   }
 
   get name() {
-    return this.bot.kind === 'human' ? `HumanSL ${this.bot.rank}` : 'KataGo';
-  }
-
-  get engine() {
-    return this.bot.kind === 'human' ? this.engines.human : this.engines.kata;
+    return this.bot.kind === 'human' ? this.bot.name || 'HumanSL' : 'KataGo';
   }
 
   stop() {
     this.run++;
     this.thinking = false;
+    this.held = null;
   }
 
-  /** Answers when it is the bot's turn. */
+  /** What the coach needs to go on with this game another day. */
+  keep() {
+    return this.coach ? this.coach.keep() : this.kept;
+  }
+
+  async ready() {
+    if (!this.coaching || this.coach) return;
+    this.coach = await this.coaching(this);
+  }
+
+  /** Goes on from the position on the board: the AI answers, or it is your turn. */
   async turn(kifu) {
     if (this.over) return;
     const node = kifu.current;
+    const run = ++this.run;
+    const from = performance.now();
+    this.held = null;
+    this.error = null;
+    const mine = node.toMove === this.colour;
+    this.thinking = mine && !kifu.over();
+    this.onState();
+    try {
+      await this.ready();
+    } catch (error) {
+      if (run === this.run) this.fail(error);
+      return;
+    }
+    if (run !== this.run) return;
+    const { coach } = this;
     if (kifu.over()) {
       this.finish(kifu);
       return;
     }
-    if (node.toMove !== this.colour) return;
-    const run = ++this.run;
+    if (!mine) {
+      if (coach) coach.turn(node);
+      this.onState();
+      return;
+    }
+    let answer;
+    if (coach) {
+      const yours = node.move && node.move.colour !== this.colour;
+      if (yours) coach.played(node);
+      answer = coach.reply(node);
+      answer.catch(() => {});
+      this.onState();
+      if (yours && (await Promise.race([coach.judged(), wait(PATIENCE)])) === 'blunder') {
+        if (run !== this.run) return;
+        coach.hold();
+        this.held = { node, answer };
+        this.thinking = false;
+        this.onState();
+        return;
+      }
+    } else answer = this.katago(kifu);
+    await this.give(kifu, node, answer, run, from);
+  }
+
+  /** You keep your blunder, and the AI plays its reply. */
+  async goOn(kifu) {
+    if (!this.held) return;
+    const { node, answer } = this.held;
+    this.held = null;
+    this.coach.goOn();
     this.thinking = true;
-    this.error = null;
     this.onState();
-    const from = performance.now();
+    await this.give(kifu, node, answer, this.run, performance.now());
+  }
+
+  async give(kifu, node, answer, run, from) {
     let move;
     try {
-      move = await (this.bot.kind === 'human' ? this.person(kifu) : this.katago(kifu));
-      const left = this.pause - (performance.now() - from);
+      move = await answer;
+      const left = (move.pause ?? this.pause) - (performance.now() - from);
       if (left > 0) await wait(left);
     } catch (error) {
-      if (run !== this.run) return;
-      this.thinking = false;
-      this.error = error.message;
-      this.onState();
+      if (run === this.run) this.fail(error);
       return;
     }
     if (run !== this.run) return;
     this.thinking = false;
-    this.looks.push(move.look);
-    if (gives(kifu.size, node.number, this.colour, this.looks)) {
+    if (move.look) this.looks.push(move.look);
+    if (move.resign || (move.look && gives(kifu.size, node.number, this.colour, this.looks))) {
       this.end({ result: `${this.colour === BLACK ? 'W' : 'B'}+R` });
       return;
     }
     const next = this.onMove(move.point, node);
-    if (next && kifu.over(next)) this.finish(kifu, next);
-  }
-
-  async person(kifu) {
-    const { move, look } = await choose(kifu.position(), this.bot.rank, (p, o) => this.look(p, o));
-    return { point: move, look: { win: look.blackWin, lead: look.blackLead } };
-  }
-
-  /** The human network, on the computer when it has it there and running. */
-  async look(position, options) {
-    if (this.pc && this.pc.awake && this.pc.human) {
-      try {
-        return await this.pc.look(position, options);
-      } catch {
-        /* the phone can do it, too */
-      }
+    if (!next) return;
+    if (kifu.over(next)) this.finish(kifu, next);
+    else if (this.coach) {
+      this.coach.turn(next);
+      this.onState();
     }
-    return this.engine.look(position, options);
+  }
+
+  fail(error) {
+    this.thinking = false;
+    this.error = error.message;
+    this.onState();
+  }
+
+  /** Moves were taken back; the game goes on from the position on the board. */
+  takenBack(kifu) {
+    if (this.coach) this.coach.takenBack(kifu.current);
+    return this.turn(kifu);
   }
 
   /** KataGo's answer from the computer, or null when the phone has to think itself. */
@@ -122,24 +183,26 @@ export class Match {
 
   async finish(kifu, node = kifu.current) {
     if (this.over) return;
+    const { run } = this;
     this.thinking = true;
+    if (this.coach) this.coach.count(node);
     this.onState();
     try {
       const position = kifu.position(node);
       const look = (await this.fromPc(position, 100))
-        || (await this.engine.look(position, this.bot.kind === 'human' ? { profile: 'rank_9d' } : {}));
+        || (await this.engine.look(position));
+      if (run !== this.run) return;
       this.thinking = false;
       this.end(score(look.ownership, kifu, node));
     } catch (error) {
-      this.thinking = false;
-      this.error = error.message;
-      this.onState();
+      if (run === this.run) this.fail(error);
     }
   }
 
   end(what) {
     this.over = true;
     this.stop();
+    if (this.coach) this.coach.over(what.result);
     this.onEnd(what);
   }
 }

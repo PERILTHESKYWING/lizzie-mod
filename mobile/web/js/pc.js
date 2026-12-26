@@ -349,17 +349,4 @@ export class Pc {
       busy.running--;
     }
   }
-
-  /** One look with the human network, like the phone's own. */
-  async look(position, { profile }) {
-    const v = await this.ask({ do: 'look', ...position.question(), profile });
-    this.answered = Date.now();
-    const black = position.toMove === 1;
-    return {
-      policy: Float32Array.from(v.policy, (p) => Math.max(0, p)),
-      blackWin: black ? v.winrate : 1 - v.winrate,
-      blackLead: black ? v.lead : -v.lead,
-      ownership: Float32Array.from(v.ownership, (o) => (black ? o : -o)),
-    };
-  }
 }

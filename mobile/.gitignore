@@ -1,2 +1,6 @@
 # fetched and converted at build time (engine/convert_net.py)
 web/engine/*.lznet
+
+# made at build time (logic/build.sh)
+web/logic/
+logic/target/

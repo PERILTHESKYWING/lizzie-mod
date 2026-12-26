@@ -8,15 +8,16 @@ const DAY = 86400000;
 const daysSince1970 = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / DAY);
 
 /**
- * The HumanSL net's description of who is playing: "rank_5k", "preaz_3d" or "proyear_1985".
- * Follows KataGo's cpp/neuralnet/sgfmetadata.cpp.
+ * The HumanSL net's description of who is playing: "rank_5k", "preaz_3d" or "proyear_1985", or with
+ * Black's rank and White's, "rank_1k_3d". Follows KataGo's cpp/neuralnet/sgfmetadata.cpp.
  */
-export function profileRow(profile, area) {
+export function profileRow(profile, area, toMove = 1) {
   const row = new Float32Array(192);
   const cut = profile.indexOf('_');
   const kind = profile.slice(0, cut);
   const value = profile.slice(cut + 1);
-  let rank = 1;
+  /* of the player to move and of the other one */
+  let ranks = [1, 1];
   let days;
   let source;
   row[0] = row[1] = 1;
@@ -27,14 +28,16 @@ export function profileRow(profile, area) {
     row[74] = 0;
     row[75] = 1;
   } else {
-    rank = RANKS.indexOf(value) + 1;
-    if (rank < 1) throw new Error('unknown profile ' + profile);
+    const [black, white = black] = value.split('_').map((r) => RANKS.indexOf(r) + 1);
+    ranks = toMove === 1 ? [black, white] : [white, black];
+    if (Math.min(...ranks) < 1) throw new Error('unknown profile ' + profile);
     days = kind === 'preaz' ? daysSince1970(2016, 9, 1) : daysSince1970(2020, 3, 1);
     source = SOURCE_KGS;
     row[74] = 0.5;
     row[79] = 1;
   }
-  for (let i = 0; i < rank; i++) row[6 + i] = row[40 + i] = 1;
+  for (let i = 0; i < ranks[0]; i++) row[6 + i] = 1;
+  for (let i = 0; i < ranks[1]; i++) row[40 + i] = 1;
   const main = kind === 'proyear' ? 0 : 1200;
   const period = kind === 'proyear' ? 0 : 30;
   const periods = kind === 'proyear' ? 0 : 5;
@@ -111,7 +114,7 @@ export class Nets {
       recent[i] = m ? m.point : -2;
     }
     if (profile) {
-      new Float32Array(api.memory.buffer, this.meta, 192).set(profileRow(profile, area));
+      new Float32Array(api.memory.buffer, this.meta, 192).set(profileRow(profile, area, position.toMove));
     }
     api.lz_eval(
       handle, size, this.stones, this.moves, boards[last].ko, toMove, position.fullKomi,

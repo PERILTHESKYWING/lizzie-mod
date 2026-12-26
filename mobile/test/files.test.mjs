@@ -9,9 +9,9 @@ const list = new Function('self', `${readFileSync(new URL('sw.js', web), 'utf8')
 
 test('the offline copy names every file the app loads, and only files that exist', () => {
   for (const file of list) assert.ok(existsSync(new URL(file, web)), `${file} is missing`);
-  for (const folder of ['js', 'sound', 'engine', 'fonts', ...Object.keys(THEMES).map((t) => `themes/${t}`)]) {
-    for (const file of readdirSync(new URL(folder, web))) {
-      if (/\.(lznet|txt)$/.test(file)) continue;
+  for (const folder of ['js', 'logic', 'logic/practice', 'logic/models/strength', 'sound', 'engine', 'fonts', ...Object.keys(THEMES).map((t) => `themes/${t}`)]) {
+    for (const { name: file } of readdirSync(new URL(folder, web), { withFileTypes: true }).filter((f) => f.isFile())) {
+      if (/\.lznet$|^OFL|LICEN[SC]E/.test(file)) continue;
       assert.ok(list.includes(`${folder}/${file}`), `${folder}/${file} would be missing without a connection`);
     }
   }

@@ -72,3 +72,30 @@ export function understand(text) {
   const uid = /(?:uid|uin)=(\d+)/i.exec(t) || /^(\d{3,})$/.exec(t) || /\((\d{3,})\)\s*$/.exec(t);
   return uid ? { uid: uid[1] } : null;
 }
+
+/** What an account is called in its own games: the name that is in all of them. */
+async function nickOf(uid) {
+  const page = await games(uid);
+  if (!page.length) return uid;
+  const [first] = page;
+  return [first.black, first.white].find((name) => page.every((g) => g.black === name || g.white === name)) || uid;
+}
+
+/** The number of an account; Fox tells a name's only to the computer. "" when nobody has the name. */
+export async function uidOf(name, pc) {
+  const known = understand(name);
+  if (known && known.uid) return known.uid;
+  const ready = pc.linked || (await pc.wake());
+  if (!ready) throw new Error('A name needs your PC. Without it, write the number of the account.');
+  return (await pc.ask({ do: 'player', name })).uid;
+}
+
+/** The questions of My Fox games, see PhoneFox in mobile/logic. */
+export async function forTools(what, of, after, pc) {
+  switch (what) {
+    case 'uid': return uidOf(of, pc);
+    case 'nick': return nickOf(of);
+    case 'games': return JSON.stringify((await games(of, after)).map(({ id, date }) => ({ id, date })));
+    default: return sgf(of);
+  }
+}

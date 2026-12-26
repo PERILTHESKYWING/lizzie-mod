@@ -1,25 +1,27 @@
-/** New versions of the app: loaded in the background, shown without waiting for the next visit. */
+/** New versions of the app: a pop-up as soon as there is one, and the next time you open the app it is there. */
 
-/** A version that arrives this soon after the start is shown at once; later you are asked. */
-const FRESH = 12_000;
-/** An app that stays open for days looks again after this long, when you come back to it. */
-const OFTEN = 10 * 60_000;
+/** Coming back to the app looks for a new version, but not more often than this. */
+const OFTEN = 60_000;
 
 /**
  * Keeps the app on the phone and up to date.
  * @param worker navigator.serviceWorker
- * @param reload shows the new version
- * @param idle () => whether you have not touched anything yet
- * @param tell a new version is ready while you are busy
+ * @param version the version that is running
+ * @param newest async () => the version the site has now
+ * @param reload shows the version that is on the phone
+ * @param tell async () => asks whether to update now; the answer
  */
 export class Updates {
-  constructor({ worker, reload, idle, tell, now = () => performance.now() }) {
-    Object.assign(this, { worker, reload, idle, tell, now });
+  constructor({ worker, version, newest, reload, tell, now = () => Date.now() }) {
+    Object.assign(this, { worker, version, newest, reload, tell, now });
     /** Whether a newer version is on the phone and waits to be shown. */
     this.waiting = false;
     this.registration = null;
     this.looked = 0;
     this.checking = false;
+    /** You were asked about the new version, and said later. */
+    this.asked = false;
+    this.later = false;
   }
 
   async start(file) {
@@ -31,23 +33,44 @@ export class Updates {
         return;
       }
       this.waiting = true;
-      if (this.checking) return;
-      if (this.now() < FRESH && this.idle()) this.reload();
-      else this.tell();
+      if (!this.checking) this.offer();
     });
     this.registration = await this.worker.register(file, { updateViaCache: 'none' });
+    await this.look();
   }
 
-  /** You come back to the app: the new version is there, or it is time to look for one. */
-  back() {
-    if (this.waiting) this.reload();
-    else if (this.registration && this.now() - this.looked > OFTEN) {
-      this.looked = this.now();
-      this.registration.update().catch(() => {});
+  /** Asks the site itself: the browser looks for new versions when it likes, and tells nobody until one is loaded. */
+  async look() {
+    this.looked = this.now();
+    if (!this.registration || !(await this.newer())) return;
+    /* loading it can begin while you read the question, or after you put it off */
+    this.registration.update().catch(() => {});
+    await this.offer();
+  }
+
+  /** Whether the site has another version than this one; false without a connection. */
+  async newer() {
+    try {
+      const there = await this.newest();
+      return !!there && there !== this.version;
+    } catch {
+      return false;
     }
   }
 
-  /** Looks for a new version and shows it. Resolves with false when this is the newest. */
+  async offer() {
+    if (this.asked) return;
+    this.asked = true;
+    this.later = !(await this.tell());
+  }
+
+  /** You come back to the app: the version you put off is shown, or it is time to look for one. */
+  async back() {
+    if (this.waiting && this.later) this.reload();
+    else if (this.now() - this.looked > OFTEN) await this.look();
+  }
+
+  /** Loads the new version and shows it. Resolves with false when this is the newest. */
   async check() {
     if (!this.waiting) {
       if (!this.registration) return false;
@@ -55,8 +78,8 @@ export class Updates {
       try {
         await this.registration.update();
         const coming = this.registration.installing || this.registration.waiting;
-        if (!coming && !this.waiting) return false;
         if (coming) await settled(coming);
+        else if (!this.waiting && !(await this.newer())) return false;
       } finally {
         this.checking = false;
       }

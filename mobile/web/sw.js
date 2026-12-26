@@ -6,11 +6,17 @@ const VERSION = 'dev';
 const CACHE = `lizzie-app-${VERSION}`;
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',
-  'js/analysis.js', 'js/app.js', 'js/board.js', 'js/bot.js', 'js/colours.js', 'js/dialogs.js', 'js/engine.js',
-  'js/fox.js', 'js/goban.js', 'js/graph.js', 'js/install.js', 'js/kifu.js', 'js/match.js', 'js/mcts.js', 'js/outbox.js', 'js/pair.js',
-  'js/panels.js', 'js/pc.js',
-  'js/position.js', 'js/settings.js', 'js/sgf.js', 'js/sound.js', 'js/store.js', 'js/themes.js', 'js/tree.js',
-  'js/ui.js', 'js/update.js',
+  'js/analysis.js', 'js/app.js', 'js/ask.js', 'js/board.js', 'js/bot.js', 'js/coach.js', 'js/colours.js',
+  'js/dialogs.js', 'js/engine.js', 'js/fox.js', 'js/goban.js', 'js/graph.js', 'js/grill.js', 'js/icons.js',
+  'js/install.js', 'js/kifu.js', 'js/logic.js', 'js/match.js', 'js/mcts.js', 'js/outbox.js', 'js/pair.js',
+  'js/panels.js', 'js/pc.js', 'js/position.js', 'js/practice.js', 'js/settings.js', 'js/sgf.js', 'js/sound.js',
+  'js/store.js', 'js/study.js', 'js/themes.js', 'js/tool.js', 'js/tree.js', 'js/tsumego.js',
+  'js/tsumego-worker.js', 'js/ui.js', 'js/update.js', 'js/words.js',
+  /* the training tools, made by logic/build.sh */
+  'logic/logic.js', 'logic/tsumego.js', 'logic/words.js', 'logic/misty-pines.jpg', 'logic/practice/classics.txt',
+  'logic/practice/puzzles.jsonl', 'logic/models/strength/xgboost20tun_booster.json',
+  'logic/models/strength/xgboost20tun_residual_calibrator.json',
+  'logic/AlegreyaSans-Bold.ttf', 'logic/AlegreyaSans-Medium.ttf', 'logic/BarlowSemiCondensed-Bold.ttf', 'logic/BarlowSemiCondensed-Medium.ttf',
   'lib/jsqr.js',
   'engine/worker.js', 'engine/net.js', 'engine/lznet.wasm', 'engine/lznet-relaxed.wasm',
   'fonts/OpenSans-Semibold.woff2', 'sound/stone.wav', 'sound/take.wav', 'icons/icon-180.png', 'icons/icon-192.png',

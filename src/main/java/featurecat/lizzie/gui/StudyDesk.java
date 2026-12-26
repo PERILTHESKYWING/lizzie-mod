@@ -74,7 +74,7 @@ interface StudyDesk extends HumanNetworkSource {
   /** Which proverbs came up in the games looked at. */
   ProverbBook proverbs();
 
-  /** The language model questions in words go to. */
+  /** The language model questions in words go to, or null when none can be set up here. */
   AskModels models();
 
   /** The part of the window with the board and its side panels, or null when unknown. */
@@ -102,6 +102,11 @@ interface StudyDesk extends HumanNetworkSource {
 
   /** Another mode, such as an AI Coach game or a Grill Me round, has the board for now. */
   boolean boardTaken();
+
+  /** Whether the tools have little height, as below the board on a phone. */
+  default boolean isLow() {
+    return false;
+  }
 
   /** Closes the Opening Explorer when it has the column beside the board. */
   default void clearSide() {}

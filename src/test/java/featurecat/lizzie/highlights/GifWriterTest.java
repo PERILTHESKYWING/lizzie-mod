@@ -70,10 +70,10 @@ class GifWriterTest {
 
   @Test
   void thePaletteKeepsTheFewColoursThereAreAndNeverHasMoreThan256() {
-    int[] few = GifWriter.palette(List.of(picture(20)));
+    int[] few = GifColours.palette(List.of(picture(20)));
     assertEquals(2, few.length);
     BufferedImage many = new BufferedImage(256, 256, BufferedImage.TYPE_INT_RGB);
     for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) many.setRGB(x, y, x << 16 | y << 8);
-    assertTrue(GifWriter.palette(List.of(many)).length <= 256);
+    assertTrue(GifColours.palette(List.of(many)).length <= 256);
   }
 }

@@ -928,7 +928,7 @@ class HumanSlGameControllerIntegrationTest {
       SwingUtilities.invokeAndWait(() -> controller.onBoardClicked(2, 0));
       assertTrue(
           awaitCondition(
-              () -> onEventThread(() -> controller.moveReviewer().latest().isPresent()),
+              () -> onEventThread(() -> controller.judgedMoves().latest().isPresent()),
               Duration.ofSeconds(5)));
 
       CoachPanelState[] state = new CoachPanelState[1];
@@ -950,7 +950,7 @@ class HumanSlGameControllerIntegrationTest {
               () -> Lizzie.board.getHistory().getMoveNumber() == 2, Duration.ofSeconds(5)));
       SwingUtilities.invokeAndWait(controller::takeBack);
 
-      assertTrue(onEventThread(() -> controller.moveReviewer().feedback().isEmpty()));
+      assertTrue(onEventThread(() -> controller.judgedMoves().feedback().isEmpty()));
     }
   }
 
@@ -974,7 +974,7 @@ class HumanSlGameControllerIntegrationTest {
 
       SwingUtilities.invokeAndWait(() -> controller.onBoardClicked(2, 0));
 
-      assertNull(controller.moveReviewer());
+      assertNull(controller.judgedMoves());
       assertEquals(0, runner.reviewCount.get());
       CoachPanelState[] state = new CoachPanelState[1];
       SwingUtilities.invokeAndWait(
@@ -1070,7 +1070,7 @@ class HumanSlGameControllerIntegrationTest {
       assertEquals(0, blunder.numberOfChildren(), "the held AI reply must stay discarded");
       assertFalse(onEventThread(controller::isAwaitingDecision));
       assertTrue(onEventThread(controller::isHumanTurn));
-      assertTrue(onEventThread(() -> controller.moveReviewer().feedback().isEmpty()));
+      assertTrue(onEventThread(() -> controller.judgedMoves().feedback().isEmpty()));
       assertEquals(0, engine.forwardedUndos.get(), "retry must not undo the isolated main engine");
     }
   }

@@ -69,14 +69,14 @@ test('a place in the record is found again', () => {
   assert.equal(k.at([0, 9, 9]), k.root.main, 'as far as it goes');
 });
 
-test('handicap: the usual points, White first, and a point for each stone in Chinese rules', () => {
+test('handicap: the usual points, White first, and a point for each stone', () => {
   assert.deepEqual(handicapPoints(19, 2), [72, 288]);
   for (const n of [2, 3, 4, 5, 6, 7, 8, 9]) assert.equal(new Set(handicapPoints(19, n)).size, n);
   const k = Kifu.handicap(19, 4, { komi: 0.5 });
   assert.equal(k.root.toMove, WHITE);
   assert.equal(k.position().fullKomi, 4.5);
   k.rules = 'Japanese';
-  assert.equal(k.position().fullKomi, 0.5);
+  assert.equal(k.position().fullKomi, 4.5, 'the network counts stones, Japanese rules do not');
 });
 
 test('the engine is asked with the last boards and moves', () => {

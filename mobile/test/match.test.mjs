@@ -5,20 +5,31 @@ import { BLACK, PASS, WHITE } from '../web/js/board.js';
 import { Kifu } from '../web/js/kifu.js';
 import { Match, inWords } from '../web/js/match.js';
 
-const against = (kifu, bot, book, colour = WHITE) => {
+/** A coach that plays `point` and thinks nothing of your moves, unless it is told to. */
+const coach = (more = {}) => {
+  const heard = [];
+  const hear = (what) => (node) => heard.push(node ? `${what} ${node.number}` : what);
+  return {
+    heard, turn: hear('turn'), played: hear('played'), hold: hear('hold'), goOn: hear('goOn'), takenBack: hear('takenBack'), count: hear('count'),
+    over: (result) => heard.push(`over ${result}`), keep: () => 'kept', judged: async () => '', reply: async () => ({ point: 40, pause: 0 }), ...more,
+  };
+};
+
+const against = (kifu, bot, book, colour = WHITE, friend = coach()) => {
   const look = { look: engine(book), lanes: 1 };
   const ends = [];
   const m = new Match({ bot, colour }, {
+    coach: async () => friend,
     onMove: (point, node) => {
       const next = kifu.add(node, point);
       if (kifu.current === node) kifu.current = next;
       return next;
     },
-    onEnd: (what) => ends.push(what), onState: () => {}, engines: { human: look, kata: look }, pause: 0,
+    onEnd: (what) => ends.push(what), onState: () => {}, engine: look, pause: 0,
   });
   return { m, ends };
 };
-const human = { kind: 'human', rank: '5k' };
+const human = { kind: 'human', level: 'KYU_4' };
 
 test('it answers when it is its turn, and only then', async () => {
   const k = new Kifu({ size: 9 });
@@ -64,7 +75,8 @@ test('taking back a move stops its thinking', async () => {
 
 test('two passes end it with a count', async () => {
   const k = new Kifu({ size: 9 });
-  const { m, ends } = against(k, human, () => [70, { 40: 1 }, 0.98]);
+  const friend = coach({ reply: async () => ({ point: PASS, pause: 0 }) });
+  const { m, ends } = against(k, human, () => [70, { 40: 1 }, 0.98], WHITE, friend);
   k.play(20);
   k.add(k.current, 21);
   k.current = k.current.main;
@@ -74,21 +86,55 @@ test('two passes end it with a count', async () => {
   assert.equal(k.current.move.point, PASS);
   assert.deepEqual(ends.map((e) => e.result), ['B+73.5']);
   assert.equal(ends[0].dead.length, 1);
+  assert.deepEqual(friend.heard, ['played 3', 'count 4', 'over B+73.5']);
 });
 
 test('an engine that fails says so and can be asked again', async () => {
   const k = new Kifu({ size: 9 });
   let down = true;
-  const { m } = against(k, human, () => {
+  const { m } = against(k, human, null, WHITE, coach({ reply: async () => {
     if (down) throw new Error('No connection.');
-    return [0, { 40: 1 }];
-  });
+    return { point: 40, pause: 0 };
+  } }));
   k.play(20);
   await m.turn(k);
   assert.deepEqual([m.error, m.thinking], ['No connection.', false]);
   down = false;
   await m.turn(k);
   assert.deepEqual([m.error, k.current.number], [null, 2]);
+});
+
+test('the coach hears of every turn, and gives up when it says so', async () => {
+  const k = new Kifu({ size: 9 });
+  let resign = false;
+  const friend = coach({ reply: async () => ({ point: 40, pause: 0, resign }) });
+  const { m, ends } = against(k, human, null, WHITE, friend);
+  await m.turn(k);
+  k.play(20);
+  await m.turn(k);
+  assert.deepEqual(friend.heard, ['turn 0', 'played 1', 'turn 2']);
+  resign = true;
+  k.play(21);
+  await m.turn(k);
+  assert.deepEqual([ends[0].result, k.current.number], ['B+R', 3]);
+});
+
+test('after a blunder the reply waits until you keep the move or take it back', async () => {
+  const k = new Kifu({ size: 9 });
+  const friend = coach({ judged: async () => 'blunder' });
+  const { m } = against(k, human, null, WHITE, friend);
+  k.play(20);
+  await m.turn(k);
+  assert.deepEqual([k.current.number, m.thinking, !!m.held], [1, false, true]);
+  await m.goOn(k);
+  assert.deepEqual([k.current.number, m.held], [2, null]);
+  k.play(21);
+  await m.turn(k);
+  m.stop();
+  k.undo();
+  await m.takenBack(k);
+  assert.deepEqual([k.current.number, m.held], [2, null]);
+  assert.deepEqual(friend.heard.slice(-4), ['played 3', 'hold', 'takenBack 2', 'turn 2']);
 });
 
 test('results in words', () => {

@@ -73,8 +73,18 @@ final class ProverbTool implements StudyTool {
     lookLater.setRepeats(false);
     view.setOpaque(false);
     StudyColumn head = new StudyColumn(StudyUi.PAD);
-    head.put(StudyRow.natural(4, blackStone, whiteStone), 0);
-    head.put(StudyRow.equal(6, gameTab, allTab), 10);
+    StudyRow sides = StudyRow.natural(4, blackStone, whiteStone);
+    StudyRow tabs = StudyRow.equal(6, gameTab, allTab);
+    if (desk.isLow()) {
+      JPanel beside = new JPanel(new BorderLayout(16, 0));
+      beside.setOpaque(false);
+      beside.add(sides, BorderLayout.WEST);
+      beside.add(tabs, BorderLayout.CENTER);
+      head.put(beside, 0);
+    } else {
+      head.put(sides, 0);
+      head.put(tabs, 10);
+    }
     head.put(notice.view(), 18);
     head.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
     view.add(head, BorderLayout.NORTH);

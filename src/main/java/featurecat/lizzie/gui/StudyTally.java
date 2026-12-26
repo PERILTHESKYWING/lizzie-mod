@@ -15,13 +15,19 @@ import java.util.function.IntConsumer;
  * A few big numbers beside each other, each with the word it counts under it. One of them can be
  * picked, to see only what it counts.
  */
-final class StudyTally extends StudyPart {
+final class StudyTally extends StudyPart implements StudyColumn.ByWidth {
+  private static final int HEIGHT = 84;
+
+  /** Of the numbers with their words beside them. */
+  private static final int LOW = 44;
+
   /**
    * @param meaning the word explained in a sentence, for those who point at it; may be null
    */
   record Count(int number, String word, Color color, String meaning) {}
 
   private final IntConsumer picked;
+  private final boolean low;
   private List<Count> counts = List.of();
   private int chosen = -1;
   private int hover = -1;
@@ -30,7 +36,15 @@ final class StudyTally extends StudyPart {
    * @param picked hears the place of the count that was clicked
    */
   StudyTally(IntConsumer picked) {
+    this(picked, false);
+  }
+
+  /**
+   * @param low whether the words stand beside their numbers where there is room, to save height
+   */
+  StudyTally(IntConsumer picked, boolean low) {
     this.picked = picked;
+    this.low = low;
     MouseAdapter mouse =
         new MouseAdapter() {
           @Override
@@ -81,7 +95,31 @@ final class StudyTally extends StudyPart {
       name.append(count.number()).append(' ').append(count.word()).append(' ');
     }
     describe(name.toString().trim());
+    if (low) revalidate();
     repaint();
+  }
+
+  /** Whether every number has room for its word beside it. */
+  private boolean isBeside(int width) {
+    if (!low || counts.isEmpty()) return false;
+    int each = width / counts.size();
+    return counts.stream().allMatch(count -> besideWidth(count) <= each - 6);
+  }
+
+  private int besideWidth(Count count) {
+    return wordAt(count)
+        + getFontMetrics(StudyUi.font(count.word(), false, StudyUi.BODY)).stringWidth(count.word());
+  }
+
+  /** Where the word starts beside its number. */
+  private int wordAt(Count count) {
+    String number = String.valueOf(count.number());
+    return getFontMetrics(StudyUi.font(number, true, LOW)).stringWidth(number) + 8;
+  }
+
+  @Override
+  public int heightFor(int width) {
+    return isBeside(width) ? LOW : HEIGHT;
   }
 
   /** Marks the picked count, or none with -1. */
@@ -101,7 +139,7 @@ final class StudyTally extends StudyPart {
 
   @Override
   public Dimension getPreferredSize() {
-    return new Dimension(300, 84);
+    return new Dimension(300, heightFor(getWidth() > 0 ? getWidth() : 300));
   }
 
   @Override
@@ -111,21 +149,23 @@ final class StudyTally extends StudyPart {
     try {
       StudyUi.smooth(g);
       int each = getWidth() / counts.size();
+      boolean beside = isBeside(getWidth());
       for (int i = 0; i < counts.size(); i++) {
         Count count = counts.get(i);
         boolean away = chosen >= 0 && chosen != i;
         boolean lit = i == chosen || i == hover && isPickable(i);
         String number = String.valueOf(count.number());
-        g.setFont(StudyUi.font(number, true, StudyUi.HUGE));
+        g.setFont(StudyUi.font(number, true, beside ? LOW : StudyUi.HUGE));
         Color color = count.number() == 0 ? StudyUi.MUTED : count.color();
         g.setColor(away && i != hover ? StudyUi.mix(color, StudyUi.SURFACE, 0.6) : color);
-        g.drawString(number, i * each, 46f);
+        g.drawString(number, i * each, beside ? 36f : 46f);
         g.setFont(StudyUi.font(count.word(), false, StudyUi.BODY));
         FontMetrics metrics = g.getFontMetrics();
         g.setColor(lit ? StudyUi.TEXT : StudyUi.MUTED);
-        String word = StudyUi.fit(metrics, count.word(), each - 6);
-        g.drawString(word, i * each + 1f, 70f);
-        if (i == chosen) g.fillRect(i * each + 1, 77, metrics.stringWidth(word), 2);
+        int x = i * each + (beside ? wordAt(count) : 1);
+        String word = beside ? count.word() : StudyUi.fit(metrics, count.word(), each - 6);
+        g.drawString(word, (float) x, beside ? 36f : 70f);
+        if (i == chosen) g.fillRect(x, beside ? 42 : 77, metrics.stringWidth(word), 2);
       }
     } finally {
       g.dispose();

@@ -1,9 +1,11 @@
 import { BLACK, PASS, WHITE } from './board.js';
 import { Analysis, write } from './analysis.js';
+import { Coach, CoachStrip, levelOf, nameOf as opponentName } from './coach.js';
 import * as dialogs from './dialogs.js';
 import { human, kata } from './engine.js';
 import * as fox from './fox.js';
 import { Goban } from './goban.js';
+import { Grill } from './grill.js';
 import { Graph, SHORTEST } from './graph.js';
 import { install, installed } from './install.js';
 import { Kifu } from './kifu.js';
@@ -16,10 +18,15 @@ import { set, settings } from './settings.js';
 import * as sgf from './sgf.js';
 import * as sound from './sound.js';
 import * as store from './store.js';
+import { Study } from './study.js';
 import { THEMES, load as loadTheme } from './themes.js';
+import { ToolPlace } from './tool.js';
 import { Tree } from './tree.js';
-import { ask, choose, closeMenu, dropMenu, el, note, say } from './ui.js';
+import { solve } from './tsumego.js';
+import { ask, choose, closeMenu, dialog, dropMenu, el, note, say } from './ui.js';
 import { Updates } from './update.js';
+import { words } from './words.js';
+import { WORDS } from '../logic/words.js';
 
 const VERSION = 'dev';
 const $ = (id) => document.getElementById(id);
@@ -40,6 +47,8 @@ let ended = null;
 let version = 0;
 /** Set where the app is kept on the phone. */
 let updates = null;
+/** Where a training tool takes the place of the menus and the graph. */
+const place = new ToolPlace({ head: $('tool-head'), panel: $('tool'), app: $('app') });
 
 const goban = new Goban($('goban'), { onTap: tap, canAim });
 const graph = new Graph($('graph'), { onGo: (node) => go(node, true) });
@@ -56,6 +65,10 @@ const pc = new Pc({ onChange: () => {
   there = pc.linked;
   refresh();
 } });
+const strip = new CoachStrip($('coach'), {
+  RETRY: () => undo(), SHOW_BEST: () => coaching((c) => c.showBest()), CONTINUE: () => match.goOn(kifu),
+  MORE_HINT: hint, CLOSE_HINT: () => coaching((c) => c.closeHint()), again: () => match.turn(kifu),
+});
 const outbox = new Outbox({ pc, load: store.load, all: async () => (await store.games()).map((g) => g.id) });
 const analysis = new Analysis({
   pc,
@@ -86,25 +99,43 @@ function refresh() {
 const playing = () => !!match && !match.over;
 const candidates = () => {
   const { current } = kifu;
+  if (study.hidden || (place.tool && !place.tool.candidates)) return [];
   if (!settings.candidates || !current.analysis || (playing() && !analysis.on)) return [];
   return current.analysis.moves;
 };
 
+/** The coach of the game that is running, when it comments on it. */
+const commenting = () => (playing() && match.bot.mode === 'LIVE_FEEDBACK' ? match : null);
+
 function paint() {
   const { current } = kifu;
+  const talks = commenting();
   /* first what changes the room for everything else */
   $('app').classList.toggle('tools', settings.tools === true);
   $('app').classList.toggle('auto-tools', settings.tools !== true);
   $('app').classList.toggle('playing', playing());
+  $('app').classList.toggle('coached', !!talks);
+  $('coach').hidden = !talks;
   $('toolbar').hidden = settings.tools === false && !playing();
   const moves = candidates();
   const own = ended || (territory && current.analysis && current.analysis.ownership);
   goban.show({
     node: current, size: kifu.size, coords: settings.coords, numbers: settings.numbers, moves,
-    label: settings.label, next: settings.next && !playing() ? current.main && current.main.move && current.main : null,
+    label: settings.label, over: marks(talks),
+    next: settings.next && !playing() && !place.tool ? current.main && current.main.move && current.main : null,
     line: preview && preview.pv.slice(0, preview.length), territory: own || null, ghost,
   });
+  if (place.tool) {
+    place.show();
+    study.seen();
+    return;
+  }
+  study.seen();
   paintInfo(kifu, analysis.busy || (match && match.thinking));
+  if (talks) {
+    paintCoach(talks);
+    return;
+  }
   paintStatus();
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === settings.tab);
   for (const p of $('panel').children) p.hidden = p.dataset.tab !== settings.tab;
@@ -124,6 +155,34 @@ function paint() {
     $('comment').value = current.comment;
     $('comment').node = current;
   }
+  paintControl();
+}
+
+/** What is drawn over the stones by a training tool or the coach. */
+function marks(talks) {
+  if (place.tool) return place.tool.paint ? (g) => place.tool.paint(g) : null;
+  /* a hint is for the position the game stands at, not for one you look back at */
+  return talks && talks.coach && !kifu.current.main ? (g) => talks.coach.paint(g) : null;
+}
+
+const loading = () => {
+  const net = [kata, human].find((e) => e.share !== null);
+  return net && `Loading ${net.net.name} ${Math.round(100 * net.share)}%`;
+};
+
+function paintCoach({ coach, error }) {
+  if (!coach) {
+    strip.show({ status: '' }, { loading: loading() || 'Loading', trouble: error });
+    return;
+  }
+  const { state } = coach;
+  strip.show(state, { loading: loading(), trouble: error });
+  const button = $('toolbar').querySelector('.hint');
+  if (button) button.disabled = !state.hint;
+}
+
+function paintControl() {
+  const { current } = kifu;
   const button = $('control').querySelector('.analyze');
   button.classList.toggle('on', analysis.on);
   button.setAttribute('aria-pressed', String(analysis.on));
@@ -138,12 +197,12 @@ function emptyTable() {
 }
 
 function paintStatus() {
-  const loading = [kata, human].find((e) => e.share !== null);
+  const coming = loading();
   const trouble = analysis.error || (match && match.error);
   let left;
   let right = '';
   let stop = false;
-  if (loading) left = `Loading ${loading.net.name} ${Math.round(100 * loading.share)}%`;
+  if (coming) left = coming;
   else if (trouble) left = trouble;
   else if (analysis.auto) {
     left = analysis.auto.waking ? `${pc.name} is starting KataGo` : analysis.auto.lost ? `Looking for ${pc.name}…` : `Auto analysis ${analysis.auto.done} of ${analysis.auto.total}`;
@@ -201,6 +260,7 @@ function step(by) {
 const yours = () => !playing() || kifu.current.toMove !== match.colour;
 
 function canAim(point) {
+  if (place.tool) return !!place.tool.canAim && place.tool.canAim(point);
   return !preview && !ended && yours() && kifu.current.board.legal(point, kifu.current.toMove);
 }
 
@@ -214,6 +274,15 @@ function show(point) {
 
 function tap(point, quick) {
   sound.wake();
+  if (place.tool) {
+    if (settings.twice && ghost !== point) ghost = canAim(point) ? point : null;
+    else {
+      ghost = null;
+      if (place.tool.tap) place.tool.tap(point);
+    }
+    refresh();
+    return;
+  }
   if (preview) {
     const first = preview.pv[0];
     preview = null;
@@ -270,11 +339,101 @@ async function ownership() {
   refresh();
 }
 
+/* ---- training tools ---- */
+
+/** What a training tool may do with the app. */
+const desk = {
+  place, analysis, pc, refresh, goban, play, hand,
+  get kifu() { return kifu; },
+  go: (node) => go(node),
+  /** Plays a stone that Undo does not know of; the node shown afterwards. */
+  put(point) {
+    const next = kifu.add(kifu.current, point);
+    if (next) {
+      version++;
+      go(next);
+    }
+    return kifu.current;
+  },
+  /** Takes away a stone put there, with everything after it. */
+  drop(node) {
+    const { parent } = node;
+    if (!parent || !parent.next.includes(node)) return;
+    if (kifu.path().includes(node)) go(parent);
+    parent.next.splice(parent.next.indexOf(node), 1);
+    version++;
+  },
+  /** Whether something else has the board: a game against the AI, or a round of Grill Me. */
+  taken: () => playing() || (place.tool instanceof Grill && place.tool.running),
+  open: (text) => openText(text),
+  /** Starts Grill Me on these mistakes, see Grill; true when it has the board. */
+  grill(mistakes) {
+    place.close();
+    place.open(new Grill(desk, study.code, mistakes));
+    refresh();
+    return true;
+  },
+  /** The New game dialog with the ghost that was just made as the opponent. */
+  playGhost() {
+    const { ghostLevel: level } = JSON.parse(study.code.coachChoices());
+    place.close();
+    newGame({ wish: { kind: 'human', style: 'ghost', level } });
+  },
+  analyse: (visits) => (visits ? analyseAll({ near: visits, far: OF_PC }) : autoAnalysis()),
+  noEngine: () => 'KataGo did not answer.',
+  closeTool() {
+    place.close();
+    changed();
+  },
+};
+
+/** The tools of the desktop's Train menu; their code loads with the first one. */
+const study = new Study(desk);
+
+/** Neither the tools nor the solver help in a game against the AI. */
+function busy() {
+  if (playing()) say('Training', 'Finish the game against the AI first.');
+  return playing();
+}
+
+async function train(tool) {
+  if (busy()) return;
+  try {
+    preview = ghost = ended = null;
+    if (tool === 'grill') {
+      analysis.halt();
+      await study.load();
+      place.open(new Grill(desk, study.code));
+    } else {
+      if (place.tool && place.tool !== study) place.close();
+      await study.open(tool);
+    }
+  } catch (error) {
+    note(error.message);
+  }
+  refresh();
+}
+
 /* ---- playing against the AI ---- */
 
-function begin(bot, colour, over = false) {
+/** Puts the desktop's coach to a game against the human-like opponent. */
+async function coached(of) {
+  await study.load();
+  study.game();
+  /* a saved game of the time before the coach has a rank only */
+  const choices = JSON.parse(study.code.coachChoices());
+  of.bot.level = levelOf(of.bot, choices);
+  return new Coach(study.code, kifu.current, {
+    bot: of.bot, colour: of.colour, komi: kifu.komi, handicap: kifu.given,
+  }, { kept: of.kept, onChange: () => {
+    refresh();
+    saveSoon();
+  } });
+}
+
+function begin(bot, colour, { over = false, kept: known = null } = {}) {
   if (match) match.stop();
-  match = new Match({ bot, colour }, {
+  match = new Match({ bot, colour, kept: known }, {
     onMove: (point, node) => {
       const next = kifu.add(node, point);
       if (!next) return null;
@@ -292,6 +451,7 @@ function begin(bot, colour, over = false) {
     },
     onEnd: finished,
     onState: refresh,
+    coach: coached,
     pc,
   });
   pc.wake();
@@ -300,11 +460,29 @@ function begin(bot, colour, over = false) {
 }
 
 async function finished(what) {
+  const { coach } = match;
   kifu.info.result = what.result;
   ended = what.owner || null;
   toolbar();
   changed(false);
-  if ((await dialogs.matchOver(what.result)) === 'analyse') autoAnalysis();
+  const next = await dialogs.matchOver(what.result, coach && coach.state);
+  if (coach) coach.leave();
+  refresh();
+  if (next === 'analyse') autoAnalysis();
+  else if (next === 'again') start(settings.opponent);
+  else if (next && next.go) go(kifu.path().find((n) => n.number === next.go));
+}
+
+const coaching = (what) => {
+  if (!playing() || !match.coach) return;
+  what(match.coach);
+  refresh();
+};
+
+/** First where to look, then the point; for the position the game stands at. */
+function hint() {
+  while (kifu.current.main) go(kifu.current.main);
+  coaching((c) => c.hint());
 }
 
 function endMatch() {
@@ -314,33 +492,56 @@ function endMatch() {
   toolbar();
 }
 
-const BOT = (o) => (o.kind === 'human' ? { kind: 'human', rank: o.rank } : { kind: 'katago', visits: o.visits });
+const LEVELS = 'The human-like opponent could not be loaded. Check your connection.';
 
-async function newGame() {
-  const o = await dialogs.newGame();
-  if (!o) return;
+/** The dialog of a new game, with the levels and styles of the desktop's coach. */
+async function setUp(options) {
+  try {
+    await study.load();
+  } catch {
+    note(LEVELS);
+    return null;
+  }
+  return dialogs.newGame(JSON.parse(study.code.coachChoices()), options);
+}
+
+function bot(o) {
+  if (o.kind !== 'human') return { kind: 'katago', visits: o.visits };
+  const { levels, ghost: whose } = JSON.parse(study.code.coachChoices());
+  const against = { kind: 'human', level: o.level, style: o.style, mode: o.mode, name: opponentName(levels.find((l) => l.id === o.level)) };
+  return o.style === 'ghost' ? { ...against, ghost: whose, name: whose ? words('Study.ghost.of', whose) : words('Study.ghost') } : against;
+}
+
+async function newGame(options) {
+  const o = await setUp(options);
+  if (o) await start(o);
+}
+
+async function start(o) {
   await saveNow();
   endMatch();
   const colour = o.colour === 'random' ? (Math.random() < 0.5 ? 'black' : 'white') : o.colour;
-  const names = o.kind === 'none' ? {} : { [colour]: 'You', [colour === 'black' ? 'white' : 'black']: o.kind === 'human' ? `HumanSL ${o.rank}` : 'KataGo' };
+  const other = o.kind === 'none' ? null : bot(o);
+  const names = other ? { [colour]: 'You', [colour === 'black' ? 'white' : 'black']: other.name || 'KataGo' } : {};
   const date = new Date();
   const info = { ...names, date: [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-') };
   const options = { komi: o.komi, rules: o.rules, info };
   adopt(o.handicap ? Kifu.handicap(o.size, o.handicap, options) : new Kifu({ size: o.size, ...options }));
-  if (o.kind === 'none') return;
-  analysis.toggle(false);
+  if (other) playAgainst(other, colour === 'black');
+}
+
+/** Starts the game against a bot on the position that is shown. */
+function playAgainst(other, black) {
   territory = false;
-  begin(BOT(o), colour === 'black' ? WHITE : BLACK);
+  begin(other, black ? WHITE : BLACK);
+  analysis.toggle(other.mode === 'LIVE_ANALYSIS');
   match.turn(kifu);
 }
 
 async function continueGame() {
-  const o = await dialogs.newGame(true);
+  const o = await setUp({ going: true });
   if (!o) return;
-  const black = o.colour === 'black' || (o.colour === 'random' && Math.random() < 0.5);
-  analysis.toggle(false);
-  begin(BOT(o), black ? WHITE : BLACK);
-  match.turn(kifu);
+  playAgainst(bot(o), o.colour === 'black' || (o.colour === 'random' && Math.random() < 0.5));
   changed(false);
 }
 
@@ -365,8 +566,10 @@ function undo() {
   if (!done) note('Nothing to undo.');
   preview = null;
   after();
-  /* the bot opened the game, so its move is what was taken back */
-  if (playing()) match.turn(kifu);
+  if (!playing()) return;
+  /* when the bot opened the game, its move may be what was taken back */
+  if (done) match.takenBack(kifu);
+  else match.turn(kifu);
 }
 
 async function countNow() {
@@ -385,6 +588,8 @@ async function countNow() {
 
 /** Puts another record on the screen. */
 function adopt(next, as = newId(), node = next.root) {
+  /* the study tools go on with the other game */
+  if (place.tool !== study) place.close();
   analysis.halt();
   analysis.searches.clear();
   kifu = next;
@@ -413,6 +618,21 @@ async function openText(text) {
   adopt(next);
   if (settings.quick && next.root.main && (pc.linked || (await kata.has()))) analysis.whole(next, 1, 30);
   return true;
+}
+
+/** Solves the problem on the board; its main line can become a branch. */
+async function solveProblem() {
+  if (busy()) return;
+  const start = kifu.current;
+  const line = await solve(start, kifu.size);
+  if (!line) return;
+  let node = start;
+  for (const point of line) node = (node && kifu.add(node, point)) || null;
+  if (kifu.current !== start) return;
+  const first = start.next.find((n) => n.move.point === line[0]);
+  if (first && start.main !== first) start.next = [first, ...start.next.filter((n) => n !== first)];
+  changed();
+  note('Press > to play the main line');
 }
 
 function openFile() {
@@ -449,7 +669,7 @@ async function paste() {
 }
 
 async function foxKifu() {
-  const got = await dialogs.foxGames();
+  const got = await dialogs.foxGames(pc);
   if (got) openText(got.sgf);
 }
 
@@ -464,9 +684,9 @@ function openGame(game) {
   endMatch();
   const next = sgf.parse(game.sgf);
   adopt(next, game.id, next.at(game.at));
-  if (game.match) begin(game.match.bot, game.match.colour, game.match.over);
+  if (game.match) begin(game.match.bot, game.match.colour, game.match);
   kept = JSON.stringify(record());
-  if (match && !match.over && kifu.current.toMove === match.colour && !kifu.current.main) match.turn(kifu);
+  if (match && !match.over && !kifu.current.main) match.turn(kifu);
 }
 
 const title = () => {
@@ -486,7 +706,7 @@ function record() {
   const line = kifu.mainLine();
   return {
     id, sgf: sgf.write(kifu), title: title(), moves: line[line.length - 1].number, result: kifu.info.result,
-    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over },
+    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over, kept: match.keep() },
   };
 }
 
@@ -496,7 +716,8 @@ let kept = '';
 async function saveNow() {
   clearTimeout(saving);
   saving = 0;
-  if (kifu.empty) return;
+  /* what a tool tries out on the board is not part of the game */
+  if (kifu.empty || (place.tool && place.tool.running)) return;
   /* also a game that began with a stone on the empty board comes back at the next start */
   if (settings.game !== id) set({ game: id });
   const game = record();
@@ -540,6 +761,9 @@ const fileName = (end) => `${title().replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'g
 
 /* ---- analysis ---- */
 
+/** Visits a move for a tool that needs the whole game, when your computer thinks. */
+const OF_PC = 200;
+
 async function autoAnalysis() {
   const line = kifu.mainLine();
   if (line.length < 2) {
@@ -547,7 +771,12 @@ async function autoAnalysis() {
     return;
   }
   const depth = await dialogs.autoAnalysis(line.length, pc.linked ? { name: pc.name, speed: pc.speed } : null, kata.speed, kata.lanes);
-  if (!depth || !(await analysis.whole(kifu, depth.near, depth.far))) return;
+  if (depth) analyseAll(depth);
+}
+
+/** @param near visits a move on the phone; far: on your computer */
+async function analyseAll({ near, far }) {
+  if (!(await analysis.whole(kifu, near, far))) return;
   note('Auto analysis is done.');
   saveNow();
 }
@@ -620,6 +849,14 @@ const FAR_LIMITS = [[500, '500'], [2000, '2,000'], [10_000, '10,000'], [50_000, 
 const LABELS = [['winrate', 'Winrate'], ['score', 'Score'], ['visits', 'Visits']];
 const named = (options, v) => (options.find(([k]) => k === v) || ['', ''])[1];
 
+/** The desktop's Train menu: [words, name in PhoneStudy]. */
+const TRAIN = [
+  ['GrillMe.button', 'grill'], ['Study.howHard', 'hard'], ['Study.worth', 'worth'], ['Study.ask', 'ask'],
+  ['Study.proverbs', 'proverbs'], ['Study.reel', 'highlights'], ['Study.ages', 'ages'], ['Study.live', 'guess'],
+  ['Study.ghost', 'ghost'], ['Strength.title', 'strength'], ['Study.fox', 'fox'], ['Study.practice', 'practice'], null,
+  ['Study.nextCritical', 'next'], ['Study.previousCritical', 'before'],
+];
+
 const menus = {
   File: () => [
     { label: 'Open…', run: openFile },
@@ -647,7 +884,7 @@ const menus = {
       ['winrate', 'Winrate'], ['score', 'Score'], ['visits', 'Visits']].map(([v, l]) => [v, l, v === 'winrate' ? 'All three appear when you zoom in with two fingers.' : null])) },
   ],
   Game: () => [
-    { label: 'New game…', run: newGame },
+    { label: 'New game…', run: () => newGame() },
     { label: 'Continue game against AI…', run: continueGame },
     match ? { label: 'End game against AI', run: () => {
       endMatch();
@@ -673,6 +910,13 @@ const menus = {
       analysis.reset(kifu);
       changed(false);
     } },
+  ],
+  Train: () => [
+    ...TRAIN.map((item) => item && { label: WORDS[item[0]], run: () => train(item[1]) }),
+    null,
+    { label: 'Solve tsumego…', run: solveProblem },
+    null,
+    { label: WORDS['Study.thinkFirst'], checked: study.thinks, run: () => study.think(!study.thinks).then(refresh, (error) => note(error.message)) },
   ],
   Edit: () => [
     { label: 'Undo', run: undo },
@@ -709,6 +953,21 @@ const menus = {
     { label: 'About', run: () => dialogs.about(VERSION) },
   ].filter((i) => i !== undefined),
 };
+
+/** The pop-up about a new version; it stays while that is loading. Resolves with whether you took it. */
+async function newVersion() {
+  const text = el('p', {}, 'There is a new version of Lizzie. Your game stays as it is.');
+  const update = async () => {
+    text.textContent = 'Loading the new version. It opens by itself.';
+    try {
+      return await updates.check();
+    } catch {
+      note('The new version could not be loaded. Check your connection.');
+      return false;
+    }
+  };
+  return !!(await dialog('New version', () => text, [['Later', false], ['Update', update, true]]));
+}
 
 async function checkUpdates() {
   note('Looking for a new version…');
@@ -763,7 +1022,8 @@ function toolbar() {
   const pass = pill('Pass', () => play(PASS));
   $('toolbar').replaceChildren(
     ...(playing() ? [pass, pill('Resign', resign, 'stop')] : []),
-    pill('New game', newGame, 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
+    ...(commenting() ? [pill('Hint', hint, 'hint')] : []),
+    pill('New game', () => newGame(), 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
     pill('Auto analysis', autoAnalysis, 'tint'), pill('Undo', undo), ...(playing() ? [] : [pass]),
     pill('Territory', showTerritory), pill('Theme', chooseTheme), pill(`Komi ${kifu.komi}`, changeInfo),
   );
@@ -875,21 +1135,20 @@ document.fonts.load('600 10px "Open Sans"', '0123').then(refresh, () => {});
 store.keep();
 if (settings.game) store.load(settings.game).then((game) => game && kifu.empty && openGame(game)).catch(() => {});
 refresh();
+if (study.thinks) study.load().then(refresh, () => {});
 
 if ('serviceWorker' in navigator && VERSION !== 'dev') {
-  let touched = false;
-  document.addEventListener('pointerdown', () => {
-    touched = true;
-  }, { once: true, capture: true });
   updates = new Updates({
-    worker: navigator.serviceWorker, idle: () => !touched,
+    worker: navigator.serviceWorker, version: VERSION, tell: newVersion,
+    newest: async () => (/VERSION = '([^']+)'/.exec(await (await fetch('sw.js', { cache: 'no-store' })).text()) || [])[1],
     reload: () => saveNow().then(() => location.reload()),
-    tell: async () => {
-      if (await ask('New version', 'A new version of Lizzie is ready. Your game stays as it is.', 'Update', 'Later')) updates.back();
-    },
   });
   updates.start('sw.js').catch(() => {});
+  /* for an app that stays open in front of you */
+  setInterval(() => document.hidden || updates.look(), 15 * 60_000);
+  if (settings.version && settings.version !== VERSION) note('Lizzie is updated.');
+  set({ version: VERSION });
 }
 
 /* for the checks in mobile/test */
-window.lizzie = { pc, get kifu() { return kifu; }, get match() { return match; }, analysis, goban, openText, go };
+window.lizzie = { pc, place, desk, study, train, get kifu() { return kifu; }, get match() { return match; }, analysis, goban, openText, go };

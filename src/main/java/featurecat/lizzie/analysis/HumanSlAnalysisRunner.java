@@ -3,7 +3,6 @@ package featurecat.lizzie.analysis;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.rules.Board;
-import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.training.HumanSlPlaySettings;
@@ -49,9 +48,6 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   // KataGo's gtp_human5k_example.cfg keeps 40 visits only to judge passing and resigning.
   static final int PASS_CHECK_VISITS = 40;
   static final int FINAL_SCORE_VISITS = 200;
-  // KataGo's human configs only resign once 40% of the board was played; passing earlier than
-  // that is not considered either, unless the opponent just passed.
-  static final double PASS_BOARD_SHARE = 0.4;
   // When the human policy is mostly pass, the game is over for players of that rank.
   static final double HUMAN_PASS_SHARE = 0.5;
   private static final int HUMAN_LIKE_PLAY_VISITS = 64;
@@ -310,7 +306,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
       return Optional.empty();
     }
     int generation = activeProcessGeneration;
-    boolean allowPass = mayPass(positionNode);
+    boolean allowPass = OpponentPick.mayPass(positionNode);
     Duration effectiveTimeout = timeout == null ? Duration.ofSeconds(30) : timeout;
     long deadlineNanos = System.nanoTime() + Math.max(1L, effectiveTimeout.toNanos());
     try {
@@ -439,7 +435,10 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     Duration effectiveTimeout = timeout == null ? Duration.ofSeconds(30) : timeout;
     try {
       return new OpponentTurn(new TurnEngine(generation), positionNode, play)
-          .choose(mayPass(positionNode), effectiveTimeout, ThreadLocalRandom.current()::nextDouble);
+          .choose(
+              OpponentPick.mayPass(positionNode),
+              effectiveTimeout,
+              ThreadLocalRandom.current()::nextDouble);
     } catch (TimeoutException | IOException e) {
       stopActiveProcess(
           generation,
@@ -492,17 +491,17 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     JSONObject probe =
         buildHumanSlRequest(probeId, positionNode, profile, POLICY_PROBE_VISITS, rootSymmetries);
     JSONObject response = requestHumanMove(probe, remainingRequestTime(deadlineNanos));
-    Object policy = extractHumanPolicy(response);
+    Object policy = HumanSlAnswers.humanPolicy(response);
     if (policy == null) {
       return null;
     }
     Stone[] stones = positionNode.getData().stones;
     List<HumanLikeMoveSelector.Candidate> selectable =
-        policyMoves(policy, Board.boardWidth, Board.boardHeight, stones, false);
+        HumanSlAnswers.policyMoves(policy, Board.boardWidth, Board.boardHeight, stones, false);
     return new PolicyProbe(
         response,
         selectable,
-        policyMoves(policy, Board.boardWidth, Board.boardHeight, stones, allowPass),
+        HumanSlAnswers.policyMoves(policy, Board.boardWidth, Board.boardHeight, stones, allowPass),
         HumanPolicySampler.topShare(selectable));
   }
 
@@ -566,7 +565,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     try {
       JSONObject response = request(request, timeout);
       return Optional.of(
-          parseReview(
+          HumanSlAnswers.review(
               response, positionNode.getData().stones, Board.boardWidth, Board.boardHeight));
     } catch (TimeoutException e) {
       terminateRequestBestEffort(generation, requestId);
@@ -574,39 +573,6 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     } catch (IOException e) {
       return Optional.empty();
     }
-  }
-
-  static PositionReview parseReview(
-      JSONObject response, Stone[] stones, int boardWidth, int boardHeight) {
-    JSONObject rootInfo = response.optJSONObject("rootInfo");
-    double rootLead = rootInfo == null ? Double.NaN : rootInfo.optDouble("scoreLead", Double.NaN);
-    double stdev =
-        rootInfo == null ? Double.NaN : rootInfo.optDouble("humanScoreStdev", Double.NaN);
-    List<JSONObject> infos = new ArrayList<JSONObject>();
-    JSONArray moveInfos = response.optJSONArray("moveInfos");
-    for (int i = 0; moveInfos != null && i < moveInfos.length(); i++) {
-      JSONObject info = moveInfos.optJSONObject(i);
-      if (info != null && !info.optString("move", "").trim().isEmpty()) {
-        infos.add(info.put("order", info.optInt("order", i)));
-      }
-    }
-    infos.sort(java.util.Comparator.comparingInt(info -> info.getInt("order")));
-    List<PositionReview.Candidate> candidates = new ArrayList<PositionReview.Candidate>();
-    for (JSONObject info : infos) {
-      double lead = info.optDouble("scoreLead", info.optDouble("scoreMean", Double.NaN));
-      if (Double.isFinite(lead)) {
-        candidates.add(
-            new PositionReview.Candidate(
-                info.getString("move").trim(), info.optInt("visits", 0), lead));
-      }
-    }
-    Map<String, Double> shares = new java.util.HashMap<String, Double>();
-    Object policy = extractHumanPolicy(response);
-    for (HumanLikeMoveSelector.Candidate move :
-        policyMoves(policy, boardWidth, boardHeight, stones, true)) {
-      shares.merge(normalizeMove(move.move), move.probability, Double::sum);
-    }
-    return new PositionReview(rootLead, stdev, candidates, shares);
   }
 
   static String samplePolicyMove(
@@ -622,7 +588,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
       double randomValue,
       boolean allowPass) {
     List<HumanLikeMoveSelector.Candidate> moves =
-        policyMoves(policy, boardWidth, boardHeight, stones, allowPass);
+        HumanSlAnswers.policyMoves(policy, boardWidth, boardHeight, stones, allowPass);
     if (moves.isEmpty()) {
       String fallback = argmaxPolicyMove(policy, boardWidth, boardHeight);
       return !allowPass && "pass".equalsIgnoreCase(fallback) ? null : fallback;
@@ -651,11 +617,11 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     }
     if (policy instanceof JSONArray) {
       JSONArray array = (JSONArray) policy;
-      if (isNumericPolicy(array)) {
+      if (HumanSlAnswers.isNumeric(array)) {
         int bestIndex = -1;
         double bestValue = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < array.length(); i++) {
-          Double value = coerceProbability(array.opt(i));
+          Double value = HumanSlAnswers.probability(array.opt(i));
           if (value != null && value.doubleValue() > bestValue) {
             bestValue = value.doubleValue();
             bestIndex = i;
@@ -667,7 +633,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
         if (bestIndex == boardWidth * boardHeight) {
           return "pass";
         }
-        int[] coords = policyIndexToCoords(bestIndex, boardWidth, boardHeight);
+        int[] coords = HumanSlAnswers.coordinates(bestIndex, boardWidth, boardHeight);
         return Board.convertCoordinatesToName(coords[0], coords[1]);
       }
       String bestMove = null;
@@ -681,7 +647,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
         if (pair.length() < 2) {
           continue;
         }
-        Double value = coerceProbability(pair.opt(1));
+        Double value = HumanSlAnswers.probability(pair.opt(1));
         if (value != null && value.doubleValue() > bestValue) {
           bestValue = value.doubleValue();
           bestMove = pair.optString(0);
@@ -694,7 +660,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
       String bestMove = null;
       double bestValue = Double.NEGATIVE_INFINITY;
       for (String key : object.keySet()) {
-        Double value = coerceProbability(object.opt(key));
+        Double value = HumanSlAnswers.probability(object.opt(key));
         if (value != null && value.doubleValue() > bestValue) {
           bestValue = value.doubleValue();
           bestMove = key;
@@ -1040,7 +1006,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     JSONArray moves = new JSONArray();
     if (allowedMoves != null) {
       for (String move : allowedMoves) {
-        String normalized = normalizeMove(move);
+        String normalized = HumanSlAnswers.normalize(move);
         if (!normalized.isEmpty()) {
           moves.put(normalized);
         }
@@ -1244,7 +1210,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   }
 
   private static void addVerificationMove(Set<String> moves, String move, boolean allowPass) {
-    String normalized = normalizeMove(move);
+    String normalized = HumanSlAnswers.normalize(move);
     if (!normalized.isEmpty() && (allowPass || !"pass".equals(normalized))) {
       moves.add(normalized);
     }
@@ -1267,10 +1233,10 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     if (moveInfos == null || move == null) {
       return null;
     }
-    String normalized = normalizeMove(move);
+    String normalized = HumanSlAnswers.normalize(move);
     for (int index = 0; index < moveInfos.length(); index++) {
       JSONObject info = moveInfos.optJSONObject(index);
-      if (info != null && normalized.equals(normalizeMove(info.optString("move", "")))) {
+      if (info != null && normalized.equals(HumanSlAnswers.normalize(info.optString("move", "")))) {
         return info;
       }
     }
@@ -1311,12 +1277,12 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     if (policy == null || move == null) {
       return Double.NaN;
     }
-    String normalized = normalizeMove(move);
+    String normalized = HumanSlAnswers.normalize(move);
     if (policy instanceof JSONObject) {
       JSONObject object = (JSONObject) policy;
       for (String key : object.keySet()) {
-        if (normalized.equals(normalizeMove(key))) {
-          Double probability = coerceProbability(object.opt(key));
+        if (normalized.equals(HumanSlAnswers.normalize(key))) {
+          Double probability = HumanSlAnswers.probability(object.opt(key));
           return probability == null ? Double.NaN : probability.doubleValue();
         }
       }
@@ -1326,11 +1292,11 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
       return Double.NaN;
     }
     JSONArray array = (JSONArray) policy;
-    if (!isNumericPolicy(array)) {
+    if (!HumanSlAnswers.isNumeric(array)) {
       for (int index = 0; index < array.length(); index++) {
         JSONArray pair = array.optJSONArray(index);
-        if (pair != null && normalized.equals(normalizeMove(pair.optString(0, "")))) {
-          Double probability = coerceProbability(pair.opt(1));
+        if (pair != null && normalized.equals(HumanSlAnswers.normalize(pair.optString(0, "")))) {
+          Double probability = HumanSlAnswers.probability(pair.opt(1));
           return probability == null ? Double.NaN : probability.doubleValue();
         }
       }
@@ -1346,102 +1312,8 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
       }
       policyIndex = coords[1] * boardWidth + coords[0];
     }
-    Double probability = coerceProbability(array.opt(policyIndex));
+    Double probability = HumanSlAnswers.probability(array.opt(policyIndex));
     return probability == null ? Double.NaN : probability.doubleValue();
-  }
-
-  private static String normalizeMove(String move) {
-    if (move == null) {
-      return "";
-    }
-    String normalized = move.trim();
-    return "pass".equalsIgnoreCase(normalized)
-        ? "pass"
-        : normalized.toUpperCase(java.util.Locale.ROOT);
-  }
-
-  static Object extractHumanPolicy(JSONObject response) {
-    if (response.has("humanPolicy")) {
-      return response.get("humanPolicy");
-    }
-    JSONObject rootInfo = response.optJSONObject("rootInfo");
-    if (rootInfo != null && rootInfo.has("humanPolicy")) {
-      return rootInfo.get("humanPolicy");
-    }
-    return null;
-  }
-
-  private static List<HumanLikeMoveSelector.Candidate> policyMoves(
-      Object policy, int boardWidth, int boardHeight, boolean allowPass) {
-    return policyMoves(policy, boardWidth, boardHeight, null, allowPass);
-  }
-
-  static List<HumanLikeMoveSelector.Candidate> policyMoves(
-      Object policy, int boardWidth, int boardHeight, Stone[] stones, boolean allowPass) {
-    ArrayList<HumanLikeMoveSelector.Candidate> moves =
-        new ArrayList<HumanLikeMoveSelector.Candidate>();
-    if (policy instanceof JSONArray) {
-      JSONArray array = (JSONArray) policy;
-      if (isNumericPolicy(array)) {
-        int boardArea = boardWidth * boardHeight;
-        for (int i = 0; i < array.length(); i++) {
-          if (i == boardArea) {
-            if (allowPass) {
-              addPolicyMove(moves, "pass", array.opt(i));
-            }
-            continue;
-          }
-          if (i >= boardArea) {
-            continue;
-          }
-          int[] coords = policyIndexToCoords(i, boardWidth, boardHeight);
-          if (coords != null
-              && coords[0] >= 0
-              && coords[0] < boardWidth
-              && coords[1] >= 0
-              && coords[1] < boardHeight
-              && isEmpty(stones, boardHeight, coords[0], coords[1])) {
-            addPolicyMove(
-                moves, Board.convertCoordinatesToName(coords[0], coords[1]), array.opt(i));
-          }
-        }
-        return moves;
-      }
-      for (int i = 0; i < array.length(); i++) {
-        Object item = array.opt(i);
-        if (!(item instanceof JSONArray)) {
-          continue;
-        }
-        JSONArray pair = (JSONArray) item;
-        if (pair.length() >= 2) {
-          String move = pair.optString(0, "");
-          if ((allowPass || !"pass".equalsIgnoreCase(move.trim()))
-              && isLegalPolicyMove(move, stones, boardHeight)) {
-            addPolicyMove(moves, move, pair.opt(1));
-          }
-        }
-      }
-      return moves;
-    }
-    if (policy instanceof JSONObject) {
-      JSONObject object = (JSONObject) policy;
-      for (String key : object.keySet()) {
-        if ((allowPass || !"pass".equalsIgnoreCase(key.trim()))
-            && isLegalPolicyMove(key, stones, boardHeight)) {
-          addPolicyMove(moves, key, object.opt(key));
-        }
-      }
-    }
-    return moves;
-  }
-
-  private static void addPolicyMove(
-      List<HumanLikeMoveSelector.Candidate> moves, String move, Object rawProbability) {
-    Double probability = coerceProbability(rawProbability);
-    if (move == null || move.trim().isEmpty() || probability == null || probability <= 0.0) {
-      return;
-    }
-    moves.add(new HumanLikeMoveSelector.Candidate(move.trim(), probability.doubleValue()));
   }
 
   private boolean ensureStarted() {
@@ -1585,68 +1457,6 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
       }
     }
     return -1;
-  }
-
-  private static boolean isNumericPolicy(JSONArray array) {
-    if (array.length() == 0) {
-      return false;
-    }
-    for (int i = 0; i < array.length(); i++) {
-      Object value = array.opt(i);
-      if (!(value instanceof Number)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  private static Double coerceProbability(Object value) {
-    if (!(value instanceof Number)) {
-      return null;
-    }
-    double probability = ((Number) value).doubleValue();
-    if (Double.isNaN(probability) || probability < 0.0) {
-      return null;
-    }
-    return probability;
-  }
-
-  private static int[] policyIndexToCoords(int index, int boardWidth, int boardHeight) {
-    int x = index % boardWidth;
-    int y = (index - x) / boardWidth;
-    if (y < 0 || y >= boardHeight) {
-      return null;
-    }
-    return new int[] {x, y};
-  }
-
-  private static boolean isLegalPolicyMove(String move, Stone[] stones, int boardHeight) {
-    if (move == null || stones == null || "pass".equalsIgnoreCase(move.trim())) {
-      return true;
-    }
-    int[] coords = Board.convertNameToCoordinates(move.trim());
-    return coords != null
-        && coords != featurecat.lizzie.gui.LizzieFrame.outOfBoundCoordinate
-        && Board.isValid(coords[0], coords[1])
-        && isEmpty(stones, boardHeight, coords[0], coords[1]);
-  }
-
-  private static boolean isEmpty(Stone[] stones, int boardHeight, int x, int y) {
-    if (stones == null) {
-      return true;
-    }
-    int index = x * boardHeight + y;
-    return index >= 0 && index < stones.length && stones[index] == Stone.EMPTY;
-  }
-
-  /** KataGo may pass once 40% of the board was played, or right after the opponent passed. */
-  static boolean mayPass(BoardHistoryNode positionNode) {
-    if (positionNode == null || positionNode.getData() == null) {
-      return false;
-    }
-    BoardData data = positionNode.getData();
-    return data.isPassNode()
-        || data.moveNumber >= PASS_BOARD_SHARE * Board.boardWidth * Board.boardHeight;
   }
 
   interface ProcessStarter {

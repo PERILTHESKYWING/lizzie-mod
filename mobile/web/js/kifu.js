@@ -140,12 +140,7 @@ export class Kifu {
 
   /** What White gets on top of the komi at a node; see Position. */
   extra(node) {
-    if (!this.territory) return this.given;
-    let ahead = 0;
-    for (let n = node; n; n = n.parent) {
-      if (n.move && n.move.point !== PASS) ahead += n.move.colour === BLACK ? 1 : -1;
-    }
-    return ahead;
+    return this.territory ? node.board.ahead() : this.given;
   }
 
   /** Handicap stones on the board at the start. */
