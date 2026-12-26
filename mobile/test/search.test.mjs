@@ -37,6 +37,22 @@ test('it makes exactly the visits it was asked for, also with several workers', 
   }
 });
 
+test('the later of many workers wait until there is something to go by', async () => {
+  const look = engine(() => [0, Object.fromEntries(Array.from({ length: 81 }, (_, i) => [i, 1 / 81]))]);
+  let now = 0;
+  const most = [];
+  const s = new Search(empty(), async (...x) => {
+    most[s.visits] = Math.max(most[s.visits] || 0, ++now);
+    await new Promise((go) => setImmediate(go));
+    now--;
+    return look(...x);
+  });
+  await s.run(100, { lanes: 8 });
+  assert.equal(s.visits, 100);
+  assert.ok(Math.max(...most.slice(0, 12).filter(Boolean)) <= 4, String(most));
+  assert.equal(Math.max(...most.slice(24).filter(Boolean)), 8, String(most));
+});
+
 test('it stops when told to', async () => {
   const s = new Search(empty(), engine(trap));
   await s.run(1000, { stop: () => s.visits >= 7 });

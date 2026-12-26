@@ -276,22 +276,24 @@ static int symmetric(int size, int pos, int sym) {
   return y * size + x;
 }
 
+enum { NF = 22, NG = 19 };
+
 /*
- * Evaluates one position.
+ * What the network is told of one position.
  *   stones   three boards of size*size bytes: now, one move ago, two moves ago
  *   moves    the last five moves, newest first: a point, -1 for a pass, -2 for none
  *   ko       the point the side to move may not retake, or -1
  *   komi     white's komi; territory: 0 area scoring, 1 territory scoring with seki tax
- *   out      as lz_run, in the board's own orientation
+ *   out, g   the features of each point, turned by `sym`, and those of the whole board
  */
-API void lz_eval(int handle, int size, const uint8_t *stones, const int *moves, int ko, int toMove,
-                 float komi, int territory, const float *meta, int sym, float *out) {
-  enum { NF = 22, NG = 19 };
-  static float *f, *g, *raw;
+API void lz_features(int size, const uint8_t *stones, const int *moves, int ko, int toMove,
+                     float komi, int territory, int sym, float *out, float *g) {
+  static float *turned;
   static Board now, prev, prev2;
   static uint8_t owner[361];
   const int area = size * size, opp = 3 - toMove;
-  if (!f) f = lz_alloc(361 * NF * 4), g = lz_alloc(NG * 4), raw = lz_alloc(800 * 4);
+  if (!turned) turned = lz_alloc(361 * NF * 4);
+  float *f = sym ? turned : out;
   for (int i = 0; i < area * NF; i++) f[i] = 0;
   for (int i = 0; i < NG; i++) g[i] = 0;
   load(&now, stones, size, ko);
@@ -331,17 +333,28 @@ API void lz_eval(int handle, int size, const uint8_t *stones, const int *moves, 
   }
   g[5] = selfKomi / 20;
   g[14] = moves[0] == -1;
-  if (sym) {
-    static float *turned;
-    if (!turned) turned = lz_alloc(361 * NF * 4);
+  if (sym)
     for (int p = 0; p < area; p++)
-      for (int k = 0; k < NF; k++) turned[symmetric(size, p, sym) * NF + k] = f[p * NF + k];
-    lz_run(handle, size, turned, g, meta, raw);
-  } else lz_run(handle, size, f, g, meta, raw);
+      for (int k = 0; k < NF; k++) out[symmetric(size, p, sym) * NF + k] = f[p * NF + k];
+}
+
+/* The answers of the network in the board's own orientation. */
+API void lz_turn_back(int size, int sym, const float *raw, float *out) {
+  const int area = size * size;
   for (int p = 0; p < area; p++) {
     int q = symmetric(size, p, sym);
     out[p] = raw[q];
     out[area + 10 + p] = raw[area + 10 + q];
   }
   for (int i = area; i < area + 10; i++) out[i] = raw[i];
+}
+
+/* Evaluates one position: lz_features and lz_run, with `out` in the board's own orientation. */
+API void lz_eval(int handle, int size, const uint8_t *stones, const int *moves, int ko, int toMove,
+                 float komi, int territory, const float *meta, int sym, float *out) {
+  static float *f, *g, *raw;
+  if (!f) f = lz_alloc(361 * NF * 4), g = lz_alloc(NG * 4), raw = lz_alloc(800 * 4);
+  lz_features(size, stones, moves, ko, toMove, komi, territory, sym, f, g);
+  lz_run(handle, size, f, g, meta, raw);
+  lz_turn_back(size, sym, raw, out);
 }

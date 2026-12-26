@@ -11,7 +11,7 @@ const RULES = [['Chinese', 'Chinese'], ['Japanese', 'Japanese']];
 export function howLong(ms) {
   if (!ms) return '';
   const s = ms / 1000;
-  return s < 90 ? `about ${Math.max(5, Math.round(s / 5) * 5)} s` : `about ${Math.round(s / 60)} min`;
+  return s < 90 ? `about ${Math.max(5, Math.round(s / 5) * 5)}\u00a0s` : `about ${Math.round(s / 60)}\u00a0min`;
 }
 
 /**
@@ -216,16 +216,17 @@ export function foxGames(pc) {
 
 /**
  * How deep to analyse the whole game: {near, far} visits a move on the phone and on the computer.
- * pc: {name, speed in visits a second}, or null; ms: what one look takes on this phone; 0 when unknown.
+ * pc: {name, speed in visits a second}, or null; phone: {speed: thousandths of a second for a look, 0 when
+ * unknown; quick: whether it has time for more}.
  */
-export function autoAnalysis(moves, pc, ms, lanes) {
-  const rate = (o) => (pc ? howLong(pc.speed && (1000 * moves * o.far) / pc.speed) : howLong((moves * o.near * ms) / lanes));
+export function autoAnalysis(moves, pc, phone) {
+  const rate = (o) => (pc ? howLong(pc.speed && (1000 * moves * o.far) / pc.speed) : howLong(moves * o.near * phone.speed));
   return dialog('Auto analysis', (close) => [
     pc ? el('p', {}, `KataGo on ${pc.name}.`) : null,
     el('div', { className: 'options' }, [
       [{ near: 1, far: 50 }, 'Quick', 'The winrate graph.'],
-      [{ near: 8, far: 300 }, 'Normal', 'The graph and the best moves.'],
-      [{ near: 30, far: 2000 }, 'Deep', 'Surer about hard moves.'],
+      [{ near: phone.quick ? 30 : 8, far: 300 }, 'Normal', 'The graph and the best moves.'],
+      [{ near: phone.quick ? 100 : 30, far: 2000 }, 'Deep', 'Surer about hard moves.'],
     ].map(([o, label, what]) => el('button', { type: 'button', onclick: () => close(o) },
       el('span', {}, label), el('small', {}, [what, rate(o).replace('about', 'About')].filter(Boolean).join(' ')))))].filter(Boolean), [['Cancel', null]]);
 }
@@ -237,10 +238,12 @@ export function matchOver(result, state = null) {
   [['Close', null], ['Play again', 'again'], ['Auto analysis', 'analyse', true]]);
 }
 
-export function about(version) {
+/** @param chip how the phone's graphics chip is used, in a sentence */
+export function about(version, chip) {
   return dialog('About', () => [
     el('p', {}, `Lizzie on your phone, version ${version}. Your games stay on this phone.`),
     el('p', {}, 'Networks: KataGo b18c384nbt s9996604416 for analysis, KataGo HumanSL b18c384nbt for the human-like opponent. Both run on the phone and need no connection once loaded.'),
+    el('p', {}, chip),
     el('p', {}, 'Built from LizzieYzy Next (GPL-3.0). Codes are read with jsQR (Apache-2.0).'),
   ]);
 }

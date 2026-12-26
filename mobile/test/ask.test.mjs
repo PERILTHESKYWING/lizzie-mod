@@ -25,6 +25,14 @@ test('a search of the phone answers in the words of KataGo', async () => {
   assert.equal(found.policy[0], -1);
 });
 
+test('the graphics chip has time for more looks', async () => {
+  const looks = async (maxVisits, quick) => {
+    const asker = new Asker({ pc: gone, look: kata(), people: people(), lanes: () => 1, quick: () => quick });
+    return (await asker.ask(query({ maxVisits }))).rootInfo.visits;
+  };
+  assert.deepEqual([await looks(160, false), await looks(160, true), await looks(1000, true), await looks(1, true)], [10, 40, 64, 1]);
+});
+
 test('the turn of the AI has the odds of its rank and what its likely moves are worth', async () => {
   const asked = [];
   const asker = new Asker({ pc: gone, look: kata(), people: people(asked), lanes: () => 1 });

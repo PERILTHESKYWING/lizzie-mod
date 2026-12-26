@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { Board } from '../web/js/board.js';
 import { Position } from '../web/js/position.js';
+import { CHECK, agrees } from '../web/engine/check.js';
 import { Nets, relaxedSimd } from '../web/engine/net.js';
 
 const at = (path) => new URL(path, import.meta.url);
@@ -44,4 +45,17 @@ for (const [file, golden] of [['humanv0', human], ['katago', kata]]) {
       console.log(file, wasm, JSON.stringify(worst));
     });
   }
+}
+
+for (const [id, file] of [['human', 'humanv0'], ['kata', 'katago']]) {
+  const path = at(`../web/engine/${file}.lznet`);
+  test(`a graphics chip is asked for what ${file} sees`, { skip: fs.existsSync(path) ? false : 'no network file; run engine/fetch_net.sh' }, async () => {
+    const nets = await Nets.create(fs.readFileSync(at('../web/engine/lznet.wasm')));
+    const seen = nets.evaluate(nets.load(fs.readFileSync(path)), CHECK[id].position(), { profile: CHECK[id].profile });
+    assert.ok(agrees(seen, CHECK[id]), 'run node engine/make_check.mjs');
+    assert.ok(!agrees({ ...seen, blackLead: seen.blackLead + 1 }, CHECK[id]));
+    assert.ok(!agrees({ ...seen, policy: seen.policy.map(() => 1 / 362) }, CHECK[id]));
+    assert.ok(!agrees({ ...seen, ownership: seen.ownership.map((v) => -v) }, CHECK[id]));
+    assert.ok(!agrees({ ...seen, blackWin: NaN }, CHECK[id]));
+  });
 }

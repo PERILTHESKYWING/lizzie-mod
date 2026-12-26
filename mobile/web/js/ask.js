@@ -12,8 +12,11 @@ import { nameOf, pointOf } from './sgf.js';
  * with fewer looks as they are much slower.
  */
 
-/** Looks the phone takes for a question of so many visits. */
-const near = (visits) => (visits <= 1 ? 1 : Math.max(5, Math.min(16, Math.round(visits / 16))));
+/** Looks the phone takes for a question of so many visits, on its processor or on its graphics chip. */
+const near = (visits, quick) => {
+  if (visits <= 1) return 1;
+  return quick ? Math.max(8, Math.min(64, Math.round(visits / 4))) : Math.max(5, Math.min(16, Math.round(visits / 16)));
+};
 export const NO_HUMAN = 'no human network';
 
 const colour = (letter) => (/^b$/i.test(letter) ? BLACK : WHITE);
@@ -118,8 +121,8 @@ function likely(policy, most, allowed) {
 const odds = (policy) => Array.from(policy, (p) => p || -1);
 
 export class Asker {
-  constructor({ pc, look = (p) => kata.look(p), people = (p, o) => human.look(p, o), lanes = () => kata.lanes }) {
-    Object.assign(this, { pc, look, people, lanes });
+  constructor({ pc, look = (p) => kata.look(p), people = (p, o) => human.look(p, o), lanes = () => kata.lanes, quick = () => kata.quick }) {
+    Object.assign(this, { pc, look, people, lanes, quick });
   }
 
   /** Resolves with KataGo's answer; `dropped` says when nobody waits for it any more. */
@@ -211,7 +214,7 @@ export class Asker {
     const search = new Search(at, this.look);
     const [people] = await Promise.all([
       this.people(at, { profile: q.profile }),
-      search.run(q.visits >= THOROUGH ? 6 : 2, { lanes: this.lanes(), stop: dropped }),
+      search.run((q.visits >= THOROUGH ? 6 : 2) * (this.quick() ? 4 : 1), { lanes: this.lanes(), stop: dropped }),
     ]);
     if (!search.summary) throw new Error('KataGo did not answer.');
     const found = fromPhone(search, q);
@@ -232,7 +235,8 @@ export class Asker {
     const only = q.only && new Set(q.only);
     const wanted = only ? (p) => only.has(p) : q.without === undefined ? null : (p) => p !== q.without;
     const search = new Search(at, this.look, { wanted, every: !!only });
-    await search.run(only ? Math.max(near(q.visits), only.size + 1) : near(q.visits), { lanes: this.lanes(), stop: dropped });
+    const looks = near(q.visits, this.quick());
+    await search.run(only ? Math.max(looks, only.size + 1) : looks, { lanes: this.lanes(), stop: dropped });
     if (!search.summary) throw new Error('KataGo did not answer.');
     return fromPhone(search, q);
   }

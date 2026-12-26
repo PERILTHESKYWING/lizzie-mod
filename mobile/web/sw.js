@@ -10,7 +10,7 @@ const LETTERS = 'logic/fonts/MaShanZheng-Names.ttf';
 const KEPT = 'lizzie-letters';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',
-  'js/analysis.js', 'js/app.js', 'js/ask.js', 'js/board.js', 'js/bot.js', 'js/coach.js', 'js/colours.js',
+  'js/analysis.js', 'js/app.js', 'js/ask.js', 'js/board.js', 'js/bot.js', 'js/chip.js', 'js/coach.js', 'js/colours.js',
   'js/bring.js', 'js/dialogs.js', 'js/engine.js', 'js/exchange.js', 'js/fox.js', 'js/goban.js', 'js/graph.js', 'js/grill.js', 'js/icons.js',
   'js/install.js', 'js/kifu.js', 'js/logic.js', 'js/match.js', 'js/mcts.js', 'js/outbox.js', 'js/pair.js',
   'js/panels.js', 'js/pc.js', 'js/position.js', 'js/practice.js', 'js/progress.js', 'js/settings.js', 'js/sgf.js', 'js/sound.js',
@@ -20,7 +20,7 @@ const FILES = [
   'logic/logic.js', 'logic/tsumego.js', 'logic/words.js', 'logic/items.js', 'logic/files.js',
   ...lizzieBrought.map((f) => `logic${f}`).filter((f) => f !== LETTERS),
   'lib/jsqr.js',
-  'engine/worker.js', 'engine/net.js', 'engine/lznet.wasm', 'engine/lznet-relaxed.wasm',
+  'engine/worker.js', 'engine/net.js', 'engine/gpu.js', 'engine/check.js', 'engine/seen.js', 'engine/lznet.wasm', 'engine/lznet-relaxed.wasm',
   'fonts/OpenSans-Semibold.woff2', 'sound/stone.wav', 'sound/take.wav', 'icons/icon-180.png', 'icons/icon-192.png',
   ...['default', 'hon-kaya', 'shin-kaya', 'bamboo'].map((t) => `themes/${t}/board.jpg`),
   ...pictures('default', 1, 1), ...pictures('hon-kaya', 4, 8), ...pictures('shin-kaya', 1, 3), ...pictures('bamboo', 1, 3),

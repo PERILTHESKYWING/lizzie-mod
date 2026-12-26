@@ -82,13 +82,31 @@ mobile/logic/build.sh             # needs a JDK 21 and Maven; --words only the t
 ## The engine
 
 `engine/lznet.c` runs KataGo networks (versions 8 to 15) on one phone core with WebAssembly SIMD: int8
-weights, Winograd convolutions, no GPU. `lzfeatures.c` builds KataGo's input planes. Two networks, 27 and
+weights, Winograd convolutions. `lzfeatures.c` builds KataGo's input planes. Two networks, 27 and
 29 MB each, are loaded when first needed and kept on the phone: `kata1-b18c384nbt-s9996604416` for
 analysis and `b18c384nbt-humanv0` for the human-like opponent. `test/net.test.mjs` compares both with
 KataGo's own answers (`kata-raw-nn`, `kata-raw-human-nn`).
 
 `mcts.js` searches like KataGo (PUCT with its exploration constants, score utility, order by lower
 confidence bound). Several workers look at one position each; Settings, Engine power sets how many.
+
+Where the browser has WebGPU (Safari from iOS 26), `web/engine/gpu.js` runs the bulk of the network on the phone's
+graphics chip, eight positions together, and lznet only what comes before and after (`ChipNet` in `net.js`). `engine.js`
+decides, and Settings, About says which one works and how fast:
+
+- A chip first has to see in one known position what lznet sees there (`check.js`, `seen.js`; run
+  `node mobile/engine/make_check.mjs` when a network changes), with 16-bit numbers or else with 32-bit ones, and in
+  less than 300 ms a look. Otherwise the processor does the work, as before.
+- `chip.js` remembers that on the phone. A page that takes too much memory is closed without a word, so every try is
+  written down first, and after two that never ended the chip is left alone. Raise `RUNNER` there when `gpu.js` changes.
+- It works a quarter, half or all of the time (Engine power Low, Normal, High) and rests in between.
+- A chip that is taken away, as phones do with apps in the background, is asked again; what was asked is not lost.
+- One slice of the work is on the chip and one waits, never more, each in one compute pass: Safari on iOS can stop answering
+  without an error when it gets more (https://bugs.webkit.org/show_bug.cgi?id=311598). A chip that is silent for 12 s
+  counts as taken away.
+
+Chromium runs it without a graphics card, slowly, with `--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader`.
+
 On 21 positions judged by a deep search, 8 visits of b18 lost 0.4 points a move, 90 visits of the small
 b10 network 1.4: that is why the phone carries the big one.
 

@@ -2,6 +2,7 @@ import { BLACK, PASS, WHITE } from './board.js';
 import { Analysis, write } from './analysis.js';
 import { Coach, CoachStrip, levelOf, nameOf as opponentName } from './coach.js';
 import * as dialogs from './dialogs.js';
+import { Chip } from './chip.js';
 import { human, kata } from './engine.js';
 import * as fox from './fox.js';
 import { Goban } from './goban.js';
@@ -781,7 +782,7 @@ async function autoAnalysis() {
     note('There are no moves to analyse yet.');
     return;
   }
-  const depth = await dialogs.autoAnalysis(line.length, pc.linked ? { name: pc.name, speed: pc.speed } : null, kata.speed, kata.lanes);
+  const depth = await dialogs.autoAnalysis(line.length, pc.linked ? { name: pc.name, speed: pc.speed } : null, kata);
   if (depth) analyseAll(depth);
 }
 
@@ -854,7 +855,15 @@ const wear = async (theme) => {
   }
 };
 
-const POWER = [[1, 'Low', 'Coolest, longest battery.'], [2, 'Normal', 'Two positions at a time.'], [4, 'High', 'Fastest, warms the phone.']];
+const POWER = [[1, 'Low', 'Coolest, longest battery.'], [2, 'Normal', 'Faster, uses more battery.'], [4, 'High', 'Fastest, warms the phone.']];
+/** Where the phone's own networks run. */
+function onChip() {
+  const { speed, why } = kata.chip;
+  if (!navigator.gpu) return 'This browser does not let the app use the graphics chip, so the processor does the work.';
+  if (why) return `The graphics chip is not used (${why}), so the processor does the work.`;
+  if (!speed) return 'The app tries the graphics chip the next time the phone analyses by itself.';
+  return `They run on the graphics chip, where KataGo looks at up to ${Math.round(1000 / speed)} positions a second.`;
+}
 const LIMITS = [[30, '30'], [100, '100'], [300, '300'], [1000, '1000']];
 const FAR_LIMITS = [[500, '500'], [2000, '2,000'], [10_000, '10,000'], [50_000, '50,000']];
 const LABELS = [['winrate', 'Winrate'], ['score', 'Score'], ['visits', 'Visits']];
@@ -943,7 +952,7 @@ const menus = {
   Settings: () => [
     { label: 'Use my PC…', value: pcStanding(pc), run: () => pairing(pc, outbox) },
     { label: 'Engine power…', value: named(POWER, settings.power), run: async () => {
-      if (await setBy('power', 'Engine power', POWER)) kata.power(settings.power);
+      if (await setBy('power', 'Engine power', POWER)) [kata, human].forEach((net) => net.power(settings.power));
     } },
     { label: 'Visits per move…', value: String(pc.linked ? settings.farLimit : settings.limit), run: async () => {
       const [key, limits, usual] = pc.linked ? ['farLimit', FAR_LIMITS, 2000] : ['limit', LIMITS, 100];
@@ -958,7 +967,7 @@ const menus = {
     null,
     installed() ? undefined : { label: 'Add to home screen…', run: install },
     { label: updates && updates.waiting ? 'Update to the new version' : 'Check for updates', run: checkUpdates },
-    { label: 'About', run: () => dialogs.about(VERSION) },
+    { label: 'About', run: () => dialogs.about(VERSION, onChip()) },
   ].filter((i) => i !== undefined),
 };
 
@@ -1128,7 +1137,9 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 kata.onProgress = refresh;
 human.onProgress = refresh;
-kata.power(settings.power);
+kata.chip = new Chip('kata');
+human.chip = new Chip('human');
+for (const net of [kata, human]) net.power(settings.power);
 analysis.limit = settings.limit;
 analysis.farLimit = settings.farLimit;
 /* the code on the computer's screen is a link to here */
