@@ -1,16 +1,27 @@
 /**
- * The networks and the workers that run them. A worker holds one network and looks at one position
- * at a time; several of them make the analysis faster. They end after a while without work, so the
- * app costs nothing while you think.
+ * The networks and the workers that run them. Where the phone's graphics chip can do it, one worker
+ * looks at several positions at a time there; else each worker looks at one, and several of them make
+ * the analysis faster. They end after a while without work, so the app costs nothing while you think.
  */
 
 const STORE = 'lizzie-nets-1';
 /** After this long without a question a network leaves memory; it is back in a second. */
 const IDLE = 60_000;
+/** Positions the graphics chip looks at together. */
+const BATCH = 8;
+/** A look that takes longer on the chip is better done by the processor. */
+const SLOWEST = 300;
+/** A chip that says nothing for as long as so many of these looks will not say anything any more. */
+const PATIENCE = { start: 100, batch: 40 };
+/** How much of the time the chip works, for each engine power; it rests in between and stays cooler. */
+const WORK = { 1: 1 / 4, 2: 1 / 2, 4: 1 };
+/** Times in a row that the chip may be taken away before the processor does the work. */
+const LOSSES = 2;
 
+/** `most`: how many workers may have it at once on the processor. */
 const NETS = {
-  kata: { file: 'engine/katago.lznet', name: 'KataGo', size: 27_301_968 },
-  human: { file: 'engine/humanv0.lznet', name: 'HumanSL', size: 28_896_400 },
+  kata: { file: 'engine/katago.lznet', name: 'KataGo', size: 27_301_968, most: 4 },
+  human: { file: 'engine/humanv0.lznet', name: 'HumanSL', size: 28_896_400, most: 1 },
 };
 
 const here = (path) => new URL(path, document.baseURI).href;
@@ -24,7 +35,7 @@ async function store() {
   }
 }
 
-class Engine {
+export class Engine {
   constructor(id) {
     this.id = id;
     this.net = NETS[id];
@@ -33,10 +44,22 @@ class Engine {
     this.ready = null;
     this.idle = 0;
     this.share = null;
-    this.lanes = 1;
+    /** 1, 2 or 4: workers on the processor, or how much of the time the graphics chip works. */
+    this.strength = 1;
     this.held = false;
-    /** Thousandths of a second one look takes, as measured on this phone. */
-    this.speed = 0;
+    /** What is known of the graphics chip, see Chip; null: it is not used. */
+    this.chip = null;
+    this.slowest = SLOWEST;
+    /** Whether the chip runs the network now. */
+    this.onChip = false;
+    /** Thousandths of a second a worker takes for one look on the processor. */
+    this.took = 0;
+    this.soon = 0;
+    this.watch = 0;
+    this.losses = 0;
+    /** Whether the chip is getting ready, and whether that is written down as a try. */
+    this.trying = false;
+    this.counted = false;
     this.onProgress = () => {};
   }
 
@@ -96,23 +119,99 @@ class Engine {
 
   async open() {
     const bytes = await this.bytes();
-    const wanted = this.lanes;
-    this.workers = await Promise.all(Array.from({ length: wanted }, (_, i) => new Promise((yes, no) => {
+    this.onChip = false;
+    let why = null;
+    if (this.chip && this.chip.usable && navigator.gpu) {
+      this.trying = true;
+      this.count(!this.held);
+      try {
+        const { w, speed } = await this.worker(bytes.slice(0), { id: this.id, batch: BATCH, slowest: this.slowest });
+        this.chip.works(speed);
+        this.counted = false;
+        this.onChip = true;
+        this.workers = [w];
+        this.rest();
+        return;
+      } catch (error) {
+        why = error.message;
+        this.count(false);
+      } finally {
+        this.trying = false;
+        clearTimeout(this.watch);
+      }
+    }
+    const all = await Promise.all(Array.from({ length: this.hands }, () => this.worker(bytes.slice(0))));
+    /* had these failed too, it would not have been the chip's fault */
+    if (why) this.chip.fails(why);
+    this.workers = all.map(({ w }) => w);
+    this.rest();
+  }
+
+  /** Writes a try of the chip down, or takes it back. */
+  count(on) {
+    if (on === this.counted) return;
+    this.counted = on;
+    if (on) this.chip.begins();
+    else this.chip.forget();
+  }
+
+  /** Workers on the processor. */
+  get hands() {
+    return Math.min(this.strength, this.net.most);
+  }
+
+  /** Starts a worker with the network; `chip` for the graphics chip, see worker.js. */
+  worker(bytes, chip = null) {
+    return new Promise((yes, no) => {
       const worker = new Worker(here('engine/worker.js'), { type: 'module' });
-      const w = { worker, job: null };
+      const w = { worker, jobs: [], from: 0, free: 0 };
+      let ready = false;
+      const failed = (message) => {
+        worker.terminate();
+        no(new Error(message || 'The engine could not start.'));
+      };
       worker.onerror = (e) => {
-        no(new Error(e.message || 'The engine could not start.'));
-        this.broken(e.message);
+        if (ready) this.broken(e.message);
+        else failed(e.message);
       };
       worker.onmessage = ({ data }) => {
-        if (data.ready) yes(w);
-        else if (data.failed) no(new Error(data.failed));
-        else this.answered(w, data);
+        if (ready) this.answered(w, data);
+        else if (data.failed) failed(data.failed);
+        else {
+          ready = true;
+          yes({ w, speed: data.ready.speed });
+        }
       };
-      const mine = i === wanted - 1 ? bytes : bytes.slice(0);
-      worker.postMessage({ net: mine }, [mine]);
-    })));
-    this.rest();
+      worker.postMessage({ net: bytes, chip }, [bytes]);
+      if (chip) this.patience(PATIENCE.start, () => !ready && failed('it did not answer'));
+    });
+  }
+
+  /** Runs this when the chip has been silent for too long; the time the app is put aside does not count. */
+  patience(looks, late) {
+    clearTimeout(this.watch);
+    this.late = [looks, late];
+    if (!this.held) this.watch = setTimeout(late, looks * this.slowest);
+  }
+
+  /** Whether the graphics chip runs the network, or did the last time. */
+  get chipLikely() {
+    return this.workers.length ? this.onChip : !!this.chip && this.chip.proven;
+  }
+
+  /** How many positions to ask for side by side. */
+  get lanes() {
+    return this.chipLikely ? BATCH : this.hands;
+  }
+
+  /** Thousandths of a second for each look when there are many; 0 when unknown. */
+  get speed() {
+    return this.chipLikely ? this.chip.speed / WORK[this.strength] : this.took / this.hands;
+  }
+
+  /** Whether there is time for deeper answers than the processor can give. */
+  get quick() {
+    return this.chipLikely && this.speed < 80;
   }
 
   /** One look at a position. options: {profile} for the human network. */
@@ -120,7 +219,7 @@ class Engine {
     return new Promise((yes, no) => {
       this.queue.push({ position, options, yes, no });
       clearTimeout(this.idle);
-      this.start().then(() => this.feed(), (error) => {
+      this.start().then(() => this.feedSoon(), (error) => {
         this.queue.splice(0).forEach((j) => j.no(error));
       });
     });
@@ -128,37 +227,81 @@ class Engine {
 
   /** Stops asking the workers while the app is not on the screen. */
   hold(on) {
+    if (on === this.held) return;
     this.held = on;
-    if (!on) this.feed();
+    /* the phone may close an app that is put aside, which says nothing about the chip */
+    if (this.trying) this.count(!on);
+    if (this.trying || (this.onChip && this.busy)) this.patience(...this.late);
+    if (!on) this.feedSoon();
+  }
+
+  /** Lets those who ask at the same time get into one batch, and the chip have its rest. */
+  feedSoon() {
+    if (!this.onChip) this.feed();
+    else if (!this.soon) {
+      this.soon = setTimeout(() => {
+        this.soon = 0;
+        this.feed();
+      }, Math.max(0, this.workers[0].free - performance.now()));
+    }
   }
 
   feed() {
     for (const w of this.workers) {
-      if (w.job || !this.queue.length || this.held) continue;
-      w.job = this.queue.shift();
+      if (w.jobs.length || !this.queue.length || this.held) continue;
+      w.jobs = this.onChip ? this.batch() : [this.queue.shift()];
       w.from = performance.now();
-      w.worker.postMessage({ position: w.job.position.pack(), options: w.job.options });
+      w.worker.postMessage({ jobs: w.jobs.map((j) => ({ position: j.position.pack(), options: j.options })) });
+      if (this.onChip) this.patience(PATIENCE.batch, () => this.chipGone(w.jobs, 'it stopped answering'));
     }
     if (!this.busy) this.rest();
   }
 
+  /** The next jobs whose boards have the same size. */
+  batch() {
+    const { size } = this.queue[0].position;
+    const jobs = this.queue.filter((j) => j.position.size === size).slice(0, BATCH);
+    this.queue = this.queue.filter((j) => !jobs.includes(j));
+    return jobs;
+  }
+
   get busy() {
-    return this.queue.length > 0 || this.workers.some((w) => w.job);
+    return this.queue.length > 0 || this.workers.some((w) => w.jobs.length);
   }
 
   answered(w, data) {
-    const { job } = w;
-    w.job = null;
-    const took = performance.now() - w.from;
-    this.speed = this.speed ? this.speed * 0.9 + took * 0.1 : took;
-    this.feed();
-    if (!job) return;
-    if (data.error) job.no(new Error(data.error));
-    else job.yes(data.value);
+    const { jobs } = w;
+    w.jobs = [];
+    const now = performance.now();
+    const took = now - w.from;
+    if (this.onChip) {
+      clearTimeout(this.watch);
+      if (data.error) {
+        this.chipGone(jobs, data.error);
+        return;
+      }
+      this.losses = 0;
+      w.free = now + took * (1 / WORK[this.strength] - 1);
+      if (jobs.length === BATCH) this.chip.works(this.chip.speed * 0.9 + (took / BATCH) * 0.1);
+    } else this.took = this.took ? this.took * 0.9 + took * 0.1 : took;
+    if (data.error) jobs.forEach((j) => j.no(new Error(data.error)));
+    else jobs.forEach((j, i) => j.yes(data.values[i]));
+    this.feedSoon();
+  }
+
+  /** The phone takes the chip away from an app it puts aside; the work begins again, if need be without it. */
+  chipGone(jobs, why) {
+    if (++this.losses > LOSSES) this.chip.fails(why);
+    const waiting = [...jobs, ...this.queue.splice(0)];
+    this.stop();
+    this.queue.push(...waiting);
+    this.start().then(() => this.feedSoon(), (error) => {
+      this.queue.splice(0).forEach((j) => j.no(error));
+    });
   }
 
   broken(message) {
-    const lost = [...this.queue.splice(0), ...this.workers.map((w) => w.job).filter(Boolean)];
+    const lost = [...this.queue.splice(0), ...this.workers.flatMap((w) => w.jobs)];
     this.stop();
     lost.forEach((j) => j.no(new Error(message || 'The engine stopped.')));
   }
@@ -174,14 +317,18 @@ class Engine {
     clearTimeout(this.idle);
     this.workers.forEach((w) => w.worker.terminate());
     this.workers = [];
+    this.onChip = false;
     this.ready = null;
+    clearTimeout(this.watch);
+    clearTimeout(this.soon);
+    this.soon = 0;
   }
 
-  /** How many positions to look at side by side; takes effect at the next start. */
-  power(lanes) {
-    if (lanes === this.lanes) return;
-    this.lanes = lanes;
-    if (!this.busy) this.stop();
+  /** How hard to work: 1, 2 or 4. More workers come at the next start. */
+  power(strength) {
+    if (strength === this.strength) return;
+    this.strength = strength;
+    if (!this.busy && !this.onChip) this.stop();
   }
 }
 

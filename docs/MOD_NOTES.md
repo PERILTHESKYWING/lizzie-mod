@@ -293,6 +293,7 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   checks every position first, since KataGo stops at some it cannot make sense of. `PhoneGames` writes SGF files to
   `<workdir>/phone-games`: the id at a file's end finds it again, and deleting on the phone leaves the file. New
   questions go into `PhoneQuestions` with an answer for phones that know less: phone and computer update apart.
+  Without the computer the phone's own chip runs the networks (`mobile/web/engine/gpu.js`, WebGPU), or its processor.
 - The phone's training tools are the desktop's own classes, compiled to JavaScript (`mobile/logic`, see `mobile/README.md`
   and "One feature, built once" above). `mobile/logic/classes.mjs` finds them, starting from `phoneapp/Logic`; a file in
   `mobile/logic/src/featurecat` takes the place of the desktop's file of that name, and what is missing of Swing goes into

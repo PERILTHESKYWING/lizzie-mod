@@ -342,7 +342,19 @@ static Model models[MAX_MODELS];
 static int nmodels;
 static float *trunk, *t1, *t2, *t3, *vec, *vec2;
 
-/* Scratch rows: 361 positions of at most MAXC channels. Returns the model's handle, or -1. */
+/* Scratch rows: 361 positions of at most MAXC channels. */
+static int rooms(void) {
+  if (trunk) return 1;
+  const size_t rows = 361 * MAXC * sizeof(float);
+  trunk = lz_alloc(rows), t1 = lz_alloc(rows), t2 = lz_alloc(rows), t3 = lz_alloc(rows);
+  vec = lz_alloc(4 * MAXC * sizeof(float)), vec2 = lz_alloc(4 * MAXC * sizeof(float));
+  wblock = lz_alloc((size_t)36 * MAXC * 16 * sizeof(float));
+  wino_in = lz_alloc((size_t)36 * 25 * MAXC * sizeof(float));
+  wino_out = lz_alloc((size_t)36 * 25 * 16 * sizeof(float));
+  return wino_out != 0;
+}
+
+/* Returns the model's handle, or -1. */
 API int lz_load(const unsigned char *data) {
   Rd r = {data};
   if (ri(&r) != 0x314e5a4c || nmodels >= MAX_MODELS) return -1; /* "LZN1" */
@@ -352,15 +364,7 @@ API int lz_load(const unsigned char *data) {
   m->channels = ri(&r), m->blocks = ri(&r), m->policyChannels = ri(&r);
   m->body = (size_t)(r.p - data);
   if (m->channels > MAXC) return -1;
-  if (!trunk) {
-    const size_t rows = 361 * MAXC * sizeof(float);
-    trunk = lz_alloc(rows), t1 = lz_alloc(rows), t2 = lz_alloc(rows), t3 = lz_alloc(rows);
-    vec = lz_alloc(4 * MAXC * sizeof(float)), vec2 = lz_alloc(4 * MAXC * sizeof(float));
-    wblock = lz_alloc((size_t)36 * MAXC * 16 * sizeof(float));
-    wino_in = lz_alloc((size_t)36 * 25 * MAXC * sizeof(float));
-    wino_out = lz_alloc((size_t)36 * 25 * 16 * sizeof(float));
-    if (!wino_out) return -1;
-  }
+  if (!rooms()) return -1;
   return nmodels++;
 }
 
@@ -438,6 +442,54 @@ static void run_blocks(Rd *r, int count, float *x, int size, int depth) {
   }
 }
 
+/* A 1x1 convolution at the start of a head, or its rows where the graphics chip has made them. */
+static int head_conv(Rd *r, const float *in, float *out, int size, const float **given) {
+  if (!*given) return run_conv(r, in, out, size);
+  int k = ri(r), ic = ri(r), oc = ri(r);
+  rb(r, oc * 4), rb(r, (size_t)k * k * ic * oc);
+  const size_t n = (size_t)size * size * oc;
+  for (size_t i = 0; i < n; i += 4) st(out + i, ld(*given + i));
+  *given += n;
+  return oc;
+}
+
+/* What becomes of the trunk's last rows; see lz_run for `out`. */
+static void run_heads(Rd *r, const float *in, int size, const float *given, float *out) {
+  const int area = size * size;
+
+  /* policy head */
+  int g = ri(r);
+  int pc = head_conv(r, in, t1, size, &given);
+  int gc = head_conv(r, in, t2, size, &given);
+  run_norm(r, t2, t2, area);
+  gpool(t2, area, gc, g, vec, 0);
+  run_dense(r, vec, vec2);
+  add_rows(t1, vec2, area, pc);
+  run_norm(r, t1, t1, area);
+  int oc = run_conv(r, t1, t2, size);
+  for (int p = 0; p < area; p++) out[p] = t2[p * oc];
+  int passLayers = ri(r);
+  run_dense(r, vec, vec2);
+  if (passLayers == 2) {
+    run_dense(r, vec2, vec);
+    out[area] = vec[0];
+  } else out[area] = vec2[0];
+
+  /* value head */
+  g = ri(r);
+  gc = head_conv(r, in, t1, size, &given);
+  run_norm(r, t1, t1, area);
+  gpool(t1, area, gc, g, vec, 1);
+  run_dense(r, vec, vec2);
+  run_dense(r, vec2, vec);
+  for (int i = 0; i < 3; i++) out[area + 1 + i] = vec[i];
+  int nsv = ri(r);
+  run_dense(r, vec2, vec);
+  for (int i = 0; i < 6; i++) out[area + 4 + i] = i < nsv ? vec[i] : 0;
+  oc = run_conv(r, t1, t2, size);
+  for (int p = 0; p < area; p++) out[area + 10 + p] = t2[p * oc];
+}
+
 /*
  * Runs one position.
  *   spatial  [size*size][nin] features, global [nglobal], meta [nmeta] or null
@@ -463,36 +515,36 @@ API void lz_run(int handle, int size, const float *spatial, const float *global,
   }
   run_blocks(&r, m->blocks, trunk, size, 0);
   run_norm(&r, trunk, trunk, area);
+  run_heads(&r, trunk, size, 0, out);
+}
 
-  /* policy head */
-  int g = ri(&r);
-  int pc = run_conv(&r, trunk, t1, size);
-  int gc = run_conv(&r, trunk, t2, size);
-  run_norm(&r, t2, t2, area);
-  gpool(t2, area, gc, g, vec, 0);
-  run_dense(&r, vec, vec2);
-  add_rows(t1, vec2, area, pc);
-  run_norm(&r, t1, t1, area);
-  int oc = run_conv(&r, t1, t2, size);
-  for (int p = 0; p < area; p++) out[p] = t2[p * oc];
-  int passLayers = ri(&r);
-  run_dense(&r, vec, vec2);
-  if (passLayers == 2) {
+/*
+ * What the whole board adds to every point of the trunk, for a trunk that runs elsewhere.
+ *   part     the model file from the first dense layer on; as far from a multiple of 16 as in the file
+ *   out      one row of the trunk's channels
+ */
+API int lz_start(const unsigned char *part, const float *global, const float *meta, float *out) {
+  if (!rooms()) return -1;
+  Rd r = {part};
+  int n = run_dense(&r, global, out);
+  if (meta) {
+    run_dense(&r, meta, vec);
+    run_dense(&r, vec, vec2);
     run_dense(&r, vec2, vec);
-    out[area] = vec[0];
-  } else out[area] = vec2[0];
+    add_to(out, vec, n);
+  }
+  return n;
+}
 
-  /* value head */
-  g = ri(&r);
-  gc = run_conv(&r, trunk, t1, size);
-  run_norm(&r, t1, t1, area);
-  gpool(t1, area, gc, g, vec, 1);
-  run_dense(&r, vec, vec2);
-  run_dense(&r, vec2, vec);
-  for (int i = 0; i < 3; i++) out[area + 1 + i] = vec[i];
-  int nsv = ri(&r);
-  run_dense(&r, vec2, vec);
-  for (int i = 0; i < 6; i++) out[area + 4 + i] = i < nsv ? vec[i] : 0;
-  oc = run_conv(&r, t1, t2, size);
-  for (int p = 0; p < area; p++) out[area + 10 + p] = t2[p * oc];
+/*
+ * The heads of one position whose trunk ran elsewhere.
+ *   tail     the model file from the policy head on, at an address that is as far from a multiple of
+ *            16 as it was in the file
+ *   given    the rows of the first convolutions: both of the policy head, then the value head's
+ */
+API int lz_heads(const unsigned char *tail, int size, const float *given, float *out) {
+  if (!rooms()) return -1;
+  Rd r = {tail};
+  run_heads(&r, 0, size, given, out);
+  return 0;
 }

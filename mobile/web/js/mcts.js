@@ -9,6 +9,8 @@ import { areaMargin } from './position.js';
 
 const FPU = 0.2;
 const ROOT_FPU = 0.1;
+/** Lanes that start at once. */
+const EARLY = 4;
 /** Below this the network has no opinion of a move; looking at it only wastes a visit. */
 const FAINT = 0.0005;
 
@@ -186,13 +188,16 @@ export class Search {
     node.look = look;
   }
 
-  /** Visits until the root has `limit` of them or `stop()` says so; `lanes` at the same time. */
+  /**
+   * Visits until the root has `limit` of them or `stop()` says so; `lanes` at the same time, the later
+   * ones only once there is enough to go by, or they would all look at poor moves.
+   */
   async run(limit, { lanes = 1, stop = () => false, onVisit = () => {} } = {}) {
     let failed = null;
-    const lane = async () => {
+    const lane = async (_, i) => {
       while (!failed && !stop() && this.root.n + this.root.pending < limit) {
         try {
-          if (!(await this.visit())) {
+          if ((i >= EARLY && this.root.n < 3 * i) || !(await this.visit())) {
             await new Promise((go) => this.waiting.push(go));
             continue;
           }

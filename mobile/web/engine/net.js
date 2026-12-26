@@ -1,5 +1,6 @@
 /**
- * Runs KataGo nets through lznet.wasm. No threads, no GPU: one call, one position, then silence.
+ * Runs KataGo nets through lznet.wasm: no threads, one call, one position, then silence. With a
+ * graphics chip the bulk of the work goes there (gpu.js), and lznet does what comes before and after.
  */
 const RANKS = ['9d', '8d', '7d', '6d', '5d', '4d', '3d', '2d', '1d'];
 for (let k = 1; k <= 20; k++) RANKS.push(k + 'k');
@@ -93,13 +94,8 @@ export class Nets {
     return handle;
   }
 
-  /**
-   * One look at a position.
-   * @param position a Position from position.js
-   * @returns policy (probabilities, last entry = pass, illegal points 0), and black's win chance,
-   *     lead and ownership (+1 black, -1 white)
-   */
-  evaluate(handle, position, { profile = null, symmetry = 0 } = {}) {
+  /** Tells lznet of a position; what its functions get, from the size of the board to the rules. */
+  tell(position, profile) {
     const { size, boards, moves, toMove, territory } = position;
     const area = size * size;
     const api = this.api;
@@ -116,12 +112,25 @@ export class Nets {
     if (profile) {
       new Float32Array(api.memory.buffer, this.meta, 192).set(profileRow(profile, area, position.toMove));
     }
-    api.lz_eval(
-      handle, size, this.stones, this.moves, boards[last].ko, toMove, position.fullKomi,
-      territory ? 1 : 0, this.meta, symmetry, this.out,
-    );
-    const raw = new Float32Array(api.memory.buffer, this.out, 2 * area + 10);
-    const board = boards[last];
+    return [size, this.stones, this.moves, boards[last].ko, toMove, position.fullKomi, territory ? 1 : 0];
+  }
+
+  /**
+   * One look at a position.
+   * @param position a Position from position.js
+   * @returns policy (probabilities, last entry = pass, illegal points 0), and black's win chance,
+   *     lead and ownership (+1 black, -1 white)
+   */
+  evaluate(handle, position, { profile = null, symmetry = 0 } = {}) {
+    this.api.lz_eval(handle, ...this.tell(position, profile), this.meta, symmetry, this.out);
+    return this.answer(position);
+  }
+
+  /** What the numbers at `out` say of a position. */
+  answer({ size, boards, toMove }) {
+    const area = size * size;
+    const raw = new Float32Array(this.api.memory.buffer, this.out, 2 * area + 10);
+    const board = boards[boards.length - 1];
     const policy = new Float32Array(area + 1);
     let max = -Infinity;
     for (let p = 0; p <= area; p++) {
@@ -146,5 +155,60 @@ export class Nets {
       scoreDeviation: 20 * softplus(raw[area + 5]),
       ownership,
     };
+  }
+}
+
+/** A network whose bulk runs on the graphics chip, up to `batch` positions at a time. */
+export class ChipNet {
+  /**
+   * @param bytes the model file
+   * @param nets lznet, without a model of its own
+   * @param gpu see Gpu
+   */
+  constructor(bytes, nets, gpu) {
+    Object.assign(this, { nets, gpu });
+    const { api } = nets;
+    this.batch = gpu.batch;
+    /* a part of the file, as far from a multiple of 16 as there */
+    const part = (from, to) => {
+      const at = api.lz_alloc(to - from + 16) + (from % 16);
+      new Uint8Array(api.memory.buffer, at, to - from).set(new Uint8Array(bytes, from, to - from));
+      return at;
+    };
+    this.first = part(gpu.first, gpu.middle);
+    this.last = part(gpu.last, bytes.byteLength);
+    const floats = (n) => api.lz_alloc(4 * n);
+    this.told = floats(361 * gpu.inputs);
+    this.board = floats(gpu.globals);
+    this.row = floats(gpu.channels);
+    this.rows = floats(361 * gpu.heads.reduce((a, b) => a + b));
+    this.raw = floats(2 * 361 + 10);
+  }
+
+  /** One look at each of these positions, all on boards of the same size; options as for evaluate. */
+  async evaluate(positions, options = []) {
+    const { nets, gpu } = this;
+    const { api } = nets;
+    const { size } = positions[0];
+    const area = size * size;
+    const numbers = (at, n) => new Float32Array(api.memory.buffer, at, n);
+    positions.forEach((position, i) => {
+      const { profile = null, symmetry = 0 } = options[i] || {};
+      api.lz_features(...nets.tell(position, profile), symmetry, this.told, this.board);
+      api.lz_start(this.first, this.board, gpu.metas ? nets.meta : 0, this.row);
+      gpu.input.set(numbers(this.told, area * gpu.inputs), i * area * gpu.inputs);
+      gpu.added.set(numbers(this.row, gpu.channels), i * gpu.channels);
+    });
+    const take = await gpu.run(positions.length, size);
+    return positions.map((position, i) => {
+      let at = this.rows;
+      take(i, (rows) => {
+        numbers(at, rows.length).set(rows);
+        at += 4 * rows.length;
+      });
+      api.lz_heads(this.last, size, this.rows, this.raw);
+      api.lz_turn_back(size, (options[i] || {}).symmetry || 0, this.raw, nets.out);
+      return nets.answer(position);
+    });
   }
 }
