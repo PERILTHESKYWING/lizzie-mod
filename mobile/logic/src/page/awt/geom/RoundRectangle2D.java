@@ -1,8 +1,6 @@
 package page.awt.geom;
 
-import page.awt.Shape;
-
-public abstract class RoundRectangle2D implements Shape {
+public abstract class RoundRectangle2D extends RectangularShape {
   public static class Double extends RoundRectangle2D {
     private final double x;
     private final double y;
@@ -19,6 +17,26 @@ public abstract class RoundRectangle2D implements Shape {
       this.height = height;
       across = Math.min(arcWidth, width) / 2;
       down = Math.min(arcHeight, height) / 2;
+    }
+
+    @Override
+    public double getX() {
+      return x;
+    }
+
+    @Override
+    public double getY() {
+      return y;
+    }
+
+    @Override
+    public double getWidth() {
+      return width;
+    }
+
+    @Override
+    public double getHeight() {
+      return height;
     }
 
     @Override

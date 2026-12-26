@@ -268,7 +268,7 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   checks every position first, since KataGo stops at some it cannot make sense of. `PhoneGames` writes SGF files to
   `<workdir>/phone-games`: the id at a file's end finds it again, and deleting on the phone leaves the file. New
   questions go into `PhoneQuestions` with an answer for phones that know less: phone and computer update apart.
-- The phone's training tools are the desktop's own classes, compiled to JavaScript (`mobile/logic`, see the README there).
+- The phone's training tools are the desktop's own classes, compiled to JavaScript (`mobile/logic`, see `mobile/README.md`).
   The classes named in `mobile/logic/sources.txt` must therefore do without `Lizzie.*`, threads that wait, and anything of
   Swing the phone's small copy lacks (`mobile/logic/src/page`); the Phone app workflow compiles them in every pull request
   that touches one, and names what is missing. Check at home with `sh mobile/logic/build.sh && npm --prefix mobile test`.
@@ -276,6 +276,14 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   `analysis/OpponentPick` (the move, from one answer of KataGo), `analysis/HumanSlAnswers`, `gui/JudgedMoves` (the ratings;
   `MoveReviewer` asks for them), `gui/CoachGame` (what `CoachPanelState` reads of a game). `phone/CoachQuestions` asks
   KataGo for the phone's coach with the settings of its level.
+- Progress on the phone (XIAO, 2026-12-25): this computer stays the one that has the games. `gui/ProgressForPhone` (one
+  thread of its own, a `ProgressFeed` of its own that rests after 10 minutes without a question, texts and plates as in
+  the window) answers what `PhoneQuestions` passes on; `progress/Pocket` and `PocketPlayer` pack a player's progress as
+  the pages need it. Opening Progress on the phone only reads; fetching and grading start when Update or Grade is pressed
+  there. Training goes both ways (`AnswerLog.since`/`take`, by the line's number, each answer once). The pages on the phone
+  extend the desktop's `Progress*Page` classes: after renaming or moving something in them, the Phone app workflow says
+  what `mobile/logic/src/featurecat/lizzie/gui/Phone*Page.java` still calls by the old name. `StudyHome` and `StudyDesk`
+  are compiled for the phone and must not import `phone/`; `LiveStudyDesk.home` puts them together.
 - Grill Me's first answers go into the drills' answer log too (`GrillMeHost.answered`, `gui/GrillRecord`, kind "grill").
 - Ask why (Train menu, `gui/AskTool`): a click on the board plays that move for KataGo (`ask/WhyNot`: points lost, the
   answer, groups that live or die, areas that change hands with their points) without a language model. Lines stop where

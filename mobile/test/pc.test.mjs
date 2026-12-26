@@ -113,6 +113,16 @@ test('long texts are cut so that no letter breaks', () => {
   assert.deepEqual([...pieces('short')], ['short']);
 });
 
+test('a long answer arrives in pieces', async () => {
+  const text = `x${'😀'.repeat(70_000)}`;
+  const home = await paired(() => null);
+  const asked = home.pc.ask({ do: 'progress' });
+  const { channel } = home.lines.at(-1);
+  for (const piece of pieces(JSON.stringify({ id: home.asked.at(-1).id, text }))) channel.onmessage({ data: piece });
+  assert.equal((await asked).text, text);
+  home.pc.hold(true);
+});
+
 test('numbers for the side to move become Black\'s', () => {
   const a = asAnalysis(found({ visits: 9, size: 9 }), WHITE);
   assert.deepEqual([a.winrate, a.score, a.ownership[0], a.moves[0].score], [40, -2, -0.5, 2]);

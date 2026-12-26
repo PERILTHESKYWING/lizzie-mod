@@ -54,6 +54,15 @@ public final class Screen {
     ROOTS.remove(root);
   }
 
+  /** The height of the window in CSS pixels. */
+  static double height() {
+    return Window.current().getInnerHeight();
+  }
+
+  public static boolean isHeld(Component root) {
+    return holds(root);
+  }
+
   static boolean holds(Component root) {
     return ROOTS.contains(root);
   }

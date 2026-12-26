@@ -24,9 +24,12 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
@@ -102,14 +105,15 @@ final class LiveProgress {
     return main.get();
   }
 
-  private static ExecutorService worker(String name) {
-    return Executors.newSingleThreadExecutor(
-        r -> {
-          Thread t = new Thread(r, name);
-          t.setDaemon(true);
-          t.setPriority(Thread.MIN_PRIORITY);
-          return t;
-        });
+  static ExecutorService worker(String name) {
+    return Executors.newSingleThreadExecutor(r -> thread(r, name));
+  }
+
+  private static Thread thread(Runnable work, String name) {
+    Thread t = new Thread(work, name);
+    t.setDaemon(true);
+    t.setPriority(Thread.MIN_PRIORITY);
+    return t;
   }
 
   /** What the window needs of the app besides the library. */
@@ -146,29 +150,68 @@ final class LiveProgress {
       ProgressNav.Place first,
       Around around) {
     ExecutorService worker = worker("progress");
-    Path folder = library.directory();
     ProgressWindow window =
         new ProgressWindow(
             app(library, open, config, around),
             new ProgressTexts(Lizzie.resourceBundle),
-            ProgressSeen.open(folder(folder)));
+            ProgressSeen.open(folder(library.directory())));
     ProgressFeed feed =
-        new ProgressFeed(
-            source(library, fox, Lizzie.resourceBundle.getString("OpeningExplorer.foxCollection")),
-            () -> people(folder, foxNicknames.get()),
-            LiveProgress::training,
-            new ProgressFeed.Grading(
-                () -> RatingEngine.start(config.get()),
-                () -> RatingEngine.network(config.get()),
-                grades),
-            LocalDate::now,
-            System::currentTimeMillis,
+        feed(
+            library,
+            foxNicknames,
+            fox,
+            grades,
+            config,
             worker,
             SwingUtilities::invokeLater,
             window);
     window.show(owner, worker::shutdown);
     window.begin(feed, first);
     return new Opened(window, feed);
+  }
+
+  /**
+   * @param worker reads the library and has games graded
+   * @param post tells the view
+   */
+  static ProgressFeed feed(
+      OpeningExplorerService library,
+      Supplier<String> foxNicknames,
+      Supplier<OpeningImporter.FoxSource> fox,
+      Supplier<RatingStore> grades,
+      Supplier<Config> config,
+      Executor worker,
+      Consumer<Runnable> post,
+      ProgressFeed.View view) {
+    return new ProgressFeed(
+        source(library, fox, Lizzie.resourceBundle.getString("OpeningExplorer.foxCollection")),
+        () -> people(library.directory(), foxNicknames.get()),
+        LiveProgress::training,
+        new ProgressFeed.Grading(
+            () -> RatingEngine.start(config.get()),
+            () -> RatingEngine.network(config.get()),
+            grades),
+        LocalDate::now,
+        System::currentTimeMillis,
+        worker,
+        post,
+        view);
+  }
+
+  /**
+   * Progress for the player's phone, which speaks English.
+   *
+   * @param library the library, or null while there is none
+   * @param answers what was answered in training
+   */
+  static ProgressForPhone forPhone(
+      Supplier<ProgressForPhone.Library> library, Supplier<AnswerLog> answers) {
+    return new ProgressForPhone(
+        library,
+        answers,
+        new ProgressTexts(ResourceBundle.getBundle("l10n.DisplayStrings", Locale.US)),
+        Executors.newSingleThreadScheduledExecutor(r -> thread(r, "phone-progress")),
+        System::currentTimeMillis);
   }
 
   private static ProgressWindow.App app(

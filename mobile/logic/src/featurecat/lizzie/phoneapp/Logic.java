@@ -4,6 +4,7 @@ import featurecat.lizzie.gui.PhoneBoard;
 import featurecat.lizzie.gui.PhoneCoach;
 import featurecat.lizzie.gui.PhoneDesk;
 import featurecat.lizzie.gui.PhoneGrill;
+import featurecat.lizzie.gui.PhoneProgress;
 import featurecat.lizzie.gui.PhoneStudy;
 import org.teavm.jso.JSExport;
 import org.teavm.jso.canvas.CanvasRenderingContext2D;
@@ -123,6 +124,73 @@ public final class Logic {
   @JSExport
   public static void fileWrite(String file, String text) {
     Shelf.write(file, text);
+  }
+
+  // Progress
+
+  @JSExport
+  public static void progress(PhoneProgress.Page page, HTMLElement holder) {
+    PhoneProgress.begin(page, holder);
+  }
+
+  @JSExport
+  public static void progressFit(int width) {
+    PhoneProgress.fit(width);
+  }
+
+  @JSExport
+  public static boolean progressReady() {
+    return PhoneProgress.ready();
+  }
+
+  @JSExport
+  public static void progressTake(String packed) {
+    PhoneProgress.take(packed);
+  }
+
+  @JSExport
+  public static void progressShow() {
+    PhoneProgress.show();
+  }
+
+  @JSExport
+  public static void progressGo(String place) {
+    PhoneProgress.go(place);
+  }
+
+  @JSExport
+  public static int progressAnswers() {
+    return PhoneProgress.answers();
+  }
+
+  @JSExport
+  public static String progressSince(int count) {
+    return PhoneProgress.answersSince(count);
+  }
+
+  @JSExport
+  public static void progressTakeAnswers(String lines) {
+    PhoneProgress.takeAnswers(lines);
+  }
+
+  @JSExport
+  public static String progressDays() {
+    return PhoneProgress.days();
+  }
+
+  @JSExport
+  public static void progressSays(boolean busy, String words, boolean done) {
+    PhoneProgress.says(busy, words, done);
+  }
+
+  @JSExport
+  public static String progressPlaces() {
+    return PhoneProgress.places();
+  }
+
+  @JSExport
+  public static void progressClose() {
+    PhoneProgress.close();
   }
 
   // Grill Me

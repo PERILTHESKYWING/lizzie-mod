@@ -70,6 +70,11 @@ final class ProgressHome {
         };
   }
 
+  /** The grades: everything that reads or writes them has the same ones. */
+  Supplier<RatingStore> grades() {
+    return grades;
+  }
+
   /**
    * The app has started: the opponents are looked into when the player wants that.
    *

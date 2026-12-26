@@ -46,6 +46,10 @@ public final class PhoneLink implements AutoCloseable {
 
   private static final int MOST = 8;
   private static final int LONGEST = 8 << 20;
+
+  /** This many letters always fit into one message. */
+  private static final int PIECE = 60_000;
+
   private static final long BEAT = 100;
 
   /** One phone's connection as the questions see it. */
@@ -92,7 +96,7 @@ public final class PhoneLink implements AutoCloseable {
     }
 
     /**
-     * Browsers send no message longer than 256 KB, so the phone cuts a long one into pieces: "+" in
+     * Browsers know no message longer than 256 KB, so a long one comes and goes in pieces: "+" in
      * front of a piece says that more follow, "." that it is the last.
      */
     private void piece(String text) {
@@ -133,10 +137,10 @@ public final class PhoneLink implements AutoCloseable {
 
     @Override
     public void send(JSONObject answer) {
-      String text = answer.toString();
+      List<String> all = pieces(answer.toString());
       handOver(
           () -> {
-            if (!gone) sctp.send(text, now());
+            for (String text : all) if (!gone) sctp.send(text, now());
           });
     }
 
@@ -148,6 +152,18 @@ public final class PhoneLink implements AutoCloseable {
     boolean isOver(long now) {
       return gone || dtls.isClosed() || sctp.isClosed() || now - heard > GONE;
     }
+  }
+
+  static List<String> pieces(String text) {
+    if (text.length() <= PIECE) return List.of(text);
+    List<String> all = new ArrayList<>();
+    for (int from = 0, to; from < text.length(); from = to) {
+      to = Math.min(text.length(), from + PIECE);
+      // a letter of two halves stays together
+      if (to < text.length() && Character.isHighSurrogate(text.charAt(to - 1))) to--;
+      all.add((to < text.length() ? "+" : ".") + text.substring(from, to));
+    }
+    return all;
   }
 
   private final PhoneIdentity identity;

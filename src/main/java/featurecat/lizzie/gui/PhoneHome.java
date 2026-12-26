@@ -31,24 +31,36 @@ final class PhoneHome {
   private final Supplier<StudyEngine> engine;
   private final Supplier<Path> folder;
   private final PhoneHost.Vault vault;
+  private final PhoneQuestions.More more;
   private PhoneGames games;
   private PhonePlayers players;
   private PhoneHost host;
   private PhoneDialog dialog;
 
-  /**
-   * @param engine what thinks for the phone
-   * @param folder where the phone's games are saved
-   */
   PhoneHome(
       StudySettings settings,
       Supplier<StudyEngine> engine,
       Supplier<Path> folder,
       PhoneHost.Vault vault) {
+    this(settings, engine, folder, vault, question -> null);
+  }
+
+  /**
+   * @param engine what thinks for the phone
+   * @param folder where the phone's games are saved
+   * @param more answers what the phone asks besides
+   */
+  PhoneHome(
+      StudySettings settings,
+      Supplier<StudyEngine> engine,
+      Supplier<Path> folder,
+      PhoneHost.Vault vault,
+      PhoneQuestions.More more) {
     this.settings = settings;
     this.engine = engine;
     this.folder = folder;
     this.vault = vault;
+    this.more = more;
   }
 
   /** The item in the Settings menu. */
@@ -110,7 +122,7 @@ final class PhoneHome {
           new PhoneHost(
               vault,
               port(),
-              about -> new PhoneQuestions(engine.get(), games, players, about),
+              about -> new PhoneQuestions(engine.get(), games, players, about, more),
               () -> SwingUtilities.invokeLater(this::changed));
       Runtime.getRuntime().addShutdownHook(new Thread(host::close, "phone-host-close"));
     }

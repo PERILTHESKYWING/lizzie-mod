@@ -7,7 +7,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -66,6 +69,11 @@ public final class AnswerLog implements AutoCloseable {
           .put("ms", millis);
     }
 
+    /** Two devices of a player never give the same position at the same moment. */
+    private String key() {
+      return at + "|" + kind + "|" + position;
+    }
+
     static Answer read(String line) {
       JSONObject json = new JSONObject(line);
       return new Answer(
@@ -88,7 +96,13 @@ public final class AnswerLog implements AutoCloseable {
 
   private final Path file;
   private final Runnable added;
+
+  /** By the time they were given. */
   private final List<Answer> answers = new ArrayList<>();
+
+  /** In the order of the file: those of another device stand where they came in. */
+  private final List<Answer> arrived = new ArrayList<>();
+
   private final ExecutorService writer =
       Executors.newSingleThreadExecutor(
           r -> {
@@ -107,11 +121,23 @@ public final class AnswerLog implements AutoCloseable {
   public AnswerLog(Path file, Runnable added) {
     this.file = file;
     this.added = added;
-    answers.addAll(read(file));
+    arrived.addAll(lines(file));
+    answers.addAll(arrived);
+    sort(answers);
   }
 
   /** The answers in {@code file}, the oldest first, for whoever only wants to look. */
   public static List<Answer> read(Path file) {
+    List<Answer> answers = lines(file);
+    sort(answers);
+    return answers;
+  }
+
+  private static void sort(List<Answer> answers) {
+    answers.sort(Comparator.comparing(Answer::at));
+  }
+
+  private static List<Answer> lines(Path file) {
     List<Answer> answers = new ArrayList<>();
     if (!Files.exists(file)) return answers;
     try {
@@ -131,7 +157,53 @@ public final class AnswerLog implements AutoCloseable {
 
   public synchronized void add(Answer answer) {
     answers.add(answer);
+    arrived.add(answer);
     added.run();
+    write(answer.json() + "\n");
+  }
+
+  /** How many answers there are, for {@link #since}. */
+  public synchronized int count() {
+    return arrived.size();
+  }
+
+  /** What came in after the first {@code count} answers, a line of the file each. */
+  public synchronized List<String> since(int count) {
+    return arrived.stream().skip(Math.max(0, count)).map(a -> a.json().toString()).toList();
+  }
+
+  /**
+   * Takes in what the player answered on another device; what is here already is left out, and so
+   * are lines only another version can read.
+   *
+   * @return how many were new
+   */
+  public synchronized int take(List<String> lines) {
+    Set<String> here = new HashSet<>();
+    for (Answer a : arrived) here.add(a.key());
+    StringBuilder fresh = new StringBuilder();
+    int count = 0;
+    for (String line : lines) {
+      Answer answer;
+      try {
+        answer = Answer.read(line);
+      } catch (JSONException | java.time.DateTimeException e) {
+        LOG.warn("Skipped an answer from another device", e);
+        continue;
+      }
+      if (!here.add(answer.key())) continue;
+      arrived.add(answer);
+      answers.add(answer);
+      fresh.append(answer.json()).append('\n');
+      count++;
+    }
+    if (count == 0) return 0;
+    sort(answers);
+    write(fresh.toString());
+    return count;
+  }
+
+  private void write(String lines) {
     if (writer.isShutdown()) return;
     writer.execute(
         () -> {
@@ -139,7 +211,7 @@ public final class AnswerLog implements AutoCloseable {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Files.writeString(
                 file,
-                answer.json() + "\n",
+                lines,
                 StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE,
                 StandardOpenOption.APPEND);

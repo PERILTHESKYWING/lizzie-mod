@@ -18,6 +18,7 @@ import { set, settings } from './settings.js';
 import * as sgf from './sgf.js';
 import * as sound from './sound.js';
 import * as store from './store.js';
+import { ProgressView } from './progress.js';
 import { Study } from './study.js';
 import { THEMES, load as loadTheme } from './themes.js';
 import { ToolPlace } from './tool.js';
@@ -366,6 +367,8 @@ const desk = {
   /** Whether something else has the board: a game against the AI, or a round of Grill Me. */
   taken: () => playing() || (place.tool instanceof Grill && place.tool.running),
   open: (text) => openText(text),
+  /** Shows how this phone connects to the computer. */
+  pair: () => pairing(pc, outbox),
   /** Starts Grill Me on these mistakes, see Grill; true when it has the board. */
   grill(mistakes) {
     place.close();
@@ -389,6 +392,7 @@ const desk = {
 
 /** The tools of the desktop's Train menu; their code loads with the first one. */
 const study = new Study(desk);
+const progress = new ProgressView(desk, study);
 
 /** Neither the tools nor the solver help in a game against the AI. */
 function busy() {
@@ -912,6 +916,8 @@ const menus = {
     } },
   ],
   Train: () => [
+    { label: WORDS['Progress.title'], run: () => progress.open() },
+    null,
     ...TRAIN.map((item) => item && { label: WORDS[item[0]], run: () => train(item[1]) }),
     null,
     { label: 'Solve tsumego…', run: solveProblem },
@@ -1023,7 +1029,7 @@ function toolbar() {
   $('toolbar').replaceChildren(
     ...(playing() ? [pass, pill('Resign', resign, 'stop')] : []),
     ...(commenting() ? [pill('Hint', hint, 'hint')] : []),
-    pill('New game', () => newGame(), 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
+    pill('New game', () => newGame(), 'tint'), pill(WORDS['Progress.title'], () => progress.open(), 'tint'), pill('Fox Kifu', foxKifu, 'tint'), pill('Open', openFile), pill('Paste SGF', paste),
     pill('Auto analysis', autoAnalysis, 'tint'), pill('Undo', undo), ...(playing() ? [] : [pass]),
     pill('Territory', showTerritory), pill('Theme', chooseTheme), pill(`Komi ${kifu.komi}`, changeInfo),
   );
@@ -1151,4 +1157,4 @@ if ('serviceWorker' in navigator && VERSION !== 'dev') {
 }
 
 /* for the checks in mobile/test */
-window.lizzie = { pc, place, desk, study, train, get kifu() { return kifu; }, get match() { return match; }, analysis, goban, openText, go };
+window.lizzie = { pc, place, desk, study, progress, train, get kifu() { return kifu; }, get match() { return match; }, analysis, goban, openText, go };

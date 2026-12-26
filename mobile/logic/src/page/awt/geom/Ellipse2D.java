@@ -1,8 +1,6 @@
 package page.awt.geom;
 
-import page.awt.Shape;
-
-public abstract class Ellipse2D implements Shape {
+public abstract class Ellipse2D extends RectangularShape {
   public static class Double extends Ellipse2D {
     private final double x;
     private final double y;
@@ -17,8 +15,38 @@ public abstract class Ellipse2D implements Shape {
     }
 
     @Override
+    public double getX() {
+      return x;
+    }
+
+    @Override
+    public double getY() {
+      return y;
+    }
+
+    @Override
+    public double getWidth() {
+      return width;
+    }
+
+    @Override
+    public double getHeight() {
+      return height;
+    }
+
+    @Override
+    public boolean contains(double px, double py) {
+      double across = (px - getCenterX()) / width;
+      double down = (py - getCenterY()) / height;
+      return across * across + down * down < 0.25;
+    }
+
+    @Override
     public void trace(Pen pen) {
-      pen.circle(x + width / 2, y + height / 2, Math.max(0, (width + height) / 4));
+      double across = Math.max(0, width / 2);
+      double down = Math.max(0, height / 2);
+      if (Math.abs(across - down) < 0.02) pen.circle(x + across, y + down, across);
+      else pen.arc(x + across, y + down, across, down, 0, 360);
     }
   }
 

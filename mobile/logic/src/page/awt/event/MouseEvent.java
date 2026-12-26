@@ -25,6 +25,10 @@ public class MouseEvent {
     return BUTTON1;
   }
 
+  public int getClickCount() {
+    return 1;
+  }
+
   public int getX() {
     return x;
   }

@@ -23,6 +23,10 @@ public class JTextField extends JComponent {
   private final List<DocumentListener> listeners = new ArrayList<>();
   private final Document document = listeners::add;
 
+  public JTextField() {
+    this("");
+  }
+
   public JTextField(String text) {
     input = HTMLDocument.current().createElement("input").cast();
     input.setValue(text == null ? "" : text);

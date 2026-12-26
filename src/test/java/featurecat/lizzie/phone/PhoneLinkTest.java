@@ -12,6 +12,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,19 @@ class PhoneLinkTest {
       link.close();
       assertTrue(last.isGone());
       phone.until(() -> phone.sctp.over);
+    }
+  }
+
+  @Test
+  void aLongAnswerGoesInPiecesThatFitAndCutNoLetter() {
+    assertEquals(List.of("{}"), PhoneLink.pieces("{}"));
+    String text = "x".repeat(59_999) + "\uD83C\uDF32" + "y".repeat(70_000);
+    List<String> pieces = PhoneLink.pieces(text);
+    assertEquals("++.", pieces.stream().map(p -> p.substring(0, 1)).collect(Collectors.joining()));
+    assertEquals(text, pieces.stream().map(p -> p.substring(1)).collect(Collectors.joining()));
+    for (String p : pieces) {
+      assertTrue(p.length() <= 60_001);
+      assertFalse(Character.isHighSurrogate(p.charAt(p.length() - 1)));
     }
   }
 

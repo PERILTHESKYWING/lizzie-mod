@@ -22,6 +22,7 @@ export const LARGEST = 1.25;
 const TOP = 12;
 /** The folder of the tools' files, and how often it is looked at while a tool is open. */
 const FOLDER = '/study';
+const ANSWERS = `${FOLDER}/answers.jsonl`;
 const KEEP = 5000;
 /** Where the tools' settings are, see Config of mobile/logic. */
 const SETTINGS = 'lizzie-study';
@@ -65,6 +66,8 @@ export class Study {
     this.code = null;
     this.kept = {};
     this.practice = new Practice(desk, this);
+    /** Something was answered in a drill, see Exchange. */
+    this.onAnswers = () => {};
   }
 
   /** The tools' code, from the first use on. */
@@ -96,7 +99,9 @@ export class Study {
   keep() {
     const now = JSON.parse(this.code.files(FOLDER));
     for (const [path, mark] of Object.entries(now)) {
-      if (this.kept[path] !== mark) store.keepFile(path, this.code.fileRead(path)).catch(() => {});
+      if (this.kept[path] === mark) continue;
+      store.keepFile(path, this.code.fileRead(path)).catch(() => {});
+      if (path === ANSWERS) this.onAnswers();
     }
     for (const path of Object.keys(this.kept)) if (!(path in now)) store.dropFile(path).catch(() => {});
     this.kept = now;
@@ -204,6 +209,13 @@ export class Study {
     if (sized === this.sized) return;
     Object.assign(this, { scale, sized });
     this.code.studySize(scale);
+  }
+
+  /** Another part of the app draws with the tools' code at its own size; null gives it back. */
+  zoom(scale) {
+    this.sized = '';
+    if (scale) this.code.studySize(scale);
+    else this.size();
   }
 
   /** The width and the height for a column in its holder, in pixels of the desktop. */

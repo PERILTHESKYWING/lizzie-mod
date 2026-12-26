@@ -638,7 +638,7 @@ public class LizzieFrame extends JFrame {
     Supplier<Leelaz> boardEngine = () -> Lizzie.leelaz;
     Supplier<Config> settings = () -> Lizzie.config;
     grillMePanel = GrillMePanel.live(this, gameBoard, boardEngine, settings);
-    study = new StudyHome(new LiveStudyDesk(this, gameBoard, boardEngine, settings));
+    study = LiveStudyDesk.home(this, gameBoard, boardEngine, settings);
     openingExplorer =
         new OpeningExplorerPanel(
             Config.resolvedWorkDirPath().resolve("opening-explorer"),

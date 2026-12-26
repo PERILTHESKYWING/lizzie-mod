@@ -430,6 +430,11 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
         });
   }
 
+  @Override
+  public void trained() {
+    PhoneProgress.trained();
+  }
+
   // The drills
 
   @Override

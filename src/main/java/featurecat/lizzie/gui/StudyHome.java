@@ -37,6 +37,12 @@ final class StudyHome {
   private final PhoneHome phone;
 
   StudyHome(StudyDesk desk) {
+    this(
+        desk,
+        new PhoneHome(desk.settings(), desk::engine, LiveStudyDesk::phoneGames, new PhoneVault()));
+  }
+
+  StudyHome(StudyDesk desk, PhoneHome phone) {
     this.desk = desk;
     this.panel = new StudyPanel(desk);
     this.thinkFirst =
@@ -54,8 +60,7 @@ final class StudyHome {
     this.myGames = new MyGamesHome(desk, panel, this::myGames);
     this.alerts = new LiveAlerts(desk, this::guess);
     this.ghosts = new GhostHome(desk, this::ghost);
-    this.phone =
-        new PhoneHome(desk.settings(), desk::engine, LiveStudyDesk::phoneGames, new PhoneVault());
+    this.phone = phone;
   }
 
   StudyPanel panel() {

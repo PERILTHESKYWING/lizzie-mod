@@ -4,7 +4,10 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import page.awt.font.FontRenderContext;
+import page.awt.font.GlyphVector;
+import page.awt.font.TextAttribute;
 import page.awt.geom.Rectangle2D;
 
 public class Font {
@@ -12,22 +15,31 @@ public class Font {
   public static final int BOLD = 1;
   public static final int TRUETYPE_FONT = 0;
   public static final String SANS_SERIF = "system-ui, sans-serif";
+  public static final String SERIF = "serif";
 
   /** The typeface of the study tools, which the page loads before one opens. */
   private static final String STUDY = "'Lizzie Study', system-ui, sans-serif";
 
+  /**
+   * The brush writing of the name plates; the browser takes a letter from the first that has it.
+   */
+  private static final String PLATES =
+      "'Lizzie Plates', 'Lizzie Names', 'Kaiti SC', 'STKaiti', serif";
+
   private final String name;
   private final int style;
   private final float size;
+  private final float apart;
 
   public Font(String name, int style, int size) {
-    this(name, style, (float) size);
+    this(name, style, (float) size, 0);
   }
 
-  private Font(String name, int style, float size) {
+  private Font(String name, int style, float size, float apart) {
     this.name = name;
     this.style = style;
     this.size = size;
+    this.apart = apart;
   }
 
   /** Stands for a font file of the desktop, whose letters the page already has. */
@@ -38,6 +50,7 @@ public class Font {
   public static Font createFont(int format, InputStream file)
       throws IOException, FontFormatException {
     String name = new String(file.readAllBytes(), StandardCharsets.UTF_8);
+    if (name.contains("Plates") || name.contains("Names")) return new Font(PLATES, PLAIN, 1);
     return new Font(STUDY, name.contains("Bold") ? BOLD : PLAIN, 1);
   }
 
@@ -52,15 +65,24 @@ public class Font {
   }
 
   public Font deriveFont(float size) {
-    return new Font(name, style, size);
+    return new Font(name, style, size, apart);
   }
 
   public Font deriveFont(int style) {
-    return new Font(name, style, size);
+    return new Font(name, style, size, apart);
+  }
+
+  public Font deriveFont(Map<TextAttribute, ?> set) {
+    Object apart = set.get(TextAttribute.TRACKING);
+    return new Font(name, style, size, apart == null ? this.apart : ((Number) apart).floatValue());
   }
 
   public Rectangle2D getStringBounds(String text, FontRenderContext context) {
     return new Rectangle2D.Double(0, 0, FontMetrics.width(this, text), size * 1.2);
+  }
+
+  public GlyphVector createGlyphVector(FontRenderContext context, String text) {
+    return new GlyphVector(FontMetrics.ink(this, text));
   }
 
   public float getSize2D() {
@@ -71,16 +93,22 @@ public class Font {
     return Math.round(size);
   }
 
+  /** The room after every letter besides its own. */
+  double tracking() {
+    return apart * size;
+  }
+
   float ascent() {
-    return name == STUDY ? 1f : 0.93f;
+    return name == PLATES ? 1.16f : name == STUDY ? 1f : 0.93f;
   }
 
   float descent() {
-    return name == STUDY ? 0.2f : 0.21f;
+    return name == PLATES ? 0.288f : name == STUDY ? 0.2f : 0.21f;
   }
 
   public String css() {
-    return (style == BOLD ? "700 " : "500 ") + size + "px " + name;
+    String weight = name == PLATES ? "400 " : style == BOLD ? "700 " : "500 ";
+    return weight + size + "px " + name;
   }
 
   public String css(double scale) {
