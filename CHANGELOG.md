@@ -4,6 +4,15 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- The phone app has the training tools of the desktop: Grill Me, the Train menu but for Progress and Quiet music (How
+  hard was it, How big is it, Ask why, Proverbs, Highlights, What would they play, Guess the next move, Practice, My
+  Fox games, Your ghost, critical moments, Think first), the AI Coach with its levels, styles, live ratings and
+  report, the exact tsumego solver, and Player strength for the game on the board and for you. They are the desktop's
+  own code, so both say the same. With your computer connected they think with its graphics card, and Fox names can be
+  looked up from the phone.
+- "How hard was it?" counted one mistake too few: the last one it listed was missing from the numbers above the list.
+- The phone app asks every time there is a new version, when you open it and when you come back to it: Update shows it
+  at once, Later keeps it for the next time you open the app. Before, it could change without a word or not look at all.
 - Progress has a Games page for adding games. Drop kifus, ZIPs or whole folders anywhere on the window, paste them, or take the game on the board. Games from your Fox names and from folders you choose come in by themselves each time you open Progress.
 - The day a game was played is read from its file name when the record has none, in almost any way of writing it (2025-03-04, 4.3.2025, Mar 4th 2025, 2025年3月4日, 250304, a folder per month), and so are the players. You can set or correct a game's date with a click. Only games from your first day with Progress onward earn points and achievements, whatever day you add them.
 - "Know my opponents" on the Games page (off until you switch it on) fetches a few newest Fox games of the people you play and grades them, which makes your own level more certain. It works one game at a time while nothing else needs the engine, at the Fast depth unless you choose another.

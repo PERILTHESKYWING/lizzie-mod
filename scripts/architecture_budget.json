@@ -36,7 +36,7 @@
     "Lizzie.engineManager": 148
   },
   "max_cross_package_references": {
-    "featurecat.lizzie.analysis -> featurecat.lizzie.gui": 35,
+    "featurecat.lizzie.analysis -> featurecat.lizzie.gui": 34,
     "featurecat.lizzie.rules -> featurecat.lizzie.gui": 4,
     "featurecat.lizzie.update -> featurecat.lizzie.gui": 6
   }
