@@ -4,6 +4,10 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- The phone app uses the phone's own graphics chip when your computer is off (iPhones from iOS 26), many times as fast as
+  before where the chip is good at it. It first checks that the chip gives the right answers, rests in between so the
+  phone stays cool (Settings, Engine power), and goes back to the processor on a phone that cannot do it. Settings, About
+  says which of the two is at work and how fast.
 - The phone app gets new features of the desktop by itself: tools of the Train menu, drills and pages of Progress are one
   and the same on both, and arrive on the phone with the same update.
 - Progress on the phone has the Games page: add kifus from the phone's files, pasted or from its board, say which side was
