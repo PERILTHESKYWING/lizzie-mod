@@ -332,6 +332,7 @@ class FoxImportTest {
     assertEquals(2, r.gamesAdded());
     assertEquals(1, r.failedGames());
     assertTrue(r.failures().get(0).contains("fox:ke:bad"), r.failures().toString());
+    assertFalse(r.nobody());
     assertFalse(r.cancelled());
   }
 

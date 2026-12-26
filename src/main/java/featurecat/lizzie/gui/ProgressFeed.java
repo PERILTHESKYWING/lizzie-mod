@@ -1,16 +1,17 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.GameMetadata;
+import featurecat.lizzie.explorer.KifuFiles;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningImporter;
-import featurecat.lizzie.explorer.SgfGameIndexer;
+import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Rivals;
 import featurecat.lizzie.progress.Training;
+import featurecat.lizzie.progress.WatchedFolders;
 import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.GameRating;
 import featurecat.lizzie.rating.GradingOrder;
-import featurecat.lizzie.rating.KifuGame;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerNames;
 import featurecat.lizzie.rating.PlayerRatings;
@@ -18,21 +19,27 @@ import featurecat.lizzie.rating.RatingRun;
 import featurecat.lizzie.rating.RatingStore;
 import featurecat.lizzie.rating.SkillTrack;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,9 +56,6 @@ final class ProgressFeed {
   static final int FIRST_GAMES = 100;
 
   static final int MORE_GAMES = 300;
-
-  /** Games graded before their course was kept that one update grades again. */
-  static final int OLD_GRADES = 100;
 
   /** Pause between two looks at a run's figures. */
   static final long REFRESH_MILLIS = 5000;
@@ -88,6 +92,19 @@ final class ProgressFeed {
 
     /** Starts taking SGF files, ZIP archives and whole folders into a collection. */
     Fetch add(List<Path> files, String collection, OpeningImporter.Progress progress);
+
+    /**
+     * Starts taking a game in that lies in no file.
+     *
+     * @param label what it is said to come from
+     */
+    Fetch take(String record, String label, String collection);
+
+    /** Corrects what is known of a game; its record stays as it came. */
+    void describe(int id, GameMetadata metadata) throws IOException;
+
+    /** Takes games out of the library. */
+    void remove(Set<Integer> ids) throws IOException;
 
     /**
      * Starts fetching the newest games of Fox accounts into the library.
@@ -176,6 +193,9 @@ final class ProgressFeed {
     /** Nobody is picked, or the one who was has no game here. */
     void nobody();
 
+    /** The player's games one by one, where they come from and what came in last. */
+    void games(ProgressGames games);
+
     void status(Status status);
 
     /**
@@ -186,11 +206,11 @@ final class ProgressFeed {
     void searched(double games);
   }
 
-  /** What makes the feed's grading go: the engine and its network. */
-  record Grading(RatingRun.EngineStarter starter, Supplier<String> network) {}
+  /** What makes the feed's grading go: the engine, its network, and where the grades are kept. */
+  record Grading(
+      RatingRun.EngineStarter starter, Supplier<String> network, Supplier<RatingStore> store) {}
 
   private final Source source;
-  private final RatingStore store;
   private final Supplier<PlayerDirectory> people;
   private final Supplier<Training.Log> training;
   private final Grading grading;
@@ -201,26 +221,38 @@ final class ProgressFeed {
   private final View view;
 
   // the worker's own
-  private List<OpeningDatabase.GameRef> games = List.of();
-  private final Map<Integer, GameRating> ratings = new HashMap<>();
-  private final Map<Integer, String> digests = new HashMap<>();
-  private final Set<Integer> ungradable = new HashSet<>();
-  private PlayerDirectory directory = PlayerDirectory.of(List.of(), List.of());
-  private final Map<String, String> ids = new HashMap<>();
+  private ProgressShelf shelf;
   private final Set<Integer> inTicked = new HashSet<>();
   private String error = "";
   private PlayerStrengthChoices choices;
   private List<OpeningDatabase.Collection> kifus = List.of();
   private Set<Integer> ticked = Set.of();
   private String player = "";
+  private Progress shown;
+  private ProgressGames.Came came;
+
+  /** The name the player said was theirs in what came in last, or null: undoing takes it back. */
+  private String joined;
+
+  /** Games as they came, before the player said which side was theirs. */
+  private final Map<Integer, GameMetadata> asCame = new HashMap<>();
+
   private PlayerRatings.Table table;
   private Map<String, SkillTrack> tracks = Map.of();
   private long shownAt;
   private long showTook;
 
   // asked from the event thread while the worker is busy
+
+  /** What cannot wait for the engine: grading makes room for it and goes on afterwards. */
+  private final Queue<Runnable> urgent = new ConcurrentLinkedQueue<>();
+
   private volatile boolean stopped;
   private volatile boolean closed;
+
+  /** How often the player pressed Stop; what was to happen by itself after it does not. */
+  private final AtomicInteger stops = new AtomicInteger();
+
   private volatile Fetch fetch;
   private volatile RatingRun run;
 
@@ -235,7 +267,6 @@ final class ProgressFeed {
       Consumer<Runnable> post,
       View view) {
     this.source = source;
-    this.store = RatingStore.open(source.folder().resolve(RatingEngine.FOLDER));
     this.choices = PlayerStrengthChoices.load(source.folder());
     this.people = people;
     this.training = training;
@@ -262,13 +293,19 @@ final class ProgressFeed {
 
   /** Shows another player. */
   void pick(String name) {
-    stop();
+    halt();
     ask(
         () -> {
-          player = name;
+          become(name);
           show();
           idle(End.NONE, "");
         });
+  }
+
+  /** The window is somebody else's now: what came for the one before is no news to them. */
+  private void become(String name) {
+    if (!player.isEmpty() && !player.equals(name)) came(null);
+    player = name;
   }
 
   /** Fetches what is new, then grades what is not graded. */
@@ -276,18 +313,13 @@ final class ProgressFeed {
     ask(
         () -> {
           int before = mine().size();
-          boolean reached = true;
-          List<String> accounts = accounts();
-          if (!accounts.isEmpty()) {
-            reached = fetch(accounts, MORE_GAMES, lastFoxDay());
-            if (stopped) {
-              ended();
-              return;
-            }
-            read();
-            if (mine().size() > before) show();
+          boolean reached = gather();
+          if (stopped) {
+            ended();
+            return;
           }
-          if (!grade(waiting(visits()), visits())) return;
+          if (mine().size() > before) show();
+          if (!grade(shelf.waiting(player, visits()), visits())) return;
           int more = mine().size() - before;
           if (more > 0) idle(End.NEW_GAMES, Integer.toString(more));
           else if (reached) idle(End.UP_TO_DATE, "");
@@ -295,23 +327,370 @@ final class ProgressFeed {
         });
   }
 
+  /** Looks for new games by itself, and grades those that came; the older ones wait. */
+  void look() {
+    int before = stops.get();
+    ask(
+        () -> {
+          if (player.isEmpty() || stops.get() != before) return;
+          int had = mine().size();
+          ProgressGames.Came last = came;
+          gather();
+          if (came != last) {
+            show();
+            if (!stopped && !grade(arrived(), visits())) return;
+          }
+          int more = mine().size() - had;
+          if (more > 0) idle(End.NEW_GAMES, Integer.toString(more));
+          else idle(End.NONE, "");
+        });
+  }
+
+  /**
+   * Fetches the player's new Fox games and takes in what lies new in the folders looked into.
+   *
+   * @return false when Fox could not be reached
+   */
+  private boolean gather() {
+    List<OpeningImporter.Report> reports = new ArrayList<>();
+    boolean reached = true;
+    List<String> accounts = shelf.accounts(player);
+    if (!accounts.isEmpty()) {
+      OpeningImporter.Report fox = fetched(accounts, MORE_GAMES, shelf.lastFoxDay(player));
+      reached = reached(fox);
+      if (fox != null) reports.add(fox);
+    }
+    WatchedFolders folders = folders();
+    for (WatchedFolders.Folder f : folders.all()) {
+      if (stopped || !f.there()) continue;
+      long at = clock.getAsLong();
+      List<Path> fresh = KifuFiles.since(f.path(), f.seen());
+      if (!fresh.isEmpty()) {
+        OpeningImporter.Report files = added(fresh, f.name());
+        if (files == null) continue;
+        reports.add(files);
+        if (files.cancelled()) continue; // the rest of them next time
+      }
+      folders.looked(f.path(), at);
+    }
+    ProgressGames.Came sum = ProgressGames.Came.of(reports).byItself();
+    if (sum.added() > 0) came(sum);
+    if (!reports.isEmpty()) read();
+    return reached;
+  }
+
+  // ---- games come in
+
+  /**
+   * Takes in what was dropped or picked. Folders and archives become collections of their own.
+   *
+   * @param loose the collection for files that lie in neither
+   */
+  void bring(List<Path> files, String loose) {
+    first(() -> brought(files, loose, () -> {}));
+  }
+
+  /**
+   * @param whole done once every file was looked at
+   */
+  private void brought(List<Path> files, String loose, Runnable whole) {
+    Map<String, List<Path>> collections = new LinkedHashMap<>();
+    for (Path file : files) {
+      collections.computeIfAbsent(collection(file, loose), k -> new ArrayList<>()).add(file);
+    }
+    List<OpeningImporter.Report> reports = new ArrayList<>();
+    for (Map.Entry<String, List<Path>> c : collections.entrySet()) {
+      if (stopped) break;
+      OpeningImporter.Report report = added(c.getValue(), c.getKey());
+      if (report == null && !stopped) {
+        idle(End.FAILED, error);
+        return;
+      }
+      if (report != null) reports.add(report);
+      if (!choices.collections().isEmpty()) tickToo(c.getKey());
+    }
+    if (!stopped && reports.stream().noneMatch(OpeningImporter.Report::cancelled)) whole.run();
+    arrived(reports);
+  }
+
+  /** Takes in a game that was copied, or the one on the board. */
+  void take(String record, String label, String collection) {
+    first(
+        () -> {
+          status(new Status(Work.ADDING, 0, 0, End.NONE, ""));
+          OpeningImporter.Report report = load(source.take(record, label, collection));
+          if (report == null) idle(End.FAILED, error);
+          else arrived(List.of(report));
+        });
+  }
+
+  /** A folder gives its name, an archive its own without the ending. */
+  static String collection(Path file, String loose) {
+    Path last = file.getFileName();
+    String name = last == null ? "" : last.toString();
+    if (Files.isDirectory(file)) return name.isEmpty() ? loose : name;
+    boolean zip = name.toLowerCase(Locale.ROOT).endsWith(".zip");
+    return zip && name.length() > 4 ? name.substring(0, name.length() - 4) : loose;
+  }
+
+  private OpeningImporter.Report added(List<Path> files, String collection) {
+    status(new Status(Work.ADDING, 0, 0, End.NONE, ""));
+    return load(
+        source.add(
+            files,
+            collection,
+            (done, total, added, name) ->
+                view.status(new Status(Work.ADDING, added, 0, End.NONE, ""))));
+  }
+
+  private void came(ProgressGames.Came what) {
+    came = what;
+    joined = null;
+  }
+
+  private void arrived(List<OpeningImporter.Report> reports) {
+    ProgressGames.Came now = ProgressGames.Came.of(reports);
+    came(now);
+    read();
+    show();
+    if (stopped) ended();
+    else if (grade(arrived(), visits())) {
+      status(
+          new Status(
+              Work.IDLE, now.added(), now.there(), End.ADDED, Integer.toString(now.failed())));
+    }
+  }
+
+  /** The player's games among those that came last and are not graded. */
+  private List<Integer> arrived() {
+    if (came == null) return List.of();
+    return shelf.waiting(player, visits()).stream().filter(came.ids()::contains).toList();
+  }
+
+  /** Takes the games that came last out again. */
+  void undo() {
+    first(
+        () -> {
+          if (came == null || !came.undo()) return;
+          try {
+            if (joined != null) left(joined);
+            unearn(came.ids());
+            source.remove(came.ids());
+          } catch (IOException e) {
+            LOG.warn("Could not take the games out again", e);
+            idle(End.FAILED, message(e));
+            return;
+          }
+          came(null);
+          read();
+          show();
+          idle(End.NONE, "");
+        });
+  }
+
+  /** The player says when a game was played. */
+  void date(int game, LocalDate day) {
+    correct(game, m -> m.withDate(day.toString()));
+  }
+
+  /**
+   * The player says which side of a game that names nobody was theirs, or that it was the other.
+   */
+  void side(int game, boolean black) {
+    correct(
+        game,
+        m -> {
+          GameMetadata was = asCame.computeIfAbsent(game, id -> m);
+          return m.withPlayers(
+              black ? player : other(was.blackPlayer()),
+              black ? other(was.whitePlayer()) : player,
+              m.result());
+        });
+  }
+
+  /** The name on the other side: not the player's own from an answer before. */
+  private String other(String name) {
+    return shelf.id(name).equals(shelf.id(player)) ? "" : name;
+  }
+
+  private void correct(int game, UnaryOperator<GameMetadata> better) {
+    first(
+        () -> {
+          for (OpeningDatabase.GameRef g : shelf.games()) {
+            if (g.id() != game) continue;
+            try {
+              unearn(Set.of(game));
+              source.describe(game, better.apply(g.metadata()));
+            } catch (IOException e) {
+              LOG.warn("Could not correct a game", e);
+              idle(End.FAILED, message(e));
+              return;
+            }
+          }
+          read(true);
+          show();
+          if (grade(arrived(), visits())) idle(End.NONE, "");
+        });
+  }
+
+  /** What these games brought in goes out of the book; those that still count go in anew. */
+  private void unearn(Set<Integer> games) {
+    if (shown == null || !shown.me().equals(shelf.id(player))) return;
+    for (MyGame g : shown.games()) {
+      if (games.contains(g.id())) shown.unearn(kept(), g);
+    }
+  }
+
+  /** None of the names in the games that came is the player's. */
+  void noneOfThem() {
+    first(
+        () -> {
+          if (came == null) return;
+          came = came.noneOfThem();
+          tellGames();
+        });
+  }
+
+  /** One of the names in the games that came is the player's, too. */
+  void alsoMe(String name) {
+    first(
+        () -> {
+          if (came == null) return;
+          Set<Integer> before = ids(mine());
+          if (!joined(name)) return;
+          Set<Integer> older = ids(mine());
+          older.removeAll(before);
+          older.removeAll(came.ids());
+          came = came.andOlder(older.size());
+          joined = name;
+          show();
+          if (grade(arrived(), visits())) idle(End.NONE, "");
+        });
+  }
+
+  /** A name that was taken for the player's is somebody else's after all. */
+  void notMe(String name) {
+    first(
+        () -> {
+          try {
+            left(name);
+          } catch (IOException e) {
+            LOG.warn("Could not save the names", e);
+            idle(End.FAILED, message(e));
+            return;
+          }
+          if (name.equals(joined)) joined = null;
+          read();
+          show();
+          idle(End.NONE, "");
+        });
+  }
+
+  /** Takes a name from the player, and what its games brought in with it. */
+  private void left(String name) throws IOException {
+    unearn(ids(shelf.under(name)));
+    PlayerNames.leave(source.folder(), name);
+    shelf.named();
+  }
+
+  private static Set<Integer> ids(List<OpeningDatabase.GameRef> games) {
+    return games.stream()
+        .map(OpeningDatabase.GameRef::id)
+        .collect(Collectors.toCollection(HashSet::new));
+  }
+
+  /** The player has another name on Fox: its games come in as theirs. */
+  void account(String name) {
+    first(
+        () -> {
+          OpeningImporter.Report report = fetched(List.of(name), FIRST_GAMES, null);
+          read();
+          // the same name in somebody's kifus is no account
+          if (shelf.under(name).stream().noneMatch(ProgressShelf::fox)) {
+            if (stopped) ended();
+            else idle(reached(report) ? End.NOBODY : End.NO_FOX, name);
+            return;
+          }
+          int added = report == null ? 0 : report.gamesAdded();
+          if (added > 0) came(ProgressGames.Came.of(List.of(report)).byItself());
+          if (!joined(name)) return;
+          show();
+          if (stopped) ended();
+          else if (grade(shelf.waiting(player, visits()), visits())) {
+            idle(End.NEW_GAMES, Integer.toString(added));
+          }
+        });
+  }
+
+  /** Makes a name one more of the player's. */
+  private boolean joined(String name) {
+    if (shelf.id(name).equals(shelf.id(player))) return true;
+    try {
+      PlayerNames.join(source.folder(), List.of(player, name));
+    } catch (IOException e) {
+      LOG.warn("Could not save the names", e);
+      idle(End.FAILED, message(e));
+      return false;
+    }
+    shelf.named();
+    List<Name> names = shelf.names();
+    tell(() -> view.names(names));
+    return true;
+  }
+
+  /** Takes a folder in and looks into it for new kifus from now on. */
+  void watch(Path folder) {
+    first(
+        () -> {
+          long at = clock.getAsLong();
+          if (KifuFiles.since(folder, 0).isEmpty()) {
+            folders().looked(folder, at);
+            tellGames();
+            idle(End.NONE, "");
+          } else {
+            folders().looked(folder, 0);
+            brought(List.of(folder), "", () -> folders().looked(folder, at));
+          }
+        });
+  }
+
+  void unwatch(Path folder) {
+    first(
+        () -> {
+          folders().forget(folder);
+          tellGames();
+        });
+  }
+
+  /** Games were graded elsewhere: shows what they change. */
+  void refresh() {
+    ask(
+        () -> {
+          read(true);
+          show();
+        });
+  }
+
+  /** Whether the engine is grading for the window; asked from any thread. */
+  boolean grading() {
+    return run != null;
+  }
+
   /** Fetches the games of a Fox player who is not in the library, and makes them the player. */
   void fetchPlayer(String account) {
     ask(
         () -> {
-          boolean reached = fetch(List.of(account), FIRST_GAMES, null);
+          boolean reached = reached(fetched(List.of(account), FIRST_GAMES, null));
           read();
-          String id = id(account);
-          boolean here = games.stream().anyMatch(g -> plays(g, id));
-          if (!here) {
+          if (shelf.count(account) == 0) {
             if (stopped) ended();
             else idle(reached ? End.NOBODY : End.NO_FOX, account);
             return;
           }
-          player = account;
+          become(account);
           show();
           if (stopped) ended();
-          else if (grade(waiting(visits()), visits())) {
+          else if (grade(shelf.waiting(player, visits()), visits())) {
             idle(End.NEW_GAMES, Integer.toString(mine().size()));
           }
         });
@@ -323,7 +702,7 @@ final class ProgressFeed {
         () -> {
           choose(choices.withCollections(collections));
           readTicked();
-          people(library());
+          people(shelf.library(id -> true));
           idle(End.NONE, "");
         });
   }
@@ -352,14 +731,7 @@ final class ProgressFeed {
   void add(List<Path> files, String collection, boolean hang) {
     ask(
         () -> {
-          status(new Status(Work.ADDING, 0, 0, End.NONE, ""));
-          OpeningImporter.Report report =
-              load(
-                  source.add(
-                      files,
-                      collection,
-                      (done, total, added, name) ->
-                          view.status(new Status(Work.ADDING, added, 0, End.NONE, ""))));
+          OpeningImporter.Report report = added(files, collection);
           if (report == null) {
             idle(End.FAILED, error);
             return;
@@ -376,11 +748,11 @@ final class ProgressFeed {
           }
           show();
           if (stopped) ended();
-          else status(added(report));
+          else status(addedStatus(report));
         });
   }
 
-  private static Status added(OpeningImporter.Report report) {
+  private static Status addedStatus(OpeningImporter.Report report) {
     return new Status(
         Work.IDLE,
         report.gamesAdded(),
@@ -393,10 +765,10 @@ final class ProgressFeed {
   void hang(List<String> names) {
     ask(
         () -> {
-          List<String> unknown = names.stream().filter(n -> count(n) < RIVAL_GAMES).toList();
-          boolean reached = unknown.isEmpty() || fetch(unknown, RIVAL_GAMES, null);
+          List<String> unknown = names.stream().filter(n -> shelf.count(n) < RIVAL_GAMES).toList();
+          boolean reached = unknown.isEmpty() || reached(fetched(unknown, RIVAL_GAMES, null));
           read();
-          List<String> here = names.stream().filter(n -> count(n) > 0).toList();
+          List<String> here = names.stream().filter(n -> shelf.count(n) > 0).toList();
           rivals().add(here);
           show();
           if (stopped) {
@@ -404,7 +776,7 @@ final class ProgressFeed {
             return;
           }
           if (!gradeSome(here)) return;
-          List<String> gone = names.stream().filter(n -> count(n) == 0).toList();
+          List<String> gone = names.stream().filter(n -> shelf.count(n) == 0).toList();
           if (gone.isEmpty()) hung(here.size());
           else idle(reached ? End.NOBODY : End.NO_FOX, String.join(", ", gone));
         });
@@ -419,7 +791,7 @@ final class ProgressFeed {
     ask(
         () -> {
           Rivals rivals = rivals();
-          rivals.remove(rivals.names().stream().filter(n -> id(n).equals(id)).toList());
+          rivals.remove(rivals.names().stream().filter(n -> shelf.id(n).equals(id)).toList());
           show();
         });
   }
@@ -429,12 +801,13 @@ final class ProgressFeed {
     ask(
         () -> {
           List<Integer> ids = new ArrayList<>();
-          for (OpeningDatabase.GameRef g : counted()) if (waits(g, visits())) ids.add(g.id());
+          for (OpeningDatabase.GameRef g : counted()) if (shelf.waits(g, visits())) ids.add(g.id());
           Map<Integer, List<String>> players = new HashMap<>();
-          for (OpeningDatabase.GameRef g : games) {
+          for (OpeningDatabase.GameRef g : shelf.games()) {
             players.put(
                 g.id(),
-                List.of(id(g.metadata().blackPlayer()), id(g.metadata().whitePlayer())).stream()
+                List.of(shelf.id(g.metadata().blackPlayer()), shelf.id(g.metadata().whitePlayer()))
+                    .stream()
                     .filter(i -> !i.isEmpty())
                     .toList());
           }
@@ -448,7 +821,7 @@ final class ProgressFeed {
         () -> {
           List<Integer> ids = new ArrayList<>();
           for (OpeningDatabase.GameRef g : counted()) {
-            if (plays(g, id) && waits(g, visits())) ids.add(g.id());
+            if (shelf.plays(g, id) && shelf.waits(g, visits())) ids.add(g.id());
           }
           if (grade(ids, visits())) idle(End.GRADED, "");
         });
@@ -478,9 +851,8 @@ final class ProgressFeed {
             idle(End.FAILED, message(e));
             return;
           }
-          directory = people.get();
-          ids.clear();
-          List<Name> names = names();
+          shelf.named();
+          List<Name> names = shelf.names();
           tell(() -> view.names(names));
           show();
           idle(End.NONE, "");
@@ -489,6 +861,11 @@ final class ProgressFeed {
 
   /** Ends what is going on; what was fetched and graded so far stays. */
   void stop() {
+    stops.incrementAndGet();
+    halt();
+  }
+
+  private void halt() {
     stopped = true;
     Fetch f = fetch;
     if (f != null) f.cancel();
@@ -500,6 +877,18 @@ final class ProgressFeed {
   void close() {
     closed = true;
     stop();
+  }
+
+  /** Asks for something the user waits for, even when a long grading is under way. */
+  private void first(Runnable work) {
+    urgent.add(work);
+    RatingRun r = run;
+    if (r != null) r.stop();
+    ask(this::urgent);
+  }
+
+  private void urgent() {
+    for (Runnable next = urgent.poll(); next != null && !closed; next = urgent.poll()) next.run();
   }
 
   private void ask(Runnable work) {
@@ -535,8 +924,23 @@ final class ProgressFeed {
     choices.save(source.folder());
   }
 
+  /** Where the player's book and everything else of Progress is kept. */
+  private Path kept() {
+    return source.folder().resolve(Progress.FOLDER);
+  }
+
   private Rivals rivals() {
-    return Rivals.open(source.folder().resolve(Progress.FOLDER));
+    return Rivals.open(kept());
+  }
+
+  private WatchedFolders folders() {
+    return WatchedFolders.open(kept());
+  }
+
+  private void tellGames() {
+    ProgressGames all =
+        ProgressGames.of(shelf, player, folders(), PlayerNames.read(source.folder()), came);
+    tell(() -> view.games(all));
   }
 
   private void status(Status s) {
@@ -556,18 +960,24 @@ final class ProgressFeed {
    * so that a very large library does not keep them waiting for everybody else's.
    */
   private void read() {
-    status(Status.READING);
+    read(false);
+  }
+
+  /**
+   * @param quiet without saying so: it happened by itself, in the background
+   */
+  private void read(boolean quiet) {
+    if (!quiet) status(Status.READING);
     long startedAt = clock.getAsLong();
     boolean early = false;
-    directory = people.get();
-    ids.clear();
+    if (shelf == null) shelf = new ProgressShelf(source, grading.store().get(), people);
     try {
-      games = source.games(Set.of());
+      shelf.put(source.games(Set.of()));
       kifus = source.collections();
       int done = 0;
       Set<OpeningDatabase.GameRef> order = new LinkedHashSet<>(mine());
       int own = order.size();
-      order.addAll(games);
+      order.addAll(shelf.games());
       int at = 0;
       for (OpeningDatabase.GameRef g : order) {
         if (closed) return;
@@ -575,20 +985,15 @@ final class ProgressFeed {
           early = true;
           show(true);
         }
-        if (!g.hasRecord() || digests.containsKey(g.id())) continue;
-        String record = source.load(g.id());
-        if (record == null) continue;
-        String digest = RatingStore.digest(record);
-        digests.put(g.id(), digest);
-        GameRating r = store.get(digest);
-        if (r != null) ratings.put(g.id(), r);
-        if (++done % 400 == 0) status(new Status(Work.READING, done, games.size(), End.NONE, ""));
+        if (shelf.look(g) && ++done % 400 == 0 && !quiet) {
+          status(new Status(Work.READING, done, shelf.games().size(), End.NONE, ""));
+        }
       }
     } catch (IOException e) {
       LOG.warn("Could not read the library", e);
     }
     readTicked();
-    List<Name> names = names();
+    List<Name> names = shelf.names();
     tell(() -> view.names(names));
   }
 
@@ -622,8 +1027,8 @@ final class ProgressFeed {
 
   /** The games the list of players is made from. */
   private List<OpeningDatabase.GameRef> counted() {
-    if (ticked.isEmpty()) return games;
-    return games.stream().filter(g -> inTicked.contains(g.id())).toList();
+    if (ticked.isEmpty()) return shelf.games();
+    return shelf.games().stream().filter(g -> inTicked.contains(g.id())).toList();
   }
 
   /** Those who play in a collection often enough, most games first, the player left out. */
@@ -635,12 +1040,12 @@ final class ProgressFeed {
     if (of.isEmpty()) return List.of();
     List<Name> all;
     try {
-      all = names(source.games(of));
+      all = shelf.names(source.games(of));
     } catch (IOException e) {
       LOG.warn("Could not read the new collection", e);
       return List.of();
     }
-    String me = id(player);
+    String me = shelf.id(player);
     int least = all.size() <= SMALL_FOLDER ? 1 : FOLDER_GAMES;
     return all.stream()
         .filter(n -> n.games() >= least && !n.id().equals(me))
@@ -649,92 +1054,13 @@ final class ProgressFeed {
         .toList();
   }
 
-  /** How many games somebody has here. */
-  private long count(String name) {
-    String id = id(name);
-    return games.stream().filter(g -> plays(g, id)).count();
-  }
-
-  private List<Name> names() {
-    return names(games);
-  }
-
-  private List<Name> names(List<OpeningDatabase.GameRef> of) {
-    Map<String, Map<String, Integer>> spellings = new HashMap<>();
-    for (OpeningDatabase.GameRef g : of) {
-      for (String name : List.of(g.metadata().blackPlayer(), g.metadata().whitePlayer())) {
-        String id = id(name);
-        if (!id.isEmpty()) {
-          spellings.computeIfAbsent(id, k -> new HashMap<>()).merge(name.trim(), 1, Integer::sum);
-        }
-      }
-    }
-    List<Name> names = new ArrayList<>();
-    spellings.forEach(
-        (id, all) -> {
-          String preferred = directory.preferredName(id);
-          String most =
-              all.entrySet().stream()
-                  .max(
-                      Map.Entry.<String, Integer>comparingByValue()
-                          .thenComparing(Map.Entry.comparingByKey()))
-                  .orElseThrow()
-                  .getKey();
-          int count = all.values().stream().mapToInt(Integer::intValue).sum();
-          names.add(new Name(id, preferred.isEmpty() ? most : preferred, count));
-        });
-    names.sort(Comparator.comparingInt((Name n) -> -n.games()).thenComparing(Name::name));
-    return List.copyOf(names);
-  }
-
-  /** Who a name stands for; asked again and again, so remembered. */
-  private String id(String name) {
-    return ids.computeIfAbsent(name, directory::id);
-  }
-
-  private boolean plays(OpeningDatabase.GameRef g, String id) {
-    return !id.isEmpty()
-        && (id(g.metadata().blackPlayer()).equals(id) || id(g.metadata().whitePlayer()).equals(id));
-  }
-
   /** The player's games, newest first. */
   private List<OpeningDatabase.GameRef> mine() {
-    String id = id(player);
-    return games.stream().filter(g -> plays(g, id)).toList();
+    return shelf.of(player);
   }
 
-  /** The Fox names the player's own games were fetched for. */
-  private List<String> accounts() {
-    String id = id(player);
-    Set<String> accounts = new LinkedHashSet<>();
-    for (OpeningDatabase.GameRef g : mine()) {
-      String from = g.metadata().source();
-      if (!from.startsWith("fox:")) continue;
-      for (String name : List.of(g.metadata().blackPlayer(), g.metadata().whitePlayer())) {
-        if (id(name).equals(id)) accounts.add(name.trim());
-      }
-    }
-    return List.copyOf(accounts);
-  }
-
-  /** The day before the newest Fox game: the day itself may have brought more since. */
-  private LocalDate lastFoxDay() {
-    LocalDate last = null;
-    for (OpeningDatabase.GameRef g : mine()) {
-      GameMetadata m = g.metadata();
-      if (!m.source().startsWith("fox:") || m.date().length() < 10) continue;
-      try {
-        LocalDate day = LocalDate.parse(m.date().substring(0, 10));
-        if (last == null || day.isAfter(last)) last = day;
-      } catch (DateTimeParseException e) {
-        // a date written in another way
-      }
-    }
-    return last == null ? null : last.minusDays(1);
-  }
-
-  /** Fetches games; false when Fox could not be reached. */
-  private boolean fetch(List<String> accounts, int most, LocalDate from) {
+  /** Fetches games; null when they did not come. */
+  private OpeningImporter.Report fetched(List<String> accounts, int most, LocalDate from) {
     status(new Status(Work.FETCHING, 0, 0, End.NONE, ""));
     Fetch f =
         source.fetch(
@@ -743,8 +1069,12 @@ final class ProgressFeed {
             from,
             (done, total, added, account) ->
                 view.status(new Status(Work.FETCHING, added, 0, End.NONE, "")));
-    OpeningImporter.Report report = load(f);
-    return report != null && (report.failedGames() == 0 || report.gamesAdded() > 0);
+    return load(f);
+  }
+
+  private static boolean reached(OpeningImporter.Report report) {
+    return report != null
+        && (report.failedGames() == 0 || report.gamesAdded() > 0 || report.nobody());
   }
 
   /** Waits for games on their way; null when they did not come, and why is in {@link #error}. */
@@ -762,126 +1092,32 @@ final class ProgressFeed {
     }
   }
 
-  /** The player's games the engine still has to look at, newest first. */
-  private List<Integer> waiting(int visits) {
-    List<Integer> fresh = new ArrayList<>();
-    List<Integer> old = new ArrayList<>();
-    for (OpeningDatabase.GameRef g : mine()) {
-      if (!g.hasRecord() || ungradable.contains(g.id())) continue;
-      GameRating r = ratings.get(g.id());
-      if (r == null) {
-        if (gradable(g.id())) fresh.add(g.id());
-      } else if (r.story() == null && r.visits() <= visits && old.size() < OLD_GRADES) {
-        old.add(g.id());
-      }
-    }
-    fresh.addAll(old);
-    return fresh;
-  }
-
-  /** Whether a run at so many visits would look at a game. */
-  private boolean waits(OpeningDatabase.GameRef g, int visits) {
-    if (!g.hasRecord() || ungradable.contains(g.id())) return false;
-    GameRating r = ratings.get(g.id());
-    return r == null || r.visits() < visits;
-  }
-
   /** Grades the newest games of people who have hardly any grade, not deeply: they are many. */
   private boolean gradeSome(List<String> names) {
-    List<Integer> ids = new ArrayList<>();
-    for (String name : names) {
-      String id = id(name);
-      int left = RIVAL_GAMES;
-      for (OpeningDatabase.GameRef g : games) {
-        if (left == 0) break;
-        if (!plays(g, id)) continue;
-        if (ratings.containsKey(g.id())) left--;
-        else if (waits(g, 1) && gradable(g.id())) {
-          left--;
-          if (!ids.contains(g.id())) ids.add(g.id());
-        }
-      }
-    }
+    List<Integer> ids = shelf.missing(names, RIVAL_GAMES);
     return grade(ids, Math.min(visits(), PlayerStrengthChoices.DEPTHS[0]));
-  }
-
-  private boolean gradable(int id) {
-    try {
-      String record = source.load(id);
-      if (record != null && GameRater.unrated(KifuGame.parse(record)) == null) return true;
-    } catch (IOException | IllegalArgumentException e) {
-      LOG.debug("Game {} cannot be graded", id, e);
-    }
-    ungradable.add(id);
-    return false;
   }
 
   /** Grades games; false when it did not get through (and the view was told). */
   private boolean grade(List<Integer> ids, int visits) {
     if (ids.isEmpty()) return true;
-    status(new Status(Work.GRADING, 0, ids.size(), End.NONE, ""));
     String[] error = new String[1];
-    int[] done = new int[1];
-    RatingRun r =
-        new RatingRun(
-            ids,
-            source,
-            store,
-            grading.starter(),
-            visits,
-            grading.network().get(),
-            new RatingRun.Listener() {
-              @Override
-              public void rated(int gameId, GameRating rating, boolean analysed) {
-                if (!analysed) return;
-                ratings.put(gameId, rating);
-                counted();
-                // in a large library working it all out takes a while: it stays a small part
-                long pause = Math.max(REFRESH_MILLIS, 10 * showTook);
-                if (done[0] == 1 || clock.getAsLong() - shownAt >= pause) show();
-              }
-
-              @Override
-              public void unrated(int gameId, GameRater.Unrated why) {
-                ungradable.add(gameId);
-                counted();
-              }
-
-              private volatile double searched;
-              private volatile long startedAt = -1;
-              private long toldAt;
-
-              @Override
-              public void searched(double games) {
-                long now = clock.getAsLong();
-                if (startedAt < 0) startedAt = now;
-                searched = games;
-                if (now - toldAt < SIGN_MILLIS) return;
-                toldAt = now;
-                tell(() -> view.searched(games));
-              }
-
-              @Override
-              public void pending(int gameId) {}
-
-              @Override
-              public void finished(String why) {
-                error[0] = why;
-              }
-
-              private void counted() {
-                done[0]++;
-                String left = minutesLeft(clock.getAsLong() - startedAt, searched, ids.size());
-                status(new Status(Work.GRADING, done[0], ids.size(), End.NONE, left));
-              }
-            },
-            true);
-    run = r;
-    try {
-      if (stopped) r.stop();
-      r.run(true);
-    } finally {
-      run = null;
+    Set<Integer> done = new HashSet<>();
+    List<Integer> left = ids;
+    while (!left.isEmpty()) {
+      status(new Status(Work.GRADING, done.size(), ids.size(), End.NONE, ""));
+      RatingRun r = grading(left, visits, ids.size(), done, error);
+      run = r;
+      try {
+        if (stopped || !urgent.isEmpty()) r.stop();
+        r.run(true);
+      } finally {
+        run = null;
+      }
+      if (stopped || error[0] != null || urgent.isEmpty()) break;
+      urgent();
+      if (stopped) break;
+      left = ids.stream().filter(id -> !done.contains(id)).toList();
     }
     if (closed) return false;
     show();
@@ -894,6 +1130,70 @@ final class ProgressFeed {
       return false;
     }
     return true;
+  }
+
+  /**
+   * A run through games.
+   *
+   * @param all how many there were when it began
+   * @param done takes the games it is through with
+   * @param error its first place takes why it broke off
+   */
+  private RatingRun grading(
+      List<Integer> ids, int visits, int all, Set<Integer> done, String[] error) {
+    return new RatingRun(
+        ids,
+        source,
+        grading.store().get(),
+        grading.starter(),
+        visits,
+        grading.network().get(),
+        new RatingRun.Listener() {
+          @Override
+          public void rated(int gameId, GameRating rating, boolean analysed) {
+            if (!analysed) return;
+            shelf.rated(gameId, rating);
+            counted(gameId);
+            // in a large library working it all out takes a while: it stays a small part
+            long pause = Math.max(REFRESH_MILLIS, 10 * showTook);
+            if (done.size() == 1 || clock.getAsLong() - shownAt >= pause) show();
+          }
+
+          @Override
+          public void unrated(int gameId, GameRater.Unrated why) {
+            shelf.unrated(gameId, why);
+            counted(gameId);
+          }
+
+          private volatile double searched;
+          private volatile long startedAt = -1;
+          private long toldAt;
+
+          @Override
+          public void searched(double games) {
+            long now = clock.getAsLong();
+            if (startedAt < 0) startedAt = now;
+            searched = games;
+            if (now - toldAt < SIGN_MILLIS) return;
+            toldAt = now;
+            tell(() -> view.searched(games));
+          }
+
+          @Override
+          public void pending(int gameId) {}
+
+          @Override
+          public void finished(String why) {
+            error[0] = why;
+          }
+
+          private void counted(int gameId) {
+            done.add(gameId);
+            String left = minutesLeft(clock.getAsLong() - startedAt, searched, ids.size());
+            status(new Status(Work.GRADING, done.size(), all, End.NONE, left));
+          }
+        },
+        true);
   }
 
   /** The minutes the rest will take, in steps that do not flicker; "" when it cannot be said. */
@@ -915,30 +1215,31 @@ final class ProgressFeed {
   private void show(boolean early) {
     if (closed) return;
     long startedAt = clock.getAsLong();
-    Progress.Library all = library();
+    Progress.Library all = shelf.library(id -> true);
     if (!early) people(all);
-    String id = id(player);
+    if (!early && run == null) tellGames();
+    String id = shelf.id(player);
     if (id.isEmpty() || mine().isEmpty()) {
       if (!early) tell(view::nobody);
       return;
     }
-    Path kept = source.folder().resolve(Progress.FOLDER);
-    Progress p = all.of(id, today.get(), kept, training.get(), run == null && !early);
+    Progress p = all.of(id, today.get(), kept(), training.get(), run == null && !early);
     shownAt = clock.getAsLong();
     showTook = shownAt - startedAt;
     String name = player;
+    shown = p;
     if (p != null) {
       tell(() -> view.progress(name, p));
       return;
     }
     if (early) return;
-    int waiting = waiting(Integer.MAX_VALUE).size();
+    int waiting = shelf.waiting(player, Integer.MAX_VALUE).size();
     tell(() -> view.nothingGraded(name, waiting));
   }
 
   /** Works out everybody's figures and shows them. */
   private void people(Progress.Library all) {
-    Progress.Library of = ticked.isEmpty() ? all : library(inTicked::contains);
+    Progress.Library of = ticked.isEmpty() ? all : shelf.library(inTicked::contains);
     table = of.table();
     tracks = of.tracks();
     people();
@@ -955,21 +1256,21 @@ final class ProgressFeed {
     int waiting = 0;
     int noRecord = 0;
     for (OpeningDatabase.GameRef g : counted) {
-      if (ratings.containsKey(g.id())) graded++;
+      if (shelf.rating(g.id()) != null) graded++;
       if (!g.hasRecord()) noRecord++;
-      if (!waits(g, visits())) continue;
+      if (!shelf.waits(g, visits())) continue;
       waiting++;
-      left.merge(id(g.metadata().blackPlayer()), 1, Integer::sum);
-      left.merge(id(g.metadata().whitePlayer()), 1, Integer::sum);
+      left.merge(shelf.id(g.metadata().blackPlayer()), 1, Integer::sum);
+      left.merge(shelf.id(g.metadata().whitePlayer()), 1, Integer::sum);
     }
     List<ProgressPeople.Person> people = new ArrayList<>();
-    for (Name n : names(counted)) {
+    for (Name n : shelf.names(counted)) {
       people.add(
           new ProgressPeople.Person(
               n.id(), n.name(), n.games(), left.getOrDefault(n.id(), 0), rated.get(n.id())));
     }
     Set<String> hung = new HashSet<>();
-    for (String name : rivals().names()) hung.add(id(name));
+    for (String name : rivals().names()) hung.add(shelf.id(name));
     ProgressPeople told =
         new ProgressPeople(
             List.copyOf(people),
@@ -982,39 +1283,9 @@ final class ProgressFeed {
             waiting,
             noRecord,
             table.samePlayerGames().size(),
-            id(player),
+            shelf.id(player),
             hung,
             tracks);
     tell(() -> view.people(told));
-  }
-
-  private Progress.Library library() {
-    return library(id -> true);
-  }
-
-  private Progress.Library library(java.util.function.IntPredicate counts) {
-    List<PlayerRatings.Game> graded = new ArrayList<>();
-    for (OpeningDatabase.GameRef ref : games) {
-      GameRating r = ratings.get(ref.id());
-      if (r != null && counts.test(ref.id())) graded.add(graded(ref, r));
-    }
-    return new Progress.Library(graded, directory);
-  }
-
-  /** A library game with its grade. */
-  static PlayerRatings.Game graded(OpeningDatabase.GameRef ref, GameRating r) {
-    GameMetadata m = ref.metadata();
-    boolean partial =
-        m.source().startsWith("fox:") && r.totalMoves() == SgfGameIndexer.PREFIX_MOVES;
-    return new PlayerRatings.Game(
-        ref.id(),
-        m.date(),
-        m.blackPlayer(),
-        m.whitePlayer(),
-        m.blackRank(),
-        m.whiteRank(),
-        m.result(),
-        partial,
-        r);
   }
 }

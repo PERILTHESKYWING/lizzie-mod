@@ -30,7 +30,8 @@ import org.slf4j.LoggerFactory;
  * that day set their level and fill the graphs, but earn nothing, so a library that is loaded in
  * one go does not hand out years of achievements. A game goes in once, with the points it had then,
  * and a step of an achievement stays once it is in: neither a new estimate nor a new rule takes it
- * away. Training is not in here; it is counted from the answer log.
+ * away, only a game that turns out not to count. Training is not in here; it is counted from the
+ * answer log.
  *
  * <p>Used by one thread at a time; {@link #LOCK} guards the files between the progress window and
  * the drills.

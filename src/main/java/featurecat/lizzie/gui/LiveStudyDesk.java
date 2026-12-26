@@ -13,6 +13,7 @@ import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.SGFParser;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyMove;
@@ -53,6 +54,7 @@ final class LiveStudyDesk implements StudyDesk {
   private final HumanLens lens;
   private final StudyBoard drawing = new StudyBoard(this::grid, this::stone);
   private final Supplier<Board> board;
+  private final Supplier<Leelaz> boardEngine;
   private final Supplier<Config> config;
   private final Set<Object> hiding = new HashSet<>();
   private final PracticeDesk practice;
@@ -70,6 +72,7 @@ final class LiveStudyDesk implements StudyDesk {
       Supplier<Config> config) {
     this.frame = frame;
     this.board = board;
+    this.boardEngine = boardEngine;
     this.config = config;
     this.game = new LiveGrillMeHost(frame, board, boardEngine, config);
     this.settings = new StudySettings(config);
@@ -299,7 +302,38 @@ final class LiveStudyDesk implements StudyDesk {
   }
 
   private void showProgress(ProgressNav.Place page) {
-    if (frame.openingExplorer != null) frame.openingExplorer.showProgress(config, page);
+    if (frame.openingExplorer != null) frame.openingExplorer.showProgress(page);
+  }
+
+  @Override
+  public void beginProgress() {
+    if (frame.openingExplorer == null) return;
+    frame.openingExplorer.progressHome().begin(config, this::boardGame, this::engineWanted);
+  }
+
+  @Override
+  public void closeProgress() {
+    if (frame.openingExplorer != null) frame.openingExplorer.progressHome().close();
+  }
+
+  /** The game on the board without its analysis, "" when no move was played. */
+  private String boardGame() {
+    Board current = board.get();
+    if (current == null || current.getHistory().getStart().next().isEmpty()) return "";
+    try {
+      return SGFParser.saveSnapshot(current, true, false, false);
+    } catch (IOException e) {
+      LOG.warn("Could not write down the game on the board", e);
+      return "";
+    }
+  }
+
+  /** Whether the user is at something the engine has to be quick for. */
+  private boolean engineWanted() {
+    if (boardTaken() || live()) return true;
+    if (frame.analysisEngine != null && frame.analysisEngine.isAnalysisInProgress()) return true;
+    Leelaz current = boardEngine.get();
+    return frame.isActive() && current != null && current.isPondering();
   }
 
   @Override

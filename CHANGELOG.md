@@ -4,6 +4,9 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- Progress has a Games page for adding games. Drop kifus, ZIPs or whole folders anywhere on the window, paste them, or take the game on the board. Games from your Fox names and from folders you choose come in by themselves each time you open Progress.
+- The day a game was played is read from its file name when the record has none, in almost any way of writing it (2025-03-04, 4.3.2025, Mar 4th 2025, 2025年3月4日, 250304, a folder per month), and so are the players. You can set or correct a game's date with a click. Only games from your first day with Progress onward earn points and achievements, whatever day you add them.
+- "Know my opponents" on the Games page (off until you switch it on) fetches a few newest Fox games of the people you play and grades them, which makes your own level more certain. It works one game at a time while nothing else needs the engine, at the Fast depth unless you choose another.
 - The phone app can use this computer. Settings → Phone shows a code; scan it in the phone app under Settings → Use my
   PC. From then on this computer's KataGo does the phone's analysis and plays its bots, and every game saved on the
   phone is also saved here as an SGF file, in a folder the window opens. It also works away from home when the router

@@ -30,6 +30,7 @@ final class ProgressArt {
   private static final Color RED = new Color(0xD8, 0x42, 0x2C);
   private static final Color DARK_RED = new Color(0xA8, 0x2C, 0x1C);
   private static final Color FLAME = new Color(0xFF, 0xD2, 0x6B);
+  private static final Color FOX = new Color(0xE0, 0x7A, 0x2F);
   private static final Color BRASS = new Color(0xB9, 0x84, 0x26);
 
   /** Faces of people without a picture: calm, and dark enough for white letters. */
@@ -161,6 +162,34 @@ final class ProgressArt {
     g.draw(p);
   }
 
+  /** The head of a fox, for what comes from the Go server of that name. */
+  static void fox(Graphics2D g, double cx, double cy, double r) {
+    Path2D.Double head = new Path2D.Double();
+    head.moveTo(cx - r, cy - r);
+    head.lineTo(cx - 0.42 * r, cy - 0.52 * r);
+    head.lineTo(cx + 0.42 * r, cy - 0.52 * r);
+    head.lineTo(cx + r, cy - r);
+    head.quadTo(cx + 1.12 * r, cy + 0.1 * r, cx, cy + r);
+    head.quadTo(cx - 1.12 * r, cy + 0.1 * r, cx - r, cy - r);
+    g.setColor(FOX);
+    g.fill(head);
+    g.setColor(ProgressStyle.CARD);
+    for (int side = -1; side <= 1; side += 2) {
+      Path2D.Double cheek = new Path2D.Double();
+      cheek.moveTo(cx, cy + r);
+      cheek.quadTo(cx + side * 0.72 * r, cy + 0.6 * r, cx + side * 0.88 * r, cy - 0.02 * r);
+      cheek.quadTo(cx + side * 0.3 * r, cy + 0.02 * r, cx, cy + r);
+      g.fill(cheek);
+    }
+    g.setColor(ProgressStyle.TEXT);
+    for (int side = -1; side <= 1; side += 2) dot(g, cx + side * 0.36 * r, cy - 0.12 * r, 0.11 * r);
+    dot(g, cx, cy + 0.84 * r, 0.17 * r);
+  }
+
+  private static void dot(Graphics2D g, double cx, double cy, double r) {
+    g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
+  }
+
   /** Up to three stars in a row, the ones still to come pale. */
   static void stars(Graphics2D g, int have, double cx, double cy, double r) {
     for (int i = 0; i < 3; i++) {
@@ -240,6 +269,9 @@ final class ProgressArt {
     }
   }
 
+  /** Under this height the list of pages reaches down to the hills, and no pine stands there. */
+  private static final int LOW = 720;
+
   /** Two hills with a few pines, at the foot of the list on the left. */
   static void hills(Graphics2D g, int w, int h) {
     Color far = StudyUi.mix(ProgressStyle.SIDE, ProgressStyle.SIDE_ON, 0.45);
@@ -247,6 +279,7 @@ final class ProgressArt {
     hill(g, w, h, 168, 128, far);
     double[][] pines = {{0.09, 34}, {0.16, 46}, {0.25, 30}, {0.80, 40}, {0.88, 28}};
     hill(g, w, h, 112, 142, near);
+    if (h < LOW) return;
     for (double[] p : pines) {
       double foot = h - (112 + (142 - 112) * p[0]) - 8;
       pine(g, w * p[0], foot + 10, p[1], 0.9);
@@ -312,6 +345,22 @@ final class ProgressArt {
           g.setColor(bars[i]);
           g.fill(new RoundRectangle2D.Double(x + 1 + i * 10, y + 28 - tall[i], 8, tall[i], 3, 3));
         }
+      }
+      case GAMES -> {
+        // a sheet that is put down on another one, with a stone on it
+        g.setColor(new Color(0x7F, 0xC8, 0xE0));
+        g.fill(new RoundRectangle2D.Double(x + 7, y + 1, 21, 24, 5, 5));
+        g.setColor(paper);
+        g.fill(new RoundRectangle2D.Double(x + 2, y + 5, 21, 24, 5, 5));
+        g.setColor(new Color(0x9F, 0xB3, 0xA4));
+        pen(g, 1.6);
+        for (int i = 0; i < 3; i++) {
+          double at = 11 + i * 6;
+          g.draw(new Line2D.Double(x + 5.5, y + at, x + 19.5, y + at));
+          g.draw(new Line2D.Double(x + 6.5 + i * 6, y + 9, x + 6.5 + i * 6, y + 25.5));
+        }
+        g.setColor(new Color(0x2A, 0x2A, 0x25));
+        g.fill(new Ellipse2D.Double(x + 8, y + 12.5, 9, 9));
       }
       case PLAYERS -> {
         person(g, x + 8, y + 3, new Color(0x7F, 0xC8, 0xE0));

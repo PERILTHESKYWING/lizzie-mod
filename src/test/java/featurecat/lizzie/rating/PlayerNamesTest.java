@@ -1,6 +1,7 @@
 package featurecat.lizzie.rating;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,5 +34,18 @@ class PlayerNamesTest {
     assertEquals(d.id("柯潔"), d.id("kejie"));
     assertEquals(d.id("Lee"), d.id("Lee2"));
     assertNotEquals(d.id("Lee"), d.id("kejie"));
+  }
+
+  @Test
+  void aNameIsTakenBackAndTheRestStaysAsItWasWritten() throws Exception {
+    PlayerNames.write(folder, "# my list\n柯洁 = 柯潔,kejie\nLee = Lee2, Lee3\n");
+    PlayerNames.join(folder, List.of("Lee", "Stranger"));
+    assertTrue(PlayerNames.joins(PlayerNames.read(folder), "stranger"));
+    PlayerNames.leave(folder, "stranger");
+    assertEquals("# my list\n柯洁 = 柯潔,kejie\nLee = Lee2, Lee3\n", PlayerNames.read(folder));
+    PlayerNames.leave(folder, "Lee2");
+    PlayerNames.leave(folder, "nobody");
+    assertEquals("# my list\n柯洁 = 柯潔,kejie\nLee = Lee3\n", PlayerNames.read(folder));
+    assertFalse(PlayerNames.joins(PlayerNames.read(folder), "Lee2"));
   }
 }

@@ -15,6 +15,9 @@ final class RatingEngine {
   /** Where the grades are kept, in the library's folder. */
   static final String FOLDER = "ratings";
 
+  /** Positions searched at once in the background; in the window it is up to 128. */
+  private static final int QUIET = 8;
+
   private RatingEngine() {}
 
   /**
@@ -24,6 +27,16 @@ final class RatingEngine {
   static GameEngine start(Config config) throws IOException {
     return GameEngine.start(
         HuntEngineCommand.oneThreadPerSearch(command(config), HuntEngineCommand.FILES));
+  }
+
+  /**
+   * Starts it with few threads, for grading in the background: the graphics card, or the processor
+   * where there is none, keeps room for what the user is doing.
+   */
+  static GameEngine startQuietly(Config config) throws IOException {
+    int threads = Math.max(2, Math.min(QUIET, Runtime.getRuntime().availableProcessors() / 2));
+    return GameEngine.start(
+        HuntEngineCommand.withThreads(command(config), threads, 1, HuntEngineCommand.FILES));
   }
 
   /** The network's file name, as stored with each grade. */

@@ -1,0 +1,64 @@
+package featurecat.lizzie.explorer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The same game comes in again with more moves than the library had. */
+class FullerCopyTest {
+  @TempDir Path folder;
+  private OpeningDatabase db;
+  private int all;
+
+  @BeforeEach
+  void open() throws IOException {
+    db = OpeningDatabase.open(folder);
+    all = db.createCollection("All");
+  }
+
+  private static String sgf(String head, int moves) {
+    StringBuilder s = new StringBuilder("(;GM[1]SZ[19]" + head);
+    for (int i = 0; i < moves; i++) {
+      s.append(i % 2 == 0 ? ";B[" : ";W[");
+      s.append((char) ('a' + i % 19)).append((char) ('a' + i / 19)).append(']');
+    }
+    return s.append(')').toString();
+  }
+
+  private OpeningImporter.Report add(String... records) throws IOException {
+    return OpeningImporter.importRecords(db, List.of(records), "board", all);
+  }
+
+  @Test
+  void aGameThatWasHereBeforeIsNotNewAndSoNotTakenOutByAnUndo() throws IOException {
+    assertEquals(1, add(sgf("PB[me]PW[Bob]DT[2025-03-04]RE[B+R]", 110)).gamesAdded());
+    OpeningImporter.Report again = add(sgf("", 130));
+    assertEquals(0, again.gamesAdded());
+    assertEquals(1, again.duplicates());
+    assertEquals(List.of(), again.ids(), "nothing to take out again");
+    assertEquals(1, db.gameCount());
+    GameMetadata m = db.games(OpeningFilter.ALL).get(0).metadata();
+    assertEquals("me", m.blackPlayer(), "what was known of it stays");
+    assertEquals("Bob", m.whitePlayer());
+    assertEquals("B+R", m.result());
+    assertEquals("2025-03-04", m.date());
+  }
+
+  @Test
+  void twoCopiesInOneImportAreOneNewGame() throws IOException {
+    OpeningImporter.Report report = add(sgf("PB[me]", 110), sgf("PB[me]", 130));
+    assertEquals(1, report.gamesAdded());
+    assertEquals(1, report.duplicates());
+    assertEquals(1, report.ids().size());
+    assertNotNull(db.metadata(report.ids().get(0)));
+    assertTrue(add(sgf("PB[me]", 140), sgf("PB[me]", 120)).ids().isEmpty());
+    assertEquals(1, db.gameCount());
+  }
+}

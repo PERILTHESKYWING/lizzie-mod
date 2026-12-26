@@ -115,7 +115,7 @@ final class StudyButton extends JButton {
                 ? hover ? StudyUi.mix(StudyUi.WOOD, Color.WHITE, 0.15) : StudyUi.WOOD
                 : hover ? lit : face;
         if (pressed) fill = StudyUi.mix(fill, Color.BLACK, 0.15);
-        g.setColor(isEnabled() ? fill : StudyUi.RAISED);
+        g.setColor(isEnabled() ? fill : own ? StudyUi.alpha(face, 0.4) : StudyUi.RAISED);
         if (kind != Kind.CHOICE || chosen || hover) {
           g.fillRoundRect(0, 0, getWidth(), getHeight(), StudyUi.ARC, StudyUi.ARC);
         }
@@ -125,7 +125,7 @@ final class StudyButton extends JButton {
         text = hover ? StudyUi.TEXT : chosen ? StudyUi.WOOD : StudyUi.MUTED;
       }
       if (ink != null) text = hover ? inkLit : ink;
-      if (!isEnabled()) text = StudyUi.alpha(StudyUi.MUTED, 0.6);
+      if (!isEnabled()) text = own && ink != null ? ink : StudyUi.alpha(StudyUi.MUTED, 0.6);
       String label = getText();
       g.setFont(StudyUi.font(label, kind != Kind.WORDS, textSize()));
       FontMetrics metrics = g.getFontMetrics();

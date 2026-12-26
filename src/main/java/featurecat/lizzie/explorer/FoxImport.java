@@ -36,6 +36,9 @@ import org.slf4j.LoggerFactory;
  * an earlier import stored is not downloaded at all: it only joins this import's collection.
  */
 final class FoxImport {
+  /** Why nothing came of a name that Fox does not know. */
+  static final String NO_ACCOUNT = "no Fox account with this name";
+
   private static final Logger LOG = LoggerFactory.getLogger(FoxImport.class);
   private static final long CANCEL_POLL_MILLIS = 100;
 
@@ -152,7 +155,7 @@ final class FoxImport {
    */
   private int queueAccount(String name) throws IOException {
     String uid = source.findUid(name);
-    if (uid == null || uid.isEmpty()) throw new IOException("no Fox account with this name");
+    if (uid == null || uid.isEmpty()) throw new IOException(NO_ACCOUNT);
     String after = "0";
     Set<String> seen = new HashSet<>();
     int taken = 0;
