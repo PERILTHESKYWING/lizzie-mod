@@ -37,7 +37,7 @@ final class ProgressHome {
   private ProgressWindow window;
   private ProgressFeed feed;
   private OpponentScout scout;
-  private OpponentScout.State known;
+  private volatile ScoutState known;
   private Timer looking;
 
   /**
@@ -130,6 +130,29 @@ final class ProgressHome {
     window.opponents(known == null ? off() : known);
   }
 
+  /**
+   * The search in the opponents' games as the player's phone has it; it asks from its own thread.
+   */
+  GamesForPhone.Scout forPhone() {
+    return new GamesForPhone.Scout() {
+      @Override
+      public ScoutState state() {
+        ScoutState now = known;
+        return now == null ? off() : now;
+      }
+
+      @Override
+      public void on(boolean on) {
+        SwingUtilities.invokeLater(() -> scout().on(on));
+      }
+
+      @Override
+      public void depth(int depth) {
+        SwingUtilities.invokeLater(() -> scout().depth(depth));
+      }
+    };
+  }
+
   private Config settings() {
     return config.get();
   }
@@ -140,10 +163,10 @@ final class ProgressHome {
   }
 
   /** The state of a search that was never started. */
-  private OpponentScout.State off() {
+  private ScoutState off() {
     OpponentLog log = OpponentLog.open(LiveProgress.folder(library.directory()));
-    return new OpponentScout.State(
-        false, PlayerStrengthChoices.depthOf(log.visits()), 0, 0, OpponentScout.Doing.OFF, "");
+    return new ScoutState(
+        false, PlayerStrengthChoices.depthOf(log.visits()), 0, 0, ScoutState.Doing.OFF, "");
   }
 
   /** The search, which gets its thread when it is needed first. */
@@ -166,7 +189,7 @@ final class ProgressHome {
             System::currentTimeMillis,
             new OpponentScout.Listener() {
               @Override
-              public void state(OpponentScout.State state) {
+              public void state(ScoutState state) {
                 SwingUtilities.invokeLater(
                     () -> {
                       known = state;

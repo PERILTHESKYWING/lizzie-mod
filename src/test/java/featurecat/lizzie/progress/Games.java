@@ -5,6 +5,8 @@ import featurecat.lizzie.rating.GameStory;
 import featurecat.lizzie.rating.PlayerRatings;
 import featurecat.lizzie.study.AnswerLog;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Random;
 
 /** Made-up games for the progress tests. */
@@ -45,15 +47,32 @@ public final class Games {
     return GameStory.of(w, l);
   }
 
+  static AnswerLog.Answer answer(
+      LocalDate day, int second, String kind, String position, boolean ok, int level) {
+    return new AnswerLog.Answer(
+        day.atTime(LocalTime.NOON).plusSeconds(second).toInstant(ZoneOffset.UTC),
+        kind,
+        position,
+        "",
+        "",
+        ok,
+        level,
+        0,
+        "",
+        0,
+        "",
+        0);
+  }
+
   /** So many right puzzles a day, from {@code from} on. */
   public static Training.Log puzzles(LocalDate from, int days, int each) {
     java.util.List<AnswerLog.Answer> all = new java.util.ArrayList<>();
     for (int d = 0; d < days; d++) {
       for (int i = 0; i < each; i++) {
-        all.add(BookkeeperTest.answer(from.plusDays(d), i, "puzzle", d + "-" + i, true, 1500));
+        all.add(answer(from.plusDays(d), i, "puzzle", d + "-" + i, true, 1500));
       }
     }
-    return new Training.Log(all, java.time.ZoneOffset.UTC);
+    return new Training.Log(all, ZoneOffset.UTC);
   }
 
   /** Opens the player's book on an earlier day than today. */

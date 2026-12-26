@@ -26,7 +26,7 @@ class RatingRunTest {
   static final class Heard implements RatingRun.Listener {
     final Map<Integer, GameRating> rated = new HashMap<>();
     final List<Integer> analysed = new ArrayList<>();
-    final Map<Integer, GameRater.Unrated> unrated = new HashMap<>();
+    final Map<Integer, Unrated> unrated = new HashMap<>();
     final List<Integer> pending = new ArrayList<>();
     String error = "not finished";
     Runnable onRated = () -> {};
@@ -39,7 +39,7 @@ class RatingRunTest {
     }
 
     @Override
-    public void unrated(int gameId, GameRater.Unrated why) {
+    public void unrated(int gameId, Unrated why) {
       unrated.put(gameId, why);
     }
 
@@ -87,11 +87,11 @@ class RatingRunTest {
     assertEquals(1, fake.queries);
     assertTrue(fake.closed);
     assertEquals(List.of(1), heard.analysed);
-    assertEquals(GameRater.Unrated.HANDICAP, heard.unrated.get(2));
-    assertEquals(GameRater.Unrated.NO_RECORD, heard.unrated.get(3));
-    assertEquals(GameRater.Unrated.SHORT, heard.unrated.get(4));
-    assertEquals(GameRater.Unrated.NOT_19, heard.unrated.get(5));
-    assertEquals(GameRater.Unrated.UNREADABLE, heard.unrated.get(6));
+    assertEquals(Unrated.HANDICAP, heard.unrated.get(2));
+    assertEquals(Unrated.NO_RECORD, heard.unrated.get(3));
+    assertEquals(Unrated.SHORT, heard.unrated.get(4));
+    assertEquals(Unrated.NOT_19, heard.unrated.get(5));
+    assertEquals(Unrated.UNREADABLE, heard.unrated.get(6));
     GameRating r = heard.rated.get(1);
     assertEquals(120, r.analysedMoves());
     assertEquals(120, r.totalMoves());
@@ -259,8 +259,8 @@ class RatingRunTest {
     heard.onRated = () -> fail("refused");
     RatingRun run = run(List.of(1, 2), fake, heard);
     run.run(true);
-    assertEquals(GameRater.Unrated.REJECTED, heard.unrated.get(1));
-    assertEquals(GameRater.Unrated.REJECTED, heard.unrated.get(2));
+    assertEquals(Unrated.REJECTED, heard.unrated.get(1));
+    assertEquals(Unrated.REJECTED, heard.unrated.get(2));
     assertNull(heard.error);
   }
 

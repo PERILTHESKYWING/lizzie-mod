@@ -34,8 +34,18 @@ public final class Logic {
   }
 
   @JSExport
-  public static void studyOpen(String tool) {
-    PhoneStudy.open(tool);
+  public static String studyItems() {
+    return PhoneStudy.items();
+  }
+
+  @JSExport
+  public static void studyOpen(String id) {
+    PhoneStudy.open(id);
+  }
+
+  @JSExport
+  public static boolean studyOn(String id) {
+    return PhoneStudy.isOn(id);
   }
 
   @JSExport
@@ -46,6 +56,16 @@ public final class Logic {
   @JSExport
   public static void practice(HTMLElement board, HTMLElement panel) {
     PhoneStudy.practice(board, panel);
+  }
+
+  @JSExport
+  public static int practiceDrills() {
+    return PhoneStudy.practiceDrills();
+  }
+
+  @JSExport
+  public static void practiceOpen(int drill) {
+    PhoneStudy.practiceOpen(drill);
   }
 
   @JSExport
@@ -97,16 +117,6 @@ public final class Logic {
   public static void studyPaint(
       CanvasRenderingContext2D context, double left, double top, double square) {
     PhoneStudy.paint(context, left, top, square);
-  }
-
-  @JSExport
-  public static boolean studyThinks() {
-    return PhoneStudy.thinkFirst();
-  }
-
-  @JSExport
-  public static void studyThink(boolean on) {
-    PhoneStudy.thinkFirst(on);
   }
 
   // The files of the tools, see Shelf

@@ -81,6 +81,14 @@ final class PracticeWindow {
     return drill == null ? StudyTexts.get("Study.practice") : drill.title();
   }
 
+  int drills() {
+    return drills.size();
+  }
+
+  void open(int index) {
+    open(drills.get(index));
+  }
+
   boolean isDrill() {
     return drill != null;
   }
@@ -88,6 +96,7 @@ final class PracticeWindow {
   void show(Object over) {
     shown = true;
     current = this;
+    PhoneStudy.desk().page().openPractice();
     if (drill == null) home();
     else drill.opened();
     changed.run();

@@ -7,6 +7,7 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.AnswerLog;
 import java.awt.Component;
 import java.awt.Screen;
+import java.util.Set;
 import javax.swing.JLayeredPane;
 import org.json.JSONArray;
 import org.teavm.jso.canvas.CanvasRenderingContext2D;
@@ -75,22 +76,30 @@ public final class PhoneStudy {
     PhoneBoard.size(size);
   }
 
-  public static void open(String tool) {
-    switch (tool) {
-      case "hard" -> home.howHard();
-      case "worth" -> home.worth();
-      case "ages" -> home.ages();
-      case "ask" -> home.ask();
-      case "proverbs" -> home.proverbs();
-      case "highlights" -> home.highlights();
-      case "guess" -> home.guess();
-      case "ghost" -> home.ghost();
-      case "fox" -> home.myGames();
-      case "strength" -> strength();
-      case "next" -> home.critical(true);
-      case "before" -> home.critical(false);
-      default -> throw new IllegalArgumentException(tool);
+  /** What a phone does without of the desktop's Train menu: music from its speaker is no quiet one. */
+  private static final Set<String> NOT_HERE = Set.of("study.music");
+
+  /** The tool for one player's strength, which on the desktop is no tool of the Train menu. */
+  private static final String STRENGTH = "strength";
+
+  /** The desktop's Train menu: [[name, key of its words, whether it is a switch], ...]. */
+  public static String items() {
+    JSONArray all = new JSONArray();
+    for (StudyItems.Item item : StudyItems.ALL) {
+      if (NOT_HERE.contains(item.id())) continue;
+      all.put(new JSONArray().put(item.id()).put(item.key()).put(item.state() != null));
     }
+    return all.toString();
+  }
+
+  /** Opens a tool of the menu, or turns a switch. */
+  public static void open(String id) {
+    if (id.equals(STRENGTH)) strength();
+    else StudyItems.of(id).action().accept(home);
+  }
+
+  public static boolean isOn(String id) {
+    return StudyItems.of(id).state().test(home);
   }
 
   private static void strength() {
@@ -98,9 +107,8 @@ public final class PhoneStudy {
     if (home.panel().tool() != strength) home.panel().open(strength);
   }
 
-  /** Puts the practice window's board and its column into the page. */
+  /** Puts the practice window's board and its column into the page, which was asked to open it. */
   public static void practice(HTMLElement board, HTMLElement panel) {
-    home.practice();
     if (practising) return;
     practising = true;
     PracticeWindow practice = PracticeWindow.current();
@@ -109,6 +117,15 @@ public final class PhoneStudy {
     panel.appendChild(practice.side().element());
     Screen.hold(practice.place());
     Screen.hold(practice.side());
+  }
+
+  /** How many drills there are, for the check that opens each (mobile/test/phone). */
+  public static int practiceDrills() {
+    return StudyHome.practiceWindow(desk).drills();
+  }
+
+  public static void practiceOpen(int drill) {
+    PracticeWindow.current().open(drill);
   }
 
   /** What stands over the practice window's column. */
@@ -167,14 +184,6 @@ public final class PhoneStudy {
   public static void paint(
       CanvasRenderingContext2D context, double left, double top, double square) {
     desk.board().paintMarks(context, left, top, square);
-  }
-
-  public static boolean thinkFirst() {
-    return home.thinkFirst().isOn();
-  }
-
-  public static void thinkFirst(boolean on) {
-    home.thinkFirst().setOn(on);
   }
 
   public static void forget() {

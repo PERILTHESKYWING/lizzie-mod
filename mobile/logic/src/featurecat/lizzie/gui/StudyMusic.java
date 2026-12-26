@@ -12,4 +12,10 @@ final class StudyMusic {
   void look() {}
 
   void close() {}
+
+  boolean isOn() {
+    return false;
+  }
+
+  void setOn(boolean on) {}
 }

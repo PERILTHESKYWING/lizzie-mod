@@ -607,6 +607,11 @@ final class OpeningExplorerPanel extends JPanel {
       public String record(int gameId) throws IOException {
         return service.recordNow(gameId);
       }
+
+      @Override
+      public GamesForPhone.Scout scout() {
+        return progressHome.forPhone();
+      }
     };
   }
 

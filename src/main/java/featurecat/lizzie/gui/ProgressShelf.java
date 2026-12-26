@@ -12,6 +12,7 @@ import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
 import featurecat.lizzie.rating.RatingRun;
 import featurecat.lizzie.rating.RatingStore;
+import featurecat.lizzie.rating.Unrated;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -37,8 +38,6 @@ final class ProgressShelf {
   /** Games graded before their course was kept that one update grades again. */
   static final int OLD_GRADES = 100;
 
-  static final String FOX = "fox:";
-
   /** Tells names apart as they are written, without anybody's list of who is who. */
   private static final PlayerDirectory NAMES = PlayerDirectory.of(List.of(), List.of());
 
@@ -52,7 +51,7 @@ final class ProgressShelf {
   /** What the grades are filed under, for every record read once. */
   private final Map<Integer, String> digests = new HashMap<>();
 
-  private final Map<Integer, GameRater.Unrated> ungradable = new HashMap<>();
+  private final Map<Integer, Unrated> ungradable = new HashMap<>();
   private final Set<Integer> gradable = new HashSet<>();
   private PlayerDirectory directory = PlayerDirectory.of(List.of(), List.of());
   private final Map<String, String> ids = new HashMap<>();
@@ -101,7 +100,7 @@ final class ProgressShelf {
     ratings.put(id, rating);
   }
 
-  void unrated(int id, GameRater.Unrated why) {
+  void unrated(int id, Unrated why) {
     ungradable.put(id, why);
   }
 
@@ -189,7 +188,7 @@ final class ProgressShelf {
 
   /** Whether a game came from Fox. */
   static boolean fox(OpeningDatabase.GameRef g) {
-    return g.metadata().source().startsWith(FOX);
+    return g.metadata().source().startsWith(ProgressGames.FOX);
   }
 
   /** The Fox names a player's own games were fetched for. */
@@ -250,18 +249,17 @@ final class ProgressShelf {
   }
 
   /** Why a game cannot be graded, or null when it can. Reads its record the first time. */
-  GameRater.Unrated why(OpeningDatabase.GameRef g) {
-    if (!g.hasRecord()) return GameRater.Unrated.NO_RECORD;
-    GameRater.Unrated known = ungradable.get(g.id());
+  Unrated why(OpeningDatabase.GameRef g) {
+    if (!g.hasRecord()) return Unrated.NO_RECORD;
+    Unrated known = ungradable.get(g.id());
     if (known != null || gradable.contains(g.id())) return known;
-    GameRater.Unrated why;
+    Unrated why;
     try {
       String record = records.load(g.id());
-      why =
-          record == null ? GameRater.Unrated.NO_RECORD : GameRater.unrated(KifuGame.parse(record));
+      why = record == null ? Unrated.NO_RECORD : GameRater.unrated(KifuGame.parse(record));
     } catch (IOException | IllegalArgumentException e) {
       LOG.debug("Game {} cannot be graded", g.id(), e);
-      why = GameRater.Unrated.UNREADABLE;
+      why = Unrated.UNREADABLE;
     }
     if (why == null) gradable.add(g.id());
     else ungradable.put(g.id(), why);

@@ -102,6 +102,11 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
     /** Opens the list of the player's own games. */
     void openMyGames();
 
+    /** Gives the practice window its place, see {@link PhoneStudy#practice}. */
+    void openPractice();
+
+    void openProgress();
+
     /**
      * What Fox shows of its games: "uid" of a name, "nick" of a uid, "games" of a uid after a
      * game's id, or one "game".
@@ -428,6 +433,11 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
           if (share != null) progress.accept(Double.parseDouble(share));
           else done.accept(problem);
         });
+  }
+
+  @Override
+  public void showProgress() {
+    page.openProgress();
   }
 
   @Override

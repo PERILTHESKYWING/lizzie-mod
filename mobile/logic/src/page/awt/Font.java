@@ -1,6 +1,5 @@
 package page.awt;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -42,16 +41,15 @@ public class Font {
     this.apart = apart;
   }
 
-  /** Stands for a font file of the desktop, whose letters the page already has. */
-  public static InputStream file(String name) {
-    return new ByteArrayInputStream(name.getBytes(StandardCharsets.UTF_8));
-  }
-
+  /** The file is only its path: the page has the letters already, see logic.js. */
   public static Font createFont(int format, InputStream file)
       throws IOException, FontFormatException {
-    String name = new String(file.readAllBytes(), StandardCharsets.UTF_8);
+    String path = new String(file.readAllBytes(), StandardCharsets.UTF_8);
+    String name = path.substring(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
     if (name.contains("Plates") || name.contains("Names")) return new Font(PLATES, PLAIN, 1);
-    return new Font(STUDY, name.contains("Bold") ? BOLD : PLAIN, 1);
+    int style = name.contains("Bold") ? BOLD : PLAIN;
+    if (name.startsWith("BarlowSemiCondensed")) return new Font(STUDY, style, 1);
+    return new Font("'" + name + "', system-ui, sans-serif", style, 1);
   }
 
   /** The browser takes what the typeface lacks from the system's; only these scripts run larger. */

@@ -6,8 +6,6 @@ import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenuItem;
@@ -15,63 +13,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 
-/** The main menu's Train menu: the tools that study the game on the board, and the drills. */
+/** The main menu's Train menu, made of {@link StudyItems}. */
 final class StudyMenu {
-  /**
-   * One item.
-   *
-   * @param id the function-search id ({@code TrainingFunctions})
-   * @param key the string with its words
-   * @param shortcut written after the words, or ""
-   * @param state whether a switch is on; null for an item that is no switch
-   */
-  record Item(
-      String id,
-      String key,
-      String shortcut,
-      Predicate<StudyHome> state,
-      Consumer<StudyHome> action) {
-    Item(String id, String key, String shortcut, Consumer<StudyHome> action) {
-      this(id, key, shortcut, null, action);
-    }
-  }
-
-  static final List<Item> ITEMS =
-      List.of(
-          new Item("study.progress", "Progress.title", "", StudyHome::progress),
-          new Item("study.howHard", "Study.howHard", "", StudyHome::howHard),
-          new Item("study.worth", "Study.worth", "", StudyHome::worth),
-          new Item("study.ask", "Study.ask", "", StudyHome::ask),
-          new Item("study.proverbs", "Study.proverbs", "", StudyHome::proverbs),
-          new Item("study.reel", "Study.reel", "", StudyHome::highlights),
-          new Item("study.ages", "Study.ages", "", StudyHome::ages),
-          new Item("study.live", "Study.live", "", StudyHome::guess),
-          new Item("study.ghost", "Study.ghost", "", StudyHome::ghost),
-          new Item("study.fox", "Study.fox", "", StudyHome::myGames),
-          new Item("study.practice", "Study.practice", "", StudyHome::practice),
-          new Item(
-              "study.nextCritical",
-              "Study.nextCritical",
-              "Alt+\u2193",
-              home -> home.critical(true)),
-          new Item(
-              "study.previousCritical",
-              "Study.previousCritical",
-              "Alt+\u2191",
-              home -> home.critical(false)),
-          new Item(
-              "study.thinkFirst",
-              "Study.thinkFirst",
-              "",
-              home -> home.thinkFirst().isOn(),
-              home -> home.thinkFirst().setOn(!home.thinkFirst().isOn())),
-          new Item(
-              "study.music",
-              "Study.music",
-              "",
-              home -> home.music().isOn(),
-              home -> home.music().setOn(!home.music().isOn())));
-
   private StudyMenu() {}
 
   /** The menu for the main menu bar. */
@@ -107,7 +50,7 @@ final class StudyMenu {
 
   static List<JMenuItem> items(ResourceBundle bundle, Supplier<StudyHome> home) {
     List<JMenuItem> items = new ArrayList<>();
-    for (Item entry : ITEMS) {
+    for (StudyItems.Item entry : StudyItems.ALL) {
       String words = bundle.getString(entry.key());
       if (!entry.shortcut().isEmpty()) words += " (" + entry.shortcut() + ")";
       JMenuItem item =
@@ -124,7 +67,7 @@ final class StudyMenu {
     for (Component item : items) {
       if (!(item instanceof JCheckBoxMenuItem box)) continue;
       Object id = box.getClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY);
-      for (Item entry : ITEMS) {
+      for (StudyItems.Item entry : StudyItems.ALL) {
         if (entry.id().equals(id)) box.setState(entry.state().test(home));
       }
     }

@@ -30,16 +30,6 @@ public final class GameRater {
   public static final PlayerStrengthEstimator.StrengthModel MODEL =
       PlayerStrengthEstimator.StrengthModel.XGBOOST20TUN;
 
-  /** Why a game cannot be rated. */
-  public enum Unrated {
-    NO_RECORD,
-    UNREADABLE,
-    NOT_19,
-    HANDICAP,
-    SHORT,
-    REJECTED
-  }
-
   private GameRater() {}
 
   /** Why the model cannot judge this game, or null when it can. */

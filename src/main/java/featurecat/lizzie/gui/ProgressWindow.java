@@ -394,7 +394,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
 
     @Override
     public void date(ProgressGames.Row game) {
-      ask.date(content, whose(game), game.day(), day -> feed.date(game.id(), day));
+      ask.date(
+          content, ProgressGamesPage.whose(game), game.day(), day -> feed.date(game.id(), day));
     }
 
     @Override
@@ -428,8 +429,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     }
 
     @Override
-    public void removeFolder(Path folder) {
-      feed.unwatch(folder);
+    public void removeFolder(String path) {
+      feed.unwatch(Path.of(path));
     }
 
     @Override
@@ -441,13 +442,6 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     public void opponentsDepth(int depth) {
       app.opponentsDepth(depth);
     }
-  }
-
-  /** A game as it is known without its date: by its players, or by its file. */
-  private static String whose(ProgressGames.Row game) {
-    if (game.black().isEmpty() || game.white().isEmpty())
-      return ProgressGamesPage.from(game.source());
-    return game.black() + " – " + game.white();
   }
 
   // ---- games come in
@@ -579,7 +573,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   }
 
   /** How far the opponents' own games are. */
-  void opponents(OpponentScout.State state) {
+  void opponents(ScoutState state) {
     games.opponents(state);
   }
 
@@ -653,7 +647,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   @Override
   public void status(ProgressFeed.Status status) {
     foot.show(status);
-    games.status(status);
+    games.reading(status.work() == ProgressFeed.Work.ADDING);
     players.status(status);
     one.status(status);
     if (player == null) start.say(foot.words);

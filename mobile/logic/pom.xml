@@ -45,6 +45,12 @@
         <configuration>
           <release>17</release>
           <proc>none</proc>
+          <!-- these and whatever of the desktop they use: javac finds that by itself -->
+          <includes>
+            <include>featurecat/lizzie/phoneapp/**</include>
+            <include>org/**</include>
+            <include>page/**</include>
+          </includes>
         </configuration>
       </plugin>
       <plugin>
