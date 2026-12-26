@@ -5,7 +5,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,5 +48,40 @@ public final class PlayerNames {
     if (!before.isEmpty() && !before.endsWith("\n")) before += "\n";
     write(
         folder, before + names.get(0) + " = " + String.join(", ", names.subList(1, names.size())));
+  }
+
+  /** Whether a list says that a name is somebody's who has others, too. */
+  public static boolean joins(String names, String name) {
+    return !without(names, name).equals(names);
+  }
+
+  /** Takes a name out of the list: whoever it was put to is somebody else again. */
+  public static void leave(Path folder, String name) throws IOException {
+    String before = read(folder);
+    String after = without(before, name);
+    if (!after.equals(before)) write(folder, after);
+  }
+
+  /** The list without a name; the lines it is not in stay as they were written. */
+  private static String without(String names, String name) {
+    String key = PlayerDirectory.key(name);
+    if (key.isEmpty()) return names;
+    StringBuilder text = new StringBuilder();
+    for (String line : names.split("(?<=\n)")) {
+      Map<String, List<String>> parsed = PlayerDirectory.parse(line);
+      if (parsed.isEmpty()) {
+        text.append(line);
+        continue;
+      }
+      Map.Entry<String, List<String>> person = parsed.entrySet().iterator().next();
+      List<String> all = new ArrayList<>(List.of(person.getKey()));
+      all.addAll(person.getValue());
+      if (!all.removeIf(n -> PlayerDirectory.key(n).equals(key))) text.append(line);
+      else if (all.size() > 1) {
+        text.append(all.get(0)).append(" = ").append(String.join(", ", all.subList(1, all.size())));
+        text.append('\n');
+      }
+    }
+    return text.toString();
   }
 }

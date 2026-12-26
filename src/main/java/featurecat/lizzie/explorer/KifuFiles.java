@@ -9,10 +9,10 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 
 /**
  * The kifu files behind what the user picked: files as they are, folders searched through their
@@ -29,15 +29,50 @@ public final class KifuFiles {
    * @return the picked files, then each folder's kifu files in name order, each file once
    */
   public static List<Path> expand(List<Path> picked) {
-    Set<Path> files = new LinkedHashSet<>();
+    return new ArrayList<>(named(picked).keySet());
+  }
+
+  /**
+   * The picked files like {@link #expand}, each with its name and the folders it was found in, from
+   * the picked one on: "2025/03/Bob.sgf". What lies further up says nothing about the games.
+   */
+  static Map<Path, String> named(List<Path> picked) {
+    Map<Path, String> files = new LinkedHashMap<>();
     for (Path p : picked) {
-      if (Files.isDirectory(p)) {
-        files.addAll(inFolder(p));
-      } else {
-        files.add(p);
+      if (!Files.isDirectory(p)) {
+        files.putIfAbsent(p, name(p));
+        continue;
+      }
+      for (Path file : inFolder(p)) {
+        String inside = p.relativize(file).toString().replace('\\', '/');
+        files.putIfAbsent(file, name(p) + "/" + inside);
       }
     }
-    return new ArrayList<>(files);
+    return files;
+  }
+
+  private static String name(Path p) {
+    Path name = p.getFileName();
+    return name == null ? "" : name.toString();
+  }
+
+  /**
+   * The kifu files of a folder that came into it since {@code millis}: written or, copied from
+   * elsewhere with their old time, created after it.
+   */
+  public static List<Path> since(Path folder, long millis) {
+    List<Path> fresh = new ArrayList<>();
+    for (Path file : inFolder(folder)) {
+      try {
+        BasicFileAttributes a = Files.readAttributes(file, BasicFileAttributes.class);
+        if (Math.max(a.lastModifiedTime().toMillis(), a.creationTime().toMillis()) >= millis) {
+          fresh.add(file);
+        }
+      } catch (IOException e) {
+        // it is gone again
+      }
+    }
+    return fresh;
   }
 
   /** True for the files an import reads: SGF files and ZIP archives. */

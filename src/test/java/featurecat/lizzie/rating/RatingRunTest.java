@@ -307,4 +307,26 @@ class RatingRunTest {
     assertNull(heard.error);
     assertTrue(fake.closed);
   }
+
+  @Test
+  void aGentleRunLooksAtOneGameAtATimeAndAsksBeforeEach() {
+    for (int id = 1; id <= 4; id++) records.put(id, FakeKataGo.game(100 + id, "A", "B", "B+R", ""));
+    FakeKataGo fake = new FakeKataGo();
+    Heard heard = new Heard();
+    List<Integer> sentWhenRated = new ArrayList<>();
+    heard.onRated = () -> sentWhenRated.add(fake.queries);
+    RatingRun run = run(List.of(1, 2, 3, 4), fake, heard);
+    List<Integer> ratedWhenAsked = new ArrayList<>();
+    run.gently(
+        () -> {
+          ratedWhenAsked.add(heard.analysed.size());
+          if (heard.analysed.size() == 3) run.stop();
+        });
+    run.run(true);
+    assertNull(heard.error);
+    assertEquals(List.of(1, 2, 3), sentWhenRated);
+    assertEquals(List.of(0, 1, 2, 3), ratedWhenAsked);
+    assertEquals(List.of(1, 2, 3), heard.analysed, "stopped before the last one went in");
+    assertTrue(fake.closed);
+  }
 }

@@ -121,6 +121,42 @@ class BookkeeperTest {
     assertEquals(1, ledger.tally(Feat.PLAYED).have());
   }
 
+  private static MyGame record(int id, String result, int moves) {
+    int outcome = result.isEmpty() ? 0 : 1;
+    return new MyGame(
+        id,
+        FIRST,
+        "Bob",
+        3,
+        3,
+        10,
+        true,
+        outcome,
+        result,
+        3,
+        3,
+        3,
+        0.5,
+        Points.of(3, 3, outcome),
+        Games.rating(3, 3, Games.story(moves, 0.6, 1)));
+  }
+
+  @Test
+  void aFullerRecordOfAGameTakesItsPlaceInTheBook() {
+    Book book = Book.open(folder, "me", FIRST);
+    // the game on the board, then the whole one from Fox
+    ledger(book, List.of(record(1, "", 120)), List.of(), FIRST);
+    Ledger ledger = ledger(book, List.of(record(2, "B+R", 210)), List.of(), FIRST);
+    assertEquals(1, ledger.tally(Feat.PLAYED).have());
+    assertEquals(1, ledger.on(FIRST).played());
+    // a second game of the day against the same player is one more, also when it is the longer one
+    ledger = ledger(book, List.of(record(2, "B+R", 210), record(3, "B+R", 260)), List.of(), FIRST);
+    assertEquals(2, ledger.tally(Feat.PLAYED).have());
+    // and one that ended otherwise is another game
+    ledger = ledger(book, List.of(record(4, "B+0.5", 280)), List.of(), FIRST);
+    assertEquals(3, ledger.tally(Feat.PLAYED).have());
+  }
+
   @Test
   void anAchievementGoesOnToItsStars() {
     Book book = Book.open(folder, "me", FIRST);
@@ -320,5 +356,32 @@ class BookkeeperTest {
     Book.open(folder, "me", FIRST.plusDays(1)).save();
     assertTrue(
         Files.readString(file.resolveSibling(file.getFileName() + ".broken")).endsWith("\"key\""));
+  }
+
+  @Test
+  void aGameThatDoesNotCountAfterAllTakesWhatItEarnedWithIt() {
+    MyGame first = game(1, FIRST, 1, 3, null, "B+R");
+    MyGame wrong = game(2, FIRST.plusDays(1), 1, 6, null, "B+0.5");
+    Book book = Book.open(folder, "me", FIRST);
+    Ledger before = ledger(book, List.of(first), List.of(), FIRST);
+    Ledger both = ledger(book, List.of(first, wrong), List.of(), FIRST.plusDays(1));
+    assertTrue(earned(both).contains(Feat.DRAGON));
+    Bookkeeper.leave(book, wrong);
+    Ledger after = ledger(book, List.of(first), List.of(), FIRST.plusDays(1));
+    assertEquals(before.points(), after.points());
+    assertEquals(earned(before), earned(after));
+    Bookkeeper.leave(book, wrong);
+    assertEquals(after.points(), ledger(book, List.of(first), List.of(), FIRST).points());
+  }
+
+  @Test
+  void whatWasReachedWithoutAGameOutlivesIt() {
+    MyGame dragon = game(1, FIRST, 1, 6, null, "B+R");
+    MyGame another = game(2, FIRST, 1, 6, null, "B+R");
+    Book book = Book.open(folder, "me", FIRST);
+    ledger(book, List.of(dragon, another), List.of(), FIRST);
+    Bookkeeper.leave(book, another);
+    Ledger one = ledger(book, List.of(dragon), List.of(), FIRST);
+    assertEquals(EnumSet.of(Feat.STRONGER, Feat.DRAGON), earned(one));
   }
 }

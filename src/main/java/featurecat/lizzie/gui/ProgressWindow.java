@@ -12,6 +12,7 @@ import java.awt.Graphics2D;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,14 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
 
     /** The user's list of who is who, as it is written. */
     String names();
+
+    /** The game on the main board as a record, "" when there is none. */
+    String board();
+
+    /** Has the opponents' own games looked into in the background, or not. */
+    void opponents(boolean on);
+
+    void opponentsDepth(int depth);
   }
 
   private final App app;
@@ -72,6 +81,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   private final Desk desk = new Desk();
   private final ProgressPlayersPage players;
   private final ProgressPlayerPage one;
+  private final ProgressGamesPage games;
+  private final ProgressDrop drop;
   private ProgressFeatsPage feats;
   private ProgressPeople people;
   private ProgressNav.Place place = ProgressNav.Place.OVERVIEW;
@@ -92,10 +103,25 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     this.app = app;
     this.texts = texts;
     this.seen = seen;
-    ask = new ProgressAsk(texts);
+    ask = new ProgressAsk(texts, seen);
     nav = new ProgressNav(texts, this::go, this::ask);
     players = new ProgressPlayersPage(this, desk);
     one = new ProgressPlayerPage(this, desk, () -> go(ProgressNav.Place.PLAYERS));
+    games = new ProgressGamesPage(this, new Gate());
+    drop =
+        new ProgressDrop(
+            texts,
+            new ProgressDrop.Hands() {
+              @Override
+              public void files(List<Path> files) {
+                bring(files);
+              }
+
+              @Override
+              public void text(String record) {
+                take(record, texts.get("games.copied"));
+              }
+            });
     foot = new Foot();
     start = new ProgressStart(texts, this::picked, name -> feed.fetchPlayer(name));
     side.add(nav, BorderLayout.CENTER);
@@ -111,6 +137,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     content.add(stage, BorderLayout.CENTER);
     newPages();
     keys();
+    drop.on(content);
   }
 
   /**
@@ -124,6 +151,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     if (first == ProgressNav.Place.PLAYERS) go(first);
     else if (seen.player().isEmpty()) cards.show(stage, START);
     feed.open(seen.player());
+    feed.look();
   }
 
   /** Comes to the front, at a page. */
@@ -144,6 +172,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     onClose = closed;
     dialog = new JDialog(owner, texts.get("title"), java.awt.Dialog.ModalityType.MODELESS);
     dialog.setContentPane(content);
+    dialog.setGlassPane(drop);
     dialog.setSize(1200, 820);
     dialog.setMinimumSize(new Dimension(980, 660));
     dialog.setLocationRelativeTo(owner);
@@ -175,6 +204,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     for (ProgressPage p : pages.values()) p.leave();
     pages.clear();
     pages.put(ProgressNav.Place.OVERVIEW, new ProgressLevelPage(this, this::go));
+    pages.put(ProgressNav.Place.GAMES, games);
     pages.put(ProgressNav.Place.TITLES, new ProgressTitlesPage(this));
     feats = new ProgressFeatsPage(this);
     pages.put(ProgressNav.Place.FEATS, feats);
@@ -192,10 +222,15 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     return place;
   }
 
-  /** Turns to a page; all but the players' need to know who the player is. */
+  /** Whether a page needs no figures of the player: that of the games, and of everybody. */
+  private boolean opens(ProgressNav.Place to) {
+    return to == ProgressNav.Place.PLAYERS || to == ProgressNav.Place.GAMES && player != null;
+  }
+
+  /** Turns to a page; most need to know who the player is. */
   void go(ProgressNav.Place to) {
     if (film != null) film.finish();
-    if (data == null && to != ProgressNav.Place.PLAYERS) {
+    if (data == null && !opens(to)) {
       if (player == null) ask();
       else ungraded();
       return;
@@ -333,6 +368,115 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     }
   }
 
+  /** What the page of games has done. */
+  private final class Gate implements ProgressGamesPage.Desk {
+    @Override
+    public void choose() {
+      ask.kifus(content, ProgressWindow.this::bring);
+    }
+
+    @Override
+    public void paste() {
+      ProgressWindow.this.paste();
+    }
+
+    @Override
+    public void board() {
+      String record = app.board();
+      if (record.isEmpty()) foot.say(texts.get("games.boardEmpty"));
+      else take(record, texts.get("games.onBoard"));
+    }
+
+    @Override
+    public void undo() {
+      feed.undo();
+    }
+
+    @Override
+    public void date(ProgressGames.Row game) {
+      ask.date(content, whose(game), game.day(), day -> feed.date(game.id(), day));
+    }
+
+    @Override
+    public void side(int game, boolean black) {
+      feed.side(game, black);
+    }
+
+    @Override
+    public void alsoMe(String name) {
+      feed.alsoMe(name);
+    }
+
+    @Override
+    public void noneOfThem() {
+      feed.noneOfThem();
+    }
+
+    @Override
+    public void removeFox(String name) {
+      feed.notMe(name);
+    }
+
+    @Override
+    public void addFox() {
+      ask.name(content, feed::account);
+    }
+
+    @Override
+    public void addFolder() {
+      ask.folder(content, feed::watch);
+    }
+
+    @Override
+    public void removeFolder(Path folder) {
+      feed.unwatch(folder);
+    }
+
+    @Override
+    public void opponents(boolean on) {
+      app.opponents(on);
+    }
+
+    @Override
+    public void opponentsDepth(int depth) {
+      app.opponentsDepth(depth);
+    }
+  }
+
+  /** A game as it is known without its date: by its players, or by its file. */
+  private static String whose(ProgressGames.Row game) {
+    if (game.black().isEmpty() || game.white().isEmpty())
+      return ProgressGamesPage.from(game.source());
+    return game.black() + " – " + game.white();
+  }
+
+  // ---- games come in
+
+  /** Takes files and folders in, and shows where they went. */
+  private void bring(List<Path> files) {
+    wanted = null;
+    feed.bring(files, texts.get("games.mine"));
+    if (player != null) go(ProgressNav.Place.GAMES);
+  }
+
+  private void take(String record, String from) {
+    wanted = null;
+    feed.take(record, from, texts.get("games.mine"));
+    if (player != null) go(ProgressNav.Place.GAMES);
+  }
+
+  /** What was copied comes in: files, or a game's text. */
+  private void paste() {
+    boolean taken = false;
+    try {
+      var copied = content.getToolkit().getSystemClipboard().getContents(null);
+      taken = copied != null && drop.take(copied);
+    } catch (IllegalStateException | java.awt.HeadlessException e) {
+      // another program holds the clipboard
+    }
+    if (!taken) foot.say(texts.get("games.nothingCopied"));
+  }
+
   private void play(Month month, ProgressBoard best) {
     if (film != null) return;
     page().leave();
@@ -359,6 +503,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     key(KeyEvent.VK_PAGE_DOWN, () -> roll(1));
     key(KeyEvent.VK_PAGE_UP, () -> roll(-1));
     key(KeyEvent.VK_SPACE, () -> film.finish());
+    key(KeyEvent.VK_V, KeyEvent.CTRL_DOWN_MASK, this::paste);
+    key(KeyEvent.VK_V, KeyEvent.META_DOWN_MASK, this::paste);
     key(
         KeyEvent.VK_ESCAPE,
         () -> {
@@ -370,13 +516,17 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   }
 
   private void key(int code, Runnable action) {
-    String name = "progress" + code;
+    key(code, 0, action);
+  }
+
+  private void key(int code, int with, Runnable action) {
+    String name = "progress" + code + "-" + with;
     content
         .getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-        .put(KeyStroke.getKeyStroke(code, 0), name);
+        .put(KeyStroke.getKeyStroke(code, with), name);
     content
         .getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-        .put(KeyStroke.getKeyStroke(code, 0), name);
+        .put(KeyStroke.getKeyStroke(code, with), name);
     content
         .getActionMap()
         .put(
@@ -400,10 +550,10 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   }
 
   private void turn(int by) {
-    if (data == null || start.isVisible() || film != null) return;
+    if (start.isVisible() || film != null) return;
     ProgressNav.Place[] all = ProgressNav.Place.values();
     int to = place.ordinal() + by;
-    if (to >= 0 && to < all.length) go(all[to]);
+    if (to >= 0 && to < all.length && (data != null || opens(all[to]))) go(all[to]);
   }
 
   // ---- the feed tells
@@ -423,6 +573,17 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   }
 
   @Override
+  public void games(ProgressGames now) {
+    nav.games(now.rows().size());
+    games.games(now);
+  }
+
+  /** How far the opponents' own games are. */
+  void opponents(OpponentScout.State state) {
+    games.opponents(state);
+  }
+
+  @Override
   public void progress(String name, Progress progress) {
     boolean first = !name.equals(player) || data == null;
     if (first) {
@@ -438,8 +599,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       side.setVisible(film == null);
       return;
     }
-    // somebody who is looking at the players goes on looking
-    boolean looking = place == ProgressNav.Place.PLAYERS && wanted == null && stagesPage();
+    // somebody who is looking at the players or at what came in goes on looking
+    boolean looking = opens(place) && wanted == null && stagesPage();
     ProgressNav.Place to = wanted == null ? ProgressNav.Place.OVERVIEW : wanted;
     wanted = null;
     if (!looking && !(single && to == ProgressNav.Place.PLAYERS)) go(to);
@@ -461,8 +622,12 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     data = null;
     nav.nobody(name);
     ungraded = new Ungraded(name, waiting);
-    if (wanted == ProgressNav.Place.PLAYERS) wanted = null;
-    else ungraded();
+    ProgressNav.Place to = wanted;
+    wanted = null;
+    if (to == ProgressNav.Place.GAMES) go(to);
+    else if (to != ProgressNav.Place.PLAYERS && !(to == null && opens(place) && stagesPage())) {
+      ungraded();
+    }
   }
 
   /** Shows that no game of the player is graded yet, and what to do about it. */
@@ -488,6 +653,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   @Override
   public void status(ProgressFeed.Status status) {
     foot.show(status);
+    games.status(status);
     players.status(status);
     one.status(status);
     if (player == null) start.say(foot.words);
@@ -689,12 +855,22 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
 
     void show(ProgressFeed.Status s) {
       busy = s.busy();
-      words = words(texts, s);
+      // the page of games says itself what came in
+      boolean told = s.end() == ProgressFeed.End.ADDED && place == ProgressNav.Place.GAMES;
+      words = told && player != null ? "" : words(texts, s);
       games = s.total();
       double done = s.done() / (double) Math.max(1, games);
       share =
           s.work() != ProgressFeed.Work.GRADING ? -1 : s.done() == 0 ? 0 : Math.max(share, done);
       button.setText(texts.get(busy ? "stop" : "update"));
+      revalidate();
+      repaint();
+    }
+
+    /** Says something that has nothing to do with the feed. */
+    void say(String what) {
+      if (busy) return;
+      words = what;
       revalidate();
       repaint();
     }
