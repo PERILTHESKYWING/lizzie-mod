@@ -27,6 +27,7 @@ class EditUndoBoardTest {
   @Test
   void undoGoesBackThroughEveryDeleteAndRedoForwardAgain() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit(GAME));
       Board board = Lizzie.board;
       int full = nodes(board);
@@ -56,6 +57,7 @@ class EditUndoBoardTest {
   @Test
   void deletingTheWholeGameFromItsStartCanBeUndone() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit(GAME));
       Board board = Lizzie.board;
       int full = nodes(board);
@@ -72,6 +74,7 @@ class EditUndoBoardTest {
   @Test
   void insertingAMoveIsOneUndoStep() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb];B[cc];W[dd])"));
       Board board = Lizzie.board;
       board.goToMoveNumber(2);
@@ -88,6 +91,7 @@ class EditUndoBoardTest {
   @Test
   void aFileThatIsNoGameLeavesTheStoneSoundOn() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       Lizzie.config.playSound = true;
       assertFalse(SGFParser.loadFromString("not a game record"));
       assertTrue(Lizzie.config.playSound);
@@ -97,6 +101,7 @@ class EditUndoBoardTest {
   @Test
   void undoWithNothingLeftLeavesTheGameAlone() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit(GAME));
       Board board = Lizzie.board;
       int full = nodes(board);
@@ -116,6 +121,7 @@ class EditUndoBoardTest {
   @Test
   void deleteBranchNeverTouchesTheMainLine() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa](;W[bb];B[cc];W[dd])(;W[ab]))"));
       Board board = Lizzie.board;
       board.goToMoveNumber(3); // B[cc], after the fork at move 1

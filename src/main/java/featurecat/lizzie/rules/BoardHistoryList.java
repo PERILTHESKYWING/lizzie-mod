@@ -625,22 +625,14 @@ public class BoardHistoryList {
     return top;
   }
 
-  /**
-   * Returns the length of current branch
-   *
-   * @return length of current branch
-   */
+  /** The number of the last move of the branch shown. */
   public int currentBranchLength() {
-    return getMoveNumber() + head.getDepth();
+    return getEnd().getData().moveNumber;
   }
 
-  /**
-   * Returns the length of main trunk
-   *
-   * @return length of main trunk
-   */
+  /** The number of the last move of the main line. */
   public int mainTrunkLength() {
-    return root().getDepth();
+    return getMainEnd().getData().moveNumber;
   }
 
   public BoardHistoryNode getStart() {
@@ -1014,21 +1006,29 @@ public class BoardHistoryList {
   }
 
   public boolean goToMoveNumber(int moveNumber, boolean withinBranch) {
-    int delta = moveNumber - this.getMoveNumber();
+    int way = wayTo(moveNumber);
     boolean moved = false;
-    for (int i = 0; i < Math.abs(delta); i++) {
-      if (withinBranch && delta < 0) {
-        BoardHistoryNode currentNode = this.getCurrentHistoryNode();
-        if (!currentNode.isFirstChild()) {
-          break;
-        }
-      }
-      if (!(delta > 0 ? next().isPresent() : previous().isPresent())) {
-        break;
-      }
+    while (way != 0 && wayTo(moveNumber) == way) {
+      if (withinBranch && way < 0 && !head.isFirstChild()) break;
+      if (!(way > 0 ? next().isPresent() : previous().isPresent())) break;
       moved = true;
     }
     return moved;
+  }
+
+  /**
+   * Which way move {@code moveNumber} lies from here: 1 for on, -1 for back, 0 for here. Stones set
+   * up in the middle of a game are a step of their own but no move: they have the number of the
+   * move before them, which is the one meant.
+   */
+  int wayTo(int moveNumber) {
+    BoardData data = head.getData();
+    if (data.moveNumber < moveNumber) return 1;
+    if (data.moveNumber > moveNumber) return -1;
+    boolean moveIsBefore =
+        data.isSnapshotNode()
+            && head.previous().filter(node -> node.getData().moveNumber == moveNumber).isPresent();
+    return moveIsBefore ? -1 : 0;
   }
 
   public int sync(BoardHistoryList newList) {
