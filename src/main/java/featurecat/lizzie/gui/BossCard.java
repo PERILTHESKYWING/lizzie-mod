@@ -215,7 +215,7 @@ final class BossCard extends JComponent {
       int size = 58;
       write(g, number, true, size, XianjingStyle.PAPER, pad, 108);
       double after = pad + width(g, number, true, size) + 14;
-      write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
+      if (!number.isEmpty()) write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
       paintBar(g, pad, 128, width, 14);
       paintLine(g, pad, 184, width, 24);
     }
@@ -244,7 +244,7 @@ final class BossCard extends JComponent {
       String number = number();
       write(g, number, true, 32, XianjingStyle.PAPER, pad, 36);
       double after = pad + width(g, number, true, 32) + 9;
-      write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
+      if (!number.isEmpty()) write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
       paintBar(g, pad, 46, width, 10);
       paintLine(g, pad, 80, width, 18);
     }

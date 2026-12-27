@@ -3,7 +3,6 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.boss.BoardFight;
 import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.BossBook;
-import featurecat.lizzie.boss.Challenge;
 import featurecat.lizzie.boss.Climb;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
@@ -46,6 +45,12 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     add(stage, Integer.valueOf(2));
     add(screen, Integer.valueOf(3));
     stage.setVisible(false);
+    arena.onNews(this::news);
+  }
+
+  /** A start was found while the player looks at the mountain. */
+  private void news() {
+    if (map.isVisible() && climb != null) choose(chosen);
   }
 
   /** What to do when another part of the room is on show. */
@@ -69,6 +74,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   void mountain() {
     if (stage.isVisible()) stage.clear();
     climb = Climb.of(desk.answers().of(Fight.KIND), desk.settings().rank().index());
+    arena.open(climb.level());
     if (chosen == null || climb.isBeaten(chosen)) chosen = next();
     stage.setVisible(false);
     map.setVisible(true);
@@ -81,7 +87,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   private Boss next() {
     for (Boss boss : Boss.PATH) if (!climb.isBeaten(boss) && arena.isWaiting(boss)) return boss;
     for (Boss boss : Boss.PATH) {
-      if (!climb.isBeaten(boss) && arena.start(boss, climb.level()) != null) return boss;
+      if (!climb.isBeaten(boss) && arena.start(boss) != null) return boss;
     }
     return climb.isOpen(Boss.IMMORTAL) ? Boss.IMMORTAL : Boss.DRAGON;
   }
@@ -89,7 +95,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   private void choose(Boss boss) {
     chosen = boss;
     map.show(climb, boss);
-    Challenge start = climb.isOpen(boss) ? arena.start(boss, climb.level()) : null;
+    BossArena.Start start = climb.isOpen(boss) ? arena.start(boss) : null;
     poster.show(boss, climb, start, arena.isWaiting(boss));
   }
 
@@ -98,7 +104,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     if (climb == null) mountain();
     chosen = boss;
     boolean goesOn = arena.isWaiting(boss);
-    Fight fight = arena.fight(boss, climb.level());
+    Fight fight = arena.fight(boss);
     if (fight == null) return;
     BossFilm film = goesOn ? null : BossTales.entrance(fight, !book.see("met-" + boss.id()));
     enter(fight, film);
@@ -177,7 +183,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   /** The same fight again, from before the move that lost it. */
   private void replay(Turn turn) {
     if (!(stage.fight() instanceof BoardFight board)) return;
-    Fight again = arena.fight(board.challenge(), board.before(turn));
+    Fight again = arena.board(board.challenge(), board.before(turn));
     enter(again, null);
   }
 
@@ -190,6 +196,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   void rest() {
     screen.skip();
     if (stage.isVisible()) mountain();
+    arena.close();
   }
 
   /** Escape: ends a film, else leaves the fight; false when there is nothing to leave. */

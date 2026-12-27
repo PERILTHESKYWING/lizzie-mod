@@ -1,7 +1,6 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.Boss;
-import featurecat.lizzie.boss.Challenge;
 import featurecat.lizzie.boss.Climb;
 import java.awt.Color;
 import java.awt.FontMetrics;
@@ -21,7 +20,7 @@ final class BossPoster extends JPanel {
   private final Runnable fight;
   private Boss boss = Boss.DRAGON;
   private Climb climb;
-  private Challenge start;
+  private BossArena.Start start;
   private boolean waiting;
   private boolean slim;
 
@@ -41,7 +40,7 @@ final class BossPoster extends JPanel {
    * @param start where the fight begins, or null when nobody knows yet
    * @param waiting whether it was begun already
    */
-  void show(Boss boss, Climb climb, Challenge start, boolean waiting) {
+  void show(Boss boss, Climb climb, BossArena.Start start, boolean waiting) {
     this.boss = boss;
     this.climb = climb;
     this.start = start;
@@ -51,7 +50,9 @@ final class BossPoster extends JPanel {
       board.show(start.position());
       board.last(start.last());
       if (!start.target().isEmpty()) {
-        board.overlay().outline(start.target(), XianjingStyle.SEAL, 0);
+        board
+            .overlay()
+            .outline(BossWords.group(start.position(), start.target()), XianjingStyle.SEAL, 0);
         board.draw();
       }
     }

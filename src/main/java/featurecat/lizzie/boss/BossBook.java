@@ -73,8 +73,9 @@ public final class BossBook {
     save();
   }
 
-  public boolean isUsed(String start) {
-    return used.contains(start);
+  /** The starts that were played, the oldest first. */
+  public List<String> used() {
+    return List.copyOf(used);
   }
 
   /** Whether something, such as a film, was shown before; from now on it was. */
