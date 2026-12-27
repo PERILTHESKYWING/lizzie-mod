@@ -562,7 +562,10 @@ async function continueGame() {
 }
 
 async function resign() {
+  const game = match;
   if (!playing() || !(await ask('Resign', 'Give up this game?', 'Resign'))) return;
+  /* the AI may have given up first */
+  if (!playing() || match !== game) return;
   match.end({ result: `${match.colour === BLACK ? 'B' : 'W'}+R` });
 }
 

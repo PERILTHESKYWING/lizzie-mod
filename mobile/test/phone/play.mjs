@@ -178,6 +178,19 @@ const CHECKS = {
     assert.equal(await page.locator('input[type=file]').count(), 0);
   },
 
+  'when the AI gives up while you are asked whether you do, it has lost': async (phone) => {
+    const { page } = phone;
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.menu('Game', 'Resign');
+    await page.evaluate(() => lizzie.match.end({ result: 'B+R' }));
+    await page.locator('dialog button:text-is("Close")').tap();
+    await phone.until(() => document.querySelectorAll('dialog').length === 1);
+    await phone.choose('Resign');
+    assert.equal(await page.evaluate(() => lizzie.kifu.info.result), 'B+R');
+  },
+
   'the second of two quick taps on a button does nothing behind it': async (phone) => {
     await phone.tap(72);
     await phone.tap(288);
