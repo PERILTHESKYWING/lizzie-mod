@@ -833,7 +833,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             MovenumberDialog mvDialog = new MovenumberDialog();
             mvDialog.setVisible(true);
           }
@@ -848,7 +847,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.showMoveNumberFromOne = !Lizzie.config.showMoveNumberFromOne;
             Lizzie.config.uiConfig.put("movenumber-from-one", Lizzie.config.showMoveNumberFromOne);
             Lizzie.config.showMoveAllInBranch = false;
@@ -870,7 +868,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.newMoveNumberInBranch = true;
             // Lizzie.frame.refresh();
             Lizzie.config.uiConfig.put(
@@ -888,7 +885,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.newMoveNumberInBranch = false;
             // Lizzie.frame.refresh();
             Lizzie.config.uiConfig.put(
@@ -3129,6 +3125,13 @@ public class Menu extends JMenuBar {
           }
         });
     gameMenu.add(intervention);
+    EngineGameParameterControls.onlyDuringGame(
+        gameMenu,
+        EngineGamePresentation::current,
+        breakEngineGame,
+        pauseEngineGame,
+        changeEngineGameNumbers,
+        intervention);
     gameMenu.addSeparator();
 
     final JFontMenuItem playBestMove =
@@ -3147,20 +3150,16 @@ public class Menu extends JMenuBar {
         new MenuListener() {
 
           public void menuSelected(MenuEvent e) {
-            if (Lizzie.frame.isInScoreMode) scoreGame.setState(true);
-            else scoreGame.setState(false);
+            LizzieFrame frame = Lizzie.frame;
+            scoreGame.setState(frame.isInScoreMode);
+            breakGame.setEnabled(frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz);
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     final JFontMenuItem playPassMove =
@@ -4040,6 +4039,7 @@ public class Menu extends JMenuBar {
                     Lizzie.webBoardManager.isRunning()
                         ? "Menu.webBoardStop"
                         : "Menu.webBoardStart"));
+            webBoardCopyUrl.setEnabled(Lizzie.webBoardManager.isRunning());
             webBoardExitTrial.setEnabled(
                 WebBoardTrial.canExit(Lizzie.webBoardManager, Lizzie.frame));
           }

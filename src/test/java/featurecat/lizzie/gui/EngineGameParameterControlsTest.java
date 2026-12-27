@@ -86,6 +86,31 @@ class EngineGameParameterControlsTest {
   }
 
   @Test
+  void stoppingAnEngineGameIsOfferedOnlyWhileThereIsOne() throws Exception {
+    AtomicReference<EngineGameSnapshot> snapshot = new AtomicReference<>(idle());
+    SwingUtilities.invokeAndWait(
+        () -> {
+          JMenu menu = new JMenu("game");
+          JMenuItem stop = menu.add("stop");
+          JMenuItem pause = menu.add("pause");
+          EngineGameParameterControls.onlyDuringGame(menu, snapshot::get, stop, pause);
+          open(menu);
+          assertFalse(stop.isEnabled() || pause.isEnabled(), "no engine game");
+
+          for (EngineGameSnapshot running :
+              List.of(
+                  EngineGameSnapshotFixtures.starting(),
+                  EngineGameSnapshotFixtures.playing(EngineGamePlayMode.GENMOVE, RunState.RUNNING),
+                  EngineGameSnapshotFixtures.playing(
+                      EngineGamePlayMode.ANALYSIS, RunState.PAUSED))) {
+            snapshot.set(running);
+            open(menu);
+            assertTrue(stop.isEnabled() && pause.isEnabled());
+          }
+        });
+  }
+
+  @Test
   void ordinaryToolbarStaysCoveredInEveryBatchPhaseAndSearchRefusalIsScoped() {
     Lizzie.engineGame.resetForTest();
     Lizzie.engineGame.replaceChromeForTest(transition -> {});
