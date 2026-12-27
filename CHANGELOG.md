@@ -4,6 +4,11 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- **The phone's analysis really runs on your computer now.** KataGo there broke at the phone's first question, so the phone
+  went on by itself at its own slow speed. It also looks at up to eight positions at once now, which speeds up Auto analysis
+  on the phone and the study tools in Lizzie, works on boards of every size, and is started again when it stops answering.
+- Phone: an analysis that is running when your computer connects moves over to it, and Auto analysis says whether your PC
+  or the phone does the work.
 - **Your phone now reaches your computer without a click on the computer**, even when the question of Windows about the
   network was closed or refused. Lizzie calls the phone itself, at home and away, and when no direct way opens the two talk
   through a public relay that cannot read anything. The code you scanned stays valid. Update both: the phone app updates by
