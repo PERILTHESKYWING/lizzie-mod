@@ -2871,6 +2871,17 @@ class AnalysisEngineRequestTest {
   }
 
   @Test
+  void gameWithAnOddKomiIsAnalysedWithTheNearestOneKataGoTakes() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      BoardHistoryNode node = singleUnanalyzedMoveNode();
+      Lizzie.board.getHistory().getGameInfo().setKomiNoMenu(7.3);
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      assertTrue(engine.sendRequest(node));
+      assertEquals(7.5, new JSONObject(engine.sentCommands.get(0)).getDouble("komi"));
+    }
+  }
+
+  @Test
   void startRequestSkipsSnapshotRootOnlyHistory() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       BoardHistoryList history =

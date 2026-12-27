@@ -2115,11 +2115,7 @@ public class AnalysisEngine {
         explicitRequestTargetVisits > 0 && requestRules != null
             ? requestRules
             : resolveLocalAnalysisRules());
-    request.put(
-        "komi",
-        explicitRequestTargetVisits > 0 && !Double.isNaN(requestKomi)
-            ? requestKomi
-            : Lizzie.board.getHistory().getGameInfo().getKomi());
+    request.put("komi", analysisKomi());
     request.put(
         "boardXSize",
         explicitRequestTargetVisits > 0 && requestBoardWidth > 0
@@ -2609,6 +2605,13 @@ public class AnalysisEngine {
     finishFailedRequestDispatch(!silentProgress);
   }
 
+  private double analysisKomi() {
+    return AnalysisRequestBuilder.playableKomi(
+        explicitRequestTargetVisits > 0 && !Double.isNaN(requestKomi)
+            ? requestKomi
+            : Lizzie.board.getHistory().getGameInfo().getKomi());
+  }
+
   private List<String> buildRemoteGtpSetupCommands(BoardHistoryNode analyzeNode) {
     List<String> commands = new ArrayList<String>();
     int boardWidth =
@@ -2619,16 +2622,12 @@ public class AnalysisEngine {
         explicitRequestTargetVisits > 0 && requestBoardHeight > 0
             ? requestBoardHeight
             : Board.boardHeight;
-    double komi =
-        explicitRequestTargetVisits > 0 && !Double.isNaN(requestKomi)
-            ? requestKomi
-            : Lizzie.board.getHistory().getGameInfo().getKomi();
     if (boardWidth == boardHeight) {
       commands.add("boardsize " + boardWidth);
     } else {
       commands.add("rectangular_boardsize " + boardWidth + " " + boardHeight);
     }
-    commands.add("komi " + komi);
+    commands.add("komi " + analysisKomi());
     commands.add("kata-set-rules " + remoteGtpRules());
     BoardHistoryNode snapshotAnchor = findSnapshotAnchor(analyzeNode);
     BoardHistoryNode initialStateAnchor = resolveInitialStateAnchor(snapshotAnchor);
