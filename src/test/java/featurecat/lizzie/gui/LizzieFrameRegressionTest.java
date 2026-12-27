@@ -45,6 +45,7 @@ import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -914,6 +915,114 @@ class LizzieFrameRegressionTest {
       assertEquals(1, starts.get());
       assertNull(failure.get());
       frame.endBatchAutoAnalysis(batch);
+    }
+  }
+
+  @Test
+  void ordinaryBatchGoesOnWithTheNextFileAfterABrokenOne() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      prepareOrdinaryBatchFrame();
+      FlashBatchFrame frame = allocate(FlashBatchFrame.class);
+      Lizzie.frame = frame;
+      LizzieFrame.toolbar = batchToolbar();
+      File good = new File("good.sgf");
+      var batch =
+          frame.beginBatchAutoAnalysis(List.of(new File("first.sgf"), new File("bad.sgf"), good));
+      SwingUtilities.invokeAndWait(() -> frame.loadNextBatchAutoAnalysis(batch, () -> {}));
+      drainEdt();
+      assertTrue(frame.ownsBatchAutoAnalysis(batch));
+      assertEquals(2, frame.BatchAnaNum);
+      assertEquals(good, LizzieFrame.curFile);
+      frame.endBatchAutoAnalysis(batch);
+    }
+  }
+
+  @Test
+  void flashBatchSkipsABrokenFileAndLeavesEachGameItsKomi(@TempDir Path folder) throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      prepareOrdinaryBatchFrame();
+      FlashBatchFrame frame = startFlashBatch(folder, "a.sgf", "bad.sgf", "c");
+
+      // Without an engine too: it is released when the board's engine starts to ponder again.
+      SwingUtilities.invokeAndWait(frame::flashAutoAnaSaveAndLoad);
+      assertEquals(2, frame.BatchAnaNum);
+      assertEquals(1, frame.flashStarts);
+      assertEquals(0.5, Lizzie.board.getHistory().getGameInfo().getKomi());
+      assertEquals(List.of("a"), analyzedGames(folder));
+
+      SwingUtilities.invokeAndWait(frame::flashAutoAnaSaveAndLoad);
+      drainEdt();
+      assertEquals(1, frame.flashStarts);
+      assertFalse(frame.isBatchAna);
+      assertFalse(frame.isBatchAnalysisMode);
+      assertEquals(List.of("a", "c"), analyzedGames(folder));
+    }
+  }
+
+  @Test
+  void flashBatchKeepsItsEngineBetweenFilesAndFreesTheOtherAnalysesWhenStopped(@TempDir Path folder)
+      throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      prepareOrdinaryBatchFrame();
+      FlashBatchFrame frame = startFlashBatch(folder, "a.sgf", "c.sgf");
+      ResourceTrackingAnalysisEngine engine = allocate(ResourceTrackingAnalysisEngine.class);
+      engine.localDedicated = true;
+      frame.analysisEngine = engine;
+
+      frame.releaseSecondaryAnalysisResourcesForForeground();
+      assertSame(engine, frame.analysisEngine);
+      assertEquals(0, engine.normalQuitCount);
+      assertTrue(frame.rejectCompetingBatchAnalysis());
+
+      frame.stopFlashBatch();
+      drainEdt();
+      assertEquals(2, frame.Batchfiles.size());
+      assertFalse(frame.rejectCompetingBatchAnalysis());
+      assertNotNull(frame.beginBatchAutoAnalysis(List.of(new File("other.sgf"))));
+    }
+  }
+
+  private static FlashBatchFrame startFlashBatch(Path folder, String... names) throws Exception {
+    FlashBatchFrame frame = allocate(FlashBatchFrame.class);
+    Lizzie.frame = frame;
+    LizzieFrame.toolbar = batchToolbar();
+    frame.Batchfiles = new ArrayList<>();
+    for (String name : names) frame.Batchfiles.add(folder.resolve(name).toFile());
+    frame.isBatchAna = true;
+    frame.isBatchAnalysisMode = true;
+    return frame;
+  }
+
+  private static BottomToolbar batchToolbar() throws Exception {
+    BatchFailureToolbar toolbar = allocate(BatchFailureToolbar.class);
+    toolbar.chkAnaAutoSave = new javax.swing.JCheckBox();
+    return toolbar;
+  }
+
+  private static List<String> analyzedGames(Path folder) throws Exception {
+    try (var files = Files.list(folder)) {
+      return files.map(file -> file.getFileName().toString().split("_")[0]).sorted().toList();
+    }
+  }
+
+  private static final class FlashBatchFrame extends LizzieFrame {
+    private int flashStarts;
+
+    @Override
+    public boolean loadFile(File file, boolean fromTemp, boolean showHint) {
+      if (file.getName().startsWith("bad")) return false;
+      try {
+        Lizzie.board = boardWith(historyWithUnanalyzedMove());
+      } catch (Exception e) {
+        throw new AssertionError(e);
+      }
+      Lizzie.board.getHistory().getGameInfo().setKomiNoMenu(0.5);
+      return true;
+    }
+
+    @Override
+    public void flashAnalyzeGame(boolean isAllGame, boolean isAllBranches) {
+      flashStarts++;
     }
   }
 
@@ -1797,7 +1906,8 @@ class LizzieFrameRegressionTest {
           () ->
               assertTrue(
                   frame.ensureAnalysisResumedAfterDownloadedKifuLoad(),
-                  "downloaded Fox/Tencent records should build the fast graph when SGF has placeholders."));
+                  "downloaded Fox/Tencent records should build the fast graph when SGF has"
+                      + " placeholders."));
       assertAutomaticRequestRunning(frame);
 
       assertEquals(0, frame.refreshCount);

@@ -2029,7 +2029,7 @@ public class AnalysisEngine {
     Runnable finishRestoreFailure = chainCallbacks(deliverFailure, afterForegroundRestoreFailure);
     boolean restorePending = releaseSharedForegroundLease(finishRestore, finishRestoreFailure);
     resumeForegroundAnalysisIfRequested();
-    if (Lizzie.frame.isBatchAnalysisMode) Lizzie.frame.isBatchAnalysisMode = false;
+    Lizzie.frame.stopFlashBatch();
     if (waitFrame != null || showProgressDialog) {
       javax.swing.SwingUtilities.invokeLater(
           () -> {

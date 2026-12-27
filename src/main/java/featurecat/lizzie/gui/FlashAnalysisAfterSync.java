@@ -56,6 +56,7 @@ final class FlashAnalysisAfterSync
   @Override
   public void accept(LizzieFrame.ManualAutoAnalysisStartFailure failure) {
     finished = true;
+    if (batch) frame.stopFlashBatch();
     if (LizzieFrame.toolbar != null) LizzieFrame.toolbar.showAutoAnalysisStartFailure(failure);
   }
 

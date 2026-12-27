@@ -4025,7 +4025,7 @@ public class LizzieFrame extends JFrame {
   }
 
   boolean rejectCompetingBatchAnalysis() {
-    if (!ownsBatchAutoAnalysis(batchAutoAnalysis)) return false;
+    if (!isBatchAnalysisMode && !ownsBatchAutoAnalysis(batchAutoAnalysis)) return false;
     toolbar.showAutoAnalysisStartFailure(ManualAutoAnalysisStartFailure.ANALYSIS_CONFLICT);
     return true;
   }
@@ -4085,12 +4085,13 @@ public class LizzieFrame extends JFrame {
     requestManualAutoAnalysisStart(
         batch,
         () -> {
-          if (!loadFile(batch.files.get(index), fromTemp, true)) {
+          int opened = BatchKifus.open(batch.files, index, file -> loadFile(file, fromTemp, true));
+          if (opened < 0) {
             endBatchAutoAnalysis(batch);
             return;
           }
-          BatchAnaNum = index;
-          curFile = batch.files.get(index);
+          BatchAnaNum = opened;
+          curFile = batch.files.get(opened);
           batch.root = currentHistoryRoot();
           batch.loaded = true;
           // SGF establishes its new analysis context on the next EDT turn. Admission then
@@ -4419,24 +4420,21 @@ public class LizzieFrame extends JFrame {
             Lizzie.resourceBundle.getString("LizzieFrame.chooseKifu"),
             filesystem.getString("last-folder"),
             true);
+    this.setAlwaysOnTop(Lizzie.config.mainsalwaysontop);
     if (files.length > 0) {
       if (!isFlashMode) {
         openOrdinaryBatchAnalysis(java.util.Arrays.asList(files), false);
-        this.setAlwaysOnTop(Lizzie.config.mainsalwaysontop);
         return;
       }
       if (rejectCompetingBatchAnalysis()) {
-        this.setAlwaysOnTop(Lizzie.config.mainsalwaysontop);
         return;
       }
       isBatchAna = true;
-      BatchAnaNum = 0;
-      curFile = files[0];
-      Batchfiles = new ArrayList<File>();
-      for (int i = 0; i < files.length; i++) {
-        Batchfiles.add(files[i]);
+      Batchfiles = new ArrayList<>(java.util.Arrays.asList(files));
+      if (!openBatchKifu(0)) {
+        isBatchAna = false;
+        return;
       }
-      loadFile(files[0], false, true);
       // 打开分析界面
       if (Lizzie.frame.analysisTable != null && Lizzie.frame.analysisTable.frame.isVisible()) {
         Lizzie.frame.analysisTable.refreshTable();
@@ -4450,7 +4448,15 @@ public class LizzieFrame extends JFrame {
         return;
       }
     }
-    this.setAlwaysOnTop(Lizzie.config.mainsalwaysontop);
+  }
+
+  /** Opens the first file of a lightning batch from {@code index} on that can be opened. */
+  boolean openBatchKifu(int index) {
+    int opened = BatchKifus.open(Batchfiles, index, file -> loadFile(file, false, true));
+    if (opened < 0) return false;
+    BatchAnaNum = opened;
+    curFile = Batchfiles.get(opened);
+    return true;
   }
 
   private File[] chooseKifuFiles(String title, String lastFolder, boolean multiple) {
@@ -14598,7 +14604,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void processIndependentSubboardMouseExited() {
-    // TODO Auto-generated method stub
     independentSubBoard.mouseExited();
   }
 
@@ -15355,10 +15360,6 @@ public class LizzieFrame extends JFrame {
     }
     addTempGameNew(newIndex, newX, newY, oriShowListPane, OriShowVariationGraph);
     if (height < newY + 345) height = newY + 345;
-    //    SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-    //
-    //    addTempGameOne(1, 0, 20, "未命名", df.format(new Date()));
-    //    addTempGameOne(2, 310, 20, "未命名", df.format(new Date()));
 
     tempGamePanel.setPreferredSize(new Dimension(width, height));
     if (tempGamePanelLis != null) tempGamePanel.removeMouseMotionListener(tempGamePanelLis);
@@ -16262,7 +16263,8 @@ public class LizzieFrame extends JFrame {
         AnalysisResourceCoordinator.decideForegroundStart(
             secondary != null && secondary.usesSharedForegroundEngine(),
             secondary != null && secondary.isLocalDedicatedProcess(),
-            secondary != null && secondary.isAnalysisInProgress(),
+            // A lightning batch keeps its engine from one file to the next.
+            isBatchAnalysisMode || (secondary != null && secondary.isAnalysisInProgress()),
             secondary != null && secondary.isAutomaticBackgroundTask());
     if (hasActiveAutomaticQuickAnalysis()) {
       // A failed attempt may offer foreground work without ending the automatic task.
@@ -16280,7 +16282,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void flashAnalyzeGameBatch(int firstMove, int lastMove, boolean isAllBranches) {
-    // TODO Auto-generated method stub
     Lizzie.config.analysisStartMove = firstMove;
     Lizzie.config.analysisEndMove = lastMove;
     isBatchAnalysisMode = true;
@@ -16291,55 +16292,45 @@ public class LizzieFrame extends JFrame {
   }
 
   public void flashAutoAnaSaveAndLoad() {
-    if (Lizzie.frame.Batchfiles.size() > (Lizzie.frame.BatchAnaNum)) {
-      if (Lizzie.leelaz.autoAnalysed) SGFParser.appendAiScoreBlunder();
-      String name = Lizzie.frame.Batchfiles.get(Lizzie.frame.BatchAnaNum).getName();
-      String path = Lizzie.frame.Batchfiles.get(Lizzie.frame.BatchAnaNum).getParent();
-      String df = new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
-      String prefix = name.substring(name.lastIndexOf("."));
-      int num = prefix.length();
-      String fileOtherName = name.substring(0, name.length() - num);
-      String filename =
-          path
-              + File.separator
-              + fileOtherName
-              + "_"
-              + Lizzie.resourceBundle.getString("Leelaz.analyzed")
-              + "_"
-              + df
-              + ".sgf";
-      File autoSaveFile = new File(filename);
-      try {
-        SGFParser.save(Lizzie.board, autoSaveFile.getPath());
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
-      analysisEngine.waitFrame.setVisible(false);
-      if (Lizzie.frame.Batchfiles.size() > (Lizzie.frame.BatchAnaNum + 1)) {
-        double komi = Lizzie.board.getHistory().getGameInfo().getKomi();
-        toolbar.loadAutoBatchFile();
-        Lizzie.leelaz.komi(komi);
-        flashAnalyzeGameBatch(
-            LizzieFrame.toolbar.firstMove,
-            LizzieFrame.toolbar.lastMove,
-            Lizzie.config.analysisRecentIsAllBranches);
-      } else {
-        isBatchAna = false;
-        isBatchAnalysisMode = false;
-        toolbar.chkAnaAutoSave.setEnabled(true);
-        //	isSaving = false;
-        Batchfiles = new ArrayList<File>();
-        BatchAnaNum = 0;
-        if (Lizzie.frame.analysisTable != null && Lizzie.frame.analysisTable.frame.isVisible()) {
-          Lizzie.frame.analysisTable.refreshTable();
-        }
-        Utils.showMsg(Lizzie.resourceBundle.getString("Leelaz.batchAutoAnalyzeComplete"));
-        if (Lizzie.config.analysisAutoQuit) {
-          analysisEngine.normalQuit();
-        }
-      }
+    if (!SwingUtilities.isEventDispatchThread()) {
+      SwingUtilities.invokeLater(this::flashAutoAnaSaveAndLoad);
+      return;
     }
+    if (!isBatchAnalysisMode
+        || deferKifuOpenUntilAutomaticQuickAnalysisRestored(this::flashAutoAnaSaveAndLoad)) return;
+    if (analysisEngine != null && analysisEngine.waitFrame != null) {
+      analysisEngine.waitFrame.setVisible(false);
+    }
+    if (BatchAnaNum >= Batchfiles.size()) {
+      stopFlashBatch();
+      return;
+    }
+    if (Lizzie.leelaz.autoAnalysed) SGFParser.appendAiScoreBlunder();
+    File kifu = Batchfiles.get(BatchAnaNum);
+    BatchKifus.save(Lizzie.board, kifu, Lizzie.config.getWorkDirectory(), Lizzie.resourceBundle);
+    if (toolbar.loadAutoBatchFile()) {
+      flashAnalyzeGameBatch(
+          toolbar.firstMove, toolbar.lastMove, Lizzie.config.analysisRecentIsAllBranches);
+      return;
+    }
+    stopFlashBatch();
+    Batchfiles = new ArrayList<File>();
+    BatchAnaNum = 0;
+    if (analysisTable != null) analysisTable.refreshTable();
+    Utils.showMsg(Lizzie.resourceBundle.getString("Leelaz.batchAutoAnalyzeComplete"));
+    if (Lizzie.config.analysisAutoQuit && analysisEngine != null) analysisEngine.normalQuit();
+  }
+
+  /** A lightning batch ends here; what is left of its files stays in the list to go on with. */
+  public void stopFlashBatch() {
+    if (!isBatchAnalysisMode) return;
+    isBatchAnalysisMode = false;
+    isBatchAna = false;
+    SwingUtilities.invokeLater(
+        () -> {
+          if (toolbar != null) toolbar.chkAnaAutoSave.setEnabled(true);
+          if (analysisTable != null) analysisTable.resetAnalysisMode();
+        });
   }
 
   public void flashAnalyzeGame(boolean isAllGame, boolean isAllBranches) {
@@ -16369,12 +16360,14 @@ public class LizzieFrame extends JFrame {
       return;
     }
     if (isWholeGameAnalysisStartingOrRunning()) {
+      stopFlashBatch();
       Utils.showMsg(Lizzie.resourceBundle.getString("WholeGameAnalysis.conflict.analysis"));
       return;
     }
     cancelPendingManualAutoAnalysisForExclusiveTask();
     prepareForManualFlashAnalysis();
     if (!releaseIncompatibleFlashAnalysisEngine()) {
+      stopFlashBatch();
       Utils.showMsg(Lizzie.resourceBundle.getString("WholeGameAnalysis.conflict.analysis"));
       return;
     }
@@ -16429,7 +16422,7 @@ public class LizzieFrame extends JFrame {
   void handleMissingFlashAnalysisCommandChoice(
       int result, boolean isAllGame, boolean isAllBranches) {
     if (result != JOptionPane.OK_OPTION) {
-      pendingFlashAnalysisAfterSettings = null;
+      cancelPendingFlashAnalysisAfterSettings();
       return;
     }
     pendingFlashAnalysisAfterSettings = new FlashAnalysisRequest(isAllGame, isAllBranches);
@@ -16450,6 +16443,7 @@ public class LizzieFrame extends JFrame {
   }
 
   void cancelPendingFlashAnalysisAfterSettings() {
+    stopFlashBatch();
     pendingFlashAnalysisAfterSettings = null;
   }
 
@@ -16513,6 +16507,7 @@ public class LizzieFrame extends JFrame {
                       if (isWholeGameAnalysisStartingOrRunning()
                           || (resumed != null && !resumed.canUse(newAnalysisEngine))) {
                         flashAnalysisStarting = false;
+                        stopFlashBatch();
                         if (waitFrame != null) waitFrame.setVisible(false);
                         newAnalysisEngine.clearRequestCallbacks();
                         newAnalysisEngine.normalQuit();
@@ -16521,6 +16516,7 @@ public class LizzieFrame extends JFrame {
                       analysisEngine = newAnalysisEngine;
                       if (!newAnalysisEngine.isLoaded()) {
                         flashAnalysisStarting = false;
+                        stopFlashBatch();
                         if (waitFrame != null) waitFrame.setVisible(false);
                         showFlashAnalysisReuseUnavailable(newAnalysisEngine);
                       } else {
@@ -16531,6 +16527,7 @@ public class LizzieFrame extends JFrame {
               } catch (IOException e) {
                 e.printStackTrace();
                 flashAnalysisStarting = false;
+                stopFlashBatch();
                 SwingUtilities.invokeLater(
                     () -> {
                       if (waitFrame != null) waitFrame.setVisible(false);
@@ -16916,7 +16913,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void clearMouseOverWinrateGraph() {
-    // TODO Auto-generated method stub
     if (winrateGraph.mouseOverNode != null) {
       winrateGraph.mouseOverNode = null;
       refresh();
@@ -16924,7 +16920,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void setFrameFontSize(int type) {
-    // TODO Auto-generated method stub
     switch (type) {
       case 0:
         Config.frameFontSize = 12;
@@ -16951,14 +16946,12 @@ public class LizzieFrame extends JFrame {
   //  }
 
   public static void openSuggestionInfoCustom(Window owner) {
-    // TODO Auto-generated method stub
     SuggestionInfoOrderSettings suggestionInfoOrderSettings =
         new SuggestionInfoOrderSettings(owner);
     suggestionInfoOrderSettings.setVisible(true);
   }
 
   public void clearMouseOverCoordinate(boolean isIndependBoard) {
-    // TODO Auto-generated method stub
     if (isIndependBoard) {
       if (independentMainBoard != null) {
         independentMainBoard.mouseOverCoordinate = outOfBoundCoordinate;
@@ -17032,7 +17025,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void clearSelectImage() {
-    // TODO Auto-generated method stub
     LizzieFrame.boardRenderer.removeSelectedRect();
     if (independentMainBoard != null) independentMainBoard.boardRenderer.removeSelectedRect();
   }
@@ -18061,7 +18053,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void toggleShowCandidates() {
-    // TODO Auto-generated method stub
     if (Lizzie.config.showBlackCandidates || Lizzie.config.showWhiteCandidates) {
       toolbar.setChkShowBlack(false);
       toolbar.setChkShowWhite(false);
@@ -18086,7 +18077,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void openCandidatesDelaySettings(Window owner) {
-    // TODO Auto-generated method stub
     SetDelayShowCandidates setDelayShowCandidates = new SetDelayShowCandidates(owner);
     setDelayShowCandidates.setVisible(true);
   }
@@ -18123,7 +18113,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void addContributeLine(String line, boolean stdout) {
-    // TODO Auto-generated method stub
     if (stdout) {
       Lizzie.gtpConsole.addLine(line + "\n");
       if (contributeView != null) contributeView.addLine(line + "\n");
@@ -18312,7 +18301,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void openController() {
-    // TODO Auto-generated method stub
     if (ctrl == null) {
       ctrl = new Controller(this);
       ctrl.setVisible(true);
@@ -18323,7 +18311,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void drawPainting() {
-    // TODO Auto-generated method stub
     new DrawPainting(
             Lizzie.frame.getX() + Lizzie.frame.getInsets().left,
             Lizzie.frame.getY() + Lizzie.frame.mainPanel.getY() + Lizzie.frame.getInsets().top,

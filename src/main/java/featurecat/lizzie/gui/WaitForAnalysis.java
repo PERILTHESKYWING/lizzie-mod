@@ -67,7 +67,7 @@ public class WaitForAnalysis extends JDialog {
     btnCancel.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.frame.isBatchAnalysisMode = false;
+            Lizzie.frame.stopFlashBatch();
             Lizzie.frame.destroyAnalysisEngine();
             setVisible(false);
           }
