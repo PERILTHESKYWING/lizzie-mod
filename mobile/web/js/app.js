@@ -9,7 +9,7 @@ import { Goban } from './goban.js';
 import { Grill } from './grill.js';
 import { Graph, SHORTEST } from './graph.js';
 import { install, installed } from './install.js';
-import { Kifu } from './kifu.js';
+import { Kifu, byTerritory } from './kifu.js';
 import { Match, inWords, score, takeBack } from './match.js';
 import { Outbox } from './outbox.js';
 import { pairing, standing as pcStanding } from './pair.js';
@@ -645,18 +645,9 @@ function openFile() {
   const input = el('input', { type: 'file' });
   input.addEventListener('change', async () => {
     const [file] = input.files;
-    if (file) openText(decode(await file.arrayBuffer()));
+    if (file) openText(sgf.decode(await file.arrayBuffer()));
   });
   input.click();
-}
-
-/** Chinese programs still write GB18030. */
-function decode(bytes) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder('gb18030').decode(bytes);
-  }
 }
 
 /** The record of a game that was copied, also by its link on Fox, or null. */
@@ -819,11 +810,10 @@ async function clearing(what) {
 async function changeInfo() {
   const v = await dialogs.gameInfo(kifu);
   if (!v) return;
-  const other = v.komi !== kifu.komi || /jap/i.test(v.rules) !== kifu.territory;
-  if (other && !(await clearing('Komi and rules'))) return;
-  Object.assign(kifu.info, v.info);
-  delete kifu.info.komi;
-  if (other) {
+  const { komi, ...names } = v.info;
+  Object.assign(kifu.info, names);
+  if (v.komi === kifu.komi && byTerritory(v.rules) === kifu.territory) kifu.rules = v.rules;
+  else if (await clearing('Komi and rules')) {
     kifu.komi = v.komi;
     kifu.rules = v.rules;
     analysis.reset(kifu);

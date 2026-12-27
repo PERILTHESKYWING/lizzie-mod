@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLACK, PASS, WHITE } from '../web/js/board.js';
-import { Kifu, handicapPoints } from '../web/js/kifu.js';
+import { Kifu, byTerritory, handicapPoints } from '../web/js/kifu.js';
 
 const game = (...moves) => {
   const k = new Kifu({ size: 9 });
@@ -104,6 +104,11 @@ test('the engine is asked with the last boards and moves', () => {
   assert.deepEqual(p.moves.map((m) => m.point), [42, 43, 44, 45, 46]);
   assert.equal(p.toMove, WHITE);
   assert.equal(p.boards[0].stones[45], 0);
+});
+
+test('Korean rules count territory, too', () => {
+  assert.deepEqual(['Japanese', 'Korean', '日本', '韩国'].map(byTerritory), [true, true, true, true]);
+  assert.deepEqual(['Chinese', 'AGA', '中国', ''].map(byTerritory), [false, false, false, false]);
 });
 
 test('two passes end the game, one does not', () => {

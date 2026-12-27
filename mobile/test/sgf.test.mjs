@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLACK, PASS, WHITE } from '../web/js/board.js';
 import { Kifu } from '../web/js/kifu.js';
-import { nameOf, parse, pointOf, write } from '../web/js/sgf.js';
+import { decode, nameOf, parse, pointOf, write } from '../web/js/sgf.js';
 
 const main = (k) => k.mainLine().filter((n) => n.move).map((n) => n.move.point);
 
@@ -106,6 +106,40 @@ test('the komi is in points, however it was written', () => {
   assert.equal(komi('KM[375]RU[Chinese]'), 7.5);
   assert.equal(komi('KM[-6.5]'), -6.5);
   assert.equal(komi('KM[6.5]'), 6.5);
+});
+
+test('who plays first in a position of black stones only is kept', () => {
+  const k = parse('(;SZ[9]AB[aa][bb][cc]PL[B])');
+  assert.equal(k.root.toMove, BLACK);
+  assert.equal(parse(write(k)).root.toMove, BLACK);
+  assert.equal(parse('(;SZ[9]AB[aa][bb][cc])').root.toMove, WHITE);
+});
+
+test('a line broken in the file is no line of the text', () => {
+  assert.equal(parse('(;SZ[9]C[one \\\ntwo\nthree \\\r\nfour\\\\])').root.comment, 'one two\nthree four\\');
+});
+
+test('event and name of a game are both kept', () => {
+  const k = parse('(;SZ[9]EV[Meijin]GN[Game 3])');
+  assert.equal(k.info.event, 'Meijin');
+  assert.match(write(parse(write(k))), /EV\[Meijin\].*GN\[Game 3\]/);
+  assert.equal(parse('(;SZ[9]GN[Game 3])').info.event, 'Game 3');
+});
+
+test('results from before a move was changed on the computer do not count', () => {
+  const k = parse('(;SZ[19]LZ[KataGo 53.0 500 -0.5 8.1 0.0 rootVisits=500 stale=1\nmove Q16 visits 500 winrate 4700 order 0 pv Q16];B[pd]LZ[KataGo 47.0 900 0.4 8.1 0.0])');
+  assert.equal(k.root.analysis, null);
+  assert.equal(k.root.main.analysis.visits, 900);
+});
+
+test('files in the letters of China, Taiwan, Japan and Korea', () => {
+  const file = (before, name, after = ']SZ[9])') => decode(new Uint8Array([...Buffer.from(before), ...name, ...Buffer.from(after)]).buffer);
+  /* 李, 李, 日 and 한 */
+  assert.match(file('(;PB[', [0xc0, 0xee]), /李/);
+  assert.match(file('(;CA[Big5]PB[', [0xa7, 0xf5]), /李/);
+  assert.match(file('(;CA[Shift_JIS]PB[', [0x93, 0xfa]), /日/);
+  assert.match(file('(;CA[EUC-KR]PB[', [0xc7, 0xd1]), /한/);
+  assert.match(file('(;CA[UTF-8]PB[', Buffer.from('李')), /李/);
 });
 
 test('files that cannot be used say why', () => {

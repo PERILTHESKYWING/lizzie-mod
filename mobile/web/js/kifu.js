@@ -45,6 +45,9 @@ export function handicapPoints(size, stones) {
   return pick.map(([x, y]) => y * size + x);
 }
 
+/** Whether scoring follows Japanese or Korean rules. */
+export const byTerritory = (rules) => /jap|kor|日|韩|韓/i.test(rules);
+
 /** A game record with branches, and the place in it that is shown. */
 export class Kifu {
   constructor({ size = 19, komi = 7.5, rules = 'Chinese', info = {}, setup = null, toMove = BLACK } = {}) {
@@ -68,9 +71,8 @@ export class Kifu {
     });
   }
 
-  /** Whether scoring follows Japanese or Korean rules. */
   get territory() {
-    return /jap|kor|日|韩|韓/i.test(this.rules);
+    return byTerritory(this.rules);
   }
 
   /** Adds a move after a node, or finds it there. Null when it may not be played. */
