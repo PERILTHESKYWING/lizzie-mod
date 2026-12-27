@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -895,32 +894,6 @@ class BoardMovelistExportTest {
       Lizzie.board = previousBoard;
       Lizzie.leelaz = previousLeelaz;
       Lizzie.config = previousConfig;
-      env.close();
-    }
-  }
-
-  @Test
-  void getBoardHistoryNodeByCoordsSkipsSnapshotMarkers() throws Exception {
-    TestEnvironment env = TestEnvironment.open();
-    try {
-      Board board = allocate(Board.class);
-      board.startStonelist = new ArrayList<>();
-      board.hasStartStone = false;
-      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
-      history.add(snapshotNode(Optional.of(new int[] {1, 1}), Stone.BLACK, false, 1));
-      history.add(regularMoveNode());
-      board.setHistory(history);
-
-      BoardHistoryNode current = board.getHistory().getCurrentHistoryNode();
-      BoardHistoryNode resolved = board.getBoardHistoryNodeByCoords(new int[] {1, 1});
-
-      assertSame(
-          current,
-          resolved,
-          "coordinate lookup should ignore snapshot markers and leave real history selection"
-              + " alone.");
-      assertTrue(current.getData().isMoveNode(), "current node should remain the real move.");
-    } finally {
       env.close();
     }
   }

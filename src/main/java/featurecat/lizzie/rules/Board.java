@@ -1508,54 +1508,6 @@ public class Board {
     }
   }
 
-  public void editmovelist(ArrayList<Movelist> movelist, int[] coords, int x, int y) {
-    //   int lenth = movelist.size();
-    //  if (Lizzie.board.hasStartStone) movenum += startStonelist.size();
-    for (Movelist move : movelist) {
-      if (move.x == coords[0] && move.y == coords[1]) {
-        move.x = x;
-        move.y = y;
-        break;
-      }
-    }
-    // movelist.get(lenth - movenum).x = x;
-    // movelist.get(lenth - movenum).y = y;
-  }
-
-  public void editmovelistswitch(ArrayList<Movelist> movelist, int[] coords) {
-    // if (Lizzie.board.hasStartStone) movenum += startStonelist.size();
-    for (Movelist move : movelist) {
-      if (move.x == coords[0] && move.y == coords[1]) {
-        move.isblack = !move.isblack;
-        break;
-      }
-    }
-    //  movelist.get(lenth - movenum).isblack = !movelist.get(lenth - movenum).isblack;
-  }
-
-  public void editmovelistadd(
-      ArrayList<Movelist> movelist, int movenum, int x, int y, boolean isblack) {
-    int lenth = movelist.size();
-    if (Lizzie.board.hasStartStone) movenum += startStonelist.size();
-    Movelist mv = new Movelist();
-    mv.isblack = isblack;
-    mv.x = x;
-    mv.y = y;
-    mv.movenum = movenum + 1;
-    movelist.add(lenth - movenum, mv);
-  }
-
-  public void editmovelistdelete(ArrayList<Movelist> movelist, int[] coords) {
-    //   if (Lizzie.board.hasStartStone) movenum += startStonelist.size();
-    for (Movelist move : movelist) {
-      if (move.x == coords[0] && move.y == coords[1]) {
-        movelist.remove(move);
-        break;
-      }
-    }
-    //  movelist.remove(lenth - movenum);
-  }
-
   public synchronized void resetMoveList(ArrayList<Movelist> moveList) {
     setMoveList(moveList, false, false);
   }
@@ -6302,7 +6254,6 @@ public class Board {
   private void transformGame(int type) {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     LizzieFrame frame = Lizzie.frame;
-    Leelaz engine = Lizzie.leelaz;
     if (frame.isPlayingAgainstLeelaz || engineGamePlaying()) {
       Utils.showMsg(Lizzie.resourceBundle.getString("SpinAndMirror.inGameError"));
       return;
@@ -6325,13 +6276,7 @@ public class Board {
     GameInfo info = history.getGameInfo();
     if (type == GameTransform.EXCHANGE_COLORS && !Utils.isBlank(info.getPlayerBlack()))
       frame.setPlayers(info.getPlayerWhite(), info.getPlayerBlack());
-    frame.clearKataEstimate();
-    if (engine != null) engine.clearBestMoves();
-    clearAfterMove();
-    setMovelistAll();
-    frame.redrawTree = true;
-    frame.refresh();
-    resendMoveToEngine(engine, false);
+    showChangedGame();
   }
 
   public void SpinAndMirror(int type) {
@@ -6369,297 +6314,73 @@ public class Board {
     }
   }
 
-  public MoveLinkedList getMoveLinkedListAfter(BoardHistoryNode node) {
-    // TODO Auto-generated method stub
-    MoveLinkedList head = new MoveLinkedList();
-    ArrayList<MoveLinkedList> tempHead = new ArrayList<MoveLinkedList>();
-    getMoveLinkedListAfterHelper(node, head, tempHead);
-    if (head.variations.size() > 0) return head.variations.get(0);
-    else return null;
-  }
-
-  public void getMoveLinkedListAfterHelper(
-      BoardHistoryNode node, MoveLinkedList head, ArrayList<MoveLinkedList> tempHead) {
-    Stack<BoardHistoryNode> stack = new Stack<>();
-    stack.push(node);
-
-    while (!stack.isEmpty()) {
-      BoardHistoryNode cur = stack.pop();
-      BoardData data = cur.getData();
-      Optional<int[]> lastMove = data.lastMove;
-      if (shouldIncludeHistoryMove(data))
-        head =
-            addMoveToLinedList(
-                head,
-                lastMove,
-                isKnownPass(data),
-                data.lastMoveColor.isBlack(),
-                !cur.previous().isPresent());
-
-      if (!cur.next().isPresent() && !tempHead.isEmpty()) {
-        head = tempHead.get(tempHead.size() - 1);
-        tempHead.remove(tempHead.size() - 1);
-      }
-
-      if (cur.numberOfChildren() >= 1) {
-        if (cur.numberOfChildren() > 1) tempHead.add(head);
-        for (int i = cur.numberOfChildren() - 1; i >= 0; i--)
-          stack.push(cur.getVariations().get(i));
-      }
-    }
-  }
-
-  public void placeLinkedList(
-      MoveLinkedList move, BoardHistoryNode node, boolean isFirst, int index) {
-    // TODO Auto-generated method stub
-    if (node != null) {
-      while (getHistory().getCurrentHistoryNode() != node) Lizzie.board.previousMove(false);
-    }
-    if (!move.needSkip) {
-      if (!move.isPass) {
-        place(move.x, move.y, move.isBlack ? Stone.BLACK : Stone.WHITE);
-      } else {
-        pass(move.isBlack ? Stone.BLACK : Stone.WHITE);
-      }
-    }
-    if (isFirst && index >= 0 && !move.needSkip) {
-      BoardHistoryNode thisNode = getHistory().getCurrentHistoryNode();
-      BoardHistoryNode preivousNode = thisNode.previous().get();
-      for (int i = 0; i < preivousNode.numberOfChildren(); i++) {
-        if (preivousNode.variations.get(i) == thisNode) {
-          preivousNode.variations.remove(i);
-          preivousNode.variations.add(index, thisNode);
-          break;
-        }
-      }
-    }
-    int variationsSize = move.variations.size();
-    if (variationsSize > 1) {
-      // Variation
-      BoardHistoryNode curNode = getHistory().getCurrentHistoryNode();
-      for (int i = 0; i < variationsSize; i++) {
-        MoveLinkedList sub = move.variations.get(i);
-        if (i == 0) placeLinkedList(sub, null, false, 0);
-        else placeLinkedList(sub, curNode, false, 0);
-      }
-    } else if (variationsSize == 1) {
-      placeLinkedList(move.variations.get(0), null, false, 0);
-    }
-  }
-
-  public BoardHistoryNode getBoardHistoryNodeByCoords(int[] coords) {
-    // TODO Auto-generated method stub
-    BoardHistoryNode node = history.getCurrentHistoryNode();
-    if (matchesHistoryMoveCoord(node.getData(), coords)) return node;
-    while (node.previous().isPresent()) {
-      node = node.previous().get();
-      if (matchesHistoryMoveCoord(node.getData(), coords)) {
-        return node;
-      }
-    }
-    node = history.getCurrentHistoryNode();
-    while (node.next().isPresent()) {
-      node = node.next().get();
-      if (matchesHistoryMoveCoord(node.getData(), coords)) {
-        return node;
-      }
-    }
-    if (matchesHistoryMoveCoord(node.getData(), coords)) {
-      return node;
-    }
-    return node;
-  }
-
-  private MoveLinkedList addMoveToLinedList(
-      MoveLinkedList head,
-      Optional<int[]> lastMove,
-      boolean isPass,
-      boolean isBlack,
-      boolean needSkip) {
-    MoveLinkedList move = new MoveLinkedList();
-    if (!isPass) {
-      int[] n = lastMove.get();
-      move.x = n[0];
-      move.y = n[1];
-      move.isPass = false;
-      move.isBlack = isBlack;
-      move.moveNum = head.moveNum + 1;
-    } else {
-      move.needSkip = needSkip;
-      move.isPass = true;
-      move.moveNum = head.moveNum + 1;
-      move.isBlack = isBlack;
-    }
-    head.variations.add(move);
-    move.previous = Optional.of(head);
-    return move;
-  }
-
-  public MoveLinkedList getMainMoveLinkedListBetween(
-      BoardHistoryNode startNode, BoardHistoryNode endNode) {
-    // TODO Auto-generated method stub
-    MoveLinkedList head = new MoveLinkedList();
-    MoveLinkedList returnHead = head;
-    boolean needAddFirstNode = true;
-    do {
-      BoardData data = endNode.getData();
-      Optional<int[]> lastMove = data.lastMove;
-      if (shouldExportNodeMove(endNode))
-        head =
-            addMoveToLinedList(
-                head, lastMove, isKnownPass(data), data.lastMoveColor.isBlack(), false);
-      if (startNode == endNode) {
-        needAddFirstNode = false;
-        break;
-      }
-      if (endNode.previous().isPresent()) endNode = endNode.previous().get();
-    } while (endNode.previous().isPresent());
-    if (needAddFirstNode) {
-      BoardData data = endNode.getData();
-      Optional<int[]> lastMove = data.lastMove;
-      if (shouldExportNodeMove(endNode))
-        head =
-            addMoveToLinedList(
-                head, lastMove, isKnownPass(data), data.lastMoveColor.isBlack(), false);
-    }
-    if (returnHead.variations.size() > 0) return returnHead.variations.get(0);
-    else return null;
-  }
-
-  public void placeLinkedListReverse(MoveLinkedList move) {
-    // TODO Auto-generated method stub
-    while (move.previous.isPresent()) {
-      if (!move.needSkip) {
-        if (!move.isPass) {
-          place(move.x, move.y, move.isBlack ? Stone.BLACK : Stone.WHITE);
-        } else {
-          pass(move.isBlack ? Stone.BLACK : Stone.WHITE);
-        }
-      }
-      move = move.previous.get();
-    }
-  }
-
-  public void setMoveListWithFlattenExit(
-      ArrayList<Movelist> movelist, int flattenNumber, boolean flattenBlackToPlay) {
-    while (previousMove(false))
-      ;
-    int lenth = movelist.size();
-    for (int i = 0; i < lenth; i++) {
-      Movelist move = movelist.get(lenth - 1 - i);
-      if (!move.ispass) {
-        place(move.x, move.y, move.isblack ? Stone.BLACK : Stone.WHITE);
-      }
-      if (i + 1 == flattenNumber) {
-        // addStartList();
-        //    Lizzie.board.hasStartStone=true;
-        if (Lizzie.board.hasStartStone) {
-          startStonelist = new ArrayList<Movelist>();
-          addStartListAll();
-        }
-        flatten();
-        getHistory().getData().blackToPlay = flattenBlackToPlay;
-        return;
-      }
-    }
-  }
-
+  /** Takes the stone on a point out of the game or gives it the other colour. */
   public void editMove(int[] coords, boolean isSwitch, boolean isDelete) {
-    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
-    GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-    boolean oriPlaySound = Lizzie.config.playSound;
-    Lizzie.config.playSound = false;
-    Lizzie.board.saveListForEdit();
-    int moveNumber = Lizzie.board.moveNumberByCoord(coords);
-    if (moveNumber > 0) {
-      MoveLinkedList reStoreMainListHead =
-          Lizzie.board.getMainMoveLinkedListBetween(
-              Lizzie.board.getBoardHistoryNodeByCoords(coords),
-              Lizzie.board.getHistory().getCurrentHistoryNode());
-      if (reStoreMainListHead != null) {
-        while (reStoreMainListHead.variations.size() > 0)
-          reStoreMainListHead = reStoreMainListHead.variations.get(0);
-        if (isSwitch) {
-          reStoreMainListHead.isBlack = !reStoreMainListHead.isBlack;
-        } else if (isDelete) {
-          reStoreMainListHead.needSkip = true;
-        }
-      }
-      Lizzie.board.gotoAnyMoveByCoords(coords);
-      int index =
-          Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()
-              ? Lizzie.board
-                  .getHistory()
-                  .getCurrentHistoryNode()
-                  .previous()
-                  .get()
-                  .findIndexOfNode(Lizzie.board.getHistory().getCurrentHistoryNode())
-              : -1;
-      MoveLinkedList listHead =
-          Lizzie.board.getMoveLinkedListAfter(Lizzie.board.getHistory().getCurrentHistoryNode());
-      if (listHead == null) {
-        Lizzie.board.deleteMove();
-        if (isSwitch) {
-          Lizzie.board.place(
-              coords[0],
-              coords[1],
-              Lizzie.board.getHistory().isBlacksTurn() ? Stone.WHITE : Stone.BLACK);
-        }
-      } else {
-        Lizzie.board.deleteMoveNoHint();
-        if (isSwitch) {
-          listHead.isBlack = !listHead.isBlack;
-        } else if (isDelete) {
-          listHead.needSkip = true;
-        }
-        Lizzie.board.placeLinkedList(listHead, null, true, index);
-        // 返回原点
-        Lizzie.board.gotoAnyMoveByCoords(coords);
-        if (reStoreMainListHead != null) Lizzie.board.placeLinkedListReverse(reStoreMainListHead);
-      }
-    } else {
-      MoveLinkedList reStoreMainListHead =
-          Lizzie.board.getMainMoveLinkedListBetween(
-              Lizzie.board.getHistory().getStart(),
-              Lizzie.board.getHistory().getCurrentHistoryNode());
-      if (reStoreMainListHead != null) {
-        while (reStoreMainListHead.variations.size() > 0)
-          reStoreMainListHead = reStoreMainListHead.variations.get(0);
-        if (reStoreMainListHead.isPass && reStoreMainListHead.previous.isPresent())
-          reStoreMainListHead = reStoreMainListHead.previous.get();
-      }
-      while (Lizzie.board.previousMove(false))
-        ;
-      MoveLinkedList listHead =
-          Lizzie.board.getMoveLinkedListAfter(Lizzie.board.getHistory().getCurrentHistoryNode());
-      if (listHead == null) {
-        int startMoveNumber = 0;
-        boolean blackToPlay = Lizzie.board.getHistory().getStart().getData().blackToPlay;
-        if (Lizzie.board.hasStartStone) startMoveNumber += Lizzie.board.startStonelist.size();
-        if (isSwitch) Lizzie.board.editmovelistswitch(Lizzie.board.tempallmovelist, coords);
-        else if (isDelete) Lizzie.board.editmovelistdelete(Lizzie.board.tempallmovelist, coords);
-        Lizzie.board.clearforedit();
-        Lizzie.board.setMoveListWithFlattenExit(
-            Lizzie.board.tempallmovelist, startMoveNumber - (isDelete ? 1 : 0), blackToPlay);
-      } else {
-        int startMoveNumber = 0;
-        boolean blackToPlay = Lizzie.board.getHistory().getStart().getData().blackToPlay;
-        if (Lizzie.board.hasStartStone) startMoveNumber += Lizzie.board.startStonelist.size();
-        if (isSwitch) Lizzie.board.editmovelistswitch(Lizzie.board.tempallmovelist, coords);
-        else if (isDelete) Lizzie.board.editmovelistdelete(Lizzie.board.tempallmovelist, coords);
-        Lizzie.board.clearforedit();
-        Lizzie.board.setMoveListWithFlattenExit(
-            Lizzie.board.tempallmovelist, startMoveNumber - (isDelete ? 1 : 0), blackToPlay);
-        listHead.needSkip = true;
-        Lizzie.board.placeLinkedList(listHead, null, false, -1);
-        // 返回原点
-        while (Lizzie.board.previousMove(false))
-          ;
-        if (reStoreMainListHead != null) Lizzie.board.placeLinkedListReverse(reStoreMainListHead);
-      }
+    if (isSwitch || isDelete)
+      changeStone(coords, isSwitch ? StoneEdit.Change.RECOLOR : StoneEdit.Change.DELETE, null);
+  }
+
+  public void moveStone(int[] from, int[] to) {
+    changeStone(from, StoneEdit.Change.MOVE, to);
+  }
+
+  private void changeStone(int[] at, StoneEdit.Change change, int[] to) {
+    editGame(() -> StoneEdit.change(history.getCurrentHistoryNode(), at, change, to));
+  }
+
+  /**
+   * Puts a forgotten move after the current one (at the start of the game after the first move).
+   */
+  public void insertMove(int[] coords, boolean isBlack) {
+    BoardHistoryNode current = history.getCurrentHistoryNode();
+    BoardHistoryNode before =
+        current.previous().isEmpty() ? current.next().orElse(current) : current;
+    editGame(() -> StoneEdit.insert(before, coords, isBlack));
+  }
+
+  /** Runs an edit that returns the node to show, or null when it changed nothing. */
+  private void editGame(Supplier<BoardHistoryNode> edit) {
+    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation() || engineGamePlaying())
+      return;
+    Optional<EditUndoHistory.State> before = captureEditState();
+    synchronized (this) {
+      BoardHistoryNode shown = edit.get();
+      if (shown == null) return;
+      before.ifPresent(editUndo()::beforeEdit);
+      history.setHead(shown);
+      if (hasStartStone) startStonelist = stonesOf(history.getStart().getData());
+      advanceContextRevision();
+      notifyReadBoardLocalHistoryNavigation();
     }
-    Lizzie.config.playSound = oriPlaySound;
-    Lizzie.board.getHistory().setGameInfo(gameInfo);
+    clearNodeInfo(history.getStart());
+    showChangedGame();
+  }
+
+  private static ArrayList<Movelist> stonesOf(BoardData data) {
+    ArrayList<Movelist> stones = new ArrayList<>();
+    for (int index = 0; index < data.stones.length; index++) {
+      if (data.stones[index].isEmpty()) continue;
+      Movelist stone = new Movelist();
+      stone.x = getCoord(index)[0];
+      stone.y = getCoord(index)[1];
+      stone.isblack = data.stones[index].isBlack();
+      stone.movenum = stones.size() + 1;
+      stones.add(stone);
+    }
+    return stones;
+  }
+
+  /** Shows the nodes that took the place of the old ones, here and in the engine. */
+  private void showChangedGame() {
+    LizzieFrame frame = Lizzie.frame;
+    Leelaz engine = Lizzie.leelaz;
+    frame.clearKataEstimate();
+    if (engine != null) engine.clearBestMoves();
+    clearAfterMove();
+    setMovelistAll();
+    frame.redrawTree = true;
+    frame.refresh();
+    resendMoveToEngine(engine, false);
   }
 
   public String moveListToString(ArrayList<Movelist> moveList) {
