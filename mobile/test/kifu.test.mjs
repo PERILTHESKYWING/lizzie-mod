@@ -50,6 +50,24 @@ test('undo takes back moves, deletions and a new main line, in that order', () =
   assert.equal(k.undo(), false);
 });
 
+test('undo after a move that is in the record goes back, and the record stays', () => {
+  const k = game(40, 41, 42);
+  k.undone = [];
+  k.current = k.root;
+  k.play(40);
+  k.play(41);
+  k.undo();
+  assert.deepEqual(points(k.path()), [40]);
+  k.undo();
+  assert.deepEqual(points(k.mainLine()), [40, 41, 42]);
+  assert.equal(k.current, k.root);
+  /* also one that is played elsewhere than where you look */
+  k.play(41, k.root.main);
+  assert.equal(k.current, k.root);
+  k.undo();
+  assert.deepEqual(points(k.mainLine()), [40, 41, 42]);
+});
+
 test('deleting all branches keeps the main line and can be undone', () => {
   const k = game(40, 41, 42);
   k.current = k.root.main;

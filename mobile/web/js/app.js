@@ -10,7 +10,7 @@ import { Grill } from './grill.js';
 import { Graph, SHORTEST } from './graph.js';
 import { install, installed } from './install.js';
 import { Kifu } from './kifu.js';
-import { Match, inWords, score } from './match.js';
+import { Match, inWords, score, takeBack } from './match.js';
 import { Outbox } from './outbox.js';
 import { pairing, standing as pcStanding } from './pair.js';
 import { MoveTable, ProblemList, paintInfo, standing } from './panels.js';
@@ -445,20 +445,13 @@ async function coached(of) {
   } });
 }
 
-function begin(bot, colour, { over = false, kept: known = null } = {}) {
+function begin(bot, colour, { over = false, kept: known = null, from = kifu.current.number } = {}) {
   if (match) match.stop();
-  match = new Match({ bot, colour, kept: known }, {
+  match = new Match({ bot, colour, kept: known, from }, {
     onMove: (point, node) => {
-      const next = kifu.add(node, point);
+      const next = kifu.play(point, node);
       if (!next) return null;
-      kifu.remember(() => {
-        node.next = node.next.filter((n) => n !== next);
-        kifu.current = node;
-      });
-      if (kifu.current === node) {
-        kifu.current = next;
-        click(next);
-      }
+      if (kifu.current === next) click(next);
       if (next.move.point === PASS) note(`${match.name} passes.`);
       after();
       return next;
@@ -575,10 +568,9 @@ function undo() {
       toolbar();
     }
   }
-  let done = kifu.undo();
-  while (done && match && kifu.current.toMove === match.colour && kifu.undo());
+  const done = takeBack(kifu, match);
   if (!done) note('Nothing to undo.');
-  preview = null;
+  preview = ghost = ended = null;
   after();
   if (!playing()) return;
   /* when the bot opened the game, its move may be what was taken back */
@@ -700,8 +692,9 @@ function openGame(game) {
   endMatch();
   const next = sgf.parse(game.sgf);
   adopt(next, game.id, next.at(game.at));
-  if (game.match) begin(game.match.bot, game.match.colour, game.match);
+  if (game.match) begin(game.match.bot, game.match.colour, { from: 0, ...game.match });
   kept = JSON.stringify(record());
+  stored = id;
   if (match && !match.over && !kifu.current.main) match.turn(kifu);
 }
 
@@ -722,24 +715,27 @@ function record() {
   const line = kifu.mainLine();
   return {
     id, sgf: sgf.write(kifu), title: title(), moves: line[line.length - 1].number, result: kifu.info.result,
-    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over, kept: match.keep() },
+    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over, from: match.from, kept: match.keep() },
   };
 }
 
 /** What was kept last; looking at a game does not make it a newer one. */
 let kept = '';
+/** The game that was kept last or opened from there: when all its stones are taken back, that is kept too. */
+let stored = null;
 
 async function saveNow() {
   clearTimeout(saving);
   saving = 0;
   /* what a tool tries out on the board is not part of the game */
-  if (kifu.empty || (place.tool && place.tool.running)) return;
+  if ((kifu.empty && stored !== id) || (place.tool && place.tool.running)) return;
   /* also a game that began with a stone on the empty board comes back at the next start */
   if (settings.game !== id) set({ game: id });
   const game = record();
   const now = JSON.stringify(game);
   if (now === kept) return;
   kept = now;
+  stored = id;
   try {
     /* what the phone did not take is tried again with the next change */
     if (!(await store.save({ ...game, changed: Date.now() })) && kept === now) kept = '';

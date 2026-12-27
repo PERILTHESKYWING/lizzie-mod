@@ -198,19 +198,20 @@ export class Kifu {
 
   /* ---- editing; each step can be taken back ---- */
 
-  /** Plays on the board shown; the step can be taken back. */
-  play(point) {
-    const from = this.current;
+  /**
+   * Plays on the board shown, or after another node; the step can be taken back. A move that is in the record
+   * already stays there then.
+   */
+  play(point, from = this.current) {
     const known = from.next.length;
     const next = this.add(from, point);
     if (!next) return null;
-    if (from.next.length > known) {
-      this.remember(() => {
-        from.next.splice(from.next.indexOf(next), 1);
-        this.current = from;
-      });
-    }
-    this.current = next;
+    const added = from.next.length > known;
+    this.remember(() => {
+      if (added) from.next = from.next.filter((n) => n !== next);
+      this.current = from;
+    });
+    if (this.current === from) this.current = next;
     return next;
   }
 
@@ -223,6 +224,19 @@ export class Kifu {
     const back = this.undone.pop();
     if (back) back();
     return !!back;
+  }
+
+  /**
+   * Takes the last move of the line away for good, unless it is among the first `from`: for steps made before the
+   * app was opened again, which undo does not know of.
+   */
+  takeBack(from = 0) {
+    let last = this.current;
+    while (last.main) last = last.main;
+    if (!last.move || last.number <= from) return false;
+    this.current = last.parent;
+    this.current.next = this.current.next.filter((n) => n !== last);
+    return true;
   }
 
   /** Removes a move with everything after it. */
