@@ -97,7 +97,7 @@ final class Bookkeeper {
       }
       if (g.outcome() != 0) last.put(opponent, g.outcome());
     }
-    climb(book, games, track);
+    climb(book, games, track, today);
     for (YearMonth m = YearMonth.from(book.since.minusDays(1)).plusMonths(1);
         m.isBefore(YearMonth.from(today));
         m = m.plusMonths(1)) {
@@ -230,13 +230,13 @@ final class Bookkeeper {
   }
 
   /** The ranks climbed above the level of the first day; each has to be held for some games. */
-  private static void climb(Book book, List<MyGame> games, SkillTrack track) {
+  private static void climb(Book book, List<MyGame> games, SkillTrack track, LocalDate today) {
     if (track.points().size() < SETTLED_GAMES) return;
     SkillTrack.Point start = track.on(book.since.toEpochDay() - 1);
     double from = (start != null ? start : track.points().get(SETTLED_GAMES - 1)).hindsight();
     for (int n = SETTLED_GAMES; n <= games.size(); n++) {
       MyGame g = games.get(n - 1);
-      if (g.day() == null || g.day().isBefore(book.since) || g.sd() > SETTLED_SD) continue;
+      if (!counts(g, book.since, today) || g.sd() > SETTLED_SD) continue;
       double held = Double.POSITIVE_INFINITY;
       for (MyGame m : games.subList(n - SETTLED_GAMES, n)) held = Math.min(held, m.after());
       while (held >= from + book.climbs.size() + 1) book.climbs.add(g.day());

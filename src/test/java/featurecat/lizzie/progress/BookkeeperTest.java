@@ -246,6 +246,8 @@ class BookkeeperTest {
               Games.rating(3, 3, null)));
     }
     Book book = Book.open(folder, "me", FIRST);
+    // games with a day that is still to come earn nothing
+    assertEquals(0, ledger(book, games, List.of(), FIRST).tally(Feat.CLIMB).have());
     Ledger ledger = ledger(book, games, List.of(), FIRST.plusDays(29));
     assertEquals(2, ledger.tally(Feat.CLIMB).have());
     assertEquals(1, ledger.tally(Feat.CLIMB).stars());
