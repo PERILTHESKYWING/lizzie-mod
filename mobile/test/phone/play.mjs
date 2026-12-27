@@ -67,8 +67,13 @@ class Phone {
   }
 
   /** Presses these buttons of the dialog, one after the other. */
-  async choose(...labels) {
+  async pick(...labels) {
     for (const label of labels) await this.page.locator(`dialog button:text-is("${label}")`).last().tap();
+  }
+
+  /** The same; the last one closes the dialog. */
+  async choose(...labels) {
+    await this.pick(...labels);
     await this.until(() => !document.querySelector('dialog'));
     await this.settled();
   }
@@ -189,6 +194,16 @@ const CHECKS = {
     await phone.until(() => document.querySelectorAll('dialog').length === 1);
     await phone.choose('Resign');
     assert.equal(await page.evaluate(() => lizzie.kifu.info.result), 'B+R');
+  },
+
+  'a new game without a komi written down gets the usual one': async (phone) => {
+    for (const [rules, komi] of [['Japanese', 6.5], ['Chinese', 7.5]]) {
+      await phone.menu('Game', 'New game');
+      await phone.pick('None', rules);
+      await phone.page.locator('dialog input[type=number]').fill('');
+      await phone.choose('Start');
+      assert.equal(await phone.page.evaluate(() => lizzie.kifu.komi), komi);
+    }
   },
 
   'the second of two quick taps on a button does nothing behind it': async (phone) => {
