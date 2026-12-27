@@ -69,6 +69,7 @@ class Phone {
   /** Presses these buttons of the dialog, one after the other. */
   async choose(...labels) {
     for (const label of labels) await this.page.locator(`dialog button:text-is("${label}")`).last().tap();
+    await this.until(() => !document.querySelector('dialog'));
     await this.settled();
   }
 
@@ -116,6 +117,36 @@ const CHECKS = {
     await phone.until(() => lizzie.kifu.current.number === 4);
     await phone.press('#control .game');
     assert.deepEqual(await phone.moves(), before.slice(0, 2));
+  },
+
+  'going back in a game against the AI and playing on from there': async (phone) => {
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.tap(288);
+    await phone.answered(4);
+    const before = await phone.moves();
+    await phone.press('#control [aria-label=Back]');
+    await phone.press('#control [aria-label=Back]');
+    await phone.tap(300);
+    await phone.answered(4);
+    const main = () => phone.page.evaluate(() => lizzie.kifu.mainLine().slice(1).map((n) => n.move.point));
+    assert.deepEqual(await main(), await phone.moves(), 'the game that went on is the main line');
+    assert.equal((await main())[2], 300);
+    await phone.press('#control .game');
+    assert.deepEqual([await phone.moves(), await main()], [before.slice(0, 2), before]);
+  },
+
+  'going on with an opened game leaves its own moves in front': async (phone) => {
+    await phone.page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
+    await phone.page.evaluate(() => lizzie.go(lizzie.kifu.root.main.main));
+    await phone.menu('Game', 'Continue game');
+    await phone.choose('KataGo', 'Black', 'Start');
+    await phone.tap(200);
+    await phone.answered(4);
+    assert.deepEqual(await phone.page.evaluate(() => lizzie.kifu.mainLine().slice(1).map((n) => n.move.point)), [72, 60, 300, 288]);
+    await phone.press('#control .game');
+    assert.deepEqual(await phone.moves(), [72, 60]);
   },
 
   'the second of two quick taps on a button does nothing behind it': async (phone) => {
@@ -170,7 +201,7 @@ export async function play(browser, only = '') {
       assert.deepEqual(phone.broke, []);
     } catch (e) {
       failed++;
-      console.log(`${name}:\n  ${e.message.split('\n').slice(0, 4).join('\n  ')}`);
+      console.log(`${name}:\n  ${e.message.split('\n').slice(0, 8).join('\n  ')}`);
     }
     done++;
     await context.close();

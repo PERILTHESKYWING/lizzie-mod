@@ -16,11 +16,12 @@ const PATIENCE = 4000;
 export class Match {
   /**
    * @param bot {kind: 'katago', visits} or {kind: 'human', level, style, mode, name}; colour: the bot's;
-   *   kept: what the coach knew of the game when it was put away; from: how many moves there were before the game
+   *   kept: what the coach knew of the game when it was put away; from: how many moves there were before the game;
+   *   own: from which move on the line of the game goes first among the branches
    * @param coach (match) => promise of the Coach of a game with the human-like opponent
    */
-  constructor({ bot, colour, kept = null, from = 0 }, { onMove, onEnd, onState, coach = null, engine = kata, pc = null, pause = PAUSE }) {
-    Object.assign(this, { bot, colour, kept, from, onMove, onEnd, onState, engine, pc, pause });
+  constructor({ bot, colour, kept = null, from = 0, own = from }, { onMove, onEnd, onState, coach = null, engine = kata, pc = null, pause = PAUSE }) {
+    Object.assign(this, { bot, colour, kept, from, own, onMove, onEnd, onState, engine, pc, pause });
     this.thinking = false;
     this.over = false;
     this.error = null;

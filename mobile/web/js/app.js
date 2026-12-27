@@ -317,6 +317,8 @@ function play(point) {
   ghost = null;
   preview = null;
   if (!next) return;
+  /* what is played now is the game, not what was played from here before */
+  if (playing()) kifu.promote(next, match.own);
   click(next);
   after(next);
   if (match) match.turn(kifu);
@@ -451,12 +453,13 @@ async function coached(of) {
   } });
 }
 
-function begin(bot, colour, { over = false, kept: known = null, from = kifu.current.number } = {}) {
+function begin(bot, colour, { over = false, kept: known = null, from = kifu.current.number, own = from + (kifu.current.main ? 1 : 0) } = {}) {
   if (match) match.stop();
-  match = new Match({ bot, colour, kept: known, from }, {
+  match = new Match({ bot, colour, kept: known, from, own }, {
     onMove: (point, node) => {
       const next = kifu.play(point, node);
       if (!next) return null;
+      kifu.promote(next, match.own);
       if (kifu.current === next) click(next);
       if (next.move.point === PASS) note(`${match.name} passes.`);
       after();
@@ -693,7 +696,7 @@ function openGame(game) {
   endMatch();
   const next = sgf.parse(game.sgf);
   adopt(next, game.id, next.at(game.at));
-  if (game.match) begin(game.match.bot, game.match.colour, { from: 0, ...game.match });
+  if (game.match) begin(game.match.bot, game.match.colour, { from: 0, own: 0, ...game.match });
   kept = JSON.stringify(record());
   stored = id;
   if (match && !match.over && !kifu.current.main) match.turn(kifu);
@@ -716,7 +719,7 @@ function record() {
   const line = kifu.mainLine();
   return {
     id, sgf: sgf.write(kifu), title: title(), moves: line[line.length - 1].number, result: kifu.info.result,
-    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over, from: match.from, kept: match.keep() },
+    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over, from: match.from, own: match.own, kept: match.keep() },
   };
 }
 

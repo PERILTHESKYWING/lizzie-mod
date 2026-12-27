@@ -256,10 +256,10 @@ export class Kifu {
     return true;
   }
 
-  /** Makes the line of a node the main line. */
-  promote(node = this.current) {
+  /** Makes the line of a node the main line, from this move number on. */
+  promote(node = this.current, from = 0) {
     const steps = [];
-    for (let n = node; n.parent; n = n.parent) {
+    for (let n = node; n.parent && n.parent.number >= from; n = n.parent) {
       const list = n.parent.next;
       if (list[0] === n) continue;
       steps.push([n.parent, list.slice()]);
