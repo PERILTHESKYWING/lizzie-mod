@@ -1,10 +1,14 @@
 package featurecat.lizzie.gui;
 
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +39,12 @@ final class DragonFigure implements BossFigure {
 
   private static final double HAZE = 2.6;
 
+  /** How thick the neck is in the picture of the head, as a share of its height. */
+  private static final double NECK = 0.29;
+
+  /** How far from the picture's left edge the body goes on under it, as a share of its width. */
+  private static final double BROW = 0.4;
+
   private DragonBody body;
   private Rectangle bodyFor;
 
@@ -64,13 +74,22 @@ final class DragonFigure implements BossFigure {
         high);
   }
 
-  /** The places of the river on the stage, from its far end to the bend. */
-  static List<DragonBody.Node> bed(Rectangle frame) {
+  /**
+   * The places of the river on the stage, from its far end to the bend.
+   *
+   * @param full as wide as the river, for the moment in which the river turns out to be the dragon;
+   *     else it swims in it, with room for its head beside the board
+   */
+  static List<DragonBody.Node> bed(Rectangle frame, boolean full) {
     double scale = frame.width / (double) WIDE;
     List<DragonBody.Node> bed = new ArrayList<>();
-    for (double[] p : BED) {
+    for (int i = 0; i < BED.length - (full ? 0 : 2); i++) {
+      double[] p = BED[i];
       bed.add(
-          new DragonBody.Node(frame.x + p[0] * scale, frame.y + p[1] * scale, p[2] * scale * 0.84));
+          new DragonBody.Node(
+              frame.x + p[0] * scale,
+              frame.y + p[1] * scale,
+              p[2] * scale * (full ? 0.84 : 0.62)));
     }
     return bed;
   }
@@ -84,7 +103,7 @@ final class DragonFigure implements BossFigure {
 
   private DragonBody body(Rectangle frame) {
     if (body == null || !frame.equals(bodyFor)) {
-      body = DragonBody.along(bed(frame));
+      body = DragonBody.along(bed(frame, false));
       bodyFor = frame;
     }
     return body;
@@ -120,9 +139,9 @@ final class DragonFigure implements BossFigure {
       if (part <= 0 || part >= 1) continue;
       double wide = at[3] * (0.6 + 1.6 * StudyMotion.settle(part));
       g.setColor(StudyUi.alpha(new Color(0xFB, 0xFA, 0xF0), 0.8 * (1 - part)));
-      g.setStroke(new java.awt.BasicStroke((float) Math.max(1.2, at[3] * 0.045)));
+      g.setStroke(new BasicStroke((float) Math.max(1.2, at[3] * 0.045)));
       g.draw(
-          new java.awt.geom.Ellipse2D.Double(at[0] - wide / 2, at[1] - wide / 5, wide, wide * 0.4));
+          new Ellipse2D.Double(at[0] - wide / 2, at[1] - wide / 5, wide, wide * 0.4));
     }
   }
 
@@ -134,7 +153,7 @@ final class DragonFigure implements BossFigure {
   /**
    * Draws the head, seen from above.
    *
-   * @param x where the neck ends
+   * @param x where the body ends, under its brow
    * @param turn the direction it looks in
    * @param thick how thick the neck is
    */
@@ -148,18 +167,17 @@ final class DragonFigure implements BossFigure {
       double alpha) {
     BufferedImage head = art.picture("dragon-head");
     if (head.getWidth() < 32 || alpha <= 0) return;
-    // The neck is a third of the picture's height, at its left edge.
-    double scale = thick / (head.getHeight() * 0.33);
+    double scale = thick / (head.getHeight() * NECK);
     int wide = (int) Math.round(head.getWidth() * scale);
     int high = (int) Math.round(head.getHeight() * scale);
     if (wide < 2 || high < 2) return;
     AffineTransform turned = AffineTransform.getTranslateInstance(x, y);
     turned.rotate(turn);
     turned.scale(scale, scale);
-    turned.translate(-head.getWidth() * 0.16, -head.getHeight() / 2.0);
-    java.awt.Composite old = g.getComposite();
+    turned.translate(-head.getWidth() * BROW, -head.getHeight() / 2.0);
+    Composite old = g.getComposite();
     if (alpha < 1) {
-      g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, (float) alpha));
+      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
     }
     g.drawImage(head, turned, null);
     g.setComposite(old);

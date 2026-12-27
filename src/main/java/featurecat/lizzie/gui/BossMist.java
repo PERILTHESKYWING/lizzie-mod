@@ -14,6 +14,9 @@ final class BossMist {
   /** The height of the soft edge, as a share of the picture's. */
   private static final double SOFT = 0.34;
 
+  /** Half the height of the mist that puts one picture in place of another. */
+  private static final double WALL = 0.24;
+
   private BossMist() {}
 
   /**
@@ -27,7 +30,7 @@ final class BossMist {
     g.clipRect(0, 0, width, height);
     int soft = (int) Math.round(height * SOFT);
     double sunk = Math.pow(t, 1.35);
-    int edge = (int) Math.round(-soft * 0.3 + (height + soft * 0.7) * sunk);
+    int edge = (int) Math.round((height + soft * 0.4) * sunk);
     BufferedImage veil = art.picture("veil");
     g.drawImage(veil, 0, edge, width, soft, null);
     if (edge + soft < height) {
@@ -41,14 +44,14 @@ final class BossMist {
 
   /** The line between two pictures while mist rises from the foot of the screen to its top. */
   static int line(int height, double t) {
-    double soft = height * SOFT;
+    double soft = height * WALL;
     return (int) Math.round(height + soft - (height + 2 * soft) * t);
   }
 
   /** The mist on that line: above it is the old picture, below it the new one. */
   static void rise(Graphics2D g, BossArt art, int width, int height, double t) {
     if (t <= 0 || t >= 1) return;
-    int soft = (int) Math.round(height * SOFT);
+    int soft = (int) Math.round(height * WALL);
     int line = line(height, t);
     g.drawImage(art.picture("fog"), 0, line - soft, width, 2 * soft, null);
     band(g, art, width, 300 + 160 * t, line - soft * 0.95, 0.85);
