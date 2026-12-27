@@ -1,0 +1,30 @@
+- Bug hunt over the whole app and the phone app: 29 fixes.
+  - Progress: After a crash while saving, Progress keeps every earlier training answer and grade, and the next answer is no longer lost.
+  - Progress: Joining two of your names no longer resets your points, title and achievements in Progress.
+  - Progress: The last seven days in Progress no longer show a rest day as missed when your row of days goes on.
+  - Progress: Progress reads results written in traditional Chinese, Japanese and Korean, and "2又1/4子" is no longer a half-point win.
+  - Progress: A kifu dated in the future no longer brings an achievement for climbing a rank.
+  - Progress: Your list of player names is read however Notepad saved it, and joining two players no longer replaces a list that could not be read.
+  - Progress: Progress no longer starts from zero when its file was locked by another program for a moment.
+  - Progress: Players written with a comma ("Lee, Sedol") can be joined with another name and get their plate on the wall.
+  - Progress: "Your best days" in Progress no longer lists days with 0 points.
+  - Progress: Progress shows your new points and achievements as soon as you come back to its window after training.
+  - Phone app: Fox games under Japanese rules open with 6.5 komi instead of 13, and games without komi stay without.
+  - Phone app: Games are saved again after the app was in the background for a while; before, saving could fail until the app was closed.
+  - Phone app: Undo works in a game against the AI after the app was closed in between, and no longer deletes the rest of an opened game.
+  - Phone app: Game records keep who plays first, their name and Taiwanese, Japanese and Korean characters, and editing the info of a Korean-rules game no longer asks to clear its analysis.
+  - Phone app: Numbers of the old komi no longer come back after Clear analysis or a change of komi.
+  - Phone app: Deleting the last move of a game against the AI no longer leaves the game stuck.
+  - Phone app: Tapping a move in Moves or Problem moves works while KataGo is analysing.
+  - Phone app: Tapping a button twice by accident no longer places a stone on the board behind it.
+  - Phone app: After going back in a game against the AI and playing differently, analysis and Grill Me look at the game you really played.
+  - Phone app: Searching for another Fox player before the first list has come no longer mixes the games of both.
+  - Sgf: Old game files with Chinese, Japanese or accented player names no longer show garbled names.
+  - Sgf: Game files from other programs open completely: passes written as tt, setup stones given as rectangles, text-only pages, komi with a comma, files with several games (the first opens) and files that were cut off.
+  - Board: Rotating or flipping a game keeps its handicap stones, players, marks and analysis; exchanging black and white keeps everything but the analysis.
+  - Board: Deleting, recolouring, moving or inserting a stone no longer mixes up variations, removes handicap stones or loses comments and analysis.
+  - Board: Going to a move number lands on the right move in games with stones set up in the middle.
+  - Gib: GIB files open correctly over a small board, with their result and date, and a damaged one no longer clears the board or switches off analysis.
+  - Save: Save no longer overwrites a file that failed to open, and remembers the file after undo, after trying moves out and for games opened from Open recent.
+  - Analysis: Analysing several files in one go works through all of them again: a broken file is skipped, every game keeps its own komi, and stopping a batch no longer blocks other analysis until a restart.
+  - Menu: Menus no longer show wrong keyboard shortcuts, and Alt+Q gives the main window its board back.
