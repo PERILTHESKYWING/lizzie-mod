@@ -220,6 +220,11 @@ final class RulesLayerTestHarness implements AutoCloseable {
     public void setTitle(String title) {}
 
     @Override
+    public java.awt.Image saveMainBoardToImageOri() {
+      return new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    }
+
+    @Override
     public void tryToResetByoTime() {}
 
     @Override

@@ -5,17 +5,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.gui.BottomToolbar;
 import featurecat.lizzie.gui.LizzieFrame;
 import java.io.File;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JButton;
+import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Undoing an edit and coming back from trying moves show the same game, not a new one. */
 class SameGameRebuiltTest {
@@ -98,6 +103,30 @@ class SameGameRebuiltTest {
     assertTrue(board.cleanedit());
     board.goToMoveNumber(5);
     assertEquals(5, board.getData().moveNumber, "the edit before the trial can be undone");
+  }
+
+  @Test
+  void theAutomaticSaveKeepsTheRealGameWhileMovesAreTried(@TempDir Path folder) throws Exception {
+    Lizzie.config.saveBoardConfig = new JSONObject();
+    Lizzie.config.saveBoard = new JSONObject();
+    setConfig("saveBoardFilename", folder.resolve("save.json").toString());
+    setConfig("runtimeWorkDirectoryOverride", folder.toFile());
+    board.goToMoveNumber(2);
+    Lizzie.frame.tryPlay(false);
+    board.place(4, 4, Stone.BLACK);
+
+    Lizzie.frame.saveAutoGame(1);
+
+    String saved = Files.readString(folder.resolve("save/autoGame1.sgf"));
+    assertTrue(saved.contains("B[ee])(;B[ff];W[gg])"), saved);
+    assertTrue(saved.contains(";B[cc];W[dd]"), saved);
+    Lizzie.frame.tryPlay(false);
+  }
+
+  private static void setConfig(String name, Object value) throws Exception {
+    Field field = Config.class.getDeclaredField(name);
+    field.setAccessible(true);
+    field.set(Lizzie.config, value);
   }
 
   private static String moves() throws Exception {

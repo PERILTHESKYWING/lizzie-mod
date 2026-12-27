@@ -90,6 +90,7 @@ import java.awt.image.BufferedImage;
 import java.awt.image.RenderedImage;
 import java.io.*;
 import java.net.URI;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -14715,10 +14716,11 @@ public class LizzieFrame extends JFrame {
     File imageFile = resolveAutoSaveFile(index, "bmp");
     File sgfFile = resolveAutoSaveFile(index, "sgf");
     try {
-      SGFParser.save(Lizzie.board, sgfFile.getPath(), true);
+      // moves being tried are in the move list; the file keeps the whole game they started from
+      if (isTrying) Files.writeString(sgfFile.toPath(), tryString);
+      else SGFParser.save(Lizzie.board, sgfFile.getPath(), true);
       ImageIO.write((RenderedImage) saveMainBoardToImageOri(), "bmp", imageFile);
     } catch (IOException e1) {
-      // TODO Auto-generated catch block
       e1.printStackTrace();
     }
     try {
