@@ -596,8 +596,8 @@ public class Board {
     LizzieFrame.toolbar.stopAutoAna(false, false);
   }
 
-  public void analyzeAllNodesAfter(BoardHistoryNode node) {
-    // 待完成
+  /** False when the analysis was stopped: the board then stays where it is. */
+  public boolean analyzeAllNodesAfter(BoardHistoryNode node) {
     moveToAnyPosition(node);
     clearAfterMove();
     while (!node.analyzed) {
@@ -605,35 +605,34 @@ public class Board {
         if (Lizzie.config.isAutoAna) {
           Thread.sleep(50);
         } else {
-          return;
+          return false;
         }
       } catch (InterruptedException e) {
-        // TODO Auto-generated catch block
-        // e.printStackTrace();
-        return;
+        return false;
       }
     }
     if (Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()) {
       if (Lizzie.config.autoAnaEndMove != -1) {
         if (Lizzie.config.autoAnaEndMove < Lizzie.board.getHistory().getData().moveNumber) {
           LizzieFrame.toolbar.stopAutoAna(true, false);
-          return;
+          return false;
         }
       }
       if (!node.next().isPresent()) {
         LizzieFrame.toolbar.stopAutoAna(true, false);
-        return;
+        return false;
       }
     }
     if (node.numberOfChildren() > 1) {
       // Variation
       List<BoardHistoryNode> subNodes = node.getVariations();
       for (int i = subNodes.size() - 1; i >= 0; i--) {
-        analyzeAllNodesAfter(subNodes.get(i));
+        if (!analyzeAllNodesAfter(subNodes.get(i))) return false;
       }
     } else if (node.numberOfChildren() == 1) {
-      analyzeAllNodesAfter(node.next().orElse(null));
+      return analyzeAllNodesAfter(node.next().orElse(null));
     }
+    return true;
   }
 
   public void clearAnalyzeStatusAfter(BoardHistoryNode node) {
