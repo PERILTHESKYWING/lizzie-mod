@@ -3,6 +3,7 @@ package featurecat.lizzie.progress;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import featurecat.lizzie.rating.GameStory;
 import featurecat.lizzie.rating.SkillTrack;
@@ -341,6 +342,21 @@ class BookkeeperTest {
     Book.open(folder, "me", FIRST.plusDays(1)).save();
     assertTrue(
         Files.readString(file.resolveSibling(file.getFileName() + ".broken")).endsWith("\"key\""));
+  }
+
+  @Test
+  void aBookThatCannotBeReadJustNowIsLeftAlone() throws Exception {
+    // as when a virus scanner holds the file on Windows; reading this one is an error of the disk
+    Path locked = Path.of("/proc/self/mem");
+    assumeTrue(Files.exists(locked));
+    Book book = Book.open(folder, "me", FIRST);
+    book.save();
+    Files.delete(book.file());
+    Files.createSymbolicLink(book.file(), locked);
+    Book held = Book.open(folder, "me", FIRST);
+    ledger(held, List.of(), List.of(), FIRST);
+    held.save();
+    assertTrue(Files.isSymbolicLink(book.file()), "it was not written over with an empty one");
   }
 
   @Test

@@ -1,6 +1,7 @@
 package featurecat.lizzie.progress;
 
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,6 +75,9 @@ final class Book {
 
   /** The book of nobody that this one took over; it goes once this one is written. */
   private Path adopted;
+
+  /** Something else holds the file just now: what is in it must not be written over. */
+  private boolean held;
 
   final String player;
   LocalDate since;
@@ -186,9 +190,12 @@ final class Book {
   private void load() {
     try {
       read(new JSONObject(Files.readString(file, StandardCharsets.UTF_8)));
-    } catch (IOException | JSONException | DateTimeException e) {
+    } catch (JSONException | DateTimeException | CharacterCodingException e) {
       LOG.warn("Could not read all of {}", file, e);
       keepBroken();
+    } catch (IOException e) {
+      LOG.warn("Could not read {} now", file, e);
+      held = true;
     }
   }
 
@@ -303,6 +310,7 @@ final class Book {
 
   /** Writes the book, and that training goes to it from now on. */
   void save() {
+    if (held) return;
     try {
       write(file, json());
       write(folder.resolve(MINE), new JSONObject().put("player", player));
