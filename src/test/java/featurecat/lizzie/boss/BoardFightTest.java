@@ -30,7 +30,16 @@ class BoardFightTest {
     PlayedGame game =
         new PlayedGame("g", info, start, new int[] {40, 41}, new boolean[] {true, false});
     return new Challenge(
-        boss, game, black, true, boss.isLife() ? Set.of(41) : Set.of(), 6.5, false, 20, 50, false);
+        boss,
+        game,
+        black,
+        true,
+        boss.isLife() ? Set.of(41) : Set.of(),
+        6.5,
+        false,
+        boss == Boss.IMMORTAL ? 24 : 20,
+        50,
+        false);
   }
 
   private BoardFight fight(Challenge challenge, Function<StudyQuery, Says> mind) {
@@ -121,8 +130,7 @@ class BoardFightTest {
               // White's dragon lives until Black has played at A9.
               double white = q.position().get(0) == GoPosition.EMPTY ? 0.2 : -0.95;
               double lead = q.blackToMove() ? 10 : -10;
-              return new Says(
-                  lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
+              return new Says(lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
             });
     fight.start();
     fight.play(0);
@@ -145,8 +153,7 @@ class BoardFightTest {
             challenge(Boss.TIGER, false),
             q -> {
               double lead = q.blackToMove() ? 10 : -10;
-              return new Says(
-                  lead, q.blackToMove() ? 0.97 : -0.97, List.of("C3"), List.of(lead));
+              return new Says(lead, q.blackToMove() ? 0.97 : -0.97, List.of("C3"), List.of(lead));
             });
     fight.start();
     kataGo.until(() -> has(Event.End.class));

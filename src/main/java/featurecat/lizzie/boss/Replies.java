@@ -15,7 +15,8 @@ import java.util.function.DoubleSupplier;
 
 /**
  * The boss's move: drawn from what players of the mountain's rank play, with the boss's own
- * character, and less often the more it loses. The Immortal plays KataGo's best move.
+ * character, and less often the more it loses. The Immortal of the higher mountains plays KataGo's
+ * best move.
  */
 final class Replies {
   /**
@@ -30,12 +31,15 @@ final class Replies {
   private final Challenge challenge;
   private final OpponentStyle style;
   private final DoubleSupplier random;
+  private final Manner manner;
 
   /**
+   * @param manner how the boss's own moves differ from those of its rank
    * @param random uniform in [0, 1)
    */
-  Replies(Challenge challenge, DoubleSupplier random) {
+  Replies(Challenge challenge, Manner manner, DoubleSupplier random) {
     this.challenge = challenge;
+    this.manner = manner;
     this.random = random;
     this.style =
         switch (challenge.boss()) {
@@ -60,7 +64,10 @@ final class Replies {
     int first = StudyQuery.point(best.move(), width, height);
     double[] human = answer.human();
     // Nothing is left to play for, or nobody knows what people play here.
-    if (first < 0 || challenge.boss() == Boss.IMMORTAL || human.length == 0) return first;
+    boolean kataGo =
+        challenge.boss() == Boss.IMMORTAL && ImmortalStones.isKataGo(challenge.level());
+    if (first < 0 || kataGo || human.length == 0) return first;
+    human = manner.odds(position, human);
     byte colour = position.isBlackToMove() ? GoPosition.BLACK : GoPosition.WHITE;
     double most = 0;
     for (int p = 0; p < width * height; p++) most = Math.max(most, human[p]);

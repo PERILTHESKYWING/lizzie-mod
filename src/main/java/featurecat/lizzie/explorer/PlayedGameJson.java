@@ -29,6 +29,8 @@ public final class PlayedGameJson {
             .put("komi", game.komi(6.5));
     if (stones.indexOf("X") >= 0 || stones.indexOf("O") >= 0) json.put("start", stones.toString());
     if (!start.isBlackToMove()) json.put("whiteFirst", true);
+    if (!info.blackRank().isEmpty()) json.put("blackRank", info.blackRank());
+    if (!info.whiteRank().isEmpty()) json.put("whiteRank", info.whiteRank());
     return json;
   }
 
@@ -56,8 +58,8 @@ public final class PlayedGameJson {
         new GameMetadata(
             json.optString("black"),
             json.optString("white"),
-            "",
-            "",
+            json.optString("blackRank"),
+            json.optString("whiteRank"),
             json.optString("date"),
             "",
             "",

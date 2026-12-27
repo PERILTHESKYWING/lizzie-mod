@@ -78,20 +78,33 @@ public final class BoardFight implements Fight {
 
   private boolean tookBack;
 
+  public BoardFight(
+      Challenge challenge, StudyEngine engine, Executor hands, DoubleSupplier random, int visits) {
+    this(challenge, Manner.USUAL, engine, hands, random, visits);
+  }
+
   /**
+   * @param manner how the boss's moves differ from those of its rank, such as {@link Mirror}
    * @param hands runs what an answer changes on the stage's thread
    * @param random uniform in [0, 1)
    * @param visits how long KataGo looks at a position
    */
   public BoardFight(
-      Challenge challenge, StudyEngine engine, Executor hands, DoubleSupplier random, int visits) {
+      Challenge challenge,
+      Manner manner,
+      StudyEngine engine,
+      Executor hands,
+      DoubleSupplier random,
+      int visits) {
     this.challenge = challenge;
     this.engine = engine;
     this.hands = hands;
     this.visits = visits;
     this.terms = challenge.boss().terms();
-    this.replies = new Replies(challenge, random);
-    this.profile = new StudyRank(challenge.level()).profile();
+    this.replies = new Replies(challenge, manner, random);
+    int level = challenge.level();
+    boolean summit = challenge.boss() == Boss.IMMORTAL && !ImmortalStones.isKataGo(level);
+    this.profile = (summit ? ImmortalStones.strength(level) : new StudyRank(level)).profile();
     positions.add(challenge.position());
   }
 
@@ -214,7 +227,9 @@ public final class BoardFight implements Fight {
     ask(asked -> onTheirTurn(moves.size(), asked), this::looked);
   }
 
-  /** The player's turn after {@code plies} moves: which moves are good, and what if they look away. */
+  /**
+   * The player's turn after {@code plies} moves: which moves are good, and what if they look away.
+   */
   private CompletableFuture<Seen> onTheirTurn(int plies, StudyEngine.Job asked) {
     StudyQuery position = asked(plies);
     return deeper(
