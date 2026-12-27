@@ -9,7 +9,7 @@ export function hsb(h, s, b, a = 1) {
   return `rgba(${f(5)},${f(3)},${f(1)},${a})`;
 }
 
-/** How a move is judged: by what its player lost in winrate or in points, whichever is worse. */
+/** How a move is judged by what its player lost in winrate or in points. */
 export const RANKS = [
   { name: 'Best', colour: '#00b400', node: '#00dc00', win: 0, points: 0, dot: 0 },
   { name: 'Good', colour: '#8cca22', node: '#8cca22', win: 1, points: 0.5, dot: 0 },
@@ -31,12 +31,25 @@ export function loss(node) {
   };
 }
 
-/** 0 (best) to 5 (blunder), or -1 without analysis. */
+/**
+ * 0 (best) to 5 (blunder), or -1 without analysis. As on the desktop (MoveRankDefinition, AUTO) the points decide, and
+ * the winrate only from a mistake on: in an even game a move worth half a point less can cost some percent.
+ */
 export function rankOf(node) {
+  return rank(node, 4);
+}
+
+/** The same, but a move that cost enough winrate counts whatever the points say: for the list of problem moves. */
+export function problemOf(node) {
+  return rank(node, 1);
+}
+
+function rank(node, winFrom) {
   const l = loss(node);
   if (!l) return -1;
   for (let i = RANKS.length - 1; i > 0; i--) {
-    if (l.win >= RANKS[i].win || (l.points !== null && l.points >= RANKS[i].points)) return i;
+    if ((i >= winFrom || l.points === null) && l.win >= RANKS[i].win) return i;
+    if (l.points !== null && l.points >= RANKS[i].points) return i;
   }
   return 0;
 }

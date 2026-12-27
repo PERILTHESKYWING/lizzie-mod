@@ -129,6 +129,20 @@ test('cleared numbers do not come back with the look that was under way', async 
   assert.deepEqual(k.mainLine().map((n) => n.analysis), [null, null, null]);
 });
 
+test('a move is judged by its points, as on the desktop, and by the winrate from a mistake on', () => {
+  const k = game(40);
+  const cost = (win, points) => {
+    k.root.analysis = { visits: 9, winrate: 80, score: points === null ? null : 20, moves: [] };
+    k.root.main.analysis = { visits: 9, winrate: 80 - win, score: points === null ? null : 20 - points, moves: [] };
+    return [rankOf(k.root.main), problems(k.mainLine()).length];
+  };
+  assert.deepEqual(cost(8, 1), [1, 1], 'a good move that is listed for the winrate it cost');
+  assert.deepEqual(cost(5, 0.2), [0, 0]);
+  assert.deepEqual(cost(0.5, 3.5), [3, 1]);
+  assert.deepEqual(cost(13, 1), [4, 1]);
+  assert.deepEqual(cost(8, null), [3, 1], 'without points the winrate is all there is');
+});
+
 test('what a move cost, for either colour', () => {
   const k = game(40, 41, 42);
   const [root, b, w, last] = k.mainLine();
@@ -138,7 +152,7 @@ test('what a move cost, for either colour', () => {
   assert.deepEqual(loss(w), { win: 27, points: 7 });
   assert.equal(loss(last), null);
   assert.equal(rankOf(w), 5);
-  assert.equal(rankOf(b), 1);
+  assert.equal(rankOf(b), 0, 'less than half a point is nothing, whatever the winrate says');
   assert.deepEqual(problems(k.mainLine()).map((p) => p.node.number), [2]);
   assert.deepEqual(problems(k.mainLine(), 1), []);
   /* Black: 40 was first and 42 no candidate; White: 41 had half the visits of the first */
