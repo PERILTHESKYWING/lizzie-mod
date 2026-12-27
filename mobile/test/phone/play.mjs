@@ -167,6 +167,17 @@ const CHECKS = {
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.lizzie).fox), '222');
   },
 
+  'a file is opened, and the control that picks it stays on the page until then': async (phone) => {
+    const { page } = phone;
+    const chosen = page.waitForEvent('filechooser');
+    await phone.menu('File', 'Open');
+    const chooser = await chosen;
+    assert.equal(await chooser.element().evaluate((input) => input.isConnected), true);
+    await chooser.setFiles({ name: 'a.sgf', mimeType: '', buffer: Buffer.from('(;SZ[9]PB[李];B[ee];W[cc])') });
+    await phone.until(() => lizzie.kifu.info.black === '李');
+    assert.equal(await page.locator('input[type=file]').count(), 0);
+  },
+
   'the second of two quick taps on a button does nothing behind it': async (phone) => {
     await phone.tap(72);
     await phone.tap(288);
