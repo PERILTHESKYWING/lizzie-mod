@@ -323,7 +323,8 @@ public final class HumanSlGameController implements CoachGame {
         throw new IllegalStateException(
             text(
                 "HumanSlGame.error.liveUrlSgfActive",
-                "AI Coach cannot start while URL-SGF live sync is active. Stop live sync first, then try again."));
+                "AI Coach cannot start while URL-SGF live sync is active. Stop live sync first,"
+                    + " then try again."));
       }
       if (config.fromCurrentPosition) {
         // Keep the original SGF metadata and main line untouched. The first training move is forced
@@ -804,6 +805,10 @@ public final class HumanSlGameController implements CoachGame {
             "HumanSlGame.analysisHidden",
             "This training mode keeps analysis hidden until the game ends."),
         3);
+  }
+
+  void showGameFirstHint() {
+    notifier.accept(text("GrillMe.coachActive", "Finish the AI Coach game first."), 3);
   }
 
   public void showDeleteBlockedHint() {
@@ -1517,7 +1522,8 @@ public final class HumanSlGameController implements CoachGame {
     String message =
         text(
             "HumanSlGame.error.exitRecoveryFailed",
-            "AI Coach stopped, but the foreground engine could not be restored safely. Click Stop and return again to retry.");
+            "AI Coach stopped, but the foreground engine could not be restored safely. Click Stop"
+                + " and return again to retry.");
     try {
       Utils.showMsg(Utils.isBlank(detail) ? message : message + " (" + detail + ")", Lizzie.frame);
     } catch (RuntimeException | Error dialogFailure) {

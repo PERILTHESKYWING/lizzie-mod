@@ -95,7 +95,7 @@ public class InputIndependentMainBoard implements KeyListener {
   }
 
   private void deleteMove() {
-    Lizzie.board.deleteMove();
+    GameEditGuard.delete(board -> board.deleteMove());
   }
 
   private void deleteBranch() {
@@ -132,12 +132,12 @@ public class InputIndependentMainBoard implements KeyListener {
         // }
         if (e.isShiftDown()) {
           if (controlIsPressed(e) && e.isAltDown()) {
-            Lizzie.board.exchangeBlackWhite();
+            GameEditGuard.edit(board -> board.exchangeBlackWhite());
           }
           moveBranchDown();
         } else {
           if (controlIsPressed(e) && e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(1);
+            GameEditGuard.edit(board -> board.SpinAndMirror(1));
           } else nextBranch();
         }
         break;
@@ -151,7 +151,7 @@ public class InputIndependentMainBoard implements KeyListener {
           moveBranchUp();
         } else if (controlIsPressed(e)) {
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(2);
+            GameEditGuard.edit(board -> board.SpinAndMirror(2));
           } else undoToFirstParentWithVariations();
         } else {
 
@@ -171,7 +171,7 @@ public class InputIndependentMainBoard implements KeyListener {
           undoToChildOfPreviousWithVariation();
         } else if (controlIsPressed(e)) {
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(3);
+            GameEditGuard.edit(board -> board.SpinAndMirror(3));
           } else LizzieFrame.undoNoRefresh(10);
         } else {
           if (Lizzie.frame.independentMainBoard.boardRenderer.hasSelectedVariation()) {
@@ -201,7 +201,7 @@ public class InputIndependentMainBoard implements KeyListener {
         } else if (controlIsPressed(e)) {
           // Lizzie.frame.noautocounting();
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(4);
+            GameEditGuard.edit(board -> board.SpinAndMirror(4));
           } else LizzieFrame.redoNoRefresh(10);
         } else {
           if (Lizzie.frame.independentMainBoard.boardRenderer.hasSelectedVariation()) {
@@ -230,7 +230,7 @@ public class InputIndependentMainBoard implements KeyListener {
         break;
 
       case VK_P:
-        Lizzie.board.pass();
+        GameEditGuard.pass();
         break;
 
       case VK_COMMA:
@@ -276,7 +276,7 @@ public class InputIndependentMainBoard implements KeyListener {
         //          Lizzie.frame.subBoardRenderer.clearBranch();
         //          Lizzie.frame.subBoardRenderer.removeHeat();
         //        } else
-        Lizzie.leelaz.toggleHeatmap(false);
+        if (!GameEditGuard.analysisHidden()) Lizzie.leelaz.toggleHeatmap(false);
         break;
 
       case VK_PAGE_UP:
@@ -357,7 +357,7 @@ public class InputIndependentMainBoard implements KeyListener {
         // return;
         // }
         if (controlIsPressed(e)) {
-          Lizzie.board.clear(false);
+          GameEditGuard.edit(board -> board.clear(false));
           if (Lizzie.leelaz.isPondering()) {
             Lizzie.leelaz.ponder();
           }
@@ -450,6 +450,7 @@ public class InputIndependentMainBoard implements KeyListener {
         break;
 
       case VK_ENTER:
+        if (GameEditGuard.coachFirst()) break;
         if (e.isAltDown()) {
           Lizzie.frame.continueAiPlaying(false, true, true, true);
         } else {
