@@ -3068,7 +3068,7 @@ public class LizzieFrame extends JFrame {
     } else {
       Board.ClearStateSnapshot trialState = Lizzie.board.captureClearState();
       isTrying = false;
-      if (!SGFParser.loadFromString(tryString, false)) {
+      if (!SGFParser.putBack(tryString)) {
         isTrying = true;
         return;
       }
@@ -3780,7 +3780,8 @@ public class LizzieFrame extends JFrame {
   }
 
   public void saveOriFile() {
-    if (curFile != null && !curFile.getName().toLowerCase().endsWith(".gib")) {
+    // Trying moves out took the rest of the game off the board: that must not replace the file.
+    if (curFile != null && !isTrying && !curFile.getName().toLowerCase().endsWith(".gib")) {
       if (Lizzie.config.showReplaceFileHint) {
         Box box = Box.createVerticalBox();
         JFontLabel label =
@@ -3916,8 +3917,7 @@ public class LizzieFrame extends JFrame {
       if (files.size() == 1) {
         boolean ponder = Lizzie.leelaz.isPondering() || !Lizzie.leelaz.isLoaded;
         File file = files.get(0);
-        loadFile(file, true, true);
-        curFile = file;
+        if (loadFile(file, true, true)) curFile = file;
         if (Lizzie.frame.analysisTable != null && Lizzie.frame.analysisTable.frame.isVisible()) {
           Lizzie.frame.analysisTable.refreshTable();
         }
@@ -5001,10 +5001,10 @@ public class LizzieFrame extends JFrame {
     try {
       boolean loaded;
       boolean sgfFile = !file.getPath().toLowerCase().endsWith(".gib");
+      rollbackState = KifuLoadRollbackState.capture();
       if (!sgfFile) {
         loaded = GIBParser.load(file.getPath());
       } else {
-        rollbackState = KifuLoadRollbackState.capture();
         loaded = SGFParser.load(file.getPath(), showHint, false);
       }
       if (!loaded) {

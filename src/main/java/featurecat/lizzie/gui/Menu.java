@@ -6715,7 +6715,6 @@ public class Menu extends JMenuBar {
   }
 
   public void updateRecentFileMenu() {
-    // TODO Auto-generated method stub
     SwingUtilities.invokeLater(
         new Runnable() {
           public void run() {
@@ -6734,7 +6733,8 @@ public class Menu extends JMenuBar {
                           () -> actionPerformed(e))) {
                         return;
                       }
-                      Lizzie.frame.loadFile(recentF, true, false);
+                      if (Lizzie.frame.loadFile(recentF, true, false))
+                        LizzieFrame.curFile = recentF;
                     }
                   });
               openRecent.add(recentFile);
