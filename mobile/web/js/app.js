@@ -333,10 +333,16 @@ function after() {
 async function ownership() {
   const node = kifu.current;
   if (node.analysis && node.analysis.ownership) return;
+  const { epoch } = analysis;
   try {
-    if (analysis.far) write(node, await pc.search(kifu.position(node), 100));
+    if (analysis.far) {
+      const found = await pc.search(kifu.position(node), 100);
+      if (epoch !== analysis.epoch) return;
+      write(node, found);
+    }
     if (!node.analysis || !node.analysis.ownership) {
       const look = await kata.look(kifu.position(node));
+      if (epoch !== analysis.epoch) return;
       node.analysis ||= { visits: 1, winrate: 100 * look.blackWin, score: look.blackLead, moves: [] };
       node.analysis.ownership = Array.from(look.ownership);
     }
@@ -579,9 +585,13 @@ function undo() {
 }
 
 async function countNow() {
+  const game = kifu;
+  const node = kifu.current;
   try {
-    const { ownership: owner } = analysis.far ? await pc.search(kifu.position(), 200) : await kata.look(kifu.position());
-    const what = score(owner, kifu);
+    const { ownership: owner } = analysis.far ? await pc.search(game.position(node), 200) : await kata.look(game.position(node));
+    /* you may have gone on while it was counted */
+    if (node !== kifu.current) return;
+    const what = score(owner, game, node);
     ended = what.owner;
     refresh();
     say('Score', inWords(what.result).replace('wins', 'is ahead').replace('The game is a draw.', 'The game is even.'));

@@ -108,6 +108,27 @@ test('a new komi throws the old numbers away', async () => {
   assert.equal(k.current.analysis.score, -0.5);
 });
 
+test('cleared numbers do not come back with the look that was under way', async () => {
+  const k = game(40, 41);
+  const slow = async (...x) => {
+    await new Promise((yes) => setTimeout(yes, 5));
+    return engine(calm)(...x);
+  };
+  const { a } = setUp(k, slow, 2);
+  a.toggle(true);
+  while (!k.current.analysis) await new Promise((yes) => setTimeout(yes, 1));
+  a.toggle(false);
+  a.reset(k);
+  await new Promise((yes) => setTimeout(yes, 20));
+  assert.deepEqual(k.mainLine().map((n) => n.analysis), [null, null, null]);
+  /* nor from a run through the whole game */
+  a.whole(k, 3);
+  while (!k.root.analysis) await new Promise((yes) => setTimeout(yes, 1));
+  a.reset(k);
+  await new Promise((yes) => setTimeout(yes, 20));
+  assert.deepEqual(k.mainLine().map((n) => n.analysis), [null, null, null]);
+});
+
 test('what a move cost, for either colour', () => {
   const k = game(40, 41, 42);
   const [root, b, w, last] = k.mainLine();
