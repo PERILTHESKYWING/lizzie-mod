@@ -212,7 +212,8 @@ final class Bookkeeper {
   static boolean half(String result) {
     if (result == null) return false;
     String r = result.trim().toUpperCase(Locale.ROOT);
-    return r.matches("[BW]\\+0?\\.(5|50|25)") || r.contains("半目") || r.contains("1/4子");
+    // "2又1/4子" is four and a half points
+    return r.matches("[BW]\\+0?\\.(5|50|25)") || r.matches("[^0-9又]*(半目|1/4\\s*子).*");
   }
 
   /** Decided by counting the board, not by resigning or the clock. */

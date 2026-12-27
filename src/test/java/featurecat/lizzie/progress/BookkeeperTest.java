@@ -297,11 +297,12 @@ class BookkeeperTest {
 
   @Test
   void resultsAreRead() {
-    for (String half : List.of("B+0.5", "W+0.50", "b+.5", "W+0.25", "黑胜半目")) {
+    for (String half : List.of("B+0.5", "W+0.50", "b+.5", "W+0.25", "黑胜半目", "白胜1/4子")) {
       assertTrue(Bookkeeper.half(half), half);
       assertTrue(Bookkeeper.counted(half), half);
     }
-    for (String no : List.of("B+10.5", "B+R", "B+T", "")) assertFalse(Bookkeeper.half(no), no);
+    for (String no : List.of("B+10.5", "B+R", "B+T", "", "黑胜2又1/4子", "白胜3目半"))
+      assertFalse(Bookkeeper.half(no), no);
     assertTrue(Bookkeeper.counted("W+12.5"));
     for (String no : List.of("B+R", "B+T", "W+Resign", "", "?")) {
       assertFalse(Bookkeeper.counted(no), no);
