@@ -85,8 +85,8 @@ export async function remove(id) {
   await run('readwrite', (s) => s.delete(id));
 }
 
-/** The files of the training tools: [{path, text}]. */
-export const files = async () => (await run('readonly', (s) => s.getAll(), 'files').catch(() => null)) || [];
+/** The files of the training tools: [{path, text}]; null when they cannot be read now, which is not the same as none. */
+export const files = () => run('readonly', (s) => s.getAll(), 'files').catch(() => null);
 export const keepFile = (path, text) => run('readwrite', (s) => s.put({ path, text }), 'files');
 export const dropFile = (path) => run('readwrite', (s) => s.delete(path), 'files');
 
