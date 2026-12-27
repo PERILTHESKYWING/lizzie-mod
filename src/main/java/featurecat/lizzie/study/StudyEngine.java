@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import org.json.JSONObject;
@@ -61,6 +62,7 @@ public final class StudyEngine implements AutoCloseable {
 
   // guarded by this
   private Link link;
+  private long answers;
   private int waiting;
   private ScheduledFuture<?> stop;
   private boolean closed;
@@ -133,15 +135,22 @@ public final class StudyEngine implements AutoCloseable {
       StudyQuery query, Job job, Function<JSONObject, T> reader, CompletableFuture<T> done) {
     T answer = null;
     Throwable failure = null;
+    Link running = null;
+    long before = 0;
     try {
       if (job.isCancelled()) throw new CancellationException();
-      Link running = running();
+      running = running();
+      before = answers();
       if (job.isCancelled()) throw new CancellationException();
       JSONObject reply =
           running.request(query.json().put("id", "study-" + nextId.incrementAndGet()), TIMEOUT);
+      answered();
       if (reply.has("error")) throw new java.io.IOException("KataGo: " + reply.optString("error"));
       if (job.isCancelled()) throw new CancellationException();
       answer = reader.apply(reply);
+    } catch (TimeoutException e) {
+      failure = e;
+      dropIfDead(running, before);
     } catch (Exception e) {
       failure = e;
     } finally {
@@ -164,6 +173,26 @@ public final class StudyEngine implements AutoCloseable {
       started.close();
       throw new CancellationException();
     }
+  }
+
+  private synchronized long answers() {
+    return answers;
+  }
+
+  private synchronized void answered() {
+    answers++;
+  }
+
+  /**
+   * KataGo can break without ending. An engine that answered nobody in all the time one question
+   * waited is taken for such a one, and the next question starts another.
+   */
+  private void dropIfDead(Link asked, long before) {
+    synchronized (this) {
+      if (link != asked || answers != before) return;
+      link = null;
+    }
+    asked.close();
   }
 
   private synchronized void settled() {

@@ -130,5 +130,5 @@ export function note(text) {
   clearTimeout(toast);
   toast = setTimeout(() => {
     box.hidden = true;
-  }, 2200);
+  }, Math.max(2200, 55 * text.length));
 }

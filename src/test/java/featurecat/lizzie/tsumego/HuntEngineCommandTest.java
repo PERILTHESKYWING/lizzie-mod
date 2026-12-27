@@ -56,6 +56,23 @@ class HuntEngineCommandTest {
   }
 
   @Test
+  void aFewWideSearchesAtOnceKeepTheConfigsThreadsEach() {
+    assertEquals(
+        command("-override-config", "numAnalysisThreads=8,numSearchThreadsPerAnalysisThread=16"),
+        HuntEngineCommand.atOnce(command(), 12, f -> EXAMPLE_CONFIG));
+    assertEquals(
+        command("-override-config", "numAnalysisThreads=4,numSearchThreads=4"),
+        HuntEngineCommand.atOnce(
+            command(), 12, f -> List.of("numAnalysisThreads = 1", "numSearchThreads = 4")));
+    assertEquals(
+        command("-override-config", "numAnalysisThreads=32,numSearchThreads=1"),
+        HuntEngineCommand.atOnce(
+            command(), 12, f -> List.of("numAnalysisThreads = 32", "numSearchThreads = 1")));
+    List<String> own = command("-override-config", "numSearchThreads=2");
+    assertSame(own, HuntEngineCommand.atOnce(own, 12, f -> EXAMPLE_CONFIG));
+  }
+
+  @Test
   void anOverrideOfTheUsersOwnIsKept() {
     List<String> tuned =
         HuntEngineCommand.tuned(

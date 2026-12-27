@@ -240,7 +240,10 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   variation out (now 12).
 - Study tools (Train menu, `gui/StudyMenu`): `study/` (no `Lizzie.*`) holds one shared KataGo analysis engine with the human
   network next to its own (`StudyEngine`: starts at the first question, 12 at once, stops after 4 min idle; the board's
-  engine is never touched), immutable queries (`StudyQuery`), `HumanLens` (what a rank or `proyear_` plays; kept in
+  engine is never touched; started by `analysis/StudyLaunch`, since the AI Coach's own way of starting it, one position at
+  a time and 19x19 only, breaks KataGo without a word at the first question about another board: on 2026-12-27 the phone's
+  first question did just that; an engine that answers nobody while a question runs out of time is replaced), immutable
+  queries (`StudyQuery`), `HumanLens` (what a rank or `proyear_` plays; kept in
   `<workdir>/study/human-views.jsonl`) and `GameMoves` (main-line moves with their loss from the game's own analysis).
   `gui/StudyHome` is all `LizzieFrame` holds: `StudyPanel` (docked column, one `StudyTool` at a time) and the tools, which
   see the window only through `StudyDesk`. Look: `StudyUi` (Barlow Semi Condensed, OFL, few large sizes, the wood tone as
@@ -293,7 +296,9 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   checks every position first, since KataGo stops at some it cannot make sense of. `PhoneGames` writes SGF files to
   `<workdir>/phone-games`: the id at a file's end finds it again, and deleting on the phone leaves the file. New
   questions go into `PhoneQuestions` with an answer for phones that know less: phone and computer update apart.
-  Without the computer the phone's own chip runs the networks (`mobile/web/engine/gpu.js`, WebGPU), or its processor.
+  Without the computer the phone's own chip runs the networks (`mobile/web/engine/gpu.js`, WebGPU), or its processor; what
+  it is at when the computer comes goes over (`Analysis.arrived`). What the phone does here is in `logs/app.log`: `phone/`
+  logs under `LogCategories.REMOTE`, as INFO of a class's own name is not written there.
 - The phone gets in without any click on the computer (XIAO, 2026-12-27: "the phone cant connect ... i closed a popup for
   the first time on the pc, can u make it NEVER happen again", "i dont want to have to click anything on pc"). Closing
   Windows' question about the network leaves a rule that blocks everything coming in to the exe (for UDP and TCP, by its

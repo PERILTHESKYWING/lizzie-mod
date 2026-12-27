@@ -7,10 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -118,6 +121,73 @@ class StudyEngineTest {
       engine.ask(QUERY, job).join();
       assertEquals(2, starts.get());
     }
+  }
+
+  @Test
+  void anEngineThatNeverAnswersIsReplacedAtTheNextQuestion() {
+    List<String> events = Collections.synchronizedList(new ArrayList<>());
+    StudyEngine.Starter starter =
+        () -> {
+          int number = (int) events.stream().filter("start"::equals).count();
+          events.add("start");
+          return link(
+              () -> {
+                if (number == 0) throw new TimeoutException("no answer");
+                return FakeEngine.lead(4);
+              },
+              () -> events.add("close"));
+        };
+    try (StudyEngine engine = new StudyEngine(starter)) {
+      StudyEngine.Job job = new StudyEngine.Job();
+      assertThrows(CompletionException.class, () -> engine.ask(QUERY, job).join());
+      assertEquals(List.of("start", "close"), events);
+      assertEquals(4, engine.ask(QUERY, job).join().lead());
+      assertEquals(List.of("start", "close", "start"), events);
+    }
+  }
+
+  @Test
+  void anEngineThatIsOnlyBusyIsKept() throws Exception {
+    AtomicInteger starts = new AtomicInteger();
+    AtomicInteger asked = new AtomicInteger();
+    CountDownLatch waits = new CountDownLatch(1);
+    CountDownLatch late = new CountDownLatch(1);
+    StudyEngine.Starter starter =
+        () -> {
+          starts.incrementAndGet();
+          return link(
+              () -> {
+                if (asked.getAndIncrement() > 0) return FakeEngine.lead(4);
+                waits.countDown();
+                late.await(10, TimeUnit.SECONDS);
+                throw new TimeoutException("too much to do");
+              },
+              () -> {});
+        };
+    try (StudyEngine engine = new StudyEngine(starter)) {
+      StudyEngine.Job job = new StudyEngine.Job();
+      var slow = engine.ask(QUERY, job);
+      assertTrue(waits.await(10, TimeUnit.SECONDS));
+      engine.ask(QUERY, job).join();
+      late.countDown();
+      assertThrows(CompletionException.class, slow::join);
+      engine.ask(QUERY, job).join();
+      assertEquals(1, starts.get());
+    }
+  }
+
+  private static StudyEngine.Link link(Callable<JSONObject> answers, Runnable closing) {
+    return new StudyEngine.Link() {
+      @Override
+      public JSONObject request(JSONObject query, Duration timeout) throws Exception {
+        return answers.call();
+      }
+
+      @Override
+      public void close() {
+        closing.run();
+      }
+    };
   }
 
   @Test

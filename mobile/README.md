@@ -132,7 +132,7 @@ scans it (`lib/jsqr.js`). `pc.js` opens a WebRTC data channel straight to the ad
 | `do` | What it asks | Answer |
 | --- | --- | --- |
 | `hello` | with `key`, first on every connection | `name`, `port`, `addresses` (kept, as they change) |
-| `wake` | start the engine | when it is ready |
+| `wake` | start the engine (only older phones ask; now it is a `search` of the empty 19x19 board, which no engine breaks on) | when it is ready |
 | `search` | a position with `visits`; also `ownership`, `policy`, `profile`, `only` or `without` some moves | `winrate`, `lead`, `moves` (and what was asked for), for the side to move |
 | `look` | what `profile` (`rank_5k`) would play (only older phones ask) | `policy`, `lead`, `ownership` |
 | `turn` | the coach's opponent is to move: `level`, `handicap` | KataGo's own answer, shortened |
@@ -150,7 +150,8 @@ scans it (`lib/jsqr.js`). `pc.js` opens a WebRTC data channel straight to the ad
 Texts over 60,000 letters go in pieces, both ways: `+` and a part, the last one `.` and the rest.
 
 An answer with `error` says what went wrong. Without the computer the phone uses its own networks; when it comes back,
-an analysis that is still on moves over to it. Games wait in `outbox.js` until they were taken.
+an analysis that is still on moves over to it, of the board as of a whole game, and looks deeper there. Whoever presses
+Analyze or Auto analysis has the computer looked for at once. Games wait in `outbox.js` until they were taken.
 
 How the two find each other. Nothing is pressed or set up for it on the computer, which only has to be on and awake, with
 Lizzie open:

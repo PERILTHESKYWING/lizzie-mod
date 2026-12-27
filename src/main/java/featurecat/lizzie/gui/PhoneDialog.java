@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.phone.PhoneHost;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -24,7 +25,7 @@ import org.slf4j.LoggerFactory;
 
 /** The window that connects a phone: the code to scan, and whether the phone is there. */
 final class PhoneDialog extends JDialog {
-  private static final Logger LOG = LoggerFactory.getLogger(PhoneDialog.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   /** The phone's app; the code comes after it. */
   static final String APP = "https://periltheskywing.github.io/lizzie-mod/#pc=";

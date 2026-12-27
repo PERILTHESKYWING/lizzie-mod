@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.logging.LogCategories;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -16,7 +17,7 @@ import org.slf4j.LoggerFactory;
  * (STUN). A phone that is not at home sends its first packet there. Lives on the link's thread.
  */
 final class Outside {
-  private static final Logger LOG = LoggerFactory.getLogger(Outside.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   static final List<String> SERVERS =
       List.of("stun.l.google.com:19302", "stun.cloudflare.com:3478");

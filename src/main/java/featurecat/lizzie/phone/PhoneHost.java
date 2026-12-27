@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.logging.LogCategories;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.InetAddress;
@@ -27,7 +28,7 @@ import org.slf4j.LoggerFactory;
  * reads the {@link State}.
  */
 public final class PhoneHost implements AutoCloseable {
-  private static final Logger LOG = LoggerFactory.getLogger(PhoneHost.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   /** Where the identity is kept between two starts of the app. */
   public interface Vault {

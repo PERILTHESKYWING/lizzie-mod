@@ -77,6 +77,8 @@ function computer(says) {
   return home;
 }
 const found = (q, lead = 2, point = 40) => ({ visits: q.visits, winrate: 0.6, lead, moves: [{ point, visits: q.visits, winrate: 0.6, lead, prior: 0.5, line: [point] }], ownership: Array(q.size ** 2).fill(0.5) });
+/** The question that starts the engine; the games in here are played on small boards. */
+const wakes = (q) => q.do === 'search' && q.size === 19;
 const paired = async (says) => {
   const home = computer(says);
   assert.ok(home.pc.pair(`https://example.org/#pc=${CODE}`));
@@ -152,7 +154,14 @@ test('an engine that cannot start is not asked for again at once', async () => {
   assert.equal(await home.pc.wake(), false);
   assert.equal(home.pc.trouble, 'No engine is set up.');
   assert.equal(await home.pc.wake(), false);
-  assert.equal(home.asked.filter((q) => q.do === 'wake').length, 1);
+  assert.equal(home.asked.filter(wakes).length, 1);
+});
+
+test('the engine is woken with a board every engine takes', async () => {
+  const { pc, asked } = await paired((q) => (q.do === 'search' ? found(q) : {}));
+  assert.equal(await pc.wake(), true);
+  const { do: what, size, moves, visits } = asked.at(-1);
+  assert.deepEqual({ what, size, moves, visits }, { what: 'search', size: 19, moves: [], visits: 1 });
 });
 
 const analysing = (k, pc, look) => new Analysis({ shows: () => ({ kifu: k, node: k.current }), onChange: () => {}, onState: () => {}, look, lanes: () => 1, pc });
@@ -170,7 +179,7 @@ test('the computer goes deeper step by step up to its limit', async () => {
   await over(a);
   assert.equal(k.current.analysis.visits, 3000);
   assert.equal(k.current.analysis.score, -2);
-  const searches = asked.filter((q) => q.do === 'search');
+  const searches = asked.filter((q) => q.do === 'search' && !wakes(q));
   assert.deepEqual(searches.map((q) => q.visits), [100, 400, 1600, 3000]);
   assert.deepEqual(searches[0].moves, [BLACK, 20]);
   a.follow();
@@ -183,7 +192,7 @@ test('a whole game goes on when the computer comes back', async () => {
   for (const p of [20, 21, 22, 23, 24, 25]) k.play(p);
   let gone = false;
   home.says = (q) => {
-    if (q.do === 'search' && !gone) {
+    if (q.do === 'search' && !wakes(q) && !gone) {
       gone = true;
       setTimeout(() => {
         home.leave();
@@ -196,6 +205,47 @@ test('a whole game goes on when the computer comes back', async () => {
   const a = analysing(k, home.pc, none);
   assert.equal(await a.whole(k, 1, 300), true);
   assert.ok(k.mainLine().every((n) => n.analysis.visits === 300));
+  assert.equal(home.lines.length, 2);
+});
+
+/** A look of the phone's own network, slow enough for things to happen meanwhile. */
+const own = async () => {
+  await wait(2);
+  return { policy: Float32Array.from({ length: 82 }, () => 1 / 82), blackLead: 0, blackWin: 0.5, ownership: new Float32Array(81) };
+};
+
+test('a computer that comes while the phone analyses the game takes over, and looks deeper', async () => {
+  const home = computer((q) => (q.do === 'search' ? found(q) : {}));
+  home.there = false;
+  home.pc.pair(`https://example.org/#pc=${CODE}`);
+  await home.pc.call();
+  const k = new Kifu({ size: 9 });
+  for (let p = 20; p < 40; p++) k.play(p);
+  const a = analysing(k, home.pc, own);
+  home.changed = () => home.pc.linked && a.arrived();
+  const run = a.whole(k, 1, 300);
+  await until(() => a.auto.done > 2);
+  assert.equal(a.auto.far, false);
+  home.there = true;
+  home.pc.call();
+  assert.equal(await run, true);
+  assert.ok(k.mainLine().every((n) => n.analysis.visits === 300));
+});
+
+test('whoever starts an analysis does not wait for the next look at the computer', async () => {
+  const home = computer((q) => (q.do === 'search' ? found(q) : {}));
+  home.there = false;
+  home.pc.pair(`https://example.org/#pc=${CODE}`);
+  assert.equal(await home.pc.call(), false);
+  const k = new Kifu({ size: 9 });
+  k.play(20);
+  const a = analysing(k, home.pc, own);
+  a.limit = 5000;
+  a.farLimit = 100;
+  home.changed = () => home.pc.linked && !a.far && a.arrived();
+  home.there = true;
+  a.toggle(true);
+  await until(() => k.current.analysis && k.current.analysis.visits === 100 && !a.running);
   assert.equal(home.lines.length, 2);
 });
 
