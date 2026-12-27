@@ -2,13 +2,10 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.DragonSpine;
 import featurecat.lizzie.explorer.GoPosition;
-import java.awt.AlphaComposite;
 import java.awt.Color;
-import java.awt.Composite;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -55,7 +52,7 @@ final class DragonFilms {
       StudyBoard.Grid grid = screen.grid();
       double square = grid.square();
       double thick = 1.5 * square;
-      List<DragonBody.Node> nodes = new ArrayList<>(DragonFigure.bed(frame, false));
+      List<DragonBody.Node> nodes = new ArrayList<>(DragonFigure.bed(frame));
       double river = DragonBody.along(nodes).length();
       DragonBody.Node from = nodes.get(nodes.size() - 1);
       List<double[]> way = smooth(spine, grid);
@@ -67,17 +64,20 @@ final class DragonFilms {
       double inX = first[0] - Math.cos(turn) * before;
       double inY = first[1] - Math.sin(turn) * before;
       double far = Math.hypot(inX - from.x(), inY - from.y());
-      double lift = Math.min(far * 0.22, frame.height * 0.16);
-      nodes.add(
-          new DragonBody.Node(
-              from.x() + (inX - from.x()) * 0.22,
-              from.y() + (inY - from.y()) * 0.22 + lift * 0.55,
-              between(from.thick(), thick, 0.4)));
-      nodes.add(
-          new DragonBody.Node(
-              from.x() + (inX - from.x()) * 0.6,
-              from.y() + (inY - from.y()) * 0.6 - lift * 0.35,
-              between(from.thick(), thick, 0.8)));
+      // It leaves the water the way it lies in it and turns in one wide bend.
+      double[] end = DragonBody.along(nodes).point(river);
+      double on = Math.min(far * 0.4, from.thick() * 2.2);
+      double[] a = {from.x() + Math.cos(end[2]) * on, from.y() + Math.sin(end[2]) * on};
+      double back = Math.min(far * 0.35, 5 * square);
+      double[] b = {inX - Math.cos(turn) * back, inY - Math.sin(turn) * back};
+      for (int i = 1; i < 6; i++) {
+        double t = i / 6.0;
+        nodes.add(
+            new DragonBody.Node(
+                bend(from.x(), a[0], b[0], inX, t),
+                bend(from.y(), a[1], b[1], inY, t),
+                between(from.thick(), thick, Math.min(1, t * 1.3))));
+      }
       nodes.add(new DragonBody.Node(inX, inY, thick));
       for (double[] p : way) nodes.add(new DragonBody.Node(p[0], p[1], thick));
       body = DragonBody.along(nodes);
@@ -89,6 +89,11 @@ final class DragonFilms {
       for (int i = 0; i < stones.length; i++) {
         at[i] = body.nearest(grid.x(stones[i]), grid.y(stones[i]), tail);
       }
+    }
+
+    private static double bend(double a, double b, double c, double d, double t) {
+      double u = 1 - t;
+      return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
     }
 
     /** The spine without its corners: a body does not turn on the spot. */
@@ -148,7 +153,7 @@ final class DragonFilms {
       List<Object> now = List.of(frame, screen.grid());
       if (!now.equals(courseFor)) {
         course = new Course(screen, frame, spine, stones);
-        river = DragonBody.along(DragonFigure.bed(frame, false));
+        river = DragonBody.along(DragonFigure.bed(frame));
         courseFor = now;
       }
       return course;
@@ -233,8 +238,14 @@ final class DragonFilms {
     public void paint(Graphics2D g, Screen screen, double now) {
       Course way = course(screen);
       BossView view = screen.view();
-      double here = 1 - StudyMotion.part(now, LEAVES, LEAVES + 700);
-      if (here > 0) paintValley(g, screen, now, here);
+      double comes = StudyMotion.part(now, LEAVES - 100, LEAVES + 900);
+      if (comes < 1) {
+        java.awt.Shape clip = g.getClip();
+        g.clipRect(0, 0, view.width(), Math.max(0, BossMist.line(view.height(), comes)));
+        paintValley(g, screen, now);
+        g.setClip(clip);
+        BossMist.rise(g, screen.art(), view.width(), view.height(), comes);
+      }
       if (now < LEAVES) return;
       if (now < LIES) {
         double t = smooth(StudyMotion.part(now, LEAVES, LIES));
@@ -267,18 +278,14 @@ final class DragonFilms {
     }
 
     /** The valley alone, in the morning mist; then scales run down the river. */
-    private void paintValley(Graphics2D g, Screen screen, double now, double alpha) {
+    private void paintValley(Graphics2D g, Screen screen, double now) {
       BossView view = screen.view();
-      Composite old = g.getComposite();
-      if (alpha < 1) {
-        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
-      }
       double slide = smooth(StudyMotion.part(now, 700, LEAVES - 150));
       int x = (int) Math.round(frame.x * slide);
       int y = (int) Math.round(frame.y * slide);
       screen.art().draw(g, DragonFigure.SCENERY, x, y, frame.width, frame.height);
       double shown = StudyMotion.part(now, SCALES, LEAVES - 250);
-      if (shown > 0) {
+      if (shown > 0 && now < LEAVES) {
         Graphics2D moved = (Graphics2D) g.create();
         moved.translate(x - frame.x, y - frame.y);
         river.paint(moved, screen.art(), 0, river.length() * smooth(shown), 0, DragonFigure::skin);
@@ -287,7 +294,6 @@ final class DragonFilms {
       Rectangle band = view.band();
       BossMist.open(g, screen.art(), view.width(), band.y, StudyMotion.part(now, 0, 1500));
       paintBand(g, view, now);
-      g.setComposite(old);
     }
 
     private void paintBand(Graphics2D g, BossView view, double now) {

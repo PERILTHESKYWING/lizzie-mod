@@ -27,23 +27,40 @@ final class Replies {
   /** Moves a player of the rank hardly ever plays are left out: there the network only guesses. */
   private static final double RARE = 0.004;
 
-  private final Challenge challenge;
   private final OpponentStyle style;
+  private final boolean strongest;
   private final DoubleSupplier random;
 
   /**
+   * The boss's own.
+   *
    * @param random uniform in [0, 1)
    */
   Replies(Challenge challenge, DoubleSupplier random) {
-    this.challenge = challenge;
-    this.random = random;
-    this.style =
+    this(
         switch (challenge.boss()) {
           case TIGER, DRAGON -> new NearStyle(challenge.target());
           case MONKEY -> OpponentStyles.TERRITORY;
           case TORTOISE -> OpponentStyles.SOLID;
           default -> OpponentStyles.NATURAL;
-        };
+        },
+        challenge.boss() == Boss.IMMORTAL,
+        random);
+  }
+
+  private Replies(OpponentStyle style, boolean strongest, DoubleSupplier random) {
+    this.style = style;
+    this.strongest = strongest;
+    this.random = random;
+  }
+
+  /**
+   * What a player of the rank would do in the player's place, who knows what the fight is about.
+   */
+  static Replies ofPlayer(Challenge challenge, DoubleSupplier random) {
+    OpponentStyle style =
+        challenge.target().isEmpty() ? OpponentStyles.NATURAL : new NearStyle(challenge.target());
+    return new Replies(style, false, random);
   }
 
   /**
@@ -60,7 +77,7 @@ final class Replies {
     int first = StudyQuery.point(best.move(), width, height);
     double[] human = answer.human();
     // Nothing is left to play for, or nobody knows what people play here.
-    if (first < 0 || challenge.boss() == Boss.IMMORTAL || human.length == 0) return first;
+    if (first < 0 || strongest || human.length == 0) return first;
     byte colour = position.isBlackToMove() ? GoPosition.BLACK : GoPosition.WHITE;
     double most = 0;
     for (int p = 0; p < width * height; p++) most = Math.max(most, human[p]);

@@ -19,9 +19,16 @@ public final class Climb {
    *
    * @param won how often the player won
    * @param lost how often they lost since they last won
+   * @param marks how well they won at best, from 1 to 3; 0 before the first win
    */
-  public record Record(int won, int lost) {
-    static final Record NONE = new Record(0, 0);
+  public record Record(int won, int lost, int marks) {
+    static final Record NONE = new Record(0, 0, 0);
+
+    Record and(Answer fight) {
+      if (!fight.ok()) return new Record(won, lost + 1, marks);
+      int now = fight.right().matches("[1-3]") ? Integer.parseInt(fight.right()) : 1;
+      return new Record(won + 1, 0, Math.max(marks, now));
+    }
   }
 
   private final int level;
@@ -48,9 +55,7 @@ public final class Climb {
     for (Answer fight : fights) {
       Boss boss = Boss.of(fight.answer());
       if (boss == null || fight.level() != level) continue;
-      Record was = records.getOrDefault(boss, Record.NONE);
-      records.put(
-          boss, fight.ok() ? new Record(was.won() + 1, 0) : new Record(was.won(), was.lost() + 1));
+      records.put(boss, records.getOrDefault(boss, Record.NONE).and(fight));
     }
     return new Climb(level, first, records, fights.size());
   }

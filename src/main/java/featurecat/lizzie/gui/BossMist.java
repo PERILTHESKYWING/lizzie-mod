@@ -7,8 +7,8 @@ import java.awt.image.BufferedImage;
 
 /**
  * The mist of the mountain: it lies where nothing is known yet. One soft edge as wide as the
- * picture, with two bands of mist that drift along it; it sinks to open a picture and rises to close
- * it.
+ * picture, with two bands of mist that drift along it; it sinks to open a picture, and rises to put
+ * another one in its place.
  */
 final class BossMist {
   /** The height of the soft edge, as a share of the picture's. */
@@ -26,8 +26,8 @@ final class BossMist {
     java.awt.Shape clip = g.getClip();
     g.clipRect(0, 0, width, height);
     int soft = (int) Math.round(height * SOFT);
-    double sunk = t * t * (3 - 2 * t);
-    int edge = (int) Math.round(-soft * 0.72 + (height + soft * 1.1) * sunk);
+    double sunk = Math.pow(t, 1.35);
+    int edge = (int) Math.round(-soft * 0.3 + (height + soft * 0.7) * sunk);
     BufferedImage veil = art.picture("veil");
     g.drawImage(veil, 0, edge, width, soft, null);
     if (edge + soft < height) {
@@ -37,6 +37,22 @@ final class BossMist {
     band(g, art, width, 260 + 210 * t, edge - soft * 0.25, 0.9);
     band(g, art, width, 760 - 240 * t, edge + soft * 0.3, 0.9);
     g.setClip(clip);
+  }
+
+  /** The line between two pictures while mist rises from the foot of the screen to its top. */
+  static int line(int height, double t) {
+    double soft = height * SOFT;
+    return (int) Math.round(height + soft - (height + 2 * soft) * t);
+  }
+
+  /** The mist on that line: above it is the old picture, below it the new one. */
+  static void rise(Graphics2D g, BossArt art, int width, int height, double t) {
+    if (t <= 0 || t >= 1) return;
+    int soft = (int) Math.round(height * SOFT);
+    int line = line(height, t);
+    g.drawImage(art.picture("fog"), 0, line - soft, width, 2 * soft, null);
+    band(g, art, width, 300 + 160 * t, line - soft * 0.95, 0.85);
+    band(g, art, width, 820 - 190 * t, line - soft * 0.05, 0.85);
   }
 
   private static void band(

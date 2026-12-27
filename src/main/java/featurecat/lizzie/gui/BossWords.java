@@ -55,6 +55,24 @@ final class BossWords {
     return StudyTexts.get(change > 0 ? "Boss.gained" : "Boss.gave", number(Math.abs(change)));
   }
 
+  /** What is said of the move that cost the most. */
+  static String turn(Boss boss, Turn turn) {
+    if (boss.isLife()) return StudyTexts.get("Boss.turn.life");
+    return StudyTexts.get("Boss.turn", number(turn.lost()));
+  }
+
+  /** What is said when a third, or two thirds, of the way are behind the player. */
+  static String stage(Boss boss, int stage) {
+    return StudyTexts.get(
+        boss.isLife() ? "Boss." + boss.id() + ".stage" + stage : "Boss.stage" + stage);
+  }
+
+  /** What came of a fight, in a few words. */
+  static String result(Boss boss, Event.End end) {
+    if (end.why() == Event.Why.GAVE_UP) return StudyTexts.get("Boss.gaveUp");
+    return StudyTexts.get("Boss." + boss.id() + (end.won() ? ".won" : ".lost"));
+  }
+
   /** The stones a move captured. */
   private static int taken(Turn turn) {
     if (turn.point() < 0) return 0;

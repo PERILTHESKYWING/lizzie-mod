@@ -48,7 +48,7 @@ public record WeakGroup(PlayedGame game, int moves, List<Group> groups) {
   }
 
   /** The groups that are not dead, the weakest first. */
-  static List<Group> groups(GoPosition position, StudyAnswer answer) {
+  public static List<Group> groups(GoPosition position, StudyAnswer answer) {
     int width = position.width();
     if (answer.ownership().length != width * position.height()) return List.of();
     List<Group> parts = new ArrayList<>();

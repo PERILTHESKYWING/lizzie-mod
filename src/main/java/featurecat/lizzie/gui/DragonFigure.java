@@ -27,11 +27,8 @@ final class DragonFigure implements BossFigure {
   /** The middle of the river and its width in the painting, from the far hills on. */
   private static final double[][] BED = {
     {574, 207, 20}, {546, 224, 32}, {500, 246, 46}, {462, 270, 60}, {444, 297, 68},
-    {456, 322, 74}, {496, 344, 82}, {543, 367, 92}, {578, 396, 104}, {590, 428, 112}
+    {456, 322, 74}, {496, 344, 82}, {542, 366, 92}, {580, 390, 102}, {612, 416, 106}
   };
-
-  /** The river goes on to here below the bend, for a dragon that leaves it. */
-  private static final double[][] ON = {{574, 462, 118}, {536, 500, 116}};
 
   /** How far up the valley the body is lost in the haze, in thicknesses from the far end. */
   private static final double FAR = 1.1;
@@ -68,15 +65,12 @@ final class DragonFigure implements BossFigure {
   }
 
   /** The places of the river on the stage, from its far end to the bend. */
-  static List<DragonBody.Node> bed(Rectangle frame, boolean on) {
+  static List<DragonBody.Node> bed(Rectangle frame) {
     double scale = frame.width / (double) WIDE;
     List<DragonBody.Node> bed = new ArrayList<>();
-    for (double[][] part : on ? new double[][][] {BED, ON} : new double[][][] {BED}) {
-      for (double[] p : part) {
-        bed.add(
-            new DragonBody.Node(
-                frame.x + p[0] * scale, frame.y + p[1] * scale, p[2] * scale * 0.86));
-      }
+    for (double[] p : BED) {
+      bed.add(
+          new DragonBody.Node(frame.x + p[0] * scale, frame.y + p[1] * scale, p[2] * scale * 0.84));
     }
     return bed;
   }
@@ -90,7 +84,7 @@ final class DragonFigure implements BossFigure {
 
   private DragonBody body(Rectangle frame) {
     if (body == null || !frame.equals(bodyFor)) {
-      body = DragonBody.along(bed(frame, false));
+      body = DragonBody.along(bed(frame));
       bodyFor = frame;
     }
     return body;

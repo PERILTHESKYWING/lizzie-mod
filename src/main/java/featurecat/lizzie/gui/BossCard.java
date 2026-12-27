@@ -6,17 +6,11 @@ import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
 import java.awt.Color;
-import java.awt.Cursor;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Point;
-import java.awt.Rectangle;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
-import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JComponent;
 
@@ -34,12 +28,12 @@ final class BossCard extends JComponent {
     void leave();
   }
 
-  private record Key(Rectangle area, Runnable press) {}
+  /** A button under the result of a fight. */
+  record Choice(String words, Runnable press) {}
 
   private final Hands hands;
-  private final List<Key> keys = new ArrayList<>();
+  private final BossKeys keys = new BossKeys(this);
   private final StudyMotion motion = new StudyMotion();
-  private Point mouse;
   private Fight fight;
   private String line = "";
   private Color tone = XianjingStyle.PAPER;
@@ -54,48 +48,24 @@ final class BossCard extends JComponent {
   private boolean slim;
   private Runnable retry;
 
+  /** What came of the fight; "" while it goes on. */
+  private String result = "";
+
+  private List<Choice> choices = List.of();
+
   BossCard(Hands hands) {
     this.hands = hands;
-    MouseAdapter mice =
-        new MouseAdapter() {
-          @Override
-          public void mouseMoved(MouseEvent event) {
-            over(event.getPoint());
-          }
-
-          @Override
-          public void mouseExited(MouseEvent event) {
-            over(null);
-          }
-
-          @Override
-          public void mousePressed(MouseEvent event) {
-            for (Key key : List.copyOf(keys)) {
-              if (key.area().contains(event.getPoint())) {
-                key.press().run();
-                return;
-              }
-            }
-          }
-        };
-    addMouseListener(mice);
-    addMouseMotionListener(mice);
   }
 
   void slim(boolean slim) {
     this.slim = slim;
   }
 
-  private void over(Point at) {
-    mouse = at;
-    boolean on = at != null && keys.stream().anyMatch(key -> key.area().contains(at));
-    setCursor(Cursor.getPredefinedCursor(on ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
-    repaint();
-  }
-
   /** A new fight: the line says what it is about. */
   void meet(Fight next) {
     fight = next;
+    result = "";
+    choices = List.of();
     open = 0;
     looking = false;
     retry = null;
@@ -136,6 +106,21 @@ final class BossCard extends JComponent {
     repaint();
   }
 
+  /**
+   * The fight is over.
+   *
+   * @param result in a few large words
+   * @param line one line more, or ""
+   * @param choices what to do now, the best one first
+   */
+  void result(String result, String line, List<Choice> choices) {
+    this.result = result;
+    this.choices = List.copyOf(choices);
+    looking = false;
+    retry = null;
+    say(line, XianjingStyle.PAPER);
+  }
+
   /** What the boss's last move left for the player to take. */
   void open(Fight of, double open) {
     this.open = open;
@@ -173,8 +158,7 @@ final class BossCard extends JComponent {
   }
 
   void stage(Fight of, int stage) {
-    say(
-        StudyTexts.get("Boss." + of.boss().id() + ".stage" + stage), XianjingStyle.CELADON);
+    say(BossWords.stage(of.boss(), stage), XianjingStyle.CELADON);
   }
 
   void failed(Throwable why, Runnable again) {
@@ -186,7 +170,7 @@ final class BossCard extends JComponent {
 
   @Override
   protected void paintComponent(Graphics graphics) {
-    keys.clear();
+    keys.begin();
     if (fight == null) return;
     Graphics2D g = (Graphics2D) graphics.create();
     try {
@@ -206,14 +190,24 @@ final class BossCard extends JComponent {
     int width = getWidth() - 2 * pad;
     Boss boss = fight.boss();
     write(g, BossWords.name(boss), true, 24, XianjingStyle.PAPER, pad, 40);
-    String number = BossWords.measure(boss, shown);
-    int size = 58;
-    write(g, number, true, size, XianjingStyle.PAPER, pad, 108);
-    double after = pad + width(g, number, true, size) + 14;
-    write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
-    paintBar(g, pad, 128, width, 14);
-    paintLine(g, pad, 184, width, 24);
+    if (!result.isEmpty()) {
+      int big = fitting(g, result, 44, width);
+      write(g, result, true, big, XianjingStyle.PAPER, pad, 96);
+      paintLine(g, pad, 146, width, 22);
+    } else {
+      String number = BossWords.measure(boss, shown);
+      int size = 58;
+      write(g, number, true, size, XianjingStyle.PAPER, pad, 108);
+      double after = pad + width(g, number, true, size) + 14;
+      write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
+      paintBar(g, pad, 128, width, 14);
+      paintLine(g, pad, 184, width, 24);
+    }
     int y = getHeight() - 28 - 46;
+    if (!choices.isEmpty()) {
+      choose(g, pad, y, width, 46, 18);
+      return;
+    }
     int x = pad;
     if (retry != null) x += key(g, StudyTexts.get("Boss.again"), x, y, 46, this::again) + 12;
     if (fight.canGoBack()) {
@@ -227,14 +221,23 @@ final class BossCard extends JComponent {
     int pad = 14;
     int width = getWidth() - 2 * pad;
     Boss boss = fight.boss();
-    String number = BossWords.measure(boss, shown);
-    write(g, number, true, 32, XianjingStyle.PAPER, pad, 36);
-    double after = pad + width(g, number, true, 32) + 9;
-    write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
-    paintBar(g, pad, 46, width, 10);
-    paintLine(g, pad, 80, width, 18);
-    int high = 40;
+    if (!result.isEmpty()) {
+      write(g, result, true, fitting(g, result, 30, width), XianjingStyle.PAPER, pad, 38);
+      paintLine(g, pad, 66, width, 17);
+    } else {
+      String number = BossWords.measure(boss, shown);
+      write(g, number, true, 32, XianjingStyle.PAPER, pad, 36);
+      double after = pad + width(g, number, true, 32) + 9;
+      write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
+      paintBar(g, pad, 46, width, 10);
+      paintLine(g, pad, 80, width, 18);
+    }
+    int high = 44;
     int y = getHeight() - high - 10;
+    if (!choices.isEmpty()) {
+      choose(g, pad, y, width, high, 16);
+      return;
+    }
     int x = pad;
     if (retry != null) x += key(g, StudyTexts.get("Boss.again"), x, y, high, this::again) + 8;
     if (fight.canGoBack()) x += key(g, StudyTexts.get("Boss.back"), x, y, high, hands::back) + 8;
@@ -298,21 +301,25 @@ final class BossCard extends JComponent {
     }
   }
 
+  /** The choices after a fight: side by side, as wide as their words need. */
+  private void choose(Graphics2D g, int x, int y, int width, int height, int size) {
+    int needed = -10;
+    for (Choice choice : choices) needed += BossKeys.width(g, choice.words(), size) + 10;
+    int text = needed > width ? size - 2 : size;
+    int at = x;
+    for (Choice choice : choices) {
+      at += keys.put(g, choice.words(), at, y, height, text, at == x, choice.press()) + 10;
+    }
+  }
+
+  private static int fitting(Graphics2D g, String words, int size, int width) {
+    int fits = size;
+    while (fits > 20 && width(g, words, true, fits) > width) fits -= 2;
+    return fits;
+  }
+
   private int key(Graphics2D g, String words, int x, int y, int height, Runnable press) {
-    int size = slim ? 16 : 18;
-    int width = (int) Math.ceil(width(g, words, true, size)) + (slim ? 24 : 36);
-    Rectangle area = new Rectangle(x, y, width, height);
-    boolean over = mouse != null && area.contains(mouse);
-    g.setColor(over ? XianjingStyle.SELECTED : XianjingStyle.LACQUER_RAISED);
-    g.fill(new RoundRectangle2D.Double(x, y, width, height, 14, 14));
-    g.setFont(StudyUi.font(words, true, size));
-    g.setColor(XianjingStyle.PAPER);
-    g.drawString(
-        words,
-        (float) (x + (width - g.getFontMetrics().stringWidth(words)) / 2.0),
-        StudyUi.baseline(g.getFontMetrics(), y + height / 2f));
-    keys.add(new Key(area, press));
-    return width;
+    return keys.put(g, words, x, y, height, slim ? 16 : 18, false, press);
   }
 
   private static double width(Graphics2D g, String words, boolean strong, int size) {
