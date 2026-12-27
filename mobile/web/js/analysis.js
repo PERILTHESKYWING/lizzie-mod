@@ -6,7 +6,7 @@ import { Lost } from './pc.js';
 const KEPT = 24;
 /** At most this often the screen hears of a running search. */
 const BEAT = 250;
-/** Positions the computer gets at once; it can take a few more, for the board. */
+/** Positions the computer gets at once: more than it looks at together, so it never waits for the next. */
 const FAR_LANES = 10;
 /** The first answer of the computer comes at once, the next ones go deeper. */
 const FIRST = 100;
@@ -31,7 +31,7 @@ export class Analysis {
     /** Goes up when results of before no longer count. */
     this.epoch = 0;
     this.running = null;
-    /** {done, total, visits, waking, lost} of the whole-game run, or null. */
+    /** {done, total, far, waking, lost} of the whole-game run, or null; far: on the computer. */
     this.auto = null;
     this.error = null;
     this.searches = new Map();
@@ -42,6 +42,7 @@ export class Analysis {
   toggle(on = !this.on) {
     this.on = on;
     this.error = null;
+    if (on) this.reach();
     this.follow();
     this.onState();
   }
@@ -59,6 +60,18 @@ export class Analysis {
     if (this.pc && this.pc.linked) this.pc.wake().then((runs) => runs && this.on && this.follow());
     if (node.analysis && node.analysis.visits >= this.limit) return;
     this.ponder(kifu, node);
+  }
+
+  /** Whoever starts something wants the computer now, not when it is next looked for. */
+  reach() {
+    if (this.pc && !this.pc.linked) this.pc.call();
+  }
+
+  /** The computer has come: it takes over what the phone is at. */
+  arrived() {
+    if (this.on) this.follow();
+    /* the run goes over by itself once the engine there answers, see `whole` */
+    if (this.auto) this.pc.wake();
   }
 
   /** Whether the computer does the work. */
@@ -153,35 +166,33 @@ export class Analysis {
 
   /**
    * Looks at every position of the main line that has had fewer visits than this: `near` on the
-   * phone, `far` on the computer. Resolves with whether it got to the end.
+   * phone, `far` on the computer. A computer that comes while the phone is at it does the rest, and
+   * what the phone has looked at too, as it looks deeper. Resolves with whether it got to the end.
    */
   async whole(kifu, near, far = near) {
     this.halt();
-    const run = { done: 0, total: 0, visits: near, stopped: false, waking: !!this.pc && this.pc.linked && !this.far };
+    const run = { done: 0, total: 0, far: this.far, stopped: false, waking: !!this.pc && this.pc.linked && !this.far };
     this.auto = run;
     this.error = null;
+    this.reach();
     this.onState();
     if (run.waking) {
       await this.pc.wake();
       run.waking = false;
       if (run.stopped) return false;
     }
-    const away = this.far;
-    if (away) run.visits = far;
-    const enough = away ? far * 0.95 : near;
-    const todo = kifu.mainLine().filter((n) => !n.analysis || n.analysis.visits < enough);
-    run.total = todo.length;
-    this.onState();
+    let todo = [];
     const finished = () => {
       run.done++;
       this.onState();
     };
     const { epoch } = this;
     const lane = async () => {
-      while (todo.length && !run.stopped) {
+      const stop = () => run.stopped || this.far;
+      while (todo.length && !stop()) {
         const node = todo.shift();
         const s = this.search(kifu, node);
-        await s.run(near, { stop: () => run.stopped });
+        await s.run(near, { stop });
         if (keep(node, s)) this.onChange(node);
         finished();
       }
@@ -210,7 +221,14 @@ export class Analysis {
       }
     };
     try {
-      await Promise.all(Array.from({ length: away ? FAR_LANES : this.lanes() }, away ? farLane : lane));
+      do {
+        run.far = this.far;
+        const enough = run.far ? far * 0.95 : near;
+        todo = kifu.mainLine().filter((n) => !n.analysis || n.analysis.visits < enough);
+        Object.assign(run, { done: 0, total: todo.length });
+        this.onState();
+        await Promise.all(Array.from({ length: run.far ? FAR_LANES : this.lanes() }, run.far ? farLane : lane));
+      } while (!run.stopped && !run.far && this.far);
     } catch (error) {
       if (!run.stopped) this.fail(error);
       run.stopped = true;

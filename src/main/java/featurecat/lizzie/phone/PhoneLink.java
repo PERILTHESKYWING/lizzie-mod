@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.logging.LogCategories;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -40,7 +41,7 @@ import org.slf4j.LoggerFactory;
  * it.
  */
 public final class PhoneLink implements AutoCloseable {
-  private static final Logger LOG = LoggerFactory.getLogger(PhoneLink.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   /** A phone that is there says something every few seconds. */
   private static final long GONE = 20_000;

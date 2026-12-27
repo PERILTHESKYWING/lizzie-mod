@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.logging.LogCategories;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -20,7 +21,7 @@ import org.slf4j.LoggerFactory;
  * goes on; deleting it on the phone leaves the file here.
  */
 public final class PhoneGames implements AutoCloseable {
-  private static final Logger LOG = LoggerFactory.getLogger(PhoneGames.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
   private static final Pattern ID = Pattern.compile("[a-z0-9]{4,24}");
   private static final Pattern DAY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
   private static final int LONGEST_TITLE = 80;

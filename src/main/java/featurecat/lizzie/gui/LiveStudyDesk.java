@@ -23,7 +23,6 @@ import featurecat.lizzie.study.StudyQuery;
 import featurecat.lizzie.theme.Theme;
 import featurecat.lizzie.training.GameResult;
 import featurecat.lizzie.training.GrillPuzzle;
-import featurecat.lizzie.tsumego.HuntEngineCommand;
 import featurecat.lizzie.util.AnalysisEngineCommandHelper;
 import featurecat.lizzie.util.KataGoAutoSetupHelper;
 import featurecat.lizzie.util.Utils;
@@ -133,7 +132,8 @@ final class LiveStudyDesk implements StudyDesk {
     if (!command.isSuccess()) throw new IOException(command.getMessage());
     Path human = HumanSlGameController.resolveDefaultHumanModel();
     HumanSlAnalysisRunner runner =
-        new HumanSlAnalysisRunner(moreAtOnce(command.getCommand()), human);
+        new HumanSlAnalysisRunner(
+            command.getCommand(), human, HumanSlAnalysisRunner.LaunchProfile.STUDY);
     return new StudyEngine.Link() {
       @Override
       public JSONObject request(JSONObject query, Duration timeout) throws Exception {
@@ -149,17 +149,6 @@ final class LiveStudyDesk implements StudyDesk {
         runner.close();
       }
     };
-  }
-
-  /** The command with more positions searched at once, when its config is known to allow it. */
-  private static String moreAtOnce(String command) {
-    List<String> parts = Utils.splitCommand(command);
-    if (parts.contains("-override-config")) return command;
-    List<String> tuned = HuntEngineCommand.tuned(parts, HuntEngineCommand.FILES);
-    int added = tuned.indexOf("-override-config");
-    return added < 0 || added + 1 >= tuned.size()
-        ? command
-        : command + " -override-config " + tuned.get(added + 1);
   }
 
   @Override

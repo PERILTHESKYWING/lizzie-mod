@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.util.NetworkProxy;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -39,7 +40,7 @@ import org.xml.sax.helpers.DefaultHandler;
  * it belongs on a thread of its own.
  */
 final class HomeRouter implements Door {
-  private static final Logger LOG = LoggerFactory.getLogger(HomeRouter.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   /** A router forgets the port after this many seconds unless it is asked again. */
   static final int LEASE = 3600;

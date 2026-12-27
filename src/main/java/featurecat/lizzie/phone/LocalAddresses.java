@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.logging.LogCategories;
 import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.Inet4Address;
@@ -16,7 +17,7 @@ import org.slf4j.LoggerFactory;
 
 /** Where this computer is on the networks it is part of. */
 final class LocalAddresses {
-  private static final Logger LOG = LoggerFactory.getLogger(LocalAddresses.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   /** More only make the code on the screen harder to read. */
   private static final int MOST = 4;

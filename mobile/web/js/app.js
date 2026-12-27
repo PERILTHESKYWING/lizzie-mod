@@ -60,12 +60,16 @@ const table = new MoveTable($('moves'), { onPick: show });
 const problems = new ProblemList($('problems'), { onGo: (node) => go(node), onAnalyse: () => autoAnalysis() });
 /** Lizzie on your computer, once it is paired. */
 let there = false;
+let trouble = null;
 const pc = new Pc({ onChange: () => {
   if (pc.linked && !there) {
     outbox.send();
-    if (analysis.on) analysis.follow();
+    analysis.arrived();
   }
   there = pc.linked;
+  /* whoever counts on the computer should know why the phone thinks itself */
+  if (pc.trouble && pc.trouble !== trouble) note(`KataGo on ${pc.name} does not start, so the phone analyses: ${pc.trouble}`);
+  trouble = pc.trouble;
   refresh();
 } });
 const strip = new CoachStrip($('coach'), {
@@ -208,7 +212,7 @@ function paintStatus() {
   if (coming) left = coming;
   else if (trouble) left = trouble;
   else if (analysis.auto) {
-    left = analysis.auto.waking ? `${pc.name} is starting KataGo` : analysis.auto.lost ? `Looking for ${pc.name}…` : `Auto analysis ${analysis.auto.done} of ${analysis.auto.total}`;
+    left = analysis.auto.waking ? `${pc.name} is starting KataGo` : analysis.auto.lost ? `Looking for ${pc.name}…` : `Auto analysis ${analysis.auto.done} of ${analysis.auto.total}${!pc.paired ? '' : analysis.auto.far ? ' on your PC' : ' on the phone'}`;
     stop = true;
   } else if (match && match.thinking) left = `${match.name} is thinking`;
   else [left, right] = playing() && !analysis.on ? ['', ''] : standing(kifu.current);

@@ -65,6 +65,13 @@ class HumanSlAnalysisRunnerTest {
     assertEquals("8", effective.getProperty("nnMaxBatchSize"));
   }
 
+  @Test
+  void theStudyToolsLookAtManyPositionsAtOnce() throws Exception {
+    Properties effective = bundledPolicyConfiguration(HumanSlAnalysisRunner.LaunchProfile.STUDY);
+    assertEquals("12", effective.getProperty("numAnalysisThreads"));
+    assertEquals("1", effective.getProperty("numSearchThreadsPerAnalysisThread"));
+  }
+
   private Properties bundledPolicyConfiguration(HumanSlAnalysisRunner.LaunchProfile profile)
       throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {

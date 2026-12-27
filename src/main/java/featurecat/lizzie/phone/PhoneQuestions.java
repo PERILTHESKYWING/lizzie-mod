@@ -1,6 +1,7 @@
 package featurecat.lizzie.phone;
 
 import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyAnswer;
 import featurecat.lizzie.study.StudyEngine;
@@ -26,7 +27,7 @@ import org.slf4j.LoggerFactory;
  * Points are numbers, row by row from the top left, with -1 for a pass.
  */
 public final class PhoneQuestions implements PhoneLink.Questions {
-  private static final Logger LOG = LoggerFactory.getLogger(PhoneQuestions.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   /** Answers what this package knows nothing of, such as the player's progress. */
   @FunctionalInterface
@@ -121,9 +122,12 @@ public final class PhoneQuestions implements PhoneLink.Questions {
     return new JSONObject().put("id", id).put("error", text);
   }
 
-  /** Starts the engine, so the phone knows when it can count on it. */
+  /**
+   * Starts the engine, so the phone knows when it can count on it. The question is about the usual
+   * board, which every engine takes, whatever it is set up for.
+   */
   private void wake(Object id, PhoneLink.Phone phone) {
-    StudyQuery empty = StudyQuery.of(new GoPosition(9, 9), "chinese", 7);
+    StudyQuery empty = StudyQuery.of(new GoPosition(19, 19), "chinese", 7);
     answer(id, empty.visits(1), phone, a -> new JSONObject());
   }
 

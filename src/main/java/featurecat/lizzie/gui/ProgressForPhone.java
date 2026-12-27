@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.phone.PhoneQuestions;
 import featurecat.lizzie.progress.PlayDays;
 import featurecat.lizzie.progress.Pocket;
@@ -35,7 +36,7 @@ import org.slf4j.LoggerFactory;
  * own}) owns all of it; reading and grading is the {@link ProgressFeed}'s.
  */
 final class ProgressForPhone implements PhoneQuestions.More {
-  private static final Logger LOG = LoggerFactory.getLogger(ProgressForPhone.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   /** The phone asks again and again while Progress is open; after this long it is closed. */
   static final long REST_MILLIS = 10 * 60_000;

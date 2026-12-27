@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.util.NetworkProxy;
 import java.io.IOException;
 import java.net.URI;
@@ -28,7 +29,7 @@ import org.slf4j.LoggerFactory;
  * <p>One thread owns all connections. An idle one costs a packet of two bytes every 40 seconds.
  */
 final class MeetingPoints implements AutoCloseable {
-  private static final Logger LOG = LoggerFactory.getLogger(MeetingPoints.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
 
   /** The phone's app knows the same ones ({@code mobile/web/js/meeting.js}). */
   static final List<URI> PUBLIC =

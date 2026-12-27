@@ -397,11 +397,15 @@ export class Pc {
     else wait.yes(said);
   }
 
-  /** Starts the engine over there. Resolves with whether it runs. */
+  /**
+   * Starts the engine over there, with a question about an empty board. Resolves with whether it
+   * runs. Lizzie has a word of its own for this, "wake", but until December 2026 it asked KataGo
+   * about a board of 9x9, on which an engine that was set up for 19x19 broke.
+   */
   wake() {
     if (this.awake) return Promise.resolve(true);
     if (!this.linked || Date.now() - this.failed < AGAIN) return Promise.resolve(false);
-    this.waking ||= this.ask({ do: 'wake' }).then(() => {
+    this.waking ||= this.ask({ do: 'search', size: 19, komi: 7, moves: [], visits: 1 }).then(() => {
       this.answered = Date.now();
       this.trouble = null;
       return true;

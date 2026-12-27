@@ -109,6 +109,15 @@ class PhoneQuestionsTest {
   }
 
   @Test
+  void theEngineIsWokenWithTheBoardEveryEngineTakes() throws Exception {
+    katago = query -> FakeEngine.lead(0);
+    JSONObject answer = ask(new JSONObject().put("id", 7).put("do", "wake"));
+    assertEquals("{\"id\":7}", answer.toString());
+    assertEquals(19, link.asked.get(0).getInt("boardXSize"));
+    assertEquals(1, link.asked.get(0).getInt("maxVisits"));
+  }
+
+  @Test
   void aLookSaysWhatAPlayerOfTheRankWouldDo() throws Exception {
     katago = query -> FakeEngine.human("Q16", 0.25).put("ownership", new JSONArray());
     JSONObject answer = ask(question("look").put("profile", "rank_3k"));

@@ -82,6 +82,28 @@ public final class HuntEngineCommand {
     return override(command, total, 1, searchKey);
   }
 
+  /**
+   * The command for somebody who looks at one position and now and then at a whole game: every
+   * search keeps the threads its config gives it, and up to {@code most} run at once, as far as
+   * {@link #tuned}'s limits allow. On an RTX 5070 Ti one position is searched 1.45 times as fast
+   * with 16 threads as with 8, and many at once hardly slower. The same list when it cannot tell.
+   */
+  public static List<String> atOnce(List<String> command, int most, Reader reader) {
+    Map<String, String> config = config(command, reader);
+    if (config == null) {
+      return command;
+    }
+    String searchKey = searchKey(config);
+    int searches = number(config.get(ANALYSIS_THREADS));
+    int threads = number(config.get(searchKey));
+    if (searches <= 0 || threads <= 0) {
+      return command;
+    }
+    int cap = Math.min(MAX_THREADS, MAX_GROWTH * searches * threads);
+    int wanted = Math.max(searches, Math.min(most, cap / threads));
+    return override(command, wanted, threads, searchKey);
+  }
+
   /** The command with exactly these threads (for measuring); the same list when it cannot. */
   public static List<String> withThreads(
       List<String> command, int searches, int threads, Reader reader) {

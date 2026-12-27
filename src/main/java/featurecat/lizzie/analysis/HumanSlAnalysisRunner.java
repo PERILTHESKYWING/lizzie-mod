@@ -7,6 +7,7 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.training.HumanSlPlaySettings;
 import featurecat.lizzie.training.PositionReview;
+import featurecat.lizzie.tsumego.HuntEngineCommand;
 import featurecat.lizzie.util.CommandLaunchHelper;
 import featurecat.lizzie.util.KataGoRuntimeHelper;
 import featurecat.lizzie.util.Utils;
@@ -70,7 +71,9 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
 
   public enum LaunchProfile {
     DEFAULT,
-    POLICY_SUPPLEMENT
+    POLICY_SUPPLEMENT,
+    /** For the study tools and the phone, see {@link StudyLaunch}. */
+    STUDY
   }
 
   @FunctionalInterface
@@ -169,6 +172,8 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
                         "numAnalysisThreads", "4",
                         "numSearchThreadsPerAnalysisThread", "1",
                         "nnMaxBatchSize", "32"));
+      } else if (launchProfile == LaunchProfile.STUDY) {
+        launchCommands = StudyLaunch.of(launchCommands, preparedCommands, HuntEngineCommand.FILES);
       }
     } catch (IllegalStateException e) {
       unavailableReason = usefulMessage(e, "HumanSL engine launch configuration is invalid.");

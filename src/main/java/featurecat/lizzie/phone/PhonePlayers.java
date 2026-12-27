@@ -1,5 +1,6 @@
 package featurecat.lizzie.phone;
 
+import featurecat.lizzie.logging.LogCategories;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -9,7 +10,7 @@ import org.slf4j.LoggerFactory;
 
 /** The numbers of Fox's players by their names, which a page on the phone cannot ask Fox for. */
 public final class PhonePlayers implements AutoCloseable {
-  private static final Logger LOG = LoggerFactory.getLogger(PhonePlayers.class);
+  private static final Logger LOG = LoggerFactory.getLogger(LogCategories.REMOTE);
   private static final int LONGEST_NAME = 60;
 
   /** Where the numbers come from: "" for a name nobody has. */
