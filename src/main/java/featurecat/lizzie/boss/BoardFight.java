@@ -17,6 +17,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -63,6 +64,8 @@ public final class BoardFight implements Fight {
 
   /** The position after the player's move. */
   private StudyAnswer after;
+
+  private Reading afterwards;
 
   /** The measure at the start, and after the player's last move: where the bar stands. */
   private double first = Double.NaN;
@@ -189,30 +192,59 @@ public final class BoardFight implements Fight {
     moves.add(point);
   }
 
+  /**
+   * What KataGo says about a position.
+   *
+   * @param idle the same after the player has looked away for one move, with the boss to move; null
+   *     where nobody's life depends on it
+   */
+  private record Seen(StudyAnswer answer, StudyAnswer idle) {}
+
   /** Looks at the board on the player's turn, while they think. */
   private void look() {
     reading = null;
     look = null;
     question = this::look;
-    ask(
-        asked ->
-            deeper(
-                engine.compare(query(), visits, asked),
-                answer -> measure(read(answer, true)) <= terms.lost(),
-                asked),
-        this::looked);
+    ask(asked -> onTheirTurn(moves.size(), asked), this::looked);
   }
 
-  private void looked(StudyAnswer answer) {
-    look = answer;
-    reading = read(answer, true);
+  /** The player's turn after {@code plies} moves: which moves are good, and what if they look away. */
+  private CompletableFuture<Seen> onTheirTurn(int plies, StudyEngine.Job asked) {
+    StudyQuery position = asked(plies);
+    return deeper(
+        looks -> {
+          CompletableFuture<StudyAnswer> answer = engine.compare(position, looks, asked);
+          if (!terms.life()) return answer.thenApply(a -> new Seen(a, null));
+          return answer.thenCombine(
+              engine.ask(position.play("pass").visits(looks), asked), Seen::new);
+        },
+        seen -> lost(read(seen, true)));
+  }
+
+  private void looked(Seen seen) {
+    look = seen.answer();
+    reading = read(seen, true);
     double measure = measure(reading);
     if (Double.isNaN(first)) first = bar = measure;
     double open = turns.isEmpty() || measure - bar < terms.slip() ? 0 : measure - bar;
     listener.accept(new Event.Look(reading, open));
-    if (measure <= terms.lost()) end(false, Event.Why.REACHED);
-    else if (turns.size() >= terms.moves()) end(measure > terms.even(), Event.Why.MOVES);
+    if (lost(reading) && !isKo()) end(false, Event.Why.REACHED);
+    else if (turns.size() >= terms.moves()) end(reading.lead() > 0, Event.Why.MOVES);
     else weigh();
+  }
+
+  /** A fight for a group is not lost while what the player got for it is worth more. */
+  private boolean lost(Reading of) {
+    return measure(of) <= terms.lost() && of.lead() < 0;
+  }
+
+  private boolean won(Reading of) {
+    return measure(of) >= terms.won() && of.lead() > 0;
+  }
+
+  /** Nobody is dead or safe while a ko can still be taken back. */
+  private boolean isKo() {
+    return position().koPoint() >= 0;
   }
 
   /** Looks at the board after a move, before the boss answers it. */
@@ -230,41 +262,56 @@ public final class BoardFight implements Fight {
     ask(
         asked ->
             deeper(
-                engine.ask(position.visits(visits), asked),
-                answer -> !opening && measure(read(answer, false)) >= terms.won(),
-                asked),
-        answer -> {
-          after = answer;
+                looks ->
+                    engine
+                        .ask(position.visits(looks), asked)
+                        .thenCompose(answer -> ifTheyLookAway(position, answer, looks, asked)),
+                seen -> !opening && won(read(seen, false))),
+        seen -> {
+          after = seen.answer();
+          afterwards = read(seen, false);
           if (opening) go();
           else weigh();
         });
   }
 
+  /** What comes of it if the boss answers as KataGo would, and the player plays elsewhere. */
+  private CompletableFuture<Seen> ifTheyLookAway(
+      StudyQuery position, StudyAnswer answer, int looks, StudyEngine.Job asked) {
+    String next = answer.best().map(StudyAnswer.Move::move).orElse("pass");
+    if (!terms.life() || next.equals("pass")) {
+      return CompletableFuture.completedFuture(new Seen(answer, terms.life() ? answer : null));
+    }
+    return engine
+        .ask(position.play(next).play("pass").visits(looks), asked)
+        .thenApply(idle -> new Seen(answer, idle));
+  }
+
   /** The look at the board before the player's move, asked for again. */
   private void relook() {
-    ask(asked -> engine.compare(asked(moves.size() - 1), visits, asked), this::looked);
+    ask(asked -> onTheirTurn(moves.size() - 1, asked), this::looked);
   }
 
   /** An answer that would end the fight is only believed after a longer look. */
-  private CompletableFuture<StudyAnswer> deeper(
-      CompletableFuture<StudyAnswer> first, Predicate<StudyAnswer> ends, StudyEngine.Job asked) {
-    StudyQuery position = query();
-    return first.thenCompose(
-        answer ->
-            ends.test(answer)
-                ? engine.ask(position.visits(DEEPER * visits), asked)
-                : CompletableFuture.completedFuture(answer));
+  private CompletableFuture<Seen> deeper(
+      IntFunction<CompletableFuture<Seen>> look, Predicate<Seen> ends) {
+    return look.apply(visits)
+        .thenCompose(
+            seen ->
+                ends.test(seen)
+                    ? look.apply(DEEPER * visits)
+                    : CompletableFuture.completedFuture(seen));
   }
 
   /** Says what the player's move did, once both looks are there. */
   private void weigh() {
     if (state != State.LOOKING || after == null || reading == null) return;
-    Reading now = read(after, false);
+    Reading now = afterwards;
     Turn turn = turn(moves.get(moves.size() - 1), now);
     turns.add(turn);
     double from = bar;
     bar = measure(now);
-    won = bar >= terms.won();
+    won = won(now) && !isKo();
     state = State.THEIRS;
     listener.accept(new Event.Blow(turn, from, bar));
     int reached = (int) Math.floor(progress() * 3);
@@ -420,9 +467,12 @@ public final class BoardFight implements Fight {
     return query;
   }
 
-  private Reading read(StudyAnswer answer, boolean playerToMove) {
-    boolean owner = challenge.boss() == Boss.TIGER;
-    return Reading.of(answer, playerToMove, challenge.target(), owner);
+  private Reading read(Seen seen, boolean playerToMove) {
+    double life =
+        seen.idle() == null
+            ? Double.NaN
+            : Reading.life(seen.idle(), challenge.target(), challenge.boss() == Boss.DRAGON);
+    return Reading.of(seen.answer(), playerToMove, life);
   }
 
   private <T> void ask(Function<StudyEngine.Job, CompletableFuture<T>> what, Consumer<T> answered) {
