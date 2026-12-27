@@ -107,6 +107,24 @@ public final class PhoneStudy {
     if (home.panel().tool() != strength) home.panel().open(strength);
   }
 
+  /** Puts the boss fights into the page, which was asked to open them. */
+  public static void bosses(HTMLElement holder) {
+    BossWindow.current().into(holder);
+  }
+
+  public static void bossesFit(int width, int height) {
+    BossWindow.current().fit(width, height);
+  }
+
+  /** The way back: ends a film, or leaves the fight; false when the page itself is to close. */
+  public static boolean bossesBack() {
+    return BossWindow.current().room().escape();
+  }
+
+  public static void bossesHide() {
+    BossWindow.current().hide();
+  }
+
   /** Puts the practice window's board and its column into the page, which was asked to open it. */
   public static void practice(HTMLElement board, HTMLElement panel) {
     if (practising) return;
