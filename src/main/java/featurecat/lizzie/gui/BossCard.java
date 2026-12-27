@@ -169,7 +169,8 @@ final class BossCard extends JComponent {
                 () -> {
                   choices = List.of();
                   next.run();
-                }));
+                }),
+            new Choice(StudyTexts.get("Boss.leave"), hands::leave));
     repaint();
   }
 

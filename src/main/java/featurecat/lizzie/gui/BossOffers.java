@@ -5,6 +5,7 @@ import featurecat.lizzie.boss.TailFight;
 import featurecat.lizzie.boss.Trick;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.study.StudyQuery;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,6 +16,11 @@ import java.util.List;
 final class BossOffers {
   /** From one stone to the next when a trick is played out. */
   private static final int BEAT = 480;
+
+  /** Rings on the wood: what tempts or was wrong, and what is right. */
+  static final Color WRONG = StudyUi.MARK;
+
+  static final Color RIGHT = new Color(0x17, 0x74, 0x40);
 
   private final PracticeBoard board;
   private final BossCard card;
@@ -39,7 +45,7 @@ final class BossOffers {
     place(fight);
     Trick trick = fight.trick();
     board.overlay().ghost(trick.bait(), fight.isBlack(), "", 260);
-    board.overlay().ring(trick.bait(), XianjingStyle.SEAL, 320);
+    board.overlay().ring(trick.bait(), WRONG, 320);
     board.draw();
     card.say(
         StudyTexts.get(
@@ -51,7 +57,7 @@ final class BossOffers {
     Trick trick = tail.trick();
     boolean took = tail.point() == trick.bait();
     board.overlay().clear();
-    board.overlay().ring(tail.point(), XianjingStyle.CELADON, 0);
+    board.overlay().ring(tail.point(), RIGHT, 0);
     board.draw();
     sound.play("good");
     card.say(
@@ -83,7 +89,7 @@ final class BossOffers {
       colours.add(black ? GoPosition.BLACK : GoPosition.WHITE);
       black = !black;
     }
-    Runnable after = () -> card.goOn(() -> next(fight));
+    Runnable after = () -> card.goOn(fight::go);
     if (points.size() < 2) {
       beats.then(500, after);
       return;
@@ -92,21 +98,19 @@ final class BossOffers {
         700,
         () -> {
           board.show(before);
-          board.playOut(points, colours, BEAT, () -> beats.then(200, () -> settled(fight, after)));
+          board.playOut(
+              points, colours, BEAT, () -> beats.then(1500, () -> settled(fight, points, after)));
         });
   }
 
-  /** After the line the right move shows where it would have been. */
-  private void settled(TailFight fight, Runnable after) {
+  /** After the line the position comes back, with the wrong move and the right one. */
+  private void settled(TailFight fight, List<Integer> line, Runnable after) {
+    place(fight);
+    board.overlay().ghost(line.get(0), fight.isBlack(), "", 0).ring(line.get(0), WRONG, 0);
     for (int right : fight.trick().puzzle().right()) {
-      if (board.position().get(right) != GoPosition.EMPTY) continue;
-      board.overlay().ring(right, XianjingStyle.CELADON, 0);
+      board.overlay().ghost(right, fight.isBlack(), "", 200).ring(right, RIGHT, 260);
     }
     board.draw();
     after.run();
-  }
-
-  private static void next(TailFight fight) {
-    fight.go();
   }
 }
