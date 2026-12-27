@@ -180,6 +180,11 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     dialog.addWindowListener(
         new java.awt.event.WindowAdapter() {
           @Override
+          public void windowActivated(java.awt.event.WindowEvent e) {
+            if (feed != null) feed.returned();
+          }
+
+          @Override
           public void windowClosed(java.awt.event.WindowEvent e) {
             page().leave();
             if (film != null) film.finish();

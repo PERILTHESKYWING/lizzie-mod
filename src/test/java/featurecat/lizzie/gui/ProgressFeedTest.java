@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.explorer.GameMetadata;
@@ -49,6 +50,7 @@ class ProgressFeedTest {
   private final List<OpeningDatabase.GameRef> games = new ArrayList<>();
   private final Map<Integer, Set<Integer>> kifus = new TreeMap<>();
   private Training.Log training = Training.Log.NONE;
+  private LocalDate today = TODAY;
   private final Heard view = new Heard();
   private final Library library = new Library();
   private RatingStore store;
@@ -234,7 +236,7 @@ class ProgressFeedTest {
             () -> engine.start(),
             () -> "net",
             () -> store == null ? RatingStore.open(dir.resolve(RatingEngine.FOLDER)) : store),
-        () -> TODAY,
+        () -> today,
         () -> now,
         worker,
         Runnable::run,
@@ -612,6 +614,27 @@ class ProgressFeedTest {
     feed.update();
     assertEquals(12 * 100, view.progress.ledger().on(TODAY).training());
     assertEquals(1, view.progress.ledger().days().size(), "yesterday was before the first day");
+  }
+
+  @Test
+  void whatWasTrainedWhileTheWindowWasOpenShowsOnReturn() {
+    in(1, 1, "me", "Lee");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    long before = view.progress.ledger().points();
+    Progress same = view.progress;
+    feed.returned();
+    assertSame(same, view.progress, "nothing was trained, so nothing is worked out again");
+    training = Games.puzzles(TODAY, 1, 5);
+    feed.returned();
+    assertTrue(view.progress.ledger().points() >= before + 500);
+    today = TODAY.plusDays(1);
+    feed.returned();
+    assertEquals(today, view.progress.today(), "a new day has begun");
+    featurecat.lizzie.progress.PlayDays.open(dir.resolve(Progress.FOLDER)).add(today);
+    feed.returned();
+    assertTrue(view.progress.streak().today());
   }
 
   // ---- games come in

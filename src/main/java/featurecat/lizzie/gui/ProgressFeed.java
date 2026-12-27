@@ -5,6 +5,7 @@ import featurecat.lizzie.explorer.KifuFiles;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningImporter;
 import featurecat.lizzie.progress.MyGame;
+import featurecat.lizzie.progress.PlayDays;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Rivals;
 import featurecat.lizzie.progress.Training;
@@ -229,6 +230,10 @@ final class ProgressFeed {
   private Set<Integer> ticked = Set.of();
   private String player = "";
   private Progress shown;
+
+  /** Answers in training that were counted in {@link #shown}. */
+  private int trainedShown;
+
   private GamesOnShelf.Came came;
 
   /** The name the player said was theirs in what came in last, or null: undoing takes it back. */
@@ -682,6 +687,22 @@ final class ProgressFeed {
         () -> {
           read(true);
           show();
+        });
+  }
+
+  /**
+   * The player is back at the window: shows what they trained meanwhile, and the new day when one
+   * has begun.
+   */
+  void returned() {
+    ask(
+        () -> {
+          if (shown == null) return;
+          if (!today.get().equals(shown.today())
+              || training.get().answers().size() != trainedShown
+              || !shown.trained().containsAll(PlayDays.open(kept()).days())) {
+            show();
+          }
         });
   }
 
@@ -1237,7 +1258,9 @@ final class ProgressFeed {
       if (!early) tell(view::nobody);
       return;
     }
-    Progress p = all.of(id, today.get(), kept(), training.get(), run == null && !early);
+    Training.Log trained = training.get();
+    trainedShown = trained.answers().size();
+    Progress p = all.of(id, today.get(), kept(), trained, run == null && !early);
     shownAt = clock.getAsLong();
     showTook = shownAt - startedAt;
     String name = player;
