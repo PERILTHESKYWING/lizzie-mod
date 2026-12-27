@@ -5,9 +5,7 @@ import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.util.EncodingDetector;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 
 public class GIBParser {
   private static int[][] handicapPlacement = {
@@ -21,17 +19,7 @@ public class GIBParser {
       return false;
     }
 
-    String encoding = EncodingDetector.detect(filename);
-    String value;
-    try (FileInputStream fp = new FileInputStream(file);
-        InputStreamReader reader =
-            new InputStreamReader(fp, encoding.equals("WINDOWS-1252") ? "GB18030" : encoding)) {
-      StringBuilder builder = new StringBuilder();
-      while (reader.ready()) {
-        builder.append((char) reader.read());
-      }
-      value = builder.toString();
-    }
+    String value = EncodingDetector.readText(file);
     if (value.isEmpty()) {
       return false;
     }

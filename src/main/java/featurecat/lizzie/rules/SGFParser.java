@@ -74,17 +74,7 @@ public class SGFParser {
         return false;
       }
 
-      String encoding = EncodingDetector.detect(filename);
-      String value;
-      try (FileInputStream fp = new FileInputStream(file);
-          InputStreamReader reader =
-              new InputStreamReader(fp, encoding.equals("WINDOWS-1252") ? "GB18030" : encoding)) {
-        StringBuilder builder = new StringBuilder();
-        while (reader.ready()) {
-          builder.append((char) reader.read());
-        }
-        value = builder.toString();
-      }
+      String value = EncodingDetector.readText(file);
       if (value.isEmpty()) {
         SgfObservation.record("open", "empty", filename, null);
         return false;
@@ -2968,15 +2958,8 @@ public class SGFParser {
     if (!file.exists() || !file.canRead()) {
       return "";
     }
-    String encoding = EncodingDetector.detect(filename);
-    try (FileInputStream fp = new FileInputStream(file);
-        InputStreamReader reader =
-            new InputStreamReader(fp, encoding.equals("WINDOWS-1252") ? "GB18030" : encoding)) {
-      StringBuilder builder = new StringBuilder();
-      while (reader.ready()) {
-        builder.append((char) reader.read());
-      }
-      String value = builder.toString();
+    try {
+      String value = EncodingDetector.readText(file);
       if (value.isEmpty()) {
         Lizzie.board.isLoadingFile = false;
         return "";
