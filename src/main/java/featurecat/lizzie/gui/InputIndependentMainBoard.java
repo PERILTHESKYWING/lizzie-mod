@@ -506,7 +506,7 @@ public class InputIndependentMainBoard implements KeyListener {
         if (controlIsPressed(e)) {
           Lizzie.frame.toggleScoreMode();
         } else if (e.isAltDown()) {
-          Lizzie.frame.toggleIndependentMainBoard();
+          Lizzie.frame.toggleShowIndependMainBoard();
         } else Lizzie.frame.openOnlineDialog();
         break;
 
