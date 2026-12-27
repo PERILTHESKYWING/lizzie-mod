@@ -58,6 +58,7 @@ import featurecat.lizzie.teacher.CommentDisplayRenderer;
 import featurecat.lizzie.theme.MorandiPalette;
 import featurecat.lizzie.training.HumanSlTrainingSession;
 import featurecat.lizzie.tsumego.TsumegoPosition;
+import featurecat.lizzie.util.AtomicSgfFileWriter;
 import featurecat.lizzie.util.GraphicsDriverDiagnostics;
 import featurecat.lizzie.util.KataGoAutoSetupHelper;
 import featurecat.lizzie.util.KataGoRuntimeHelper;
@@ -13759,39 +13760,33 @@ public class LizzieFrame extends JFrame {
     refresh();
   }
 
-  public void autoSavePlayedGame() {
-    new Thread() {
-      public void run() {
-        String fileName = Lizzie.board.getHistory().getGameInfo().getSaveFileName();
-        if (fileName.equals("")) {
-          fileName = new SimpleDateFormat("yyyy-MM-dd-HH-mmss").format(new Date());
-        } else {
-          fileName =
-              new SimpleDateFormat("yyyy-MM-dd-HH-mmss").format(new Date()) + "(" + fileName + ")";
-        }
-        File file = new File("");
-        String courseFile = "";
-        try {
-          courseFile = file.getCanonicalPath();
-        } catch (IOException e) {
-          // TODO Auto-generated catch block
-          e.printStackTrace();
-        }
-        File autoSaveFile;
-        autoSaveFile =
-            new File(courseFile + File.separator + "MyGames" + File.separator + fileName + ".sgf");
-        File fileParent = autoSaveFile.getParentFile();
-        if (!fileParent.exists()) {
-          fileParent.mkdirs();
-        }
-        try {
-          SGFParser.save(Lizzie.board, autoSaveFile.getPath());
-        } catch (IOException e) {
-          // TODO Auto-generated catch block
-          e.printStackTrace();
-        }
-      }
-    }.start();
+  /**
+   * Writes the finished game; what comes next on the board (a new game, a file) does not matter.
+   */
+  public Thread autoSavePlayedGame() {
+    String players = Lizzie.board.getHistory().getGameInfo().getSaveFileName();
+    String time = new SimpleDateFormat("yyyy-MM-dd-HH-mmss").format(new Date());
+    // Not new File(""): in an app started from a folder it may not write to, only user.dir moves.
+    File folder = new File(System.getProperty("user.dir", ""), "MyGames");
+    File file = new File(folder, time + (players.equals("") ? "" : "(" + players + ")") + ".sgf");
+    String sgf;
+    try {
+      sgf = SGFParser.saveToString(false);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    Thread writer = new Thread(() -> writePlayedGame(file, sgf));
+    writer.start();
+    return writer;
+  }
+
+  private static void writePlayedGame(File file, String sgf) {
+    file.getParentFile().mkdirs();
+    try {
+      AtomicSgfFileWriter.write(file.toPath(), sgf);
+    } catch (IOException ignored) {
+      // The writer has put the reason into the log.
+    }
   }
 
   public boolean stopAiPlayingAndPolicy() {

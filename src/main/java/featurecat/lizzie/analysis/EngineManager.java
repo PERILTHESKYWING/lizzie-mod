@@ -1655,7 +1655,7 @@ public class EngineManager {
     }
     String batchGameName = saveTxn.batchGameName == null ? "" : saveTxn.batchGameName;
     String timestamp = saveTxn.timestamp == null ? "" : saveTxn.timestamp;
-    File file = new File("");
+    File file = new File(System.getProperty("user.dir", ""));
     String courseFile = "";
     try {
       courseFile = file.getCanonicalPath();
@@ -2017,7 +2017,7 @@ public class EngineManager {
     String batchGameName =
         saveTxn == null || saveTxn.batchGameName == null ? "" : saveTxn.batchGameName;
     String timestamp = saveTxn == null || saveTxn.timestamp == null ? "" : saveTxn.timestamp;
-    File file = new File("");
+    File file = new File(System.getProperty("user.dir", ""));
     String courseFile = "";
     try {
       courseFile = file.getCanonicalPath();
@@ -2159,7 +2159,7 @@ public class EngineManager {
         LizzieFrame.toolbar.enableDisabelForEngineGame(true);
         Lizzie.frame.addInput(true);
         if (plan != null && plan.batch() && plan.gameOrdinal() > 1) {
-          File file = new File("");
+          File file = new File(System.getProperty("user.dir", ""));
           String courseFile = "";
           try {
             courseFile = file.getCanonicalPath();
@@ -2267,7 +2267,7 @@ public class EngineManager {
       }
       LizzieFrame.toolbar.enableDisabelForEngineGame(true);
       Lizzie.board.clearBestMovesAfter(Lizzie.board.getHistory().getStart());
-      File file = new File("");
+      File file = new File(System.getProperty("user.dir", ""));
       String courseFile = "";
       try {
         courseFile = file.getCanonicalPath();
