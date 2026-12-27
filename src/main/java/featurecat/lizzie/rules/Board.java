@@ -4381,21 +4381,12 @@ public class Board {
       LizzieFrame.boardRenderer.clearBranch();
       if (Lizzie.config.isDoubleEngineMode()) LizzieFrame.boardRenderer2.clearBranch();
     }
-    int delta = moveNumber - history.getMoveNumber();
+    int way = history.wayTo(moveNumber);
     boolean moved = false;
-    for (int i = 0; i < Math.abs(delta); i++) {
-      if (withinBranch && delta < 0) {
-        BoardHistoryNode currentNode = history.getCurrentHistoryNode();
-        if (!currentNode.isFirstChild()) {
-          break;
-        }
-      }
-      if (!(delta > 0 ? nextMove(false) : previousMove(false))) {
-        break;
-      }
-      if (!moved) {
-        moved = true;
-      }
+    while (way != 0 && history.wayTo(moveNumber) == way) {
+      if (withinBranch && way < 0 && !history.getCurrentHistoryNode().isFirstChild()) break;
+      if (!(way > 0 ? nextMove(false) : previousMove(false))) break;
+      moved = true;
     }
     if (moved) {
       clearAfterMove();
