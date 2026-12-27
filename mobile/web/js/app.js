@@ -1000,9 +1000,11 @@ async function remove() {
   const { current } = kifu;
   const after1 = [...count(current)].length;
   if (after1 > 1 && !(await ask('Delete', `Delete this move and the ${after1 - 1} after it? Undo brings them back.`, 'Delete'))) return;
-  preview = null;
+  preview = ghost = ended = null;
   kifu.remove();
   after();
+  /* the game goes on from here; a branch you only tried out leaves it alone */
+  if (playing() && !kifu.current.main) match.takenBack(kifu);
 }
 
 /** A node and everything after it. */
