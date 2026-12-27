@@ -4504,10 +4504,10 @@ public class LizzieFrame extends JFrame {
     if (deferKifuOpenUntilAutomaticQuickAnalysisRestored(this::resumeFile)) {
       return;
     }
-    File file = resolveAutoSaveFile(1, "sgf");
+    File file = saveSlot(true, 1, "sgf");
     if (file.exists()) loadFile(file, true, true);
     else {
-      File file2 = resolveAutoSaveFile(2, "sgf");
+      File file2 = saveSlot(true, 2, "sgf");
       if (file2.exists()) loadFile(file2, true, true);
     }
     while (Lizzie.board.nextMove(false))
@@ -14709,20 +14709,20 @@ public class LizzieFrame extends JFrame {
 
   public void deleteTempGame(int index) {
     ArrayList<TempGameData> data = getSaveGameList();
-    File file = new File("save" + File.separator + "game" + index + ".bmp");
+    File file = saveSlot(false, index, "bmp");
     if (file.exists() && file.isFile()) file.delete();
-    File file2 = new File("save" + File.separator + "game" + index + ".sgf");
+    File file2 = saveSlot(false, index, "sgf");
     if (file2.exists() && file2.isFile()) file2.delete();
     for (int i = index + 1; i <= data.size(); i++) {
-      File oldfile = new File("save" + File.separator + "game" + i + ".bmp");
-      File newfile = new File("save" + File.separator + "game" + (i - 1) + ".bmp");
+      File oldfile = saveSlot(false, i, "bmp");
+      File newfile = saveSlot(false, i - 1, "bmp");
       if (oldfile.exists()) {
         oldfile.renameTo(newfile);
       }
     }
     for (int i = index + 1; i <= data.size(); i++) {
-      File oldfile = new File("save" + File.separator + "game" + i + ".sgf");
-      File newfile = new File("save" + File.separator + "game" + (i - 1) + ".sgf");
+      File oldfile = saveSlot(false, i, "sgf");
+      File newfile = saveSlot(false, i - 1, "sgf");
       if (oldfile.exists()) {
         oldfile.renameTo(newfile);
       }
@@ -14735,9 +14735,9 @@ public class LizzieFrame extends JFrame {
   public void deleteAllTempGame() {
     ArrayList<TempGameData> data = getSaveGameList();
     for (int index = 1; index < data.size() + 1; index++) {
-      File file = new File("save" + File.separator + "game" + index + ".bmp");
+      File file = saveSlot(false, index, "bmp");
       if (file.exists() && file.isFile()) file.delete();
-      File file2 = new File("save" + File.separator + "game" + index + ".sgf");
+      File file2 = saveSlot(false, index, "sgf");
       if (file2.exists() && file2.isFile()) file2.delete();
     }
     saveTempGame(new ArrayList<TempGameData>());
@@ -14758,9 +14758,9 @@ public class LizzieFrame extends JFrame {
     data.get(index - 1).moves =
         Lizzie.board.moveListToString(Lizzie.board.getmovelistForSaveLoad());
     saveTempGame(data);
-    File file = new File("save" + File.separator + "game" + index + ".bmp");
+    File file = saveSlot(false, index, "bmp");
     try {
-      SGFParser.save(Lizzie.board, "save" + File.separator + "game" + index + ".sgf");
+      SGFParser.save(Lizzie.board, saveSlot(false, index, "sgf").getPath());
       ImageIO.write((RenderedImage) saveMainBoardToImageOri(), "bmp", file);
     } catch (IOException e1) {
       // TODO Auto-generated catch block
@@ -14784,9 +14784,9 @@ public class LizzieFrame extends JFrame {
     newData.moves = Lizzie.board.moveListToString(Lizzie.board.getMoveList());
     data.add(newData);
     saveTempGame(data);
-    File file = new File("save" + File.separator + "game" + index + ".bmp");
+    File file = saveSlot(false, index, "bmp");
     try {
-      SGFParser.save(Lizzie.board, "save" + File.separator + "game" + index + ".sgf");
+      SGFParser.save(Lizzie.board, saveSlot(false, index, "sgf").getPath());
       ImageIO.write((RenderedImage) saveMainBoardToImageOri(), "bmp", file);
     } catch (IOException e1) {
       // TODO Auto-generated catch block
@@ -14810,8 +14810,8 @@ public class LizzieFrame extends JFrame {
         "save-auto-game-move-list" + index,
         Lizzie.board.moveListToString(Lizzie.board.getmovelistForSaveLoad()));
     if (index == 1) Lizzie.config.saveBoardConfig.put("save-auto-game-index2", -1);
-    File imageFile = resolveAutoSaveFile(index, "bmp");
-    File sgfFile = resolveAutoSaveFile(index, "sgf");
+    File imageFile = saveSlot(true, index, "bmp");
+    File sgfFile = saveSlot(true, index, "sgf");
     try {
       SGFParser.save(Lizzie.board, sgfFile.getPath(), true);
       ImageIO.write((RenderedImage) saveMainBoardToImageOri(), "bmp", imageFile);
@@ -14839,11 +14839,7 @@ public class LizzieFrame extends JFrame {
       boolean oriShowListPane,
       boolean OriShowVariationGraph) {
     JLabel boardImage = new JLabel();
-    File file =
-        new File(
-            (isAutoSave ? "save" + File.separator + "autoGame" : "save" + File.separator + "game")
-                + index
-                + ".bmp");
+    File file = saveSlot(isAutoSave, index, "bmp");
     try {
       BufferedImage img = ImageIO.read(file);
       Image img2 = zoomImage(img, 300, 300);
@@ -14878,15 +14874,7 @@ public class LizzieFrame extends JFrame {
             }
             // TBD未完成
             canShowBigBoardImage = false;
-            loadFile(
-                new File(
-                    (isAutoSave
-                            ? "save" + File.separator + "autoGame"
-                            : "save" + File.separator + "game")
-                        + index
-                        + ".sgf"),
-                true,
-                true);
+            loadFile(saveSlot(isAutoSave, index, "sgf"), true, true);
             if (!moveList.equals("")) Lizzie.board.playList(moveList);
             else Lizzie.board.goToMoveNumber(moveNumber);
             if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
@@ -15437,15 +15425,7 @@ public class LizzieFrame extends JFrame {
               if (data.x < x && (data.x + 300) > x)
                 if (data.y < y && (data.y + 300) > y) {
                   canShowBigBoardImage = false;
-                  loadFile(
-                      new File(
-                          (data.isAutoSave
-                                  ? "save" + File.separator + "autoGame"
-                                  : "save" + File.separator + "game")
-                              + data.index
-                              + ".sgf"),
-                      true,
-                      true);
+                  loadFile(saveSlot(data.isAutoSave, data.index, "sgf"), true, true);
                   if (!data.moves.equals("")) Lizzie.board.playList(data.moves);
                   else Lizzie.board.goToMoveNumber(data.curMoveNumer);
 
@@ -15479,11 +15459,7 @@ public class LizzieFrame extends JFrame {
     }
     bigBoardPanel = new JPopupMenu();
     Image img2 = null;
-    File file =
-        new File(
-            (isAutoSave ? "save" + File.separator + "autoGame" : "save" + File.separator + "game")
-                + index
-                + ".bmp");
+    File file = saveSlot(isAutoSave, index, "bmp");
     try {
       BufferedImage img = ImageIO.read(file);
       img2 = zoomImage(img, 600, 600);
@@ -15506,15 +15482,7 @@ public class LizzieFrame extends JFrame {
             }
             if (e.getX() == 0 && e.getY() == 0) {
               canShowBigBoardImage = false;
-              loadFile(
-                  new File(
-                      (isAutoSave
-                              ? "save" + File.separator + "autoGame"
-                              : "save" + File.separator + "game")
-                          + index
-                          + ".sgf"),
-                  true,
-                  true);
+              loadFile(saveSlot(isAutoSave, index, "sgf"), true, true);
               if (!moveList.equals("")) Lizzie.board.playList(moveList);
               else Lizzie.board.goToMoveNumber(moveNumber);
               if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
@@ -16393,20 +16361,12 @@ public class LizzieFrame extends JFrame {
     }
   }
 
-  private File resolveAutoSaveFile(int index, String extension) {
+  private static File saveSlot(boolean auto, int index, String extension) {
     File workDirectory =
         Lizzie.config != null
             ? Lizzie.config.getWorkDirectory()
             : new File(System.getProperty("user.dir", "."));
-    return autoSaveFile(workDirectory, index, extension);
-  }
-
-  static File autoSaveFile(File workDirectory, int index, String extension) {
-    File saveDirectory = new File(workDirectory, "save");
-    if (!saveDirectory.isDirectory()) {
-      saveDirectory.mkdirs();
-    }
-    return new File(saveDirectory, "autoGame" + index + "." + extension);
+    return new SaveSlots(workDirectory).file(auto, index, extension);
   }
 
   private void promptForMissingFlashAnalysisCommand(boolean isAllGame, boolean isAllBranches) {
