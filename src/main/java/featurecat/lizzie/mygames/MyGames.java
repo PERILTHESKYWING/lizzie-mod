@@ -270,6 +270,11 @@ public final class MyGames implements AutoCloseable {
     return info == null ? null : PlayedGame.read(game.id(), info, sgf);
   }
 
+  /** {@code game} with what KataGo said about it, or null when its record cannot be read. */
+  public AnalysedGame analysed(MyGame game) throws IOException {
+    return AnalysedGame.read(game.id(), Files.readString(file(game), StandardCharsets.UTF_8));
+  }
+
   /** Lets the engine rest while it is wanted elsewhere, such as in a game against it. */
   public void hold(boolean value) {
     held = value;

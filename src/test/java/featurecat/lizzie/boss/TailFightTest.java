@@ -38,8 +38,8 @@ class TailFightTest {
         new Puzzle(
             game, List.of(RIGHT), List.of("C7"), 6, 2000 + number, Puzzle.Phase.OPENING, false);
     return honest
-        ? new Trick(puzzle, RIGHT, 0, List.of())
-        : new Trick(puzzle, BAIT, 6, List.of("D6", "C7"));
+        ? new Trick(puzzle, RIGHT, 0, List.of(), false)
+        : new Trick(puzzle, BAIT, 6, List.of("D6", "C7"), false);
   }
 
   private static List<Trick> nine() {

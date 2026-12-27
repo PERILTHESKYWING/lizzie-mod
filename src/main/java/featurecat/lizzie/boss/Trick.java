@@ -13,8 +13,9 @@ import org.json.JSONObject;
  * @param bait the move on offer: the one players of the rank like best
  * @param cost the points it loses, 0 when the offer is honest
  * @param punished what happens after it, the bait first; empty when it is honest
+ * @param own whether the player fell for it in a game of their own
  */
-public record Trick(Puzzle puzzle, int bait, double cost, List<String> punished) {
+public record Trick(Puzzle puzzle, int bait, double cost, List<String> punished, boolean own) {
   public Trick {
     punished = List.copyOf(punished);
   }
@@ -30,11 +31,10 @@ public record Trick(Puzzle puzzle, int bait, double cost, List<String> punished)
   }
 
   public JSONObject json() {
-    return puzzle
-        .json()
-        .put("bait", bait)
-        .put("cost", cost)
-        .put("punished", new JSONArray(punished));
+    JSONObject json =
+        puzzle.json().put("bait", bait).put("cost", cost).put("punished", new JSONArray(punished));
+    if (own) json.put("own", true);
+    return json;
   }
 
   /** The offer {@link #json} wrote. */
@@ -42,6 +42,11 @@ public record Trick(Puzzle puzzle, int bait, double cost, List<String> punished)
     List<String> punished = new ArrayList<>();
     JSONArray line = json.getJSONArray("punished");
     for (int i = 0; i < line.length(); i++) punished.add(line.getString(i));
-    return new Trick(Puzzle.read(json), json.getInt("bait"), json.getDouble("cost"), punished);
+    return new Trick(
+        Puzzle.read(json),
+        json.getInt("bait"),
+        json.getDouble("cost"),
+        punished,
+        json.optBoolean("own"));
   }
 }
