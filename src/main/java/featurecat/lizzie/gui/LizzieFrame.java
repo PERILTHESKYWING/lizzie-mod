@@ -4331,6 +4331,7 @@ public class LizzieFrame extends JFrame {
   private static final class KifuLoadRollbackState {
     private final File currentFile;
     private final String title;
+    private final String players;
     private final ReadBoard readBoard;
     private final boolean readBoardFirstSync;
     private final WinrateGraph winrateGraph;
@@ -4339,6 +4340,7 @@ public class LizzieFrame extends JFrame {
     private KifuLoadRollbackState() {
       currentFile = curFile;
       title = fileNameTitle;
+      players = Lizzie.frame == null ? "" : Lizzie.frame.playerTitle;
       readBoard = Lizzie.frame == null ? null : Lizzie.frame.readBoard;
       readBoardFirstSync = readBoard != null && readBoard.firstSync;
       winrateGraph = LizzieFrame.winrateGraph;
@@ -4359,6 +4361,7 @@ public class LizzieFrame extends JFrame {
         winrateGraph.restoreMaxScoreLeadAfterFailedModeHandoff(maxScoreLead);
       }
       if (Lizzie.frame != null) {
+        Lizzie.frame.playerTitle = players;
         Lizzie.frame.updateTitle();
         Lizzie.frame.refresh();
       }
@@ -16447,7 +16450,7 @@ public class LizzieFrame extends JFrame {
     canGoAfterload = originalCanGoAfterload;
   }
 
-  private void showOpenFileFailedMessageLater() {
+  protected void showOpenFileFailedMessageLater() {
     SwingUtilities.invokeLater(
         () ->
             JOptionPane.showMessageDialog(
