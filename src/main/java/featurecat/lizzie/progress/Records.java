@@ -64,7 +64,13 @@ public final class Records {
     TreeMap<LocalDate, Ledger.Day> sums = new TreeMap<>();
     LocalDate now = span.start(today);
     sums.put(now, Ledger.Day.NONE);
-    ledger.days().forEach((d, day) -> sums.merge(span.start(d), day, Ledger.Day::plus));
+    ledger
+        .days()
+        .forEach(
+            (d, day) -> {
+              // the last of a month can have a month's bonus without anything done on it
+              if (day.work() > 0) sums.merge(span.start(d), day, Ledger.Day::plus);
+            });
     List<LocalDate> order = new ArrayList<>(sums.keySet());
     order.sort(
         Comparator.comparingInt((LocalDate d) -> -sums.get(d).work())
