@@ -48,6 +48,7 @@ final class BossScreen extends JComponent {
     film = next;
     this.done = done;
     heard = 0;
+    screen.playing(next);
     setVisible(true);
     playFrom(0);
   }
@@ -92,6 +93,7 @@ final class BossScreen extends JComponent {
     motion.stop();
     film = null;
     setVisible(false);
+    screen.playing(null);
     Runnable then = done;
     done = () -> {};
     if (tell) then.run();
@@ -103,6 +105,7 @@ final class BossScreen extends JComponent {
     film = still;
     now = moment;
     heard = Integer.MAX_VALUE;
+    screen.playing(still);
     setVisible(true);
     repaint();
   }

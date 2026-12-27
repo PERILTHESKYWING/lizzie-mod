@@ -8,9 +8,6 @@ import featurecat.lizzie.boss.Climb;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Turn;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.image.BufferedImage;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +38,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     this.arena = arena;
     this.sound = sound;
     stage = new BossStage(this);
-    screen = new BossScreen(new Stand(), sound);
+    screen = new BossScreen(stage.screen(), sound);
     poster = new BossPoster(desk, () -> fight(chosen));
     map = new BossMap(art, this::choose);
     add(map, Integer.valueOf(0));
@@ -224,46 +221,6 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
       int card = Math.max(340, Math.min(440, width * 34 / 100));
       int high = Math.min(height - 48, card + 250);
       poster.setBounds(width - card - 24, (height - high) / 2, card, high);
-    }
-  }
-
-  /** What the films see of the stage. */
-  private final class Stand implements BossFilm.Screen {
-    @Override
-    public BossView view() {
-      return stage.view();
-    }
-
-    @Override
-    public BossArt art() {
-      return art;
-    }
-
-    @Override
-    public StudyBoard.Grid grid() {
-      StudyBoard.Grid grid = stage.board.grid();
-      Rectangle at = stage.board.getBounds();
-      return grid.moved(at.x, at.y);
-    }
-
-    @Override
-    public void stone(Graphics2D g, boolean black, double x, double y, double size, double alpha) {
-      BufferedImage picture = desk.stone(black, (int) Math.max(1, Math.round(size)));
-      java.awt.Composite before = g.getComposite();
-      if (alpha < 1) {
-        g.setComposite(
-            java.awt.AlphaComposite.getInstance(
-                java.awt.AlphaComposite.SRC_OVER, (float) Math.max(0, Math.min(1, alpha))));
-      }
-      int left = (int) Math.round(x - size / 2);
-      int top = (int) Math.round(y - size / 2);
-      if (picture != null) {
-        g.drawImage(picture, left, top, null);
-      } else {
-        g.setColor(black ? StudyStoneButton.BLACK_STONE : StudyStoneButton.WHITE_STONE);
-        g.fill(new java.awt.geom.Ellipse2D.Double(x - size / 2, y - size / 2, size, size));
-      }
-      g.setComposite(before);
     }
   }
 }

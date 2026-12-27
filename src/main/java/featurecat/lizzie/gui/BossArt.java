@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -68,21 +69,25 @@ final class BossArt {
   void cover(
       Graphics2D g, String name, int x, int y, int width, int height, double across, double down) {
     if (width <= 0 || height <= 0) return;
+    Rectangle all = covering(name, width, height, across, down);
+    java.awt.Shape clip = g.getClip();
+    g.clipRect(x, y, width, height);
+    draw(g, name, x + all.x, y + all.y, all.width, all.height);
+    g.setClip(clip);
+  }
+
+  /** Where the whole of a painting lies when it covers an area from 0, 0 on. */
+  Rectangle covering(String name, int width, int height, double across, double down) {
     BufferedImage picture = picture(name);
     double scale =
         Math.max(width / (double) picture.getWidth(), height / (double) picture.getHeight());
     int wide = (int) Math.ceil(picture.getWidth() * scale);
     int high = (int) Math.ceil(picture.getHeight() * scale);
-    java.awt.Shape clip = g.getClip();
-    g.clipRect(x, y, width, height);
-    draw(
-        g,
-        name,
-        x - (int) Math.round((wide - width) * across),
-        y - (int) Math.round((high - height) * down),
+    return new Rectangle(
+        -(int) Math.round((wide - width) * across),
+        -(int) Math.round((high - height) * down),
         wide,
         high);
-    g.setClip(clip);
   }
 
   /** Draws a picture at a size, in whole pixels: sharp, and quick when it is drawn again. */
