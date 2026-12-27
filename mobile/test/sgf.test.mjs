@@ -92,6 +92,22 @@ test('Fox: handicap stones written as moves, missing komi, and dan in Chinese', 
   assert.equal(parse('(;SZ[19]KM[375]RU[Chinese]AP[foxwq];B[pd];W[dp])').komi, 7.5);
 });
 
+test('the komi is in points, however it was written', () => {
+  const komi = (of) => parse(`(;SZ[19]${of};B[pd])`).komi;
+  /* games of Fox as they are today */
+  assert.equal(komi('KM[650]HA[0]RU[Japanese]AP[GNU Go:3.8]AP[foxwq]'), 6.5);
+  assert.equal(komi('KM[375]HA[0]RU[Chinese]AP[GNU Go:3.8]AP[foxwq]'), 7.5);
+  assert.equal(komi('KM[50]HA[2]RU[Japanese]AP[foxwq]'), 0.5);
+  assert.equal(komi('KM[0]HA[1]RU[Chinese]AP[foxwq]'), 0, 'Black begins and gives nothing for it');
+  /* and other programs */
+  assert.equal(komi('KM[650]RU[Japanese]'), 6.5);
+  assert.equal(komi('KM[3.75]RU[Chinese]'), 7.5);
+  assert.equal(komi('KM[2.75]RU[Chinese]'), 5.5);
+  assert.equal(komi('KM[375]RU[Chinese]'), 7.5);
+  assert.equal(komi('KM[-6.5]'), -6.5);
+  assert.equal(komi('KM[6.5]'), 6.5);
+});
+
 test('files that cannot be used say why', () => {
   assert.throws(() => parse('hello'), /not a game record/);
   assert.throws(() => parse('(;SZ[7];B[aa])'), /9x9, 13x13 and 19x19/);

@@ -156,13 +156,12 @@ export function writeAnalysis(a, size, toMove) {
 /** Reads a record. Throws an Error with a sentence for the player when it cannot. */
 export function parse(text) {
   const top = scan(text);
-  if ((top.props.AP || []).some((v) => /foxwq/i.test(v))) fromFox(top);
+  const fox = (top.props.AP || []).some((v) => /foxwq/i.test(v));
+  if (fox) fromFox(top);
   const one = (k) => (top.props[k] || [''])[0].trim();
   const size = parseInt(one('SZ') || '19', 10);
   if (![9, 13, 19].includes(size)) throw new Error('Only 9x9, 13x13 and 19x19 boards work here.');
-  let komi = one('KM') === '' ? 7.5 : Number(one('KM'));
-  /* Fox writes 375 for 3.75 stones, which is 7.5 points */
-  if (Math.abs(komi) >= 100) komi /= 50;
+  let komi = one('KM') === '' ? 7.5 : inPoints(Number(one('KM')), fox, one('RU'));
   if (!Number.isFinite(komi) || Math.abs(komi) > 100) komi = 7.5;
   const kifu = new Kifu({
     size, komi: Math.round(komi * 2) / 2, rules: one('RU') || 'Chinese',
@@ -181,12 +180,25 @@ export function parse(text) {
   return kifu;
 }
 
+/**
+ * The komi as the desktop reads it (SGFParser): Fox writes 650 for 6.5 points and 50 for half a point, but under
+ * Chinese rules 375 for 3.75 stones, which are 7.5 points; others write 3.75, too.
+ */
+function inPoints(komi, fox, rules) {
+  let k = komi;
+  if (Math.abs(k) >= (fox ? 50 : 200)) {
+    k /= 100;
+    if (Math.abs(k) <= 4 && (!fox || /chi/i.test(rules))) k *= 2;
+  }
+  return Math.abs(k % 1) === 0.25 || Math.abs(k % 1) === 0.75 ? 2 * k : k;
+}
+
 /** 9段 and 3级 as 9d and 3k. */
 const rank = (s) => s.replace(/(\d+)\s*[段級级]/, (all, n) => n + (all.endsWith('段') ? 'd' : 'k'));
 
 /**
  * Fox writes handicap stones as moves of Black in a row, and no komi for games under Japanese rules
- * although they are played with 6.5.
+ * although they are played with 6.5. A handicap of 1 is what it says: Black begins and gives no komi.
  */
 function fromFox(top) {
   const stones = [];
@@ -200,7 +212,7 @@ function fromFox(top) {
     top.props.AB = stones.map((n) => n.props.B[0]);
     top.props.HA = [String(stones.length)];
     top.next = last.next;
-  } else if (!Number((top.props.KM || ['0'])[0])) {
+  } else if (!Number((top.props.KM || ['0'])[0]) && Number((top.props.HA || ['0'])[0]) !== 1) {
     top.props.KM = [/chi/i.test((top.props.RU || [''])[0]) ? '7.5' : '6.5'];
   }
 }
