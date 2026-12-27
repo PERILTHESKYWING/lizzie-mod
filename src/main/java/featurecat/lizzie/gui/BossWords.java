@@ -5,8 +5,6 @@ import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Grade;
 import featurecat.lizzie.boss.Turn;
 import featurecat.lizzie.explorer.GoPosition;
-import featurecat.lizzie.practice.Chain;
-import java.util.Set;
 
 /** What is said about a fight: only what is true on the board, in as few words as it takes. */
 final class BossWords {
@@ -19,6 +17,7 @@ final class BossWords {
   /** The number beside the boss, such as "4.5 behind" or "64%". */
   static String measure(Boss boss, double measure) {
     if (Double.isNaN(measure)) return "";
+    if (boss == Boss.FOX) return String.valueOf(Math.round(measure));
     if (boss.isLife()) return Math.round(100 * (boss == Boss.DRAGON ? 1 - measure : measure)) + "%";
     String points = number(Math.abs(measure));
     if (points.equals("0")) return StudyTexts.get("Boss.even");
@@ -27,6 +26,7 @@ final class BossWords {
 
   /** What the number is about. */
   static String about(Boss boss) {
+    if (boss == Boss.FOX) return StudyTexts.get("Boss.fox.tails");
     return StudyTexts.get(
         boss == Boss.DRAGON ? "Boss.life.its" : boss == Boss.TIGER ? "Boss.life.yours" : "Boss.lead");
   }
@@ -87,22 +87,17 @@ final class BossWords {
     return taken;
   }
 
-  /** The job of the fight in one line. */
-  static String job(Boss boss, GoPosition position, Set<Integer> target, double lead) {
+  /**
+   * The job of the fight in one line.
+   *
+   * @param stones how many stones the group it is about has now
+   */
+  static String job(Boss boss, int stones, double lead) {
     String id = "Boss." + boss.id() + ".job";
     return switch (boss) {
-      case DRAGON, TIGER -> StudyTexts.get(id, String.valueOf(stones(position, target)));
+      case DRAGON, TIGER -> StudyTexts.get(id, String.valueOf(stones));
       case TORTOISE -> StudyTexts.get(id, number(Math.abs(lead)));
       default -> StudyTexts.get(id);
     };
-  }
-
-  private static int stones(GoPosition position, Set<Integer> target) {
-    Set<Integer> all = new java.util.HashSet<>();
-    for (int stone : target) {
-      Chain chain = Chain.at(position, stone);
-      if (chain != null) all.addAll(chain.stones());
-    }
-    return all.size();
   }
 }

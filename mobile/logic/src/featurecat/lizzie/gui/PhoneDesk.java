@@ -105,6 +105,8 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
     /** Gives the practice window its place, see {@link PhoneStudy#practice}. */
     void openPractice();
 
+    void openBosses();
+
     void openProgress();
 
     /**

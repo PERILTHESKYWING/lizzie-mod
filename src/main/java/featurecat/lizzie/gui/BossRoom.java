@@ -11,13 +11,13 @@ import featurecat.lizzie.boss.Turn;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.JPanel;
+import javax.swing.JLayeredPane;
 
 /**
  * All of the boss fights in one place: the mountain, the stage of a fight, and the films over both.
  * The window of the PC and the page of the phone hold nothing but this.
  */
-final class BossRoom extends JPanel implements BossStage.Host {
+final class BossRoom extends JLayeredPane implements BossStage.Host {
   private final PracticeDesk desk;
   private final BossBook book;
   private final BossArena arena;
@@ -33,7 +33,6 @@ final class BossRoom extends JPanel implements BossStage.Host {
   private Runnable changed = () -> {};
 
   BossRoom(PracticeDesk desk, BossBook book, BossArena arena, BossSound sound) {
-    super(null);
     this.desk = desk;
     this.book = book;
     this.arena = arena;
@@ -42,10 +41,10 @@ final class BossRoom extends JPanel implements BossStage.Host {
     screen = new BossScreen(stage.screen(), sound);
     poster = new BossPoster(desk, () -> fight(chosen));
     map = new BossMap(art, this::choose);
-    add(screen);
-    add(stage);
-    add(poster);
-    add(map);
+    add(map, Integer.valueOf(0));
+    add(poster, Integer.valueOf(1));
+    add(stage, Integer.valueOf(2));
+    add(screen, Integer.valueOf(3));
     stage.setVisible(false);
   }
 

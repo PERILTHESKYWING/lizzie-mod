@@ -54,6 +54,26 @@ public final class Logic {
   }
 
   @JSExport
+  public static void bosses(HTMLElement holder) {
+    PhoneStudy.bosses(holder);
+  }
+
+  @JSExport
+  public static void bossesFit(int width, int height) {
+    PhoneStudy.bossesFit(width, height);
+  }
+
+  @JSExport
+  public static boolean bossesBack() {
+    return PhoneStudy.bossesBack();
+  }
+
+  @JSExport
+  public static void bossesHide() {
+    PhoneStudy.bossesHide();
+  }
+
+  @JSExport
   public static void practice(HTMLElement board, HTMLElement panel) {
     PhoneStudy.practice(board, panel);
   }

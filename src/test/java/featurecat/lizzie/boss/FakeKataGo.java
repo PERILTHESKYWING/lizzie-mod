@@ -6,6 +6,7 @@ import featurecat.lizzie.study.StudyQuery;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -26,6 +27,12 @@ final class FakeKataGo implements StudyEngine.Link {
   private final BlockingQueue<Runnable> hands = new LinkedBlockingQueue<>();
   final List<JSONObject> asked = new ArrayList<>();
   final StudyEngine engine = new StudyEngine(() -> this);
+
+  /** How often people play each move; every move the same when it is empty. */
+  Map<String, Double> likes = Map.of();
+
+  /** The leads of moves that are searched alone. */
+  Map<String, Double> only = Map.of();
 
   FakeKataGo(Function<StudyQuery, Says> mind) {
     this.mind = mind;
@@ -49,13 +56,20 @@ final class FakeKataGo implements StudyEngine.Link {
     asked.add(json);
     StudyQuery query = StudyQuery.of(json);
     Says says = mind.apply(query);
+    for (String move : only.keySet()) {
+      if (!String.valueOf(json.opt("allowMoves")).contains('"' + move + '"')) continue;
+      says = new Says(only.get(move), 0, List.of(move), List.of(only.get(move)));
+    }
     GoPosition position = query.position();
     int size = position.width() * position.height();
     JSONArray ownership = new JSONArray();
     JSONArray human = new JSONArray();
     for (int p = 0; p < size; p++) {
       ownership.put(says.life());
-      human.put(position.get(p) == GoPosition.EMPTY ? 1.0 / size : -1);
+      double liked =
+          likes.getOrDefault(StudyQuery.name(p, position.width(), position.height()), 0.0);
+      if (likes.isEmpty()) liked = 1.0 / size;
+      human.put(position.get(p) == GoPosition.EMPTY ? liked : -1);
     }
     human.put(0.0);
     JSONArray infos = new JSONArray();

@@ -25,7 +25,7 @@ final class BossTales {
     if (fight.boss() != Boss.DRAGON || !(fight instanceof BoardFight board)) return null;
     Set<Integer> dragon = board.challenge().group(fight.position());
     if (!first) return DragonFilms.entrance(fight.position(), dragon);
-    String job = BossWords.job(Boss.DRAGON, fight.position(), dragon, 0);
+    String job = BossWords.job(Boss.DRAGON, dragon.size(), 0);
     return DragonFilms.entrance(
         fight.position(), dragon, BossWords.name(Boss.DRAGON), job);
   }
