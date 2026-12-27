@@ -63,8 +63,12 @@ public final class PlayerNames {
     if (names.size() < 2) return;
     String before = written(folder);
     if (!before.isEmpty() && !before.endsWith("\n")) before += "\n";
-    write(
-        folder, before + names.get(0) + " = " + String.join(", ", names.subList(1, names.size())));
+    write(folder, before + line(names));
+  }
+
+  private static String line(List<String> names) {
+    List<String> all = names.stream().map(PlayerDirectory::written).toList();
+    return all.get(0) + " = " + String.join(", ", all.subList(1, all.size()));
   }
 
   /** Whether a list says that a name is somebody's who has others, too. */
@@ -95,8 +99,7 @@ public final class PlayerNames {
       all.addAll(person.getValue());
       if (!all.removeIf(n -> PlayerDirectory.key(n).equals(key))) text.append(line);
       else if (all.size() > 1) {
-        text.append(all.get(0)).append(" = ").append(String.join(", ", all.subList(1, all.size())));
-        text.append('\n');
+        text.append(line(all)).append('\n');
       }
     }
     return text.toString();

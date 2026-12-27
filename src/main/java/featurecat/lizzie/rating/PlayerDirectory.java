@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -47,6 +48,9 @@ public final class PlayerDirectory {
       Pattern.compile("\\s*(?:[0-9]{1,2}|[一二三四五六七八九十]{1,2})\\s*[段级級]$");
   private static final Pattern LATIN_RANK =
       Pattern.compile("(?i)[\\s_\\-]+(?:[0-9]{1,2}\\s*(?:d|k|p|dan|kyu)|pro|amateur)$");
+  private static final Pattern HEAD = Pattern.compile("(?:\"([^\"]*)\"\\s*|([^=＝]*))[=＝]");
+  private static final Pattern ITEM =
+      Pattern.compile("\\s*(?:\"([^\"]*)\"\\s*(?=[,;，、；]|$)|([^,;，、；]+))");
   private static final Pattern SEPARATORS = Pattern.compile("[\\s.·・_\\-]+");
 
   private final Map<String, String> parent = new HashMap<>();
@@ -77,21 +81,32 @@ public final class PlayerDirectory {
     }
   }
 
-  /** "Real name = other name, other name" lines; "#" starts a comment line. */
+  /**
+   * "Real name = other name, other name" lines; "#" starts a comment line. A name with a comma of
+   * its own stands in quotes: "Lee, Sedol".
+   */
   static Map<String, List<String>> parse(String text) {
     Map<String, List<String>> result = new java.util.LinkedHashMap<>();
     if (text == null) return result;
     for (String raw : text.split("\\R")) {
       String line = raw.trim();
-      int eq = Math.max(line.indexOf('='), line.indexOf('＝'));
-      if (line.isEmpty() || line.startsWith("#") || eq <= 0) continue;
-      List<String> others =
-          result.computeIfAbsent(line.substring(0, eq).trim(), k -> new java.util.ArrayList<>());
-      for (String part : line.substring(eq + 1).split("[,;，、；]+")) {
-        if (!part.isBlank()) others.add(part.trim());
+      Matcher head = HEAD.matcher(line);
+      if (line.startsWith("#") || !head.lookingAt()) continue;
+      String name = head.group(1) == null ? head.group(2) : head.group(1);
+      if (name.isBlank()) continue;
+      List<String> others = result.computeIfAbsent(name.trim(), k -> new java.util.ArrayList<>());
+      Matcher item = ITEM.matcher(line.substring(head.end()));
+      while (item.find()) {
+        String other = item.group(1) == null ? item.group(2) : item.group(1);
+        if (!other.isBlank()) others.add(other.trim());
       }
     }
     return result;
+  }
+
+  /** A name as {@link #parse} reads it in one piece. */
+  static String written(String name) {
+    return name.matches("#.*|.*[,;，、；=＝].*") ? '"' + name.replace("\"", "") + '"' : name;
   }
 
   /**

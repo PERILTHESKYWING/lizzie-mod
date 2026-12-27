@@ -52,6 +52,26 @@ class PlayerNamesTest {
   }
 
   @Test
+  void aNameWithACommaIsOneName() throws Exception {
+    PlayerNames.join(folder, List.of("me", "Lee, Sedol", "#1"));
+    PlayerNames.join(folder, List.of("Park, Junghwan", "Park"));
+    PlayerDirectory d = directory();
+    assertEquals(d.id("me"), d.id("Lee, Sedol"));
+    assertEquals(d.id("me"), d.id("#1"));
+    assertNotEquals(d.id("me"), d.id("Lee"));
+    assertEquals(d.id("Park"), d.id("Park, Junghwan"));
+    assertEquals("Park, Junghwan", d.preferredName(d.id("Park")));
+    PlayerNames.leave(folder, "#1");
+    assertEquals(directory().id("me"), directory().id("Lee, Sedol"));
+    PlayerNames.leave(folder, "Lee, Sedol");
+    assertNotEquals(directory().id("me"), directory().id("Lee, Sedol"));
+    // quotes within a name are its own
+    PlayerDirectory old = PlayerDirectory.of(List.of("Bob \"B\" Ross = bob\"1\", b2"), List.of());
+    assertEquals(old.id("b2"), old.id("bob\"1\""));
+    assertEquals("Bob \"B\" Ross", old.preferredName(old.id("b2")));
+  }
+
+  @Test
   void aNameIsTakenBackAndTheRestStaysAsItWasWritten() throws Exception {
     PlayerNames.write(folder, "# my list\n柯洁 = 柯潔,kejie\nLee = Lee2, Lee3\n");
     PlayerNames.join(folder, List.of("Lee", "Stranger"));
