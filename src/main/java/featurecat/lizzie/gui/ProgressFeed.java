@@ -247,6 +247,9 @@ final class ProgressFeed {
   private long shownAt;
   private long showTook;
 
+  /** A grading made room for something else and goes on after it: its games are half done. */
+  private boolean paused;
+
   // asked from the event thread while the worker is busy
 
   /** What cannot wait for the engine: grading makes room for it and goes on afterwards. */
@@ -1150,7 +1153,12 @@ final class ProgressFeed {
         run = null;
       }
       if (stopped || error[0] != null || urgent.isEmpty()) break;
-      urgent();
+      paused = true;
+      try {
+        urgent();
+      } finally {
+        paused = false;
+      }
       if (stopped) break;
       left = ids.stream().filter(id -> !done.contains(id)).toList();
     }
@@ -1260,7 +1268,7 @@ final class ProgressFeed {
     }
     Training.Log trained = training.get();
     trainedShown = trained.answers().size();
-    Progress p = all.of(id, today.get(), kept(), trained, run == null && !early);
+    Progress p = all.of(id, today.get(), kept(), trained, run == null && !paused && !early);
     shownAt = clock.getAsLong();
     showTook = shownAt - startedAt;
     String name = player;

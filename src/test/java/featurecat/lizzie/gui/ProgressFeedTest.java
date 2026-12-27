@@ -1032,6 +1032,7 @@ class ProgressFeedTest {
     feed.open("me");
     feed.update();
     List<Integer> order = new ArrayList<>();
+    Path books = dir.resolve(Progress.FOLDER).resolve("books");
     library.brings = () -> add(9, "2026-12-20", "me", "Park", "b.sgf", "");
     view.onStatus =
         () -> {
@@ -1039,9 +1040,13 @@ class ProgressFeedTest {
             order.add(view.progress == null ? 0 : view.progress.games().size());
             feed.bring(List.of(dir), "My games");
           }
-          if (view.last().end() == End.ADDED) order.add(view.progress.games().size());
+          if (view.last().end() == End.ADDED) {
+            order.add(view.progress.games().size());
+            assertFalse(Files.exists(books), "half of the games say nothing for the book yet");
+          }
         };
     while (!jobs.isEmpty()) jobs.poll().run();
+    assertTrue(Files.exists(books));
     assertEquals(3, order.get(1), "two of the old ones, then what was dropped");
     assertEquals(7, view.progress.games().size(), "and the rest after it");
     assertEquals(End.NEW_GAMES, view.last().end());
