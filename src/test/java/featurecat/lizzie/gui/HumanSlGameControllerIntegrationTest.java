@@ -48,6 +48,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import javax.swing.JPanel;
@@ -268,6 +269,56 @@ class HumanSlGameControllerIntegrationTest {
       assertSame(humanPass, Lizzie.board.getHistory().getCurrentHistoryNode().previous().get());
       assertEquals(1, root.numberOfChildren(), "the reply must not start a variation at the root");
       assertTrue(controller.isHumanTurn());
+    }
+  }
+
+  @Test
+  void theClocksStopWithTheGameAndBrowsingDoesNotSwapThem() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner);
+      AtomicLong now = new AtomicLong(1_000L);
+      controller.clock = new CoachClock(now::get);
+      controller.humanPass();
+      assertTrue(runner.awaitRequest());
+      now.addAndGet(4_000L);
+
+      assertTrue(Lizzie.board.getHistory().previous().isPresent());
+      assertFalse(controller.isHumanTurn(), "it is still the AI's turn in the game");
+      assertEquals(0L, controller.humanElapsedMillis());
+      assertEquals(4_000L, controller.aiElapsedMillis());
+
+      assertTrue(Lizzie.board.getHistory().next().isPresent());
+      controller.resign();
+      now.addAndGet(60_000L);
+      assertEquals(4_000L, controller.aiElapsedMillis());
+      assertEquals(0L, controller.humanElapsedMillis());
+    }
+  }
+
+  @Test
+  void retryWhileBrowsingAsksForTheGamesPosition() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner);
+      controller.setThinkTimeForTesting(0L);
+      controller.setNotifierForTesting((message, seconds) -> {});
+      runner.replyWith(null);
+      controller.humanPass();
+      assertTrue(runner.awaitRequest());
+      BoardHistoryNode live = Lizzie.board.getHistory().getCurrentHistoryNode();
+      runner.releaseResponse();
+      assertTrue(awaitCondition(controller::hasAiFailure, Duration.ofSeconds(5)));
+      SwingUtilities.invokeAndWait(() -> {});
+
+      assertTrue(Lizzie.board.getHistory().previous().isPresent());
+      runner.replyWith(HumanMoveChoice.of("pass"));
+      controller.retryAiMove();
+
+      assertTrue(
+          awaitCondition(
+              () -> Lizzie.board.getHistory().getMoveNumber() == 2, Duration.ofSeconds(5)));
+      assertSame(live, runner.requestedPosition);
     }
   }
 
@@ -2801,6 +2852,7 @@ class HumanSlGameControllerIntegrationTest {
     private final CountDownLatch closed = new CountDownLatch(1);
     private final List<String> lifecycleEvents;
     private volatile HumanMoveChoice reply = HumanMoveChoice.of("pass");
+    private volatile BoardHistoryNode requestedPosition;
     private final AtomicInteger reviewCount = new AtomicInteger();
     private volatile PositionReview review;
     private volatile OptionalDouble finalBlackLead = OptionalDouble.of(3.4);
@@ -2826,6 +2878,7 @@ class HumanSlGameControllerIntegrationTest {
         int rootSymmetries,
         Duration timeout) {
       requestCount.incrementAndGet();
+      requestedPosition = positionNode;
       requestStarted.countDown();
       try {
         if (!releaseResponse.await(5, TimeUnit.SECONDS)) {
