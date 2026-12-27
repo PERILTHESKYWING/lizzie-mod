@@ -128,7 +128,7 @@ public final class PhoneLink implements AutoCloseable {
   private final Thread owner;
   private final ThreadPoolExecutor names =
       new ThreadPoolExecutor(
-          2, 2, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), PhoneLink::name);
+          4, 4, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), PhoneLink::name);
   private volatile int phones;
   private volatile boolean closed;
 

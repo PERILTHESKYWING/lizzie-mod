@@ -139,9 +139,10 @@ export class Meeting {
   /**
    * @param secret the code's
    * @param onAnswer called with the places the computer is at, each [address, port], maybe twice
+   * @param onMet called once a meeting point let us in
    */
-  constructor({ secret, onAnswer, Socket = globalThis.WebSocket, points = POINTS }) {
-    Object.assign(this, { secret, onAnswer, Socket });
+  constructor({ secret, onAnswer, onMet = () => {}, Socket = globalThis.WebSocket, points = POINTS }) {
+    Object.assign(this, { secret, onAnswer, onMet, Socket });
     this.id = hex(random(16));
     /** The computer's part of the call's name, once it answered and will talk here too. */
     this.ours = null;
@@ -202,8 +203,10 @@ export class Meeting {
         return;
       }
       spot.listening = true;
-      this.met = true;
       this.leave(spot);
+      if (this.met) return;
+      this.met = true;
+      this.onMet();
     } else if (kind === mqtt.NOTE) {
       const note = body.slice(2 + body[0] * 256 + body[1]);
       /* opening takes a moment, and the order counts */

@@ -173,7 +173,7 @@ class ReceptionTest {
     place(true);
     call(CALL, new Object[] {"0a1b-2c.local", 5000}, new Object[] {"81.2.69.7", 5000});
     assertEquals(2, lookUps.size());
-    lookUps.get(1).run();
+    lookUps.get(0).run();
     Packet question = packets.remove(0);
     assertEquals(new InetSocketAddress("127.0.0.1", 3478), question.to());
     byte[] number = Arrays.copyOfRange(question.data(), 8, 20);

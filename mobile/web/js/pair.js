@@ -87,6 +87,8 @@ export async function pairing(pc, outbox) {
     const code = await newCode();
     if (!code || !pc.pair(code)) return;
   }
+  /* whoever looks wants to know now */
+  pc.call();
   let beat = 0;
   const wish = await dialog('Use my PC', () => {
     const what = el('p', { className: 'state' });

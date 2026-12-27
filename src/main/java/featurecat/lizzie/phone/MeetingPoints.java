@@ -48,7 +48,7 @@ final class MeetingPoints implements AutoCloseable {
 
   /** How long things take, in milliseconds. */
   record Pace(long beat, long patience, List<Long> waits) {
-    static final Pace USUAL = new Pace(40_000, 15_000, List.of(3_000L, 10_000L, 60_000L, 300_000L));
+    static final Pace USUAL = new Pace(40_000, 15_000, List.of(3_000L, 10_000L, 30_000L, 60_000L));
   }
 
   /** Opens the meeting points for one computer. */

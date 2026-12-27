@@ -157,7 +157,7 @@ function browser() {
   return { Connection, lines };
 }
 
-const PACE = { patience: 4000, headStart: 40, straight: 40 };
+const PACE = { patience: 4000, headStart: 40, straight: 40, silent: 40 };
 const storage = (pairing) => ({ kept: JSON.stringify(pairing), getItem() { return this.kept; }, setItem(_, v) { this.kept = v; }, removeItem() { this.kept = null; } });
 
 test('both sides close a letter the same way', async () => {
@@ -237,12 +237,9 @@ test('the phone knows whether it is alone or the computer is silent', async () =
   const lonely = broker({ refuses: true });
   const point = broker();
   for (const [Socket, missing] of [[lonely.Socket, 'alone'], [point.Socket, 'silent']]) {
-    const pc = new Pc({ storage: storage({ ...PAIRING, called: true }), Connection: browser().Connection, Socket, points: ['wss://a'], pace: PACE });
+    const pc = new Pc({ storage: storage({ ...PAIRING, called: true }), Connection: browser().Connection, Socket, points: ['wss://a'], pace: { ...PACE, patience: 300 } });
     pc.held = true;
-    pc.call();
-    await until(() => pc.meeting && (missing === 'alone' || pc.meeting.met));
-    await wait(5);
-    pc.drop();
+    assert.equal(await pc.call(), false);
     assert.equal(pc.missing, missing);
     pc.hangUp();
   }

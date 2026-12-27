@@ -161,7 +161,7 @@ Lizzie open:
    the phone's ICE name, password and places. The computer answers with its own places and knocks at the phone's. Windows
    makes a rule against everything that comes in to Lizzie when its question about the network is closed or refused, and
    only an administrator can take it back; but every firewall and router lets in the answer to a packet that went out first.
-3. If no straight way opens within 2 s of the answer, the talk goes through the meeting point (`Meeting.talk`).
+3. If no straight way opens within 2.5 s of the answer, the talk goes through the meeting point (`Meeting.talk`).
 
 Notes and talk are closed with AES-256-GCM under keys made from the secret in the code, and the topic is a hash of it, so a
 broker sees neither whose they are nor what they say. What worked last time is tried first (`called` in the pairing).

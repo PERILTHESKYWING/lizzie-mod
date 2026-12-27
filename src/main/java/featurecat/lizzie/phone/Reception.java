@@ -223,8 +223,8 @@ final class Reception {
         LOG.info("A phone calls");
       }
       call.at = at;
-      places(call, said.getJSONArray("places"));
       if (place.outside()) outside.look(now);
+      places(call, said.getJSONArray("places"));
       answer(call);
     } catch (JSONException e) {
       LOG.debug("A phone's note makes no sense", e);

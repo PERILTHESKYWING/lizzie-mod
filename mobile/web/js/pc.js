@@ -13,14 +13,16 @@ const PACE = {
   /** At home the way is mostly open; only when it does not open at once is the computer asked to call. */
   headStart: 700,
   /** Once the computer has answered, a straight way opens by then or not at all. */
-  straight: 2000,
+  straight: 2500,
+  /** A computer that listens at the meeting points answers by then. */
+  silent: 6000,
 };
 /** The computer puts its engine away after four minutes without questions. */
 const AWAKE = 200_000;
 /** An engine that could not start over there is left alone for a while. */
 const AGAIN = 60_000;
 const COMING_BACK = 20_000;
-const RETRIES = [3000, 8000, 20_000, 60_000];
+const RETRIES = [3000, 8000, 20_000, 60_000, 180_000];
 
 /** The computer is not there, or no longer. */
 export class Lost extends Error {}
@@ -298,9 +300,15 @@ export class Pc {
     const own = (name) => new RegExp(`^a=ice-${name}:(\\S+)`, 'm').exec(sdp)[1];
     const note = { user: own('ufrag'), password: own('pwd'), places };
     let told;
-    const answered = new Promise((yes) => { told = yes; });
+    let given;
+    const answered = new Promise((yes, no) => {
+      told = yes;
+      given = () => no(new Lost());
+    });
     const meeting = new Meeting({
       secret: pairing.secret, Socket: this.Socket, points: this.points,
+      /* nobody there: the phone need not keep three connections open for longer */
+      onMet: () => setTimeout(given, this.pace.silent),
       onAnswer: (found) => {
         for (const [address, port] of found) {
           if (known.has(`${address} ${port}`)) continue;
