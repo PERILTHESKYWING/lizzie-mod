@@ -3040,6 +3040,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void tryPlay(boolean needRefresh) {
+    if (GameEditGuard.coachFirst()) return;
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (floatBoard != null && floatBoard.isVisible() && floatBoard.editMode)
@@ -9131,6 +9132,7 @@ public class LizzieFrame extends JFrame {
 
   /** Enters root-only starting-position setup mode. */
   public boolean enterSetupMode() {
+    if (GameEditGuard.coachFirst()) return false;
     if (!canEnterSetupMode()) {
       Utils.showMsg(Lizzie.resourceBundle.getString("LizzieFrame.setupModeEngineNotReady"));
       return false;
@@ -9234,6 +9236,7 @@ public class LizzieFrame extends JFrame {
 
   /** Converts the displayed position into a root snapshot after destructive confirmation. */
   public boolean convertCurrentPositionToStartingPositionCommand() {
+    if (GameEditGuard.coachFirst()) return false;
     if (Lizzie.board.hasRealMoveOrPassHistory() && !confirmStartingPositionConversion()) {
       return false;
     }
@@ -9518,7 +9521,7 @@ public class LizzieFrame extends JFrame {
   }
 
   private final Consumer<String> placeVariation =
-      v -> Board.asCoordinates(v).ifPresent(c -> Lizzie.board.place(c[0], c[1]));
+      v -> Board.asCoordinates(v).ifPresent(c -> GameEditGuard.play(c));
 
   public boolean playCurrentVariation() {
     return playCurrentVariation(boardRenderer);
@@ -9555,12 +9558,13 @@ public class LizzieFrame extends JFrame {
   }
 
   public void playBestMove() {
-    if (Lizzie.frame.isShowingHeatmap) {
-      Lizzie.board.playBestHeatMove();
+    if (isShowingHeatmap) {
+      GameEditGuard.edit(Board::playBestHeatMove);
     } else boardRenderer.bestMoveCoordinateName().ifPresent(placeVariation);
   }
 
   public void genmove() {
+    if (GameEditGuard.coachFirst()) return;
     Lizzie.leelaz.genmove(Lizzie.board.getHistory().isBlacksTurn() ? "B" : "W", true);
   }
 
@@ -11489,6 +11493,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void togglePolicy() {
+    if (GameEditGuard.analysisHidden()) return;
     if (isShowingHeatmap) {
       Lizzie.leelaz.toggleHeatmap(true);
     }
@@ -11499,16 +11504,10 @@ public class LizzieFrame extends JFrame {
     }
     if (!isShowingPolicy) {
       isShowingPolicy = true;
-      // if (!Lizzie.leelaz.isPondering()) lastponder = false;
-      // else {
-      // }
-      //
       if (!Lizzie.leelaz.isPondering() && Lizzie.board.getData().bestMoves.isEmpty())
         Lizzie.leelaz.ponder();
     } else {
       isShowingPolicy = false;
-      // handleAfterDrawGobanBottom();
-      // if (lastponder) Lizzie.leelaz.ponder();
     }
     Lizzie.frame.refresh();
   }
@@ -13494,6 +13493,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void togglePonderMannul() {
+    if (GameEditGuard.analysisHidden()) return;
     if (Lizzie.leelaz == null) {
       if (hasActiveAutomaticQuickAnalysis()) {
         pauseFromAnalysisControl();
@@ -13502,9 +13502,7 @@ public class LizzieFrame extends JFrame {
       }
       return;
     }
-    if (stopAiPlayingAndPolicy()) {
-      return;
-    }
+    if (!hasActiveHumanSlGame() && stopAiPlayingAndPolicy()) return;
     String unrestoredGuidance = foregroundUnrestoredGuidance();
     if (unrestoredGuidance != null) {
       // Explain the safe rejection only: pause intent, pending resumes and the engine stay as-is.
@@ -18119,6 +18117,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void newEmptyBoard() {
+    if (GameEditGuard.coachFirst()) return;
     if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (Lizzie.config.showNewBoardHint
         && (Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()

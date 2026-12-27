@@ -62,6 +62,20 @@ class CoachSetupFormTest {
   }
 
   @Test
+  void aGamePlayedOnFromTheBoardKeepsItsKomi() {
+    CoachSetupForm form =
+        new CoachSetupForm(
+            (key, fallback) -> fallback,
+            new CoachSetupContext(
+                true, 7.5, 6.5, 9, new ClawdSetting(() -> null), OpponentStyles.ALL, null),
+            resizes::incrementAndGet);
+    assertEquals(7.5, form.config().komi);
+
+    form.selectFromCurrentPosition();
+    assertEquals(6.5, form.config().komi);
+  }
+
+  @Test
   void theLastGamesSettingsComeBack() {
     CoachSetupForm form = form(true);
     HumanSlTrainingConfig saved =

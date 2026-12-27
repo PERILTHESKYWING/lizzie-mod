@@ -67,6 +67,7 @@ final class CoachSetupForm extends JPanel {
   private final boolean fromCurrentAvailable;
   private final int maxHandicap;
   private final double evenKomi;
+  private final double currentKomi;
   private final List<OpponentStyle> styles;
   private final CoachLevel ghostWanted;
   private TrainingMode mode = TrainingMode.LIVE_FEEDBACK;
@@ -92,6 +93,7 @@ final class CoachSetupForm extends JPanel {
     this.fromCurrentAvailable = context.fromCurrentAvailable();
     this.maxHandicap = context.maxHandicap();
     this.evenKomi = context.evenKomi();
+    this.currentKomi = context.currentKomi();
     this.styles = context.styles();
     this.ghostWanted = context.ghostWanted();
     moreHeader = new MoreHeader();
@@ -231,7 +233,7 @@ final class CoachSetupForm extends JPanel {
         .pace(HumanThinkTime.Pace.values()[pace.selected()])
         .moveTimeSeconds(10)
         .handicap(stones())
-        .komi(stones() > 0 ? HANDICAP_KOMI : evenKomi)
+        .komi(komi())
         .fromCurrentPosition(startsFromCurrent())
         .build();
   }
@@ -241,6 +243,12 @@ final class CoachSetupForm extends JPanel {
   }
 
   /** The handicap stones of the game: none when it goes on from the position on the board. */
+  /** A game played on from the board keeps the komi it has. */
+  private double komi() {
+    if (startsFromCurrent()) return currentKomi;
+    return stones() > 0 ? HANDICAP_KOMI : evenKomi;
+  }
+
   private int stones() {
     return startsFromCurrent() ? 0 : handicap;
   }
@@ -539,7 +547,7 @@ final class CoachSetupForm extends JPanel {
             t("HumanSlTraining.komi", "Komi"),
             t("HumanSlTraining.komi.note", "0.5 with a handicap"),
             true);
-        String komi = komiText(stones() > 0 ? HANDICAP_KOMI : evenKomi);
+        String komi = komiText(komi());
         g.setColor(p.text());
         g.drawString(
             komi,

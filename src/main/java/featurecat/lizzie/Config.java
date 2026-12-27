@@ -91,8 +91,6 @@ public class Config {
   public boolean openHtmlOnLive = true;
   public boolean readKomi = true;
   public boolean alwaysGotoLastOnLive = false;
-  // public String readBoardArg1 = "0";
-  //  public int readBoardArg2 = 200;
   //  public boolean readBoardArg3 = true;
   public boolean alwaysSyncBoardStat = true;
   public boolean playSound = true;
@@ -938,6 +936,9 @@ public class Config {
   public boolean firstTimeLoad = true;
 
   public boolean showListPane = true;
+
+  /** A game or training keeps the side panels away for now: their switches are not to be saved. */
+  public boolean sidePanelsLent;
 
   public int firstEngineMinMove = 0;
   public int secondEngineMinMove = 0;

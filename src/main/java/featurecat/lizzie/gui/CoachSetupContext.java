@@ -2,8 +2,8 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.DefaultRules;
 import featurecat.lizzie.analysis.GameInfo;
-import featurecat.lizzie.analysis.RulePreset;
 import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.opponent.OpponentStyle;
 import featurecat.lizzie.opponent.OpponentStyles;
@@ -17,13 +17,14 @@ import java.util.List;
 
 /**
  * What the AI Coach setup takes from the main window: whether its board has a position to start
- * from, the komi of an even game under its current rules, the most handicap stones its size takes,
+ * from, the komi of a new even game and of the game on it, the most handicap stones its size takes,
  * whether Clawd shows in the panel, and the playing styles to choose from. With {@code ghostWanted}
  * the sheet opens on the last style, a ghost, at that strength.
  */
 record CoachSetupContext(
     boolean fromCurrentAvailable,
     double evenKomi,
+    double currentKomi,
     int maxHandicap,
     ClawdSetting clawd,
     List<OpponentStyle> styles,
@@ -37,6 +38,16 @@ record CoachSetupContext(
     this(fromCurrentAvailable, evenKomi, maxHandicap, clawd, OpponentStyles.ALL, null);
   }
 
+  CoachSetupContext(
+      boolean fromCurrentAvailable,
+      double evenKomi,
+      int maxHandicap,
+      ClawdSetting clawd,
+      List<OpponentStyle> styles,
+      CoachLevel ghostWanted) {
+    this(fromCurrentAvailable, evenKomi, evenKomi, maxHandicap, clawd, styles, ghostWanted);
+  }
+
   /** For a sheet opened from {@code owner}: the main window also offers the ghost it has read. */
   static CoachSetupContext ofWindow(Window owner) {
     GhostHome ghosts = owner instanceof LizzieFrame frame ? frame.study.ghosts() : null;
@@ -47,7 +58,8 @@ record CoachSetupContext(
     Config config = Lizzie.config;
     return new CoachSetupContext(
         history.getMoveNumber() > 0,
-        RulePreset.evenGameKomi(config, game.getKomi(), game.getHandicap() > 0),
+        DefaultRules.nextEvenGameKomi(config, game.getKomi(), game.getHandicap() > 0),
+        game.getKomi(),
         HandicapPoints.most(Board.boardWidth, Board.boardHeight),
         new ClawdSetting(() -> config),
         withGhost(ghost),
