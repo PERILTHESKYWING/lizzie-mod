@@ -52,6 +52,17 @@ class StreakTest {
   }
 
   @Test
+  void aRestDayIsARestAlsoWhenARowEndedEarlierInTheWeek() {
+    // six days ago, then nothing for three days, then a day, a rest and today
+    Streak s = Streak.of(back(6, 2, 0), TODAY);
+    assertEquals(2, s.days());
+    assertEquals(Streak.Day.REST, s.week().get(5), "the row goes on over it");
+    assertEquals(Streak.Day.MISSED, s.week().get(3));
+    // two rests in one week: the second one is a missed day
+    assertEquals(Streak.Day.MISSED, Streak.of(back(5, 3, 1, 0), TODAY).week().get(4));
+  }
+
+  @Test
   void nothingPlayedIsNoStreak() {
     Streak s = Streak.of(List.of(), TODAY);
     assertEquals(0, s.days());
