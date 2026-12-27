@@ -730,7 +730,10 @@ public final class HumanSlGameController implements CoachGame {
     heldReply = null;
     assist.clearTurn();
     requestGeneration.incrementAndGet();
-    if (result.isCounted() && gameInfo != null) {
+    // A game that continues a loaded record does not change how that record says it ended.
+    if (result.isCounted()
+        && gameInfo != null
+        && !(config.fromCurrentPosition && !Utils.isBlank(gameInfo.getResult()))) {
       gameInfo.setResult(result.sgf());
     }
     // The coach panel shows the result; a pop-up over the board would only repeat it.
@@ -845,11 +848,7 @@ public final class HumanSlGameController implements CoachGame {
    */
   private boolean returnToGamePosition(Board board, BoardHistoryNode position) {
     BoardHistoryNode root = board.getHistory().getStart();
-    if (root != gameRoot) {
-      abort();
-      return false;
-    }
-    if (!GameTreePosition.isAttached(position, root)) {
+    if (root != gameRoot || !GameTreePosition.isAttached(position, root)) {
       notifier.accept(
           text(
               "HumanSlGame.gameMovesDeleted",
@@ -1084,26 +1083,21 @@ public final class HumanSlGameController implements CoachGame {
       endGame(GameResult.resignation(humanIsBlack));
       return;
     }
-    if ("pass".equalsIgnoreCase(move.get().trim())) {
+    int[] coords = Board.convertNameToCoordinates(move.get().trim());
+    boolean onBoard =
+        coords != null
+            && coords != LizzieFrame.outOfBoundCoordinate
+            && Board.isValid(coords[0], coords[1])
+            && Lizzie.board.getHistory().getStones()[Board.getIndex(coords[0], coords[1])]
+                == Stone.EMPTY;
+    if (!onBoard || !placeLocal(coords[0], coords[1], aiColor)) {
+      // Also for a stale or illegal move: it must not leave the game stuck on the AI's turn.
       passLocal(aiColor);
       if (bothPlayersPassed()) {
         countAndEnd();
         return;
       }
       notifier.accept(text("HumanSlGame.aiPassed", "AI passed."), 3);
-      reviewPlayerTurn();
-      return;
-    }
-    int[] coords = Board.convertNameToCoordinates(move.get().trim());
-    if (coords == null
-        || coords == LizzieFrame.outOfBoundCoordinate
-        || !Board.isValid(coords[0], coords[1])
-        || Lizzie.board.getHistory().getStones()[Board.getIndex(coords[0], coords[1])]
-            != Stone.EMPTY) {
-      passLocal(aiColor);
-    } else if (!placeLocal(coords[0], coords[1], aiColor)) {
-      // A stale or illegal HumanSL result must not leave the game stuck on the AI turn.
-      passLocal(aiColor);
     }
     reviewPlayerTurn();
     updateTrainingBar();
