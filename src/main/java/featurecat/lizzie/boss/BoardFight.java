@@ -1,0 +1,489 @@
+package featurecat.lizzie.boss;
+
+import featurecat.lizzie.explorer.CanonicalPosition;
+import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.study.AnswerLog;
+import featurecat.lizzie.study.StudyAnswer;
+import featurecat.lizzie.study.StudyEngine;
+import featurecat.lizzie.study.StudyQuery;
+import featurecat.lizzie.study.StudyRank;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+import java.util.function.DoubleSupplier;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * A fight that is played out on the board, from a position of a real game. KataGo looks at every
+ * position; what it says is the only thing the bar shows and the only thing that ends the fight.
+ */
+public final class BoardFight implements Fight {
+  /** A move that is this much better than the next one is the only good one. */
+  private static final double ALONE = 4;
+
+  /** The same in odds to win, for fights where the group decides the game. */
+  private static final double ALONE_ODDS = 0.25;
+
+  /** A move more than this share of players find comes to mind by itself. */
+  private static final double OBVIOUS = 0.4;
+
+  /** How much longer KataGo looks before a fight is called won or lost. */
+  private static final int DEEPER = 4;
+
+  private final Challenge challenge;
+  private final StudyEngine engine;
+  private final Executor hands;
+  private final int visits;
+  private final Terms terms;
+  private final Replies replies;
+  private final String profile;
+
+  /** Every position since the start, the start first. */
+  private final List<GoPosition> positions = new ArrayList<>();
+
+  private final List<Integer> moves = new ArrayList<>();
+  private final List<Turn> turns = new ArrayList<>();
+  private Consumer<Event> listener = event -> {};
+  private StudyEngine.Job job = new StudyEngine.Job();
+  private State state = State.WAITING;
+  private Runnable question = () -> {};
+
+  /** The position on the player's turn, and what players of the rank do there. */
+  private Reading reading;
+
+  private StudyAnswer look;
+
+  /** The position after the player's move. */
+  private StudyAnswer after;
+
+  /** The measure at the start, and after the player's last move: where the bar stands. */
+  private double first = Double.NaN;
+
+  private double bar = Double.NaN;
+  private int stage;
+
+  /** Won: what the last move did is still to be shown. */
+  private boolean won;
+
+  private boolean tookBack;
+
+  /**
+   * @param hands runs what an answer changes on the stage's thread
+   * @param random uniform in [0, 1)
+   * @param visits how long KataGo looks at a position
+   */
+  public BoardFight(
+      Challenge challenge, StudyEngine engine, Executor hands, DoubleSupplier random, int visits) {
+    this.challenge = challenge;
+    this.engine = engine;
+    this.hands = hands;
+    this.visits = visits;
+    this.terms = challenge.boss().terms();
+    this.replies = new Replies(challenge, random);
+    this.profile = new StudyRank(challenge.level()).profile();
+    positions.add(challenge.position());
+  }
+
+  public Challenge challenge() {
+    return challenge;
+  }
+
+  @Override
+  public Boss boss() {
+    return challenge.boss();
+  }
+
+  @Override
+  public State state() {
+    return state;
+  }
+
+  @Override
+  public GoPosition position() {
+    return positions.get(positions.size() - 1);
+  }
+
+  @Override
+  public int last() {
+    return moves.isEmpty() ? challenge.last() : moves.get(moves.size() - 1);
+  }
+
+  @Override
+  public boolean isBlack() {
+    return challenge.black();
+  }
+
+  /** The player's moves so far, the first one first. */
+  public List<Turn> turns() {
+    return List.copyOf(turns);
+  }
+
+  /** What KataGo makes of the board on the player's turn; null until it has looked. */
+  public Reading reading() {
+    return reading;
+  }
+
+  /** The player's moves that are left before the measure decides. */
+  public int movesLeft() {
+    return Math.max(0, terms.moves() - turns.size());
+  }
+
+  /** The player's move that cost the most, or null when none cost anything to speak of. */
+  public Turn turningPoint() {
+    Turn worst = null;
+    for (Turn turn : turns) {
+      if (turn.grade().compareTo(Grade.MISTAKE) < 0) continue;
+      if (worst == null || cost(turn) > cost(worst)) worst = turn;
+    }
+    return worst;
+  }
+
+  private double cost(Turn turn) {
+    return terms.life() ? turn.then().winrate() - turn.now().winrate() : turn.lost();
+  }
+
+  @Override
+  public void listen(Consumer<Event> listener) {
+    this.listener = listener;
+  }
+
+  @Override
+  public void start() {
+    if (state != State.WAITING) return;
+    if (position().isBlackToMove() == challenge.black()) {
+      state = State.YOURS;
+      look();
+    } else {
+      state = State.THEIRS;
+      judge();
+    }
+  }
+
+  @Override
+  public boolean play(int point) {
+    if (state != State.YOURS) return false;
+    byte colour = challenge.black() ? GoPosition.BLACK : GoPosition.WHITE;
+    if (point >= 0 && !position().isLegal(point, colour)) return false;
+    state = State.LOOKING;
+    after = null;
+    put(point);
+    listener.accept(new Event.Played(point));
+    judge();
+    return true;
+  }
+
+  private void put(int point) {
+    GoPosition next = position().copy();
+    boolean black = next.isBlackToMove();
+    if (point >= 0) next.play(point, black ? GoPosition.BLACK : GoPosition.WHITE);
+    next.setBlackToMove(!black);
+    positions.add(next);
+    moves.add(point);
+  }
+
+  /** Looks at the board on the player's turn, while they think. */
+  private void look() {
+    reading = null;
+    look = null;
+    question = this::look;
+    ask(
+        asked ->
+            deeper(
+                engine.compare(query(), visits, asked),
+                answer -> measure(read(answer, true)) <= terms.lost(),
+                asked),
+        this::looked);
+  }
+
+  private void looked(StudyAnswer answer) {
+    look = answer;
+    reading = read(answer, true);
+    double measure = measure(reading);
+    if (Double.isNaN(first)) first = bar = measure;
+    double open = turns.isEmpty() || measure - bar < terms.slip() ? 0 : measure - bar;
+    listener.accept(new Event.Look(reading, open));
+    if (measure <= terms.lost()) end(false, Event.Why.REACHED);
+    else if (turns.size() >= terms.moves()) end(measure > terms.even(), Event.Why.MOVES);
+    else weigh();
+  }
+
+  /** Looks at the board after a move, before the boss answers it. */
+  private void judge() {
+    boolean opening = state == State.THEIRS;
+    question =
+        opening || reading != null
+            ? this::judge
+            : () -> {
+              // Whatever failed, both looks were dropped.
+              judge();
+              relook();
+            };
+    StudyQuery position = query();
+    ask(
+        asked ->
+            deeper(
+                engine.ask(position.visits(visits), asked),
+                answer -> !opening && measure(read(answer, false)) >= terms.won(),
+                asked),
+        answer -> {
+          after = answer;
+          if (opening) go();
+          else weigh();
+        });
+  }
+
+  /** The look at the board before the player's move, asked for again. */
+  private void relook() {
+    ask(asked -> engine.compare(asked(moves.size() - 1), visits, asked), this::looked);
+  }
+
+  /** An answer that would end the fight is only believed after a longer look. */
+  private CompletableFuture<StudyAnswer> deeper(
+      CompletableFuture<StudyAnswer> first, Predicate<StudyAnswer> ends, StudyEngine.Job asked) {
+    StudyQuery position = query();
+    return first.thenCompose(
+        answer ->
+            ends.test(answer)
+                ? engine.ask(position.visits(DEEPER * visits), asked)
+                : CompletableFuture.completedFuture(answer));
+  }
+
+  /** Says what the player's move did, once both looks are there. */
+  private void weigh() {
+    if (state != State.LOOKING || after == null || reading == null) return;
+    Reading now = read(after, false);
+    Turn turn = turn(moves.get(moves.size() - 1), now);
+    turns.add(turn);
+    double from = bar;
+    bar = measure(now);
+    won = bar >= terms.won();
+    state = State.THEIRS;
+    listener.accept(new Event.Blow(turn, from, bar));
+    int reached = (int) Math.floor(progress() * 3);
+    if (reached > stage && !won) {
+      stage = Math.min(2, reached);
+      listener.accept(new Event.Stage(stage));
+    }
+  }
+
+  private Turn turn(int point, Reading now) {
+    GoPosition before = positions.get(positions.size() - 2);
+    StudyAnswer.Move best = look.best().orElse(null);
+    String name = StudyQuery.name(point, before.width(), before.height());
+    boolean isBest = best != null && best.move().equalsIgnoreCase(name);
+    double lost = isBest ? 0 : Math.max(0, reading.lead() - now.lead());
+    double odds = isBest ? 0 : Math.max(0, reading.winrate() - now.winrate());
+    return new Turn(
+        before,
+        point,
+        reading,
+        now,
+        lost,
+        best == null ? name : best.move(),
+        best == null ? List.of(name) : best.line(),
+        after.best().map(StudyAnswer.Move::line).orElse(List.of()),
+        grade(point, lost, odds));
+  }
+
+  private Grade grade(int point, double lost, double odds) {
+    // Where a group decides the game, points far from it do not matter.
+    boolean life = terms.life();
+    if (life ? odds >= 0.35 : lost >= 7) return Grade.BLUNDER;
+    if (life ? odds >= 0.15 : lost >= 3) return Grade.MISTAKE;
+    if (life ? odds >= 0.05 : lost >= 1) return Grade.FAIR;
+    boolean found = look.human().length == 0 || point < 0 || look.human()[point] < OBVIOUS;
+    return found && alone() ? Grade.ONLY : Grade.GOOD;
+  }
+
+  /** Whether one move was far better than every other. */
+  private boolean alone() {
+    List<StudyAnswer.Move> tried = look.moves().stream().filter(m -> m.visits() > 1).toList();
+    if (tried.size() < 2) return false;
+    StudyAnswer.Move best = tried.get(0);
+    for (StudyAnswer.Move other : tried.subList(1, tried.size())) {
+      boolean close =
+          terms.life()
+              ? best.winrate() - other.winrate() < ALONE_ODDS
+              : best.lead() - other.lead() < ALONE;
+      if (close) return false;
+    }
+    return true;
+  }
+
+  @Override
+  public void go() {
+    if (state != State.THEIRS || after == null) return;
+    if (won) {
+      end(true, Event.Why.REACHED);
+      return;
+    }
+    int point = replies.choose(position(), after, challenge.game().length() + moves.size());
+    boolean passed = !moves.isEmpty() && last() < 0;
+    put(point);
+    after = null;
+    listener.accept(new Event.Reply(point));
+    if (point < 0 && passed) {
+      end(bar > terms.even(), Event.Why.COUNTED);
+      return;
+    }
+    state = State.YOURS;
+    look();
+  }
+
+  private void end(boolean won, Event.Why why) {
+    drop();
+    state = won ? State.WON : State.LOST;
+    listener.accept(new Event.End(won, why));
+  }
+
+  /** What the fight is about, seen by the player: see {@link Terms}. */
+  private double measure(Reading of) {
+    if (!terms.life()) return of.lead();
+    return challenge.boss() == Boss.DRAGON ? 1 - of.life() : of.life();
+  }
+
+  /** Where the bar stands: the measure of the fight after the player's last move. */
+  public double bar() {
+    return bar;
+  }
+
+  @Override
+  public double progress() {
+    if (state == State.WON) return 1;
+    if (Double.isNaN(first)) return 0;
+    double goal = Math.max(terms.life() ? terms.won() : Math.min(terms.won(), 5), first + 0.05);
+    return (bar - first) / (goal - first);
+  }
+
+  @Override
+  public boolean canGoBack() {
+    return !tookBack && !turns.isEmpty() && (state == State.YOURS || state == State.THEIRS);
+  }
+
+  @Override
+  public void back() {
+    if (!canGoBack()) return;
+    drop();
+    tookBack = true;
+    int plies = state == State.THEIRS ? 1 : 2;
+    for (int i = 0; i < plies; i++) {
+      positions.remove(positions.size() - 1);
+      moves.remove(moves.size() - 1);
+    }
+    turns.remove(turns.size() - 1);
+    bar = turns.isEmpty() ? first : measure(turns.get(turns.size() - 1).now());
+    after = null;
+    won = false;
+    state = State.YOURS;
+    listener.accept(new Event.Back());
+    look();
+  }
+
+  @Override
+  public void again() {
+    question.run();
+  }
+
+  @Override
+  public void giveUp() {
+    if (state == State.WON || state == State.LOST) return;
+    end(false, Event.Why.GAVE_UP);
+  }
+
+  @Override
+  public void close() {
+    drop();
+  }
+
+  private void drop() {
+    job.cancel();
+    job = new StudyEngine.Job();
+  }
+
+  private StudyQuery query() {
+    return asked(moves.size());
+  }
+
+  private StudyQuery asked(int plies) {
+    StudyQuery query = challenge.query().ownership().human(profile);
+    for (int i = 0; i < plies; i++) {
+      query = query.play(StudyQuery.name(moves.get(i), query.width(), query.height()));
+    }
+    return query;
+  }
+
+  private Reading read(StudyAnswer answer, boolean playerToMove) {
+    boolean owner = challenge.boss() == Boss.TIGER;
+    return Reading.of(answer, playerToMove, challenge.target(), owner);
+  }
+
+  private <T> void ask(Function<StudyEngine.Job, CompletableFuture<T>> what, Consumer<T> answered) {
+    StudyEngine.Job asked = job;
+    what.apply(asked)
+        .whenComplete(
+            (answer, failure) ->
+                hands.execute(
+                    () -> {
+                      if (asked != job) return;
+                      if (failure == null) {
+                        answered.accept(answer);
+                        return;
+                      }
+                      Throwable cause =
+                          failure instanceof CompletionException && failure.getCause() != null
+                              ? failure.getCause()
+                              : failure;
+                      if (cause instanceof CancellationException) return;
+                      drop();
+                      listener.accept(new Event.Failed(cause));
+                    }));
+  }
+
+  @Override
+  public AnswerLog.Answer result(Instant at, String network, long millis) {
+    return new AnswerLog.Answer(
+        at,
+        KIND,
+        CanonicalPosition.of(challenge.position()).key().toString(),
+        boss().id(),
+        "",
+        state == State.WON,
+        challenge.level(),
+        Double.isNaN(bar) ? 0 : bar,
+        network,
+        visits,
+        challenge.id(),
+        millis);
+  }
+
+  /** The fight as it stands, to go on with another day. */
+  public JSONObject json() {
+    int whole = state == State.LOOKING || state == State.THEIRS ? moves.size() - 1 : moves.size();
+    JSONObject json =
+        new JSONObject()
+            .put("challenge", challenge.json())
+            .put("moves", new JSONArray(moves.subList(0, Math.max(0, whole))))
+            .put("stage", stage);
+    if (Double.isFinite(first)) json.put("first", first).put("bar", bar);
+    if (tookBack) json.put("tookBack", true);
+    return json;
+  }
+
+  /** Plays the moves of a fight that was left; call it before {@link #start}. */
+  public void resume(JSONObject json) {
+    JSONArray played = json.optJSONArray("moves");
+    for (int i = 0; played != null && i < played.length(); i++) put(played.getInt(i));
+    first = json.optDouble("first", Double.NaN);
+    bar = json.optDouble("bar", Double.NaN);
+    stage = json.optInt("stage");
+    tookBack = json.optBoolean("tookBack");
+  }
+}
