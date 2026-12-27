@@ -50,7 +50,8 @@ public enum Boss {
       case MONKEY -> new Terms(false, 30, -30, 40);
       case RIVAL -> new Terms(false, 25, -40, 40);
       case MIRROR -> new Terms(false, 30, -30, 50);
-      case IMMORTAL -> new Terms(false, 50, -70, 400);
+      // With their stones the player starts far ahead: only the end of the game wins.
+      case IMMORTAL -> new Terms(false, 361, -70, 400);
     };
   }
 }
