@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import java.awt.Graphics2D;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A cutscene: a picture for every moment of its time, worked out from nothing but that moment, so
@@ -27,6 +28,16 @@ interface BossFilm {
 
     /** Draws a stone of the board's theme with its middle at a point. */
     void stone(Graphics2D g, boolean black, double x, double y, double size, double alpha);
+
+    /**
+     * Draws a stone on a point of the board just as the board does.
+     *
+     * @param down from 0 in the air to 1 on the board
+     */
+    void set(Graphics2D g, int point, boolean black, double alpha, double down);
+
+    /** A film begins, or ends when it is null. */
+    default void playing(BossFilm film) {}
   }
 
   /** How long it takes. */
@@ -45,6 +56,16 @@ interface BossFilm {
 
   /** Whether the stage and its board can be seen through the film at a moment. */
   default boolean isOver(double now) {
+    return false;
+  }
+
+  /** The points whose stones the film draws itself: the stage's board leaves them empty. */
+  default Set<Integer> stones() {
+    return Set.of();
+  }
+
+  /** Whether the film draws the boss in the scenery itself. */
+  default boolean hasFigure() {
     return false;
   }
 

@@ -413,8 +413,19 @@ final class PracticeBoard extends StudyPart {
     s.fill(
         new Ellipse2D.Double(
             grid.x(point) - size / 2 + shadow / 2, grid.y(point) - size / 2 + shadow, size, size));
+    paintDisc(s, black, x, y, size, square * 0.97);
+    s.dispose();
+  }
+
+  /**
+   * Draws the theme's stone with its middle at a point.
+   *
+   * @param asked the size to ask the theme for, so that a stone in motion is always the same picture
+   */
+  private void paintDisc(
+      Graphics2D s, boolean black, double x, double y, double size, double asked) {
     double pixels = Math.max(1, s.getTransform().getScaleX());
-    BufferedImage picture = desk.stone(black, (int) Math.round(square * 0.97 * pixels));
+    BufferedImage picture = desk.stone(black, (int) Math.round(asked * pixels));
     if (picture == null) {
       Ellipse2D disc = new Ellipse2D.Double(x - size / 2, y - size / 2, size, size);
       s.setColor(black ? new Color(0x1c, 0x1c, 0x1e) : new Color(0xf4, 0xf2, 0xec));
@@ -429,6 +440,27 @@ final class PracticeBoard extends StudyPart {
       s.scale(size / picture.getWidth(), size / picture.getHeight());
       s.drawImage(picture, 0, 0, null);
     }
+  }
+
+  /** Draws a stone anywhere over the board, for a film. */
+  void paintLoose(Graphics2D g, boolean black, double x, double y, double size, double alpha) {
+    if (alpha <= 0) return;
+    Graphics2D s = (Graphics2D) g.create();
+    s.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha)));
+    paintDisc(s, black, x, y, size, size);
+    s.dispose();
+  }
+
+  /**
+   * Draws a stone on its point as the board itself does, for a film that sets it down.
+   *
+   * @param g where 0, 0 is the corner of what the board stands in
+   * @param down from 0 in the air to 1 on the board
+   */
+  void paintSet(Graphics2D g, int point, boolean black, double alpha, double down) {
+    Graphics2D s = (Graphics2D) g.create();
+    s.translate(getX(), getY());
+    paintStone(s, grid(), point, black, alpha, down);
     s.dispose();
   }
 

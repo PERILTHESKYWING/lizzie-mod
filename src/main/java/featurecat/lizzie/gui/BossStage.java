@@ -15,6 +15,7 @@ import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JPanel;
 
@@ -66,6 +67,9 @@ final class BossStage extends JPanel {
   /** The last blow was the player's to regret: the boss's answer comes down harder. */
   private boolean punishing;
 
+  /** The film that plays over the stage, or null. */
+  private BossFilm film;
+
   BossStage(Host host) {
     super(null);
     this.host = host;
@@ -85,6 +89,50 @@ final class BossStage extends JPanel {
 
   BossView view() {
     return view;
+  }
+
+  /** What a film plays on: this stage, with the stones and the boss that the film draws left out. */
+  BossFilm.Screen screen() {
+    return new BossFilm.Screen() {
+      @Override
+      public BossView view() {
+        return view;
+      }
+
+      @Override
+      public BossArt art() {
+        return host.art();
+      }
+
+      @Override
+      public StudyBoard.Grid grid() {
+        StudyBoard.Grid grid = board.grid();
+        return new StudyBoard.Grid(
+            grid.left() + board.getX(),
+            grid.top() + board.getY(),
+            grid.across(),
+            grid.down(),
+            grid.columns());
+      }
+
+      @Override
+      public void stone(
+          Graphics2D g, boolean black, double x, double y, double size, double alpha) {
+        board.paintLoose(g, black, x, y, size, alpha);
+      }
+
+      @Override
+      public void set(Graphics2D g, int point, boolean black, double alpha, double down) {
+        board.paintSet(g, point, black, alpha, down);
+      }
+
+      @Override
+      public void playing(BossFilm next) {
+        film = next;
+        board.hide(next == null ? Set.of() : next.stones());
+        BossStage.this.repaint();
+      }
+    };
   }
 
   BossCard card() {
@@ -271,18 +319,10 @@ final class BossStage extends JPanel {
       }
       if (figure == null) return;
       int height = view.isSlim() ? scene.height : getHeight();
-      host.art()
-          .cover(
-              g,
-              figure.scenery(),
-              0,
-              0,
-              getWidth(),
-              height,
-              figure.across(),
-              figure.down());
       g.clipRect(0, 0, getWidth(), height);
-      figure.paint(g, host.art(), scene, mood());
+      Rectangle whole = figure.frame(host.art(), view);
+      host.art().draw(g, figure.scenery(), whole.x, whole.y, whole.width, whole.height);
+      if (film == null || !film.hasFigure()) figure.paint(g, host.art(), view, mood());
       if (!view.isSlim()) paintShadow(g, view.board());
     } finally {
       g.dispose();

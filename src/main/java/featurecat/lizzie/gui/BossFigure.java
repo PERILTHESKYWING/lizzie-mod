@@ -30,8 +30,12 @@ interface BossFigure {
     return 0.5;
   }
 
-  /**
-   * @param scene the part of the scenery nothing covers
-   */
-  void paint(Graphics2D g, BossArt art, Rectangle scene, Mood mood);
+  /** Where the whole painting lies on the stage, so that what matters is beside the board. */
+  default Rectangle frame(BossArt art, BossView view) {
+    int height = view.isSlim() ? view.scene().height : view.height();
+    return art.covering(scenery(), view.width(), height, across(), down());
+  }
+
+  /** Draws the boss, inside {@link BossView#scene}: the part of the scenery nothing covers. */
+  void paint(Graphics2D g, BossArt art, BossView view, Mood mood);
 }
