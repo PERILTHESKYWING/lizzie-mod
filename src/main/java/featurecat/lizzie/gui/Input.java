@@ -760,7 +760,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         if (controlIsPressed(e)) {
           Lizzie.frame.toggleScoreMode();
         } else if (e.isAltDown()) {
-          Lizzie.frame.toggleIndependentMainBoard();
+          Lizzie.frame.toggleShowIndependMainBoard();
         } else Lizzie.frame.openOnlineDialog();
         break;
 
