@@ -9,8 +9,8 @@ import { Goban } from './goban.js';
 import { Grill } from './grill.js';
 import { Graph, SHORTEST } from './graph.js';
 import { install, installed } from './install.js';
-import { Kifu } from './kifu.js';
-import { Match, inWords, score } from './match.js';
+import { Kifu, byTerritory } from './kifu.js';
+import { Match, inWords, score, takeBack } from './match.js';
 import { Outbox } from './outbox.js';
 import { pairing, standing as pcStanding } from './pair.js';
 import { MoveTable, ProblemList, paintInfo, standing } from './panels.js';
@@ -317,6 +317,8 @@ function play(point) {
   ghost = null;
   preview = null;
   if (!next) return;
+  /* what is played now is the game, not what was played from here before */
+  if (playing()) kifu.promote(next, match.own);
   click(next);
   after(next);
   if (match) match.turn(kifu);
@@ -333,10 +335,16 @@ function after() {
 async function ownership() {
   const node = kifu.current;
   if (node.analysis && node.analysis.ownership) return;
+  const { epoch } = analysis;
   try {
-    if (analysis.far) write(node, await pc.search(kifu.position(node), 100));
+    if (analysis.far) {
+      const found = await pc.search(kifu.position(node), 100);
+      if (epoch !== analysis.epoch) return;
+      write(node, found);
+    }
     if (!node.analysis || !node.analysis.ownership) {
       const look = await kata.look(kifu.position(node));
+      if (epoch !== analysis.epoch) return;
       node.analysis ||= { visits: 1, winrate: 100 * look.blackWin, score: look.blackLead, moves: [] };
       node.analysis.ownership = Array.from(look.ownership);
     }
@@ -445,20 +453,14 @@ async function coached(of) {
   } });
 }
 
-function begin(bot, colour, { over = false, kept: known = null } = {}) {
+function begin(bot, colour, { over = false, kept: known = null, from = kifu.current.number, own = from + (kifu.current.main ? 1 : 0) } = {}) {
   if (match) match.stop();
-  match = new Match({ bot, colour, kept: known }, {
+  match = new Match({ bot, colour, kept: known, from, own }, {
     onMove: (point, node) => {
-      const next = kifu.add(node, point);
+      const next = kifu.play(point, node);
       if (!next) return null;
-      kifu.remember(() => {
-        node.next = node.next.filter((n) => n !== next);
-        kifu.current = node;
-      });
-      if (kifu.current === node) {
-        kifu.current = next;
-        click(next);
-      }
+      kifu.promote(next, match.own);
+      if (kifu.current === next) click(next);
       if (next.move.point === PASS) note(`${match.name} passes.`);
       after();
       return next;
@@ -575,10 +577,9 @@ function undo() {
       toolbar();
     }
   }
-  let done = kifu.undo();
-  while (done && match && kifu.current.toMove === match.colour && kifu.undo());
+  const done = takeBack(kifu, match);
   if (!done) note('Nothing to undo.');
-  preview = null;
+  preview = ghost = ended = null;
   after();
   if (!playing()) return;
   /* when the bot opened the game, its move may be what was taken back */
@@ -587,9 +588,13 @@ function undo() {
 }
 
 async function countNow() {
+  const game = kifu;
+  const node = kifu.current;
   try {
-    const { ownership: owner } = analysis.far ? await pc.search(kifu.position(), 200) : await kata.look(kifu.position());
-    const what = score(owner, kifu);
+    const { ownership: owner } = analysis.far ? await pc.search(game.position(node), 200) : await kata.look(game.position(node));
+    /* you may have gone on while it was counted */
+    if (node !== kifu.current) return;
+    const what = score(owner, game, node);
     ended = what.owner;
     refresh();
     say('Score', inWords(what.result).replace('wins', 'is ahead').replace('The game is a draw.', 'The game is even.'));
@@ -653,18 +658,9 @@ function openFile() {
   const input = el('input', { type: 'file' });
   input.addEventListener('change', async () => {
     const [file] = input.files;
-    if (file) openText(decode(await file.arrayBuffer()));
+    if (file) openText(sgf.decode(await file.arrayBuffer()));
   });
   input.click();
-}
-
-/** Chinese programs still write GB18030. */
-function decode(bytes) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder('gb18030').decode(bytes);
-  }
 }
 
 /** The record of a game that was copied, also by its link on Fox, or null. */
@@ -700,8 +696,9 @@ function openGame(game) {
   endMatch();
   const next = sgf.parse(game.sgf);
   adopt(next, game.id, next.at(game.at));
-  if (game.match) begin(game.match.bot, game.match.colour, game.match);
+  if (game.match) begin(game.match.bot, game.match.colour, { from: 0, own: 0, ...game.match });
   kept = JSON.stringify(record());
+  stored = id;
   if (match && !match.over && !kifu.current.main) match.turn(kifu);
 }
 
@@ -722,27 +719,31 @@ function record() {
   const line = kifu.mainLine();
   return {
     id, sgf: sgf.write(kifu), title: title(), moves: line[line.length - 1].number, result: kifu.info.result,
-    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over, kept: match.keep() },
+    at: kifu.way(), match: match && { bot: match.bot, colour: match.colour, over: match.over, from: match.from, own: match.own, kept: match.keep() },
   };
 }
 
 /** What was kept last; looking at a game does not make it a newer one. */
 let kept = '';
+/** The game that was kept last or opened from there: when all its stones are taken back, that is kept too. */
+let stored = null;
 
 async function saveNow() {
   clearTimeout(saving);
   saving = 0;
   /* what a tool tries out on the board is not part of the game */
-  if (kifu.empty || (place.tool && place.tool.running)) return;
+  if ((kifu.empty && stored !== id) || (place.tool && place.tool.running)) return;
   /* also a game that began with a stone on the empty board comes back at the next start */
   if (settings.game !== id) set({ game: id });
   const game = record();
   const now = JSON.stringify(game);
   if (now === kept) return;
   kept = now;
+  stored = id;
   try {
-    await store.save({ ...game, changed: Date.now() });
-    outbox.add(id);
+    /* what the phone did not take is tried again with the next change */
+    if (!(await store.save({ ...game, changed: Date.now() })) && kept === now) kept = '';
+    outbox.add(game.id);
   } catch {
     kept = '';
     note('This game could not be saved on the phone.');
@@ -822,11 +823,10 @@ async function clearing(what) {
 async function changeInfo() {
   const v = await dialogs.gameInfo(kifu);
   if (!v) return;
-  const other = v.komi !== kifu.komi || /jap/i.test(v.rules) !== kifu.territory;
-  if (other && !(await clearing('Komi and rules'))) return;
-  Object.assign(kifu.info, v.info);
-  delete kifu.info.komi;
-  if (other) {
+  const { komi, ...names } = v.info;
+  Object.assign(kifu.info, names);
+  if (v.komi === kifu.komi && byTerritory(v.rules) === kifu.territory) kifu.rules = v.rules;
+  else if (await clearing('Komi and rules')) {
     kifu.komi = v.komi;
     kifu.rules = v.rules;
     analysis.reset(kifu);
@@ -1002,10 +1002,15 @@ async function checkUpdates() {
 async function remove() {
   const { current } = kifu;
   const after1 = [...count(current)].length;
+  const game = kifu;
   if (after1 > 1 && !(await ask('Delete', `Delete this move and the ${after1 - 1} after it? Undo brings them back.`, 'Delete'))) return;
-  preview = null;
-  kifu.remove();
+  /* the AI may have played meanwhile */
+  if (game !== kifu || !current.parent.next.includes(current)) return;
+  preview = ghost = ended = null;
+  kifu.remove(current);
   after();
+  /* the game goes on from here; a branch you only tried out leaves it alone */
+  if (playing() && !kifu.current.main) match.takenBack(kifu);
 }
 
 /** A node and everything after it. */

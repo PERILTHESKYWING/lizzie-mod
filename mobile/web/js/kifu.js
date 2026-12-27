@@ -45,6 +45,9 @@ export function handicapPoints(size, stones) {
   return pick.map(([x, y]) => y * size + x);
 }
 
+/** Whether scoring follows Japanese or Korean rules. */
+export const byTerritory = (rules) => /jap|kor|日|韩|韓/i.test(rules);
+
 /** A game record with branches, and the place in it that is shown. */
 export class Kifu {
   constructor({ size = 19, komi = 7.5, rules = 'Chinese', info = {}, setup = null, toMove = BLACK } = {}) {
@@ -68,9 +71,8 @@ export class Kifu {
     });
   }
 
-  /** Whether scoring follows Japanese or Korean rules. */
   get territory() {
-    return /jap|kor|日|韩|韓/i.test(this.rules);
+    return byTerritory(this.rules);
   }
 
   /** Adds a move after a node, or finds it there. Null when it may not be played. */
@@ -198,19 +200,20 @@ export class Kifu {
 
   /* ---- editing; each step can be taken back ---- */
 
-  /** Plays on the board shown; the step can be taken back. */
-  play(point) {
-    const from = this.current;
+  /**
+   * Plays on the board shown, or after another node; the step can be taken back. A move that is in the record
+   * already stays there then.
+   */
+  play(point, from = this.current) {
     const known = from.next.length;
     const next = this.add(from, point);
     if (!next) return null;
-    if (from.next.length > known) {
-      this.remember(() => {
-        from.next.splice(from.next.indexOf(next), 1);
-        this.current = from;
-      });
-    }
-    this.current = next;
+    const added = from.next.length > known;
+    this.remember(() => {
+      if (added) from.next = from.next.filter((n) => n !== next);
+      this.current = from;
+    });
+    if (this.current === from) this.current = next;
     return next;
   }
 
@@ -223,6 +226,19 @@ export class Kifu {
     const back = this.undone.pop();
     if (back) back();
     return !!back;
+  }
+
+  /**
+   * Takes the last move of the line away for good, unless it is among the first `from`: for steps made before the
+   * app was opened again, which undo does not know of.
+   */
+  takeBack(from = 0) {
+    let last = this.current;
+    while (last.main) last = last.main;
+    if (!last.move || last.number <= from) return false;
+    this.current = last.parent;
+    this.current.next = this.current.next.filter((n) => n !== last);
+    return true;
   }
 
   /** Removes a move with everything after it. */
@@ -240,10 +256,10 @@ export class Kifu {
     return true;
   }
 
-  /** Makes the line of a node the main line. */
-  promote(node = this.current) {
+  /** Makes the line of a node the main line, from this move number on. */
+  promote(node = this.current, from = 0) {
     const steps = [];
-    for (let n = node; n.parent; n = n.parent) {
+    for (let n = node; n.parent && n.parent.number >= from; n = n.parent) {
       const list = n.parent.next;
       if (list[0] === n) continue;
       steps.push([n.parent, list.slice()]);

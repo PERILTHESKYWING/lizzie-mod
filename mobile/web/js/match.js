@@ -16,11 +16,12 @@ const PATIENCE = 4000;
 export class Match {
   /**
    * @param bot {kind: 'katago', visits} or {kind: 'human', level, style, mode, name}; colour: the bot's;
-   *   kept: what the coach knew of the game when it was put away
+   *   kept: what the coach knew of the game when it was put away; from: how many moves there were before the game;
+   *   own: from which move on the line of the game goes first among the branches
    * @param coach (match) => promise of the Coach of a game with the human-like opponent
    */
-  constructor({ bot, colour, kept = null }, { onMove, onEnd, onState, coach = null, engine = kata, pc = null, pause = PAUSE }) {
-    Object.assign(this, { bot, colour, kept, onMove, onEnd, onState, engine, pc, pause });
+  constructor({ bot, colour, kept = null, from = 0, own = from }, { onMove, onEnd, onState, coach = null, engine = kata, pc = null, pause = PAUSE }) {
+    Object.assign(this, { bot, colour, kept, from, own, onMove, onEnd, onState, engine, pc, pause });
     this.thinking = false;
     this.over = false;
     this.error = null;
@@ -205,6 +206,17 @@ export class Match {
     if (this.coach) this.coach.over(what.result);
     this.onEnd(what);
   }
+}
+
+/**
+ * Takes back the last step; in a game against the AI your last move with the answer to it, also when the app was
+ * opened again since. Returns whether there was one.
+ */
+export function takeBack(kifu, match = null) {
+  const back = () => kifu.undo() || (!!match && kifu.takeBack(match.from));
+  const done = back();
+  while (done && match && kifu.current.toMove === match.colour && back());
+  return done;
 }
 
 /** The result of a finished board: {result, margin, owner, dead}. */

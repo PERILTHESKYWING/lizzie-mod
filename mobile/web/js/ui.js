@@ -12,10 +12,42 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+/**
+ * Fills a box with new nodes and keeps those that are there already, with what changed in them: on an iPhone a tap
+ * is lost when the node below the finger is replaced before the finger leaves it. Listeners belong on the box.
+ */
+export function fill(box, ...next) {
+  const old = [...box.childNodes];
+  next.forEach((n, i) => {
+    const o = old[i];
+    if (!o) box.append(n);
+    else if (o.nodeName !== n.nodeName) o.replaceWith(n);
+    else if (o.nodeType === 3) {
+      if (o.data !== n.data) o.data = n.data;
+    } else {
+      for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+      for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+      fill(o, ...n.childNodes);
+    }
+  });
+  old.slice(next.length).forEach((o) => o.remove());
+}
+
+/** Two taps closer than this are one that was given twice. */
+const TWICE = 300;
+
+/** The second of two quick taps on a button must not press, or play on, what its menu or dialog covered. */
+function shield(top = '0') {
+  const cover = el('div', { className: 'shield', style: `top:${top}` });
+  document.body.append(cover);
+  setTimeout(() => cover.remove(), TWICE);
+}
+
 let menu = null;
 
 export function closeMenu() {
   if (!menu) return;
+  shield(menu.sheet.style.top);
   menu.sheet.remove();
   menu.from.classList.remove('open');
   menu = null;
@@ -69,6 +101,7 @@ export function dialog(title, body, buttons = [['Close', null]]) {
       }, label))),
     );
     box.addEventListener('close', () => {
+      shield();
       box.remove();
       yes(value);
     });
@@ -78,6 +111,9 @@ export function dialog(title, body, buttons = [['Close', null]]) {
       const r = box.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
     });
+    /* nor what the dialog has where the button was that opened it */
+    box.style.pointerEvents = 'none';
+    setTimeout(() => { box.style.pointerEvents = ''; }, TWICE);
     document.body.append(box);
     box.showModal();
     /* no keyboard until you touch a field */
