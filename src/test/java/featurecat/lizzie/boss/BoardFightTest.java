@@ -118,9 +118,11 @@ class BoardFightTest {
         fight(
             challenge(Boss.DRAGON, true),
             q -> {
-              // White's dragon lives until Black has played.
-              double white = q.moveCount() == 0 ? 0.2 : -0.95;
-              return new Says(0, q.blackToMove() ? -white : white, List.of("C3"), List.of(0.0));
+              // White's dragon lives until Black has played at A9.
+              double white = q.position().get(0) == GoPosition.EMPTY ? 0.2 : -0.95;
+              double lead = q.blackToMove() ? 10 : -10;
+              return new Says(
+                  lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
             });
     fight.start();
     fight.play(0);
@@ -141,7 +143,11 @@ class BoardFightTest {
     BoardFight fight =
         fight(
             challenge(Boss.TIGER, false),
-            q -> new Says(0, q.blackToMove() ? 0.97 : -0.97, List.of("C3"), List.of(0.0)));
+            q -> {
+              double lead = q.blackToMove() ? 10 : -10;
+              return new Says(
+                  lead, q.blackToMove() ? 0.97 : -0.97, List.of("C3"), List.of(lead));
+            });
     fight.start();
     kataGo.until(() -> has(Event.End.class));
     assertEquals(new Event.End(false, Event.Why.REACHED), last(Event.End.class));

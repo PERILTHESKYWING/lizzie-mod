@@ -1,0 +1,321 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.boss.BoardFight;
+import featurecat.lizzie.boss.Boss;
+import featurecat.lizzie.boss.Event;
+import featurecat.lizzie.boss.Fight;
+import featurecat.lizzie.boss.Grade;
+import featurecat.lizzie.boss.Turn;
+import featurecat.lizzie.explorer.GoPosition;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.List;
+import java.util.function.Consumer;
+import javax.swing.JPanel;
+
+/**
+ * The stage of a fight: the scenery with the boss, the board, and the card. It hears what happens
+ * in the {@link Fight}, shows one thing after the other, and lets the boss go on when it is done.
+ */
+final class BossStage extends JPanel {
+  /** What happens around the stage. */
+  interface Host {
+    PracticeDesk desk();
+
+    BossArt art();
+
+    BossSound sound();
+
+    /** The fight changed, so it can be kept for another day. */
+    void changed(Fight fight);
+
+    /** The fight is over and its last move has been shown. */
+    void over(Fight fight, Event.End end);
+
+    /** The player leaves; the fight waits for them. */
+    void leave();
+  }
+
+  /** How long the boss takes to answer, so that a move is seen before the next one comes. */
+  private static final int PACE = 420;
+
+  private static final int LOOK = 260;
+
+  final PracticeBoard board;
+  private final Host host;
+  private final BossCard card;
+  private final BossBeats beats = new BossBeats();
+  private final StudyMotion bar = new StudyMotion();
+  private final StudyMotion blow = new StudyMotion();
+  private BossFigure figure;
+  private Fight fight;
+  private BossView view = BossView.of(1200, 800);
+
+  /** Where the bar is seen to stand, on its way to where it is. */
+  private double shown;
+
+  private double measure = Double.NaN;
+  private double strike;
+  private double hit;
+
+  /** The last blow was the player's to regret: the boss's answer comes down harder. */
+  private boolean punishing;
+
+  BossStage(Host host) {
+    super(null);
+    this.host = host;
+    board = new PracticeBoard(host.desk());
+    card = new BossCard(new Hands());
+    add(board);
+    add(card);
+    board.onClick(this::clicked);
+    board.addMouseListener(
+        new MouseAdapter() {
+          @Override
+          public void mousePressed(MouseEvent event) {
+            card.hush();
+          }
+        });
+  }
+
+  BossView view() {
+    return view;
+  }
+
+  BossCard card() {
+    return card;
+  }
+
+  Fight fight() {
+    return fight;
+  }
+
+  /** Puts a fight on the stage. Nothing moves until {@link #begin}. */
+  void set(Fight next, BossFigure figure) {
+    clear();
+    fight = next;
+    this.figure = figure;
+    fight.listen(this::happened);
+    shown = 0;
+    measure = Double.NaN;
+    if (fight.boss() != Boss.FOX) place();
+    card.meet(fight);
+    repaint();
+  }
+
+  private void place() {
+    board.show(fight.position());
+    board.last(fight.last());
+    if (fight instanceof BoardFight b && !b.challenge().target().isEmpty()) {
+      board
+          .overlay()
+          .outline(b.challenge().target(), figure == null ? StudyUi.RED : XianjingStyle.SEAL, 0);
+      board.draw();
+    }
+  }
+
+  /** The fight begins: from here on a click plays. */
+  void begin() {
+    fight.start();
+    ready();
+  }
+
+  private void ready() {
+    boolean yours = fight.state() == Fight.State.YOURS;
+    board.ghost(yours ? fight.isBlack() : null);
+    board.setCursor(
+        Cursor.getPredefinedCursor(yours ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+    card.turn(fight);
+  }
+
+  private void clicked(int point) {
+    if (fight == null || fight.state() != Fight.State.YOURS || !beats.isEmpty()) return;
+    fight.play(point);
+  }
+
+  private void happened(Event event) {
+    if (event instanceof Event.Played played) {
+      board.ghost(null);
+      put(played.point(), fight.isBlack());
+      card.looking();
+    } else if (event instanceof Event.Blow hitBy) {
+      beats.then(LOOK, () -> show(hitBy));
+    } else if (event instanceof Event.Reply reply) {
+      put(reply.point(), !fight.isBlack());
+      if (punishing) strike();
+      punishing = false;
+      ready();
+      host.changed(fight);
+    } else if (event instanceof Event.Look look) {
+      if (Double.isNaN(measure)) measure = measureOf(look);
+      card.open(fight, look.open());
+      repaint();
+    } else if (event instanceof Event.Stage stage) {
+      beats.then(60, () -> card.stage(fight, stage.stage()));
+    } else if (event instanceof Event.Back) {
+      board.show(fight.position());
+      board.last(fight.last());
+      measure = ((BoardFight) fight).bar();
+      slide(fight.progress());
+      ready();
+    } else if (event instanceof Event.End end) {
+      board.ghost(null);
+      beats.then(500, () -> host.over(fight, end));
+    } else if (event instanceof Event.Failed failed) {
+      card.failed(failed.why(), fight::again);
+    }
+  }
+
+  private double measureOf(Event.Look look) {
+    return fight instanceof BoardFight b ? b.bar() : look.reading().lead();
+  }
+
+  private void put(int point, boolean black) {
+    board.play(point, black ? GoPosition.BLACK : GoPosition.WHITE, "");
+    if (point >= 0) host.sound().play("stone");
+  }
+
+  /** What the player's move did: where, how much, and what it does to the boss. */
+  private void show(Event.Blow what) {
+    Turn turn = what.turn();
+    boolean good = turn.grade().compareTo(Grade.FAIR) < 0;
+    double from = measure;
+    measure = what.to();
+    punishing = turn.grade().compareTo(Grade.MISTAKE) >= 0;
+    if (turn.grade() == Grade.ONLY && turn.point() >= 0) {
+      board.overlay().clear();
+      board.overlay().ring(turn.point(), XianjingStyle.BRASS, 0);
+      board.draw();
+    }
+    card.blow(fight, what, from);
+    if (good && what.to() > what.from()) {
+      blow.play(
+          520,
+          t -> {
+            hit = t < 1 ? t : 0;
+            repaint(view.scene());
+          });
+    }
+    slide(fight.progress());
+    host.changed(fight);
+    int rest = turn.grade() == Grade.ONLY ? 900 : punishing ? 700 : 0;
+    beats.then(PACE + rest, fight::go);
+  }
+
+  private void strike() {
+    blow.play(
+        420,
+        t -> {
+          strike = t < 1 ? t : 0;
+          repaint(view.scene());
+        });
+  }
+
+  private void slide(double to) {
+    double from = shown;
+    bar.play(
+        460,
+        t -> {
+          shown = from + (to - from) * StudyMotion.settle(t);
+          repaint(view.scene());
+        });
+  }
+
+  /** Ends everything that moves; the fight itself can go on another day. */
+  void clear() {
+    beats.clear();
+    bar.finish();
+    blow.finish();
+    board.stop();
+    board.overlay().clear();
+    board.ghost(null);
+    if (fight != null) {
+      fight.close();
+      fight.listen(event -> {});
+    }
+  }
+
+  /** Lets everything that waits happen at once, for tests. */
+  void hurry() {
+    beats.finish();
+    bar.finish();
+    blow.finish();
+  }
+
+  BossFigure.Mood mood() {
+    return new BossFigure.Mood(shown, measure, strike, hit);
+  }
+
+  @Override
+  public void doLayout() {
+    view = BossView.of(Math.max(1, getWidth()), Math.max(1, getHeight()));
+    board.setBounds(view.board());
+    card.setBounds(view.card());
+    card.slim(view.isSlim());
+  }
+
+  @Override
+  protected void paintComponent(Graphics graphics) {
+    Graphics2D g = (Graphics2D) graphics.create();
+    try {
+      StudyUi.smooth(g);
+      Rectangle scene = view.scene();
+      if (view.isSlim()) {
+        g.setColor(XianjingStyle.LACQUER);
+        g.fillRect(0, 0, getWidth(), getHeight());
+      }
+      if (figure == null) return;
+      int height = view.isSlim() ? scene.height : getHeight();
+      host.art()
+          .cover(
+              g,
+              figure.scenery(),
+              0,
+              0,
+              getWidth(),
+              height,
+              figure.across(),
+              figure.down());
+      g.clipRect(0, 0, getWidth(), height);
+      figure.paint(g, host.art(), scene, mood());
+      if (!view.isSlim()) paintShadow(g, view.board());
+    } finally {
+      g.dispose();
+    }
+  }
+
+  private static void paintShadow(Graphics2D g, Rectangle board) {
+    for (int i = 5; i > 0; i--) {
+      g.setColor(new Color(20, 34, 26, 14));
+      g.fillRoundRect(
+          board.x - i, board.y - i + 5, board.width + 2 * i, board.height + 2 * i, 10, 10);
+    }
+  }
+
+  /** What the buttons of the card do. */
+  private final class Hands implements BossCard.Hands {
+    @Override
+    public void back() {
+      if (fight.canGoBack()) {
+        beats.clear();
+        punishing = false;
+        fight.back();
+      }
+    }
+
+    @Override
+    public void pass() {
+      if (fight.state() == Fight.State.YOURS && beats.isEmpty()) fight.play(GoPosition.PASS);
+    }
+
+    @Override
+    public void leave() {
+      host.leave();
+    }
+  }
+}

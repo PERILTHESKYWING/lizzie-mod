@@ -1,0 +1,328 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.boss.BoardFight;
+import featurecat.lizzie.boss.Boss;
+import featurecat.lizzie.boss.Event;
+import featurecat.lizzie.boss.Fight;
+import featurecat.lizzie.boss.Grade;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JComponent;
+
+/**
+ * The card of a fight, solid green lacquer: who it is, how it stands in one large number and a bar,
+ * one line of words, and the few buttons.
+ */
+final class BossCard extends JComponent {
+  /** What the buttons do. */
+  interface Hands {
+    void back();
+
+    void pass();
+
+    void leave();
+  }
+
+  private record Key(Rectangle area, Runnable press) {}
+
+  private final Hands hands;
+  private final List<Key> keys = new ArrayList<>();
+  private final StudyMotion motion = new StudyMotion();
+  private Point mouse;
+  private Fight fight;
+  private String line = "";
+  private Color tone = XianjingStyle.PAPER;
+
+  /** Where the number stands, on its way to where it is. */
+  private double shown = Double.NaN;
+
+  /** What the boss left open, in the measure of the fight. */
+  private double open;
+
+  private boolean looking;
+  private boolean slim;
+  private Runnable retry;
+
+  BossCard(Hands hands) {
+    this.hands = hands;
+    MouseAdapter mice =
+        new MouseAdapter() {
+          @Override
+          public void mouseMoved(MouseEvent event) {
+            over(event.getPoint());
+          }
+
+          @Override
+          public void mouseExited(MouseEvent event) {
+            over(null);
+          }
+
+          @Override
+          public void mousePressed(MouseEvent event) {
+            for (Key key : List.copyOf(keys)) {
+              if (key.area().contains(event.getPoint())) {
+                key.press().run();
+                return;
+              }
+            }
+          }
+        };
+    addMouseListener(mice);
+    addMouseMotionListener(mice);
+  }
+
+  void slim(boolean slim) {
+    this.slim = slim;
+  }
+
+  private void over(Point at) {
+    mouse = at;
+    boolean on = at != null && keys.stream().anyMatch(key -> key.area().contains(at));
+    setCursor(Cursor.getPredefinedCursor(on ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+    repaint();
+  }
+
+  /** A new fight: the line says what it is about. */
+  void meet(Fight next) {
+    fight = next;
+    open = 0;
+    looking = false;
+    retry = null;
+    shown = Double.NaN;
+    String job = "";
+    if (next instanceof BoardFight b) {
+      shown = b.bar();
+      double lead = Double.isNaN(shown) ? 0 : shown;
+      job = BossWords.job(next.boss(), next.position(), b.challenge().target(), lead);
+    }
+    say(job, XianjingStyle.PAPER);
+  }
+
+  void say(String words, Color colour) {
+    line = words;
+    tone = colour;
+    repaint();
+  }
+
+  /** The words on show, for tests. */
+  String line() {
+    return line;
+  }
+
+  /** KataGo looks at the player's move. */
+  void looking() {
+    looking = true;
+    repaint();
+  }
+
+  void turn(Fight of) {
+    looking = false;
+    repaint();
+  }
+
+  /** The player looks at the board: what was said about the last move has been read. */
+  void hush() {
+    repaint();
+  }
+
+  /** What the boss's last move left for the player to take. */
+  void open(Fight of, double open) {
+    this.open = open;
+    if (Double.isNaN(shown) && of instanceof BoardFight b) {
+      shown = b.bar();
+      if (b.turns().isEmpty()) {
+        say(
+            BossWords.job(of.boss(), of.position(), b.challenge().target(), shown),
+            XianjingStyle.PAPER);
+      }
+    }
+    if (open > 0) say(StudyTexts.get("Boss.open"), XianjingStyle.BRASS);
+    repaint();
+  }
+
+  void blow(Fight of, Event.Blow what, double from) {
+    looking = false;
+    open = 0;
+    String words = BossWords.blow(of.boss(), what);
+    Grade grade = what.turn().grade();
+    if (!words.isEmpty()) {
+      say(
+          words,
+          grade == Grade.ONLY
+              ? XianjingStyle.BRASS
+              : what.to() >= what.from() ? XianjingStyle.CELADON : XianjingStyle.SEAL);
+    }
+    double start = Double.isNaN(from) ? what.from() : from;
+    motion.play(
+        460,
+        t -> {
+          shown = start + (what.to() - start) * StudyMotion.settle(t);
+          repaint();
+        });
+  }
+
+  void stage(Fight of, int stage) {
+    say(
+        StudyTexts.get("Boss." + of.boss().id() + ".stage" + stage), XianjingStyle.CELADON);
+  }
+
+  void failed(Throwable why, Runnable again) {
+    looking = false;
+    retry = again;
+    String words = why.getMessage();
+    say(words == null ? StudyTexts.get("Boss.failed") : words, XianjingStyle.SEAL);
+  }
+
+  @Override
+  protected void paintComponent(Graphics graphics) {
+    keys.clear();
+    if (fight == null) return;
+    Graphics2D g = (Graphics2D) graphics.create();
+    try {
+      StudyUi.smooth(g);
+      g.setColor(XianjingStyle.LACQUER);
+      if (slim) g.fillRect(0, 0, getWidth(), getHeight());
+      else g.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 20, 20));
+      if (slim) paintSlim(g);
+      else paintWide(g);
+    } finally {
+      g.dispose();
+    }
+  }
+
+  private void paintWide(Graphics2D g) {
+    int pad = 28;
+    int width = getWidth() - 2 * pad;
+    Boss boss = fight.boss();
+    write(g, BossWords.name(boss), true, 24, XianjingStyle.PAPER, pad, 40);
+    String number = BossWords.measure(boss, shown);
+    int size = 58;
+    write(g, number, true, size, XianjingStyle.PAPER, pad, 108);
+    double after = pad + width(g, number, true, size) + 14;
+    write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
+    paintBar(g, pad, 128, width, 14);
+    paintLine(g, pad, 184, width, 24);
+    int y = getHeight() - 28 - 46;
+    int x = pad;
+    if (retry != null) x += key(g, StudyTexts.get("Boss.again"), x, y, 46, this::again) + 12;
+    if (fight.canGoBack()) {
+      x += key(g, StudyTexts.get("Boss.back"), x, y, 46, hands::back) + 12;
+    }
+    if (canPass()) x += key(g, StudyTexts.get("Boss.pass"), x, y, 46, hands::pass) + 12;
+    key(g, StudyTexts.get("Boss.leave"), x, y, 46, hands::leave);
+  }
+
+  private void paintSlim(Graphics2D g) {
+    int pad = 14;
+    int width = getWidth() - 2 * pad;
+    Boss boss = fight.boss();
+    String number = BossWords.measure(boss, shown);
+    write(g, number, true, 32, XianjingStyle.PAPER, pad, 36);
+    double after = pad + width(g, number, true, 32) + 9;
+    write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
+    paintBar(g, pad, 46, width, 10);
+    paintLine(g, pad, 80, width, 18);
+    int high = 40;
+    int y = getHeight() - high - 10;
+    int x = pad;
+    if (retry != null) x += key(g, StudyTexts.get("Boss.again"), x, y, high, this::again) + 8;
+    if (fight.canGoBack()) x += key(g, StudyTexts.get("Boss.back"), x, y, high, hands::back) + 8;
+    if (canPass()) x += key(g, StudyTexts.get("Boss.pass"), x, y, high, hands::pass) + 8;
+    key(g, StudyTexts.get("Boss.leave"), x, y, high, hands::leave);
+  }
+
+  private void again() {
+    Runnable again = retry;
+    retry = null;
+    say("", XianjingStyle.PAPER);
+    if (again != null) again.run();
+  }
+
+  private boolean canPass() {
+    return fight.boss() == Boss.MONKEY || fight.boss() == Boss.IMMORTAL;
+  }
+
+  /** The bar: what the player has, and hollow beside it what the boss left open. */
+  private void paintBar(Graphics2D g, double x, double y, double width, double height) {
+    if (Double.isNaN(shown)) return;
+    double share = share(shown);
+    g.setColor(new Color(28, 41, 35));
+    g.fill(new RoundRectangle2D.Double(x, y, width, height, height, height));
+    java.awt.Shape clip = g.getClip();
+    g.clip(new RoundRectangle2D.Double(x, y, width, height, height, height));
+    g.setColor(XianjingStyle.CELADON);
+    g.fill(new java.awt.geom.Rectangle2D.Double(x, y, width * share, height));
+    if (open > 0) {
+      double to = share(shown + open);
+      g.setColor(XianjingStyle.BRASS);
+      g.fill(new java.awt.geom.Rectangle2D.Double(x + width * share, y, width * (to - share), height));
+    }
+    g.setClip(clip);
+    if (looking) {
+      g.setColor(XianjingStyle.PAPER_SOFT);
+      double dot = height * 0.6;
+      for (int i = 0; i < 3; i++) {
+        g.fill(
+            new Ellipse2D.Double(
+                x + width - (3 - i) * dot * 1.8, y + (height - dot) / 2, dot, dot));
+      }
+    }
+  }
+
+  /** The bar's share for a measure: life as it is, a lead from 20 behind to 20 ahead. */
+  private double share(double measure) {
+    double share = fight.boss().isLife() ? measure : 0.5 + measure / 40;
+    return Math.max(0.02, Math.min(1, share));
+  }
+
+  private void paintLine(Graphics2D g, double x, double y, int width, int size) {
+    if (line.isEmpty()) return;
+    g.setFont(StudyUi.font(line, false, size));
+    FontMetrics metrics = g.getFontMetrics();
+    g.setColor(tone);
+    double at = y;
+    for (String part : StudyUi.wrap(metrics, line, width)) {
+      g.drawString(part, (float) x, (float) at);
+      at += size * 1.3;
+    }
+  }
+
+  private int key(Graphics2D g, String words, int x, int y, int height, Runnable press) {
+    int size = slim ? 16 : 18;
+    int width = (int) Math.ceil(width(g, words, true, size)) + (slim ? 24 : 36);
+    Rectangle area = new Rectangle(x, y, width, height);
+    boolean over = mouse != null && area.contains(mouse);
+    g.setColor(over ? XianjingStyle.SELECTED : XianjingStyle.LACQUER_RAISED);
+    g.fill(new RoundRectangle2D.Double(x, y, width, height, 14, 14));
+    g.setFont(StudyUi.font(words, true, size));
+    g.setColor(XianjingStyle.PAPER);
+    g.drawString(
+        words,
+        (float) (x + (width - g.getFontMetrics().stringWidth(words)) / 2.0),
+        StudyUi.baseline(g.getFontMetrics(), y + height / 2f));
+    keys.add(new Key(area, press));
+    return width;
+  }
+
+  private static double width(Graphics2D g, String words, boolean strong, int size) {
+    return g.getFontMetrics(StudyUi.font(words, strong, size)).stringWidth(words);
+  }
+
+  private static void write(
+      Graphics2D g, String words, boolean strong, int size, Color colour, double x, double y) {
+    g.setFont(StudyUi.font(words, strong, size));
+    g.setColor(colour);
+    g.drawString(words, (float) x, (float) y);
+  }
+}

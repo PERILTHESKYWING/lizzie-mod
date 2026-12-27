@@ -171,6 +171,23 @@ final class StudyBoard extends JComponent {
         });
   }
 
+  /** A line around some stones, to say which ones are meant for as long as it stays. */
+  StudyBoard outline(Collection<Integer> points, Color color, int at) {
+    List<Integer> all = List.copyOf(points);
+    return add(
+        at,
+        300,
+        (g, grid, t) -> {
+          double across = grid.across();
+          double down = grid.down();
+          g.setColor(StudyUi.alpha(color, t));
+          g.setStroke(new BasicStroke((float) Math.max(2, grid.square() * 0.08)));
+          g.draw(
+              StudyOutline.of(
+                  all, grid.columns(), grid.x(0) - across / 2, grid.y(0) - down / 2, across, down));
+        });
+  }
+
   /** Whether any plate has a stone or a plate beside it; all are the same size then. */
   private boolean isTight(int columns) {
     for (int point : tagged) {

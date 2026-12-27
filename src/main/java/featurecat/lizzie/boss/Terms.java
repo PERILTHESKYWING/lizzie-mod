@@ -5,8 +5,8 @@ package featurecat.lizzie.boss;
  * points, or how sure the life or death they fight for is, from 0 (the boss gets its way) to 1.
  *
  * @param life whether it is about one group
- * @param won the measure that wins, with the boss to move: the player could look away now
- * @param lost the measure that loses, with the player to move: nothing helps any more
+ * @param won the measure that wins: the player may look away now
+ * @param lost the measure that loses
  * @param moves the player's moves after which the measure decides
  */
 record Terms(boolean life, double won, double lost, int moves) {
