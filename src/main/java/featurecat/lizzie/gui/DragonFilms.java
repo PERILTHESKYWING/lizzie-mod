@@ -52,7 +52,7 @@ final class DragonFilms {
       StudyBoard.Grid grid = screen.grid();
       double square = grid.square();
       double thick = 1.5 * square;
-      List<DragonBody.Node> nodes = new ArrayList<>(DragonFigure.bed(frame));
+      List<DragonBody.Node> nodes = new ArrayList<>(DragonFigure.bed(frame, true));
       double river = DragonBody.along(nodes).length();
       DragonBody.Node from = nodes.get(nodes.size() - 1);
       List<double[]> way = smooth(spine, grid);
@@ -60,25 +60,20 @@ final class DragonFilms {
       double[] second = way.get(Math.min(way.size() - 1, 2));
       double turn = Math.atan2(second[1] - first[1], second[0] - first[0]);
       // It comes in from behind its tail, so that it only has to follow its own body.
-      double before = 3.6 * square;
-      double inX = first[0] - Math.cos(turn) * before;
-      double inY = first[1] - Math.sin(turn) * before;
-      double far = Math.hypot(inX - from.x(), inY - from.y());
-      // It leaves the water the way it lies in it and turns in one wide bend.
       double[] end = DragonBody.along(nodes).point(river);
-      double on = Math.min(far * 0.4, from.thick() * 2.2);
-      double[] a = {from.x() + Math.cos(end[2]) * on, from.y() + Math.sin(end[2]) * on};
-      double back = Math.min(far * 0.35, 5 * square);
-      double[] b = {inX - Math.cos(turn) * back, inY - Math.sin(turn) * back};
-      for (int i = 1; i < 6; i++) {
-        double t = i / 6.0;
+      List<double[]> flight =
+          DragonFlight.way(
+              new double[] {from.x(), from.y(), end[2]},
+              new double[] {first[0], first[1], turn},
+              Math.max(2.6 * square, from.thick() * 0.72),
+              screen.view().width(),
+              screen.view().height());
+      for (int i = 0; i < flight.size(); i++) {
+        double t = (i + 1) / (flight.size() + 1.0);
+        double[] p = flight.get(i);
         nodes.add(
-            new DragonBody.Node(
-                bend(from.x(), a[0], b[0], inX, t),
-                bend(from.y(), a[1], b[1], inY, t),
-                between(from.thick(), thick, Math.min(1, t * 1.3))));
+            new DragonBody.Node(p[0], p[1], between(from.thick(), thick, Math.min(1, t * 1.3))));
       }
-      nodes.add(new DragonBody.Node(inX, inY, thick));
       for (double[] p : way) nodes.add(new DragonBody.Node(p[0], p[1], thick));
       body = DragonBody.along(nodes);
       bend = river;
@@ -89,11 +84,6 @@ final class DragonFilms {
       for (int i = 0; i < stones.length; i++) {
         at[i] = body.nearest(grid.x(stones[i]), grid.y(stones[i]), tail);
       }
-    }
-
-    private static double bend(double a, double b, double c, double d, double t) {
-      double u = 1 - t;
-      return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
     }
 
     /** The spine without its corners: a body does not turn on the spot. */
@@ -153,7 +143,7 @@ final class DragonFilms {
       List<Object> now = List.of(frame, screen.grid());
       if (!now.equals(courseFor)) {
         course = new Course(screen, frame, spine, stones);
-        river = DragonBody.along(DragonFigure.bed(frame));
+        river = DragonBody.along(DragonFigure.bed(frame, false));
         courseFor = now;
       }
       return course;
@@ -288,7 +278,8 @@ final class DragonFilms {
       if (shown > 0 && now < LEAVES) {
         Graphics2D moved = (Graphics2D) g.create();
         moved.translate(x - frame.x, y - frame.y);
-        river.paint(moved, screen.art(), 0, river.length() * smooth(shown), 0, DragonFigure::skin);
+        double to = course(screen).bend * smooth(shown);
+        course(screen).body.paint(moved, screen.art(), 0, to, 0, DragonFigure::skin);
         moved.dispose();
       }
       Rectangle band = view.band();
