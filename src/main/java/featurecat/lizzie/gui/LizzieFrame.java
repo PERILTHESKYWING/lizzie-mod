@@ -17075,8 +17075,10 @@ public class LizzieFrame extends JFrame {
   }
 
   public void startFinalScore() {
-    ponderStatusBeforeScore = Lizzie.leelaz.isPondering();
-    if (ponderStatusBeforeScore) Lizzie.leelaz.togglePonder();
+    boolean pondering = Lizzie.leelaz.isPondering();
+    // counting anew: what is resumed afterwards is what ran before the first count
+    ponderStatusBeforeScore = pondering || isInScoreMode && ponderStatusBeforeScore;
+    if (pondering) Lizzie.leelaz.togglePonder();
     isInScoreMode = true;
     clearVariationPreviews();
     Lizzie.board.getGroupInfo();
@@ -17091,6 +17093,13 @@ public class LizzieFrame extends JFrame {
     isInScoreMode = false;
     clearScore();
     refresh();
+  }
+
+  /** Another position or game is on the board: the count of the old one goes away. */
+  public void leaveScoreMode() {
+    if (!isInScoreMode) return;
+    isInScoreMode = false;
+    SwingUtilities.invokeLater(this::endFinalScore);
   }
 
   public void drawScore(GroupInfo boardGroupInfo) {

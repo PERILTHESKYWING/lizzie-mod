@@ -248,7 +248,10 @@ public class Board {
       if (LizzieFrame.boardRenderer2 != null) LizzieFrame.boardRenderer2.clearAfterMove();
       LizzieFrame.forceRecreate = true;
     }
-    if (Lizzie.frame != null && !rebuildingGame) Lizzie.frame.clearTryPlay();
+    if (Lizzie.frame != null) {
+      Lizzie.frame.leaveScoreMode();
+      if (!rebuildingGame) Lizzie.frame.clearTryPlay();
+    }
     if (boardWidth < 4) isExtremlySmallBoard = true;
     else isExtremlySmallBoard = false;
     if (Lizzie.leelaz != null) Lizzie.leelaz.clearPonderLimit();
@@ -3403,6 +3406,7 @@ public class Board {
   private Thread ShowCandidateSchedule;
 
   public void clearAfterMove() {
+    Lizzie.frame.leaveScoreMode();
     if (Lizzie.leelaz != null) Lizzie.leelaz.clearPonderLimit();
     if (Lizzie.leelaz == null || !Lizzie.leelaz.isPondering()) Lizzie.frame.clearKataEstimate();
     if (Lizzie.frame.priorityMoveCoords.size() > 0) Lizzie.frame.priorityMoveCoords.clear();
@@ -6500,12 +6504,12 @@ public class Board {
   }
 
   public void toggleDeadStoneOrEmptyPoint(int coordX, int coordY) {
+    if (boardGroupInfo == null) return;
     for (int j = 0; j < boardHeight; j++) {
       for (int i = 0; i < boardWidth; i++) {
         boardGroupInfo.groupStatus[i][j].hasCalculated = false;
       }
     }
-    if (boardGroupInfo == null) return;
     if (boardGroupInfo.oriStones[getIndex(coordX, coordY)] == Stone.EMPTY) {
       boardGroupInfo.groupStatus[coordX][coordY].isMarkedEmpty =
           !boardGroupInfo.groupStatus[coordX][coordY].isMarkedEmpty;
