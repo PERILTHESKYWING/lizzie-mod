@@ -50,7 +50,7 @@ final class RealKataGo implements StudyEngine.Link {
     Thread reader = new Thread(this::read, "katago");
     reader.setDaemon(true);
     reader.start();
-    Runtime.getRuntime().addShutdownHook(new Thread(process::destroy));
+    Runtime.getRuntime().addShutdownHook(new Thread(this::close));
   }
 
   private void read() {
@@ -87,6 +87,7 @@ final class RealKataGo implements StudyEngine.Link {
 
   @Override
   public void close() {
+    process.descendants().forEach(ProcessHandle::destroy);
     process.destroy();
   }
 }

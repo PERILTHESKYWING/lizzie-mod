@@ -19,7 +19,7 @@ public final class HandicapPoints {
   }
 
   /** The points as {@code {x, y}}, or none when the board does not take that many stones. */
-  static int[][] of(int width, int height, int handicap) {
+  public static int[][] of(int width, int height, int handicap) {
     if (handicap < 2 || handicap > 9 || width < SMALLEST || height < SMALLEST) return new int[0][];
     boolean sides =
         width % 2 == 1

@@ -49,6 +49,16 @@ public record Challenge(
     return StudyQuery.of(position(), japanese ? "japanese" : "chinese", komi);
   }
 
+  /**
+   * The same start for a player of another rank, who the boss is then as strong as. What was found
+   * out about its chance holds for the rank it was made for only.
+   */
+  public Challenge at(int level) {
+    if (level == this.level) return this;
+    return new Challenge(
+        boss, game, black, blackFirst, target, komi, japanese, level, 0, own);
+  }
+
   /** The stone played last, or {@link GoPosition#PASS} for none. */
   public int last() {
     return game.length() == 0 ? GoPosition.PASS : game.moves()[game.length() - 1];
