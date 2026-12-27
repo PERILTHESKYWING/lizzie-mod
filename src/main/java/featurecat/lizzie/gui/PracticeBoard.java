@@ -48,6 +48,8 @@ final class PracticeBoard extends StudyPart {
   private final List<Lifted> lifted = new ArrayList<>();
   private GoPosition position = new GoPosition(19, 19);
   private Set<Integer> hidden = Set.of();
+  private Set<Integer> ringed = Set.of();
+  private Color ringColour = PLAIN_WOOD;
   private int landing = -1;
   private int last = -1;
   private double moved = 1;
@@ -107,6 +109,7 @@ final class PracticeBoard extends StudyPart {
     position = next.copy();
     numbers.clear();
     hidden = Set.of();
+    ringed = Set.of();
     last = -1;
     repaint();
   }
@@ -126,6 +129,13 @@ final class PracticeBoard extends StudyPart {
   /** Stones that are off the board for now, such as ones taken for dead. */
   void hide(Set<Integer> points) {
     hidden = Set.copyOf(points);
+    repaint();
+  }
+
+  /** A thin ring stays on these stones, to say which group it is about. */
+  void ring(Set<Integer> points, Color colour) {
+    ringed = Set.copyOf(points);
+    ringColour = colour;
     repaint();
   }
 
@@ -271,6 +281,7 @@ final class PracticeBoard extends StudyPart {
         boolean black = stone == GoPosition.BLACK;
         double down = p == landing ? StudyMotion.part(moved, 0, landMillisShare()) : 1;
         paintStone(g, grid, p, black, Math.min(1, down * 2.4), down);
+        if (ringed.contains(p) && down >= 1) paintRing(g, grid, p);
         String number = numbers.get(p);
         if (number != null) paintNumber(g, grid, p, black, number);
         else if (p == last && numbers.isEmpty()) paintLast(g, grid, p, black);
@@ -282,6 +293,14 @@ final class PracticeBoard extends StudyPart {
     } finally {
       g.dispose();
     }
+  }
+
+  private void paintRing(Graphics2D g, StudyBoard.Grid grid, int point) {
+    double square = grid.square();
+    double wide = Math.max(1.6, square * 0.075);
+    g.setColor(ringColour);
+    g.setStroke(new BasicStroke((float) wide));
+    g.draw(grid.circle(point, 0.97 - 1.4 * wide / square));
   }
 
   private double landMillisShare() {

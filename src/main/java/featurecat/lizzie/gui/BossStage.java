@@ -48,6 +48,11 @@ final class BossStage extends JPanel {
 
   private static final int LOOK = 260;
 
+  /** The rings of the group to be killed, jade as the dragon, and of the one to be saved. */
+  private static final Color ITS = new Color(0x58, 0xA8, 0x7E);
+
+  private static final Color YOURS = new Color(0xE9, 0xAE, 0x35);
+
   /** How many moves of the boss's best answer are played out after a fight was lost. */
   private static final int ANSWER = 5;
 
@@ -157,12 +162,14 @@ final class BossStage extends JPanel {
   private void place() {
     board.show(fight.position());
     board.last(fight.last());
-    if (fight instanceof BoardFight b && !b.challenge().target().isEmpty()) {
-      board
-          .overlay()
-          .outline(b.challenge().target(), figure == null ? StudyUi.RED : XianjingStyle.SEAL, 0);
-      board.draw();
-    }
+    group();
+  }
+
+  /** The group the fight is about can be told from all others at any time. */
+  private void group() {
+    if (!(fight instanceof BoardFight b) || b.challenge().target().isEmpty()) return;
+    board.ring(
+        b.challenge().group(board.position()), fight.boss() == Boss.TIGER ? YOURS : ITS);
   }
 
   /** The fight begins: from here on a click plays. */
@@ -205,6 +212,7 @@ final class BossStage extends JPanel {
       beats.then(60, () -> card.stage(fight, stage.stage()));
     } else if (event instanceof Event.Back) {
       board.show(fight.position());
+      group();
       board.last(fight.last());
       measure = ((BoardFight) fight).bar();
       slide(fight.progress());
@@ -223,6 +231,7 @@ final class BossStage extends JPanel {
 
   private void put(int point, boolean black) {
     board.play(point, black ? GoPosition.BLACK : GoPosition.WHITE, "");
+    group();
     if (point >= 0) host.sound().play("stone");
   }
 
