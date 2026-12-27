@@ -9482,20 +9482,20 @@ public class Menu extends JMenuBar {
   }
 
   /** Applies the toolbar aggressiveness field to Fox or, outside engine games, to the engine. */
-  private void applyToolbarPdaText() {
+  void applyToolbarPdaText() {
     if (ShouldIgnoreDtChange) return;
     if (featurecat.lizzie.fox.FoxLiveSession.submitPda(txtGfPDA.getText())) return;
     if (EngineGameParameterControls.ordinaryHidden()) return;
-    double pda = 0;
-    boolean error = false;
+    double pda = Double.NaN;
     try {
       pda = Double.parseDouble(txtGfPDA.getText());
     } catch (NumberFormatException s) {
-      error = true;
     }
-    if (error || pda > 3 || pda < -3) {
+    if (!(Math.abs(pda) <= 3)) { // KataGo refuses it: the engine keeps the value it has
       txtGfPDA.setBackground(AppleStyleSupport.errorFieldBackground());
-    } else txtGfPDA.setBackground(AppleStyleSupport.validFieldBackground());
+      return;
+    }
+    txtGfPDA.setBackground(AppleStyleSupport.validFieldBackground());
     Lizzie.config.txtKataEnginePDA = String.valueOf(pda);
     Lizzie.leelaz.setPda(String.valueOf(pda));
     if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
