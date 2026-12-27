@@ -16,6 +16,8 @@ import org.json.JSONObject;
  * @param policy how likely the network plays each point, with pass last and -1 for illegal points;
  *     empty when not asked for
  * @param human the same for the human network
+ * @param humanWinrate how likely players of the asked rank win from here, as the human network sees
+ *     it; NaN when it was not asked
  */
 public record StudyAnswer(
     int visits,
@@ -24,7 +26,8 @@ public record StudyAnswer(
     List<Move> moves,
     double[] ownership,
     double[] policy,
-    double[] human) {
+    double[] human,
+    double humanWinrate) {
 
   /**
    * @param line the moves the engine expects from this one on, itself first
@@ -38,6 +41,17 @@ public record StudyAnswer(
 
   public StudyAnswer {
     moves = List.copyOf(moves);
+  }
+
+  public StudyAnswer(
+      int visits,
+      double winrate,
+      double lead,
+      List<Move> moves,
+      double[] ownership,
+      double[] policy,
+      double[] human) {
+    this(visits, winrate, lead, moves, ownership, policy, human, Double.NaN);
   }
 
   static StudyAnswer parse(JSONObject answer) {
@@ -67,7 +81,8 @@ public record StudyAnswer(
         moves,
         numbers(answer.optJSONArray("ownership")),
         numbers(answer.optJSONArray("policy")),
-        numbers(answer.optJSONArray("humanPolicy")));
+        numbers(answer.optJSONArray("humanPolicy")),
+        root.optDouble("humanWinrate", Double.NaN));
   }
 
   private static double[] numbers(JSONArray array) {
@@ -81,7 +96,7 @@ public record StudyAnswer(
   public StudyAnswer and(StudyAnswer other) {
     List<Move> all = new ArrayList<>(moves);
     all.addAll(other.moves);
-    return new StudyAnswer(visits, winrate, lead, all, ownership, policy, human);
+    return new StudyAnswer(visits, winrate, lead, all, ownership, policy, human, humanWinrate);
   }
 
   public Optional<Move> best() {

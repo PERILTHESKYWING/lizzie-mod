@@ -72,7 +72,7 @@ export function position(q) {
 /** An answer of the computer in KataGo's words. */
 export function fromPc(found, size) {
   return {
-    rootInfo: { visits: found.visits, winrate: found.winrate, scoreLead: found.lead },
+    rootInfo: { visits: found.visits, winrate: found.winrate, scoreLead: found.lead, humanWinrate: found.humanWinrate },
     moveInfos: found.moves.map((m) => ({
       move: nameOf(m.point, size), visits: m.visits, winrate: m.winrate, scoreLead: m.lead, prior: m.prior,
       pv: m.line.map((p) => nameOf(p, size)),
@@ -227,8 +227,9 @@ export class Asker {
     if (q.profile) {
       const look = await this.people(at, { profile: q.profile });
       const sign = at.toMove === BLACK ? 1 : -1;
+      const winrate = sign === 1 ? look.blackWin : 1 - look.blackWin;
       return {
-        rootInfo: { visits: 1, winrate: sign === 1 ? look.blackWin : 1 - look.blackWin, scoreLead: sign * look.blackLead },
+        rootInfo: { visits: 1, winrate, scoreLead: sign * look.blackLead, humanWinrate: winrate },
         moveInfos: [], policy: odds(look.policy), humanPolicy: odds(look.policy),
       };
     }
