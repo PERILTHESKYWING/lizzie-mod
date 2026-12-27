@@ -67,8 +67,13 @@ class Phone {
   }
 
   /** Presses these buttons of the dialog, one after the other. */
-  async choose(...labels) {
+  async pick(...labels) {
     for (const label of labels) await this.page.locator(`dialog button:text-is("${label}")`).last().tap();
+  }
+
+  /** The same; the last one closes the dialog. */
+  async choose(...labels) {
+    await this.pick(...labels);
     await this.until(() => !document.querySelector('dialog'));
     await this.settled();
   }
@@ -154,7 +159,8 @@ const CHECKS = {
     await page.route('https://h5.foxwq.com/**', async (route) => {
       const slow = /dstuid=111/.test(route.request().url());
       if (slow) await new Promise((go) => setTimeout(go, 900));
-      const chesslist = [{ chessid: slow ? '1' : '2', blacknick: slow ? 'slow' : 'quick', whitenick: 'other', blackdan: 18, whitedan: 18, movenum: 9 }];
+      const game = { chessid: slow ? '1' : '2', blacknick: slow ? 'slow' : 'quick', whitenick: 'other', blackdan: 18, whitedan: 18, movenum: 9 };
+      const chesslist = /dstuid=333/.test(route.request().url()) ? (/lastcode=0/.test(route.request().url()) ? Array(20).fill(game) : []) : [game];
       await route.fulfill({ body: JSON.stringify({ chesslist }), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
     });
     await phone.menu('File', 'Fox Kifu');
@@ -165,6 +171,45 @@ const CHECKS = {
     await page.waitForTimeout(1200);
     assert.deepEqual(await page.locator('dialog .list b').allTextContents(), ['quick 1d – other 1d']);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.lizzie).fox), '222');
+    /* and the end of a list is told */
+    await page.locator('dialog input').fill('333');
+    await page.locator('dialog button', { hasText: 'Search' }).tap();
+    await page.locator('dialog .list .pill').tap();
+    await page.locator('dialog .list p', { hasText: 'These are all of them.' }).waitFor({ timeout: 3000 });
+  },
+
+  'a file is opened, and the control that picks it stays on the page until then': async (phone) => {
+    const { page } = phone;
+    const chosen = page.waitForEvent('filechooser');
+    await phone.menu('File', 'Open');
+    const chooser = await chosen;
+    assert.equal(await chooser.element().evaluate((input) => input.isConnected), true);
+    await chooser.setFiles({ name: 'a.sgf', mimeType: '', buffer: Buffer.from('(;SZ[9]PB[李];B[ee];W[cc])') });
+    await phone.until(() => lizzie.kifu.info.black === '李');
+    assert.equal(await page.locator('input[type=file]').count(), 0);
+  },
+
+  'when the AI gives up while you are asked whether you do, it has lost': async (phone) => {
+    const { page } = phone;
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.menu('Game', 'Resign');
+    await page.evaluate(() => lizzie.match.end({ result: 'B+R' }));
+    await page.locator('dialog button:text-is("Close")').tap();
+    await phone.until(() => document.querySelectorAll('dialog').length === 1);
+    await phone.choose('Resign');
+    assert.equal(await page.evaluate(() => lizzie.kifu.info.result), 'B+R');
+  },
+
+  'a new game without a komi written down gets the usual one': async (phone) => {
+    for (const [rules, komi] of [['Japanese', 6.5], ['Chinese', 7.5]]) {
+      await phone.menu('Game', 'New game');
+      await phone.pick('None', rules);
+      await phone.page.locator('dialog input[type=number]').fill('');
+      await phone.choose('Start');
+      assert.equal(await phone.page.evaluate(() => lizzie.kifu.komi), komi);
+    }
   },
 
   'the second of two quick taps on a button does nothing behind it': async (phone) => {

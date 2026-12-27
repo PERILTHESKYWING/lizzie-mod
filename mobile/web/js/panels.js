@@ -1,5 +1,5 @@
 import { BLACK, PASS } from './board.js';
-import { RANKS, loss, rankOf, visitsText } from './colours.js';
+import { RANKS, loss, problemOf, visitsText } from './colours.js';
 import { nameOf } from './sgf.js';
 import { el, fill } from './ui.js';
 
@@ -105,8 +105,8 @@ export function accuracy(line) {
 
 /** The moves of the main line that lost the most, the worst first. */
 export function problems(line, colour = 0) {
-  return line.filter((n) => rankOf(n) >= 3 && (!colour || n.move.colour === colour))
-    .map((node) => ({ node, rank: rankOf(node), ...loss(node) }))
+  return line.filter((n) => problemOf(n) >= 3 && (!colour || n.move.colour === colour))
+    .map((node) => ({ node, rank: problemOf(node), ...loss(node) }))
     .sort((a, b) => (b.points ?? b.win / 2) - (a.points ?? a.win / 2));
 }
 

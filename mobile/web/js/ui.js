@@ -132,6 +132,25 @@ export function choose(title, options, now) {
   }, el('span', {}, label), note ? el('small', {}, note) : null))), [['Cancel', null]]).then((r) => (r ? r.value : null));
 }
 
+/**
+ * The files picked on the phone, none when you think better of it. The control is part of the page meanwhile: Safari
+ * may forget one that is not, and what was picked never arrives.
+ */
+export function pick(multiple = false) {
+  return new Promise((yes) => {
+    const input = el('input', { type: 'file', multiple, className: 'picker' });
+    const end = () => {
+      input.remove();
+      yes([...input.files]);
+    };
+    input.addEventListener('change', end);
+    input.addEventListener('cancel', end);
+    document.querySelectorAll('.picker').forEach((old) => old.remove());
+    document.body.append(input);
+    input.click();
+  });
+}
+
 /** A row of buttons of which one is down. */
 export function segments(options, now, onPick) {
   const box = el('div', { className: 'segments' });

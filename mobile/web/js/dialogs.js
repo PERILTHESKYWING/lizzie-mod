@@ -74,8 +74,9 @@ export function newGame(coach, { going = false, wish = {} } = {}) {
   }
   fit();
   return dialog(going ? 'Continue against AI' : 'New game', () => body, [['Cancel', null], ['Start', () => {
-    const k = Number(komi.value);
-    o.komi = Number.isFinite(k) && Math.abs(k) <= 100 ? Math.round(k * 2) / 2 : 7.5;
+    /* also empty when the phone does not take what was typed for a number, "6.5" where people write 6,5 */
+    const k = komi.value === '' ? NaN : Number(komi.value);
+    o.komi = Number.isFinite(k) && Math.abs(k) <= 100 ? Math.round(k * 2) / 2 : usual();
     set({ opponent: o });
     return o;
   }, true]]);
@@ -185,7 +186,8 @@ export function foxGames(pc) {
       if (games.length >= 20) {
         const next = el('button', { type: 'button', className: 'pill', onclick: async () => {
           next.remove();
-          await more(uid, games[games.length - 1].id).catch((error) => list.append(el('p', {}, error.message)));
+          await more(uid, games[games.length - 1].id).then((n) => n || list.append(el('p', {}, 'These are all of them.')),
+            (error) => list.append(el('p', {}, error.message)));
         } }, 'More games');
         list.append(next);
       }

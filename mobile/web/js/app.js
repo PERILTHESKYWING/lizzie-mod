@@ -25,7 +25,7 @@ import { THEMES, load as loadTheme } from './themes.js';
 import { ToolPlace } from './tool.js';
 import { Tree } from './tree.js';
 import { solve } from './tsumego.js';
-import { ask, choose, closeMenu, dialog, dropMenu, el, note, say } from './ui.js';
+import { ask, choose, closeMenu, dialog, dropMenu, el, note, pick, say } from './ui.js';
 import { Updates } from './update.js';
 import { words } from './words.js';
 import { ITEMS } from '../logic/items.js';
@@ -562,7 +562,10 @@ async function continueGame() {
 }
 
 async function resign() {
+  const game = match;
   if (!playing() || !(await ask('Resign', 'Give up this game?', 'Resign'))) return;
+  /* the AI may have given up first */
+  if (!playing() || match !== game) return;
   match.end({ result: `${match.colour === BLACK ? 'B' : 'W'}+R` });
 }
 
@@ -654,13 +657,9 @@ async function solveProblem() {
   note('Press > to play the main line');
 }
 
-function openFile() {
-  const input = el('input', { type: 'file' });
-  input.addEventListener('change', async () => {
-    const [file] = input.files;
-    if (file) openText(sgf.decode(await file.arrayBuffer()));
-  });
-  input.click();
+async function openFile() {
+  const [file] = await pick();
+  if (file) openText(sgf.decode(await file.arrayBuffer()));
 }
 
 /** The record of a game that was copied, also by its link on Fox, or null. */
@@ -944,6 +943,7 @@ const menus = {
     { label: 'Delete move', off: !kifu.current.parent || kifu.current.next.length > 0, run: remove },
     { label: 'Delete branch', off: !kifu.current.parent, run: remove },
     { label: 'Delete all branches except main line', run: () => {
+      preview = ghost = ended = null;
       const n = kifu.prune();
       note(n ? `${n} ${n === 1 ? 'branch' : 'branches'} deleted.` : 'This game has no branches.');
       after();
