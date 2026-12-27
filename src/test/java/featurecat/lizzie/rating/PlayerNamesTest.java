@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,19 @@ class PlayerNamesTest {
     assertEquals(d.id("柯潔"), d.id("kejie"));
     assertEquals(d.id("Lee"), d.id("Lee2"));
     assertNotEquals(d.id("Lee"), d.id("kejie"));
+  }
+
+  @Test
+  void aListSavedByNotepadIsReadAndNotWrittenOver() throws Exception {
+    Path file = folder.resolve(PlayerNames.FILE);
+    String list = "# 我的名单\r\n柯洁 = 潜伏, 柯潔九段\r\n芈昱廷 = 小米, 密密麻麻\r\n";
+    Files.write(file, list.getBytes(Charset.forName("GBK")));
+    assertEquals(directory().id("柯洁"), directory().id("潜伏"));
+    PlayerNames.join(folder, List.of("Lee", "Lee2"));
+    assertTrue(PlayerNames.read(folder).startsWith(list), PlayerNames.read(folder));
+
+    Files.writeString(file, "\uFEFFLee = Lee2\n");
+    assertEquals(directory().id("Lee"), directory().id("Lee2"));
   }
 
   @Test
