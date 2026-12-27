@@ -3,6 +3,7 @@ package featurecat.lizzie.phone;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
@@ -21,8 +22,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Keeps this computer reachable for the user's phone while the app is open: who it is ({@link
- * PhoneIdentity}), its line ({@link PhoneLink}), and the way in from outside the home ({@link
- * Door}). One thread does all of it; the window only reads the {@link State}.
+ * PhoneIdentity}), its line ({@link PhoneLink}), where a phone can call it ({@link MeetingPoints}),
+ * and the way in from outside the home ({@link Door}). One thread does all of it; the window only
+ * reads the {@link State}.
  */
 public final class PhoneHost implements AutoCloseable {
   private static final Logger LOG = LoggerFactory.getLogger(PhoneHost.class);
@@ -35,6 +37,16 @@ public final class PhoneHost implements AutoCloseable {
     void write(String identity) throws IOException;
   }
 
+  /** Makes a host; see its constructor. */
+  @FunctionalInterface
+  public interface Maker {
+    PhoneHost make(
+        Vault vault,
+        int port,
+        Function<Supplier<JSONObject>, PhoneLink.Questions> questions,
+        Runnable changed);
+  }
+
   /** Whether the phone finds this computer from outside the home. */
   public enum Away {
     OFF,
@@ -43,6 +55,8 @@ public final class PhoneHost implements AutoCloseable {
     WORKS,
     /** Through a private network between the user's devices (Tailscale). */
     TAILNET,
+    /** No door is open, but the phone can leave a note, and then this computer calls it. */
+    CALLS,
     /** The router did not answer or refused. */
     NO_DOOR,
     /** The provider gives several homes one address between them. */
@@ -77,6 +91,7 @@ public final class PhoneHost implements AutoCloseable {
   private final Function<Supplier<JSONObject>, PhoneLink.Questions> questions;
   private final Supplier<List<InetAddress>> network;
   private final Door.Finder doors;
+  private final MeetingPoints.Opener meetings;
   private final Runnable changed;
   private final Supplier<Long> clock;
   private final ScheduledExecutorService worker =
@@ -95,6 +110,7 @@ public final class PhoneHost implements AutoCloseable {
   // the worker's thread only
   private PhoneIdentity identity;
   private PhoneLink link;
+  private MeetingPoints points;
   private boolean wanted;
   private boolean lasting = true;
   private boolean outside;
@@ -123,6 +139,24 @@ public final class PhoneHost implements AutoCloseable {
         questions,
         PhoneLink::addresses,
         HomeRouter::find,
+        MeetingPoints::open,
+        changed,
+        () -> System.nanoTime() / 1_000_000);
+  }
+
+  /** A host that asks no router and goes to no meeting point, for tests of what is around it. */
+  public static PhoneHost alone(
+      Vault vault,
+      int port,
+      Function<Supplier<JSONObject>, PhoneLink.Questions> questions,
+      Runnable changed) {
+    return new PhoneHost(
+        vault,
+        port,
+        questions,
+        PhoneLink::addresses,
+        self -> null,
+        MeetingPoints::none,
         changed,
         () -> System.nanoTime() / 1_000_000);
   }
@@ -133,6 +167,7 @@ public final class PhoneHost implements AutoCloseable {
       Function<Supplier<JSONObject>, PhoneLink.Questions> questions,
       Supplier<List<InetAddress>> network,
       Door.Finder doors,
+      MeetingPoints.Opener meetings,
       Runnable changed,
       Supplier<Long> clock) {
     this.vault = vault;
@@ -140,6 +175,7 @@ public final class PhoneHost implements AutoCloseable {
     this.questions = questions;
     this.network = network;
     this.doors = doors;
+    this.meetings = meetings;
     this.changed = changed;
     this.clock = clock;
     long minute = LOOK.toMillis();
@@ -175,8 +211,7 @@ public final class PhoneHost implements AutoCloseable {
         () -> {
           identity = PhoneIdentity.create();
           store();
-          if (link != null) link.close();
-          link = null;
+          leave();
           if (wanted) open();
           publish();
         });
@@ -194,6 +229,7 @@ public final class PhoneHost implements AutoCloseable {
     List<InetAddress> now = network.get();
     boolean moved = !now.equals(addresses);
     addresses = now;
+    if (moved) points.again();
     if (moved || away == Away.OFF) {
       door = null;
       front = null;
@@ -214,7 +250,10 @@ public final class PhoneHost implements AutoCloseable {
     if (identity == null) identity = kept();
     addresses = network.get();
     try {
-      link = new PhoneLink(identity, port, questions.apply(this::about), () -> does(this::publish));
+      PhoneLink now =
+          new PhoneLink(identity, port, questions.apply(this::about), () -> does(this::publish));
+      link = now;
+      points = meetings.open(identity.topic(), now::take, () -> does(this::publish));
     } catch (BindException e) {
       LOG.info("The port for the phone is taken: {}", e.getMessage());
       taken = true;
@@ -259,8 +298,15 @@ public final class PhoneHost implements AutoCloseable {
   private void shut() {
     if (link == null) return;
     closeDoor(Away.OFF);
-    link.close();
+    leave();
+  }
+
+  private void leave() {
+    if (link == null) return;
+    link.close(); // it says goodbye to those it talks to through the points
+    points.close();
     link = null;
+    points = null;
   }
 
   /** Asks the router. It may take some seconds, so the window first hears that it goes on. */
@@ -333,12 +379,19 @@ public final class PhoneHost implements AutoCloseable {
   private void publish() {
     String code = null;
     int phones = 0;
+    Away way = away;
     if (link != null) {
       List<InetAddress> known = new ArrayList<>(addresses);
       if (front != null && !known.contains(front)) known.add(front);
       if (name == null) name = computer();
       code = identity.code(link.port(), known, name);
       phones = link.phones();
+      link.place(
+          new Reception.Place(
+              known.stream().map(one -> new InetSocketAddress(one, link.port())).toList(),
+              outside));
+      boolean shut = away == Away.NO_DOOR || away == Away.SHARED || away == Away.LOOKING;
+      if (shut && points.isOpen()) way = Away.CALLS;
       about =
           new JSONObject()
               .put("name", name)
@@ -347,7 +400,7 @@ public final class PhoneHost implements AutoCloseable {
                   "addresses",
                   new JSONArray(known.stream().map(InetAddress::getHostAddress).toList()));
     }
-    State now = new State(wanted, code, phones, failure, taken, lasting, away);
+    State now = new State(wanted, code, phones, failure, taken, lasting, way);
     if (now.equals(state)) return;
     state = now;
     changed.run();

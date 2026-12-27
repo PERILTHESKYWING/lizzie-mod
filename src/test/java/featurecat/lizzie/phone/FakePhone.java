@@ -110,10 +110,23 @@ final class FakePhone implements AutoCloseable {
     return Arrays.copyOf(packet.getData(), packet.getLength());
   }
 
+  /** Where the computer finds this phone. */
+  int port() {
+    return socket.getLocalPort();
+  }
+
+  /** Waits for the computer to knock here, signed with this phone's name and password. */
+  boolean isCalled(String name, String password, int wait) throws IOException {
+    byte[] knock = get(wait);
+    return knock != null && Stun.answer(knock, name, password, home) != null;
+  }
+
   /** A signed knock; true when somebody opened within {@code wait} milliseconds. */
   boolean knock(String password, int wait) throws IOException {
     put(request(identity.name(), password));
     byte[] answer = get(wait);
+    // the computer may be knocking here at the same time
+    while (answer != null && ByteBuffer.wrap(answer).getShort(0) == 1) answer = get(wait);
     return answer != null && ByteBuffer.wrap(answer).getShort(0) == 0x0101;
   }
 

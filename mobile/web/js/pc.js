@@ -1,17 +1,25 @@
 /**
  * Lizzie on your computer, thinking for the phone. The code on the computer's screen says where it
  * is and how to be sure of it; from then on both talk straight to each other over an encrypted data
- * channel (WebRTC), with no server in between. What the computer cannot do now, the phone does.
+ * channel (WebRTC). Where the phone does not get in by itself, it asks the computer to call back,
+ * see `meeting.js`. What the computer cannot do now, the phone does.
  */
+import { derived, Meeting, OUTSIDE } from './meeting.js';
 
 const KEPT = 'lizzie-pc';
-/** A computer that does not answer by then is off, asleep or somewhere else. */
-const PATIENCE = 9000;
+const PACE = {
+  /** A computer that does not answer by then is off, asleep or somewhere else. */
+  patience: 14_000,
+  /** At home the way is mostly open; only when it does not open at once is the computer asked to call. */
+  headStart: 700,
+  /** Once the computer has answered, a straight way opens by then or not at all. */
+  straight: 2000,
+};
 /** The computer puts its engine away after four minutes without questions. */
 const AWAKE = 200_000;
 /** An engine that could not start over there is left alone for a while. */
 const AGAIN = 60_000;
-const COMING_BACK = 15_000;
+const COMING_BACK = 20_000;
 const RETRIES = [3000, 8000, 20_000, 60_000];
 
 /** The computer is not there, or no longer. */
@@ -42,11 +50,10 @@ export function understand(text) {
   };
 }
 
-async function derived(secret, use) {
-  const bytes = secret.match(/../g).map((b) => parseInt(b, 16));
-  const all = new Uint8Array([...bytes, ...new TextEncoder().encode(use)]);
-  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', all)));
-}
+const pause = (ms) => new Promise((go) => setTimeout(go, ms));
+
+/** One place where the computer may be, as browsers want it. */
+const place = (address, port, i) => `candidate:${i + 1} 1 udp ${2130706431 - i * 256} ${address} ${port} typ host`;
 
 /** What the computer would have answered to our offer; it is all in the code already. */
 export async function answer({ port, fingerprint, secret, addresses }, mid = '0') {
@@ -58,8 +65,7 @@ export async function answer({ port, fingerprint, secret, addresses }, mid = '0'
     `a=ice-ufrag:${name}`, `a=ice-pwd:${password}`,
     `a=fingerprint:sha-256 ${fingerprint.toUpperCase().match(/../g).join(':')}`,
     'a=setup:passive', 'a=sctp-port:5000', 'a=max-message-size:262144',
-    ...addresses.map((a, i) => `a=candidate:${i + 1} 1 udp ${2130706431 - i * 256} ${a} ${port} typ host`),
-    'a=end-of-candidates', '',
+    ...addresses.map((a, i) => `a=${place(a, port, i)}`), '',
   ].join('\r\n');
 }
 
@@ -98,9 +104,12 @@ export class Pc {
   /**
    * @param storage where the pairing is kept
    * @param onChange the computer came, went, woke up or fell asleep
+   * @param points where the computer is met, if not at the usual places
+   * @param outside who tells the phone how it looks from outside
+   * @param pace how long things take, in milliseconds
    */
-  constructor({ storage = localStorage, onChange = () => {}, Connection = globalThis.RTCPeerConnection } = {}) {
-    Object.assign(this, { storage, onChange, Connection });
+  constructor({ storage = localStorage, onChange = () => {}, Connection = globalThis.RTCPeerConnection, Socket = globalThis.WebSocket, points, outside = OUTSIDE, pace = PACE } = {}) {
+    Object.assign(this, { storage, onChange, Connection, Socket, points, outside, pace });
     this.pairing = null;
     try {
       this.pairing = JSON.parse(storage.getItem(KEPT));
@@ -109,7 +118,10 @@ export class Pc {
     }
     this.line = null;
     this.channel = null;
+    this.meeting = null;
     this.calling = null;
+    /** Why the last call was in vain: 'alone' without the internet, or 'silent'. */
+    this.missing = null;
     /** What the computer said of itself: {name, version}. */
     this.about = null;
     /** Why the engine over there does not start. */
@@ -217,44 +229,105 @@ export class Pc {
       return;
     }
     /* a line that slept with the phone may be dead without knowing it */
-    this.ask({ do: 'hello' }, 3000).catch(() => {
+    this.ask({ do: 'hello' }, this.relayed ? 6000 : 3000).catch(() => {
       this.drop();
       this.call();
     });
   }
 
+  /** Whether the talk goes through a meeting point, as no straight way opened. */
+  get relayed() {
+    return !!this.channel && !!this.meeting && this.channel === this.meeting.channel;
+  }
+
   async connect(pairing) {
-    const line = new this.Connection({ iceServers: [] });
+    const line = new this.Connection({ iceServers: this.Socket && this.outside.length ? [{ urls: this.outside }] : [] });
     this.line = line;
-    const channel = line.createDataChannel('lizzie', { negotiated: true, id: 0 });
-    this.channel = channel;
-    const opened = new Promise((yes, no) => {
-      channel.onopen = yes;
-      channel.onclose = () => no(new Lost());
-      setTimeout(() => no(new Lost()), PATIENCE);
-    });
-    opened.catch(() => {});
-    channel.onmessage = ({ data }) => this.channel === channel && this.piece(data);
+    const straight = line.createDataChannel('lizzie', { negotiated: true, id: 0 });
+    const opened = new Promise((yes) => { straight.onopen = () => yes(straight); });
+    const closed = new Promise((_, no) => { straight.onclose = () => no(new Lost()); });
+    const places = [];
+    const later = { more: () => {} };
+    line.onicecandidate = ({ candidate }) => {
+      const m = / udp \d+ (\S+) (\d+) typ /i.exec((candidate && candidate.candidate) || '');
+      if (!m) return;
+      places.push([m[1], Number(m[2])]);
+      later.more();
+    };
     await line.setLocalDescription(await line.createOffer());
-    const mid = (/^a=mid:(\S+)/m.exec(line.localDescription.sdp) || [])[1] || '0';
+    const { sdp } = line.localDescription;
+    const mid = (/^a=mid:(\S+)/m.exec(sdp) || [])[1] || '0';
     await line.setRemoteDescription({ type: 'answer', sdp: await answer(pairing, mid) });
-    await opened;
+    let clock = 0;
+    const late = new Promise((_, no) => { clock = setTimeout(() => no(new Lost()), this.pace.patience); });
+    const ways = [opened, late];
+    if (this.Socket) ways.push(this.meet(pairing, { line, mid, sdp, places, later, opened }));
+    else ways.push(closed);
+    for (const way of [closed, ...ways]) way.catch(() => {});
+    const channel = await Promise.race(ways).finally(() => clearTimeout(clock));
+    if (this.line !== line) throw new Lost();
+    this.channel = channel;
+    channel.onmessage = ({ data }) => this.channel === channel && this.piece(data);
     channel.onclose = () => {
       if (this.channel !== channel) return;
       this.drop();
       this.again();
       this.onChange();
     };
-    const about = await this.ask({ do: 'hello', key: await derived(pairing.secret, 'key') }, PATIENCE);
+    const called = !!this.meeting && this.meeting.answered;
+    if (channel === straight) this.part();
+    else line.close();
+    this.missing = null;
+    const about = await this.ask({ do: 'hello', key: await derived(pairing.secret, 'key') }, this.pace.patience);
     this.about = about;
+    /* what helped today is tried at once tomorrow */
+    const kept = { ...pairing, called, name: about.name || pairing.name };
     /* the router may give the computer another address one day; it says so while both are here */
     if (Array.isArray(about.addresses) && about.addresses.length) {
-      this.keep({ ...pairing, port: about.port || pairing.port, addresses: about.addresses, name: about.name || pairing.name });
+      Object.assign(kept, { port: about.port || pairing.port, addresses: about.addresses });
     }
+    this.keep(kept);
+  }
+
+  /** Asks the computer to call, and talks through the meeting point when that does not help. */
+  async meet(pairing, { line, mid, sdp, places, later, opened }) {
+    const open = opened.then(() => true);
+    if (!pairing.called && (await Promise.race([open, pause(this.pace.headStart)]))) return opened;
+    if (this.line !== line) throw new Lost();
+    const known = new Set(pairing.addresses.map((a) => `${a} ${pairing.port}`));
+    const own = (name) => new RegExp(`^a=ice-${name}:(\\S+)`, 'm').exec(sdp)[1];
+    const note = { user: own('ufrag'), password: own('pwd'), places };
+    let told;
+    const answered = new Promise((yes) => { told = yes; });
+    const meeting = new Meeting({
+      secret: pairing.secret, Socket: this.Socket, points: this.points,
+      onAnswer: (found) => {
+        for (const [address, port] of found) {
+          if (known.has(`${address} ${port}`)) continue;
+          known.add(`${address} ${port}`);
+          line.addIceCandidate({ candidate: place(address, port, known.size), sdpMid: mid }).catch(() => {});
+        }
+        told();
+      },
+    });
+    this.meeting = meeting;
+    meeting.call(note);
+    later.more = () => meeting.call(note);
+    await answered;
+    if ((await Promise.race([open, pause(this.pace.straight)])) || !meeting.ours) return opened;
+    return meeting.talk();
+  }
+
+  /** Leaves the meeting point. */
+  part() {
+    if (this.meeting) this.meeting.close();
+    this.meeting = null;
   }
 
   drop() {
-    const { line, waits } = this;
+    const { line, meeting, waits } = this;
+    if (meeting && !this.about) this.missing = meeting.met ? 'silent' : 'alone';
+    this.part();
     this.line = null;
     this.channel = null;
     this.about = null;
@@ -344,7 +417,7 @@ export class Pc {
       if ((await this.call()) && (await this.wake())) return true;
       await new Promise((go) => setTimeout(go, 500));
       /* the time the phone sleeps in between does not count */
-      left -= Math.min(Date.now() - from, PATIENCE + 1000);
+      left -= Math.min(Date.now() - from, this.pace.patience + 1000);
     }
     return false;
   }

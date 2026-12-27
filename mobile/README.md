@@ -21,7 +21,7 @@ layout. No intro, no decorative animation.
 | `web/js/match.js`, `bot.js`, `coach.js` | games against KataGo and the human-like network, the AI Coach beside them |
 | `web/js/tool.js`, `study.js`, `grill.js`, `practice.js`, `ask.js` | the training tools' place on the screen, and what they ask of the engine |
 | `web/js/tsumego.js`, `tsumego-worker.js` | the exact life-and-death solver, in a worker |
-| `web/js/pc.js`, `pair.js`, `outbox.js` | the computer that thinks for the phone: the line to it, the code, games on their way there |
+| `web/js/pc.js`, `meeting.js`, `pair.js`, `outbox.js` | the computer that thinks for the phone: the line to it, how it is asked to call, the code, games on their way there |
 | `web/js/store.js`, `settings.js`, `fox.js` | games on the phone, settings, Fox's public game pages |
 | `web/engine/` | the network runner: `net.js`, `worker.js`, compiled `lznet*.wasm` |
 | `engine/` | C source of the runner, the network converter, build scripts |
@@ -152,9 +152,20 @@ Texts over 60,000 letters go in pieces, both ways: `+` and a part, the last one 
 An answer with `error` says what went wrong. Without the computer the phone uses its own networks; when it comes back,
 an analysis that is still on moves over to it. Games wait in `outbox.js` until they were taken.
 
-- Same Wi-Fi: Windows asks once whether Lizzie may be reached; it must be allowed for private networks.
-- Away from home: the router has to let the port in (UPnP), or both devices run Tailscale. The window on the computer says
-  which of these works. The computer must be on and awake.
+How the two find each other. Nothing is pressed or set up for it on the computer, which only has to be on and awake, with
+Lizzie open:
+
+1. The phone knocks at the addresses in the code. At home, or where the router opened the port (UPnP) or Tailscale runs,
+   that is all.
+2. If that does not open within 0.7 s, `meeting.js` leaves a note at three public MQTT brokers, where the computer listens:
+   the phone's ICE name, password and places. The computer answers with its own places and knocks at the phone's. Windows
+   makes a rule against everything that comes in to Lizzie when its question about the network is closed or refused, and
+   only an administrator can take it back; but every firewall and router lets in the answer to a packet that went out first.
+3. If no straight way opens within 2 s of the answer, the talk goes through the meeting point (`Meeting.talk`).
+
+Notes and talk are closed with AES-256-GCM under keys made from the secret in the code, and the topic is a hash of it, so a
+broker sees neither whose they are nor what they say. What worked last time is tried first (`called` in the pairing).
+The other side is `phone/MeetingPoints.java` and `phone/Reception.java`; both must know the same brokers.
 
 ## Battery
 

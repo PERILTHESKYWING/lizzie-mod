@@ -106,6 +106,24 @@ public final class PhoneIdentity {
     return derived("key");
   }
 
+  /** Under which topic the notes between the two lie at a meeting point; it tells nobody more. */
+  String topic() {
+    return derived("topic").substring(0, 32);
+  }
+
+  /** Closes the notes at a meeting point. */
+  Seal notes() {
+    return new Seal(derived("notes"));
+  }
+
+  /**
+   * Closes what is said through a meeting point during one call. Each side gave its part of the
+   * name, so no call is like another and an old one means nothing any more.
+   */
+  Seal call(String phones, String ours) {
+    return new Seal(derived("call " + phones + " " + ours));
+  }
+
   private String derived(String use) {
     MessageDigest sha = sha256();
     sha.update(secret);

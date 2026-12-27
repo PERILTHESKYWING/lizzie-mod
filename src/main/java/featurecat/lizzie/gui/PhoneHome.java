@@ -32,6 +32,7 @@ final class PhoneHome {
   private final Supplier<Path> folder;
   private final PhoneHost.Vault vault;
   private final PhoneQuestions.More more;
+  private PhoneHost.Maker maker = PhoneHost::new;
   private PhoneGames games;
   private PhonePlayers players;
   private PhoneHost host;
@@ -61,6 +62,12 @@ final class PhoneHome {
     this.folder = folder;
     this.vault = vault;
     this.more = more;
+  }
+
+  /** Another way to make the host, before the first use. */
+  PhoneHome with(PhoneHost.Maker maker) {
+    this.maker = maker;
+    return this;
   }
 
   /** The item in the Settings menu. */
@@ -119,7 +126,7 @@ final class PhoneHome {
       games = new PhoneGames(folder.get());
       players = new PhonePlayers(new FoxImportSource()::findUid);
       host =
-          new PhoneHost(
+          maker.make(
               vault,
               port(),
               about -> new PhoneQuestions(engine.get(), games, players, about, more),

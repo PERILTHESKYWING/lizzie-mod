@@ -73,7 +73,7 @@ function computer(says) {
     channel.readyState = 'closed';
     channel.onclose();
   };
-  home.pc = new Pc({ storage: storage(), Connection: home.Connection, onChange: () => home.changed && home.changed() });
+  home.pc = new Pc({ storage: storage(), Connection: home.Connection, Socket: null, onChange: () => home.changed && home.changed() });
   return home;
 }
 const found = (q, lead = 2, point = 40) => ({ visits: q.visits, winrate: 0.6, lead, moves: [{ point, visits: q.visits, winrate: 0.6, lead, prior: 0.5, line: [point] }], ownership: Array(q.size ** 2).fill(0.5) });

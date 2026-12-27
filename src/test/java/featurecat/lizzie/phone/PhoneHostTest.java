@@ -71,6 +71,7 @@ class PhoneHostTest {
   private volatile List<InetAddress> network = List.of(address("192.168.1.20"));
   private volatile Door.Finder doors = self -> router;
   private volatile Supplier<JSONObject> about;
+  private MeetingPoints.Opener meetings = MeetingPoints::none;
 
   private static InetAddress address(String name) {
     try {
@@ -91,6 +92,7 @@ class PhoneHostTest {
             },
             () -> network,
             self -> doors.find(self),
+            meetings,
             this::changed,
             clock::get);
     hosts.add(host);
@@ -155,6 +157,19 @@ class PhoneHostTest {
     tailnet.turn(true, true);
     assertEquals(2, addresses(await(tailnet, s -> s.away() == Away.TAILNET).code()));
     assertTrue(router.done.isEmpty());
+  }
+
+  @Test
+  void noDoorIsNeededWhereThePhoneCanLeaveANote() throws Exception {
+    router.refuses = true;
+    try (FakeBroker broker = new FakeBroker()) {
+      meetings = broker::meetings;
+      PhoneHost host = host(0);
+      host.turn(true, true);
+      await(host, s -> s.away() == Away.CALLS);
+      broker.close();
+      await(host, s -> s.away() == Away.NO_DOOR);
+    }
   }
 
   @Test
