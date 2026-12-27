@@ -136,7 +136,13 @@ public final class BoardFight implements Fight {
 
   /** The player's moves that are left before the measure decides. */
   public int movesLeft() {
-    return Math.max(0, terms.moves() - turns.size());
+    return Math.max(0, terms.moves() - played());
+  }
+
+  /** How many moves the player has made, those of an earlier sitting too. */
+  private int played() {
+    boolean theirs = challenge.position().isBlackToMove() == challenge.black();
+    return (moves.size() + (theirs ? 1 : 0)) / 2;
   }
 
   /** The player's move that cost the most, or null when none cost anything to speak of. */
@@ -226,10 +232,10 @@ public final class BoardFight implements Fight {
     reading = read(seen, true);
     double measure = measure(reading);
     if (Double.isNaN(first)) first = bar = measure;
-    double open = turns.isEmpty() || measure - bar < terms.slip() ? 0 : measure - bar;
+    double open = moves.isEmpty() || measure - bar < terms.slip() ? 0 : measure - bar;
     listener.accept(new Event.Look(reading, open));
     if (lost(reading) && !isKo()) end(false, Event.Why.REACHED);
-    else if (turns.size() >= terms.moves()) end(reading.lead() > 0, Event.Why.MOVES);
+    else if (movesLeft() == 0) end(reading.lead() > 0, Event.Why.MOVES);
     else weigh();
   }
 
