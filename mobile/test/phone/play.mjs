@@ -149,6 +149,24 @@ const CHECKS = {
     assert.deepEqual(await phone.moves(), [72, 60]);
   },
 
+  'a Fox account that is looked up slowly does not get into the list of the next one': async (phone) => {
+    const { page } = phone;
+    await page.route('https://h5.foxwq.com/**', async (route) => {
+      const slow = /dstuid=111/.test(route.request().url());
+      if (slow) await new Promise((go) => setTimeout(go, 900));
+      const chesslist = [{ chessid: slow ? '1' : '2', blacknick: slow ? 'slow' : 'quick', whitenick: 'other', blackdan: 18, whitedan: 18, movenum: 9 }];
+      await route.fulfill({ body: JSON.stringify({ chesslist }), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
+    });
+    await phone.menu('File', 'Fox Kifu');
+    for (const uid of ['111', '222']) {
+      await page.locator('dialog input').fill(uid);
+      await page.locator('dialog button', { hasText: 'Search' }).tap();
+    }
+    await page.waitForTimeout(1200);
+    assert.deepEqual(await page.locator('dialog .list b').allTextContents(), ['quick 1d – other 1d']);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.lizzie).fox), '222');
+  },
+
   'the second of two quick taps on a button does nothing behind it': async (phone) => {
     await phone.tap(72);
     await phone.tap(288);

@@ -159,17 +159,24 @@ export function foxGames(pc) {
   const input = el('input', { type: 'text', inputmode: 'text', value: settings.fox, placeholder: 'Fox name, ID or share link', autocomplete: 'off', spellcheck: false });
   const list = el('div', { className: 'list' });
   const say = (text) => list.replaceChildren(el('p', {}, text));
+  /* a name may take long to be looked up; what was asked for meanwhile stays */
+  let turn = 0;
   return dialog('Fox Kifu', (close) => {
     const open = async (id) => {
+      const mine = ++turn;
       say('Loading the game…');
       try {
-        close({ sgf: await fox.sgf(id) });
+        const sgf = await fox.sgf(id);
+        if (mine === turn) close({ sgf });
       } catch (error) {
-        say(error.message);
+        if (mine === turn) say(error.message);
       }
     };
     const more = async (uid, after) => {
+      const mine = turn;
       const games = await fox.games(uid, after);
+      if (mine !== turn) return -1;
+      if (after === '0') list.replaceChildren();
       for (const g of games) {
         list.append(el('div', {}, el('button', { type: 'button', onclick: () => open(g.id) },
           el('b', {}, `${g.black} ${g.blackRank} – ${g.white} ${g.whiteRank}`),
@@ -194,18 +201,19 @@ export function foxGames(pc) {
         return;
       }
       input.blur();
+      const mine = ++turn;
       say('Loading…');
       try {
         const uid = await fox.uidOf(name, pc);
+        if (mine !== turn) return;
         if (!uid) {
           say(`Fox has no player called ${name}.`);
           return;
         }
         set({ fox: name });
-        list.replaceChildren();
         if (!(await more(uid, '0'))) say('Fox shows no games for this account.');
       } catch (error) {
-        say(error.message);
+        if (mine === turn) say(error.message);
       }
     };
     if (settings.fox) search();
