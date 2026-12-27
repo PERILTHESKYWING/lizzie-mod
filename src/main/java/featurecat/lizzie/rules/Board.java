@@ -1294,8 +1294,8 @@ public class Board {
   public void addNodeProperty(String key, String value) {
     synchronized (this) {
       history.getData().addProperty(key, value);
-      if ("MN".equals(key)) {
-        moveNumber(Integer.parseInt(value));
+      if ("MN".equals(key) && SgfGameText.moveNumber(value) >= 0) {
+        moveNumber(SgfGameText.moveNumber(value));
       }
     }
   }

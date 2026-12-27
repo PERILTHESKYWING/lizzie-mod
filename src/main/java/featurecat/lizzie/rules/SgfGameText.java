@@ -146,6 +146,11 @@ final class SgfGameText {
     return value.trim().replace(',', '.').replaceFirst("\\s*(?:目|points?)$", "");
   }
 
+  /** A move number, or -1 when the file has something else there. */
+  static int moveNumber(String value) {
+    return value.trim().matches("\\d{1,6}") ? Integer.parseInt(value.trim()) : -1;
+  }
+
   /** Both comments, or the one there is; one that already holds the other stays as it is. */
   static String join(String before, String after) {
     if (after.isBlank() || before.contains(after)) return before;

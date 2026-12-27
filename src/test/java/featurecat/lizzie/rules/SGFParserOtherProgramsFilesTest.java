@@ -3,6 +3,7 @@ package featurecat.lizzie.rules;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -35,6 +36,17 @@ class SGFParserOtherProgramsFilesTest {
 
   private static Stone stone(BoardData data, String point) {
     return data.stones[Board.getIndex(point.charAt(0) - 'a', point.charAt(1) - 'a')];
+  }
+
+  @Test
+  void aMoveNumberThatIsNoNumberDoesNotStopTheFile() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(19)) {
+      assertTrue(SGFParser.loadFromString("(;SZ[19];B[aa]MN[abc];W[bb]MN[];B[cc]MN[ 7 ])"));
+
+      BoardHistoryList game = harness.board().getHistory();
+      assertEquals(7, game.getMainEnd().getData().moveMNNumber);
+      assertNotNull(SGFParser.parseSgf("(;SZ[19];B[aa]MN[abc];W[bb])", true));
+    }
   }
 
   @Test
