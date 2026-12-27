@@ -32,7 +32,12 @@ final class BossTales {
 
   /** How it goes when it is beaten, or how it leaves when it has won; null for nothing. */
   static BossFilm end(Fight fight, boolean won) {
-    return null;
+    if (fight.boss() != Boss.DRAGON || !(fight instanceof BoardFight board)) return null;
+    if (!won) return DragonFilms.lost(fight.progress());
+    Set<Integer> left = board.challenge().group(fight.position());
+    return left.isEmpty()
+        ? DragonFilms.won(board.challenge().position(), board.challenge().target(), left)
+        : DragonFilms.won(fight.position(), left, left);
   }
 
   /** A scenery without anybody in it. */

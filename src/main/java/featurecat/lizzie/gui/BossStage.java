@@ -78,7 +78,7 @@ final class BossStage extends JPanel {
   /** The last blow was the player's to regret: the boss's answer comes down harder. */
   private boolean punishing;
 
-  /** The film that plays over the stage, or null. */
+  /** The film that plays over the stage or that ended the fight, or null. */
   private BossFilm film;
 
   BossStage(Host host) {
@@ -134,6 +134,8 @@ final class BossStage extends JPanel {
 
       @Override
       public void playing(BossFilm next) {
+        // After the film that ends a fight the stage stays as the film left it.
+        if (next == null && film != null && film.isLast()) return;
         film = next;
         board.hide(next == null ? Set.of() : next.stones());
         BossStage.this.repaint();
@@ -153,6 +155,7 @@ final class BossStage extends JPanel {
   void set(Fight next, BossFigure figure) {
     clear();
     fight = next;
+    film = null;
     this.figure = figure;
     fight.listen(this::happened);
     shown = 0;

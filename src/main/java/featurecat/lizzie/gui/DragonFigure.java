@@ -94,6 +94,22 @@ final class DragonFigure implements BossFigure {
     return bed;
   }
 
+  /** The same way and on with the stream, until all of it is behind the board or the card. */
+  static List<DragonBody.Node> downstream(List<DragonBody.Node> bed) {
+    List<DragonBody.Node> way = new ArrayList<>(bed);
+    DragonBody.Node end = bed.get(bed.size() - 1);
+    DragonBody.Node before = bed.get(bed.size() - 2);
+    double turn = Math.atan2(end.y() - before.y(), end.x() - before.x());
+    double body = DragonBody.along(bed).length();
+    for (int i = 1; i <= body + 6; i++) {
+      double on = i * end.thick();
+      way.add(
+          new DragonBody.Node(
+              end.x() + Math.cos(turn) * on, end.y() + Math.sin(turn) * on, end.thick()));
+    }
+    return way;
+  }
+
   /** How the body looks in the river, from {@code start} on along its curve. */
   static DragonBody.Skin skin(double place) {
     return place < FAR
@@ -117,23 +133,24 @@ final class DragonFigure implements BossFigure {
   }
 
   /**
-   * @param gone how much of the body is water again, from the tail
+   * @param gone how much of the body is water again, from the tail; from 1 to 2 the head goes too
    */
   static void paint(
       Graphics2D g, BossArt art, DragonBody river, double gone, double strike, double hit) {
-    if (gone >= 1) return;
+    if (gone >= 2) return;
     fine(g);
     double all = river.length();
-    double tail = gone * (all - 0.9);
+    double under = Math.max(0, gone - 1);
+    double tail = Math.min(1, gone) * (all - 0.9) + under * 0.9;
     river.paint(g, art, tail, all, 0, DragonFigure::skin);
     // A blow: rings where its body ends now. A move that hurts: the head goes for the board.
     if (hit > 0) rings(g, river.point(tail + 0.3), hit);
     double[] neck = river.point(all);
     double lunge = Math.sin(Math.PI * strike) * neck[3] * 0.16;
-    head(g, art, neck[0] + lunge, neck[1] - lunge * 0.4, neck[2], neck[3], 1);
+    head(g, art, neck[0] + lunge, neck[1] - lunge * 0.4, neck[2], neck[3], 1 - under);
   }
 
-  private static void rings(Graphics2D g, double[] at, double t) {
+  static void rings(Graphics2D g, double[] at, double t) {
     for (int i = 0; i < 2; i++) {
       double part = StudyMotion.part(t, i * 0.25, 0.75 + i * 0.25);
       if (part <= 0 || part >= 1) continue;

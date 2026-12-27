@@ -33,8 +33,29 @@ final class DragonFilms {
     return new Landing(position, stones);
   }
 
+  /**
+   * How it goes when its group is dead: its stones are the dragon again, and it swims up the river.
+   *
+   * @param shape the points of the group, those captured on the way too
+   * @param stones which of them are still on the board
+   */
+  static BossFilm won(GoPosition start, Set<Integer> shape, Set<Integer> stones) {
+    return new Won(start, shape, stones);
+  }
+
+  /**
+   * How it goes when its group lives: the stones stay, and in the river it swims on.
+   *
+   * @param gone how much of its body the river had taken back
+   */
+  static BossFilm lost(double gone) {
+    return new Lost(gone);
+  }
+
   /** The curve from the river over the board and along the group, for one size of the stage. */
   private static final class Course {
+    private final List<DragonBody.Node> nodes;
+    private final double bow;
     final DragonBody body;
 
     /** The river's part of the curve ends here. */
@@ -52,7 +73,7 @@ final class DragonFilms {
       StudyBoard.Grid grid = screen.grid();
       double square = grid.square();
       double thick = 1.5 * square;
-      List<DragonBody.Node> nodes = new ArrayList<>(DragonFigure.bed(frame, true));
+      nodes = new ArrayList<>(DragonFigure.bed(frame, true));
       double river = DragonBody.along(nodes).length();
       DragonBody.Node from = nodes.get(nodes.size() - 1);
       List<double[]> way = smooth(spine, grid);
@@ -61,19 +82,10 @@ final class DragonFilms {
       double turn = Math.atan2(second[1] - first[1], second[0] - first[0]);
       // It comes in from behind its tail, so that it only has to follow its own body.
       double[] end = DragonBody.along(nodes).point(river);
-      List<double[]> flight =
-          DragonFlight.way(
-              new double[] {from.x(), from.y(), end[2]},
-              new double[] {first[0], first[1], turn},
-              Math.max(2.6 * square, from.thick() * 0.72),
-              screen.view().width(),
-              screen.view().height());
-      for (int i = 0; i < flight.size(); i++) {
-        double t = (i + 1) / (flight.size() + 1.0);
-        double[] p = flight.get(i);
-        nodes.add(
-            new DragonBody.Node(p[0], p[1], between(from.thick(), thick, Math.min(1, t * 1.3))));
-      }
+      bow = Math.max(2.6 * square, from.thick() * 0.72);
+      double[] here = {from.x(), from.y(), end[2]};
+      double[] there = {first[0], first[1], turn};
+      fly(nodes, screen.view(), here, there, from.thick(), thick);
       for (double[] p : way) nodes.add(new DragonBody.Node(p[0], p[1], thick));
       body = DragonBody.along(nodes);
       bend = river;
@@ -84,6 +96,35 @@ final class DragonFilms {
       for (int i = 0; i < stones.length; i++) {
         at[i] = body.nearest(grid.x(stones[i]), grid.y(stones[i]), tail);
       }
+    }
+
+    /** The way through the air from one place and direction to another. */
+    private void fly(
+        List<DragonBody.Node> to,
+        BossView view,
+        double[] here,
+        double[] there,
+        double thick,
+        double then) {
+      List<double[]> flight = DragonFlight.way(here, there, bow, view.width(), view.height());
+      for (int i = 0; i < flight.size(); i++) {
+        double t = (i + 1) / (flight.size() + 1.0);
+        double[] p = flight.get(i);
+        to.add(new DragonBody.Node(p[0], p[1], between(thick, then, Math.min(1, t * 1.3))));
+      }
+    }
+
+    /** The same curve, and on from the head's place back to the river and up to its far end. */
+    DragonBody home(BossView view, List<DragonBody.Node> river) {
+      List<DragonBody.Node> all = new ArrayList<>(nodes);
+      double[] here = body.point(head);
+      int mouth = river.size() - 1;
+      DragonBody.Node water = river.get(mouth);
+      DragonBody.Node up = river.get(mouth - 1);
+      double turn = Math.atan2(up.y() - water.y(), up.x() - water.x());
+      fly(all, view, here, new double[] {water.x(), water.y(), turn}, here[3], water.thick());
+      for (int i = mouth; i >= 0; i--) all.add(river.get(i));
+      return DragonBody.along(all);
     }
 
     /** The spine without its corners: a body does not turn on the spot. */
@@ -122,10 +163,18 @@ final class DragonFilms {
     DragonBody river;
 
     Film(GoPosition position, Set<Integer> stones) {
+      this(position, stones, stones);
+    }
+
+    /**
+     * @param shape what the dragon looks like lying down
+     * @param stones what of it is on the board
+     */
+    Film(GoPosition position, Set<Integer> shape, Set<Integer> stones) {
       points = Set.copyOf(stones);
       this.stones = points.stream().mapToInt(Integer::intValue).sorted().toArray();
-      spine = DragonSpine.of(position, points);
-      black = points.stream().anyMatch(p -> position.get(p) == GoPosition.BLACK);
+      spine = DragonSpine.of(position, shape);
+      black = shape.stream().anyMatch(p -> position.get(p) == GoPosition.BLACK);
     }
 
     @Override
@@ -373,6 +422,156 @@ final class DragonFilms {
         paintLying(g, screen, way, between(way.tail, way.head + 1.4, t), now);
         paintRiver(g, screen, t);
       }
+    }
+  }
+
+  /** The group is dead. */
+  private static final class Won extends Film {
+    private static final int RISES = 250;
+    private static final int RISEN = 1350;
+    private static final int LEAVES = 1450;
+    private static final int GONE = 3700;
+    private static final int END = 4000;
+
+    private DragonBody home;
+    private DragonBody homeOf;
+    private double water;
+
+    Won(GoPosition position, Set<Integer> shape, Set<Integer> stones) {
+      super(position, shape, stones);
+    }
+
+    @Override
+    public int millis() {
+      return END;
+    }
+
+    @Override
+    public List<Integer> shots() {
+      return List.of(LEAVES);
+    }
+
+    @Override
+    public List<Cue> cues() {
+      return List.of(
+          new Cue(RISES, "dragon.1"), new Cue(LEAVES, "dragon.2"), new Cue(LEAVES + 1100, "dragon.3"));
+    }
+
+    @Override
+    public boolean isOver(double now) {
+      return true;
+    }
+
+    @Override
+    public boolean isLast() {
+      return true;
+    }
+
+    @Override
+    public void paint(Graphics2D g, Screen screen, double now) {
+      Course way = course(screen);
+      if (home == null || homeOf != way.body) {
+        List<DragonBody.Node> bed = DragonFigure.bed(frame, false);
+        home = way.home(screen.view(), bed);
+        homeOf = way.body;
+        DragonBody.Node mouth = bed.get(bed.size() - 1);
+        water = home.nearest(mouth.x(), mouth.y(), way.head + 0.5);
+      }
+      double sinks = StudyMotion.part(now, 0, RISES + 500);
+      if (sinks < 1) DragonFigure.paint(g, screen.art(), river, 1 + sinks, 0, 0);
+      if (now < LEAVES) {
+        double t = StudyMotion.part(now, RISES, RISEN);
+        paintLying(g, screen, way, between(way.head + 1.4, way.tail - 1, t), now);
+        return;
+      }
+      double t = smooth(StudyMotion.part(now, LEAVES, GONE));
+      double end = home.length();
+      double head = between(way.head, end + 1, t);
+      double tail = between(way.tail, end + 1, Math.pow(t, 1.35));
+      if (tail >= end) return;
+      double high = Math.sin(Math.PI * Math.min(1, (head - way.head) / (water - way.head)));
+      double[] at = home.point(Math.min(head, end));
+      if (tail < water) {
+        double lift = screen.grid().square() * (0.13 + 0.6 * high);
+        home.shadow(g, tail, Math.min(head, water - 0.6), lift);
+      }
+      home.paint(
+          g,
+          screen.art(),
+          tail,
+          Math.min(head, end),
+          tail,
+          p -> p < water ? DragonBody.Skin.DRY : DragonFigure.skin(end - p));
+      double[] mouth = home.point(water);
+      DragonFigure.rings(g, mouth, StudyMotion.part(head, water, water + 5));
+      DragonFigure.rings(g, mouth, StudyMotion.part(tail, water - 0.5, water + 4));
+      double far = Math.max(0, Math.min(1, (end + 0.6 - head) / 1.6));
+      DragonFigure.head(g, screen.art(), at[0], at[1], at[2], at[3], far);
+    }
+  }
+
+  /** The group lives. */
+  private static final class Lost implements BossFilm {
+    private static final int WHOLE = 450;
+    private static final int GONE = 2300;
+    private static final int END = 2500;
+
+    private final double gone;
+    private final DragonFigure figure = new DragonFigure();
+    private Rectangle frame;
+    private DragonBody down;
+    private double lies;
+
+    Lost(double gone) {
+      this.gone = Math.max(0, Math.min(1, gone));
+    }
+
+    @Override
+    public int millis() {
+      return END;
+    }
+
+    @Override
+    public List<Cue> cues() {
+      return List.of(new Cue(0, "dragon.2"), new Cue(WHOLE, "dragon.1"));
+    }
+
+    @Override
+    public boolean isOver(double now) {
+      return true;
+    }
+
+    @Override
+    public boolean isLast() {
+      return true;
+    }
+
+    @Override
+    public boolean hasFigure() {
+      return true;
+    }
+
+    @Override
+    public void paint(Graphics2D g, Screen screen, double now) {
+      Rectangle here = figure.frame(screen.art(), screen.view());
+      if (!here.equals(frame)) {
+        frame = here;
+        List<DragonBody.Node> bed = DragonFigure.bed(frame, false);
+        lies = DragonBody.along(bed).length();
+        down = DragonBody.along(DragonFigure.downstream(bed));
+      }
+      double swims = StudyMotion.part(now, WHOLE * 0.5, GONE);
+      double go = swims * swims * (2 - swims) * (down.length() - lies);
+      double tail = between(gone * (lies - 0.9), 0, smooth(StudyMotion.part(now, 0, WHOLE)));
+      tail += go;
+      double head = lies + go;
+      if (tail >= down.length() || swims >= 1) return;
+      java.awt.Shape clip = g.getClip();
+      g.clip(screen.view().scene());
+      down.paint(g, screen.art(), tail, head, go, DragonFigure::skin);
+      double[] neck = down.point(head);
+      DragonFigure.head(g, screen.art(), neck[0], neck[1], neck[2], neck[3], 1);
+      g.setClip(clip);
     }
   }
 
