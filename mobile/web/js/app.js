@@ -741,8 +741,9 @@ async function saveNow() {
   if (now === kept) return;
   kept = now;
   try {
-    await store.save({ ...game, changed: Date.now() });
-    outbox.add(id);
+    /* what the phone did not take is tried again with the next change */
+    if (!(await store.save({ ...game, changed: Date.now() })) && kept === now) kept = '';
+    outbox.add(game.id);
   } catch {
     kept = '';
     note('This game could not be saved on the phone.');
