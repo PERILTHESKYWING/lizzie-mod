@@ -31,6 +31,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -4787,15 +4788,21 @@ public class Board {
   }
 
   public void moveBranchUp() {
-    synchronized (this) {
-      history.getCurrentHistoryNode().topOfBranch().moveUp();
-    }
+    moveBranch(BoardHistoryNode::moveUp);
   }
 
   public void moveBranchDown() {
+    moveBranch(BoardHistoryNode::moveDown);
+  }
+
+  /** The first variation is the main line, which the list of mistakes and the graph follow. */
+  private void moveBranch(Consumer<BoardHistoryNode> move) {
+    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     synchronized (this) {
-      history.getCurrentHistoryNode().topOfBranch().moveDown();
+      move.accept(history.getCurrentHistoryNode().topOfBranch());
     }
+    clearNodeInfo(history.getStart());
+    setMovelistAll();
   }
 
   public void deleteMove() {
