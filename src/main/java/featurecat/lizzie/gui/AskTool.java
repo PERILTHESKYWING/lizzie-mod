@@ -193,7 +193,8 @@ final class AskTool implements StudyTool {
                 ? StudyTexts.get("Study.ask.good", reason.move())
                 : StudyTexts.get("Study.ask.loses", reason.move(), points),
         best || reason.isGood() ? StudyUi.GREEN : StudyUi.RED);
-    String why = better ? "" : why(reason);
+    GrillMeHost game = desk.game();
+    String why = better ? "" : why(reason, game.boardWidth(), game.boardHeight());
     line.setText(why);
     line.setVisible(!why.isEmpty());
     StudyPanel.refresh(view);
@@ -204,7 +205,7 @@ final class AskTool implements StudyTool {
   }
 
   /** The answer to the move, and what it decides. */
-  static String why(WhyNot.Reason reason) {
+  static String why(WhyNot.Reason reason, int width, int height) {
     if (reason.isGood()) return "";
     String text = "";
     if (reason.line().size() > 1) {
@@ -217,7 +218,7 @@ final class AskTool implements StudyTool {
           StudyTexts.get(
               fate.dies() ? "Study.ask.dies" : "Study.ask.lives",
               side(fate.black()),
-              StudyQuery.name(fate.name(19), 19, 19));
+              StudyQuery.name(fate.name(width), width, height));
       text = text.isEmpty() ? group : StudyTexts.join(text, group);
     }
     return text;

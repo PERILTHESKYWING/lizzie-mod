@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.ask.AskAi;
+import featurecat.lizzie.ask.WhyNot;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.FakeEngine;
@@ -14,6 +15,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -67,6 +69,17 @@ class AskToolTest {
     StudyEdt.run(() -> tool.boardClicked(3, 15));
     StudyEdt.until(() -> tool.word().equals(StudyTexts.get("Study.ask.best", "D4")));
     assertEquals("", tool.line());
+  }
+
+  @Test
+  void aGroupIsNamedByItsPointOnThisBoard() {
+    WhyNot.Fate middle = new WhyNot.Fate(false, false, Set.of(4 * 9 + 4));
+    WhyNot.Reason reason =
+        new WhyNot.Reason(
+            "C3", true, "G7", 9, List.of("C3"), List.of("G7"), List.of(middle), List.of());
+    assertEquals(
+        StudyTexts.get("Study.ask.lives", StudyTexts.get("Study.white"), "E5"),
+        AskTool.why(reason, 9, 9));
   }
 
   @Test
