@@ -53,6 +53,7 @@ import featurecat.lizzie.rules.MoveLinkedList;
 import featurecat.lizzie.rules.Movelist;
 import featurecat.lizzie.rules.NodeInfo;
 import featurecat.lizzie.rules.SGFParser;
+import featurecat.lizzie.rules.SgfMarks;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.teacher.CommentDisplayRenderer;
 import featurecat.lizzie.theme.MorandiPalette;
@@ -547,11 +548,6 @@ public class LizzieFrame extends JFrame {
   public static boolean isShowingByoTime = false;
   public boolean isMarkuping = false;
   public int markupType = 0;
-  private int lastLabel;
-  private int lastNumLabel;
-  private boolean hasMarkup;
-  private String markupKey;
-  private String markupValue;
   public ArrayList<String> priorityMoveCoords = new ArrayList<String>();
 
   public AnalysisEngine analysisEngine;
@@ -15617,127 +15613,15 @@ public class LizzieFrame extends JFrame {
     this.markupType = type;
   }
 
-  public boolean tryToRemoveMarkup(int x, int y) {
-    if (isMarkuping) {
-      Optional<int[]> boardCoordinates;
-      if (Lizzie.config.isThinkingMode()) {
-        boardCoordinates = boardRenderer2.convertScreenToCoordinates(x, y);
-        if (!boardCoordinates.isPresent())
-          boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      } else {
-        boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      }
-      if (boardCoordinates.isPresent()) {
-        int[] coords = boardCoordinates.get();
-        BoardData data = Lizzie.board.getHistory().getData();
-        data.getProperties()
-            .forEach(
-                (key, value) -> {
-                  if (SGFParser.isListProperty(key)) {
-                    String[] labels = value.split(",");
-                    for (String label : labels) {
-                      String[] moves = label.split(":");
-                      int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-                      if (move != null && (move[0] == coords[0] && move[1] == coords[1])) {
-                        markupKey = key;
-                        markupValue = value;
-                      }
-                    }
-                  }
-                });
-        String newValue = "";
-        String[] labels = markupValue.split(",");
-        for (String label : labels) {
-          String[] moves = label.split(":");
-          int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-          if (move != null && (move[0] != coords[0] || move[1] != coords[1])) {
-            newValue += label + ",";
-          }
-        }
-        if (newValue.endsWith(",")) newValue = newValue.substring(0, newValue.length() - 1);
-        data.getProperties().replace(markupKey, newValue);
-        refresh();
-        return true;
-      } else return false;
-    } else return false;
-  }
-
   public boolean tryToMarkup(int x, int y) {
-    if (isMarkuping) {
-      Optional<int[]> boardCoordinates;
-      if (Lizzie.config.isThinkingMode()) {
-        boardCoordinates = boardRenderer2.convertScreenToCoordinates(x, y);
-        if (!boardCoordinates.isPresent())
-          boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      } else {
-        boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      }
-      if (boardCoordinates.isPresent()) {
-        int[] coords = boardCoordinates.get();
-        BoardData data = Lizzie.board.getHistory().getData();
-        lastLabel = 'A' - 1;
-        lastNumLabel = 0;
-        hasMarkup = false;
-        data.getProperties()
-            .forEach(
-                (key, value) -> {
-                  if (SGFParser.isListProperty(key)) {
-                    String[] labels = value.split(",");
-                    for (String label : labels) {
-                      String[] moves = label.split(":");
-                      int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-                      if (move != null && (move[0] == coords[0] && move[1] == coords[1])) {
-                        hasMarkup = true;
-                        break;
-                      }
-                      if (markupType == 1) {
-                        if ("LB".equals(key) && moves.length > 1) {
-                          // Label
-                          if (moves[1].charAt(0) > lastLabel) lastLabel = moves[1].charAt(0);
-                        }
-                      }
-                      if (markupType == 7) {
-                        if ("LB".equals(key) && moves.length > 1) {
-                          // Number
-                          try {
-                            lastNumLabel = Math.max(lastNumLabel, Integer.parseInt(moves[1]));
-                          } catch (NumberFormatException e) {
-                          }
-                        }
-                      }
-                    }
-                  }
-                });
-        if (hasMarkup) {
-          tryToRemoveMarkup(x, y);
-          return true;
-        }
-        if (markupType == 1) {
-          lastLabel = lastLabel + 1;
-          if (lastLabel >= 91 && lastLabel <= 96) lastLabel = 97;
-          String value = SGFParser.asCoord(coords) + ":" + ((char) lastLabel);
-          data.getProperties().merge("LB", value, (old, val) -> old + "," + val);
-        } else if (markupType == 7) {
-          lastNumLabel = lastNumLabel + 1;
-          String value = SGFParser.asCoord(coords) + ":" + lastNumLabel;
-          data.getProperties().merge("LB", value, (old, val) -> old + "," + val);
-        } else if (markupType == 2) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("CR", value, (old, val) -> old + "," + val);
-        } else if (markupType == 3) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("MA", value, (old, val) -> old + "," + val);
-        } else if (markupType == 4) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("SQ", value, (old, val) -> old + "," + val);
-        } else if (markupType == 5) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("TR", value, (old, val) -> old + "," + val);
-        }
-        refresh();
-        return true;
-      } else return false;
-    } else return false;
+    if (!isMarkuping) return false;
+    Optional<int[]> point = Optional.empty();
+    if (Lizzie.config.isThinkingMode()) point = boardRenderer2.convertScreenToCoordinates(x, y);
+    if (!point.isPresent()) point = boardRenderer.convertScreenToCoordinates(x, y);
+    if (!point.isPresent()) return false;
+    SgfMarks.toggle(Lizzie.board.getHistory().getData().getProperties(), point.get(), markupType);
+    refresh();
+    return true;
   }
 
   public void destroyAnalysisEngine() {
