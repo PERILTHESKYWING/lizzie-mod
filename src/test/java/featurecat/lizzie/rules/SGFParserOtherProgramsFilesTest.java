@@ -39,6 +39,19 @@ class SGFParserOtherProgramsFilesTest {
   }
 
   @Test
+  void propertiesInSmallLettersAreRead() throws Exception {
+    opened(
+        "(;gm[1]sz[19]km[6.5]pb[Aa]ab[pp]\n[dd];w[aa]c[b[x\\]];Black[cc])",
+        game -> {
+          assertEquals("Aa", game.getGameInfo().getPlayerBlack());
+          assertEquals(6.5, game.getGameInfo().getKomi());
+          assertEquals("b[x]", move(game, 1).comment);
+          assertEquals(Stone.BLACK, stone(move(game, 2), "cc"));
+          assertEquals(Stone.BLACK, stone(move(game, 2), "dd"));
+        });
+  }
+
+  @Test
   void aMoveNumberThatIsNoNumberDoesNotStopTheFile() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(19)) {
       assertTrue(SGFParser.loadFromString("(;SZ[19];B[aa]MN[abc];W[bb]MN[];B[cc]MN[ 7 ])"));

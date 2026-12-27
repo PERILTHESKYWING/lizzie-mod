@@ -1,5 +1,6 @@
 package featurecat.lizzie.rules;
 
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -51,6 +52,12 @@ final class SgfGameText {
       if (c == '[') {
         boolean first = name.length() > 0;
         if (first) property = name.toString().replaceAll("[a-z]", "");
+        if (first && property.isEmpty()) {
+          // Small letters only, as in b[aa]: some programs write every property that way.
+          property = name.toString().toUpperCase(Locale.ROOT);
+          game.setLength(propertyStart);
+          game.append(property);
+        }
         name.setLength(0);
         int end = valueEnd(text, i + 1);
         if (end < 0) {
