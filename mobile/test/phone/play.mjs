@@ -159,7 +159,8 @@ const CHECKS = {
     await page.route('https://h5.foxwq.com/**', async (route) => {
       const slow = /dstuid=111/.test(route.request().url());
       if (slow) await new Promise((go) => setTimeout(go, 900));
-      const chesslist = [{ chessid: slow ? '1' : '2', blacknick: slow ? 'slow' : 'quick', whitenick: 'other', blackdan: 18, whitedan: 18, movenum: 9 }];
+      const game = { chessid: slow ? '1' : '2', blacknick: slow ? 'slow' : 'quick', whitenick: 'other', blackdan: 18, whitedan: 18, movenum: 9 };
+      const chesslist = /dstuid=333/.test(route.request().url()) ? (/lastcode=0/.test(route.request().url()) ? Array(20).fill(game) : []) : [game];
       await route.fulfill({ body: JSON.stringify({ chesslist }), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
     });
     await phone.menu('File', 'Fox Kifu');
@@ -170,6 +171,11 @@ const CHECKS = {
     await page.waitForTimeout(1200);
     assert.deepEqual(await page.locator('dialog .list b').allTextContents(), ['quick 1d – other 1d']);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.lizzie).fox), '222');
+    /* and the end of a list is told */
+    await page.locator('dialog input').fill('333');
+    await page.locator('dialog button', { hasText: 'Search' }).tap();
+    await page.locator('dialog .list .pill').tap();
+    await page.locator('dialog .list p', { hasText: 'These are all of them.' }).waitFor({ timeout: 3000 });
   },
 
   'a file is opened, and the control that picks it stays on the page until then': async (phone) => {

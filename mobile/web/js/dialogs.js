@@ -186,7 +186,8 @@ export function foxGames(pc) {
       if (games.length >= 20) {
         const next = el('button', { type: 'button', className: 'pill', onclick: async () => {
           next.remove();
-          await more(uid, games[games.length - 1].id).catch((error) => list.append(el('p', {}, error.message)));
+          await more(uid, games[games.length - 1].id).then((n) => n || list.append(el('p', {}, 'These are all of them.')),
+            (error) => list.append(el('p', {}, error.message)));
         } }, 'More games');
         list.append(next);
       }

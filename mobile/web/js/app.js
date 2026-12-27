@@ -943,6 +943,7 @@ const menus = {
     { label: 'Delete move', off: !kifu.current.parent || kifu.current.next.length > 0, run: remove },
     { label: 'Delete branch', off: !kifu.current.parent, run: remove },
     { label: 'Delete all branches except main line', run: () => {
+      preview = ghost = ended = null;
       const n = kifu.prune();
       note(n ? `${n} ${n === 1 ? 'branch' : 'branches'} deleted.` : 'This game has no branches.');
       after();
