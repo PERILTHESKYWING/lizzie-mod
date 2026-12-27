@@ -108,11 +108,6 @@ class BoardMovelistExportTest {
       board.addStartListAll();
       assertEquals(1, board.startStonelist.size(), "start-list replay should skip snapshots.");
       assertTrue(board.startStonelist.get(0).ispass, "start-list replay should keep passes.");
-
-      assertEquals(
-          List.of("WHITE:pass"),
-          flattenAllMovelist(board.getAllMovelist(0)),
-          "all-movelist tree should skip snapshots and keep the real pass.");
     } finally {
       env.close();
     }
@@ -1370,20 +1365,6 @@ class BoardMovelistExportTest {
     assertEquals(1, movelist.size(), message);
     assertTrue(movelist.get(0).ispass, message);
     assertFalse(movelist.get(0).isblack, "the remaining pass should belong to white.");
-  }
-
-  private static List<String> flattenAllMovelist(AllMovelist root) {
-    List<String> moves = new ArrayList<>();
-    AllMovelist current = root;
-    while (!current.variations.isEmpty()) {
-      current = current.variations.get(0);
-      moves.add((current.isblack ? Stone.BLACK : Stone.WHITE).name() + ":" + moveName(current));
-    }
-    return moves;
-  }
-
-  private static String moveName(AllMovelist move) {
-    return move.ispass ? "pass" : Board.convertCoordinatesToName(move.x, move.y);
   }
 
   private static int boardIndex(int x, int y, int boardHeight) {
