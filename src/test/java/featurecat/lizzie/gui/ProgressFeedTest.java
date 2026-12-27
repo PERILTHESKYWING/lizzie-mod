@@ -567,6 +567,30 @@ class ProgressFeedTest {
   }
 
   @Test
+  void whatWasEarnedStaysWhenThePlayerIsShownUnderAnotherName() {
+    in(1, 1, "me", "Lee");
+    in(1, 2, "Real Name", "Kim");
+    in(1, 3, "Real Name", "Park");
+    training = Games.puzzles(TODAY.minusDays(9), 10, 12);
+    Games.since(dir.resolve(Progress.FOLDER), "me", TODAY.minusDays(9));
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    long points = view.progress.ledger().points();
+    assertTrue(points > 12_000, "ten days of puzzles: " + points);
+    // on the page of players: "Real Name" has more games and gives the person its name
+    feed.join("Real Name", "me");
+    assertEquals("Real Name", view.progress.name());
+    assertEquals(TODAY.minusDays(9), view.progress.ledger().since());
+    assertTrue(view.progress.ledger().points() >= points);
+    assertEquals(List.of(), view.progress.fresh(), "nothing of it is news");
+    // and it is still theirs when the names are taken apart again
+    feed.names("");
+    assertEquals("me", view.progress.name());
+    assertEquals(points, view.progress.ledger().points());
+  }
+
+  @Test
   void aDeeperSearchLooksAtShallowGradesAgain() {
     in(1, 1, "me", "Lee");
     ProgressFeed feed = feed();

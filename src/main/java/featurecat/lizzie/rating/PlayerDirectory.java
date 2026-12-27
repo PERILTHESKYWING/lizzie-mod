@@ -111,6 +111,11 @@ public final class PlayerDirectory {
     return "";
   }
 
+  /** The ids a player would have without the name lists: those of the names joined to theirs. */
+  public List<String> others(String id) {
+    return List.copyOf(parent.keySet()).stream().filter(k -> find(k).equals(id)).sorted().toList();
+  }
+
   /** Makes two names the same player. */
   void join(String a, String b) {
     String ka = key(a);

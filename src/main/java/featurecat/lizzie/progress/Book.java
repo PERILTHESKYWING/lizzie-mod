@@ -11,6 +11,7 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HexFormat;
@@ -90,6 +91,9 @@ final class Book {
 
   final Map<Feat, List<Step>> steps = new EnumMap<>(Feat.class);
 
+  /** Other ids of the player whose books are in this one. */
+  private final Set<String> also = new TreeSet<>();
+
   private Book(Path folder, String player) {
     this.folder = folder;
     this.player = player;
@@ -124,6 +128,40 @@ final class Book {
     }
     if (book.since == null) book.since = today;
     return book;
+  }
+
+  /**
+   * The book of {@code player}, with what they earned while they went by one of their other ids:
+   * who is shown under another name after two names were joined is still the same person.
+   */
+  static Book open(Path folder, String player, Collection<String> others, LocalDate today) {
+    Book book = open(folder, player, today);
+    for (String id : others) {
+      Book other = new Book(folder, id);
+      if (book.also.contains(id) || !Files.isRegularFile(other.file)) continue;
+      other.load();
+      if (other.since == null) continue;
+      book.join(other);
+      book.also.add(id);
+    }
+    return book;
+  }
+
+  private void join(Book other) {
+    if (other.since.isBefore(since)) since = other.since;
+    title = Math.max(title, other.title);
+    other.games.forEach(games::putIfAbsent);
+    stronger.addAll(other.stronger);
+    if (other.climbs.size() > climbs.size()) {
+      climbs.clear();
+      climbs.addAll(other.climbs);
+    }
+    other.steps.forEach(
+        (feat, there) -> {
+          List<Step> here = steps.get(feat);
+          if (here == null || here.size() < there.size()) steps.put(feat, there);
+        });
+    also.addAll(other.also);
   }
 
   Path file() {
@@ -179,6 +217,8 @@ final class Book {
     for (int i = 0; ranks != null && i < ranks.length(); i++) {
       climbs.add(LocalDate.parse(ranks.getString(i)));
     }
+    JSONArray names = o.optJSONArray("also");
+    for (int i = 0; names != null && i < names.length(); i++) also.add(names.getString(i));
     JSONObject reached = o.optJSONObject("steps");
     for (String name : reached == null ? Set.<String>of() : reached.keySet()) {
       Feat feat = feat(name);
@@ -257,6 +297,7 @@ final class Book {
         .put("games", all)
         .put("stronger", months)
         .put("climbs", ranks)
+        .put("also", new JSONArray(also))
         .put("steps", reached);
   }
 
