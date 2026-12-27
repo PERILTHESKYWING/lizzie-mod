@@ -2365,18 +2365,21 @@ public class Board {
         return;
       }
 
+      Leelaz engine = Lizzie.leelaz;
+      boolean feedsEngine = engine != null && !engine.isInputCommand && !engineGamePlaying();
       // check to see if this move is being replayed in history
       if (history.getNext().map(this::isKnownPass).orElse(false) && !newBranch) {
         // this is the next move in history: walk into it so the redo's are kept
         history.next();
         if (Lizzie.config.playSound) Utils.playVoiceFile();
-        if (!engineGamePlaying()) feedEngineForMainlineMove(color, "pass");
+        if (feedsEngine) feedEngineForMainlineMove(color, "pass");
 
-        if (Lizzie.leelaz != null
+        if (engine != null
             && Lizzie.frame.isPlayingAgainstLeelaz
             && Lizzie.frame.playerIsBlack != getData().blackToPlay)
-          Lizzie.leelaz.genmove((history.isBlacksTurn() ? "b" : "w"));
+          engine.genmove((history.isBlacksTurn() ? "b" : "w"));
         clearAfterMove();
+        Lizzie.frame.refresh();
         return;
       }
 
@@ -2409,13 +2412,12 @@ public class Board {
         clearAfterMove();
       else history.addOrGoto(newState, newBranch);
       // update leelaz with pass
-      if (Lizzie.leelaz != null && !Lizzie.leelaz.isInputCommand && !engineGamePlaying())
-        feedEngineForMainlineMove(color, "pass");
+      if (feedsEngine) feedEngineForMainlineMove(color, "pass");
 
-      if (Lizzie.leelaz != null
+      if (engine != null
           && Lizzie.frame.isPlayingAgainstLeelaz
           && Lizzie.frame.playerIsBlack != getData().blackToPlay)
-        Lizzie.leelaz.genmove((history.isBlacksTurn() ? "b" : "w"));
+        engine.genmove((history.isBlacksTurn() ? "b" : "w"));
 
       if (Lizzie.config.playSound) Utils.playVoiceFile();
       Lizzie.frame.refresh();
@@ -2710,8 +2712,9 @@ public class Board {
 
       int bc = history.getData().blackCaptures;
       int wc = history.getData().whiteCaptures;
-      if (color.isBlack()) bc += capturedStones;
-      else wc += capturedStones;
+      // under rules that allow suicide the player's own stones go to the opponent
+      bc += color.isBlack() ? capturedStones : isSuicidal;
+      wc += color.isBlack() ? isSuicidal : capturedStones;
       BoardData newState =
           BoardData.move(
               stones,

@@ -197,9 +197,12 @@ final class RulesLayerTestHarness implements AutoCloseable {
 
   static final class TrackingFrame extends LizzieFrame {
     int resultPublications;
+    int refreshes;
 
     @Override
-    public void refresh() {}
+    public void refresh() {
+      refreshes++;
+    }
 
     @Override
     public void refresh(int mode) {}

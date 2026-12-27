@@ -886,8 +886,9 @@ public class BoardHistoryList {
 
       int bc = curNode.getData().blackCaptures;
       int wc = curNode.getData().whiteCaptures;
-      if (color.isBlack()) bc += capturedStones;
-      else wc += capturedStones;
+      // under rules that allow suicide the player's own stones go to the opponent
+      bc += color.isBlack() ? capturedStones : isSuicidal;
+      wc += color.isBlack() ? isSuicidal : capturedStones;
       BoardData newState =
           BoardData.move(
               stones,
