@@ -8,11 +8,9 @@ import featurecat.lizzie.rating.SkillTrack;
 import featurecat.lizzie.study.AnswerLog.Answer;
 import featurecat.lizzie.study.StudyRank;
 import java.time.DayOfWeek;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -343,7 +341,7 @@ final class Bookkeeper {
     }
 
     void answers(List<Answer> answers, ZoneId zone) {
-      Map<String, Instant> earned = new HashMap<>();
+      Map<String, LocalDate> earned = new HashMap<>();
       Staircase stairs = new Staircase(1, LONGEST_LINE);
       PuzzleRating rating = new PuzzleRating(PuzzleRating.of(StudyRank.dan(1)), 300, 0);
       double from = Double.NaN;
@@ -370,9 +368,9 @@ final class Bookkeeper {
         boolean fresh = true;
         if (points > 0 && !a.position().isEmpty()) {
           String key = t + "|" + a.position();
-          Instant before = earned.get(key);
-          fresh = before == null || ChronoUnit.HOURS.between(before, a.at()) >= 24 * AGAIN_DAYS;
-          if (fresh) earned.put(key, a.at());
+          LocalDate before = earned.get(key);
+          fresh = before == null || !day.isBefore(before.plusDays(AGAIN_DAYS));
+          if (fresh) earned.put(key, day);
           else points = 0;
         }
         boolean question = t != Training.GHOST;
