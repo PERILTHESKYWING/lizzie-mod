@@ -68,7 +68,8 @@ public record Puzzle(
     return game.id() + ":" + game.length();
   }
 
-  JSONObject json() {
+  /** The puzzle as one line of a file. */
+  public JSONObject json() {
     return PlayedGameJson.write(game)
         .put("japanese", japanese)
         .put("right", new JSONArray(right))
@@ -77,7 +78,8 @@ public record Puzzle(
         .put("rating", rating);
   }
 
-  static Puzzle read(JSONObject json) {
+  /** The puzzle {@link #json} wrote. */
+  public static Puzzle read(JSONObject json) {
     boolean japanese = json.optBoolean("japanese");
     PlayedGame game = PlayedGameJson.read(json, japanese ? "Japanese" : "Chinese");
     List<Integer> right = new ArrayList<>();

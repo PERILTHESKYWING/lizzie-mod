@@ -9,6 +9,7 @@ import featurecat.lizzie.study.StudyQuery;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -17,6 +18,8 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * The fight with the Fox. It makes an offer for each of its tails: a move in a position of a real
@@ -25,6 +28,9 @@ import java.util.function.Consumer;
  */
 public final class TailFight implements Fight {
   public static final int TAILS = 9;
+
+  /** The kind the answers to single offers have in the answer log. */
+  public static final String OFFER = "fox";
 
   /** How often the player may fall for it, and still win. */
   public static final int MISSES = 4;
@@ -44,15 +50,17 @@ public final class TailFight implements Fight {
   private StudyEngine.Job job = new StudyEngine.Job();
   private State state = State.WAITING;
   private Trick trick;
+  private boolean right;
   private int played = GoPosition.PASS;
 
   /**
-   * @param tricks one for each tail, in the order they are offered
+   * @param tricks one for each tail, in the order they are offered; at least one
    * @param level the rank of the mountain
    */
   public TailFight(List<Trick> tricks, int level, StudyEngine engine, Executor hands, int visits) {
     this.all = List.copyOf(tricks);
     this.left = new ArrayDeque<>(tricks);
+    this.trick = tricks.get(0);
     this.level = level;
     this.engine = engine;
     this.hands = hands;
@@ -69,7 +77,7 @@ public final class TailFight implements Fight {
     return state;
   }
 
-  /** The offer on the board. */
+  /** The offer on the board, the first one before the fight begins. */
   public Trick trick() {
     return trick;
   }
@@ -97,7 +105,7 @@ public final class TailFight implements Fight {
 
   @Override
   public boolean isBlack() {
-    return trick != null && trick.puzzle().isBlackToMove();
+    return trick.puzzle().isBlackToMove();
   }
 
   @Override
@@ -157,16 +165,20 @@ public final class TailFight implements Fight {
 
   private void right() {
     left.poll();
+    right = true;
     state = State.THEIRS;
     listener.accept(new Event.Tail(trick, played));
-    int gone = TAILS - left.size();
-    if (gone == 3 || gone == 6) listener.accept(new Event.Stage(gone / 3));
+    int gone = all.size() - left.size();
+    for (int stage = 1; stage <= 2; stage++) {
+      if (gone == stage * all.size() / 3) listener.accept(new Event.Stage(stage));
+    }
   }
 
   private void wrong(List<String> line, double lost) {
     left.add(left.poll());
     fooled.add(trick);
     misses.add(trick);
+    right = false;
     state = State.THEIRS;
     listener.accept(new Event.Fooled(trick, played, line, lost));
   }
@@ -216,7 +228,63 @@ public final class TailFight implements Fight {
 
   @Override
   public double progress() {
-    return 1 - left.size() / (double) TAILS;
+    return 1 - left.size() / (double) all.size();
+  }
+
+  /**
+   * The player's last answer to an offer, for the answer log: from there {@link TrickFinder} knows
+   * what was offered before.
+   */
+  public AnswerLog.Answer answered(Instant at, String network, long millis) {
+    int width = trick.puzzle().game().start().width();
+    int height = trick.puzzle().game().start().height();
+    return new AnswerLog.Answer(
+        at,
+        OFFER,
+        CanonicalPosition.of(trick.puzzle().position()).key().toString(),
+        StudyQuery.name(played, width, height),
+        StudyQuery.name(trick.puzzle().right().get(0), width, height),
+        right,
+        trick.puzzle().rating(),
+        right ? 0 : trick.cost(),
+        network,
+        visits,
+        trick.id(),
+        millis);
+  }
+
+  /** The fight as it stands, to go on with another day. */
+  public JSONObject json() {
+    JSONArray tricks = new JSONArray();
+    for (Trick each : all) tricks.put(each.json());
+    return new JSONObject()
+        .put("boss", boss().id())
+        .put("level", level)
+        .put("tricks", tricks)
+        .put("left", places(left))
+        .put("misses", places(misses));
+  }
+
+  private JSONArray places(Collection<Trick> tricks) {
+    JSONArray places = new JSONArray();
+    for (Trick each : tricks) places.put(all.indexOf(each));
+    return places;
+  }
+
+  /** The fight {@link #json} wrote; it goes on with {@link #start}. */
+  public static TailFight read(JSONObject json, StudyEngine engine, Executor hands, int visits) {
+    List<Trick> tricks = new ArrayList<>();
+    JSONArray all = json.getJSONArray("tricks");
+    for (int i = 0; i < all.length(); i++) tricks.add(Trick.read(all.getJSONObject(i)));
+    TailFight fight = new TailFight(tricks, json.getInt("level"), engine, hands, visits);
+    fight.left.clear();
+    JSONArray left = json.getJSONArray("left");
+    for (int i = 0; i < left.length(); i++) fight.left.add(tricks.get(left.getInt(i)));
+    if (!fight.left.isEmpty()) fight.trick = fight.left.peek();
+    JSONArray misses = json.getJSONArray("misses");
+    for (int i = 0; i < misses.length(); i++) fight.misses.add(tricks.get(misses.getInt(i)));
+    fight.fooled.addAll(fight.misses);
+    return fight;
   }
 
   @Override

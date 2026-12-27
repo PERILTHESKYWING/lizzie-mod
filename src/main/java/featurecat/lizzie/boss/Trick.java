@@ -1,7 +1,10 @@
 package featurecat.lizzie.boss;
 
 import featurecat.lizzie.practice.Puzzle;
+import java.util.ArrayList;
 import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * An offer of the Fox: a position of a real game and the move it would like the player to make.
@@ -19,5 +22,26 @@ public record Trick(Puzzle puzzle, int bait, double cost, List<String> punished)
   /** Whether the move on offer is a good one: now and then the Fox tells the truth. */
   public boolean isHonest() {
     return puzzle.right().contains(bait);
+  }
+
+  /** What tells this offer from every other. */
+  public String id() {
+    return puzzle.id();
+  }
+
+  public JSONObject json() {
+    return puzzle
+        .json()
+        .put("bait", bait)
+        .put("cost", cost)
+        .put("punished", new JSONArray(punished));
+  }
+
+  /** The offer {@link #json} wrote. */
+  public static Trick read(JSONObject json) {
+    List<String> punished = new ArrayList<>();
+    JSONArray line = json.getJSONArray("punished");
+    for (int i = 0; i < line.length(); i++) punished.add(line.getString(i));
+    return new Trick(Puzzle.read(json), json.getInt("bait"), json.getDouble("cost"), punished);
   }
 }
