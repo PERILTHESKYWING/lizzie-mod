@@ -348,6 +348,23 @@ class HumanSlGameControllerIntegrationTest {
   }
 
   @Test
+  void settingsSavedDuringTheGameKeepTheWinrateOnCandidates() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.config.uiConfig = new org.json.JSONObject();
+      Lizzie.config.showWinrateInSuggestion = true;
+      HumanSlGameController controller = env.startCoach(new BlockingHumanSlRunner());
+      // What the settings window writes when it is saved now.
+      Lizzie.config.uiConfig.put(
+          "show-winrate-in-suggestion", Lizzie.config.showWinrateInSuggestion);
+
+      controller.abort();
+
+      assertTrue(Lizzie.config.showWinrateInSuggestion);
+      assertTrue(Lizzie.config.uiConfig.getBoolean("show-winrate-in-suggestion"));
+    }
+  }
+
+  @Test
   void aReplacedGameRecordEndsTheCoachWithAWord() throws Exception {
     try (CoachEnvironment env = CoachEnvironment.open()) {
       HumanSlGameController controller = env.startCoach(new BlockingHumanSlRunner());

@@ -21,11 +21,25 @@ final class CoachFocusLayout {
     return active;
   }
 
+  /**
+   * Writes which panels are shown into the settings. While a game keeps them away that is not what
+   * the player chose, and saved, they would be gone at the next start.
+   */
+  static void saveShownPanels(Config config) {
+    if (config.sidePanelsLent) return;
+    config.uiConfig.putOpt("show-captured", config.showCaptured);
+    config.uiConfig.putOpt("show-winrate-graph", config.showWinrateGraph);
+    config.uiConfig.putOpt("show-variation-graph", config.showVariationGraph);
+    config.uiConfig.putOpt("show-comment", config.showComment);
+    config.uiConfig.putOpt("show-subboard", config.showSubBoard);
+  }
+
   void enter(LizzieFrame frame, Config config) {
     if (active || frame == null || config == null) {
       return;
     }
     active = true;
+    config.sidePanelsLent = true;
     subBoard = config.showSubBoard;
     captured = config.showCaptured;
     variationGraph = config.showVariationGraph;
@@ -50,6 +64,7 @@ final class CoachFocusLayout {
       return;
     }
     active = false;
+    config.sidePanelsLent = false;
     config.showSubBoard = subBoard;
     config.showCaptured = captured;
     config.showVariationGraph = variationGraph;

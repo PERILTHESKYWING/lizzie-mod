@@ -1897,6 +1897,10 @@ public final class HumanSlGameController implements CoachGame {
         Lizzie.config.analyzeWhite = analyzeWhiteBefore;
         Lizzie.config.showWinrateGraph = showWinrateGraphBefore;
         Lizzie.config.showWinrateInSuggestion = showWinrateInSuggestionBefore;
+        if (!config.mode.isLiveAnalysis() && Lizzie.config.uiConfig != null) {
+          // The settings window, saved during the game, wrote down what was only hidden.
+          Lizzie.config.uiConfig.put("show-winrate-in-suggestion", showWinrateInSuggestionBefore);
+        }
         Lizzie.config.showKataGoEstimate = showKataGoEstimateBefore;
         if (Lizzie.frame != null) {
           Lizzie.frame.isShowingPolicy = showingPolicyBefore;
