@@ -3070,7 +3070,7 @@ public class LizzieFrame extends JFrame {
     } else {
       Board.ClearStateSnapshot trialState = Lizzie.board.captureClearState();
       isTrying = false;
-      if (!SGFParser.loadFromString(tryString, false)) {
+      if (!SGFParser.putBack(tryString)) {
         isTrying = true;
         return;
       }
@@ -3782,7 +3782,8 @@ public class LizzieFrame extends JFrame {
   }
 
   public void saveOriFile() {
-    if (curFile != null && !curFile.getName().toLowerCase().endsWith(".gib")) {
+    // Trying moves out took the rest of the game off the board: that must not replace the file.
+    if (curFile != null && !isTrying && !curFile.getName().toLowerCase().endsWith(".gib")) {
       if (Lizzie.config.showReplaceFileHint) {
         Box box = Box.createVerticalBox();
         JFontLabel label =
@@ -3918,8 +3919,7 @@ public class LizzieFrame extends JFrame {
       if (files.size() == 1) {
         boolean ponder = Lizzie.leelaz.isPondering() || !Lizzie.leelaz.isLoaded;
         File file = files.get(0);
-        loadFile(file, true, true);
-        curFile = file;
+        if (loadFile(file, true, true)) curFile = file;
         if (Lizzie.frame.analysisTable != null && Lizzie.frame.analysisTable.frame.isVisible()) {
           Lizzie.frame.analysisTable.refreshTable();
         }
@@ -4431,12 +4431,11 @@ public class LizzieFrame extends JFrame {
       }
       isBatchAna = true;
       BatchAnaNum = 0;
-      curFile = files[0];
       Batchfiles = new ArrayList<File>();
       for (int i = 0; i < files.length; i++) {
         Batchfiles.add(files[i]);
       }
-      loadFile(files[0], false, true);
+      if (loadFile(files[0], false, true)) curFile = files[0];
       // 打开分析界面
       if (Lizzie.frame.analysisTable != null && Lizzie.frame.analysisTable.frame.isVisible()) {
         Lizzie.frame.analysisTable.refreshTable();

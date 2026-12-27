@@ -369,17 +369,34 @@ public class SGFParser {
       SgfObservation.record("import", "failed", null, null);
       return false;
     }
-    BoardHistoryList.SessionRulesTarget sessionRules =
-        Lizzie.board.getHistory().captureSessionRules();
-    Lizzie.board.clearforedit();
-    Lizzie.board.hasStartStone = false;
-    Lizzie.board.startStonelist = new ArrayList<Movelist>();
-    Lizzie.board.isLoadingFile = true;
+    Board board = Lizzie.board;
+    BoardHistoryList.SessionRulesTarget sessionRules = board.getHistory().captureSessionRules();
+    double komi = board.getHistory().getGameInfo().getKomi();
+    board.clearforedit();
+    board.hasStartStone = false;
+    board.startStonelist = new ArrayList<Movelist>();
+    board.isLoadingFile = true;
     try {
       return parse(sgfString);
     } finally {
-      Lizzie.board.isLoadingFile = false;
-      Lizzie.board.getHistory().restoreSessionRulesTarget(sessionRules);
+      board.isLoadingFile = false;
+      board.getHistory().restoreSessionRulesTarget(sessionRules);
+      board.getHistory().getGameInfo().setKomi(komi);
+    }
+  }
+
+  /** Puts a game back that was off the board for a while; its file and its komi stay with it. */
+  public static boolean putBack(String sgfString) {
+    Board board = Lizzie.board;
+    File file = LizzieFrame.curFile;
+    String title = LizzieFrame.fileNameTitle;
+    double komi = board.getHistory().getGameInfo().getKomi();
+    try {
+      return loadFromString(sgfString, false);
+    } finally {
+      LizzieFrame.curFile = file;
+      LizzieFrame.fileNameTitle = title;
+      board.getHistory().getGameInfo().setKomi(komi);
     }
   }
 

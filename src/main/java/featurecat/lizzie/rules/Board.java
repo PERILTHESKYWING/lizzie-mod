@@ -273,9 +273,6 @@ public class Board {
   }
 
   public static int[] getCoord(int index) {
-    //    int y = index / Board.boardWidth;
-    //    int x = index % Board.boardWidth;
-    //    return new int[] {x, y};
     int y = index % Board.boardHeight;
     int x = (index - y) / Board.boardHeight;
     return new int[] {x, y};
@@ -3656,7 +3653,6 @@ public class Board {
   }
 
   public void handleCandidatesDelay() {
-    // TODO Auto-generated method stub
     if (ShowCandidateSchedule != null) ShowCandidateSchedule.interrupt();
     if (Lizzie.config.delayShowCandidates) {
       Lizzie.frame.hideCandidates();
@@ -5639,7 +5635,11 @@ public class Board {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     EngineForwardingPlan forwarding;
     synchronized (this) {
+      File file = LizzieFrame.curFile; // it stays the same game
+      String title = LizzieFrame.fileNameTitle;
       initialize(false);
+      LizzieFrame.curFile = file;
+      LizzieFrame.fileNameTitle = title;
       forwarding =
           EngineForwardingPlan.clearEngineOnly().defer(this::notifyReadBoardHistoryOverwritten);
     }

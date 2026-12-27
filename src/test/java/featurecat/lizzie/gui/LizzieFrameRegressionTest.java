@@ -1797,7 +1797,8 @@ class LizzieFrameRegressionTest {
           () ->
               assertTrue(
                   frame.ensureAnalysisResumedAfterDownloadedKifuLoad(),
-                  "downloaded Fox/Tencent records should build the fast graph when SGF has placeholders."));
+                  "downloaded Fox/Tencent records should build the fast graph when SGF has"
+                      + " placeholders."));
       assertAutomaticRequestRunning(frame);
 
       assertEquals(0, frame.refreshCount);
@@ -3143,6 +3144,31 @@ class LizzieFrameRegressionTest {
       assertEquals(1, frame.loadFileCount);
       assertSame(droppedFile, frame.loadedFile);
       assertSame(droppedFile, frame.curFile);
+
+      // A file that could not be read must not become the one that Save replaces.
+      frame.refuseFileLoads = true;
+      File unreadable = tempDir.resolve("unreadable.sgf").toFile();
+      SwingUtilities.invokeAndWait(
+          () ->
+              frame.importDroppedKifuFiles(
+                  new Transferable() {
+                    @Override
+                    public DataFlavor[] getTransferDataFlavors() {
+                      return new DataFlavor[] {DataFlavor.javaFileListFlavor};
+                    }
+
+                    @Override
+                    public boolean isDataFlavorSupported(DataFlavor flavor) {
+                      return true;
+                    }
+
+                    @Override
+                    public Object getTransferData(DataFlavor flavor) {
+                      return Collections.singletonList(unreadable);
+                    }
+                  }));
+      assertSame(unreadable, frame.loadedFile);
+      assertSame(droppedFile, frame.curFile);
     } finally {
       env.close();
     }
@@ -4193,6 +4219,7 @@ class LizzieFrameRegressionTest {
     private boolean interceptFileLoads;
     private int loadFileCount;
     private File loadedFile;
+    private boolean refuseFileLoads;
 
     @Override
     public boolean loadFile(File file, boolean fromTemp, boolean showHint) {
@@ -4201,7 +4228,7 @@ class LizzieFrameRegressionTest {
       }
       loadFileCount++;
       loadedFile = file;
-      return true;
+      return !refuseFileLoads;
     }
 
     @Override

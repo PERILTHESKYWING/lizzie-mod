@@ -1055,8 +1055,7 @@ public class Lizzie {
             if (mainArgs.length == 1) {
               if (!mainArgs[0].equals("read")) {
                 File file = new File(mainArgs[0]);
-                frame.loadFile(file, true, true);
-                LizzieFrame.curFile = file;
+                if (frame.loadFile(file, true, true)) LizzieFrame.curFile = file;
               }
             } else if (config.autoResume) {
               frame.resumeFile();
