@@ -141,6 +141,50 @@ class GIBParserTest {
   }
 
   @Test
+  void brokenFileKeepsTheGameOnTheBoardAndTheEngine() throws Exception {
+    try (RulesLayerTestHarness env = openSizedHarness()) {
+      seedExistingPosition(env);
+      BoardHistoryNode before = env.current();
+      Lizzie.config.playSound = true;
+      EngineManager.isEmpty = false;
+
+      for (String broken : new String[] {MINIMAL_GIB + "STO 0 4 1 x y\n", "STO 0 1\n", "no game"}) {
+        assertFalse(GIBParser.load(writeGib("broken.gib", broken).toString()));
+
+        assertSame(before, env.current());
+        assertEquals(Stone.BLACK, env.stoneAt(SEEDED_X, SEEDED_Y));
+        assertFalse(EngineManager.isEmpty);
+        assertTrue(Lizzie.config.playSound);
+      }
+    }
+  }
+
+  @Test
+  void opensOverASmallBoardWithEitherLineEndingAndItsResultAndDay() throws Exception {
+    try (RulesLayerTestHarness env = RulesLayerTestHarness.open(9)) {
+      LizzieFrame.boardRenderer.setBoardLength(400, 400);
+      Lizzie.frame = RulesLayerTestHarness.allocate(ResizingFrame.class);
+      EngineManager.isEmpty = false;
+      String gib =
+          "\\[GAMEDATE=2014- 5-10-21-34-26\\]\n\\[GAMEBLACKNAME=白石 (9단)\\]\n"
+              + "\\[GAMEINFOMAIN=GBKIND:3,GRLT:1,ZIPSU:15,DUM:0,GONGJE:65\\]\n"
+              + "INI 0 1 0 &4\nSTO 0 2 1 15 3\nSTO 0 3 2 3 15\n";
+      for (String text :
+          new String[] {gib, gib.replace("\n", " \r\n"), gib.replace("\n", "\r\n")}) {
+        assertTrue(GIBParser.load(writeGib("small.gib", text).toString()));
+
+        assertEquals(19, Board.boardWidth);
+        GameInfo info = env.board().getHistory().getGameInfo();
+        assertEquals("白石 (9단)", info.getPlayerBlack());
+        assertEquals(6.5, info.getKomi());
+        assertEquals("W+1.5", info.getResult());
+        assertEquals("2014-05-10", info.getDate());
+        assertEquals(2, env.board().getHistory().getEnd().getData().moveNumber);
+      }
+    }
+  }
+
+  @Test
   void successfulGibLoadStartsFreshAnalysisControlContext() throws Exception {
     try (RulesLayerTestHarness env = openSizedHarness()) {
       Lizzie.config.autoQuickAnalyzeOnLoad = true;
@@ -205,6 +249,11 @@ class GIBParserTest {
     java.lang.reflect.Field field = LizzieFrame.class.getDeclaredField(name);
     field.setAccessible(true);
     field.set(frame, value);
+  }
+
+  private static final class ResizingFrame extends RulesLayerTestHarness.TrackingFrame {
+    @Override
+    public void redrawBoardrendererBackground() {}
   }
 
   private static final class LoadTrackingFrame extends LizzieFrame {

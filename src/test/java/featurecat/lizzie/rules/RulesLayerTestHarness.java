@@ -195,7 +195,7 @@ final class RulesLayerTestHarness implements AutoCloseable {
     public void clearAfterMove() {}
   }
 
-  static final class TrackingFrame extends LizzieFrame {
+  static class TrackingFrame extends LizzieFrame {
     int resultPublications;
 
     @Override

@@ -4997,10 +4997,10 @@ public class LizzieFrame extends JFrame {
     try {
       boolean loaded;
       boolean sgfFile = !file.getPath().toLowerCase().endsWith(".gib");
+      rollbackState = KifuLoadRollbackState.capture();
       if (!sgfFile) {
         loaded = GIBParser.load(file.getPath());
       } else {
-        rollbackState = KifuLoadRollbackState.capture();
         loaded = SGFParser.load(file.getPath(), showHint, false);
       }
       if (!loaded) {

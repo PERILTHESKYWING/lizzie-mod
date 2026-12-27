@@ -215,7 +215,7 @@ public class SGFParser {
     }
   }
 
-  private static void syncPrimaryEngineAfterSgfLoad() {
+  static void syncPrimaryEngineAfterSgfLoad() {
     if (Lizzie.board == null) {
       return;
     }
