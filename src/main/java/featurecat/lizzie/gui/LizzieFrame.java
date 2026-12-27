@@ -10581,7 +10581,6 @@ public class LizzieFrame extends JFrame {
                 + "] %s",
             blackPlayer,
             whitePlayer);
-    //  updateTitle();
   }
 
   public void setResult(String result) {
@@ -10590,7 +10589,6 @@ public class LizzieFrame extends JFrame {
       resultTitle =
           String.format(
               "(" + Lizzie.resourceBundle.getString("LizzieFrame.result") + "%s)", result);
-    //  updateTitle();
   }
 
   @Override
@@ -10613,7 +10611,6 @@ public class LizzieFrame extends JFrame {
           (thinkingEngine != null ? thinkingEngine.oriEnginename : "")
               + " "
               + Lizzie.resourceBundle.getString("LizzieFrame.thinking"));
-      // sb.append(playerTitle);
       // sb.append(resultTitle);
       if (hasEnginePkTitile && enginePkTitile != null) {
         setTitle(enginePkTitile + " " + sb.toString() + webBoardSuffix);
@@ -16301,8 +16298,15 @@ public class LizzieFrame extends JFrame {
     File kifu = Batchfiles.get(BatchAnaNum);
     BatchKifus.save(Lizzie.board, kifu, Lizzie.config.getWorkDirectory(), Lizzie.resourceBundle);
     if (toolbar.loadAutoBatchFile()) {
-      flashAnalyzeGameBatch(
-          toolbar.firstMove, toolbar.lastMove, Lizzie.config.analysisRecentIsAllBranches);
+      BoardHistoryNode root = currentHistoryRoot();
+      BatchKifus.start(
+          () -> pendingKifuEngineSyncRoot == root,
+          () -> {
+            if (!isBatchAnalysisMode || currentHistoryRoot() != root) stopFlashBatch();
+            else
+              flashAnalyzeGameBatch(
+                  toolbar.firstMove, toolbar.lastMove, Lizzie.config.analysisRecentIsAllBranches);
+          });
       return;
     }
     stopFlashBatch();

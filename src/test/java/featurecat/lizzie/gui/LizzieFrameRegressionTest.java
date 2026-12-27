@@ -946,6 +946,15 @@ class LizzieFrameRegressionTest {
       // Without an engine too: it is released when the board's engine starts to ponder again.
       SwingUtilities.invokeAndWait(frame::flashAutoAnaSaveAndLoad);
       assertEquals(2, frame.BatchAnaNum);
+      // The rules in use are the last game's until the board's engine has taken the new one over.
+      Thread.sleep(120);
+      drainEdt();
+      assertEquals(0, frame.flashStarts);
+      setField(frame, "pendingKifuEngineSyncRoot", null);
+      for (int i = 0; i < 200 && frame.flashStarts == 0; i++) {
+        Thread.sleep(10);
+        drainEdt();
+      }
       assertEquals(1, frame.flashStarts);
       assertEquals(0.5, Lizzie.board.getHistory().getGameInfo().getKomi());
       assertEquals(List.of("a"), analyzedGames(folder));
@@ -1046,6 +1055,7 @@ class LizzieFrameRegressionTest {
       if (file.getName().startsWith("bad")) return false;
       try {
         Lizzie.board = boardWith(historyWithUnanalyzedMove());
+        setField(this, "pendingKifuEngineSyncRoot", Lizzie.board.getHistory().getStart());
       } catch (Exception e) {
         throw new AssertionError(e);
       }
