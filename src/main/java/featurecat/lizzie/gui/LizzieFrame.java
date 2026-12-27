@@ -45,6 +45,7 @@ import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.EditUndoHistory;
 import featurecat.lizzie.rules.EngineCountDown;
 import featurecat.lizzie.rules.GIBParser;
 import featurecat.lizzie.rules.GroupInfo;
@@ -485,6 +486,7 @@ public class LizzieFrame extends JFrame {
   List<Integer> tryHistoryPath;
   String tryString;
   BoardHistoryList.SessionRulesTarget trySessionRulesTarget;
+  private EditUndoHistory editsBeforeTrying;
   String titleBeforeTrying;
   public volatile BrowserFrame browserFrame;
   public YikeLiveDialog yikeLiveDialog;
@@ -3064,11 +3066,12 @@ public class LizzieFrame extends JFrame {
       }
       trySessionRulesTarget = Lizzie.board.getHistory().captureSessionRules();
       Lizzie.board.getHistory().getCurrentHistoryNode().getData().moveNumber = 0;
-      Lizzie.board.deleteMoveNoHintAfter();
+      editsBeforeTrying = Lizzie.board.startTrial();
+      redrawTree = true;
     } else {
       Board.ClearStateSnapshot trialState = Lizzie.board.captureClearState();
       isTrying = false;
-      if (!SGFParser.loadFromString(tryString, false)) {
+      if (!Lizzie.board.rebuildGame(() -> SGFParser.loadFromString(tryString, false))) {
         isTrying = true;
         return;
       }
@@ -3085,6 +3088,7 @@ public class LizzieFrame extends JFrame {
       Lizzie.board.getHistory().restoreSessionRulesTarget(trySessionRulesTarget);
       Lizzie.board.requireEngineAlignment();
       Lizzie.board.moveToAnyPosition(restored);
+      Lizzie.board.endTrial(editsBeforeTrying);
       isTrying = false;
       toolbar.tryPlay.setText(Lizzie.resourceBundle.getString("BottomToolbar.tryPlay"));
       Lizzie.board.setMovelistAll();

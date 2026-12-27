@@ -217,6 +217,9 @@ final class RulesLayerTestHarness implements AutoCloseable {
     public void resetTitle() {}
 
     @Override
+    public void setTitle(String title) {}
+
+    @Override
     public void tryToResetByoTime() {}
 
     @Override
