@@ -95,8 +95,7 @@ public class AnalysisTable {
                   && Lizzie.frame.analysisEngine.waitFrame != null) {
                 Lizzie.frame.analysisEngine.waitFrame.setVisible(false);
               }
-              Lizzie.frame.stopFlashBatch();
-              Lizzie.frame.destroyAnalysisEngine();
+              Lizzie.frame.cancelFlashAnalysis();
             } else {
               if (Lizzie.frame.rejectCompetingBatchAnalysis()) return;
               if (Lizzie.frame.Batchfiles.isEmpty()) return;

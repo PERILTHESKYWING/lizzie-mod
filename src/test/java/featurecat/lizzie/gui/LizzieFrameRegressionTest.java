@@ -982,6 +982,39 @@ class LizzieFrameRegressionTest {
     }
   }
 
+  @Test
+  void askingAgainBringsBackTheHiddenProgressInsteadOfAnalysingEverythingTwice() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      LizzieFrame frame = prepareOrdinaryBatchFrame();
+      ResourceTrackingAnalysisEngine engine = allocate(ResourceTrackingAnalysisEngine.class);
+      engine.reusable = true;
+      engine.analysisInProgress = true;
+      ReopenedWindow window = allocate(ReopenedWindow.class);
+      engine.waitFrame = window;
+      window.runningGame = Lizzie.board.getHistory().getStart();
+      frame.analysisEngine = engine;
+
+      SwingUtilities.invokeAndWait(() -> frame.flashAnalyzeGame(true, false));
+      assertTrue(window.shown);
+      assertFalse((boolean) getField(frame, "flashAnalysisStarting"));
+
+      window.shown = false;
+      Lizzie.board = boardWith(historyWithUnanalyzedMove());
+      SwingUtilities.invokeAndWait(() -> frame.flashAnalyzeGame(true, false));
+      assertFalse(window.shown);
+      assertTrue(engine.awaitManualRequestStarted());
+    }
+  }
+
+  private static final class ReopenedWindow extends WaitForAnalysis {
+    private boolean shown;
+
+    @Override
+    public void setVisible(boolean visible) {
+      shown = visible;
+    }
+  }
+
   private static FlashBatchFrame startFlashBatch(Path folder, String... names) throws Exception {
     FlashBatchFrame frame = allocate(FlashBatchFrame.class);
     Lizzie.frame = frame;

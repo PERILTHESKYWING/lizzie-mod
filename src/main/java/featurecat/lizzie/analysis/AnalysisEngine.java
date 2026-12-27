@@ -645,7 +645,6 @@ public class AnalysisEngine {
           ex.printStackTrace();
         }
       }
-      if (this.useJavaSSH) javaSSHClosed = true;
       if (this.useRemoteCompute && remoteTransport != null) remoteTransport.close();
       System.out.println("Flash analyze process ended.");
     } catch (IOException e) {
@@ -671,7 +670,7 @@ public class AnalysisEngine {
     process = null;
     shutdown();
     finishAbortedAnalysis();
-    return;
+    if (!isNormalEnd) Lizzie.frame.flashAnalysisStopped(this);
   }
 
   private void parseLine(String line) {
@@ -1075,7 +1074,7 @@ public class AnalysisEngine {
     }
     notifyProgress();
     Lizzie.frame.requestProblemListRefresh();
-    showProgress(sharedForegroundEngine == null || resultCount < analyzeMap.size());
+    showProgress(sharedForegroundEngine == null || responseCount < analyzeMap.size());
     return true;
   }
 
@@ -1197,7 +1196,8 @@ public class AnalysisEngine {
    */
   private void showProgress(boolean window) {
     if (waitFrame != null && window) {
-      waitFrame.setProgress(resultCount, analyzeMap.size());
+      // Answers, not kept results: a move the board's engine searched deeper meanwhile is done too.
+      waitFrame.setProgress(responseCount, analyzeMap.size());
     }
     if (shouldRefreshSilentProgress(resultCount, analyzeMap.size())) {
       Lizzie.board.setMovelistAll();
@@ -1268,7 +1268,7 @@ public class AnalysisEngine {
     Runnable finishSuccessfulRequest =
         () -> {
           if (sharedForegroundEngine != null && waitFrame != null) {
-            waitFrame.setProgress(resultCount, analyzeMap.size());
+            waitFrame.setProgress(responseCount, analyzeMap.size());
           }
           runCompletionCallback();
         };
@@ -1940,11 +1940,14 @@ public class AnalysisEngine {
   }
 
   private void pauseForegroundAnalysisForRequest(boolean showProgressDialog) {
-    shouldRePonder = false;
     if (Lizzie.leelaz == null
         || !shouldPauseForegroundAnalysisForRequest(
-            sharedForegroundEngine != null, showProgressDialog, isAutomaticBackgroundTask())
-        || !Lizzie.leelaz.isPondering()) {
+            sharedForegroundEngine != null, showProgressDialog, isAutomaticBackgroundTask())) {
+      shouldRePonder = false;
+      return;
+    }
+    // Asked again while running, the engine is still paused from the first time.
+    if (!Lizzie.leelaz.isPondering()) {
       return;
     }
     Lizzie.leelaz.notPondering();
@@ -1954,15 +1957,11 @@ public class AnalysisEngine {
     shouldRePonder = !isAutomaticBackgroundTask();
   }
 
-  private void resumeForegroundAnalysisIfRequested() {
-    if (sharedForegroundEngine != null
-        || !shouldRePonder
-        || Lizzie.leelaz == null
-        || Lizzie.leelaz.isPondering()) {
-      return;
-    }
+  /** Lets the board's engine think again when this analysis paused it. */
+  public void resumeForegroundAnalysisIfRequested() {
+    boolean resume = shouldRePonder && sharedForegroundEngine == null;
     shouldRePonder = false;
-    Lizzie.leelaz.ponder();
+    if (resume && Lizzie.leelaz != null && !Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
   }
 
   private void showRequestProgressOrContinueBatch(boolean showProgressDialog) {

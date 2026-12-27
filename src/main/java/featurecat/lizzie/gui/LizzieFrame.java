@@ -1395,13 +1395,9 @@ public class LizzieFrame extends JFrame {
     minScrollpaneBlack.setBackground(
         Lizzie.config.useMorandiColors ? MorandiPalette.COOL_GRAY : new Color(158, 158, 158));
     minScrollpaneBlack.getVerticalScrollBar().setUI(new DemoScrollBarUI2(true));
-    //    minScrollpaneBlack.setVerticalScrollBarPolicy(
-    //        javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
     minScrollpaneWhite.setBackground(
         Lizzie.config.useMorandiColors ? MorandiPalette.COOL_GRAY : new Color(158, 158, 158));
     minScrollpaneWhite.getVerticalScrollBar().setUI(new DemoScrollBarUI2(true));
-    //    minScrollpaneWhite.setVerticalScrollBarPolicy(
-    //        javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
     minScrollpaneBlack
         .getVerticalScrollBar()
         .addMouseListener(
@@ -4995,10 +4991,6 @@ public class LizzieFrame extends JFrame {
     canGoAfterload = false;
     Lizzie.config.playSound = false;
     JSONObject filesystem = Lizzie.config.persisted.getJSONObject("filesystem");
-    //    if (!(file.getPath().toLowerCase().endsWith(".sgf")
-    //        || file.getPath().toLowerCase().endsWith(".gib"))) {
-    //      file = new File(file.getPath() + ".sgf");
-    //    }
     KifuLoadRollbackState rollbackState = null;
     try {
       boolean loaded;
@@ -16333,6 +16325,20 @@ public class LizzieFrame extends JFrame {
         });
   }
 
+  /** The user cancels the lightning analysis in its window: the board's engine thinks on. */
+  public void cancelFlashAnalysis() {
+    AnalysisEngine cancelled = analysisEngine;
+    destroyAnalysisEngine();
+    flashAnalysisStopped(cancelled);
+  }
+
+  /** {@code engine} ended by itself; it can end late, when another one has taken its place. */
+  public void flashAnalysisStopped(AnalysisEngine engine) {
+    if (engine != analysisEngine) return;
+    stopFlashBatch();
+    if (engine != null) engine.resumeForegroundAnalysisIfRequested();
+  }
+
   public void flashAnalyzeGame(boolean isAllGame, boolean isAllBranches) {
     flashAnalyzeGame(isAllGame, isAllBranches, null);
   }
@@ -16359,6 +16365,7 @@ public class LizzieFrame extends JFrame {
       prepareForManualFlashAnalysis();
       return;
     }
+    if (!needsNewFlashAnalysisEngine() && WaitForAnalysis.showRunning(analysisEngine)) return;
     if (isWholeGameAnalysisStartingOrRunning()) {
       stopFlashBatch();
       Utils.showMsg(Lizzie.resourceBundle.getString("WholeGameAnalysis.conflict.analysis"));
