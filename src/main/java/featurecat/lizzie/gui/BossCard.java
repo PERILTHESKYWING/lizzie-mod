@@ -5,6 +5,7 @@ import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
+import featurecat.lizzie.boss.TailFight;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -12,6 +13,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.List;
+import java.util.Set;
 import javax.swing.JComponent;
 
 /**
@@ -71,6 +73,7 @@ final class BossCard extends JComponent {
     retry = null;
     shown = Double.NaN;
     String job = "";
+    if (next instanceof TailFight) job = BossWords.job(next.boss(), next.position(), Set.of(), 0);
     if (next instanceof BoardFight b) {
       shown = b.bar();
       double lead = Double.isNaN(shown) ? 0 : shown;
@@ -157,6 +160,19 @@ final class BossCard extends JComponent {
         });
   }
 
+  /** The player has something to look at, and says when they are ready. */
+  void goOn(Runnable next) {
+    choices =
+        List.of(
+            new Choice(
+                StudyTexts.get("Boss.goOn"),
+                () -> {
+                  choices = List.of();
+                  next.run();
+                }));
+    repaint();
+  }
+
   void stage(Fight of, int stage) {
     say(BossWords.stage(of.boss(), stage), XianjingStyle.CELADON);
   }
@@ -195,7 +211,7 @@ final class BossCard extends JComponent {
       write(g, result, true, big, XianjingStyle.PAPER, pad, 96);
       paintLine(g, pad, 146, width, 22);
     } else {
-      String number = BossWords.measure(boss, shown);
+      String number = number();
       int size = 58;
       write(g, number, true, size, XianjingStyle.PAPER, pad, 108);
       double after = pad + width(g, number, true, size) + 14;
@@ -225,7 +241,7 @@ final class BossCard extends JComponent {
       write(g, result, true, fitting(g, result, 30, width), XianjingStyle.PAPER, pad, 38);
       paintLine(g, pad, 66, width, 17);
     } else {
-      String number = BossWords.measure(boss, shown);
+      String number = number();
       write(g, number, true, 32, XianjingStyle.PAPER, pad, 36);
       double after = pad + width(g, number, true, 32) + 9;
       write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
@@ -245,6 +261,11 @@ final class BossCard extends JComponent {
     key(g, StudyTexts.get("Boss.leave"), x, y, high, hands::leave);
   }
 
+  private String number() {
+    return BossWords.measure(
+        fight.boss(), fight instanceof TailFight tails ? tails.tails() : shown);
+  }
+
   private void again() {
     Runnable again = retry;
     retry = null;
@@ -258,6 +279,10 @@ final class BossCard extends JComponent {
 
   /** The bar: what the player has, and hollow beside it what the boss left open. */
   private void paintBar(Graphics2D g, double x, double y, double width, double height) {
+    if (fight instanceof TailFight tails) {
+      paintTails(g, tails, x, y, width, height);
+      return;
+    }
     if (Double.isNaN(shown)) return;
     double share = share(shown);
     g.setColor(new Color(28, 41, 35));
@@ -280,6 +305,26 @@ final class BossCard extends JComponent {
             new Ellipse2D.Double(
                 x + width - (3 - i) * dot * 1.8, y + (height - dot) / 2, dot, dot));
       }
+    }
+  }
+
+  /** A piece for each tail that is left, and a stone for each time the player may still miss. */
+  private static void paintTails(
+      Graphics2D g, TailFight fight, double x, double y, double width, double height) {
+    double stone = height * 1.5;
+    double room = width - (TailFight.MISSES + 1) * stone * 1.25 - stone;
+    double gap = 5;
+    double piece = (room - (TailFight.TAILS - 1) * gap) / TailFight.TAILS;
+    for (int i = 0; i < TailFight.TAILS; i++) {
+      g.setColor(i < fight.tails() ? XianjingStyle.BRASS : new Color(28, 41, 35));
+      g.fill(new RoundRectangle2D.Double(x + i * (piece + gap), y, piece, height, height, height));
+    }
+    int misses = fight.misses().size();
+    for (int i = 0; i <= TailFight.MISSES; i++) {
+      double left = x + width - (TailFight.MISSES + 1 - i) * stone * 1.25 + stone * 0.25;
+      Ellipse2D circle = new Ellipse2D.Double(left, y + (height - stone) / 2, stone, stone);
+      g.setColor(i < misses ? new Color(28, 41, 35) : XianjingStyle.PAPER);
+      g.fill(circle);
     }
   }
 

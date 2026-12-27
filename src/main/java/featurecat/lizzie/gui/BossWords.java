@@ -6,6 +6,10 @@ import featurecat.lizzie.boss.Grade;
 import featurecat.lizzie.boss.Turn;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.practice.Chain;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /** What is said about a fight: only what is true on the board, in as few words as it takes. */
@@ -19,6 +23,7 @@ final class BossWords {
   /** The number beside the boss, such as "4.5 behind" or "64%". */
   static String measure(Boss boss, double measure) {
     if (Double.isNaN(measure)) return "";
+    if (boss == Boss.FOX) return String.valueOf(Math.round(measure));
     if (boss.isLife()) return Math.round(100 * (boss == Boss.DRAGON ? 1 - measure : measure)) + "%";
     String points = number(Math.abs(measure));
     if (points.equals("0")) return StudyTexts.get("Boss.even");
@@ -27,6 +32,7 @@ final class BossWords {
 
   /** What the number is about. */
   static String about(Boss boss) {
+    if (boss == Boss.FOX) return StudyTexts.get("Boss.fox.tails");
     return StudyTexts.get(
         boss == Boss.DRAGON ? "Boss.life.its" : boss == Boss.TIGER ? "Boss.life.yours" : "Boss.lead");
   }
@@ -98,11 +104,18 @@ final class BossWords {
   }
 
   private static int stones(GoPosition position, Set<Integer> target) {
-    Set<Integer> all = new java.util.HashSet<>();
+    return group(position, target).size();
+  }
+
+  /** The stones that belong to a group now: what is left of it, and what was added to it. */
+  static Set<Integer> group(GoPosition position, Set<Integer> target) {
+    Map<Byte, Set<Integer>> colours = new HashMap<>();
     for (int stone : target) {
       Chain chain = Chain.at(position, stone);
-      if (chain != null) all.addAll(chain.stones());
+      if (chain == null) continue;
+      colours.computeIfAbsent(position.get(stone), c -> new HashSet<>()).addAll(chain.stones());
     }
-    return all.size();
+    // Where stones were captured, some of the other side may stand now.
+    return colours.values().stream().max(Comparator.comparingInt(Set::size)).orElse(Set.of());
   }
 }

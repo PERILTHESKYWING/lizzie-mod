@@ -5,6 +5,7 @@ import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
+import featurecat.lizzie.boss.TailFight;
 import featurecat.lizzie.boss.Turn;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.study.StudyQuery;
@@ -55,6 +56,7 @@ final class BossStage extends JPanel {
   private final Host host;
   private final BossCard card;
   private final BossBeats beats = new BossBeats();
+  private final BossOffers offers;
   private final StudyMotion bar = new StudyMotion();
   private final StudyMotion blow = new StudyMotion();
   private BossFigure figure;
@@ -79,6 +81,7 @@ final class BossStage extends JPanel {
     this.host = host;
     board = new PracticeBoard(host.desk());
     card = new BossCard(new Hands());
+    offers = new BossOffers(board, card, beats, host.sound());
     add(board);
     add(card);
     board.onClick(this::clicked);
@@ -149,7 +152,8 @@ final class BossStage extends JPanel {
     fight.listen(this::happened);
     shown = 0;
     measure = Double.NaN;
-    if (fight.boss() != Boss.FOX) place();
+    if (fight instanceof TailFight tails) offers.place(tails);
+    else place();
     card.meet(fight);
     repaint();
   }
@@ -157,12 +161,17 @@ final class BossStage extends JPanel {
   private void place() {
     board.show(fight.position());
     board.last(fight.last());
-    if (fight instanceof BoardFight b && !b.challenge().target().isEmpty()) {
-      board
-          .overlay()
-          .outline(b.challenge().target(), figure == null ? StudyUi.RED : XianjingStyle.SEAL, 0);
-      board.draw();
-    }
+    mark();
+  }
+
+  /** The group they fight for has an edge as long as the fight lasts. */
+  private void mark() {
+    board.overlay().clear();
+    if (!(fight instanceof BoardFight b) || b.challenge().target().isEmpty()) return;
+    Set<Integer> group = BossWords.group(fight.position(), b.challenge().target());
+    if (group.isEmpty()) return;
+    board.overlay().outline(group, XianjingStyle.SEAL, 0);
+    board.draw();
   }
 
   /** The fight begins: from here on a click plays. */
@@ -191,8 +200,21 @@ final class BossStage extends JPanel {
       card.looking();
     } else if (event instanceof Event.Blow hitBy) {
       beats.then(LOOK, () -> show(hitBy));
+    } else if (event instanceof Event.Offer) {
+      offers.offer((TailFight) fight);
+      ready();
+      host.changed(fight);
+    } else if (event instanceof Event.Tail tail) {
+      offers.tail((TailFight) fight, tail);
+      slide(fight.progress());
+      host.changed(fight);
+    } else if (event instanceof Event.Fooled fooled) {
+      strike();
+      offers.fooled((TailFight) fight, fooled);
+      host.changed(fight);
     } else if (event instanceof Event.Reply reply) {
       put(reply.point(), !fight.isBlack());
+      mark();
       if (punishing) strike();
       punishing = false;
       ready();
@@ -204,8 +226,7 @@ final class BossStage extends JPanel {
     } else if (event instanceof Event.Stage stage) {
       beats.then(60, () -> card.stage(fight, stage.stage()));
     } else if (event instanceof Event.Back) {
-      board.show(fight.position());
-      board.last(fight.last());
+      place();
       measure = ((BoardFight) fight).bar();
       slide(fight.progress());
       ready();
@@ -234,7 +255,6 @@ final class BossStage extends JPanel {
     measure = what.to();
     punishing = turn.grade().compareTo(Grade.MISTAKE) >= 0;
     if (turn.grade() == Grade.ONLY && turn.point() >= 0) {
-      board.overlay().clear();
       board.overlay().ring(turn.point(), XianjingStyle.BRASS, 0);
       board.draw();
     }
