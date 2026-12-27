@@ -1,0 +1,159 @@
+/**
+ * Uses the app's own screens the way a finger does, with a KataGo that only makes things up: what no test of a single
+ * file can see. open.mjs runs it after its own checks; `node play.mjs` runs it alone, `node play.mjs undo` only the ones
+ * with that in their name.
+ */
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { launch, server, site } from './site.mjs';
+
+const PHONE = { viewport: { width: 393, height: 760 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
+
+/** In the page: a network that likes eight points in the same order, and takes a moment for it. */
+async function dream() {
+  const { kata } = await import('./js/engine.js');
+  kata.has = async () => true;
+  kata.look = async (p) => {
+    await new Promise((go) => setTimeout(go, 15));
+    const n = p.size * p.size;
+    const policy = new Float32Array(n + 1);
+    for (let i = 0, k = 0; k < 8; i++) {
+      const q = (p.moves.length * 37 + 41 + 17 * i) % n;
+      if (p.board.legal(q, p.toMove)) policy[q] = 0.5 / 2 ** k++;
+    }
+    return { policy, blackLead: 1, blackWin: 0.6, scoreDeviation: 5, ownership: new Float32Array(n).fill(0.9) };
+  };
+}
+
+/** The app on a phone, and what a finger can do with it. */
+class Phone {
+  constructor(page) {
+    this.page = page;
+    this.broke = [];
+    page.on('pageerror', (e) => this.broke.push(e.message));
+  }
+
+  async start() {
+    await this.page.goto(site);
+    await this.page.waitForFunction(() => window.lizzie);
+    await this.page.evaluate(dream);
+  }
+
+  /** Waits until this holds in the page. */
+  until(what, of) {
+    return this.page.waitForFunction(what, of, { timeout: 5000 });
+  }
+
+  async where(point) {
+    return this.page.evaluate((p) => {
+      const { goban } = lizzie;
+      const box = goban.canvas.getBoundingClientRect();
+      return [box.left + goban.x(p) / goban.dpr, box.top + goban.y(p) / goban.dpr];
+    }, point);
+  }
+
+  async tap(point) {
+    await this.page.touchscreen.tap(...await this.where(point));
+  }
+
+  press(button) {
+    return this.page.tap(button);
+  }
+
+  async menu(name, item) {
+    await this.press(`#menubar button:text-is("${name}")`);
+    await this.page.locator('.menu button', { hasText: item }).first().tap();
+  }
+
+  /** Presses these buttons of the dialog, one after the other. */
+  async choose(...labels) {
+    for (const label of labels) await this.page.locator(`dialog button:text-is("${label}")`).last().tap();
+  }
+
+  async against(...labels) {
+    await this.menu('Game', 'New game');
+    await this.choose('KataGo', ...labels, 'Start');
+  }
+
+  /** The points of the line up to the position shown. */
+  moves() {
+    return this.page.evaluate(() => lizzie.kifu.path().filter((n) => n.move).map((n) => n.move.point));
+  }
+
+  /** Waits for the AI's answer, so many moves into the game. */
+  answered(number) {
+    return this.until((n) => lizzie.kifu.current.number === n && !lizzie.match.thinking, number);
+  }
+}
+
+const CHECKS = {
+  'deleting the last move of the AI lets it play again': async (phone) => {
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.menu('Edit', 'Delete move');
+    await phone.answered(2);
+    await phone.tap(288);
+    await phone.answered(4);
+  },
+
+  'undo in a game against the AI, after the app was opened again': async (phone) => {
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.tap(288);
+    await phone.answered(4);
+    const before = await phone.moves();
+    await phone.page.evaluate(() => new Promise((go) => setTimeout(go, 2700)));
+    await phone.start();
+    await phone.until(() => lizzie.kifu.current.number === 4);
+    await phone.press('#control .game');
+    assert.deepEqual(await phone.moves(), before.slice(0, 2));
+  },
+
+  'the rows of the table can be pressed while it analyses': async (phone) => {
+    await phone.page.evaluate(() => { lizzie.analysis.limit = 1e6; });
+    await phone.press('#tabs [data-tab=moves]');
+    await phone.press('#control .analyze');
+    await phone.until(() => document.querySelectorAll('#moves tbody tr').length > 2);
+    const { mouse } = phone.page;
+    const { x, y } = await phone.page.evaluate(() => document.querySelectorAll('#moves tbody tr')[1].getBoundingClientRect());
+    await mouse.move(x + 60, y + 10);
+    await mouse.down();
+    await phone.page.waitForTimeout(700);
+    await mouse.up();
+    await phone.until(() => document.querySelector('#moves .picked'));
+  },
+};
+
+/** Resolves with how many of the checks failed. */
+export async function play(browser, only = '') {
+  let failed = 0;
+  let done = 0;
+  for (const [name, check] of Object.entries(CHECKS)) {
+    if (!name.includes(only)) continue;
+    const context = await browser.newContext(PHONE);
+    await context.addInitScript(() => { localStorage.lizzie ||= JSON.stringify({ quick: false }); });
+    const phone = new Phone(await context.newPage());
+    try {
+      await phone.start();
+      await check(phone);
+      assert.deepEqual(phone.broke, []);
+    } catch (e) {
+      failed++;
+      console.log(`${name}:\n  ${e.message.split('\n').slice(0, 4).join('\n  ')}`);
+    }
+    done++;
+    await context.close();
+  }
+  console.log(failed ? `${failed} of ${done} uses of the app went wrong.` : `All ${done} uses of the app went well.`);
+  return failed;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const browser = await launch();
+  const failed = await play(browser, process.argv[2]);
+  await browser.close();
+  server.close();
+  process.exit(failed ? 1 : 0);
+}

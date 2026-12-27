@@ -12,6 +12,27 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+/**
+ * Fills a box with new nodes and keeps those that are there already, with what changed in them: on an iPhone a tap
+ * is lost when the node below the finger is replaced before the finger leaves it. Listeners belong on the box.
+ */
+export function fill(box, ...next) {
+  const old = [...box.childNodes];
+  next.forEach((n, i) => {
+    const o = old[i];
+    if (!o) box.append(n);
+    else if (o.nodeName !== n.nodeName) o.replaceWith(n);
+    else if (o.nodeType === 3) {
+      if (o.data !== n.data) o.data = n.data;
+    } else {
+      for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+      for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+      fill(o, ...n.childNodes);
+    }
+  });
+  old.slice(next.length).forEach((o) => o.remove());
+}
+
 let menu = null;
 
 export function closeMenu() {
