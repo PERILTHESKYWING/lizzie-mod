@@ -1,0 +1,182 @@
+package featurecat.lizzie.gui;
+
+import featurecat.lizzie.boss.Boss;
+import featurecat.lizzie.boss.Climb;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.function.Consumer;
+import javax.swing.JComponent;
+
+/** The mountain: everybody who waits on it, from the foot of the path up to the summit. */
+final class BossMap extends JComponent {
+  /**
+   * Where somebody stands, as shares of the painting.
+   *
+   * @param left whether the name is on the left of the picture
+   */
+  private record Place(double x, double y, boolean left) {}
+
+  private static final Map<Boss, Place> WIDE = new EnumMap<>(Boss.class);
+  private static final Map<Boss, Place> TALL = new EnumMap<>(Boss.class);
+
+  static {
+    WIDE.put(Boss.FOX, new Place(0.30, 0.86, false));
+    WIDE.put(Boss.TIGER, new Place(0.47, 0.76, false));
+    WIDE.put(Boss.MONKEY, new Place(0.31, 0.66, true));
+    WIDE.put(Boss.TORTOISE, new Place(0.46, 0.56, false));
+    WIDE.put(Boss.DRAGON, new Place(0.33, 0.46, true));
+    WIDE.put(Boss.RIVAL, new Place(0.44, 0.36, false));
+    WIDE.put(Boss.MIRROR, new Place(0.35, 0.26, true));
+    WIDE.put(Boss.IMMORTAL, new Place(0.40, 0.13, false));
+    TALL.put(Boss.FOX, new Place(0.30, 0.92, false));
+    TALL.put(Boss.TIGER, new Place(0.62, 0.82, true));
+    TALL.put(Boss.MONKEY, new Place(0.30, 0.72, false));
+    TALL.put(Boss.TORTOISE, new Place(0.64, 0.62, true));
+    TALL.put(Boss.DRAGON, new Place(0.32, 0.52, false));
+    TALL.put(Boss.RIVAL, new Place(0.62, 0.42, true));
+    TALL.put(Boss.MIRROR, new Place(0.36, 0.32, false));
+    TALL.put(Boss.IMMORTAL, new Place(0.50, 0.18, false));
+  }
+
+  private final BossArt art;
+  private final Consumer<Boss> choose;
+  private final BossKeys keys = new BossKeys(this);
+  private Climb climb;
+  private Boss chosen = Boss.DRAGON;
+  private boolean slim;
+
+  BossMap(BossArt art, Consumer<Boss> choose) {
+    this.art = art;
+    this.choose = choose;
+  }
+
+  void show(Climb climb, Boss chosen) {
+    this.climb = climb;
+    this.chosen = chosen;
+    repaint();
+  }
+
+  /** On a phone the painting is a tall one. */
+  void slim(boolean slim) {
+    this.slim = slim;
+  }
+
+  private Map<Boss, Place> places() {
+    return slim ? TALL : WIDE;
+  }
+
+  /** Where the painting lies: it covers everything there is, and is cut at the sides or the top. */
+  private Rectangle painting() {
+    BufferedImage picture = art.picture(name());
+    double scale =
+        Math.max(
+            getWidth() / (double) picture.getWidth(), getHeight() / (double) picture.getHeight());
+    int wide = (int) Math.ceil(picture.getWidth() * scale);
+    int high = (int) Math.ceil(picture.getHeight() * scale);
+    return new Rectangle(
+        slim ? (getWidth() - wide) / 2 : 0, (getHeight() - high) / 2, wide, high);
+  }
+
+  private String name() {
+    return slim ? "mountain-tall" : "mountain";
+  }
+
+  /** The middle of somebody's picture, in the map's pixels. */
+  java.awt.Point spot(Boss boss) {
+    Rectangle painting = painting();
+    Place place = places().get(boss);
+    return new java.awt.Point(
+        (int) Math.round(painting.x + place.x() * painting.width),
+        (int) Math.round(painting.y + place.y() * painting.height));
+  }
+
+  private int face() {
+    return slim ? 58 : Math.max(60, Math.min(84, getHeight() / 11));
+  }
+
+  @Override
+  protected void paintComponent(Graphics graphics) {
+    keys.begin();
+    Graphics2D g = (Graphics2D) graphics.create();
+    try {
+      StudyUi.smooth(g);
+      art.cover(g, name(), 0, 0, getWidth(), getHeight(), slim ? 0.5 : 0, 0.5);
+      if (climb == null) return;
+      for (Boss boss : Boss.values()) paintStop(g, boss);
+    } finally {
+      g.dispose();
+    }
+  }
+
+  private void paintStop(Graphics2D g, Boss boss) {
+    java.awt.Point at = spot(boss);
+    boolean open = climb.isOpen(boss);
+    boolean on = boss == chosen;
+    int size = face();
+    double x = at.x - size / 2.0;
+    double y = at.y - size / 2.0;
+    String words = BossWords.name(boss);
+    int text = slim ? 17 : 19;
+    g.setFont(StudyUi.font(words, true, text));
+    FontMetrics metrics = g.getFontMetrics();
+    int plate = metrics.stringWidth(words) + 26;
+    int high = text + 15;
+    int marks = climb.record(boss).marks();
+    boolean left = places().get(boss).left();
+    double px = left ? x - plate + 8 : x + size - 8;
+    double py = at.y - high / 2.0;
+    boolean over =
+        keys.area(
+            new Rectangle(
+                (int) Math.min(x, px), (int) y, (int) (size + plate - 8), size),
+            () -> choose.accept(boss));
+    g.setColor(on ? XianjingStyle.LACQUER : StudyUi.alpha(XianjingStyle.LACQUER, 0.9));
+    g.fill(new RoundRectangle2D.Double(px, py, plate, high, high, high));
+    g.setColor(
+        !open ? XianjingStyle.DISABLED : on || over ? XianjingStyle.BRASS : XianjingStyle.PAPER);
+    g.drawString(
+        words,
+        (float) (left ? px + 10 : px + 16),
+        StudyUi.baseline(metrics, (float) (py + high / 2.0)));
+    paintFace(g, boss, x, y, size, open);
+    g.setStroke(new BasicStroke(on ? 4 : 2.5f));
+    g.setColor(on ? XianjingStyle.BRASS : over ? Color.WHITE : XianjingStyle.PAPER);
+    g.draw(new Ellipse2D.Double(x, y, size, size));
+    for (int i = 0; i < marks; i++) {
+      double r = slim ? 7 : 8;
+      double cx = at.x + (i - (marks - 1) / 2.0) * r * 2.3;
+      paintStone(g, cx, y + size - 1, r);
+    }
+  }
+
+  private void paintFace(Graphics2D g, Boss boss, double x, double y, int size, boolean open) {
+    java.awt.Shape clip = g.getClip();
+    g.clip(new Ellipse2D.Double(x, y, size, size));
+    art.cover(g, "face-" + boss.id(), (int) x, (int) y, size + 1, size + 1, 0.5, 0.5);
+    if (!open) {
+      g.setColor(StudyUi.alpha(BossArt.MIST, 0.78));
+      g.fill(new Ellipse2D.Double(x, y, size, size));
+    }
+    g.setClip(clip);
+  }
+
+  /** A white stone for a win, another for one without a step back, another for one without a slip. */
+  private static void paintStone(Graphics2D g, double x, double y, double r) {
+    g.setColor(new Color(30, 44, 36, 90));
+    g.fill(new Ellipse2D.Double(x - r + 0.5, y - r + 1.5, 2 * r, 2 * r));
+    g.setColor(new Color(0xFB, 0xFA, 0xF4));
+    g.fill(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+    g.setStroke(new BasicStroke(1));
+    g.setColor(new Color(0x9A, 0x9C, 0x90));
+    g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+  }
+}

@@ -49,6 +49,11 @@ final class StudyBoard extends JComponent {
       return Math.min(across, down);
     }
 
+    /** The same lines seen from a component whose corner is further left and higher. */
+    Grid moved(double right, double lower) {
+      return new Grid(left + right, top + lower, across, down, columns);
+    }
+
     /** A circle around a point, {@code size} squares wide. */
     Ellipse2D circle(int point, double size) {
       double wide = size * square();

@@ -7,6 +7,7 @@ import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
 import featurecat.lizzie.boss.Turn;
 import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.study.StudyQuery;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Graphics;
@@ -14,8 +15,8 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 import javax.swing.JPanel;
 
 /**
@@ -45,6 +46,9 @@ final class BossStage extends JPanel {
   private static final int PACE = 420;
 
   private static final int LOOK = 260;
+
+  /** How many moves of the boss's best answer are played out after a fight was lost. */
+  private static final int ANSWER = 5;
 
   final PracticeBoard board;
   private final Host host;
@@ -224,6 +228,42 @@ final class BossStage extends JPanel {
           shown = from + (to - from) * StudyMotion.settle(t);
           repaint(view.scene());
         });
+  }
+
+  /**
+   * Goes back to the board before the move that cost the most: the move comes again and what it
+   * let the boss do, and then the better one shows.
+   */
+  void turningPoint(Turn turn) {
+    int width = turn.before().width();
+    int height = turn.before().height();
+    List<Integer> points = new ArrayList<>();
+    List<Byte> colours = new ArrayList<>();
+    boolean black = turn.before().isBlackToMove();
+    points.add(turn.point());
+    colours.add(black ? GoPosition.BLACK : GoPosition.WHITE);
+    for (String move : turn.answer()) {
+      int point = StudyQuery.point(move, width, height);
+      if (point < 0 || points.size() > ANSWER) break;
+      black = !black;
+      points.add(point);
+      colours.add(black ? GoPosition.BLACK : GoPosition.WHITE);
+    }
+    board.show(turn.before());
+    board.playOut(
+        points,
+        colours,
+        560,
+        () ->
+            beats.then(
+                1100,
+                () -> {
+                  board.show(turn.before());
+                  int best = StudyQuery.point(turn.best(), width, height);
+                  if (turn.point() >= 0) board.overlay().ring(turn.point(), XianjingStyle.SEAL, 0);
+                  if (best >= 0) board.overlay().ring(best, XianjingStyle.CELADON, 0);
+                  board.draw();
+                }));
   }
 
   /** Ends everything that moves; the fight itself can go on another day. */

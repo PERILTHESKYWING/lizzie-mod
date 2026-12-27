@@ -510,7 +510,7 @@ public final class BoardFight implements Fight {
         KIND,
         CanonicalPosition.of(challenge.position()).key().toString(),
         boss().id(),
-        "",
+        state == State.WON ? String.valueOf(marks()) : "",
         state == State.WON,
         challenge.level(),
         Double.isNaN(bar) ? 0 : bar,
@@ -523,6 +523,25 @@ public final class BoardFight implements Fight {
   /** The fight as it stands, to go on with another day. */
   public JSONObject json() {
     int whole = state == State.LOOKING || state == State.THEIRS ? moves.size() - 1 : moves.size();
+    return json(whole);
+  }
+
+  /** The fight from before one of the player's moves, to play that one better. */
+  public JSONObject before(Turn turn) {
+    int since = moves.size();
+    for (int i = positions.size() - 1; i >= 0; i--) if (positions.get(i) == turn.before()) since = i;
+    int at = turns.indexOf(turn);
+    double then = at > 0 ? measure(turns.get(at - 1).now()) : first;
+    return json(since).put("bar", then).put("tookBack", true).put("stage", 0);
+  }
+
+  /** How well a won fight was won: 1, and 1 more each without a step back and without a blunder. */
+  public int marks() {
+    int marks = tookBack ? 1 : 2;
+    return turningPoint() == null ? marks + 1 : marks;
+  }
+
+  private JSONObject json(int whole) {
     JSONObject json =
         new JSONObject()
             .put("challenge", challenge.json())
