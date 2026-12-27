@@ -2407,7 +2407,11 @@ public class Board {
       Leelaz engine = Lizzie.leelaz;
       boolean feedsEngine = engine != null && !engine.isInputCommand && !engineGamePlaying();
       // check to see if this move is being replayed in history
-      if (history.getNext().map(this::isKnownPass).orElse(false) && !newBranch) {
+      if (!newBranch
+          && history
+              .getNext()
+              .filter(next -> isKnownPass(next) && next.lastMoveColor == color)
+              .isPresent()) {
         // this is the next move in history: walk into it so the redo's are kept
         history.next();
         if (Lizzie.config.playSound) Utils.playVoiceFile();
@@ -2667,7 +2671,8 @@ public class Board {
       if (history.getData().winrate >= 0) nextWinrate = 100 - history.getData().winrate;
 
       // check to see if this coordinate is being replayed in history
-      Optional<int[]> nextLast = history.getNext().flatMap(n -> n.lastMove);
+      Optional<int[]> nextLast =
+          history.getNext().filter(n -> n.lastMoveColor == color).flatMap(n -> n.lastMove);
       if (nextLast.isPresent()
           && nextLast.get()[0] == x
           && nextLast.get()[1] == y

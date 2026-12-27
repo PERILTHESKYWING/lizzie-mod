@@ -714,7 +714,9 @@ public class BoardHistoryList {
       // check to see if this move is being replayed in history
       if (!engineGamePure
           && !addLast
-          && this.getNext().map(BoardHistoryList::isReplayablePass).orElse(false)
+          && this.getNext()
+              .filter(next -> isReplayablePass(next) && next.lastMoveColor == color)
+              .isPresent()
           && !newBranch) {
         // this is the next move in history. Just increment history so that we don't
         // erase the
@@ -835,7 +837,8 @@ public class BoardHistoryList {
 
       // check to see if this coordinate is being replayed in history
       if (!engineGamePure && !addLast) {
-        Optional<int[]> nextLast = this.getNext().flatMap(n -> n.lastMove);
+        Optional<int[]> nextLast =
+            this.getNext().filter(n -> n.lastMoveColor == color).flatMap(n -> n.lastMove);
         if (nextLast.isPresent()
             && nextLast.get()[0] == x
             && nextLast.get()[1] == y
