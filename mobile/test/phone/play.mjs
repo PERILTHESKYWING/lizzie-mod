@@ -63,11 +63,18 @@ class Phone {
   async menu(name, item) {
     await this.press(`#menubar button:text-is("${name}")`);
     await this.page.locator('.menu button', { hasText: item }).first().tap();
+    await this.settled();
   }
 
   /** Presses these buttons of the dialog, one after the other. */
   async choose(...labels) {
     for (const label of labels) await this.page.locator(`dialog button:text-is("${label}")`).last().tap();
+    await this.settled();
+  }
+
+  /** Taps right after a menu or a dialog closed do not count, see shield in ui.js. */
+  settled() {
+    return this.until(() => !document.querySelector('.shield'));
   }
 
   async against(...labels) {
@@ -109,6 +116,28 @@ const CHECKS = {
     await phone.until(() => lizzie.kifu.current.number === 4);
     await phone.press('#control .game');
     assert.deepEqual(await phone.moves(), before.slice(0, 2));
+  },
+
+  'the second of two quick taps on a button does nothing behind it': async (phone) => {
+    await phone.tap(72);
+    await phone.tap(288);
+    await phone.tap(300);
+    await phone.page.evaluate(() => lizzie.go(lizzie.kifu.root.main));
+    const twice = async (button) => {
+      const box = await button.boundingBox();
+      const at = [box.x + box.width / 2, box.y + box.height / 2];
+      await phone.page.touchscreen.tap(...at);
+      await phone.page.touchscreen.tap(...at);
+      await phone.page.waitForTimeout(400);
+    };
+    await phone.menu('Edit', 'Delete branch');
+    assert.deepEqual(await phone.moves(), [72]);
+    await phone.page.waitForTimeout(400);
+    await twice(phone.page.locator('dialog button:text-is("Delete")'));
+    assert.deepEqual(await phone.page.evaluate(() => [...lizzie.kifu.all()].length), 1, 'the board under the button is empty');
+    await phone.press('#menubar button:text-is("Game")');
+    await twice(phone.page.locator('.menu button', { hasText: 'Pass' }));
+    assert.deepEqual(await phone.moves(), [-1]);
   },
 
   'the rows of the table can be pressed while it analyses': async (phone) => {

@@ -33,10 +33,21 @@ export function fill(box, ...next) {
   old.slice(next.length).forEach((o) => o.remove());
 }
 
+/** Two taps closer than this are one that was given twice. */
+const TWICE = 300;
+
+/** The second of two quick taps on a button must not press, or play on, what its menu or dialog covered. */
+function shield(top = '0') {
+  const cover = el('div', { className: 'shield', style: `top:${top}` });
+  document.body.append(cover);
+  setTimeout(() => cover.remove(), TWICE);
+}
+
 let menu = null;
 
 export function closeMenu() {
   if (!menu) return;
+  shield(menu.sheet.style.top);
   menu.sheet.remove();
   menu.from.classList.remove('open');
   menu = null;
@@ -90,6 +101,7 @@ export function dialog(title, body, buttons = [['Close', null]]) {
       }, label))),
     );
     box.addEventListener('close', () => {
+      shield();
       box.remove();
       yes(value);
     });
@@ -99,6 +111,9 @@ export function dialog(title, body, buttons = [['Close', null]]) {
       const r = box.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
     });
+    /* nor what the dialog has where the button was that opened it */
+    box.style.pointerEvents = 'none';
+    setTimeout(() => { box.style.pointerEvents = ''; }, TWICE);
     document.body.append(box);
     box.showModal();
     /* no keyboard until you touch a field */
