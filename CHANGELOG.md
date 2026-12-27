@@ -4,6 +4,10 @@ All notable maintenance updates to this fork are documented here.
 
 ## Unreleased
 
+- **Your phone now reaches your computer without a click on the computer**, even when the question of Windows about the
+  network was closed or refused. Lizzie calls the phone itself, at home and away, and when no direct way opens the two talk
+  through a public relay that cannot read anything. The code you scanned stays valid. Update both: the phone app updates by
+  itself, the computer with Help → Update mod.
 - The phone app uses the phone's own graphics chip when your computer is off (iPhones from iOS 26), many times as fast as
   before where the chip is good at it. It first checks that the chip gives the right answers, rests in between so the
   phone stays cool (Settings, Engine power), and goes back to the processor on a phone that cannot do it. Settings, About
