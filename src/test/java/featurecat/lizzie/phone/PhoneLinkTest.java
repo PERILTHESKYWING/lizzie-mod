@@ -74,11 +74,38 @@ class PhoneLinkTest {
     }
   }
 
+  /** A firewall lets nobody in, but it lets in the answer to what went out first. */
+  @Test
+  void aPhoneThatDoesNotGetInIsCalledFromTheSamePort() throws Exception {
+    BlockingQueue<byte[]> answers = new LinkedBlockingQueue<>();
+    Meeting meeting = (topic, note) -> answers.add(note);
+    String password = "abcdefghijklmnopqrstuvwx";
+    try (FakePhone phone = new FakePhone(identity, open().port())) {
+      InetSocketAddress own = new InetSocketAddress("127.0.0.1", link.port());
+      link.place(new Reception.Place(List.of(own), false));
+      JSONObject note =
+          new JSONObject()
+              .put("call", "0a".repeat(16))
+              .put("user", "fone")
+              .put("password", password)
+              .put("places", List.of(List.of("127.0.0.1", phone.port())));
+      byte[] nonce = new byte[Seal.NONCE];
+      byte[] closed = identity.notes().close(Seal.From.PHONE, nonce, note.toString());
+      link.take(meeting, Seal.join(new byte[] {Reception.CALL}, nonce, closed));
+      assertNotNull(answers.poll(20, TimeUnit.SECONDS));
+      // the phone's packet carries the address and port of the link, so the way is open now
+      assertTrue(phone.isCalled("fone", password, 5000));
+      phone.connect();
+      assertEquals(
+          1, phone.ask(new JSONObject().put("id", 1).put("key", identity.key())).get("id"));
+    }
+  }
+
   @Test
   void aLongAnswerGoesInPiecesThatFitAndCutNoLetter() {
-    assertEquals(List.of("{}"), PhoneLink.pieces("{}"));
+    assertEquals(List.of("{}"), Talk.pieces("{}"));
     String text = "x".repeat(59_999) + "\uD83C\uDF32" + "y".repeat(70_000);
-    List<String> pieces = PhoneLink.pieces(text);
+    List<String> pieces = Talk.pieces(text);
     assertEquals("++.", pieces.stream().map(p -> p.substring(0, 1)).collect(Collectors.joining()));
     assertEquals(text, pieces.stream().map(p -> p.substring(1)).collect(Collectors.joining()));
     for (String p : pieces) {

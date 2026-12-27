@@ -285,7 +285,7 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   web page on https may open nothing but a WebRTC data channel to a computer without a certificate, so `PhoneLink` is the
   computer's end of one in plain Java on one UDP port with one owner thread: `Stun` (answers only who knows the code's
   password), `Dtls` (the JDK's, with the certificate of `PhoneIdentity`, whose fingerprint is in the code), `Sctp` (one
-  channel agreed on beforehand). The phone writes the SDP answer itself from the code, so there is no signalling server.
+  channel agreed on beforehand). The phone writes the SDP answer itself from the code.
   `PhoneIdentity` lives in the system's credential store (`analysis/remote/PhoneVault`), never in the config; a locked
   store is never written over. `HomeRouter` asks the router by UPnP to let the port in from outside for an hour, again
   every 30 minutes; without that, or when the provider shares one address among homes, Tailscale on both devices works
@@ -294,6 +294,20 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   `<workdir>/phone-games`: the id at a file's end finds it again, and deleting on the phone leaves the file. New
   questions go into `PhoneQuestions` with an answer for phones that know less: phone and computer update apart.
   Without the computer the phone's own chip runs the networks (`mobile/web/engine/gpu.js`, WebGPU), or its processor.
+- The phone gets in without any click on the computer (XIAO, 2026-12-27: "the phone cant connect ... i closed a popup for
+  the first time on the pc, can u make it NEVER happen again", "i dont want to have to click anything on pc"). Closing
+  Windows' question about the network leaves a rule that blocks everything coming in to the exe (for UDP and TCP, by its
+  path), and XIAO's account is no administrator, so Lizzie can never take it back. So never rely on packets that come in
+  first. A phone that does not get in leaves a note at a public MQTT broker (`MeetingPoints`: three of them, over TLS, one
+  owner thread); `Reception` (on the link's thread) answers with this computer's places and knocks at the phone's from the
+  link's own port (`Stun.knock`), and the answer to that comes in whatever the rules say (measured on XIAO's PC inside
+  Lizzie's exe with both rules on: 6 of 6). `Outside` asks a public STUN server how the port looks from the internet. The
+  phone's address at home is hidden behind a `.local` name; when Windows does not know it and both are behind the same
+  public address, the computer knocks at each neighbour of its own network. Where no way opens, the talk goes through the
+  broker (`Talk` is what both ways share). Everything there is closed (`Seal`, AES-256-GCM, keys from the code's secret,
+  fresh ones for each talk) under a topic that is a hash. `phone-link-away` off means: no public server is asked for our
+  address, nothing outside the home is knocked at, no talk through a broker. Tests go to a broker of their own (`FakeBroker`,
+  `PhoneHost.alone`), never to the public ones.
 - The phone's training tools are the desktop's own classes, compiled to JavaScript (`mobile/logic`, see `mobile/README.md`
   and "One feature, built once" above). `mobile/logic/classes.mjs` finds them, starting from `phoneapp/Logic`; a file in
   `mobile/logic/src/featurecat` takes the place of the desktop's file of that name, and what is missing of Swing goes into

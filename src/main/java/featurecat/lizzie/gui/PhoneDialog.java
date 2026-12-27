@@ -169,6 +169,7 @@ final class PhoneDialog extends JDialog {
       case LOOKING -> StudyTexts.get("Phone.away.looking");
       case WORKS -> StudyTexts.get("Phone.away.works");
       case TAILNET -> StudyTexts.get("Phone.away.tailnet");
+      case CALLS -> StudyTexts.get("Phone.away.calls");
       case NO_DOOR -> StudyTexts.get("Phone.away.noDoor");
       case SHARED -> StudyTexts.get("Phone.away.shared");
     };

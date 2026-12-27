@@ -10,9 +10,7 @@ import java.nio.channels.ClosedSelectorException;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
-import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,9 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
-import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,7 +33,8 @@ import org.slf4j.LoggerFactory;
  * page, and the one thing such a page may open to a computer without a certificate of its own is a
  * WebRTC data channel: STUN to knock ({@link Stun}), DTLS to be alone ({@link Dtls}), SCTP for
  * whole messages ({@link Sctp}), all on one UDP port. The phone learned everything it needs from
- * the code on the screen, so there is no server in between.
+ * the code on the screen, so there is no server in between. Where the phone's packets do not get
+ * in, it leaves a note, and this side calls the phone ({@link Reception}).
  *
  * <p>One thread owns the port and all connections; answers from other threads are handed over to
  * it.
@@ -45,11 +46,6 @@ public final class PhoneLink implements AutoCloseable {
   private static final long GONE = 20_000;
 
   private static final int MOST = 8;
-  private static final int LONGEST = 8 << 20;
-
-  /** This many letters always fit into one message. */
-  private static final int PIECE = 60_000;
-
   private static final long BEAT = 100;
 
   /** One phone's connection as the questions see it. */
@@ -66,17 +62,22 @@ public final class PhoneLink implements AutoCloseable {
     void ask(JSONObject question, Phone phone);
   }
 
+  /** What the link does for those who live on its thread. */
+  interface Post {
+    void transmit(byte[] data, InetSocketAddress to);
+
+    void handOver(Runnable task);
+  }
+
   /** A connection from its first knock on. */
-  private final class Peer implements Phone {
+  private final class Peer extends Talk {
     final InetSocketAddress address;
     final Dtls dtls;
     final Sctp sctp;
-    final StringBuilder pieces = new StringBuilder();
     long heard;
-    boolean known;
-    volatile boolean gone;
 
     Peer(InetSocketAddress address) throws SSLException {
+      super(identity, questions);
       this.address = address;
       this.dtls = new Dtls(context, p -> transmit(p, address), p -> sctpIn(p));
       this.sctp = new Sctp(this::encrypt, this::piece, random);
@@ -95,75 +96,24 @@ public final class PhoneLink implements AutoCloseable {
       }
     }
 
-    /**
-     * Browsers know no message longer than 256 KB, so a long one comes and goes in pieces: "+" in
-     * front of a piece says that more follow, "." that it is the last.
-     */
-    private void piece(String text) {
-      char first = text.isEmpty() ? '{' : text.charAt(0);
-      if (first != '+' && first != '.') {
-        hear(text);
-        return;
-      }
-      pieces.append(text, 1, text.length());
-      if (pieces.length() > LONGEST || !known) {
-        gone = true;
-      } else if (first == '.') {
-        String whole = pieces.toString();
-        pieces.setLength(0);
-        hear(whole);
-      }
-    }
-
-    private void hear(String text) {
-      JSONObject said;
-      try {
-        said = new JSONObject(text);
-      } catch (JSONException e) {
-        return;
-      }
-      if (!known) {
-        byte[] key = said.optString("key").getBytes(StandardCharsets.UTF_8);
-        byte[] ours = identity.key().getBytes(StandardCharsets.UTF_8);
-        if (!MessageDigest.isEqual(key, ours)) {
-          gone = true;
-          return;
-        }
-        known = true;
-        LOG.info("A paired phone connected from {}", address.getAddress().getHostAddress());
-      }
-      questions.ask(said, this);
+    @Override
+    void handOver(Runnable task) {
+      PhoneLink.this.handOver(task);
     }
 
     @Override
-    public void send(JSONObject answer) {
-      List<String> all = pieces(answer.toString());
-      handOver(
-          () -> {
-            for (String text : all) if (!gone) sctp.send(text, now());
-          });
+    void put(String text) {
+      sctp.send(text, now());
     }
 
     @Override
-    public boolean isGone() {
-      return gone;
+    String way() {
+      return "from " + address.getAddress().getHostAddress();
     }
 
     boolean isOver(long now) {
       return gone || dtls.isClosed() || sctp.isClosed() || now - heard > GONE;
     }
-  }
-
-  static List<String> pieces(String text) {
-    if (text.length() <= PIECE) return List.of(text);
-    List<String> all = new ArrayList<>();
-    for (int from = 0, to; from < text.length(); from = to) {
-      to = Math.min(text.length(), from + PIECE);
-      // a letter of two halves stays together
-      if (to < text.length() && Character.isHighSurrogate(text.charAt(to - 1))) to--;
-      all.add((to < text.length() ? "+" : ".") + text.substring(from, to));
-    }
-    return all;
   }
 
   private final PhoneIdentity identity;
@@ -176,11 +126,15 @@ public final class PhoneLink implements AutoCloseable {
   private final Selector selector;
   private final int port;
   private final Thread owner;
+  private final ThreadPoolExecutor names =
+      new ThreadPoolExecutor(
+          4, 4, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), PhoneLink::name);
   private volatile int phones;
   private volatile boolean closed;
 
   // the link's own thread only
   private final Map<InetSocketAddress, Peer> peers = new HashMap<>();
+  private final Reception reception;
   private final ByteBuffer packet = ByteBuffer.allocateDirect(4096);
 
   /**
@@ -190,6 +144,15 @@ public final class PhoneLink implements AutoCloseable {
    * @param changed called on the link's thread when a phone comes or goes
    */
   public PhoneLink(PhoneIdentity identity, int port, Questions questions, Runnable changed)
+      throws IOException, GeneralSecurityException {
+    this(identity, port, questions, changed, Outside.SERVERS);
+  }
+
+  /**
+   * @param servers who tells this computer how it looks from outside
+   */
+  PhoneLink(
+      PhoneIdentity identity, int port, Questions questions, Runnable changed, List<String> servers)
       throws IOException, GeneralSecurityException {
     this.identity = identity;
     this.questions = questions;
@@ -210,6 +173,20 @@ public final class PhoneLink implements AutoCloseable {
     }
     this.selector = opened;
     this.port = ((InetSocketAddress) channel.getLocalAddress()).getPort();
+    names.allowCoreThreadTimeOut(true);
+    Post post =
+        new Post() {
+          @Override
+          public void transmit(byte[] data, InetSocketAddress to) {
+            PhoneLink.this.transmit(data, to);
+          }
+
+          @Override
+          public void handOver(Runnable task) {
+            PhoneLink.this.handOver(task);
+          }
+        };
+    this.reception = new Reception(identity, questions, post, servers, names, random);
     owner = new Thread(this::run, "phone-link");
     owner.setDaemon(true);
     owner.start();
@@ -229,6 +206,22 @@ public final class PhoneLink implements AutoCloseable {
     return phones;
   }
 
+  private static Thread name(Runnable task) {
+    Thread thread = new Thread(task, "phone-names");
+    thread.setDaemon(true);
+    return thread;
+  }
+
+  /** Says where this computer is now, for the phones that call. */
+  void place(Reception.Place place) {
+    handOver(() -> reception.place(place));
+  }
+
+  /** Takes a note that a phone left at a meeting point. */
+  void take(Meeting at, byte[] note) {
+    handOver(() -> reception.take(at, note, now()));
+  }
+
   private static long now() {
     return System.nanoTime() / 1_000_000;
   }
@@ -242,7 +235,7 @@ public final class PhoneLink implements AutoCloseable {
   private void run() {
     try {
       while (!closed) {
-        selector.select(peers.isEmpty() ? 0 : BEAT);
+        selector.select(peers.isEmpty() && !reception.isBusy() ? 0 : BEAT);
         selector.selectedKeys().clear();
         Runnable task;
         while ((task = handed.poll()) != null) task.run();
@@ -254,6 +247,8 @@ public final class PhoneLink implements AutoCloseable {
     } finally {
       for (Peer peer : peers.values()) end(peer);
       peers.clear();
+      reception.close();
+      names.shutdown();
       phones = 0;
       closed = true;
       try {
@@ -296,8 +291,14 @@ public final class PhoneLink implements AutoCloseable {
     Peer peer = peers.get(from);
     if (Stun.isStun(data)) {
       byte[] answer = Stun.answer(data, identity.name(), identity.password(), from);
-      if (answer == null) return;
-      if (peer == null && (peer = meet(from, now)) == null) return;
+      if (answer == null) {
+        reception.server(data);
+        return;
+      }
+      if (peer == null) {
+        reception.reached(Stun.caller(data));
+        if ((peer = meet(from, now)) == null) return;
+      }
       peer.heard = now;
       transmit(answer, from);
     } else if (peer != null && data[0] >= 20 && data[0] < 64) {
@@ -314,7 +315,7 @@ public final class PhoneLink implements AutoCloseable {
     if (peers.size() >= MOST) {
       Peer oldest =
           peers.values().stream()
-              .min(Comparator.comparing((Peer p) -> p.known).thenComparing(p -> p.heard))
+              .min(Comparator.comparing(Peer::isKnown).thenComparing(p -> p.heard))
               .orElseThrow();
       peers.remove(oldest.address);
       end(oldest);
@@ -330,10 +331,11 @@ public final class PhoneLink implements AutoCloseable {
   }
 
   private void tick() {
-    if (peers.isEmpty()) return;
+    if (peers.isEmpty() && !reception.isBusy() && phones == 0) return;
     long now = now();
+    reception.tick(now);
     List<Peer> over = new ArrayList<>();
-    int here = 0;
+    int here = reception.phones();
     for (Peer peer : peers.values()) {
       try {
         peer.dtls.tick(now);
@@ -342,7 +344,7 @@ public final class PhoneLink implements AutoCloseable {
       }
       peer.sctp.tick(now);
       if (peer.isOver(now)) over.add(peer);
-      else if (peer.known) here++;
+      else if (peer.isKnown()) here++;
     }
     for (Peer peer : over) {
       peers.remove(peer.address);

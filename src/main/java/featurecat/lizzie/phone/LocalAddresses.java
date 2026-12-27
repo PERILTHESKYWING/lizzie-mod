@@ -7,6 +7,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -60,6 +61,23 @@ final class LocalAddresses {
   static boolean isTailnet(InetAddress address) {
     byte[] b = address.getAddress();
     return b.length == 4 && b[0] == 100 && (b[1] & 0xC0) == 64;
+  }
+
+  /** The others that may be on the same home network: those that differ in the last number only. */
+  static List<InetAddress> neighbours(InetAddress own) {
+    if (!(own instanceof Inet4Address) || !own.isSiteLocalAddress()) return List.of();
+    List<InetAddress> all = new ArrayList<>();
+    byte[] bytes = own.getAddress();
+    for (int last = 1; last < 255; last++) {
+      if (last == (own.getAddress()[3] & 0xFF)) continue;
+      bytes[3] = (byte) last;
+      try {
+        all.add(InetAddress.getByAddress(bytes));
+      } catch (UnknownHostException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+    return all;
   }
 
   /** Choosing a way to an address sends nothing. */

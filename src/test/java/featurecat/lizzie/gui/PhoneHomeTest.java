@@ -45,7 +45,7 @@ class PhoneHomeTest {
   private final StudySettings settings = new StudySettings(() -> null);
 
   private PhoneHome home() {
-    return new PhoneHome(settings, () -> null, () -> folder, vault);
+    return new PhoneHome(settings, () -> null, () -> folder, vault).with(PhoneHost::alone);
   }
 
   private static State open(PhoneHome home) throws InterruptedException {
@@ -57,7 +57,6 @@ class PhoneHomeTest {
 
   @Test
   void theLineOnlyOpensOnceTheUserWantsItAndThenAtEveryStart() throws Exception {
-    settings.put(PhoneHome.AWAY, false); // no test asks the router of the house it runs in
     PhoneHome home = home();
     home.begin();
     assertFalse(home.isOn());

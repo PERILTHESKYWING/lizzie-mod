@@ -12,7 +12,7 @@ const FILES = [
   './', 'style.css', 'manifest.webmanifest',
   'js/analysis.js', 'js/app.js', 'js/ask.js', 'js/board.js', 'js/bot.js', 'js/chip.js', 'js/coach.js', 'js/colours.js',
   'js/bring.js', 'js/dialogs.js', 'js/engine.js', 'js/exchange.js', 'js/fox.js', 'js/goban.js', 'js/graph.js', 'js/grill.js', 'js/icons.js',
-  'js/install.js', 'js/kifu.js', 'js/logic.js', 'js/match.js', 'js/mcts.js', 'js/outbox.js', 'js/pair.js',
+  'js/install.js', 'js/kifu.js', 'js/logic.js', 'js/match.js', 'js/mcts.js', 'js/meeting.js', 'js/outbox.js', 'js/pair.js',
   'js/panels.js', 'js/pc.js', 'js/position.js', 'js/practice.js', 'js/progress.js', 'js/settings.js', 'js/sgf.js', 'js/sound.js',
   'js/store.js', 'js/study.js', 'js/themes.js', 'js/tool.js', 'js/tree.js', 'js/tsumego.js',
   'js/tsumego-worker.js', 'js/ui.js', 'js/update.js', 'js/words.js',

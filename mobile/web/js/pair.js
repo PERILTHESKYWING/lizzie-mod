@@ -87,6 +87,8 @@ export async function pairing(pc, outbox) {
     const code = await newCode();
     if (!code || !pc.pair(code)) return;
   }
+  /* whoever looks wants to know now */
+  pc.call();
   let beat = 0;
   const wish = await dialog('Use my PC', () => {
     const what = el('p', { className: 'state' });
@@ -96,13 +98,13 @@ export async function pairing(pc, outbox) {
         what.textContent = `Connected to ${pc.name}.`;
         more.textContent = pc.trouble ? `KataGo does not start there: ${pc.trouble}`
           : outbox.trouble ? `Your games are not saved there: ${outbox.trouble}`
-          : 'KataGo on your PC does the analysis and plays the games, and every game you save here is also saved there.';
+          : `KataGo on your PC does the analysis and plays the games, and every game you save here is also saved there.${pc.relayed ? ' No direct way opened, so what they say goes through a relay that cannot read it.' : ''}`;
       } else if (pc.calling) {
         what.textContent = `Looking for ${pc.name}…`;
         more.textContent = '';
       } else {
         what.textContent = `${pc.name} is not there.`;
-        more.textContent = 'Is it on, with Lizzie open? If you are away from home, look at Settings → Phone on the PC first. Until it is there, the phone thinks for itself and keeps your games for it.';
+        more.textContent = `${pc.missing === 'alone' ? 'Is your phone online?' : 'Is it on, with Lizzie open? If it is, Lizzie there may be older than this app: press Help → Update mod.'} Until it is there, the phone thinks for itself and keeps your games for it.`;
       }
     };
     look();
