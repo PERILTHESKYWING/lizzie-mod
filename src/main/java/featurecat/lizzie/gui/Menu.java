@@ -1686,7 +1686,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             if (LizzieFrame.subBoardRenderer == null) return;
             Lizzie.config.showHeat = false;
             Lizzie.config.subBoardRaw = true;
@@ -3297,8 +3296,8 @@ public class Menu extends JMenuBar {
         new JFontMenuItem(resourceBundle.getString("Menu.game.continueLadder"));
     continueLadder.addActionListener(
         new ActionListener() {
-          @Override
           public void actionPerformed(ActionEvent e) {
+            if (GameEditGuard.gameFirst()) return;
             if (Lizzie.board.continueLadder() == 0)
               JOptionPane.showMessageDialog(
                   Lizzie.frame,
@@ -3473,7 +3472,8 @@ public class Menu extends JMenuBar {
     showHeatmap.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (!GameEditGuard.analysisHidden()) Lizzie.leelaz.toggleHeatmap(false);
+            if (GameEditGuard.analysisHidden() || GameEditGuard.engineGameFirst()) return;
+            Lizzie.leelaz.toggleHeatmap(false);
           }
         });
     analyzeMenu.add(showHeatmap);

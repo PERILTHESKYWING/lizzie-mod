@@ -13588,7 +13588,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void togglePonderMannul() {
-    if (GameEditGuard.analysisHidden()) return;
+    if (GameEditGuard.analysisHidden() || GameEditGuard.engineGameFirst()) return;
     if (Lizzie.leelaz == null) {
       if (hasActiveAutomaticQuickAnalysis()) {
         pauseFromAnalysisControl();
@@ -16888,6 +16888,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void firstMove() {
+    if (EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.previousMove(false)) {
       moved = true;
@@ -16899,6 +16900,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void lastMove() {
+    if (EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.nextMove(false)) {
       if (!moved) {
@@ -16912,7 +16914,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void clearMouseOverWinrateGraph() {
-    // TODO Auto-generated method stub
     if (winrateGraph.mouseOverNode != null) {
       winrateGraph.mouseOverNode = null;
       refresh();
@@ -17348,8 +17349,10 @@ public class LizzieFrame extends JFrame {
 
   public void refreshCurrentMove() {
     Lizzie.board.clearbestmoves();
-    Lizzie.leelaz.sendCommand("clear_cache");
-    if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
+    if (!EngineGamePresentation.current().playing()) {
+      Lizzie.leelaz.sendCommand("clear_cache");
+      if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
+    }
     refresh();
   }
 
