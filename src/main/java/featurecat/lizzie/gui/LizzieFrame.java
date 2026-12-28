@@ -2689,7 +2689,7 @@ public class LizzieFrame extends JFrame {
                     if (nextFactory == null) {
                       return;
                     }
-                    startReadBoard(nextFactory);
+                    openReadBoard(nextFactory);
                   });
             },
             "lizzie-readboard-restart");
@@ -2702,7 +2702,7 @@ public class LizzieFrame extends JFrame {
       if (queueReadBoardStartIfRestarting(factory)) {
         return;
       }
-      startReadBoard(factory);
+      openReadBoard(factory);
       return;
     }
     if (queueReadBoardRestart(existingReadBoard, factory)) {
@@ -2713,7 +2713,18 @@ public class LizzieFrame extends JFrame {
     if (factory == null) {
       return;
     }
-    startReadBoard(factory);
+    openReadBoard(factory);
+  }
+
+  private void openReadBoard(ReadBoardFactory factory) {
+    try {
+      readBoard = factory.create();
+    } catch (Exception e) {
+      Throwable reason = e.getCause() == null ? e : e.getCause();
+      org.slf4j.LoggerFactory.getLogger(LizzieFrame.class)
+          .warn("Board synchronization did not open", e);
+      SwingUtilities.invokeLater(() -> showBoardSyncFailure(reason.getMessage()));
+    }
   }
 
   private boolean startReadBoard(ReadBoardFactory factory) {
@@ -2731,6 +2742,13 @@ public class LizzieFrame extends JFrame {
     File readBoardExe = new File(readBoardDir, "readboard.exe");
     System.err.println(
         "Native board synchronization tool is missing: " + readBoardExe.getAbsolutePath());
+    showBoardSyncFailure(readBoardExe.getAbsolutePath());
+  }
+
+  /** The tool did not open: virus scanners like to remove it. */
+  protected void showBoardSyncFailure(String detail) {
+    String failed = Lizzie.resourceBundle.getString("ReadBoard.loadFailed");
+    Utils.showMsg(failed + "<br>" + StrengthText.escape(detail == null ? "" : detail));
   }
 
   protected void shutdownReadBoard(ReadBoard targetReadBoard) {

@@ -42,6 +42,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.awt.image.ColorModel;
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -1906,7 +1907,7 @@ class LizzieFrameRegressionTest {
   }
 
   @Test
-  void openBoardSyncDoesNothingWhenNativeReadBoardMissing() throws Exception {
+  void openBoardSyncSaysSoWhenNativeReadBoardIsMissing() throws Exception {
     TestEnvironment env = TestEnvironment.open();
     try {
       TrackingFrame frame = newTrackingFrame();
@@ -1918,6 +1919,28 @@ class LizzieFrameRegressionTest {
 
       assertEquals(0, frame.nativeCreateCount.get());
       assertEquals(0, frame.createCount.get());
+      assertEquals(1, frame.syncFailures.size());
+      assertTrue(frame.syncFailures.get(0).endsWith("readboard.exe"));
+    } finally {
+      drainEdt();
+      env.close();
+    }
+  }
+
+  @Test
+  void openBoardSyncSaysWhyTheToolDidNotStart() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      TrackingFrame frame = newTrackingFrame();
+      frame.nativeBoardSyncSupported = true;
+      frame.nativeReadBoardAvailable = true;
+      frame.nativeCreateFailure = new Exception("start", new IOException("contains a virus"));
+      Lizzie.frame = frame;
+
+      SwingUtilities.invokeAndWait(frame::openBoardSync);
+      drainEdt();
+
+      assertEquals(List.of("contains a virus"), frame.syncFailures);
     } finally {
       drainEdt();
       env.close();
@@ -4181,6 +4204,8 @@ class LizzieFrameRegressionTest {
     private ReadBoard replacementReadBoard;
     private boolean nativeBoardSyncSupported;
     private boolean nativeReadBoardAvailable;
+    private Exception nativeCreateFailure;
+    private List<String> syncFailures;
     private volatile boolean shutdownCompleted;
     private volatile boolean startedBeforeShutdownCompleted;
 
@@ -4197,8 +4222,9 @@ class LizzieFrameRegressionTest {
     }
 
     @Override
-    protected ReadBoard createNativeReadBoard() {
+    protected ReadBoard createNativeReadBoard() throws Exception {
       nativeCreateCount.incrementAndGet();
+      if (nativeCreateFailure != null) throw nativeCreateFailure;
       return recordCreate();
     }
 
@@ -4210,6 +4236,12 @@ class LizzieFrameRegressionTest {
     @Override
     protected boolean isNativeReadBoardAvailable() {
       return nativeReadBoardAvailable;
+    }
+
+    @Override
+    protected void showBoardSyncFailure(String detail) {
+      if (syncFailures == null) syncFailures = new ArrayList<>();
+      syncFailures.add(detail);
     }
 
     private ReadBoard recordCreate() {
