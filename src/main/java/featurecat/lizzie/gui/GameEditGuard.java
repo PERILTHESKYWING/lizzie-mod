@@ -40,6 +40,12 @@ final class GameEditGuard {
     return true;
   }
 
+  /** True while an AI Coach game is played, which no other game may end; says so. */
+  static boolean coachPlays() {
+    HumanSlGameController coachGame = coachGame();
+    return coachGame != null && !coachGame.isGameOver() && coachFirst();
+  }
+
   /** True in an AI Coach game that hides the analysis until it is finished; says so. */
   static boolean analysisHidden() {
     HumanSlGameController coachGame = coachGame();

@@ -311,11 +311,13 @@ final class PhoneLevelPage extends ProgressLevelPage {
         g, points, true, body, good ? ProgressStyle.HONEY : ProgressStyle.TEXT, end, second);
     Color c =
         m.won() ? ProgressStyle.UP : m.outcome() < 0 ? ProgressStyle.DOWN : ProgressStyle.MUTED;
-    String day = texts.day(m.day());
-    double dw = ProgressStyle.width(g, day, false, body);
     double room = end - pw - 12 - tx;
     double at = tx + ProgressStyle.fitted(g, verdict(m), false, body, c, tx, second, room);
-    if (at + 12 + dw <= tx + room) {
+    double left = tx + room - at - 12;
+    String day = texts.day(m.day());
+    String whole = texts.dayAndYear(m.day());
+    if (older(m) && ProgressStyle.width(g, whole, false, body) <= left) day = whole;
+    if (ProgressStyle.width(g, day, false, body) <= left) {
       ProgressStyle.text(g, day, false, body, ProgressStyle.MUTED, at + 12, second);
     }
     zone(x - 8, y, end - x + 16, LINE, () -> host.openGame(m.id()));

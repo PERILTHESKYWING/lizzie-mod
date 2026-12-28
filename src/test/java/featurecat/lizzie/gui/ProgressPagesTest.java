@@ -13,6 +13,7 @@ import featurecat.lizzie.rating.FakeKataGo;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -20,8 +21,10 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -422,6 +425,33 @@ class ProgressPagesTest {
           }
           assertTrue(laidOutAgain(page, () -> page.click(before(page), 1)));
           assertTrue(page.heightFor(924) < many, "three games need less");
+        });
+  }
+
+  @Test
+  void theAchievementsOfAMonthAreNamedOnlyWhereTheyAre() throws Exception {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    for (int i = 0; i < 12; i++) games.add(game(i + 1, TODAY.minusDays(12 - i), "Lee"));
+    Games.since(dir.resolve("progress"), "me", TODAY.minusDays(20));
+    Progress p = progress(games);
+    onEvents(
+        () -> {
+          ProgressMonthPage page = new ProgressMonthPage(host, (month, board) -> {});
+          page.show(p);
+          placed(page, 924);
+          page.paint(
+              new BufferedImage(924, page.getHeight(), BufferedImage.TYPE_INT_RGB)
+                  .createGraphics());
+          Map<String, Rectangle> named = new HashMap<>();
+          for (int y = 0; y < page.getHeight(); y += 4) {
+            for (int x = 0; x < 924; x += 4) {
+              page.point(new Point(x, y));
+              if (page.getToolTipText() == null) continue;
+              named.merge(page.getToolTipText(), new Rectangle(x, y, 1, 1), Rectangle::union);
+            }
+          }
+          assertFalse(named.isEmpty());
+          named.forEach((name, at) -> assertTrue(at.height <= 92, name + " is named at " + at));
         });
   }
 
