@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -112,9 +113,21 @@ final class ProgressStart extends JPanel {
     field.requestFocusInWindow();
   }
 
+  /** They come anew whenever something was fetched or graded: whoever is reading reads on. */
   void names(List<ProgressFeed.Name> all) {
+    if (all.equals(names)) return;
+    Line line = list.getSelectedValue();
+    String at = line == null || line.name() == null ? null : line.name().id();
+    Point seen = scroll.getViewport().getViewPosition();
     names = all;
     fill();
+    for (int i = 0; at != null && i < model.size(); i++) {
+      ProgressFeed.Name name = model.get(i).name();
+      if (name == null || !name.id().equals(at)) continue;
+      list.setSelectedIndex(i);
+      scroll.getViewport().setViewPosition(seen);
+      return;
+    }
   }
 
   /** What is going on, or why it did not work, in place of the title's second line; "" for none. */

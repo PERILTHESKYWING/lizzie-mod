@@ -33,6 +33,13 @@ test('the graphics chip has time for more looks', async () => {
   assert.deepEqual([await looks(160, false), await looks(160, true), await looks(1000, true), await looks(1, true)], [10, 40, 64, 1]);
 });
 
+test('a question about half the board takes no more looks than another one', async () => {
+  const asker = new Asker({ pc: gone, look: kata(), people: people(), lanes: () => 1, quick: () => false });
+  const among = async (moves) => (await asker.ask(query({ allowMoves: [{ player: 'B', moves, untilDepth: 1 }] }))).rootInfo.visits;
+  const half = [...'ABCDE'].flatMap((x) => Array.from({ length: 9 }, (_, y) => `${x}${y + 1}`));
+  assert.deepEqual([await among(['A1']), await among(half)], [5, 5]);
+});
+
 test('the turn of the AI has the odds of its rank and what its likely moves are worth', async () => {
   const asked = [];
   const asker = new Asker({ pc: gone, look: kata(), people: people(asked), lanes: () => 1 });

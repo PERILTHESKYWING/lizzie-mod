@@ -33,6 +33,60 @@ class MenuOrdinaryBreadthTest {
   @TempDir Path root;
 
   @Test
+  void aStrengthOutsideTheRangeIsNotTaken() throws Exception {
+    Config previousConfig = Lizzie.config;
+    LizzieFrame previousFrame = Lizzie.frame;
+    Leelaz previousEngine = Lizzie.leelaz;
+    try {
+      Files.createDirectories(root.resolve("save"));
+      Lizzie.config = ConfigTestHelper.createBootstrapped(root);
+      Lizzie.frame = allocate(LizzieFrame.class);
+      EngineGameSnapshotFixtures.publishIdle();
+      StrengthEngine engine = allocate(StrengthEngine.class);
+      Lizzie.leelaz = engine;
+      Menu menu = allocate(Menu.class);
+      menu.txtGfPDA = new JFontTextField();
+      edt(
+          () -> {
+            for (String typed : new String[] {"1.5", "15", "-", "", "x", "-3.5"}) {
+              menu.txtGfPDA.setText(typed);
+              menu.applyToolbarPdaText();
+            }
+          });
+      assertEquals("1.5", engine.asked);
+      assertEquals("1.5", Lizzie.config.txtKataEnginePDA);
+      edt(
+          () -> {
+            menu.txtGfPDA.setText("-3");
+            menu.applyToolbarPdaText();
+          });
+      assertEquals("1.5 -3.0", engine.asked);
+    } finally {
+      Lizzie.config = previousConfig;
+      Lizzie.frame = previousFrame;
+      Lizzie.leelaz = previousEngine;
+    }
+  }
+
+  private static final class StrengthEngine extends Leelaz {
+    private String asked;
+
+    private StrengthEngine() throws java.io.IOException {
+      super("");
+    }
+
+    @Override
+    public void setPda(String pda) {
+      asked = asked == null ? pda : asked + " " + pda;
+    }
+
+    @Override
+    public boolean isPondering() {
+      return false;
+    }
+  }
+
+  @Test
   void textChecksAndEngineSwitchKeepCommandAndRuntimeBreadthTogether() throws Exception {
     Config previousConfig = Lizzie.config;
     LizzieFrame previousFrame = Lizzie.frame;

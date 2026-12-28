@@ -1,5 +1,6 @@
 package featurecat.lizzie.rules;
 
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,6 +22,9 @@ final class SgfGameText {
       Pattern.compile("\\s*([a-zA-Z])([a-zA-Z])\\s*:\\s*([a-zA-Z])([a-zA-Z])\\s*");
   private static final Pattern NEXT_LABEL =
       Pattern.compile(",(?=(?:[a-zA-Z]{2}|\\d+_\\d+)(?::|,|$))");
+  // A backslash at the end of a line: the file wraps a long comment there, the text goes on.
+  private static final Pattern SOFT_BREAK =
+      Pattern.compile("(?<!\\\\)((?:\\\\\\\\)*+)\\\\(?:\\r\\n|\\n\\r|\\n|\\r)");
   private static final Set<String> POINT_LISTS = Set.of("AB", "AW", "AE", "TR", "SQ", "CR", "MA");
   private static final Set<String> SINGLE_VALUES =
       Set.of(
@@ -51,6 +55,12 @@ final class SgfGameText {
       if (c == '[') {
         boolean first = name.length() > 0;
         if (first) property = name.toString().replaceAll("[a-z]", "");
+        if (first && property.isEmpty()) {
+          // Small letters only, as in b[aa]: some programs write every property that way.
+          property = name.toString().toUpperCase(Locale.ROOT);
+          game.setLength(propertyStart);
+          game.append(property);
+        }
         name.setLength(0);
         int end = valueEnd(text, i + 1);
         if (end < 0) {
@@ -114,7 +124,7 @@ final class SgfGameText {
   private static void appendValue(StringBuilder game, String property, String value) {
     Matcher corners = POINT_LISTS.contains(property) ? RECTANGLE.matcher(value) : null;
     if (corners == null || !corners.matches()) {
-      game.append('[').append(value).append(']');
+      game.append('[').append(SOFT_BREAK.matcher(value).replaceAll("$1")).append(']');
       return;
     }
     int x1 = LETTERS.indexOf(corners.group(1));
@@ -144,6 +154,11 @@ final class SgfGameText {
   /** A komi as people write it: with a comma, or with the word for points after it. */
   static String plainNumber(String value) {
     return value.trim().replace(',', '.').replaceFirst("\\s*(?:目|points?)$", "");
+  }
+
+  /** A move number, or -1 when the file has something else there. */
+  static int moveNumber(String value) {
+    return value.trim().matches("\\d{1,6}") ? Integer.parseInt(value.trim()) : -1;
   }
 
   /** Both comments, or the one there is; one that already holds the other stays as it is. */

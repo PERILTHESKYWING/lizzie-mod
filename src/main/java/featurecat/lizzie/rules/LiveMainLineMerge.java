@@ -42,11 +42,23 @@ public final class LiveMainLineMerge {
       if (added || children.get(0) != match) {
         if (changedFrom < 0) changedFrom = wanted.moveNumber;
         while (children.get(0) != match) node.moveChildUp(match);
+        dropPlaceholder(node, local.getCurrentHistoryNode());
       }
       node = match;
       want = want.next(true).orElse(null);
     }
     return changedFrom;
+  }
+
+  /**
+   * A move tried at the end of a game followed online hangs beside a placeholder pass that keeps
+   * the main line free. Once the real move is there, the placeholder has done its work.
+   */
+  private static void dropPlaceholder(BoardHistoryNode node, BoardHistoryNode head) {
+    List<BoardHistoryNode> children = node.getVariations();
+    for (int i = children.size() - 1; i > 0; i--) {
+      if (children.get(i).isEndDummay() && children.get(i) != head) node.deleteChild(i);
+    }
   }
 
   private static boolean sameMove(BoardData a, BoardData b) {

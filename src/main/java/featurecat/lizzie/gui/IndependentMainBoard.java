@@ -10,7 +10,7 @@ import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
-import featurecat.lizzie.rules.Markup;
+import featurecat.lizzie.rules.SgfMarks;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.util.Utils;
 import java.awt.Cursor;
@@ -1110,8 +1110,8 @@ public class IndependentMainBoard extends JFrame {
     if (!Lizzie.frame.isMarkuping) return false;
     Optional<int[]> point = boardRenderer.convertScreenToCoordinates(x, y);
     if (!point.isPresent()) return false;
-    BoardData data = Lizzie.board.getHistory().getData();
-    Markup.click(data.getProperties(), point.get(), Lizzie.frame.markupType);
+    SgfMarks.toggle(
+        Lizzie.board.getHistory().getData().getProperties(), point.get(), Lizzie.frame.markupType);
     refresh();
     return true;
   }

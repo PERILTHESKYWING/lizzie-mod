@@ -343,7 +343,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         if (controlIsPressed(e)) {
           // Ctrl+E shared to the retired lizzieyzy.cn service; it stays unbound.
         } else if (e.isAltDown()) {
-          frame.startEngineGameDialog();
+          if (!GameEditGuard.coachFirst()) frame.startEngineGameDialog();
         } else if (e.isShiftDown()) {
           frame.openTsumego();
         } else frame.toggleGtpConsole();
@@ -440,6 +440,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         break;
 
       case VK_N:
+        if (GameEditGuard.coachFirst()) break;
         if (e.isAltDown() && !Lizzie.leelaz.noAnalyze) {
           Lizzie.frame.startAnalyzeGameDialog();
         } else {

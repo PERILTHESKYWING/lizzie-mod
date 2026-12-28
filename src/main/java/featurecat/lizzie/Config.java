@@ -91,7 +91,6 @@ public class Config {
   public boolean openHtmlOnLive = true;
   public boolean readKomi = true;
   public boolean alwaysGotoLastOnLive = false;
-  //  public boolean readBoardArg3 = true;
   public boolean alwaysSyncBoardStat = true;
   public boolean playSound = true;
   public boolean notPlaySoundInSync = true;
@@ -1608,7 +1607,6 @@ public class Config {
                   Toolkit.getDefaultToolkit().getDesktopProperty("win.xpstyle.themeActive");
     } catch (Exception e) {
       // TODO Auto-generated catch block
-      // e.printStackTrace();
     }
     showSuggestionVariations = uiConfig.optBoolean("show-suggestion-variations", true);
     subBoardRaw = uiConfig.optBoolean("subboard-raw", false);

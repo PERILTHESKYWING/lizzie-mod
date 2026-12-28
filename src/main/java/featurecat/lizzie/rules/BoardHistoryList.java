@@ -276,8 +276,8 @@ public class BoardHistoryList {
   public void addNodeProperty(String key, String value) {
     synchronized (this) {
       this.getData().addProperty(key, value);
-      if ("MN".equals(key)) {
-        moveNumber(Integer.parseInt(value));
+      if ("MN".equals(key) && SgfGameText.moveNumber(value) >= 0) {
+        moveNumber(SgfGameText.moveNumber(value));
       }
     }
   }
@@ -714,7 +714,9 @@ public class BoardHistoryList {
       // check to see if this move is being replayed in history
       if (!engineGamePure
           && !addLast
-          && this.getNext().map(BoardHistoryList::isReplayablePass).orElse(false)
+          && this.getNext()
+              .filter(next -> isReplayablePass(next) && next.lastMoveColor == color)
+              .isPresent()
           && !newBranch) {
         // this is the next move in history. Just increment history so that we don't
         // erase the
@@ -835,7 +837,8 @@ public class BoardHistoryList {
 
       // check to see if this coordinate is being replayed in history
       if (!engineGamePure && !addLast) {
-        Optional<int[]> nextLast = this.getNext().flatMap(n -> n.lastMove);
+        Optional<int[]> nextLast =
+            this.getNext().filter(n -> n.lastMoveColor == color).flatMap(n -> n.lastMove);
         if (nextLast.isPresent()
             && nextLast.get()[0] == x
             && nextLast.get()[1] == y
@@ -886,8 +889,9 @@ public class BoardHistoryList {
 
       int bc = curNode.getData().blackCaptures;
       int wc = curNode.getData().whiteCaptures;
-      if (color.isBlack()) bc += capturedStones;
-      else wc += capturedStones;
+      // under rules that allow suicide the player's own stones go to the opponent
+      bc += color.isBlack() ? capturedStones : isSuicidal;
+      wc += color.isBlack() ? isSuicidal : capturedStones;
       BoardData newState =
           BoardData.move(
               stones,

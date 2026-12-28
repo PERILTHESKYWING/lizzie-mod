@@ -80,7 +80,9 @@ final class ProgressPlates {
       g.setStroke(new java.awt.BasicStroke(2f));
       g.draw(new RoundRectangle2D.Double(x - 2.5, y - 2.5, w + 5, h + 5, 9, 9));
     }
-    double foot = mine ? w * 0.86 : past ? w * 0.9 : 0;
+    // so many characters of a grade would reach down to its name in letters
+    boolean full = enamel && name.length() > 3;
+    double foot = mine ? w * 0.86 : past ? w * 0.9 : full ? w * 0.5 : 0;
     write(
         g,
         name,

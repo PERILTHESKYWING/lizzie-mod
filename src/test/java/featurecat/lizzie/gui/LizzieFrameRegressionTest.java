@@ -120,10 +120,35 @@ class LizzieFrameRegressionTest {
 
   @Test
   void autoSaveFilesUseConfiguredWorkDirectoryInsteadOfProcessCwd(@TempDir Path workDir) {
-    File autoSave = LizzieFrame.autoSaveFile(workDir.toFile(), 2, "sgf");
+    File autoSave = new SaveSlots(workDir.toFile()).file(true, 2, "sgf");
 
     assertEquals(workDir.resolve("save").resolve("autoGame2.sgf").toFile(), autoSave);
     assertTrue(autoSave.getParentFile().isDirectory());
+  }
+
+  @Test
+  void anEngineMatchDoesNotStartFromAnOpeningThatDidNotOpen() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      Lizzie.config = allocate(Config.class);
+      Lizzie.board = boardWith(historyWithUnanalyzedMove());
+      AnalysisResumeTrackingFrame frame = allocate(AnalysisResumeTrackingFrame.class);
+      frame.interceptFileLoads = true;
+      frame.enginePkSgfWinLoss = new ArrayList<>();
+      frame.refuseFileLoads = true;
+
+      frame.loadEngineGameStarts(new File[] {new File("broken.sgf")});
+      assertFalse(frame.isEnginePKSgfStart);
+      assertTrue(frame.enginePKSgfString.isEmpty());
+
+      frame.refuseFileLoads = false;
+      frame.loadEngineGameStarts(new File[] {new File("a.sgf"), new File("b.sgf")});
+      assertTrue(frame.isEnginePKSgfStart);
+      assertEquals(2, frame.enginePKSgfString.size());
+      assertEquals(1, frame.enginePkSgfWinLoss.get(1).SgfNumber);
+    } finally {
+      env.close();
+    }
   }
 
   @Test
@@ -946,6 +971,15 @@ class LizzieFrameRegressionTest {
       // Without an engine too: it is released when the board's engine starts to ponder again.
       SwingUtilities.invokeAndWait(frame::flashAutoAnaSaveAndLoad);
       assertEquals(2, frame.BatchAnaNum);
+      // The rules in use are the last game's until the board's engine has taken the new one over.
+      Thread.sleep(120);
+      drainEdt();
+      assertEquals(0, frame.flashStarts);
+      setField(frame, "pendingKifuEngineSyncRoot", null);
+      for (int i = 0; i < 200 && frame.flashStarts == 0; i++) {
+        Thread.sleep(10);
+        drainEdt();
+      }
       assertEquals(1, frame.flashStarts);
       assertEquals(0.5, Lizzie.board.getHistory().getGameInfo().getKomi());
       assertEquals(List.of("a"), analyzedGames(folder));
@@ -982,6 +1016,39 @@ class LizzieFrameRegressionTest {
     }
   }
 
+  @Test
+  void askingAgainBringsBackTheHiddenProgressInsteadOfAnalysingEverythingTwice() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      LizzieFrame frame = prepareOrdinaryBatchFrame();
+      ResourceTrackingAnalysisEngine engine = allocate(ResourceTrackingAnalysisEngine.class);
+      engine.reusable = true;
+      engine.analysisInProgress = true;
+      ReopenedWindow window = allocate(ReopenedWindow.class);
+      engine.waitFrame = window;
+      window.runningGame = Lizzie.board.getHistory().getStart();
+      frame.analysisEngine = engine;
+
+      SwingUtilities.invokeAndWait(() -> frame.flashAnalyzeGame(true, false));
+      assertTrue(window.shown);
+      assertFalse((boolean) getField(frame, "flashAnalysisStarting"));
+
+      window.shown = false;
+      Lizzie.board = boardWith(historyWithUnanalyzedMove());
+      SwingUtilities.invokeAndWait(() -> frame.flashAnalyzeGame(true, false));
+      assertFalse(window.shown);
+      assertTrue(engine.awaitManualRequestStarted());
+    }
+  }
+
+  private static final class ReopenedWindow extends WaitForAnalysis {
+    private boolean shown;
+
+    @Override
+    public void setVisible(boolean visible) {
+      shown = visible;
+    }
+  }
+
   private static FlashBatchFrame startFlashBatch(Path folder, String... names) throws Exception {
     FlashBatchFrame frame = allocate(FlashBatchFrame.class);
     Lizzie.frame = frame;
@@ -1013,6 +1080,7 @@ class LizzieFrameRegressionTest {
       if (file.getName().startsWith("bad")) return false;
       try {
         Lizzie.board = boardWith(historyWithUnanalyzedMove());
+        setField(this, "pendingKifuEngineSyncRoot", Lizzie.board.getHistory().getStart());
       } catch (Exception e) {
         throw new AssertionError(e);
       }

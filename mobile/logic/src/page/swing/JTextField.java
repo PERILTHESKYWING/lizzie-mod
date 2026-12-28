@@ -18,6 +18,9 @@ import page.swing.text.Document;
 
 /** A line to write in: the page's own field, over what the desktop's class paints. */
 public class JTextField extends JComponent {
+  /** The code of a key the input method takes, such as Enter on letters that are to become 李. */
+  private static final int TAKEN = 229;
+
   private final HTMLInputElement input;
   private final List<ActionListener> actions = new ArrayList<>();
   private final List<DocumentListener> listeners = new ArrayList<>();
@@ -53,6 +56,7 @@ public class JTextField extends JComponent {
         e -> {
           KeyboardEvent key = e.cast();
           if (!"Enter".equals(key.getKey())) return;
+          if (key.isComposing() || key.getKeyCode() == TAKEN) return;
           input.blur();
           ActionEvent event = new ActionEvent(this);
           for (ActionListener action : List.copyOf(actions)) action.actionPerformed(event);

@@ -167,6 +167,14 @@ public final class FoxLiveWatcher {
     if (!stopped && socket != null && server == null) findServer();
   }
 
+  /** The game's own server let us in neither with a yes nor with a no: try a new connection. */
+  synchronized void enterAnew() {
+    if (stopped || socket == null) return;
+    Socket silent = socket;
+    closed(attempt);
+    silent.close();
+  }
+
   private synchronized void received(int from, byte[] frame) {
     if (stopped || from != attempt || socket == null) return;
     FoxWatchProtocol.Packet p = FoxWatchProtocol.unpack(frame);
@@ -195,6 +203,7 @@ public final class FoxLiveWatcher {
       if (answer.summary() != null) game.title(answer.summary().title());
       server = answer.server();
       socket.send(FoxWatchProtocol.tempId(server));
+      retry = timer.schedule(this::enterAnew, RETRY_SECONDS, TimeUnit.SECONDS);
       return;
     }
     if (server == null || p.serverType() != server.type()) return;
@@ -210,6 +219,7 @@ public final class FoxLiveWatcher {
           stopQuietly();
           return;
         }
+        if (retry != null) retry.cancel(false);
         reconnects = 0;
         game.reset(ops);
         listener.game(game);

@@ -197,9 +197,12 @@ final class RulesLayerTestHarness implements AutoCloseable {
 
   static class TrackingFrame extends LizzieFrame {
     int resultPublications;
+    int refreshes;
 
     @Override
-    public void refresh() {}
+    public void refresh() {
+      refreshes++;
+    }
 
     @Override
     public void refresh(int mode) {}
@@ -212,6 +215,14 @@ final class RulesLayerTestHarness implements AutoCloseable {
 
     @Override
     public void resetTitle() {}
+
+    @Override
+    public void setTitle(String title) {}
+
+    @Override
+    public java.awt.Image saveMainBoardToImageOri() {
+      return new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    }
 
     @Override
     public void tryToResetByoTime() {}

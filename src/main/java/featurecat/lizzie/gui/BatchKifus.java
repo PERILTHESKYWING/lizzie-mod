@@ -10,7 +10,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import javax.swing.Timer;
 import org.slf4j.LoggerFactory;
 
 /** The files of a batch analysis: which one comes next, and saving what was found in it. */
@@ -28,6 +31,22 @@ final class BatchKifus {
       if (load.test(files.get(i))) return i;
     }
     return -1;
+  }
+
+  /**
+   * Starts the analysis of the file just opened once the board's engine has taken it over (at most
+   * ten seconds): until then the rules in use, which the analysis asks for, are the last game's.
+   */
+  static void start(BooleanSupplier handingOver, Runnable analyze) {
+    long latest = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    Timer timer = new Timer(50, null);
+    timer.addActionListener(
+        tick -> {
+          if (handingOver.getAsBoolean() && System.nanoTime() < latest) return;
+          timer.stop();
+          analyze.run();
+        });
+    timer.start();
   }
 
   /** Saves the analysed game next to the file it came from, and says so when that fails. */

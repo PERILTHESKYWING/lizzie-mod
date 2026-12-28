@@ -1566,6 +1566,7 @@ class MoveOnlyUiGateTest {
     TrackingLizzieFrame frame = allocate(TrackingLizzieFrame.class);
     frame.mainPanel = new JPanel();
     frame.commentEditPane = new JScrollPane();
+    frame.commentEditPane.setVisible(false); // as in the app: nobody is writing a comment
     frame.RightClickMenu = allocate(HiddenRightClickMenu.class);
     frame.RightClickMenu2 = allocate(HiddenRightClickMenu2.class);
     frame.clickOrder = -1;

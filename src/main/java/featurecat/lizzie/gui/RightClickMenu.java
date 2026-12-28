@@ -526,6 +526,8 @@ public class RightClickMenu extends JPopupMenu {
     LizzieFrame.isTempForcing = true;
     LizzieFrame.isforcing = true;
     LizzieFrame.isallow = false;
+    // One or the other: with both set, "keep" went on analysing the allowed points only.
+    LizzieFrame.allowcoords = "";
     if (Lizzie.board.iscoordsempty(coords[0], coords[1])) {
       if (LizzieFrame.avoidcoords != "") {
         LizzieFrame.avoidcoords += "," + Board.convertCoordinatesToName(coords[0], coords[1]);

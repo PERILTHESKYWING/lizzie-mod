@@ -194,6 +194,13 @@ class BookkeeperTest {
         11,
         ledger.tally(Feat.PUZZLE_ROW).have(),
         "the first 20 only find out how strong the player is");
+    // a little earlier in the evening than a week ago
+    answers = new ArrayList<>(List.of(Games.answer(FIRST, 600, "grill", "g", true, 0)));
+    answers.add(Games.answer(FIRST.plusDays(6), 900, "grill", "g", true, 0));
+    answers.add(Games.answer(FIRST.plusDays(7), 0, "grill", "g", true, 0));
+    ledger = ledger(Book.open(folder, "other", FIRST), List.of(), answers, FIRST);
+    assertEquals(0, ledger.on(FIRST.plusDays(6)).training());
+    assertEquals(120, ledger.on(FIRST.plusDays(7)).training());
   }
 
   @Test

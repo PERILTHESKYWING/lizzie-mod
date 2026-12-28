@@ -68,6 +68,14 @@ test('undo after a move that is in the record goes back, and the record stays', 
   assert.deepEqual(points(k.mainLine()), [40, 41, 42]);
 });
 
+test('what was deleted is no longer in the record', () => {
+  const k = game(40, 41, 42);
+  const gone = k.current;
+  assert.equal(k.has(gone), true);
+  k.remove(k.root.main.main);
+  assert.deepEqual([k.has(gone), k.has(k.root.main), k.has(k.root)], [false, true, true]);
+});
+
 test('deleting all branches keeps the main line and can be undone', () => {
   const k = game(40, 41, 42);
   k.current = k.root.main;
