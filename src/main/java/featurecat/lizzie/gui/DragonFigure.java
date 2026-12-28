@@ -53,23 +53,37 @@ final class DragonFigure implements BossFigure {
     return SCENERY;
   }
 
-  /** The painting on the stage: as large as it is in the films, with the river beside the board. */
+  /** The painting on the stage, with the river in the part of it that nothing covers. */
   @Override
   public Rectangle frame(BossArt art, BossView view) {
     Rectangle scene = view.scene();
-    int stage = view.isSlim() ? view.height() - view.band().height : view.height();
-    double scale = Math.max(view.width() / (double) WIDE, stage / (double) HIGH);
+    int height = view.isSlim() ? scene.height : view.height();
+    return around(new Rectangle(0, 0, view.width(), height), scene);
+  }
+
+  /**
+   * The painting when a film shows nothing but the valley. Beside a board on a wide stage it does
+   * not move when the board comes; on a slim one it is larger than the strip of the fight.
+   */
+  Rectangle valley(BossArt art, BossView view) {
+    if (!view.isSlim()) return frame(art, view);
+    Rectangle all = new Rectangle(0, 0, view.width(), view.band().y);
+    return around(all, new Rectangle(0, 0, all.width, all.height * 5 / 6));
+  }
+
+  /** The painting so that it covers {@code all} and its river lies in {@code scene}. */
+  private static Rectangle around(Rectangle all, Rectangle scene) {
     double fit =
         Math.min(scene.width / (double) RIVER.width, scene.height / (double) RIVER.height);
-    scale = Math.max(scale, fit);
+    double scale =
+        Math.max(fit, Math.max(all.width / (double) WIDE, all.height / (double) HIGH));
     int wide = (int) Math.ceil(WIDE * scale);
     int high = (int) Math.ceil(HIGH * scale);
-    int foot = view.isSlim() ? scene.height : view.height();
     int x = (int) Math.round(scene.getCenterX() - RIVER.getCenterX() * scale);
     int y = (int) Math.round(scene.getCenterY() - RIVER.getCenterY() * scale);
     return new Rectangle(
-        Math.max(view.width() - wide, Math.min(0, x)),
-        Math.max(foot - high, Math.min(0, y)),
+        Math.max(all.width - wide, Math.min(0, x)),
+        Math.max(all.height - high, Math.min(0, y)),
         wide,
         high);
   }

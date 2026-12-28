@@ -1,6 +1,8 @@
 package featurecat.lizzie.gui;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
@@ -178,6 +180,19 @@ final class DragonBody {
       double head,
       double origin,
       DoubleFunction<Skin> skin) {
+    paint(g, art, tail, head, origin, skin, 0);
+  }
+
+  /** The same with a front that comes out of the water over {@code soft} thicknesses. */
+  void paint(
+      Graphics2D g,
+      BossArt art,
+      double tail,
+      double head,
+      double origin,
+      DoubleFunction<Skin> skin,
+      double soft) {
+    Composite old = g.getComposite();
     double end = Math.min(length(), head);
     if (end <= tail) return;
     double p = Math.max(0, tail);
@@ -196,9 +211,16 @@ final class DragonBody {
       turned.rotate(here[2]);
       turned.scale(scale, scale * thin);
       turned.translate(-stride * 0.5, -high / 2);
+      double seen = soft <= 0 ? 1 : Math.min(1, (head - p) / soft);
+      if (seen < 1) {
+        // Two slices lie over each other everywhere, so each of them is paler than they look.
+        float pale = (float) (1 - Math.sqrt(1 - seen));
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, pale));
+      }
       g.drawImage(cut[piece], turned, null);
       p += stride / high;
     }
+    g.setComposite(old);
   }
 
   /** The picture in slices, each twice as wide as its step so that no gap opens in a bend. */

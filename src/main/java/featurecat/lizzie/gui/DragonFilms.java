@@ -69,11 +69,12 @@ final class DragonFilms {
     /** When the body is stones up to here, a stone has come: one place for each of them. */
     final double[] at;
 
-    Course(BossFilm.Screen screen, Rectangle frame, DragonSpine spine, int[] stones) {
+    Course(
+        BossFilm.Screen screen, Rectangle frame, boolean full, DragonSpine spine, int[] stones) {
       StudyBoard.Grid grid = screen.grid();
       double square = grid.square();
       double thick = 1.5 * square;
-      nodes = new ArrayList<>(DragonFigure.bed(frame, true));
+      nodes = new ArrayList<>(DragonFigure.bed(frame, full));
       double river = DragonBody.along(nodes).length();
       DragonBody.Node from = nodes.get(nodes.size() - 1);
       List<double[]> way = smooth(spine, grid);
@@ -160,6 +161,7 @@ final class DragonFilms {
     private Course course;
     private List<Object> courseFor;
     Rectangle frame;
+    Rectangle valley;
     DragonBody river;
 
     Film(GoPosition position, Set<Integer> stones) {
@@ -187,11 +189,17 @@ final class DragonFilms {
       return true;
     }
 
+    /** Whether the film begins in the valley alone, with a dragon as wide as the river. */
+    boolean inValley() {
+      return false;
+    }
+
     final Course course(Screen screen) {
       frame = figure.frame(screen.art(), screen.view());
       List<Object> now = List.of(frame, screen.grid());
       if (!now.equals(courseFor)) {
-        course = new Course(screen, frame, spine, stones);
+        valley = figure.valley(screen.art(), screen.view());
+        course = new Course(screen, inValley() ? valley : frame, inValley(), spine, stones);
         river = DragonBody.along(DragonFigure.bed(frame, false));
         courseFor = now;
       }
@@ -246,6 +254,11 @@ final class DragonFilms {
       super(position, stones);
       this.name = name;
       this.job = job;
+    }
+
+    @Override
+    boolean inValley() {
+      return true;
     }
 
     @Override
@@ -312,23 +325,28 @@ final class DragonFilms {
           head,
           tail,
           p -> p < way.bend ? DragonFigure.skin(p) : DragonBody.Skin.DRY);
-      double comes = StudyMotion.part(now, LEAVES, LEAVES + 200);
-      DragonFigure.head(g, screen.art(), at[0], at[1], at[2], at[3], comes);
+      DragonFigure.head(g, screen.art(), at[0], at[1], at[2], at[3], 1);
     }
 
     /** The valley alone, in the morning mist; then scales run down the river. */
     private void paintValley(Graphics2D g, Screen screen, double now) {
       BossView view = screen.view();
       double slide = smooth(StudyMotion.part(now, 700, LEAVES - 150));
-      int x = (int) Math.round(frame.x * slide);
-      int y = (int) Math.round(frame.y * slide);
-      screen.art().draw(g, DragonFigure.SCENERY, x, y, frame.width, frame.height);
+      int x = (int) Math.round(valley.x * slide);
+      int y = (int) Math.round(valley.y * slide);
+      screen.art().draw(g, DragonFigure.SCENERY, x, y, valley.width, valley.height);
       double shown = StudyMotion.part(now, SCALES, LEAVES - 250);
       if (shown > 0 && now < LEAVES) {
         Graphics2D moved = (Graphics2D) g.create();
-        moved.translate(x - frame.x, y - frame.y);
-        double to = course(screen).bend * smooth(shown);
-        course(screen).body.paint(moved, screen.art(), 0, to, 0, DragonFigure::skin);
+        moved.translate(x - valley.x, y - valley.y);
+        Course way = course(screen);
+        double soft = 2.4 * (1 - StudyMotion.part(shown, 0.75, 1));
+        double to = (way.bend + 1) * smooth(shown);
+        way.body.paint(
+            moved, screen.art(), 0, Math.min(to, way.bend), 0, DragonFigure::skin, soft);
+        double[] neck = way.body.point(way.bend);
+        double looks = StudyMotion.part(now, LEAVES - 350, LEAVES - 30);
+        DragonFigure.head(moved, screen.art(), neck[0], neck[1], neck[2], neck[3], looks);
         moved.dispose();
       }
       Rectangle band = view.band();
@@ -374,8 +392,8 @@ final class DragonFilms {
 
   /** Every other meeting: it lies down and is its stones. */
   private static final class Landing extends Film {
-    private static final int LIES = 850;
-    private static final int END = 1500;
+    private static final int LIES = 1000;
+    private static final int END = 1600;
 
     Landing(GoPosition position, Set<Integer> stones) {
       super(position, stones);
@@ -404,7 +422,7 @@ final class DragonFilms {
     public void paint(Graphics2D g, Screen screen, double now) {
       Course way = course(screen);
       if (now < LIES) {
-        double t = StudyMotion.settle(StudyMotion.part(now, 0, LIES));
+        double t = smooth(StudyMotion.part(now, 0, LIES));
         double head = between(way.bend, way.head, t);
         double tail = between(0, way.tail, Math.pow(t, 1.15));
         double[] at = way.body.point(head);
@@ -428,10 +446,10 @@ final class DragonFilms {
   /** The group is dead. */
   private static final class Won extends Film {
     private static final int RISES = 250;
-    private static final int RISEN = 1350;
-    private static final int LEAVES = 1450;
-    private static final int GONE = 3700;
-    private static final int END = 4000;
+    private static final int RISEN = 1150;
+    private static final int LEAVES = 1200;
+    private static final int GONE = 3600;
+    private static final int END = 3900;
 
     private DragonBody home;
     private DragonBody homeOf;
