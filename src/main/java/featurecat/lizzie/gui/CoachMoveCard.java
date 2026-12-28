@@ -17,6 +17,10 @@ import javax.swing.JPanel;
  */
 final class CoachMoveCard extends JPanel {
   private static final int PADDING = 14;
+
+  /** What the result adds to the card where it does not fit beside the headline. */
+  private static final int RESULT_LINE = 24;
+
   private static final int PROMPT_PADDING = 16;
   private static final int LINE = 19;
   private static final int PROMPT_LINE = 21;
@@ -331,6 +335,11 @@ final class CoachMoveCard extends JPanel {
     List<String> stats = CoachPaint.wrap(summary.stats(), getFontMetrics(statsFont), inner);
     Font hintFont = CoachPaint.font(summary.hint(), Font.PLAIN, 12.5f);
     List<String> hint = CoachPaint.wrap(summary.hint(), getFontMetrics(hintFont), inner);
+    Font headlineFont = CoachPaint.font(summary.headline(), Font.BOLD, 26f);
+    Font resultFont = CoachPaint.font(summary.result(), Font.PLAIN, 15f);
+    int besideHeadline = getFontMetrics(headlineFont).stringWidth(summary.headline()) + 12;
+    boolean below =
+        getFontMetrics(resultFont).stringWidth(summary.result()) > inner - besideHeadline;
     int y = PROMPT_PADDING;
     if (g != null) {
       g.setColor(CoachPanel.RAISED);
@@ -343,19 +352,19 @@ final class CoachMoveCard extends JPanel {
     }
     y += 20;
     if (g != null) {
-      g.setFont(CoachPaint.font(summary.headline(), Font.BOLD, 26f));
+      g.setFont(headlineFont);
       FontMetrics headline = g.getFontMetrics();
       g.setColor(summary.won() ? CoachPanel.ACCENT_TEXT : CoachPanel.TEXT);
       g.drawString(summary.headline(), PROMPT_PADDING, y + headline.getAscent());
-      int resultX = PROMPT_PADDING + headline.stringWidth(summary.headline()) + 12;
-      g.setFont(CoachPaint.font(summary.result(), Font.PLAIN, 15f));
+      g.setFont(resultFont);
       g.setColor(CoachPaint.BODY_TEXT);
       g.drawString(
-          CoachPaint.fit(g.getFontMetrics(), summary.result(), width - PROMPT_PADDING - resultX),
-          resultX,
-          y + headline.getAscent());
+          CoachPaint.fit(
+              g.getFontMetrics(), summary.result(), below ? inner : inner - besideHeadline),
+          PROMPT_PADDING + (below ? 0 : besideHeadline),
+          y + headline.getAscent() + (below ? RESULT_LINE : 0));
     }
-    y += 36;
+    y += 36 + (below ? RESULT_LINE : 0);
     if (g != null) {
       g.setFont(statsFont);
       g.setColor(CoachPanel.MUTED);

@@ -16,6 +16,9 @@ final class CoachSummaryView extends JComponent {
   private static final int GAP = 12;
   private static final int WIN_CHANCE_HEIGHT = 124;
 
+  /** What the caption adds where it does not fit between the label and the number. */
+  private static final int CAPTION_LINE = 16;
+
   private final Supplier<CoachPanelState> state;
 
   CoachSummaryView(Supplier<CoachPanelState> state) {
@@ -48,10 +51,11 @@ final class CoachSummaryView extends JComponent {
     int y = header(g, s, width);
     y = players(g, s, width, y + GAP);
     if (s.winChance() != null) {
+      int captionLine = captionBelow(s.winChance(), width) ? CAPTION_LINE : 0;
       if (g != null) {
-        winChance(g, s.winChance(), width, y + GAP);
+        winChance(g, s.winChance(), width, y + GAP, captionLine);
       }
-      y += GAP + WIN_CHANCE_HEIGHT;
+      y += GAP + WIN_CHANCE_HEIGHT + captionLine;
     }
     return y;
   }
@@ -105,15 +109,32 @@ final class CoachSummaryView extends JComponent {
     g.drawString(detail, x + width - 12 - detailWidth, y + 25);
     g.setColor(CoachPanel.TEXT);
     g.setFont(CoachPaint.font(label, Font.PLAIN, 13f));
+    // The stone says the colour too, so that goes first where there is little room.
+    int color = label.indexOf(" · ");
+    if (color > 0 && g.getFontMetrics().stringWidth(label) > width - 30 - detailWidth - 18) {
+      label = label.substring(0, color);
+    }
     g.drawString(
         CoachPaint.fit(g.getFontMetrics(), label, width - 30 - detailWidth - 18), x + 30, y + 25);
   }
 
-  private void winChance(Graphics2D g, CoachPanelState.WinChance chance, int width, int y) {
+  private boolean captionBelow(CoachPanelState.WinChance chance, int width) {
+    String label = text("CoachPanel.winChance", "Your win chance");
+    int labelWidth = getFontMetrics(CoachPaint.font(label, Font.BOLD, 14f)).stringWidth(label);
+    int number = getFontMetrics(CoachPaint.font("100%", Font.BOLD, 24f)).stringWidth("100%");
+    int caption =
+        getFontMetrics(CoachPaint.font(chance.caption(), Font.PLAIN, 11.5f))
+            .stringWidth(chance.caption());
+    return caption > width - 28 - labelWidth - 8 - number - 8;
+  }
+
+  /** The caption stands beside the label, or on a line of its own of {@code captionLine}. */
+  private void winChance(
+      Graphics2D g, CoachPanelState.WinChance chance, int width, int y, int captionLine) {
     double[] values = chance.values();
     double current = values.length == 0 ? Double.NaN : values[values.length - 1];
     g.setColor(CoachPanel.SURFACE);
-    g.fillRoundRect(0, y, width, WIN_CHANCE_HEIGHT, 24, 24);
+    g.fillRoundRect(0, y, width, WIN_CHANCE_HEIGHT + captionLine, 24, 24);
     String label = text("CoachPanel.winChance", "Your win chance");
     g.setColor(CoachPanel.TEXT);
     g.setFont(CoachPaint.font(label, Font.BOLD, 14f));
@@ -124,14 +145,16 @@ final class CoachSummaryView extends JComponent {
     int valueWidth = g.getFontMetrics(valueFont).stringWidth(percent);
     g.setColor(CoachPanel.MUTED);
     g.setFont(CoachPaint.font(chance.caption(), Font.PLAIN, 11.5f));
+    int captionX = captionLine > 0 ? 14 : 14 + labelWidth + 8;
     g.drawString(
         CoachPaint.fit(
-            g.getFontMetrics(), chance.caption(), width - 28 - labelWidth - 8 - valueWidth - 8),
-        14 + labelWidth + 8,
-        y + 27);
+            g.getFontMetrics(), chance.caption(), width - 14 - captionX - valueWidth - 8),
+        captionX,
+        y + 27 + captionLine);
     g.setColor(CoachPanel.TEXT);
     g.setFont(valueFont);
     g.drawString(percent, width - 14 - valueWidth, y + 31);
+    y += captionLine;
     int trackX = 14;
     int trackWidth = width - 28;
     int trackY = y + 44;
