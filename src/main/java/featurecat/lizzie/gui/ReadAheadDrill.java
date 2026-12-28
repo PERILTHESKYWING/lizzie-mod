@@ -2,8 +2,8 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.CanonicalPosition;
 import featurecat.lizzie.explorer.GoPosition;
-import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.practice.Chain;
+import featurecat.lizzie.practice.Questions;
 import featurecat.lizzie.practice.Reading;
 import featurecat.lizzie.practice.ReadingFinder;
 import featurecat.lizzie.practice.Staircase;
@@ -318,10 +318,8 @@ final class ReadAheadDrill implements Drill {
   private void judge(int point) {
     given = point;
     show(Stage.JUDGING);
-    GoPosition after = reading.after();
-    PlayedGame game = reading.game();
-    StudyQuery now = StudyQuery.of(after, "chinese", game.komi(6.5));
-    String name = StudyQuery.name(point, after.width(), after.height());
+    StudyQuery now = Questions.query(reading.game(), reading.from() + reading.length());
+    String name = StudyQuery.name(point, now.width(), now.height());
     asking.ask(
         job -> MoveCheck.of(desk.engine(), now, name, 60, job),
         check -> answered(point, check.lost() <= 1.0));
