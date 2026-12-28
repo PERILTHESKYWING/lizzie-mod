@@ -1107,6 +1107,34 @@ class ProgressFeedTest {
   }
 
   @Test
+  void aTickWhileRivalsAreGradedWritesNoHalfDoneBook() {
+    for (int id = 20; id <= 22; id++) add(id, "2025-12-0" + (id - 19), "Ann", "Bob", "b.sgf", "");
+    Path books = dir.resolve(Progress.FOLDER).resolve("books");
+    boolean[] ticked = {false};
+    boolean[] hung = {false};
+    whileGrading(
+        f -> {
+          f.hang(List.of("Bob"));
+          Runnable before = view.onStatus;
+          view.onStatus =
+              () -> {
+                before.run();
+                if (view.last().work() == Work.GRADING && view.last().total() == 3 && !ticked[0]) {
+                  ticked[0] = true;
+                  f.tick(Set.of(1));
+                }
+                if (view.last().end() == End.HUNG) {
+                  hung[0] = true;
+                  assertFalse(Files.exists(books), "half of the games say nothing for the book");
+                }
+              };
+        },
+        () -> {});
+    assertTrue(ticked[0] && hung[0]);
+    assertTrue(Files.exists(books));
+  }
+
+  @Test
   void aNewPlayerFromFoxEndsTheGradingOfTheOldOne() {
     for (int id = 1; id <= 6; id++) add(id, "2026-12-0" + id, "me", "Lee", "a.sgf", "");
     Deque<Runnable> jobs = new ArrayDeque<>();

@@ -1154,11 +1154,12 @@ final class ProgressFeed {
         run = null;
       }
       if (stopped || error[0] != null || urgent.isEmpty()) break;
+      boolean inside = paused; // rivals are graded while the player's own games wait
       paused = true;
       try {
         urgent();
       } finally {
-        paused = false;
+        paused = inside;
       }
       if (stopped) break;
       left = ids.stream().filter(id -> !done.contains(id)).toList();
