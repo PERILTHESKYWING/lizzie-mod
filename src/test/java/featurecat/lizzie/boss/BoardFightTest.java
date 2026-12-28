@@ -171,8 +171,7 @@ class BoardFightTest {
             q -> {
               double white = q.position().get(0) == GoPosition.EMPTY ? 0.95 : 0;
               double lead = q.blackToMove() ? -10 : 10;
-              return new Says(
-                  lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
+              return new Says(lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
             });
     fight.start();
     play(fight, 1, 2, 3);
@@ -199,8 +198,7 @@ class BoardFightTest {
               boolean threatened = q.moveCount() % 2 == 0;
               double white = q.lastPoint() < 0 && threatened ? -0.9 : 0.9;
               double lead = q.blackToMove() ? -10 : 10;
-              return new Says(
-                  lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
+              return new Says(lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
             });
     fight.start();
     play(fight, 0);

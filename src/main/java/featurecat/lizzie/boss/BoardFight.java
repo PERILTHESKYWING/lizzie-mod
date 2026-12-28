@@ -590,11 +590,7 @@ public final class BoardFight implements Fight {
     double then = at > 0 ? measure(turns.get(at - 1).now()) : first;
     int before = 0;
     while (terms.life() && at > before && good(at - before - 1)) before++;
-    return json(since)
-        .put("bar", then)
-        .put("held", before)
-        .put("tookBack", true)
-        .put("stage", 0);
+    return json(since).put("bar", then).put("held", before).put("tookBack", true).put("stage", 0);
   }
 
   private boolean good(int turn) {

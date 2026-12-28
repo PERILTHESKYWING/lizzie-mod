@@ -28,7 +28,8 @@ public sealed interface Event {
 
   /**
    * For the first time one third, then two thirds of the way to the win are behind the player. In a
-   * fight for a group: the player's {@code stage}th move in a row after which it is as it should be.
+   * fight for a group: the player's {@code stage}th move in a row after which it is as it should
+   * be.
    */
   record Stage(int stage) implements Event {}
 
