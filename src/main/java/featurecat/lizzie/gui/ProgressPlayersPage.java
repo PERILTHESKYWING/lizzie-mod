@@ -5,13 +5,17 @@ import featurecat.lizzie.rating.SkillTrack;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import javax.swing.AbstractAction;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 
 /**
  * Everybody in the library: how strong they are, and which way they are going. At the top the kifus
@@ -86,7 +90,28 @@ final class ProgressPlayersPage extends ProgressPage {
     super(host);
     this.desk = desk;
     search = new ProgressField(texts.get("people.search"), ProgressStyle.BODY, this::search);
+    clears(search);
     add(search);
+  }
+
+  /** Esc takes away what is written; in an empty field it is for the window. */
+  private static void clears(JTextField field) {
+    field.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "clear");
+    field
+        .getActionMap()
+        .put(
+            "clear",
+            new AbstractAction() {
+              @Override
+              public boolean isEnabled() {
+                return !field.getText().isEmpty();
+              }
+
+              @Override
+              public void actionPerformed(ActionEvent e) {
+                field.setText("");
+              }
+            });
   }
 
   @Override
