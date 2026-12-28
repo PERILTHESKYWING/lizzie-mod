@@ -32,7 +32,7 @@ final class DragonFigure implements BossFigure {
   private static final int VALLEY_HIGH = 576;
 
   /** Where the middle of a slim stage is in it, so that the head comes up inside. */
-  private static final double HEAD = 0.58;
+  private static final double HEAD = 0.625;
 
   /** What of the painting has to be seen beside the board: the river down to its great bend. */
   private static final Rectangle RIVER = new Rectangle(352, 160, 372, 306);

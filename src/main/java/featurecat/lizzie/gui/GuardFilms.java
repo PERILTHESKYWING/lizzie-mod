@@ -134,7 +134,7 @@ final class GuardFilms {
     private final int stage;
 
     Entrance(GuardFigure guard, Fight fight, String name, String job, String gift) {
-      super(guard, fight, ACTS + act(guard) + 900);
+      super(guard, fight, ACTS + act(guard, gift) + 900);
       peach = guard.shows() == GuardFigure.Shows.DISTANCE ? gift : "";
       this.name = name;
       this.job = job;
@@ -143,11 +143,12 @@ final class GuardFilms {
     }
 
     /** How long the act of a guard takes, with a moment to look at it. */
-    private static int act(GuardFigure guard) {
+    private static int act(GuardFigure guard, String gift) {
       return switch (guard.shows()) {
         case TAILS -> 1500;
         case LEAD -> 1700;
         case MIRROR -> 1300;
+        case DISTANCE -> gift.isEmpty() ? 900 : 1500;
         default -> 900;
       };
     }
@@ -225,9 +226,9 @@ final class GuardFilms {
         default -> {
           // A peach lies there, and then it does not: somebody has it.
           if (!peach.isEmpty()) {
-            comes = StudyMotion.part(now, ACTS, ACTS + 300);
+            comes = StudyMotion.part(now, ACTS + 550, ACTS + 850);
             gift(g, art, peach, guard.bounds(art, frame, scene, CALM), 1 - comes);
-            hides = ACTS - 700;
+            hides = ACTS;
           }
           here(g, art, frame, scene, comes, CALM);
         }
@@ -322,14 +323,21 @@ final class GuardFilms {
     g.setComposite(old);
   }
 
-  /** A bank of mist drifts by and hides somebody: thin, thick at a half, and gone at 1. */
+  /** Mist drifts by and hides somebody: thin, thick at a half, and gone at 1. */
   static void puff(Graphics2D g, BossArt art, int width, Rectangle over, double t) {
-    TigerFigure.bank(
-        g,
-        art,
-        width,
-        new TigerFigure.Place(over.getCenterX(), over.y + over.height, over.height),
-        t,
-        1);
+    if (t <= 0 || t >= 1) return;
+    TigerFigure.Place feet =
+        new TigerFigure.Place(over.getCenterX(), over.y + over.height, over.height);
+    TigerFigure.bank(g, art, width, feet, t, 0.6);
+    double in = Math.min(1, Math.min(t, 1 - t) / 0.42);
+    double alpha = in * in * (3 - 2 * in);
+    double size = Math.max(over.height, over.width * 0.6);
+    for (int i = 0; i < 6; i++) {
+      // Each a little faster than the one before; together they leave no gap at a half.
+      double x = over.getCenterX() + size * ((i % 3 - 1) * 0.42 + (t - 0.5) * (0.5 + 0.12 * i));
+      double y = over.getCenterY() + size * (i < 3 ? 0.2 : -0.16);
+      double wide = size * (2.5 + 0.12 * i);
+      TigerFigure.cloud(g, art, x, y, wide, size * 1.25, alpha);
+    }
   }
 }
