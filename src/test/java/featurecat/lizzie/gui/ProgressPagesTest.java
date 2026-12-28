@@ -111,6 +111,15 @@ class ProgressPagesTest {
     page.click(new Point((int) at.getCenterX(), (int) at.getCenterY()), 1);
   }
 
+  /** The button to the month before: it stands behind the year. */
+  private static Point before(ProgressPage page) {
+    TextProbe seen = new TextProbe();
+    page.paint(seen);
+    Rectangle2D year =
+        seen.texts.stream().filter(t -> t.words().equals("2026")).findFirst().orElseThrow().area();
+    return new Point((int) year.getMaxX() + 36, 80);
+  }
+
   /** Whether a component asks for a new layout while something is done. */
   private static boolean laidOutAgain(JComponent of, Runnable work) {
     RepaintManager before = RepaintManager.currentManager(of);
@@ -220,6 +229,28 @@ class ProgressPagesTest {
           press(page, "Name");
           assertEquals("Ann", page.found().get(0).name());
           assertEquals(List.of("sort NAME"), asked);
+        });
+  }
+
+  @Test
+  void aMonthOfManyGamesHasRoomForAllThatIsSaidAboutIt() throws Exception {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    for (int i = 0; i < 3; i++) games.add(game(i + 1, TODAY.minusDays(40), "Lee"));
+    for (int i = 3; i < 400; i++) games.add(game(i + 1, TODAY.minusDays(20 - i % 20), "Lee"));
+    Progress p = progress(games);
+    onEvents(
+        () -> {
+          ProgressMonthPage page = new ProgressMonthPage(host, (month, board) -> {});
+          page.show(p);
+          placed(page, 924);
+          int many = page.getHeight();
+          TextProbe seen = new TextProbe();
+          page.paint(seen);
+          for (TextProbe.Text t : seen.texts) {
+            assertTrue(t.area().getMaxY() < many, t.words() + " is below the page");
+          }
+          assertTrue(laidOutAgain(page, () -> page.click(before(page), 1)));
+          assertTrue(page.heightFor(924) < many, "three games need less");
         });
   }
 }
