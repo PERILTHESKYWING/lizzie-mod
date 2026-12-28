@@ -3168,7 +3168,7 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.pass();
+            GameEditGuard.pass();
           }
         });
     gameMenu.add(playPassMove);
@@ -3473,7 +3473,7 @@ public class Menu extends JMenuBar {
     showHeatmap.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.leelaz.toggleHeatmap(false);
+            if (!GameEditGuard.analysisHidden()) Lizzie.leelaz.toggleHeatmap(false);
           }
         });
     analyzeMenu.add(showHeatmap);
@@ -3690,7 +3690,7 @@ public class Menu extends JMenuBar {
     clearBoard.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.clear(false);
+            GameEditGuard.edit(board -> board.clear(false));
             Lizzie.frame.refresh();
           }
         });
@@ -3763,7 +3763,7 @@ public class Menu extends JMenuBar {
     final JFontMenuItem delete =
         new JFontMenuItem(resourceBundle.getString("Menu.delete")); // ("删除一手(Delete)");
     editMenu.add(delete);
-    delete.addActionListener(e -> Lizzie.board.deleteMove());
+    delete.addActionListener(e -> GameEditGuard.delete(board -> board.deleteMove()));
 
     final JFontMenuItem deleteBranch =
         new JFontMenuItem(resourceBundle.getString("Menu.deleteBranch")); // ("删除分支(Shift+Delete)");
@@ -3814,7 +3814,7 @@ public class Menu extends JMenuBar {
     exchange.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.exchangeBlackWhite();
+            GameEditGuard.edit(board -> board.exchangeBlackWhite());
           }
         });
 
@@ -3824,7 +3824,7 @@ public class Menu extends JMenuBar {
     spinRight.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.SpinAndMirror(1);
+            GameEditGuard.edit(board -> board.SpinAndMirror(1));
           }
         });
     final JFontMenuItem spinLeft =
@@ -3833,7 +3833,7 @@ public class Menu extends JMenuBar {
     spinLeft.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.SpinAndMirror(2);
+            GameEditGuard.edit(board -> board.SpinAndMirror(2));
           }
         });
     final JFontMenuItem mirrorVertical =
@@ -3842,7 +3842,7 @@ public class Menu extends JMenuBar {
     mirrorVertical.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.SpinAndMirror(3);
+            GameEditGuard.edit(board -> board.SpinAndMirror(3));
           }
         });
     final JFontMenuItem mirrorHorizon =
@@ -3851,7 +3851,7 @@ public class Menu extends JMenuBar {
     mirrorHorizon.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.SpinAndMirror(4);
+            GameEditGuard.edit(board -> board.SpinAndMirror(4));
           }
         });
 
@@ -7164,7 +7164,7 @@ public class Menu extends JMenuBar {
     playPass.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.pass();
+            GameEditGuard.pass();
           }
         });
     //  this.add(playPass);
