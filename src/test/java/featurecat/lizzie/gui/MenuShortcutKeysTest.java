@@ -45,9 +45,9 @@ class MenuShortcutKeysTest {
 
   @Test
   void menusShowTheKeysThatInputListensTo() throws IOException {
-    // Alt+R replays the branch and Alt+T hides the comments, neither touches an engine game.
-    shows("Menu.breakEngineGame", null);
-    shows("Menu.pauseEngineGame", null);
+    // Both only while an engine game runs: InputSubboard has the keys then, not Input.
+    shows("Menu.breakEngineGame", "Alt+R");
+    shows("Menu.pauseEngineGame", "Alt+T");
     shows("Menu.independentMainBoard", null);
     shows("Menu.independentMainBoard2", "Alt+Q");
     shows("Menu.independentSubBoard", "Alt+A");
