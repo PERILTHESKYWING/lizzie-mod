@@ -45,6 +45,7 @@ public final class SettingsWindowSaveTest {
                 "engine-section-replaced",
                 "blunder-rows",
                 "panel-choice-cancel",
+                "order-window",
                 "save-failure-shown")
             .stream()
             .map(
@@ -73,6 +74,7 @@ public final class SettingsWindowSaveTest {
       report(result, "engine-section-replaced", SettingsWindowSaveTest::newEngineSectionIsKept);
       report(result, "blunder-rows", SettingsWindowSaveTest::addedBlunderRowsKeepTheOthers);
       report(result, "panel-choice-cancel", SettingsWindowSaveTest::cancelledPanelChoice);
+      report(result, "order-window", SettingsWindowSaveTest::closedOrderWindowRests);
       report(result, "save-failure-shown", SettingsWindowSaveTest::aFailedSaveSaysSo);
       Files.writeString(resultPath, result);
       exitCode = 0;
@@ -218,6 +220,17 @@ public final class SettingsWindowSaveTest {
     SettingsWindowSaveTest.<JButton>field(dialog, "btnCancel").doClick();
     dialog.dispose();
     return hidden && Lizzie.config.showComment && Lizzie.config.uiConfig.getBoolean("show-comment");
+  }
+
+  private static Object closedOrderWindowRests() throws Exception {
+    SuggestionInfoOrderSettings window = new SuggestionInfoOrderSettings(Lizzie.frame);
+    window.setModal(false);
+    window.setVisible(true);
+    javax.swing.Timer preview = field(window, "timer");
+    boolean drawn = preview.isRunning();
+    window.setVisible(false);
+    window.dispose();
+    return drawn && !preview.isRunning();
   }
 
   private static Object aFailedSaveSaysSo() throws Exception {
