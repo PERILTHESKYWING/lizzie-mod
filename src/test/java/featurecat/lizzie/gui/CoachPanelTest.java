@@ -84,7 +84,8 @@ class CoachPanelTest {
             null);
 
     assertEquals(
-        "At 3 dan level your win chance fell from 47% to 23%. <1% of players at this level play it.",
+        "At 3 dan level your win chance fell from 47% to 23%. <1% of players at this level play"
+            + " it.",
         CoachPanelState.explanation(open, "3 dan", text));
     assertEquals(
         "The game is all but decided, so points decide: about 10 points lost.",
@@ -276,6 +277,31 @@ class CoachPanelTest {
     assertFalse(config.showListPane);
     assertEquals(
         List.of("varTree true", "showComment", "refreshContainer", "refresh"), frame.calls);
+  }
+
+  @Test
+  void settingsSavedDuringTheGameDoNotSwitchTheHiddenPanelsOff() throws Exception {
+    Config config = allocate(Config.class);
+    config.uiConfig = new org.json.JSONObject();
+    config.showSubBoard = true;
+    config.showVariationGraph = true;
+    config.showComment = true;
+    RecordingFrame frame = allocate(RecordingFrame.class);
+    frame.calls = new ArrayList<>();
+    CoachFocusLayout.saveShownPanels(config);
+    CoachFocusLayout layout = new CoachFocusLayout();
+
+    layout.enter(frame, config);
+    CoachFocusLayout.saveShownPanels(config);
+
+    assertTrue(config.uiConfig.getBoolean("show-subboard"));
+    assertTrue(config.uiConfig.getBoolean("show-variation-graph"));
+    assertTrue(config.uiConfig.getBoolean("show-comment"));
+
+    layout.exit(frame, config);
+    config.showComment = false;
+    CoachFocusLayout.saveShownPanels(config);
+    assertFalse(config.uiConfig.getBoolean("show-comment"));
   }
 
   @SuppressWarnings("unchecked")

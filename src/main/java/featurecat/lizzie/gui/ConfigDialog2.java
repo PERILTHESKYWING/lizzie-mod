@@ -6687,11 +6687,7 @@ public class ConfigDialog2 extends JDialog {
       } else {
         if (!Lizzie.config.isShowingIndependentSub) Lizzie.frame.toggleIndependentSubBoard();
       }
-      Lizzie.config.uiConfig.putOpt("show-captured", Lizzie.config.showCaptured);
-      Lizzie.config.uiConfig.putOpt("show-winrate-graph", Lizzie.config.showWinrateGraph);
-      Lizzie.config.uiConfig.putOpt("show-variation-graph", Lizzie.config.showVariationGraph);
-      Lizzie.config.uiConfig.putOpt("show-comment", Lizzie.config.showComment);
-      Lizzie.config.uiConfig.putOpt("show-subboard", Lizzie.config.showSubBoard);
+      CoachFocusLayout.saveShownPanels(Lizzie.config);
       Lizzie.config.uiConfig.putOpt("show-coordinates", Lizzie.config.showCoordinates);
       Lizzie.config.showMoveNumber = !rdoShowMoveNumberNo.isSelected();
       Lizzie.config.onlyLastMoveNumber =

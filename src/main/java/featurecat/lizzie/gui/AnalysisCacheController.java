@@ -137,8 +137,8 @@ final class AnalysisCacheController {
     Map<AnalysisDiskCache.Key, String> analyses = new LinkedHashMap<>();
     for (BoardHistoryNode node : nodes(history.getStart())) {
       BoardData data = node.getData();
-      // Only this engine's results: not a previous engine's, nor ones stale after a komi change.
-      if (data == null || data.isChanged || !scope.engineName().equals(data.engineName)) continue;
+      // Only this network's results: not a previous one's, nor ones stale after a komi change.
+      if (data == null || data.isChanged || !scope.covers(data)) continue;
       String payload = AnalysisPayloads.primary(data);
       if (payload == null) continue;
       AnalysisDiskCache.Key key = AnalysisDiskCache.key(node, scope.namespace());

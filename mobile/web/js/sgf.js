@@ -21,6 +21,16 @@ export function pointOf(name, size) {
   return x < 0 || x >= size || !(y >= 0 && y < size) ? null : y * size + x;
 }
 
+/** The text of a file. Chinese programs still write GB18030, and often do not say so; others say what they write. */
+export function decode(bytes) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    const [, says] = /CA\s*\[\s*(big5|shift[-_]jis|euc-jp|euc-kr)/i.exec(new TextDecoder('latin1').decode(bytes.slice(0, 2000))) || [];
+    return new TextDecoder(says || 'gb18030').decode(bytes);
+  }
+}
+
 /** The record as a plain tree of properties. */
 function scan(text) {
   const root = { props: {}, next: [] };
@@ -50,7 +60,12 @@ function scan(text) {
         if (text[k] !== '[') break;
         let v = '';
         for (k++; k < text.length && text[k] !== ']'; k++) {
-          if (text[k] === '\\') k++;
+          if (text[k] === '\\') {
+            k++;
+            /* a line that only goes on in the next one of the file */
+            if (text[k] === '\r' && text[k + 1] === '\n') k++;
+            if (text[k] === '\n' || text[k] === '\r') continue;
+          }
           v += text[k] ?? '';
         }
         j = k + 1;
@@ -95,7 +110,8 @@ export function readAnalysis(text, size, toMove) {
   let at = 1;
   /* files from before engine names lost their spaces */
   while (at + 1 < head.length && !(isNumber(head[at]) && /^[0-9][0-9.,]*[kKmM]?$/.test(head[at + 1]))) at++;
-  if (at + 1 >= head.length) return null;
+  /* a result from before the position was changed is as good as none */
+  if (at + 1 >= head.length || head.includes('stale=1')) return null;
   const black = toMove === BLACK;
   const win = 100 - Number(head[at]);
   const lead = Number(head[at + 2]);
@@ -156,13 +172,12 @@ export function writeAnalysis(a, size, toMove) {
 /** Reads a record. Throws an Error with a sentence for the player when it cannot. */
 export function parse(text) {
   const top = scan(text);
-  if ((top.props.AP || []).some((v) => /foxwq/i.test(v))) fromFox(top);
+  const fox = (top.props.AP || []).some((v) => /foxwq/i.test(v));
+  if (fox) fromFox(top);
   const one = (k) => (top.props[k] || [''])[0].trim();
   const size = parseInt(one('SZ') || '19', 10);
   if (![9, 13, 19].includes(size)) throw new Error('Only 9x9, 13x13 and 19x19 boards work here.');
-  let komi = one('KM') === '' ? 7.5 : Number(one('KM'));
-  /* Fox writes 375 for 3.75 stones, which is 7.5 points */
-  if (Math.abs(komi) >= 100) komi /= 50;
+  let komi = one('KM') === '' ? 7.5 : inPoints(Number(one('KM')), fox, one('RU'));
   if (!Number.isFinite(komi) || Math.abs(komi) > 100) komi = 7.5;
   const kifu = new Kifu({
     size, komi: Math.round(komi * 2) / 2, rules: one('RU') || 'Chinese',
@@ -181,12 +196,25 @@ export function parse(text) {
   return kifu;
 }
 
+/**
+ * The komi as the desktop reads it (SGFParser): Fox writes 650 for 6.5 points and 50 for half a point, but under
+ * Chinese rules 375 for 3.75 stones, which are 7.5 points; others write 3.75, too.
+ */
+function inPoints(komi, fox, rules) {
+  let k = komi;
+  if (Math.abs(k) >= (fox ? 50 : 200)) {
+    k /= 100;
+    if (Math.abs(k) <= 4 && (!fox || /chi/i.test(rules))) k *= 2;
+  }
+  return Math.abs(k % 1) === 0.25 || Math.abs(k % 1) === 0.75 ? 2 * k : k;
+}
+
 /** 9段 and 3级 as 9d and 3k. */
 const rank = (s) => s.replace(/(\d+)\s*[段級级]/, (all, n) => n + (all.endsWith('段') ? 'd' : 'k'));
 
 /**
  * Fox writes handicap stones as moves of Black in a row, and no komi for games under Japanese rules
- * although they are played with 6.5.
+ * although they are played with 6.5. A handicap of 1 is what it says: Black begins and gives no komi.
  */
 function fromFox(top) {
   const stones = [];
@@ -200,7 +228,7 @@ function fromFox(top) {
     top.props.AB = stones.map((n) => n.props.B[0]);
     top.props.HA = [String(stones.length)];
     top.next = last.next;
-  } else if (!Number((top.props.KM || ['0'])[0])) {
+  } else if (!Number((top.props.KM || ['0'])[0]) && Number((top.props.HA || ['0'])[0]) !== 1) {
     top.props.KM = [/chi/i.test((top.props.RU || [''])[0]) ? '7.5' : '6.5'];
   }
 }
@@ -254,6 +282,8 @@ function read(kifu, from, parent) {
     if (p !== PASS && rest.length) (node.marks ||= {})[p] = { label: rest.join(':') };
   }
   for (const [k, v] of Object.entries(props)) if (!KNOWN.has(k)) (node.extra ||= {})[k] = v;
+  /* the record has one name of its own, the other one is carried along */
+  if (props.GN && (props.EV || [''])[0].trim() && props.GN[0].trim()) (node.extra ||= {}).GN = props.GN;
   return node;
 }
 
@@ -274,7 +304,9 @@ export function write(kifu) {
   if (root.board.stones.some(Boolean)) {
     out.push(list('AB', stones(root.board, BLACK)), list('AW', stones(root.board, WHITE)));
   }
+  /* black stones alone look like a handicap, after which White plays */
   if (root.toMove === WHITE) out.push('PL[W]');
+  else if (root.board.stones.some(Boolean)) out.push('PL[B]');
   const body = (node) => {
     let s = '';
     if (node.move) s += `;${node.move.colour === BLACK ? 'B' : 'W'}[${c(node.move.point)}]`;

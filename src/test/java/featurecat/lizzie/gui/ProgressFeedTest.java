@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.explorer.GameMetadata;
@@ -49,6 +50,7 @@ class ProgressFeedTest {
   private final List<OpeningDatabase.GameRef> games = new ArrayList<>();
   private final Map<Integer, Set<Integer>> kifus = new TreeMap<>();
   private Training.Log training = Training.Log.NONE;
+  private LocalDate today = TODAY;
   private final Heard view = new Heard();
   private final Library library = new Library();
   private RatingStore store;
@@ -234,7 +236,7 @@ class ProgressFeedTest {
             () -> engine.start(),
             () -> "net",
             () -> store == null ? RatingStore.open(dir.resolve(RatingEngine.FOLDER)) : store),
-        () -> TODAY,
+        () -> today,
         () -> now,
         worker,
         Runnable::run,
@@ -567,6 +569,30 @@ class ProgressFeedTest {
   }
 
   @Test
+  void whatWasEarnedStaysWhenThePlayerIsShownUnderAnotherName() {
+    in(1, 1, "me", "Lee");
+    in(1, 2, "Real Name", "Kim");
+    in(1, 3, "Real Name", "Park");
+    training = Games.puzzles(TODAY.minusDays(9), 10, 12);
+    Games.since(dir.resolve(Progress.FOLDER), "me", TODAY.minusDays(9));
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    long points = view.progress.ledger().points();
+    assertTrue(points > 12_000, "ten days of puzzles: " + points);
+    // on the page of players: "Real Name" has more games and gives the person its name
+    feed.join("Real Name", "me");
+    assertEquals("Real Name", view.progress.name());
+    assertEquals(TODAY.minusDays(9), view.progress.ledger().since());
+    assertTrue(view.progress.ledger().points() >= points);
+    assertEquals(List.of(), view.progress.fresh(), "nothing of it is news");
+    // and it is still theirs when the names are taken apart again
+    feed.names("");
+    assertEquals("me", view.progress.name());
+    assertEquals(points, view.progress.ledger().points());
+  }
+
+  @Test
   void aDeeperSearchLooksAtShallowGradesAgain() {
     in(1, 1, "me", "Lee");
     ProgressFeed feed = feed();
@@ -588,6 +614,27 @@ class ProgressFeedTest {
     feed.update();
     assertEquals(12 * 100, view.progress.ledger().on(TODAY).training());
     assertEquals(1, view.progress.ledger().days().size(), "yesterday was before the first day");
+  }
+
+  @Test
+  void whatWasTrainedWhileTheWindowWasOpenShowsOnReturn() {
+    in(1, 1, "me", "Lee");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    long before = view.progress.ledger().points();
+    Progress same = view.progress;
+    feed.returned();
+    assertSame(same, view.progress, "nothing was trained, so nothing is worked out again");
+    training = Games.puzzles(TODAY, 1, 5);
+    feed.returned();
+    assertTrue(view.progress.ledger().points() >= before + 500);
+    today = TODAY.plusDays(1);
+    feed.returned();
+    assertEquals(today, view.progress.today(), "a new day has begun");
+    featurecat.lizzie.progress.PlayDays.open(dir.resolve(Progress.FOLDER)).add(today);
+    feed.returned();
+    assertTrue(view.progress.streak().today());
   }
 
   // ---- games come in
@@ -985,6 +1032,7 @@ class ProgressFeedTest {
     feed.open("me");
     feed.update();
     List<Integer> order = new ArrayList<>();
+    Path books = dir.resolve(Progress.FOLDER).resolve("books");
     library.brings = () -> add(9, "2026-12-20", "me", "Park", "b.sgf", "");
     view.onStatus =
         () -> {
@@ -992,11 +1040,91 @@ class ProgressFeedTest {
             order.add(view.progress == null ? 0 : view.progress.games().size());
             feed.bring(List.of(dir), "My games");
           }
-          if (view.last().end() == End.ADDED) order.add(view.progress.games().size());
+          if (view.last().end() == End.ADDED) {
+            order.add(view.progress.games().size());
+            assertFalse(Files.exists(books), "half of the games say nothing for the book yet");
+          }
         };
     while (!jobs.isEmpty()) jobs.poll().run();
+    assertTrue(Files.exists(books));
     assertEquals(3, order.get(1), "two of the old ones, then what was dropped");
     assertEquals(7, view.progress.games().size(), "and the rest after it");
     assertEquals(End.NEW_GAMES, view.last().end());
+  }
+
+  /** Runs what is asked for while the second of six games is graded; the games graded by then. */
+  private int whileGrading(java.util.function.Consumer<ProgressFeed> asks, Runnable then) {
+    for (int id = 1; id <= 6; id++) add(id, "2026-12-0" + id, "me", "Lee", "a.sgf", "");
+    kifus.put(1, Set.of(1, 2));
+    Deque<Runnable> jobs = new ArrayDeque<>();
+    worker = jobs::add;
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    int[] graded = {0};
+    view.onStatus =
+        () -> {
+          boolean grading = view.last().work() == Work.GRADING;
+          if (grading && view.last().done() == 2 && graded[0] == 0) {
+            graded[0] = -1;
+            asks.accept(feed);
+          }
+          if (graded[0] == -1 && grading && view.last().done() > 2) {
+            graded[0] = view.last().done();
+            then.run();
+          }
+        };
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertEquals(6, view.progress.games().size(), "the grading goes on afterwards");
+    return graded[0];
+  }
+
+  @Test
+  void theListOfPlayersFollowsWhileGamesAreGraded() {
+    whileGrading(
+        f -> {
+          f.tick(Set.of(1));
+          f.depth(3);
+        },
+        () -> {
+          assertEquals(Set.of(1), view.people.ticked());
+          assertEquals(3, view.people.depth());
+        });
+  }
+
+  @Test
+  void namesAndPlatesDoNotWaitForTheEndOfAGrading() {
+    add(20, "2025-12-01", "Ann", "Bob", "b.sgf", "");
+    whileGrading(
+        f -> {
+          f.join("Ann", "Lee");
+          f.hang(List.of("Bob"));
+        },
+        () -> {
+          assertTrue(view.people.all().stream().noneMatch(p -> p.name().equals("Lee")));
+          assertEquals(Set.of("bob"), view.people.hung());
+        });
+  }
+
+  @Test
+  void aNewPlayerFromFoxEndsTheGradingOfTheOldOne() {
+    for (int id = 1; id <= 6; id++) add(id, "2026-12-0" + id, "me", "Lee", "a.sgf", "");
+    Deque<Runnable> jobs = new ArrayDeque<>();
+    worker = jobs::add;
+    library.brings = () -> add(9, "2026-12-20", "Kim", "Park", "fox:Kim:9", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.gradePlayer("me");
+    boolean[] once = {false};
+    view.onStatus =
+        () -> {
+          if (view.last().done() != 2 || once[0]) return;
+          once[0] = true;
+          feed.fetchPlayer("Kim");
+        };
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertEquals("Kim", view.player);
+    assertEquals(1, view.progress.games().size());
+    assertTrue(view.people.waiting() >= 3, "the others' games wait");
   }
 }

@@ -228,10 +228,13 @@ class RatingRunTest {
     records.put(1, FakeKataGo.game(120, "A", "B", "B+R", ""));
     records.put(2, FakeKataGo.game(100, "A", "B", "B+R", ""));
     run(List.of(1), new FakeKataGo(), new Heard(), 48).run(true);
-    // the app was closed in the middle of writing the next grade
+    // the app was closed in the middle of writing the next grade, half a character in
     Path file = dir.resolve("xgboost20tun.jsonl");
-    Files.writeString(
-        file, "{\"d\":\"half", StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+    byte[] half = "{\"net\":\"围".getBytes(StandardCharsets.UTF_8);
+    Files.write(
+        file,
+        java.util.Arrays.copyOf(half, half.length - 1),
+        java.nio.file.StandardOpenOption.APPEND);
 
     run(List.of(2), new FakeKataGo(), new Heard(), 48).run(true);
 

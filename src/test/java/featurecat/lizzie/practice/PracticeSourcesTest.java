@@ -11,8 +11,10 @@ import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.PlayedGame;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -65,6 +67,27 @@ class PracticeSourcesTest {
     assertArrayEquals(new boolean[] {true, false, true, false}, game.black());
     PlayedGame longer = own.next(info -> true, 100).get(10, TimeUnit.SECONDS);
     assertTrue(longer.id().startsWith("classic-"), "too short, so one of the app's own");
+    own.close();
+  }
+
+  @Test
+  void theSameGameDoesNotComeTwiceInARow() throws Exception {
+    GameShelf empty = shelf(List.of(), null);
+    Set<String> ids = new HashSet<>();
+    for (int i = 0; i < 12; i++) {
+      ids.add(empty.next(info -> true, 60).get(10, TimeUnit.SECONDS).id());
+    }
+    assertEquals(12, ids.size());
+    empty.close();
+
+    List<OpeningDatabase.GameRef> two =
+        List.of(
+            new OpeningDatabase.GameRef(1, INFO, true), new OpeningDatabase.GameRef(2, INFO, true));
+    GameShelf own = shelf(two, "(;SZ[19];B[pd];W[dd];B[pq];W[dp])");
+    Set<String> both = new HashSet<>();
+    for (int i = 0; i < 2; i++) both.add(own.next(i1 -> true, 4).get(10, TimeUnit.SECONDS).id());
+    assertEquals(Set.of("1", "2"), both);
+    assertFalse(own.next(i -> true, 4).get(10, TimeUnit.SECONDS).id().startsWith("classic-"));
     own.close();
   }
 

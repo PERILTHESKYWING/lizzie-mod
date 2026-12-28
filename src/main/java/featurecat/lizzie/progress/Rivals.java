@@ -29,7 +29,10 @@ public final class Rivals {
     Rivals r = new Rivals(folder.resolve(FILE));
     if (!Files.isRegularFile(r.file)) return r;
     try {
-      r.names.addAll(names(Files.readString(r.file, StandardCharsets.UTF_8)));
+      // a name may have a comma of its own
+      for (String name : Files.readString(r.file, StandardCharsets.UTF_8).split("[\\r\\n]+")) {
+        if (!name.isBlank()) r.names.add(name.strip());
+      }
     } catch (IOException e) {
       LOG.warn("Could not read {}", r.file, e);
     }

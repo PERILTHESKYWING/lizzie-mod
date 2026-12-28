@@ -287,7 +287,11 @@ public final class OfflineBoardAcceptanceTest {
       assertTrue(
           !Files.exists(Path.of(target + ".sgf")), "Uppercase SGF must not gain another suffix");
       if (mode < 2)
-        SwingUtilities.invokeAndWait(() -> assertEquals(target.toFile(), LizzieFrame.curFile));
+        SwingUtilities.invokeAndWait(
+            () -> {
+              assertEquals(target.toFile(), LizzieFrame.curFile);
+              assertEquals(target.getFileName().toString(), LizzieFrame.fileNameTitle);
+            });
     }
   }
 

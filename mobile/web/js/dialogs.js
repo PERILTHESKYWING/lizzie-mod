@@ -74,8 +74,9 @@ export function newGame(coach, { going = false, wish = {} } = {}) {
   }
   fit();
   return dialog(going ? 'Continue against AI' : 'New game', () => body, [['Cancel', null], ['Start', () => {
-    const k = Number(komi.value);
-    o.komi = Number.isFinite(k) && Math.abs(k) <= 100 ? Math.round(k * 2) / 2 : 7.5;
+    /* also empty when the phone does not take what was typed for a number, "6.5" where people write 6,5 */
+    const k = komi.value === '' ? NaN : Number(komi.value);
+    o.komi = Number.isFinite(k) && Math.abs(k) <= 100 ? Math.round(k * 2) / 2 : usual();
     set({ opponent: o });
     return o;
   }, true]]);
@@ -159,17 +160,24 @@ export function foxGames(pc) {
   const input = el('input', { type: 'text', inputmode: 'text', value: settings.fox, placeholder: 'Fox name, ID or share link', autocomplete: 'off', spellcheck: false });
   const list = el('div', { className: 'list' });
   const say = (text) => list.replaceChildren(el('p', {}, text));
+  /* a name may take long to be looked up; what was asked for meanwhile stays */
+  let turn = 0;
   return dialog('Fox Kifu', (close) => {
     const open = async (id) => {
+      const mine = ++turn;
       say('Loading the game…');
       try {
-        close({ sgf: await fox.sgf(id) });
+        const sgf = await fox.sgf(id);
+        if (mine === turn) close({ sgf });
       } catch (error) {
-        say(error.message);
+        if (mine === turn) say(error.message);
       }
     };
     const more = async (uid, after) => {
+      const mine = turn;
       const games = await fox.games(uid, after);
+      if (mine !== turn) return -1;
+      if (after === '0') list.replaceChildren();
       for (const g of games) {
         list.append(el('div', {}, el('button', { type: 'button', onclick: () => open(g.id) },
           el('b', {}, `${g.black} ${g.blackRank} – ${g.white} ${g.whiteRank}`),
@@ -178,7 +186,8 @@ export function foxGames(pc) {
       if (games.length >= 20) {
         const next = el('button', { type: 'button', className: 'pill', onclick: async () => {
           next.remove();
-          await more(uid, games[games.length - 1].id).catch((error) => list.append(el('p', {}, error.message)));
+          await more(uid, games[games.length - 1].id).then((n) => n || list.append(el('p', {}, 'These are all of them.')),
+            (error) => list.append(el('p', {}, error.message)));
         } }, 'More games');
         list.append(next);
       }
@@ -194,18 +203,19 @@ export function foxGames(pc) {
         return;
       }
       input.blur();
+      const mine = ++turn;
       say('Loading…');
       try {
         const uid = await fox.uidOf(name, pc);
+        if (mine !== turn) return;
         if (!uid) {
           say(`Fox has no player called ${name}.`);
           return;
         }
         set({ fox: name });
-        list.replaceChildren();
         if (!(await more(uid, '0'))) say('Fox shows no games for this account.');
       } catch (error) {
-        say(error.message);
+        if (mine === turn) say(error.message);
       }
     };
     if (settings.fox) search();

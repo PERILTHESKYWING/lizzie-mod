@@ -32,8 +32,11 @@ import featurecat.lizzie.training.HumanSlTrainingSession;
 import featurecat.lizzie.training.MoveVerdict;
 import featurecat.lizzie.training.PositionReview;
 import featurecat.lizzie.training.TrainingMode;
+import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -344,6 +347,23 @@ class HumanSlGameControllerIntegrationTest {
 
       assertTrue(controller.isGameOver());
       assertEquals("W+2.5", Lizzie.board.getHistory().getGameInfo().getResult());
+    }
+  }
+
+  @Test
+  void settingsSavedDuringTheGameKeepTheWinrateOnCandidates() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.config.uiConfig = new org.json.JSONObject();
+      Lizzie.config.showWinrateInSuggestion = true;
+      HumanSlGameController controller = env.startCoach(new BlockingHumanSlRunner());
+      // What the settings window writes when it is saved now.
+      Lizzie.config.uiConfig.put(
+          "show-winrate-in-suggestion", Lizzie.config.showWinrateInSuggestion);
+
+      controller.abort();
+
+      assertTrue(Lizzie.config.showWinrateInSuggestion);
+      assertTrue(Lizzie.config.uiConfig.getBoolean("show-winrate-in-suggestion"));
     }
   }
 
@@ -918,6 +938,28 @@ class HumanSlGameControllerIntegrationTest {
   }
 
   @Test
+  void afterTheLastMoveTheAnalysisWaitsForTheGameToBeFinished() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.leelaz = new TrackingLeelaz();
+      HumanSlGameController controller =
+          env.startCoach(new BlockingHumanSlRunner(), TrainingMode.LIVE_FEEDBACK);
+      List<String> messages = new ArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+
+      SwingUtilities.invokeAndWait(
+          () -> {
+            controller.resign();
+            Lizzie.frame.togglePonderMannul();
+            Lizzie.frame.togglePolicy();
+          });
+
+      // "Hidden until the game ends" would be wrong: it has ended, and the panel is still open.
+      String finishFirst = Lizzie.resourceBundle.getString("HumanSlGame.finishFirst");
+      assertEquals(List.of(finishFirst, finishFirst), messages);
+    }
+  }
+
+  @Test
   void theCandidatePlayedFromTheKeyboardIsThePlayersMove() throws Exception {
     try (CoachEnvironment env = CoachEnvironment.open()) {
       env.allowStonePlacement();
@@ -932,6 +974,32 @@ class HumanSlGameControllerIntegrationTest {
       SwingUtilities.invokeAndWait(() -> GameEditGuard.play(new int[] {3, 3}));
       assertEquals(1, Lizzie.board.getHistory().getMoveNumber());
     }
+  }
+
+  @Test
+  void theHintToOpenAGameIsNotOnTheBoardOfAGameThatStarts() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      assertTrue(openAGameHintShows(), "an empty board says how to begin");
+
+      env.startCoach(new BlockingHumanSlRunner());
+
+      assertFalse(openAGameHintShows(), "the first move of the game is awaited");
+    }
+  }
+
+  private static boolean openAGameHintShows() {
+    Font before = LizzieFrame.uiFont;
+    BufferedImage board = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = board.createGraphics();
+    try {
+      LizzieFrame.uiFont = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+      EmptyBoardHint.paintOnMainBoard(g, true, List.of(), 0, 0, 400, 400);
+    } finally {
+      g.dispose();
+      LizzieFrame.uiFont = before;
+    }
+    return java.util.Arrays.stream(board.getRGB(0, 0, 400, 400, null, 0, 400))
+        .anyMatch(pixel -> pixel != 0);
   }
 
   @Test
@@ -954,16 +1022,18 @@ class HumanSlGameControllerIntegrationTest {
             pressKey(KeyEvent.VK_HOME, KeyEvent.CTRL_DOWN_MASK);
             pressKey(KeyEvent.VK_RIGHT, rotate);
             pressKey(KeyEvent.VK_ENTER, 0);
+            pressKey(KeyEvent.VK_N, 0);
+            pressKey(KeyEvent.VK_E, KeyEvent.ALT_DOWN_MASK);
             Lizzie.frame.tryPlay(true);
             Lizzie.frame.newEmptyBoard();
             Lizzie.frame.genmove();
             Lizzie.frame.toggleSetupMode();
           });
 
-      String finishFirst = Lizzie.resourceBundle.getString("GrillMe.coachActive");
+      String finishFirst = Lizzie.resourceBundle.getString("HumanSlGame.finishFirst");
       List<String> expected =
           new ArrayList<>(List.of(Lizzie.resourceBundle.getString("HumanSlGame.deleteBlocked")));
-      expected.addAll(java.util.Collections.nCopies(7, finishFirst));
+      expected.addAll(java.util.Collections.nCopies(9, finishFirst));
       assertEquals(expected, messages);
       assertSame(history, Lizzie.board.getHistory());
       assertSame(position, history.getCurrentHistoryNode());
@@ -1285,6 +1355,30 @@ class HumanSlGameControllerIntegrationTest {
       assertTrue(onEventThread(controller::isHumanTurn));
       assertTrue(onEventThread(() -> controller.judgedMoves().feedback().isEmpty()));
       assertEquals(0, engine.forwardedUndos.get(), "retry must not undo the isolated main engine");
+    }
+  }
+
+  @Test
+  void aHintWithoutAnAnswerFromTheEngineClosesAndCanBeAskedForAgain() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner);
+      List<String> messages = new CopyOnWriteArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+      SwingUtilities.invokeAndWait(controller::hint);
+
+      // The review of the first position comes back empty: the card must not wait forever.
+      if (messages.isEmpty()) SwingUtilities.invokeAndWait(controller::hint);
+      assertTrue(awaitCondition(() -> !messages.isEmpty(), Duration.ofSeconds(5)));
+      SwingUtilities.invokeAndWait(() -> {});
+      assertFalse(onEventThread(() -> controller.assist().isHintOpen()));
+
+      runner.reviewWith(blunderReview());
+      SwingUtilities.invokeAndWait(controller::hint);
+      assertTrue(
+          awaitCondition(
+              () -> onEventThread(() -> controller.assist().hintStep() == CoachAssist.Hint.AREA),
+              Duration.ofSeconds(5)));
     }
   }
 

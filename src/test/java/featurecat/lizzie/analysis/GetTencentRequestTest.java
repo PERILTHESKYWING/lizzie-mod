@@ -3,7 +3,11 @@ package featurecat.lizzie.analysis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.gui.TencentKifuDownload;
+import java.lang.reflect.Field;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
+import sun.misc.Unsafe;
 
 public class GetTencentRequestTest {
 
@@ -36,5 +40,29 @@ public class GetTencentRequestTest {
     assertEquals(
         "https://happyapp.huanle.qq.com/cgi-bin/CommonMobileCGI/TXWQFetchChess?chessid=1778996477030103932",
         url);
+  }
+
+  /** The window waits for an answer of some kind; without one it stayed busy until a restart. */
+  @Test
+  void anEmptyAnswerIsReportedAsAFailure() throws Exception {
+    Field unsafe = Unsafe.class.getDeclaredField("theUnsafe");
+    unsafe.setAccessible(true);
+    Window window = (Window) ((Unsafe) unsafe.get(null)).allocateInstance(Window.class);
+    GetTencentRequest request = new GetTencentRequest(window);
+    try {
+      request.emit(" ");
+      assertEquals(1, new JSONObject(window.received).getInt("result"));
+    } finally {
+      request.shutdown();
+    }
+  }
+
+  private static class Window extends TencentKifuDownload {
+    String received;
+
+    @Override
+    public void receiveResult(GetTencentRequest source, String string) {
+      received = string;
+    }
   }
 }

@@ -811,7 +811,7 @@ public final class HumanSlGameController implements CoachGame {
   }
 
   void showGameFirstHint() {
-    notifier.accept(text("GrillMe.coachActive", "Finish the AI Coach game first."), 3);
+    notifier.accept(text("HumanSlGame.finishFirst", "Finish the AI Coach game first."), 3);
   }
 
   public void showDeleteBlockedHint() {
@@ -1607,6 +1607,10 @@ public final class HumanSlGameController implements CoachGame {
   private void onReviewChanged() {
     if (reviewer != null) {
       assist.reviewArrived(reviewer.currentReview(liveNode));
+      if (reviewer.failed(liveNode) && assist.hintStep() == CoachAssist.Hint.WAITING) {
+        assist.closeHint(); // pressing it again asks again
+        notifier.accept(text("HumanSlGame.aiMoveFailed", "The AI did not respond."), 4);
+      }
     }
     updateTrainingBar();
   }
@@ -1695,6 +1699,7 @@ public final class HumanSlGameController implements CoachGame {
     if (!canHint() || !atLiveGame()) {
       return;
     }
+    if (reviewer.failed(liveNode)) reviewPlayerTurn();
     assist.hint(reviewer.currentReview(liveNode));
     updateTrainingBar();
   }
@@ -1897,6 +1902,10 @@ public final class HumanSlGameController implements CoachGame {
         Lizzie.config.analyzeWhite = analyzeWhiteBefore;
         Lizzie.config.showWinrateGraph = showWinrateGraphBefore;
         Lizzie.config.showWinrateInSuggestion = showWinrateInSuggestionBefore;
+        if (!config.mode.isLiveAnalysis() && Lizzie.config.uiConfig != null) {
+          // The settings window, saved during the game, wrote down what was only hidden.
+          Lizzie.config.uiConfig.put("show-winrate-in-suggestion", showWinrateInSuggestionBefore);
+        }
         Lizzie.config.showKataGoEstimate = showKataGoEstimateBefore;
         if (Lizzie.frame != null) {
           Lizzie.frame.isShowingPolicy = showingPolicyBefore;

@@ -64,7 +64,11 @@ final class ProgressTitlesPage extends ProgressPage {
             : data.ledger().points();
     super.show(progress);
     if (looked == null) looked = title();
-    if (isShowing()) enter();
+    if (!isShowing() || before == data.ledger().points()) return;
+    // figures come every few seconds while games are graded: only a new title lays its shape
+    Title was = looked;
+    count();
+    if (looked != was) lay(false);
   }
 
   private Title title() {
@@ -74,6 +78,12 @@ final class ProgressTitlesPage extends ProgressPage {
   @Override
   void enter() {
     if (data == null) return;
+    count();
+    lay(false);
+  }
+
+  /** Counts on to the points of today, and climbs to a title that is new. */
+  private void count() {
     int was = (int) host.seen().number("title", title().ordinal());
     from = was < title().ordinal() ? Title.values()[Math.max(0, was)] : null;
     if (from != null) looked = title();
@@ -81,7 +91,6 @@ final class ProgressTitlesPage extends ProgressPage {
     host.seen().put("points", data.ledger().points());
     landed = false;
     play(from == null ? 900 : CLIMB_MILLIS + 900);
-    lay(false);
   }
 
   @Override
@@ -386,12 +395,10 @@ final class ProgressTitlesPage extends ProgressPage {
 
   static String name(ProgressTexts texts, Records.Span span, Records.Line l, LocalDate today) {
     boolean thisYear = l.from().getYear() == today.getYear();
+    String day = thisYear ? texts.day(l.from()) : texts.dayAndYear(l.from());
     return switch (span) {
-      case DAY ->
-          l.now()
-              ? texts.get("today")
-              : thisYear ? texts.day(l.from()) : texts.dayAndYear(l.from());
-      case WEEK -> l.now() ? texts.get("week.this") : texts.format("week.of", texts.day(l.from()));
+      case DAY -> l.now() ? texts.get("today") : day;
+      case WEEK -> l.now() ? texts.get("week.this") : texts.format("week.of", day);
       case MONTH -> texts.month(java.time.YearMonth.from(l.from()));
     };
   }

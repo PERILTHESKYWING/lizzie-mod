@@ -103,6 +103,9 @@ public final class AnswerLog implements AutoCloseable {
   /** In the order of the file: those of another device stand where they came in. */
   private final List<Answer> arrived = new ArrayList<>();
 
+  /** The file ends in the middle of a line: the next answer must not be glued to it. */
+  private boolean cutOff;
+
   private final ExecutorService writer =
       Executors.newSingleThreadExecutor(
           r -> {
@@ -121,14 +124,16 @@ public final class AnswerLog implements AutoCloseable {
   public AnswerLog(Path file, Runnable added) {
     this.file = file;
     this.added = added;
-    arrived.addAll(lines(file));
+    String text = text(file);
+    cutOff = !text.isEmpty() && !text.endsWith("\n");
+    arrived.addAll(lines(text));
     answers.addAll(arrived);
     sort(answers);
   }
 
   /** The answers in {@code file}, the oldest first, for whoever only wants to look. */
   public static List<Answer> read(Path file) {
-    List<Answer> answers = lines(file);
+    List<Answer> answers = lines(text(file));
     sort(answers);
     return answers;
   }
@@ -137,20 +142,26 @@ public final class AnswerLog implements AutoCloseable {
     answers.sort(Comparator.comparing(Answer::at));
   }
 
-  private static List<Answer> lines(Path file) {
-    List<Answer> answers = new ArrayList<>();
-    if (!Files.exists(file)) return answers;
+  /** What the file holds; a character that a crash cut in two spoils its own line only. */
+  private static String text(Path file) {
+    if (!Files.exists(file)) return "";
     try {
-      for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-        if (line.isBlank()) continue;
-        try {
-          answers.add(Answer.read(line));
-        } catch (JSONException | java.time.DateTimeException e) {
-          LOG.warn("Skipped an answer that cannot be read", e); // such as a line cut off by a crash
-        }
-      }
+      return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
     } catch (IOException e) {
       LOG.warn("The answers in {} could not be read", file, e);
+      return "";
+    }
+  }
+
+  private static List<Answer> lines(String text) {
+    List<Answer> answers = new ArrayList<>();
+    for (String line : text.split("\n")) {
+      if (line.isBlank()) continue;
+      try {
+        answers.add(Answer.read(line));
+      } catch (JSONException | java.time.DateTimeException e) {
+        LOG.warn("Skipped an answer that cannot be read", e); // such as a line cut off by a crash
+      }
     }
     return answers;
   }
@@ -211,10 +222,11 @@ public final class AnswerLog implements AutoCloseable {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Files.writeString(
                 file,
-                lines,
+                (cutOff ? "\n" : "") + lines,
                 StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE,
                 StandardOpenOption.APPEND);
+            cutOff = false;
           } catch (IOException e) {
             LOG.warn("An answer could not be saved", e);
           }

@@ -2,18 +2,25 @@ package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.mygames.MyGame;
+import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.GameMovesTest;
+import java.awt.event.MouseEvent;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class MyGamesHomeTest {
   private final FakeStudyDesk desk =
@@ -131,6 +138,46 @@ class MyGamesHomeTest {
         });
     assertEquals("me", desk.settings.text(MyGamesHome.NAME_KEY, ""));
     assertEquals("me", desk.myGames.account());
+  }
+
+  @Test
+  void newsOfTheGamesDoesNotTakeTheNameFieldFromWhoWritesInIt() throws Exception {
+    MyGamesTool tool = StudyEdt.get(home::tool);
+    AtomicInteger left = new AtomicInteger();
+    StudyEdt.run(
+        () -> {
+          tool.opened();
+          tool.nameField().addHierarchyListener(event -> left.incrementAndGet());
+          tool.nameField().setText("m");
+          tool.show();
+          assertEquals(0, left.get());
+          assertEquals("m", tool.nameField().getText());
+        });
+  }
+
+  @Test
+  void aRowStaysUnderTheFingerWhileGamesAreAnalysed(@TempDir Path folder) throws Exception {
+    Files.writeString(
+        folder.resolve("games.jsonl"),
+        "{\"account\":\"me\",\"id\":\"g1\",\"date\":\"2026-12-20\",\"black\":true,\"opponent\":\"Rival\",\"rank\":\"3d\",\"result\":\"LOST\",\"moves\":120,\"state\":\"READY\",\"mistakes\":[],\"opened\":true}\n");
+    desk.settings.put(MyGamesHome.NAME_KEY, "me");
+    desk.myGames.close();
+    desk.myGames = new MyGames(folder, new NoFox(), desk.engine);
+    MyGamesTool tool = StudyEdt.get(() -> new MyGamesHome(desk, panel, () -> listOpened++).tool());
+    StudyEdt.run(
+        () -> {
+          tool.opened();
+          MyGameRow row = tool.rows().get(0);
+          tool.show();
+          assertSame(row, tool.rows().get(0));
+          press(row);
+        });
+    assertEquals("g1.sgf", desk.opened.getFileName().toString());
+  }
+
+  private static void press(MyGameRow row) {
+    row.dispatchEvent(
+        new MouseEvent(row, MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false, MouseEvent.BUTTON1));
   }
 
   @Test

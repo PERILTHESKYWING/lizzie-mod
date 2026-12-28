@@ -8,6 +8,7 @@ import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -82,20 +83,12 @@ class MenuShortcutKeysTest {
       Lizzie.config = allocate(FloatBoardConfig.class);
       Lizzie.config.isShowingIndependentMain = true;
       Lizzie.frame = allocate(BoardWindowFrame.class);
-      for (boolean fromBoardWindow : new boolean[] {false, true}) {
+      for (KeyListener window :
+          List.of(new Input(), new InputIndependentMainBoard(), new InputIndependentSubboard())) {
         List<String> done = new ArrayList<>();
         ((FloatBoardConfig) Lizzie.config).done = done;
         ((BoardWindowFrame) Lizzie.frame).done = done;
-        KeyEvent altQ =
-            new KeyEvent(
-                new JLabel(),
-                KeyEvent.KEY_PRESSED,
-                0,
-                InputEvent.ALT_DOWN_MASK,
-                KeyEvent.VK_Q,
-                KeyEvent.CHAR_UNDEFINED);
-        if (fromBoardWindow) new InputIndependentMainBoard().keyPressed(altQ);
-        else new Input().keyPressed(altQ);
+        window.keyPressed(alt(KeyEvent.VK_Q));
         assertEquals("mode 0", done.get(0));
         assertFalse(done.contains("board window closed"));
       }
@@ -103,6 +96,30 @@ class MenuShortcutKeysTest {
       Lizzie.config = config;
       Lizzie.frame = frame;
     }
+  }
+
+  @Test
+  void theSmallBoardsWindowListensToTheKeyThatClosesIt() throws Exception {
+    LizzieFrame frame = Lizzie.frame;
+    try {
+      BoardWindowFrame shown = allocate(BoardWindowFrame.class);
+      shown.done = new ArrayList<>();
+      Lizzie.frame = shown;
+      new InputIndependentSubboard().keyPressed(alt(KeyEvent.VK_A));
+      assertEquals(List.of("small board"), shown.done);
+    } finally {
+      Lizzie.frame = frame;
+    }
+  }
+
+  private static KeyEvent alt(int key) {
+    return new KeyEvent(
+        new JLabel(),
+        KeyEvent.KEY_PRESSED,
+        0,
+        InputEvent.ALT_DOWN_MASK,
+        key,
+        KeyEvent.CHAR_UNDEFINED);
   }
 
   /** The main window without a board of its own: "Independent main board". */
@@ -130,6 +147,11 @@ class MenuShortcutKeysTest {
     @Override
     public void toggleIndependentMainBoard() {
       done.add("board window closed");
+    }
+
+    @Override
+    public void toggleIndependentSubBoard() {
+      done.add("small board");
     }
 
     @Override

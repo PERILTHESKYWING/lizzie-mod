@@ -68,10 +68,12 @@ final class StudyCard extends JPanel {
     agree = StudyButton.main(yes, () -> answer(agreed));
     column.put(StudyRow.natural(20, agree, StudyButton.words(no, () -> answer(refused))), 14);
     int height = column.heightFor(WIDTH) + 30;
+    // a phone is hardly wider than the card
+    int edge = Math.min(EDGE, (window.width - WIDTH) / 2);
     Rectangle rest =
         new Rectangle(
-            window.x + window.width - WIDTH - EDGE,
-            window.y + window.height - height - EDGE,
+            window.x + window.width - WIDTH - edge,
+            window.y + window.height - height - edge,
             WIDTH,
             height);
     if (getParent() != null) {

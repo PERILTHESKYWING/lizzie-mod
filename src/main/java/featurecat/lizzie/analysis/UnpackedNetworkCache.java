@@ -121,6 +121,7 @@ public final class UnpackedNetworkCache {
   private final Set<Path> verified = ConcurrentHashMap.newKeySet();
   private final Set<String> failedPrograms = ConcurrentHashMap.newKeySet();
   private final Set<String> silentPrograms = ConcurrentHashMap.newKeySet();
+  private final Set<Process> watched = ConcurrentHashMap.newKeySet();
 
   UnpackedNetworkCache(
       Path directory, VersionProbe versionProbe, Scheduler scheduler, LongSupplier clockMillis) {
@@ -147,6 +148,7 @@ public final class UnpackedNetworkCache {
       builder.command(rewritten);
       long startedAt = clockMillis.getAsLong();
       return process -> {
+        watched.add(process);
         if (process.isAlive()) process.onExit().thenAccept(p -> ended(p, command, startedAt));
         else ended(process, command, startedAt);
       };
@@ -156,7 +158,17 @@ public final class UnpackedNetworkCache {
     }
   }
 
+  /**
+   * Says that Lizzie itself ends {@code process} now, so its exit code (an error for a killed
+   * process) says nothing about the copy it was started with. Returns the process.
+   */
+  public Process stopping(Process process) {
+    watched.remove(process);
+    return process;
+  }
+
   private void ended(Process process, List<String> command, long startedAt) {
+    if (!watched.remove(process)) return;
     long after = clockMillis.getAsLong() - startedAt;
     int exit = process.exitValue();
     if (exit != 0 && after < START_FAILURE_MILLIS && failedPrograms.add(command.get(0))) {

@@ -157,7 +157,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   /** Comes to the front, at a page. */
   void toFront(ProgressNav.Place at) {
     if (at != null) {
-      wanted = at;
+      wanted = data == null ? at : null;
       go(at);
     }
     if (dialog != null) dialog.toFront();
@@ -179,6 +179,11 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
     dialog.addWindowListener(
         new java.awt.event.WindowAdapter() {
+          @Override
+          public void windowActivated(java.awt.event.WindowEvent e) {
+            if (feed != null) feed.returned();
+          }
+
           @Override
           public void windowClosed(java.awt.event.WindowEvent e) {
             page().leave();
@@ -588,7 +593,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     nav.show(progress);
     for (ProgressPage p : pages.values()) p.show(progress);
     one.show(progress);
-    nav.fresh(feats.news() > 0);
+    nav.fresh(feats.news() > 0 && page() != feats); // there they are pinned on at once
     if (!first) {
       side.setVisible(film == null);
       return;

@@ -1,0 +1,115 @@
+- Bug hunt over the whole app and the phone app: 114 fixes.
+  - Progress: After a crash while saving, Progress keeps every earlier training answer and grade, and the next answer is no longer lost.
+  - Progress: Joining two of your names no longer resets your points, title and achievements in Progress.
+  - Progress: The last seven days in Progress no longer show a rest day as missed when your row of days goes on.
+  - Progress: Progress reads results written in traditional Chinese, Japanese and Korean, and "2又1/4子" is no longer a half-point win.
+  - Progress: A kifu dated in the future no longer brings an achievement for climbing a rank.
+  - Progress: Your list of player names is read however Notepad saved it, and joining two players no longer replaces a list that could not be read.
+  - Progress: Progress no longer starts from zero when its file was locked by another program for a moment.
+  - Progress: Players written with a comma ("Lee, Sedol") can be joined with another name and get their plate on the wall.
+  - Progress: "Your best days" in Progress no longer lists days with 0 points.
+  - Progress: Progress shows your new points and achievements as soon as you come back to its window after training.
+  - Progress: Training the same position again a week later earns points at any time of that day.
+  - Progress: Dropping a kifu while Progress grades many games no longer gives achievements from a half-finished level.
+  - Progress: In Progress, choosing "All" on the overview shows the whole list of games instead of cutting it off.
+  - Progress: In Progress, the Players page reacts at once (order, depth, collections, plates, names) while games are being graded, and ticking two collections quickly keeps both.
+  - Progress: The Month page in Progress has room for months with many games: achievements no longer hang over the edge of the card.
+  - Progress: Cards for new achievements no longer stop appearing after a training window was closed while the mouse was on one.
+  - Progress: In Progress, the golden dot no longer announces achievements you have just watched arrive.
+  - Progress: The list of names in Progress no longer jumps to the top while games are being fetched.
+  - Progress: Pressing Esc in the player search of Progress clears the search instead of closing the window.
+  - Progress: The Titles and Achievements pages of Progress no longer restart their animations every few seconds while games are graded.
+  - Progress: The wall of name plates opens where your own plate hangs, and low kyu grades no longer overlap their own label.
+  - Progress: In Progress, games and best weeks from earlier years now show the year.
+  - Progress: The Players list in Progress no longer draws a rising or falling line from only two or three graded games.
+  - Progress: Progress: on the overview a long opponent's name is cut instead of being written over the line next to it.
+  - Progress: Progress: hanging a player on the wall shows the plate falling into place again, without a blink of the graph.
+  - Phone app: Fox games under Japanese rules open with 6.5 komi instead of 13, and games without komi stay without.
+  - Phone app: Games are saved again after the app was in the background for a while; before, saving could fail until the app was closed.
+  - Phone app: Undo works in a game against the AI after the app was closed in between, and no longer deletes the rest of an opened game.
+  - Phone app: Game records keep who plays first, their name and Taiwanese, Japanese and Korean characters, and editing the info of a Korean-rules game no longer asks to clear its analysis.
+  - Phone app: Numbers of the old komi no longer come back after Clear analysis or a change of komi.
+  - Phone app: Deleting the last move of a game against the AI no longer leaves the game stuck.
+  - Phone app: Tapping a move in Moves or Problem moves works while KataGo is analysing.
+  - Phone app: Tapping a button twice by accident no longer places a stone on the board behind it.
+  - Phone app: After going back in a game against the AI and playing differently, analysis and Grill Me look at the game you really played.
+  - Phone app: Searching for another Fox player before the first list has come no longer mixes the games of both.
+  - Phone app: Opening a file on an iPhone no longer sometimes does nothing after you picked it.
+  - Phone app: Pressing Resign after the AI has already given up no longer turns your win into a loss.
+  - Phone app: Leaving the komi of a new game empty gives the usual komi instead of none.
+  - Phone app: The colours of moves on the board, in the graph and in the tree are the same as on the computer.
+  - Phone app: The Fox game list says when there are no more games.
+  - Phone app: The phone no longer loses your drill answers when its storage is not ready at the start.
+  - Phone app: On the phone alone, "How big is it?", "Can I tenuki?" and "Sente or gote" now answer in seconds instead of minutes.
+  - Phone app: On the phone, pressing Enter while writing a Chinese Fox name no longer searches for the unfinished name.
+  - Phone app: Phone app: showing the tsumego solver's line on the board no longer replaces the moves of the game; it is added as a branch.
+  - Phone app: Phone app: Player strength no longer gives levels for games with handicap or on small boards.
+  - Phone app: Phone app: words of the last question or film no longer stay on the screen in the training tools.
+  - Phone app: Phone app: "Show me" on the card about new Fox games opens the list.
+  - Sgf: Old game files with Chinese, Japanese or accented player names no longer show garbled names.
+  - Sgf: Game files from other programs open completely: passes written as tt, setup stones given as rectangles, text-only pages, komi with a comma, files with several games (the first opens) and files that were cut off.
+  - Sgf: Game files with an empty or wrong move number (MN) open.
+  - Sgf: Game files that write their properties in small letters open with their moves.
+  - Sgf: Comments wrapped by other programs no longer break in the middle of words.
+  - Board: Rotating or flipping a game keeps its handicap stones, players, marks and analysis; exchanging black and white keeps everything but the analysis.
+  - Board: Deleting, recolouring, moving or inserting a stone no longer mixes up variations, removes handicap stones or loses comments and analysis.
+  - Board: Going to a move number lands on the right move in games with stones set up in the middle.
+  - Board: Prisoners are counted right when a move removes the player's own stones, and passing into a recorded pass shows it at once.
+  - Board: Move numbers stay right after setting a main branch or moving a variation up or down, and the mistake list follows at once.
+  - Board: Undo and "try play" no longer make the app forget which file is open, and undoing during a trial no longer loses the real game.
+  - Board: Closing the app while trying moves no longer loses the rest of the game.
+  - Board: Stepping to another move or opening a game closes the score count instead of leaving old marks on the board.
+  - Board: Playing the other colour on the point of the game's next move starts a variation instead of showing the wrong stone.
+  - Board: Cancelling "delete branch" leaves you at the move you were looking at.
+  - Board: After Undo in a game with handicap stones, KataGo analyses the position on the board again; before, it had lost the handicap stones.
+  - Gib: GIB files open correctly over a small board, with their result and date, and a damaged one no longer clears the board or switches off analysis.
+  - Save: Save no longer overwrites a file that failed to open, and remembers the file after undo, after trying moves out and for games opened from Open recent.
+  - Save: Quick saves and the automatically kept game now work in an installed app, and after a crash the app goes on with the game you were in, not with an older one.
+  - Save: Games against the engine are saved also when a player's name has characters Windows does not allow in file names, and never as an empty or different game.
+  - Save: After Save as the window title shows the new file's name.
+  - Analysis: Analysing several files in one go works through all of them again: a broken file is skipped, every game keeps its own komi, and stopping a batch no longer blocks other analysis until a restart.
+  - Analysis: After cancelling a lightning analysis the engine on the board goes on thinking, its progress window no longer gets stuck just before the end, and pressing Ctrl+B again shows the running analysis instead of starting it twice.
+  - Analysis: When several files are analysed in one go, each is analysed by its own rules, not by those of the file before it.
+  - Analysis: Games with an unusual komi such as 7.3 can be analysed; the nearest whole or half komi is used.
+  - Analysis: Stopping the automatic analysis of all branches leaves the board on the position it was at.
+  - Analysis: Results of lightning, quick and whole-game analysis are remembered: opening the game again shows them without analysing it once more.
+  - Analysis: Analysing several files in one go also works through all of them when the current engine is used for it.
+  - Menu: Menus no longer show wrong keyboard shortcuts, and Alt+Q gives the main window its board back.
+  - Menu: Clearing the markup on the board no longer deletes the event, place and other details of the game.
+  - Menu: Right-click: removing one point from the points to analyse keeps the others, and Clear is there whenever a limit is set.
+  - Menu: Game menu items for stopping or pausing a game are greyed out while no such game is running.
+  - Menu: The toolbar's PDA field no longer takes values that KataGo refuses.
+  - Menu: Alt+Q and Alt+A also work while the small board's own window is in front.
+  - Coach: Space, the toolbar and the menus no longer end or break an AI Coach game; what has to wait says so.
+  - Coach: In AI Coach the clocks stop when the game ends and no longer swap while you look back through the moves, and Retry works from there.
+  - Coach: A game played from a loaded kifu no longer changes that kifu's result, and the AI Coach panel notices when the AI passes.
+  - Coach: Saving the settings during an AI Coach game or Grill Me no longer switches the side panels off for the next start.
+  - Coach: A new AI Coach game after looking at a Japanese kifu starts with the right komi (7.5 under Chinese rules, not 6.5).
+  - Coach: In AI Coach, Retry works again after the opponent's KataGo crashed or was too slow once.
+  - Coach: The AI Coach's hint no longer waits forever when the engine did not answer.
+  - Coach: Texts in the AI Coach panel (the result, who plays, where the win chance comes from) are no longer cut off.
+  - Coach: Pressing N during an AI Coach game no longer ends it.
+  - Coach: AI Coach can start from a set-up position such as a problem or handicap stones.
+  - Coach: AI Coach: hints, rating names and the opponent's character are shown in full.
+  - Coach: AI Coach: a new game after a problem or another game is played with the komi of your rules, not with komi 0.
+  - Coach: AI Coach: the hint to open a game no longer lies on the board when a coach game starts.
+  - Coach: AI Coach: the summary no longer says "1 key mistakes".
+  - Coach: AI Coach setup: your colour comes back when you take the handicap away again.
+  - Marks: Stones of a problem or a handicap can be marked with letters, numbers and shapes, and labels with : or ] show their whole text.
+  - Open: The window title keeps the players' names when a file could not be opened.
+  - Study: "Ask why" names the right stones on 9x9 and 13x13 boards.
+  - Study: Changing your name in "My Fox games" works while games are still being analysed; the field no longer loses the cursor.
+  - Study: My Fox games: tapping a game works on the first try while games are being analysed (phone app).
+  - Study: Screen readers read the rows of the training tools as they are shown.
+  - Engine-match: An engine match started from opening files no longer uses the game on the board in place of a file that could not be opened.
+  - Tencent: Games opened from the Tencent list are analysed with their own komi.
+  - Tencent: The Tencent game list can go on after a page failed to load, and no longer stays busy for good after an empty answer.
+  - Fox: Searching Fox or Tencent for a name that does not exist no longer leaves the last player's games under it.
+  - Engine: Engines start fast again after one was stopped within ten seconds of its start (AI Coach setup closed, quick analysis done early).
+  - Yike: While following a Yike live game you can go back and try moves without being thrown to the newest move or losing them, and the result shows when the game ends.
+  - Online: Opening an online link that is wrong or cannot be reached no longer empties the board; it says what went wrong.
+  - Online: A wrong online link no longer disturbs the live game that is being followed.
+  - Fox-live: Following a live Fox game stops when you open another game (which is no longer replaced when the room closes), shows the result, and take-backs keep your variations.
+  - Fox-live: Following a Fox game no longer hangs at "Connecting" when Fox does not answer.
+  - Ogs: OGS players are found whatever capitals are typed.
+  - Practice: Practice: the same game no longer comes up twice in a row.

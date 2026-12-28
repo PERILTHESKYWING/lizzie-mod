@@ -183,7 +183,8 @@ button:disabled { opacity: .4; }
 #control .analyze.on { background: var(--green); border-color: var(--green); color: #fff; }
 
 /* menus and dialogs */
-.menu-back { position: fixed; inset: 0; z-index: 5; }
+.picker { position: fixed; top: -100px; }
+.menu-back, .shield { position: fixed; inset: 0; z-index: 5; }
 .menu { position: absolute; min-width: 236px; max-width: calc(100vw - 8px); overflow: auto; padding: 5px 0; background: #fff; border: 1px solid #c9ced5; border-radius: 0 0 10px 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
 .menu button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 16px 0 6px; border: 0; background: none; text-align: left; font-size: 16px; }
 .menu button:active { background: var(--tint); }

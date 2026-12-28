@@ -165,6 +165,10 @@ class PlayerRatingsTest {
     assertEquals(-1, PlayerRatings.outcome("w+0.5"));
     assertEquals(1, PlayerRatings.outcome("黑中盘胜"));
     assertEquals(-1, PlayerRatings.outcome("白胜3/4子"));
+    assertEquals(1, PlayerRatings.outcome("黑中盤勝"));
+    assertEquals(1, PlayerRatings.outcome("黒中押し勝ち"));
+    assertEquals(-1, PlayerRatings.outcome("白2目半勝"));
+    assertEquals(-1, PlayerRatings.outcome("백 불계승"));
     assertEquals(0, PlayerRatings.outcome("Draw"));
     assertEquals(0, PlayerRatings.outcome(""));
     assertEquals("20250304", PlayerRatings.dateKey("2025-03-04"));

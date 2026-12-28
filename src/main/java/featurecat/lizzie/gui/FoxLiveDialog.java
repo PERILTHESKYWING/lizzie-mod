@@ -233,7 +233,7 @@ public class FoxLiveDialog extends JFrame {
                 SwingUtilities.invokeLater(
                     () -> {
                       if (following != link) return;
-                      board.apply(sgf, moves, size);
+                      if (!board.apply(sgf, moves, size)) stopFollowing();
                       replaceCard(link, match);
                     });
               }
@@ -244,6 +244,10 @@ public class FoxLiveDialog extends JFrame {
 
   private void stateChanged(FoxShareLink link, FoxLiveWatcher.State state) {
     if (following != link) return;
+    if (board.showsOtherGame()) { // its record must not replace the game opened meanwhile
+      stopFollowing();
+      return;
+    }
     live =
         state == FoxLiveWatcher.State.WATCHING
             || live && state == FoxLiveWatcher.State.RECONNECTING;
@@ -317,7 +321,7 @@ public class FoxLiveDialog extends JFrame {
 
   /** The board follows a game that is still being played. */
   boolean isLive() {
-    return live;
+    return live && !board.showsOtherGame();
   }
 
   /** Stops following, for example because another live sync starts. */
