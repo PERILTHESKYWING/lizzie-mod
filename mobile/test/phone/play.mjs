@@ -196,6 +196,28 @@ const CHECKS = {
     assert.deepEqual(await phone.page.evaluate(() => [...lizzie.kifu.all()].slice(1).map((n) => n.move.point)), before);
   },
 
+  'every menu can be opened and read, upright and turned': async (phone) => {
+    const { page } = phone;
+    for (const [width, height] of [[393, 760], [375, 667], [760, 393], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      const where = `at ${width} x ${height}`;
+      for (const name of await page.locator('#menubar button').allTextContents()) {
+        const button = `#menubar button:text-is("${name}")`;
+        await phone.press(button);
+        const [right, hidden, broken] = await page.evaluate(() => {
+          const menu = document.querySelector('.menu');
+          return [Math.max(...[...document.querySelectorAll('#menubar button, .menu')].map((e) => e.getBoundingClientRect().right)),
+            menu.scrollHeight - menu.clientHeight, [...menu.querySelectorAll('span')].filter((e) => e.offsetHeight > 30).map((e) => e.textContent)];
+        });
+        assert.ok(right < width + 1, `${name} goes over the edge ${where}`);
+        assert.deepEqual(broken, [], `lines of ${name} ${where}`);
+        if (width === 393) assert.equal(hidden, 0, `the end of ${name} is hidden ${where}`);
+        await phone.press(button);
+        await phone.settled();
+      }
+    }
+  },
+
   'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
     const { page } = phone;
     await page.evaluate(async () => {
