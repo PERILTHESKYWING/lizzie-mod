@@ -1,7 +1,9 @@
 package featurecat.lizzie.gui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.progress.Games;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Training;
@@ -10,12 +12,15 @@ import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
 import java.awt.Point;
 import java.awt.geom.Rectangle2D;
+import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -147,6 +152,74 @@ class ProgressPagesTest {
           assertTrue(laidOutAgain(page, () -> press(page, "All")));
           assertTrue(page.heightFor(924) > three);
           page.leave();
+        });
+  }
+
+  /** The players page with two collections; what it asks for is noted. */
+  private ProgressPlayersPage players(List<PlayerRatings.Game> games) {
+    PlayerRatings.Table table =
+        new Progress.Library(games, PlayerDirectory.of(List.of(), List.of())).table();
+    List<ProgressPeople.Person> all = new ArrayList<>();
+    for (PlayerRatings.Player p : table.players()) {
+      all.add(new ProgressPeople.Person(p.id(), p.name(), p.games().size(), 0, p));
+    }
+    ProgressPlayersPage.Desk desk =
+        (ProgressPlayersPage.Desk)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {ProgressPlayersPage.Desk.class},
+                (proxy, method, args) -> {
+                  asked.add(method.getName() + (args == null ? "" : " " + args[0]));
+                  return null;
+                });
+    ProgressPlayersPage page = new ProgressPlayersPage(host, desk);
+    page.people(
+        new ProgressPeople(
+            all,
+            List.of(
+                new OpeningDatabase.Collection(1, "Cup", 5),
+                new OpeningDatabase.Collection(2, "Club", 7)),
+            Set.of(),
+            0,
+            0,
+            games.size(),
+            games.size(),
+            0,
+            0,
+            0,
+            "me",
+            Set.of(),
+            Map.of()));
+    return placed(page, 924);
+  }
+
+  private List<PlayerRatings.Game> some() {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    String[] others = {"Zed", "Zed", "Ann", "Zed", "Kim"};
+    for (int i = 0; i < 15; i++) games.add(game(i + 1, TODAY.minusDays(20 - i), others[i % 5]));
+    return games;
+  }
+
+  @Test
+  void collectionsTickedOneAfterAnotherAllCount() throws Exception {
+    onEvents(
+        () -> {
+          ProgressPlayersPage page = players(some());
+          press(page, "Cup  5");
+          press(page, "Club  7"); // the figures for the first are not there yet
+          assertEquals(List.of("tick [1]", "tick [1, 2]"), asked);
+        });
+  }
+
+  @Test
+  void theListOfPlayersIsPutInOrderAtOnce() throws Exception {
+    onEvents(
+        () -> {
+          ProgressPlayersPage page = players(some());
+          assertEquals("me", page.found().get(0).name());
+          press(page, "Name");
+          assertEquals("Ann", page.found().get(0).name());
+          assertEquals(List.of("sort NAME"), asked);
         });
   }
 }

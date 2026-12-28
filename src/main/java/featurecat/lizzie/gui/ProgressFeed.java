@@ -716,6 +716,7 @@ final class ProgressFeed {
 
   /** Fetches the games of a Fox player who is not in the library, and makes them the player. */
   void fetchPlayer(String account) {
+    halt();
     ask(
         () -> {
           boolean reached = reached(fetched(List.of(account), FIRST_GAMES, null));
@@ -736,7 +737,7 @@ final class ProgressFeed {
 
   /** Takes only some collections for the list of players, or all of them again. */
   void tick(Set<Integer> collections) {
-    ask(
+    first(
         () -> {
           choose(choices.withCollections(collections));
           readTicked();
@@ -746,7 +747,7 @@ final class ProgressFeed {
   }
 
   void depth(int depth) {
-    ask(
+    first(
         () -> {
           choose(choices.withDepth(depth));
           people();
@@ -767,7 +768,7 @@ final class ProgressFeed {
    * @param hang whether the players found in them go on the wall
    */
   void add(List<Path> files, String collection, boolean hang) {
-    ask(
+    first(
         () -> {
           OpeningImporter.Report report = added(files, collection);
           if (report == null) {
@@ -801,7 +802,7 @@ final class ProgressFeed {
 
   /** Hangs players on the wall: those the library does not know are looked for on Fox. */
   void hang(List<String> names) {
-    ask(
+    first(
         () -> {
           List<String> unknown = names.stream().filter(n -> shelf.count(n) < RIVAL_GAMES).toList();
           boolean reached = unknown.isEmpty() || reached(fetched(unknown, RIVAL_GAMES, null));
@@ -826,7 +827,7 @@ final class ProgressFeed {
 
   /** Takes a player's plate down again; one that hangs there by itself stays. */
   void takeDown(String id) {
-    ask(
+    first(
         () -> {
           Rivals rivals = rivals();
           rivals.remove(rivals.names().stream().filter(n -> shelf.id(n).equals(id)).toList());
@@ -880,7 +881,7 @@ final class ProgressFeed {
   }
 
   private void renamed(Naming naming) {
-    ask(
+    first(
         () -> {
           try {
             naming.write();

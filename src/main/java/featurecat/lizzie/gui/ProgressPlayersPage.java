@@ -74,6 +74,12 @@ final class ProgressPlayersPage extends ProgressPage {
   /** Somebody another name is looked for. */
   private ProgressPeople.Person joining;
 
+  /** What was ticked while the figures for it are still worked out, or null. */
+  private Set<Integer> ticking;
+
+  /** The order picked here: the feed hears of it when it has time, the list has it at once. */
+  private ProgressPeople.Sort order;
+
   private double listTop;
 
   ProgressPlayersPage(Host host, Desk desk) {
@@ -89,7 +95,8 @@ final class ProgressPlayersPage extends ProgressPage {
   }
 
   void people(ProgressPeople now) {
-    people = now;
+    people = order == null ? now : now.in(order);
+    if (now.ticked().equals(ticking)) ticking = null;
     if (joining != null) joining = now.person(joining.id());
     search();
   }
@@ -170,7 +177,7 @@ final class ProgressPlayersPage extends ProgressPage {
   }
 
   private void chip(Graphics2D g, Chip c) {
-    boolean on = c.id == -1 ? people.ticked().isEmpty() : people.ticked().contains(c.id);
+    boolean on = c.id == -1 ? ticked().isEmpty() : ticked().contains(c.id);
     boolean over = over(c.x, c.y, c.w, CHIP);
     g.setColor(on ? ProgressStyle.UP : over ? ProgressStyle.RAISED : ProgressStyle.TRACK);
     g.fill(new RoundRectangle2D.Double(c.x, c.y, c.w, CHIP, 14, 14));
@@ -186,6 +193,10 @@ final class ProgressPlayersPage extends ProgressPage {
     zone(c.x, c.y, c.w, CHIP, () -> pressed(c.id));
   }
 
+  private Set<Integer> ticked() {
+    return ticking == null ? people.ticked() : ticking;
+  }
+
   private void pressed(int id) {
     if (id == -2) {
       unfolded = true;
@@ -193,10 +204,12 @@ final class ProgressPlayersPage extends ProgressPage {
       repaint();
       return;
     }
-    Set<Integer> now = new HashSet<>(people.ticked());
+    Set<Integer> now = new HashSet<>(ticked());
     if (id == -1) now.clear();
     else if (!now.remove(id)) now.add(id);
+    ticking = Set.copyOf(now);
     desk.tick(now);
+    repaint();
   }
 
   // ---- the page
@@ -335,7 +348,12 @@ final class ProgressPlayersPage extends ProgressPage {
           people.sort(),
           x + w - 24,
           y + 38,
-          i -> desk.sort(ProgressPeople.Sort.values()[i]));
+          i -> {
+            order = ProgressPeople.Sort.values()[i];
+            people = people.in(order);
+            desk.sort(order);
+            search();
+          });
       double sorts = tabsWidth(g, orders);
       double cw =
           ProgressStyle.fitted(
