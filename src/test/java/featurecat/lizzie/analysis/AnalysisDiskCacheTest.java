@@ -62,6 +62,18 @@ class AnalysisDiskCacheTest {
         payload(2), new AnalysisDiskCache(file, 1 << 20).getAll(List.of(key(1))).get(key(1)));
   }
 
+  /** The quick analysis of a game whose stored results were not found in time is a shallow one. */
+  @Test
+  void aShallowerAnalysisDoesNotReplaceADeeperOne() {
+    AnalysisDiskCache cache = new AnalysisDiskCache(dir.resolve("positions.bin"), 1 << 20);
+    String quick = "FlashAnalyze 55.0 32 1.5 20.0 0\nmove D4 visits 20 winrate 5500 pv D4 Q16";
+    cache.putAll(Map.of(key(1), payload(1)));
+
+    assertEquals(1, cache.putAll(Map.of(key(1), quick, key(2), quick)));
+
+    assertEquals(Map.of(key(1), payload(1), key(2), quick), cache.getAll(List.of(key(1), key(2))));
+  }
+
   @Test
   void aWriteCutOffByACrashIsDroppedAndTheRestIsKept() throws Exception {
     Path file = dir.resolve("positions.bin");

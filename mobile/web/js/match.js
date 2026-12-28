@@ -57,17 +57,16 @@ export class Match {
     this.coach = await this.coaching(this);
   }
 
-  /** Goes on from the position on the board: the AI answers, or it is your turn. */
-  async turn(kifu) {
+  /** Goes on from this position, usually the one on the board: the AI answers, or it is your turn. */
+  async turn(kifu, node = kifu.current) {
     if (this.over) return;
-    const node = kifu.current;
     this.at = node;
     const run = ++this.run;
     const from = performance.now();
     this.held = null;
     this.error = null;
     const mine = node.toMove === this.colour;
-    this.thinking = mine && !kifu.over();
+    this.thinking = mine && !kifu.over(node);
     this.onState();
     try {
       await this.ready();
@@ -77,8 +76,8 @@ export class Match {
     }
     if (run !== this.run) return;
     const { coach } = this;
-    if (kifu.over()) {
-      this.finish(kifu);
+    if (kifu.over(node)) {
+      this.finish(kifu, node);
       return;
     }
     if (!mine) {
@@ -101,7 +100,7 @@ export class Match {
         this.onState();
         return;
       }
-    } else answer = this.katago(kifu);
+    } else answer = this.katago(kifu, node);
     await this.give(kifu, node, answer, run, from);
   }
 
@@ -160,8 +159,8 @@ export class Match {
     return this.pc.search(position, visits).catch(() => null);
   }
 
-  async katago(kifu) {
-    const position = kifu.position();
+  async katago(kifu, node = kifu.current) {
+    const position = kifu.position(node);
     const { board, toMove, size, moves } = position;
     const latest = moves[moves.length - 1];
     const far = await this.fromPc(position, this.bot.visits);

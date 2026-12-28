@@ -41,7 +41,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -2856,8 +2856,8 @@ class ReadBoardEngineResumeTest {
 
     @Override
     public void close() throws Exception {
-      ExecutorService scheduler =
-          (ExecutorService) getField(readBoard, "pendingLocalMoveTimeoutExecutor");
+      ScheduledExecutorService scheduler =
+          (ScheduledExecutorService) getField(readBoard, "pendingLocalMoveTimeoutExecutor");
       if (scheduler != null) scheduler.shutdownNow();
       leelaz.releaseBlockedLoadSgf();
       // Observing loadsgf is not completion: its terminal continuation still reads Lizzie globals.

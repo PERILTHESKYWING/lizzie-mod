@@ -323,7 +323,7 @@ final class ProgressPlayersPage extends ProgressPage {
     if (people.noRecord() > 0) {
       ProgressStyle.lines(
           g,
-          texts.format("people.noRecord", texts.count(people.noRecord())),
+          texts.counted("people.noRecord", people.noRecord()),
           false,
           ProgressStyle.SMALL,
           ProgressStyle.HONEY,
