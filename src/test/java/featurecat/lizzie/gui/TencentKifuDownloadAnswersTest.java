@@ -1,9 +1,11 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.GetTencentRequest;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +15,7 @@ import java.util.function.Consumer;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +37,8 @@ class TencentKifuDownloadAnswersTest {
     Lizzie.resourceBundle = ResourceBundle.getBundle("l10n.DisplayStrings", Locale.US);
     Lizzie.config = (Config) allocator.allocateInstance(Config.class);
     window = (Window) allocator.allocateInstance(Window.class);
+    window.told = new ArrayList<>();
+    set("paginationCursor", new FoxKifuDownload.FoxPaginationCursor());
     set("progressGlassPane", new JPanel());
     set("progressMessageLabel", new JLabel());
     set("progressBar", new JProgressBar());
@@ -61,8 +66,51 @@ class TencentKifuDownloadAnswersTest {
     assertEquals(List.of(true, false), board.komiRead, "as set for opened games");
   }
 
+  @Test
+  void aPageThatDidNotComeCanBeAskedForAgain() throws Exception {
+    var cursor = new FoxKifuDownload.FoxPaginationCursor();
+    set("paginationCursor", cursor);
+    cursor.beginRequest("900"); // the next page, after game 900
+
+    answer("{\"result\":1,\"resultstr\":\"timed out\"}");
+
+    assertEquals(1, window.told.size());
+    assertTrue(cursor.shouldRequest("900"));
+  }
+
+  @Test
+  void anAnswerWithoutGamesEndsTheSearch() throws Exception {
+    set("isSearching", true);
+
+    answer("{\"result\":0,\"resultstr\":\"\"}");
+
+    assertEquals(1, window.told.size(), "said, not waited for longer");
+    assertEquals(false, get("isSearching"));
+  }
+
+  /** A page of the player searched for before must not end up in the new player's list. */
+  @Test
+  void theAnswerToAnOlderSearchIsDropped() throws Exception {
+    GetTencentRequest old = new GetTencentRequest(window);
+    try {
+      set("isSearching", true); // for another player, through a request of its own
+      window.receiveResult(old, "{\"result\":1}");
+      SwingUtilities.invokeAndWait(() -> {});
+      assertEquals(0, window.told.size());
+      assertEquals(true, get("isSearching"));
+    } finally {
+      old.shutdown();
+    }
+  }
+
+  private Object get(String name) throws Exception {
+    Field field = TencentKifuDownload.class.getDeclaredField(name);
+    field.setAccessible(true);
+    return field.get(window);
+  }
+
   private void answer(String json) throws Exception {
-    javax.swing.SwingUtilities.invokeAndWait(() -> window.handleResult(json));
+    SwingUtilities.invokeAndWait(() -> window.handleResult(json));
   }
 
   private void set(String name, Object value) throws Exception {
@@ -72,8 +120,15 @@ class TencentKifuDownloadAnswersTest {
   }
 
   private static class Window extends TencentKifuDownload {
+    List<String> told;
+
     @Override
     public void presentWindow() {}
+
+    @Override
+    void tell(String message) {
+      told.add(message);
+    }
   }
 
   private static class Board extends LizzieFrame {
