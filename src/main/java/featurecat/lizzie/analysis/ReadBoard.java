@@ -313,6 +313,7 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
   private Object trackingEligibilityObserverIdentity;
   private Runnable trackingEligibilityInvalidationListener;
   private final SyncConflictTracker conflictTracker = new SyncConflictTracker();
+  private static final long HELD_FRAME_WAIT_MILLIS = 1000;
   private final SyncHistoryJumpTracker historyJumpTracker = new SyncHistoryJumpTracker();
   private final SyncLocalNavigationTracker localNavigationTracker =
       new SyncLocalNavigationTracker();
@@ -681,8 +682,9 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
     try {
       int c;
       StringBuilder line = new StringBuilder();
-      // while ((c = inputStream.read()) != -1) {
-      while ((c = inputStream.read()) != -1) {
+      InputStreamReader input = inputStream;
+      HeldFrameConfirmation heldFrame = heldFrameConfirmation();
+      while ((c = input.read()) != -1) {
         line.append((char) c);
 
         if ((c == '\n')) {
@@ -693,6 +695,7 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
             if ("ready".equals(rawLine.trim())) {
               handleReady();
             }
+            heldFrame.afterLine(rawLine, input::ready);
           } catch (Exception ex) {
             observe(() -> ReadBoardObservation.recordFailure("parse-line", ex));
             EngineFollowController.presentSnapshotPreparationFailure(ex);
@@ -720,6 +723,16 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
       shutdownAfterProcessEnd();
       // System.exit(-1);
     }
+  }
+
+  /** For the thread that reads the tool: a frame held as a conflict is looked at once more. */
+  HeldFrameConfirmation heldFrameConfirmation() {
+    return new HeldFrameConfirmation(
+        this::parseLine,
+        () ->
+            conflictTracker == null || !conflictTracker.isPending()
+                ? -1
+                : Lizzie.frame.syncBoard ? HELD_FRAME_WAIT_MILLIS : 0);
   }
 
   public void parseLine(String line) {
@@ -6083,30 +6096,6 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
             currentPendingLocalMove);
   }
 
-  private boolean isStoneDiff(int m, Stone[] stones, int x, int y) {
-    // TODO Auto-generated method stub
-    Stone stone = stones[Board.getIndex(x, y)];
-    if (m == 0 && stone != Stone.EMPTY) {
-      if (Lizzie.frame.bothSync && lastMovePlayByLizzie) {
-        Optional<int[]> pendingMove = currentPendingLocalMoveCoordinates();
-        if (pendingMove.isPresent()) {
-          int[] coords = pendingMove.get();
-          if (coords[0] == x && coords[1] == y) {
-            return false;
-          }
-        }
-      }
-      return true;
-    }
-    if ((m == 1 || m == 3) && !stone.isBlack()) {
-      return true;
-    }
-    if ((m == 2 || m == 4) && !stone.isWhite()) {
-      return true;
-    }
-    return false;
-  }
-
   public void shutdown() {
     shutdown(true);
   }
@@ -6948,9 +6937,4 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
       // Ignore close failures during shutdown.
     }
   }
-
-  // public void sendStopInBoard() {
-  //	// TODO Auto-generated method stub
-  //	 sendCommand("notinboard");
-  // }
 }
