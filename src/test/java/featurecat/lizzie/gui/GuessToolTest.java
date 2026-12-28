@@ -213,6 +213,18 @@ class GuessToolTest {
   }
 
   @Test
+  void aVariationOfALiveGameIsThePlayersOwn() throws Exception {
+    desk.live = true;
+    BoardHistoryNode tried = root.add(GameMovesTest.move(9, 9, true, 1));
+    root.add(GameMovesTest.move(3, 15, true, 1)); // takes the place of all there was
+    root.getVariations().add(tried);
+    desk.game.current = tried;
+    GuessTool tool = open();
+    assertEquals(StudyTexts.get("Study.live.end"), tool.asked());
+    StudyEdt.run(() -> assertFalse(tool.boardClicked(5, 5), "nobody will answer here"));
+  }
+
+  @Test
   void theRingOfAGoodGuessStaysOffALaterPosition() throws Exception {
     desk.live = true;
     GuessTool tool = open();

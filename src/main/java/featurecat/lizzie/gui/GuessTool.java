@@ -132,7 +132,7 @@ final class GuessTool implements StudyTool {
     guess = -1;
     if (node == null) return;
     boolean black = node.getData().blackToPlay;
-    if (node.next().isEmpty() && !desk.live()) {
+    if (isOver()) {
       ask.ask(StudyTexts.get("Study.live.end"), null);
     } else {
       ask.ask(StudyTexts.get("Study.live.ask", LiveAlerts.player(desk, black)), black);
@@ -141,11 +141,15 @@ final class GuessTool implements StudyTool {
     StudyPanel.refresh(view);
   }
 
+  /** Whether no move is to come here: a live game goes on at the end of its own line only. */
+  private boolean isOver() {
+    return node.next().isEmpty() && !(desk.live() && node.isMainTrunk());
+  }
+
   @Override
   public boolean boardClicked(int x, int y) {
     if (node == null || node != desk.game().current()) return false;
-    boolean over = node.next().isEmpty() && !desk.live();
-    if (over) return false;
+    if (isOver()) return false;
     int point = y * desk.game().boardWidth() + x;
     if (!desk.query(node).position().isLegal(point)) return true;
     guess = point;
@@ -226,7 +230,7 @@ final class GuessTool implements StudyTool {
   }
 
   private void judged(Guess made, MoveCheck own, MoveCheck theirs) {
-    waiting.remove(made);
+    waiting.removeIf(other -> other == made);
     notice.hide();
     boolean good = made.isSame() || GuessDrill.isAsGood(own, theirs);
     if (made.isSame()) same++;
