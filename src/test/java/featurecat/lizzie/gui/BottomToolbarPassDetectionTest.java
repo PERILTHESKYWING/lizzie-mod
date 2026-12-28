@@ -139,6 +139,57 @@ class BottomToolbarPassDetectionTest {
     }
   }
 
+  @Test
+  void playingOnlyBestMovesStopsAfterTwoPasses() throws Exception {
+    Config previousConfig = Lizzie.config;
+    Board previousBoard = Lizzie.board;
+    LizzieFrame previousFrame = Lizzie.frame;
+    BottomToolbar previousToolbar = LizzieFrame.toolbar;
+    try {
+      Config config = allocate(Config.class);
+      config.directlyWithBestMove = true;
+      Lizzie.config = config;
+
+      BoardHistoryList history = historyWithDefaultRootAndSinglePass();
+      int boardArea = Board.boardWidth * Board.boardHeight;
+      history.add(
+          BoardData.pass(
+              emptyStones(boardArea),
+              Stone.WHITE,
+              true,
+              new Zobrist(),
+              2,
+              new int[boardArea],
+              0,
+              0,
+              50,
+              0));
+      TrackingBoard board = allocate(TrackingBoard.class);
+      board.setHistory(history);
+      Lizzie.board = board;
+
+      BottomToolbar toolbar = allocate(BottomToolbar.class);
+      toolbar.chkAutoMain = new JCheckBox();
+      toolbar.chkAutoMain.setSelected(true);
+      toolbar.txtAutoMain = new JTextField("0.001");
+      LizzieFrame.toolbar = toolbar;
+
+      TrackingFrame frame = allocate(TrackingFrame.class);
+      frame.toolbar = toolbar;
+      Lizzie.frame = frame;
+
+      toolbar.autoPlayMain(false);
+      waitForAutoPlayExit(toolbar);
+
+      assertEquals(0, frame.playBestMoveCount, "the game is over: nothing more is played.");
+    } finally {
+      Lizzie.config = previousConfig;
+      Lizzie.board = previousBoard;
+      Lizzie.frame = previousFrame;
+      LizzieFrame.toolbar = previousToolbar;
+    }
+  }
+
   private static BoardHistoryList historyWithDefaultRootAndSinglePass() {
     int boardArea = Board.boardWidth * Board.boardHeight;
     BoardHistoryList history =

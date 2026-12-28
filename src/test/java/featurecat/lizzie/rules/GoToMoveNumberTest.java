@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.gui.ProblemMoveEntry;
 import org.junit.jupiter.api.Test;
 
 /** "Go to move N" counts moves, not the stones set up between two of them. */
@@ -50,6 +51,41 @@ class GoToMoveNumberTest {
       assertLastMove(3, board.getHistory());
       board.goToMoveNumberBeyondBranch(5);
       assertLastMove(4, board.getHistory());
+    }
+  }
+
+  @Test
+  void aGameAgainstTheEngineStaysWhereItIs() throws Exception {
+    try (RulesLayerTestHarness env = RulesLayerTestHarness.open(9)) {
+      Lizzie.leelaz = null;
+      assertTrue(SGFParser.loadFromString("(;SZ[9];B[aa];W[bb];B[cc];W[dd])"));
+      Board board = env.board();
+      board.goToMoveNumber(4);
+      Lizzie.frame.isPlayingAgainstLeelaz = true;
+      board.goToMoveNumber(2);
+      Lizzie.frame.isPlayingAgainstLeelaz = false;
+      Lizzie.frame.isAnaPlayingAgainstLeelaz = true;
+      board.goToMoveNumberBeyondBranch(1);
+      assertLastMove(3, board.getHistory());
+      Lizzie.frame.isAnaPlayingAgainstLeelaz = false;
+      board.goToMoveNumber(2);
+      assertLastMove(1, board.getHistory());
+    }
+  }
+
+  @Test
+  void aProblemMoveOpensOnTheMainLineAlsoFromAVariation() throws Exception {
+    try (RulesLayerTestHarness env = RulesLayerTestHarness.open(9)) {
+      Lizzie.leelaz = null;
+      assertTrue(
+          SGFParser.loadFromString("(;SZ[9];B[aa](;W[bb];B[cc];W[dd];B[ee])(;W[ff];B[gg]))"));
+      Board board = env.board();
+      board.goToMoveNumber(1);
+      board.nextVariation(1);
+      Lizzie.frame.jumpToProblemMove(
+          new ProblemMoveEntry(true, 5, "E5", 20, 5, true, 100, false, 1));
+      assertLastMove(3, board.getHistory());
+      assertTrue(board.getHistory().getCurrentHistoryNode().isMainTrunk());
     }
   }
 

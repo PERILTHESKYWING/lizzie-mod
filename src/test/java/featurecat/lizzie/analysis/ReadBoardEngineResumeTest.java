@@ -28,6 +28,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -715,6 +716,28 @@ class ReadBoardEngineResumeTest {
           !synced,
           harness.frame.isAnaPlayingAgainstLeelaz,
           "only auto play for the other board ends with it");
+    }
+  }
+
+  @Test
+  void theToolCanStopAndCloseWithoutAnEngine() throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.frame.syncBoard = true;
+      Lizzie.leelaz = null;
+      setField(harness.readBoard, "showInBoard", true);
+      harness.readBoard.parseLine("stopsync");
+      assertFalse(getBooleanField(harness.readBoard, "showInBoard"));
+
+      harness.frame.syncBoard = true;
+      setField(
+          harness.readBoard,
+          "inputStream",
+          new InputStreamReader(new ByteArrayInputStream(new byte[0])));
+      Method read = ReadBoard.class.getDeclaredMethod("read");
+      read.setAccessible(true);
+      read.invoke(harness.readBoard);
+      assertFalse(harness.frame.syncBoard);
     }
   }
 
