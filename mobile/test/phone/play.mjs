@@ -218,6 +218,18 @@ const CHECKS = {
     }
   },
 
+  'a stone on the first line stands off the edge and off the coordinates': async (phone) => {
+    for (const size of [9, 13, 19]) {
+      await phone.page.evaluate((n) => lizzie.openText(`(;SZ[${n}];B[aa])`), size);
+      for (const free of [0.025, 0]) {
+        await phone.page.waitForTimeout(60);
+        const left = await phone.page.evaluate(() => (lizzie.goban.x(0) - lizzie.goban.radius) / lizzie.goban.side);
+        assert.ok(left >= free, `${left} of the board is left beside it on ${size} x ${size}`);
+        await phone.menu('View', 'Coordinates');
+      }
+    }
+  },
+
   'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
     const { page } = phone;
     await page.evaluate(async () => {
