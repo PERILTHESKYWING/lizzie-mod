@@ -935,6 +935,28 @@ class HumanSlGameControllerIntegrationTest {
   }
 
   @Test
+  void afterTheLastMoveTheAnalysisWaitsForTheGameToBeFinished() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.leelaz = new TrackingLeelaz();
+      HumanSlGameController controller =
+          env.startCoach(new BlockingHumanSlRunner(), TrainingMode.LIVE_FEEDBACK);
+      List<String> messages = new ArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+
+      SwingUtilities.invokeAndWait(
+          () -> {
+            controller.resign();
+            Lizzie.frame.togglePonderMannul();
+            Lizzie.frame.togglePolicy();
+          });
+
+      // "Hidden until the game ends" would be wrong: it has ended, and the panel is still open.
+      String finishFirst = Lizzie.resourceBundle.getString("HumanSlGame.finishFirst");
+      assertEquals(List.of(finishFirst, finishFirst), messages);
+    }
+  }
+
+  @Test
   void theCandidatePlayedFromTheKeyboardIsThePlayersMove() throws Exception {
     try (CoachEnvironment env = CoachEnvironment.open()) {
       env.allowStonePlacement();
@@ -977,7 +999,7 @@ class HumanSlGameControllerIntegrationTest {
             Lizzie.frame.toggleSetupMode();
           });
 
-      String finishFirst = Lizzie.resourceBundle.getString("GrillMe.coachActive");
+      String finishFirst = Lizzie.resourceBundle.getString("HumanSlGame.finishFirst");
       List<String> expected =
           new ArrayList<>(List.of(Lizzie.resourceBundle.getString("HumanSlGame.deleteBlocked")));
       expected.addAll(java.util.Collections.nCopies(7, finishFirst));

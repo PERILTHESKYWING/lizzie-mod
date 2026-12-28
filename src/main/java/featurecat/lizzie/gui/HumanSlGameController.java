@@ -811,7 +811,7 @@ public final class HumanSlGameController implements CoachGame {
   }
 
   void showGameFirstHint() {
-    notifier.accept(text("GrillMe.coachActive", "Finish the AI Coach game first."), 3);
+    notifier.accept(text("HumanSlGame.finishFirst", "Finish the AI Coach game first."), 3);
   }
 
   public void showDeleteBlockedHint() {
