@@ -904,7 +904,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.toggleShowMoveAllInBranch();
             Lizzie.frame.refresh();
           }
@@ -3153,6 +3152,7 @@ public class Menu extends JMenuBar {
             LizzieFrame frame = Lizzie.frame;
             scoreGame.setState(frame.isInScoreMode);
             breakGame.setEnabled(frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz);
+            continueGameAgainstAi.setEnabled(!EngineManager.isEmpty);
           }
 
           @Override
