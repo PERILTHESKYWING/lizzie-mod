@@ -318,11 +318,7 @@ public class TencentKifuDownload extends JFrame {
     advanceToNextPageAfterLoad = false;
     shutdownTencentRequest();
     tencentReq = new GetTencentRequest(this);
-    tencentKifuInfos = new ArrayList<TencentKifuInfo>();
-    rows = null;
-    model = null;
-    tabNumber = 1;
-    curTabNumber = 1;
+    clearGames();
     paginationCursor.reset();
     txtUserName.setText(normalizedUser);
     updateCurrentUserLabel(normalizedUser, currentUid);
@@ -330,6 +326,17 @@ public class TencentKifuDownload extends JFrame {
     saveConfigQuietly();
     showProgressNotice(String.format(text("TencentKifuDownload.searching"), normalizedUser));
     tencentReq.search(normalizedUser);
+  }
+
+  /** A new search starts empty: when it finds nobody, the last player's games must not stay. */
+  void clearGames() {
+    tencentKifuInfos = new ArrayList<TencentKifuInfo>();
+    rows = null;
+    if (model != null) model.setRowCount(0);
+    model = null;
+    tabNumber = 1;
+    curTabNumber = 1;
+    lblTab.setText("1/1");
   }
 
   public void loadTencentKifu(String chessId) {

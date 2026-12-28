@@ -16,6 +16,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,18 @@ class TencentKifuDownloadAnswersTest {
     } finally {
       old.shutdown();
     }
+  }
+
+  @Test
+  void aNewSearchDoesNotShowTheLastPlayersGames() throws Exception {
+    DefaultTableModel games = new DefaultTableModel(new Object[][] {{"1"}, {"2"}}, new String[1]);
+    set("model", games);
+    set("lblTab", new JLabel("3/4"));
+
+    window.clearGames();
+
+    assertEquals(0, games.getRowCount());
+    assertTrue(((JLabel) get("lblTab")).getText().equals("1/1"));
   }
 
   private Object get(String name) throws Exception {
