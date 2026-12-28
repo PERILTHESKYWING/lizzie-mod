@@ -916,7 +916,8 @@ public class AnalysisFrame extends JFrame {
           }
         }
 
-        if (Lizzie.frame.isInPlayMode()) return 0;
+        if (Lizzie.frame.isInPlayMode() || Lizzie.frame.wholeGameAnalysisResultView().isHidden())
+          return 0;
 
         return data2.size();
       }

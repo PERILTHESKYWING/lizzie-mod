@@ -91,6 +91,26 @@ class MoveOnlyUiGateTest {
   }
 
   @Test
+  void analysisFrameIsEmptyWhileTheAnswerIsHidden() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      TrackingLizzieFrame mainFrame = configuredFrame();
+      Lizzie.frame = mainFrame;
+      Lizzie.board = boardWith(historyWithNext(currentData(), moveData(new int[] {2, 2}, 2)));
+      AnalysisFrame frame = allocate(AnalysisFrame.class);
+      frame.index = 1;
+      AbstractTableModel model = frame.getTableModel();
+
+      mainFrame.wholeGameAnalysisResultView().hold(true);
+      assertEquals(0, model.getRowCount(), "Grill Me and Think first hide the engine's moves");
+      mainFrame.wholeGameAnalysisResultView().hold(false);
+      assertEquals(2, model.getRowCount());
+    } finally {
+      env.close();
+    }
+  }
+
+  @Test
   void lizzieFrameSuggestionTableSkipsSnapshotMarkerRows() throws Exception {
     TestEnvironment env = TestEnvironment.open();
     try {
