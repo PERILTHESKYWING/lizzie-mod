@@ -960,6 +960,28 @@ class HumanSlGameControllerIntegrationTest {
   }
 
   @Test
+  void afterTheLastMoveTheKeysForAnotherGameWorkAgain() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.leelaz = new TrackingLeelaz();
+      HumanSlGameController controller = env.startCoach(new BlockingHumanSlRunner());
+      List<String> messages = new ArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+      List<Boolean> overWhenAsked = new ArrayList<>();
+      ((CoachFrame) Lizzie.frame).newGame = () -> overWhenAsked.add(controller.isGameOver());
+
+      SwingUtilities.invokeAndWait(
+          () -> {
+            pressKey(KeyEvent.VK_N, 0);
+            controller.resign();
+            pressKey(KeyEvent.VK_N, 0);
+          });
+
+      assertEquals(List.of(true), overWhenAsked);
+      assertEquals(List.of(Lizzie.resourceBundle.getString("HumanSlGame.finishFirst")), messages);
+    }
+  }
+
+  @Test
   void theCandidatePlayedFromTheKeyboardIsThePlayersMove() throws Exception {
     try (CoachEnvironment env = CoachEnvironment.open()) {
       env.allowStonePlacement();
@@ -3225,6 +3247,13 @@ class HumanSlGameControllerIntegrationTest {
     private int analysisResumeRequests;
     private boolean detachedWhenAnalysisResumed;
     private int refreshRequests;
+    private Runnable newGame;
+
+    @Override
+    public void startNewGame() {
+      if (newGame == null) super.startNewGame();
+      else newGame.run();
+    }
 
     @Override
     public void clearKataEstimate() {}
