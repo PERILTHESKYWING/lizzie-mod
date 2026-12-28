@@ -663,6 +663,25 @@ class ReadBoardEngineResumeTest {
   }
 
   @Test
+  void analysisGoesOnAfterAPlayersMoveWasNotPlacedOnTheOtherBoard() throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.frame.bothSync = true;
+      HistoryPath path =
+          buildHistory(harness.board, placement(0, 0, Stone.BLACK), placement(1, 0, Stone.WHITE));
+
+      markPendingLocalMoveAwaitingReadBoard(harness.readBoard);
+      invokePlacementFailed(harness.readBoard);
+
+      assertSame(path.nodes.get(0), harness.board.getHistory().getMainEnd());
+      assertEquals(
+          1,
+          harness.frame.scheduleResumeAnalysisCount,
+          "taking the move back pauses the engine; nothing else would start it again");
+    }
+  }
+
+  @Test
   void pendingLocalMoveAckTimeoutRollsBackAndResumesAnalysisWithPlacementGuard() throws Exception {
     try (EngineResumeHarness harness =
         EngineResumeHarness.create(rootHistory(emptyStones(), true))) {

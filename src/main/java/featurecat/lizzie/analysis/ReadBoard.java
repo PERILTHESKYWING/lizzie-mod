@@ -1330,8 +1330,9 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
             && Lizzie.runIfPrimaryEngine(engine, engineGeneration, engine::notPondering)) {
           recovery.get().execute();
           if (recovery.get().matchesCurrentBoardAndPrimary()
-              && hasLocalMoveConfirmationAuthority()) {
-            continueGameAfterSyncIfNeeded("placeFailed", current);
+              && hasLocalMoveConfirmationAuthority()
+              && !continueGameAfterSyncIfNeeded("placeFailed", current)) {
+            scheduleResumeAnalysisAfterSync(current);
           }
         }
       }
