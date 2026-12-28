@@ -9,6 +9,8 @@ import featurecat.lizzie.Lizzie;
 import java.lang.reflect.Field;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import javax.swing.JLabel;
+import javax.swing.table.DefaultTableModel;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +64,21 @@ class FoxKifuDownloadRowTest {
     assertEquals("me", game.blackName);
     assertEquals("", game.whiteRank);
     assertEquals(0, game.totalMoves);
+  }
+
+  /** After a name nobody has, the games of the player before stood under the new name. */
+  @Test
+  void aNewSearchDoesNotShowTheLastPlayersGames() throws Exception {
+    DefaultTableModel games = new DefaultTableModel(new Object[][] {{"1"}, {"2"}}, new String[1]);
+    Field model = FoxKifuDownload.class.getDeclaredField("model");
+    model.setAccessible(true);
+    model.set(window, games);
+    window.lblTab = new JLabel("3/4");
+
+    window.clearGames();
+
+    assertEquals(0, games.getRowCount());
+    assertTrue(window.lblTab.getText().equals("1/1"));
   }
 
   @Test
