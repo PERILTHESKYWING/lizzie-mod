@@ -57,6 +57,7 @@ import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableModel;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.slf4j.LoggerFactory;
 
 public class MoreEngines extends JPanel {
   public static Config config;
@@ -681,18 +682,7 @@ public class MoreEngines extends JPanel {
     this.exit.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (!checkSave()) return;
-            MoreEngines.engjf.setVisible(false);
-            if (needUpdateEngine)
-              try {
-                Lizzie.engineManager.updateEngines();
-              } catch (JSONException e1) {
-                // TODO Auto-generated catch block
-                e1.printStackTrace();
-              } catch (IOException e1) {
-                // TODO Auto-generated catch block
-                e1.printStackTrace();
-              }
+            closeAfterAskingToSave();
           }
         });
     this.cancel.addActionListener(
@@ -878,6 +868,26 @@ public class MoreEngines extends JPanel {
     return oldDefault != newDefault || oldLast != newLast || oldEmpty != newEmpty;
   }
 
+  /** The one way out of this window, for Exit, its close box and Escape: edits are never lost. */
+  void closeAfterAskingToSave() {
+    boolean stillSaved =
+        selectedEntryId.isBlank() || EngineThreadPolicy.findSavedEntry(selectedEntryId) != null;
+    if (stillSaved && !checkSave()) return;
+    if (engjf != null) engjf.setVisible(false);
+    if (needUpdateEngine && Lizzie.engineManager != null)
+      try {
+        Lizzie.engineManager.updateEngines();
+      } catch (JSONException | IOException e) {
+        LoggerFactory.getLogger(MoreEngines.class)
+            .warn("The engine list could not be refreshed", e);
+      }
+  }
+
+  /** The command as one line: pasted from a web page it often comes in several. */
+  private String editedCommand() {
+    return this.command.getText().trim().replaceAll("\\s*(\\s\\\\)?\\R\\s*", " ");
+  }
+
   private boolean checkSave() {
     if (this.curIndex < 0) return true;
     EngineData engDt = EngineThreadPolicy.findSavedEntry(selectedEntryId);
@@ -886,6 +896,10 @@ public class MoreEngines extends JPanel {
       return false;
     }
     if (!isCurrentEngineConfigDirty(engDt)) return true;
+    return !askToSaveEdits() || saveCurrentEngineConfig();
+  }
+
+  boolean askToSaveEdits() {
     Object[] options = {
       this.resourceBundle.getString("MoreEngines.saveHint"),
       this.resourceBundle.getString("MoreEngines.saveHint2")
@@ -900,7 +914,7 @@ public class MoreEngines extends JPanel {
             null,
             options,
             options[0]);
-    return ret != 0 || saveCurrentEngineConfig();
+    return ret == 0;
   }
 
   private boolean isCurrentEngineConfigDirty(EngineData saved) {
@@ -917,7 +931,7 @@ public class MoreEngines extends JPanel {
           || selectedThreadSource != EngineThreadPolicy.Source.CFG;
     }
     if (selectedThreadSource != EngineThreadPolicy.source(saved)) return true;
-    if (!this.command.getText().trim().equals(saved.commands)) return true;
+    if (!editedCommand().equals(saved.commands)) return true;
     if (!this.txtName.getText().equals(saved.name)) return true;
     if (!currentInitialCommand().equals(saved.initialCommand)) return true;
     if (this.preload.isSelected() != saved.preload) return true;
@@ -1308,7 +1322,7 @@ public class MoreEngines extends JPanel {
     EngineData latest = targetIndex >= 0 ? engineData.get(targetIndex) : null;
     if (latest == null && !isCurrentEngineConfigDirty(null)) return true;
     EngineData engineDt = new EngineData();
-    String editedCommand = this.command.getText().trim();
+    String editedCommand = editedCommand();
     if (latest != null) {
       copyGtpConfigurationForUnchangedCommand(engineDt, latest, editedCommand);
       engineDt.id = latest.id;
@@ -1714,23 +1728,14 @@ public class MoreEngines extends JPanel {
     needUpdateEngine = false;
     engjf.setTitle(Lizzie.resourceBundle.getString("MoreEngines.title"));
     engjf.setModal(true);
+    MoreEngines newContentPane = new MoreEngines();
+    engjf.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
     engjf.addWindowListener(
         new WindowAdapter() {
           public void windowClosing(WindowEvent e) {
-            MoreEngines.engjf.setVisible(false);
-            if (needUpdateEngine)
-              try {
-                Lizzie.engineManager.updateEngines();
-              } catch (JSONException e1) {
-                // TODO Auto-generated catch block
-                e1.printStackTrace();
-              } catch (IOException e1) {
-                // TODO Auto-generated catch block
-                e1.printStackTrace();
-              }
+            newContentPane.closeAfterAskingToSave();
           }
         });
-    MoreEngines newContentPane = new MoreEngines();
     newContentPane.setOpaque(true);
     engjf.setContentPane(newContentPane);
     if (entryId != null && !entryId.isBlank()) {
@@ -1756,7 +1761,8 @@ public class MoreEngines extends JPanel {
     engjf.setAlwaysOnTop(Lizzie.frame.isAlwaysOnTop());
     engjf.setLocationRelativeTo(engjf.getOwner());
     LizzieFrame.constrainWindowToAvailableWorkArea(engjf);
-    AccessibilitySupport.installEscapeToClose(engjf.getRootPane(), engjf);
+    AccessibilitySupport.installEscapeAction(
+        engjf.getRootPane(), engjf, newContentPane::closeAfterAskingToSave);
     return engjf;
   }
 }
