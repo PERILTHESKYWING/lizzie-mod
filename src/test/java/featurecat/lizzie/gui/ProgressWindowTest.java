@@ -657,6 +657,21 @@ class ProgressWindowTest {
   }
 
   @Test
+  void aSingleGameToGradeIsOneGame() throws Exception {
+    onEvents(
+        () -> {
+          ProgressWindow w = window("en-US");
+          w.nothingGraded("me", 1);
+          w.status(ProgressFeed.Status.idle(ProgressFeed.End.NONE, ""));
+          TextProbe seen = new TextProbe();
+          w.content().setSize(1200, 820);
+          paint(w.content()); // lays it out
+          w.content().paint(seen);
+          assertTrue(seen.texts.stream().anyMatch(t -> t.words().equals("Grade 1 game")));
+        });
+  }
+
+  @Test
   void aSlipSavesOnlyWhatItUnderstands() throws Exception {
     List<LocalDate> saved = new ArrayList<>();
     onEvents(

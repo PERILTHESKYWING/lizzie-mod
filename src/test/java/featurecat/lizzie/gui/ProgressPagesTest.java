@@ -210,6 +210,49 @@ class ProgressPagesTest {
   }
 
   @Test
+  void oneGameOnOneDayIsNotCountedAsMany() throws Exception {
+    Progress p = progress(List.of(game(1, TODAY, "Lee")));
+    onEvents(
+        () -> {
+          ProgressMonthPage month = new ProgressMonthPage(host, (shown, board) -> {});
+          month.show(p);
+          assertTrue(said(month).contains("Played or trained on 1 day"));
+          ProgressGraphsPage graphs = new ProgressGraphsPage(host);
+          graphs.show(p);
+          assertTrue(said(graphs).contains("Averages over 1 game"));
+          ProgressPlayersPage players = players(some());
+          players.people(withoutRecord(people(some(), 0, Set.of()), 1));
+          assertTrue(said(players).stream().anyMatch(t -> t.startsWith("1 game has no moves")));
+          month.leave();
+          graphs.leave();
+        });
+  }
+
+  private static ProgressPeople withoutRecord(ProgressPeople p, int games) {
+    return new ProgressPeople(
+        p.all(),
+        p.kifus(),
+        p.ticked(),
+        p.depth(),
+        p.sort(),
+        p.games(),
+        p.graded(),
+        p.waiting(),
+        games,
+        p.joined(),
+        p.me(),
+        p.hung(),
+        p.tracks());
+  }
+
+  private static List<String> said(ProgressPage page) {
+    page.setSize(924, page.heightFor(924));
+    TextProbe seen = new TextProbe();
+    page.paint(seen);
+    return seen.texts.stream().map(TextProbe.Text::words).toList();
+  }
+
+  @Test
   void aTitlesShapeIsNotLaidAgainAtEveryGradedGame() throws Exception {
     Progress p = progress(some());
     onEvents(

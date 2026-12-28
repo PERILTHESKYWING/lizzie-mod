@@ -238,7 +238,7 @@ final class ProgressMonthPage extends ProgressPage {
     at = stones(g, 1, won, ProgressStyle.UP, x, at, names, w);
     at = stones(g, -1, lost, ProgressStyle.DOWN, x, at, names, w);
     at += 14;
-    at = fact(g, texts.format("month.days", report.days()), x, at, w);
+    at = fact(g, texts.counted("month.days", report.days()), x, at, w);
     at = fact(g, texts.format("points.sum", texts.count(report.points())), x, at, w);
     if (report.scalp() != null) {
       at =
