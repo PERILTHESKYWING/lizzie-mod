@@ -856,6 +856,8 @@ public class Board {
       info.setHandicap(history.getGameInfo().getHandicap());
     }
     restoreEditPosition(step.get().position());
+    // Walking there tells the engine the moves only, not the stones the game starts with.
+    resendCurrentPositionToPrimaryEngine();
     return true;
   }
 

@@ -1,5 +1,6 @@
 package featurecat.lizzie.rules;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -7,10 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.GameInfo;
+import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.gui.BottomToolbar;
 import featurecat.lizzie.gui.LizzieFrame;
 import java.io.File;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -180,6 +184,30 @@ class SameGameRebuiltTest {
     board.SpinAndMirror(GameTransform.TURN_RIGHT);
     step(true);
     assertEquals("Ben", board.getHistory().getGameInfo().getPlayerBlack(), "only turned");
+  }
+
+  @Test
+  void theEngineGetsTheHandicapStonesBackToo() throws Exception {
+    assertTrue(SGFParser.loadFromString("(;SZ[9]HA[2]AB[cc][gg]PL[W];W[aa];B[bb];W[hh])"));
+    board.goToMoveNumber(3);
+    board.deleteMoveNoHint();
+    Constructor<RuleAwareFakeLeelaz> make = RuleAwareFakeLeelaz.class.getDeclaredConstructor();
+    make.setAccessible(true);
+    RuleAwareFakeLeelaz engine = make.newInstance();
+    engine.isLoaded = true;
+    Field started = Leelaz.class.getDeclaredField("started");
+    started.setAccessible(true);
+    started.set(engine, true);
+    boolean noEngine = EngineManager.isEmpty;
+    EngineManager.isEmpty = false;
+    Lizzie.leelaz = engine;
+    try {
+      assertTrue(board.cleanedit());
+      assertArrayEquals(board.getData().stones, engine.copyStones());
+    } finally {
+      Lizzie.leelaz = null;
+      EngineManager.isEmpty = noEngine;
+    }
   }
 
   /** As the menus do it: the game details stay while the moves go back. */
