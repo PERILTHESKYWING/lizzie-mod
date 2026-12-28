@@ -69,5 +69,10 @@ interface BossFilm {
     return false;
   }
 
+  /** Whether the fight is over with it: the boss and the stones it left out do not come back. */
+  default boolean isLast() {
+    return false;
+  }
+
   void paint(Graphics2D g, Screen screen, double now);
 }

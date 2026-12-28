@@ -3,6 +3,7 @@ package featurecat.lizzie.boss;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.explorer.PlayedGameJson;
+import featurecat.lizzie.practice.Chain;
 import featurecat.lizzie.study.StudyQuery;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -62,6 +63,22 @@ public record Challenge(
   /** The stone played last, or {@link GoPosition#PASS} for none. */
   public int last() {
     return game.length() == 0 ? GoPosition.PASS : game.moves()[game.length() - 1];
+  }
+
+  /**
+   * The group the fight is about as it is in a later position: every chain that one of its first
+   * stones belongs to. Empty when it was captured.
+   */
+  public Set<Integer> group(GoPosition now) {
+    Set<Integer> group = new LinkedHashSet<>();
+    if (target.isEmpty()) return group;
+    GoPosition start = position();
+    for (int stone : target) {
+      if (now.get(stone) == GoPosition.EMPTY || now.get(stone) != start.get(stone)) continue;
+      if (group.contains(stone)) continue;
+      group.addAll(Chain.at(now, stone).stones());
+    }
+    return group;
   }
 
   /** What tells this start from every other. */

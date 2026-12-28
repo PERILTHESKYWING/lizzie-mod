@@ -13,7 +13,6 @@ import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.List;
-import java.util.Set;
 import javax.swing.JComponent;
 
 /**
@@ -73,11 +72,11 @@ final class BossCard extends JComponent {
     retry = null;
     shown = Double.NaN;
     String job = "";
-    if (next instanceof TailFight) job = BossWords.job(next.boss(), next.position(), Set.of(), 0);
+    if (next instanceof TailFight) job = BossWords.job(next.boss(), 0, 0);
     if (next instanceof BoardFight b) {
       shown = b.bar();
       double lead = Double.isNaN(shown) ? 0 : shown;
-      job = BossWords.job(next.boss(), next.position(), b.challenge().target(), lead);
+      job = BossWords.job(next.boss(), b.challenge().group(next.position()).size(), lead);
     }
     say(job, XianjingStyle.PAPER);
   }
@@ -131,7 +130,8 @@ final class BossCard extends JComponent {
       shown = b.bar();
       if (b.turns().isEmpty()) {
         say(
-            BossWords.job(of.boss(), of.position(), b.challenge().target(), shown),
+            BossWords.job(
+                of.boss(), b.challenge().group(of.position()).size(), shown),
             XianjingStyle.PAPER);
       }
     }

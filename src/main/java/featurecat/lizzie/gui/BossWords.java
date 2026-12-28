@@ -10,12 +10,6 @@ import featurecat.lizzie.boss.ImmortalStones;
 import featurecat.lizzie.boss.Turn;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.GoPosition;
-import featurecat.lizzie.practice.Chain;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 
 /** What is said about a fight: only what is true on the board, in as few words as it takes. */
 final class BossWords {
@@ -128,29 +122,17 @@ final class BossWords {
     return taken;
   }
 
-  /** The job of the fight in one line. */
-  static String job(Boss boss, GoPosition position, Set<Integer> target, double lead) {
+  /**
+   * The job of the fight in one line.
+   *
+   * @param stones how many stones the group it is about has now
+   */
+  static String job(Boss boss, int stones, double lead) {
     String id = "Boss." + boss.id() + ".job";
     return switch (boss) {
-      case DRAGON, TIGER -> StudyTexts.get(id, String.valueOf(stones(position, target)));
+      case DRAGON, TIGER -> StudyTexts.get(id, String.valueOf(stones));
       case TORTOISE -> StudyTexts.get(id, number(Math.abs(lead)));
       default -> StudyTexts.get(id);
     };
-  }
-
-  private static int stones(GoPosition position, Set<Integer> target) {
-    return group(position, target).size();
-  }
-
-  /** The stones that belong to a group now: what is left of it, and what was added to it. */
-  static Set<Integer> group(GoPosition position, Set<Integer> target) {
-    Map<Byte, Set<Integer>> colours = new HashMap<>();
-    for (int stone : target) {
-      Chain chain = Chain.at(position, stone);
-      if (chain == null) continue;
-      colours.computeIfAbsent(position.get(stone), c -> new HashSet<>()).addAll(chain.stones());
-    }
-    // Where stones were captured, some of the other side may stand now.
-    return colours.values().stream().max(Comparator.comparingInt(Set::size)).orElse(Set.of());
   }
 }
