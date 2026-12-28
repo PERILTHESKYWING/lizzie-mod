@@ -5,11 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.training.GrillGrade;
 import featurecat.lizzie.training.GrillPicker;
+import featurecat.lizzie.training.GrillPuzzle;
 import featurecat.lizzie.training.GrillSession;
 import featurecat.lizzie.training.GrillVerdict;
+import java.awt.Component;
 import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -34,6 +39,65 @@ class GrillMePanelTest {
   private static void answerQ4(GrillMePanel panel) {
     int[] q4 = Board.convertNameToCoordinates("Q4", 19);
     assertTrue(panel.boardClicked(q4[0], q4[1]));
+  }
+
+  /** A maximised window on a laptop leaves the panel 700, 607 or 550 px. */
+  @Test
+  void everyButtonCanBePressedInAShortWindow() throws Exception {
+    for (int height : new int[] {700, 607, 550}) {
+      GrillMeControllerTest.FakeHost host = new GrillMeControllerTest.FakeHost();
+      List<GrillPuzzle> puzzles = new ArrayList<>();
+      BoardHistoryNode node = host.blunder.next().get();
+      for (int number = 4; number < 24; number++) {
+        GrillMeControllerTest.analysePosition(node);
+        node =
+            node.add(
+                new BoardHistoryNode(
+                    GrillMeControllerTest.move(number % 19, 9, number % 2 == 1, number)));
+        String played = Board.convertCoordinatesToName(number % 19, 9);
+        puzzles.add(new GrillPuzzle(number, number % 2 == 1, played, 12, 6));
+      }
+      SwingUtilities.invokeAndWait(
+          () -> {
+            GrillMePanel panel = panel(host, new GrillMeSettings(() -> null));
+            panel.setSize(GrillMePanel.WIDTH, height);
+            assertTrue(panel.start(puzzles));
+            assertButtonsInside(panel, height);
+            answerQ4(panel);
+            panel.controller().next();
+            int[] r4 = Board.convertNameToCoordinates("R4", 19);
+            panel.boardClicked(r4[0], r4[1]);
+            assertEquals(GrillVerdict.GREAT, panel.controller().grade().verdict());
+            assertTrue(panel.controller().award().streakBonus() > 0);
+            assertButtonsInside(panel, height);
+            panel.controller().finish();
+            panel.sync();
+            assertEquals(20, panel.controller().session().size());
+            assertButtonsInside(panel, height);
+            panel.controller().close();
+            panel.sync();
+          });
+    }
+  }
+
+  private static void assertButtonsInside(GrillMePanel panel, int height) {
+    int seen = 0;
+    for (Component child : panel.getComponents()) {
+      if (child instanceof GrillButton button && button.isVisible()) {
+        seen++;
+        int bottom = button.getY() + button.getHeight();
+        assertTrue(
+            bottom <= height,
+            button.getText()
+                + " ends at "
+                + bottom
+                + " of "
+                + height
+                + " in "
+                + panel.controller().phase());
+      }
+    }
+    assertTrue(seen >= 2);
   }
 
   @Test

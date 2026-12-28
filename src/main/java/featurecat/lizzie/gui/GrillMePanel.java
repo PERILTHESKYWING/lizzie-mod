@@ -40,13 +40,11 @@ import javax.swing.Timer;
 public final class GrillMePanel extends JPanel {
   static final int WIDTH = 360;
   static final int PAD = 18;
-  private static final int GAP = 14;
 
   /** Between a card's edge and its words. */
   private static final int CARD_PAD = 18;
 
   private static final int CHIPS = 4;
-  private static final int TILE_HEIGHT = 58;
   private static final long POP_MILLIS = 460;
   private static final long RISE_MILLIS = 260;
   private static final long COUNT_MILLIS = 700;
@@ -54,8 +52,6 @@ public final class GrillMePanel extends JPanel {
   private static final long ENSO_MILLIS = 900;
   private static final long STAR_MILLIS = 1000;
   private static final long FILL_MILLIS = 420;
-  private static final int ROW_HEIGHT = 38;
-  private static final int BONUS_HEIGHT = 32;
 
   /** The header's bottom: Clawd stands on it. */
   private static final int HEADER = 72;
@@ -63,11 +59,38 @@ public final class GrillMePanel extends JPanel {
   /** The row of segments under it, down to the header band's lower edge. */
   private static final int PROGRESS_HEIGHT = 28;
 
-  private static final int SETTINGS_TOP = HEADER + 56 + GAP;
+  private static final int SETTINGS_TOP = HEADER + 70;
 
-  private static final int CHIP_HEIGHT = 66;
-  private static final int PROMPT_HEIGHT = 112;
   private static final int ICON_BUTTON = 36;
+
+  /**
+   * How tall the parts are: a laptop's window leaves the panel less than the 770 px that a verdict
+   * with all its buttons takes, and what lies below its edge cannot be pressed.
+   *
+   * @param stats the card with the points, the streak and the solved puzzles
+   * @param button the main button; the pair under it and the quiet row are lower
+   */
+  record Sizes(
+      int gap, int stats, int prompt, int row, int bonus, int tile, int choice, int button) {
+    static final Sizes ROOMY = new Sizes(14, 66, 112, 38, 32, 58, 80, 58);
+    static final Sizes TIGHT = new Sizes(8, 46, 88, 30, 28, 36, 58, 44);
+
+    /** Without the points, which the summary shows. */
+    static final Sizes TINY = new Sizes(8, 0, 88, 30, 28, 36, 56, 44);
+
+    static Sizes of(int height) {
+      return height <= 0 || height >= 770 ? ROOMY : height >= 605 ? TIGHT : TINY;
+    }
+
+    boolean roomy() {
+      return this == ROOMY;
+    }
+
+    int below(int roomy, int tight) {
+      return roomy() ? roomy : tight;
+    }
+  }
+
   private static final double CLAWD_SCALE = 1.35;
 
   private final GrillMeController controller;
@@ -131,6 +154,8 @@ public final class GrillMePanel extends JPanel {
   private BufferedImage background;
   private GrillSession seenSession;
   private int seenIndex = -1;
+
+  private Sizes sizes = Sizes.ROOMY;
 
   /** Section bounds from the last layout, shared by painting. */
   private int promptTop;
@@ -866,6 +891,7 @@ public final class GrillMePanel extends JPanel {
 
   @Override
   public void doLayout() {
+    sizes = Sizes.of(getHeight());
     int width = getWidth();
     int inner = width - PAD * 2;
     closeButton.setBounds(width - PAD - ICON_BUTTON, 17, ICON_BUTTON, ICON_BUTTON);
@@ -886,44 +912,44 @@ public final class GrillMePanel extends JPanel {
           toggle.setBounds(PAD, y, inner, GrillToggle.HEIGHT);
           y += GrillToggle.HEIGHT + 12;
         }
-        doneButton.setBounds(PAD, y + 8, inner, 58);
+        doneButton.setBounds(PAD, y + 8, inner, sizes.button());
         return;
       }
       if (phase == GrillMeController.Phase.SETUP) {
         y = HEADER + 22;
         y += paragraphHeight(g, introRuns(), 20, inner, 28) + 18;
-        y += 26 + GAP;
+        y += 26 + 14;
         setupChoicesTop = y;
         for (GrillChoiceCard choice : new GrillChoiceCard[] {blackCard, whiteCard, bothCard}) {
-          choice.setBounds(PAD, y, inner, 80);
-          y += 80 + 12;
+          choice.setBounds(PAD, y, inner, sizes.choice());
+          y += sizes.choice() + sizes.below(12, 6);
         }
         if (analyseButton.isVisible()) {
-          y += cardHeight(g, emptyRuns(), inner) + 14;
-          analyseButton.setBounds(PAD, y, inner, 58);
+          y += cardHeight(g, emptyRuns(), inner) + sizes.gap();
+          analyseButton.setBounds(PAD, y, inner, sizes.button());
         }
         return;
       }
       if (phase == GrillMeController.Phase.SUMMARY) {
-        y = summaryTilesTop() + CHIP_HEIGHT + 18;
+        y = summaryTilesTop() + sizes.stats() + sizes.below(18, sizes.stats() == 0 ? 0 : 10);
         summaryChipsTop = y;
         GrillSession session = controller.session();
         int rows = session == null ? 0 : (session.size() + CHIPS - 1) / CHIPS;
-        y += rows * (TILE_HEIGHT + 8) + 12;
+        y += rows * (sizes.tile() + sizes.below(8, 6)) + sizes.below(12, 6);
         placeButtons(y, inner);
         return;
       }
-      y = statsTop() + CHIP_HEIGHT + GAP;
+      y = statsTop() + (sizes.stats() == 0 ? 0 : sizes.stats() + sizes.gap());
       promptTop = y;
-      y += PROMPT_HEIGHT + GAP;
+      y += sizes.prompt() + sizes.gap();
       statusTop = y;
       statusHeight = statusHeight(g, inner);
       y += statusHeight;
       if (backButton.isVisible()) {
-        backButton.setBounds(PAD, y, inner, 52);
-        y += 52 + GAP;
+        backButton.setBounds(PAD, y, inner, sizes.below(52, 42));
+        y += sizes.below(52, 42) + sizes.gap();
       } else if (statusHeight > 0) {
-        y += GAP;
+        y += sizes.gap();
       }
       placeButtons(y, inner);
     } finally {
@@ -935,36 +961,39 @@ public final class GrillMePanel extends JPanel {
     return HEADER + 8;
   }
 
-  private static int statsTop() {
-    return progressTop() + PROGRESS_HEIGHT + GAP;
+  private int statsTop() {
+    return progressTop() + PROGRESS_HEIGHT + sizes.gap();
   }
 
-  private static int summaryTilesTop() {
-    return HEADER + 142 + GAP;
+  private int summaryTilesTop() {
+    return HEADER + 142 + sizes.gap();
   }
 
   private int placeButtons(int y, int inner) {
+    int pair = sizes.below(52, 42);
+    int quiet = sizes.below(46, 38);
+    int gap = sizes.below(10, 6);
     if (primaryButton.isVisible()) {
-      primaryButton.setBounds(PAD, y, inner, 58);
-      y += 58 + 10;
+      primaryButton.setBounds(PAD, y, inner, sizes.button());
+      y += sizes.button() + gap;
     }
     if (leftButton.isVisible() && rightButton.isVisible()) {
       int half = (inner - 10) / 2;
-      leftButton.setBounds(PAD, y, half, 52);
-      rightButton.setBounds(PAD + inner - half, y, half, 52);
-      y += 52 + 10;
+      leftButton.setBounds(PAD, y, half, pair);
+      rightButton.setBounds(PAD + inner - half, y, half, pair);
+      y += pair + gap;
     } else if (leftButton.isVisible()) {
-      leftButton.setBounds(PAD, y, inner, 52);
-      y += 52 + 10;
+      leftButton.setBounds(PAD, y, inner, pair);
+      y += pair + gap;
     }
     if (quietButton.isVisible() && endButton.isVisible()) {
       int half = (inner - 10) / 2;
-      quietButton.setBounds(PAD, y, half, 46);
-      endButton.setBounds(PAD + inner - half, y, half, 46);
-      y += 46 + 8;
+      quietButton.setBounds(PAD, y, half, quiet);
+      endButton.setBounds(PAD + inner - half, y, half, quiet);
+      y += quiet + 8;
     } else if (quietButton.isVisible() || endButton.isVisible()) {
-      (quietButton.isVisible() ? quietButton : endButton).setBounds(PAD, y, inner, 46);
-      y += 46 + 8;
+      (quietButton.isVisible() ? quietButton : endButton).setBounds(PAD, y, inner, quiet);
+      y += quiet + 8;
     }
     return y;
   }
@@ -1007,11 +1036,16 @@ public final class GrillMePanel extends JPanel {
 
   private int verdictCardHeight() {
     GrillSession.Award award = controller.award();
-    int height = 18 + 48 + 8;
+    int height = verdictHead();
     if (award != null && award.firstTry() && award.streakBonus() > 0) {
-      height += BONUS_HEIGHT;
+      height += sizes.bonus();
     }
-    return height + 10 + rows().size() * ROW_HEIGHT + 12;
+    return height + 10 + rows().size() * sizes.row() + sizes.below(12, 6);
+  }
+
+  /** Down to the line under the verdict's badge and title, 48 px tall. */
+  private int verdictHead() {
+    return sizes.below(18 + 48 + 8, 10 + 48 + 2);
   }
 
   // ---- painting ----
@@ -1079,13 +1113,13 @@ public final class GrillMePanel extends JPanel {
 
   private int headerBottom() {
     if (settingsOpen) {
-      return SETTINGS_TOP - GAP;
+      return SETTINGS_TOP - 14;
     }
     switch (controller.phase()) {
       case SETUP:
-        return setupChoicesTop - GAP;
+        return setupChoicesTop - 14;
       case SUMMARY:
-        return summaryTilesTop() - GAP;
+        return summaryTilesTop() - sizes.gap();
       default:
         return progressTop() + PROGRESS_HEIGHT;
     }
@@ -1104,9 +1138,9 @@ public final class GrillMePanel extends JPanel {
     String choose = text("GrillMe.choose", "Whose blunders?");
     g.setFont(GrillMeStyle.font(choose, Font.BOLD, 19));
     g.setColor(GrillMeStyle.MUTED);
-    g.drawString(choose, PAD, setupChoicesTop - GAP - 14);
+    g.drawString(choose, PAD, setupChoicesTop - 14 - 14);
     if (analyseButton.isVisible() || (blunders.isEmpty() && analysing)) {
-      int top = setupChoicesTop + 3 * (80 + 12);
+      int top = setupChoicesTop + 3 * (sizes.choice() + sizes.below(12, 6));
       paintTextCard(g, emptyRuns(), top, inner);
     }
   }
@@ -1202,16 +1236,20 @@ public final class GrillMePanel extends JPanel {
   }
 
   /** One card with the points, the streak and the solved puzzles side by side. */
-  private static void paintStats(
+  private void paintStats(
       Graphics2D g, int y, int inner, String score, String streak, double pop, String solved) {
-    GrillMeStyle.paintCard(g, PAD, y, inner, CHIP_HEIGHT, GrillMeStyle.CARD);
+    if (sizes.stats() == 0) {
+      return;
+    }
+    GrillMeStyle.paintCard(g, PAD, y, inner, sizes.stats(), GrillMeStyle.CARD);
     int column = inner / 3;
     paintStat(g, PAD, y, column, Stat.SCORE, score, 1);
     paintStat(g, PAD + column, y, column, Stat.STREAK, streak, pop);
     paintStat(g, PAD + column * 2, y, column, Stat.SOLVED, solved, 1);
     g.setColor(GrillMeStyle.CARD_EDGE);
-    g.fillRect(PAD + column, y + 14, 1, CHIP_HEIGHT - 28);
-    g.fillRect(PAD + column * 2, y + 14, 1, CHIP_HEIGHT - 28);
+    int inset = sizes.below(14, 9);
+    g.fillRect(PAD + column, y + inset, 1, sizes.stats() - inset * 2);
+    g.fillRect(PAD + column * 2, y + inset, 1, sizes.stats() - inset * 2);
   }
 
   private enum Stat {
@@ -1221,9 +1259,9 @@ public final class GrillMePanel extends JPanel {
   }
 
   /** A drawn icon and a big number; no label, the icon says what it counts. */
-  private static void paintStat(
+  private void paintStat(
       Graphics2D g, int x, int y, int width, Stat stat, String value, double iconScale) {
-    int cy = y + CHIP_HEIGHT / 2;
+    int cy = y + sizes.stats() / 2;
     int iconX = x + 24;
     Graphics2D icon = (Graphics2D) g.create();
     try {
@@ -1262,9 +1300,9 @@ public final class GrillMePanel extends JPanel {
       return;
     }
     int top = promptTop;
-    GrillMeStyle.paintCard(g, PAD, top, inner, PROMPT_HEIGHT, GrillMeStyle.CARD);
+    GrillMeStyle.paintCard(g, PAD, top, inner, sizes.prompt(), GrillMeStyle.CARD);
     int x = PAD + 18;
-    int row1 = top + 36;
+    int row1 = top + sizes.below(36, 31);
     GrillMeStyle.paintStone(g, x + 15, row1 - 8, 15, puzzle.black());
     String toPlay =
         puzzle.black()
@@ -1277,7 +1315,7 @@ public final class GrillMePanel extends JPanel {
     g.setFont(GrillMeStyle.font(move, Font.BOLD, 18));
     g.setColor(GrillMeStyle.MUTED);
     g.drawString(move, PAD + inner - 18 - g.getFontMetrics().stringWidth(move), row1 - 1);
-    int row2 = top + 82;
+    int row2 = top + sizes.below(82, 69);
     if (controller.fightMove() > 1) {
       paintFightRow(g, puzzle, x, row2, inner);
       return;
@@ -1386,7 +1424,7 @@ public final class GrillMePanel extends JPanel {
     int top = statusTop;
     GrillMeStyle.paintRatedCard(g, PAD, top, inner, statusHeight, GrillMeStyle.CARD, color);
     int cx = PAD + 18 + 24;
-    int cy = top + 18 + 24;
+    int cy = top + sizes.below(18, 10) + 24;
     boolean perfect = grade != null && grade.verdict() == GrillVerdict.PERFECT && !grade.gameMove();
     double pop = GrillMeStyle.settle(progress(popAt, POP_MILLIS, now));
     double stamp = 1 + (1 - Math.min(1, progress(popAt, POP_MILLIS, now))) * 0.35;
@@ -1447,14 +1485,14 @@ public final class GrillMePanel extends JPanel {
     } finally {
       titleG.dispose();
     }
-    int y = top + 18 + 48 + 8;
+    int y = top + verdictHead();
     if (scored && award.streakBonus() > 0) {
       String bonus = "+" + award.streakBonus();
       GrillMeStyle.paintFlame(g, PAD + 18 + 10, y + 26, 24);
       g.setFont(GrillMeStyle.font(bonus, Font.BOLD, 21));
       g.setColor(GrillMeStyle.GOLD);
       g.drawString(bonus, PAD + 18 + 28, y + 23);
-      y += BONUS_HEIGHT;
+      y += sizes.bonus();
     }
     g.setColor(GrillMeStyle.CARD_EDGE);
     g.fillRect(PAD + 18, y + 3, inner - 36, 1);
@@ -1462,7 +1500,7 @@ public final class GrillMePanel extends JPanel {
     int column = labelColumn(g);
     for (Row row : rows()) {
       paintRow(g, row, y, inner, column, color);
-      y += ROW_HEIGHT;
+      y += sizes.row();
     }
   }
 
@@ -1485,10 +1523,9 @@ public final class GrillMePanel extends JPanel {
     return width;
   }
 
-  private static void paintRow(
-      Graphics2D g, Row row, int y, int inner, int labelColumn, Color rating) {
+  private void paintRow(Graphics2D g, Row row, int y, int inner, int labelColumn, Color rating) {
     int x = PAD + 18;
-    int baseline = y + 26;
+    int baseline = y + sizes.below(26, 22);
     g.setFont(GrillMeStyle.font(row.label(), Font.BOLD, 19));
     g.setColor(GrillMeStyle.MUTED);
     g.drawString(row.label(), x, baseline);
@@ -1561,11 +1598,11 @@ public final class GrillMePanel extends JPanel {
     for (int i = 0; i < session.size(); i++) {
       GrillSession.Entry entry = session.entries().get(i);
       int x = PAD + (i % CHIPS) * (tile + 8);
-      int y = summaryChipsTop + (i / CHIPS) * (TILE_HEIGHT + 8);
-      GrillMeStyle.paintCard(g, x, y, tile, TILE_HEIGHT, GrillMeStyle.CARD);
+      int y = summaryChipsTop + (i / CHIPS) * (sizes.tile() + sizes.below(8, 6));
+      GrillMeStyle.paintCard(g, x, y, tile, sizes.tile(), GrillMeStyle.CARD);
       g.setColor(GrillMeStyle.outcomeColor(entry.outcome()));
-      g.fillRoundRect(x + 10, y + TILE_HEIGHT - 12, tile - 20, 5, 5, 5);
-      int cy = y + (TILE_HEIGHT - 10) / 2;
+      g.fillRoundRect(x + 10, y + sizes.tile() - sizes.below(12, 8), tile - 20, 5, 5, 5);
+      int cy = y + (sizes.tile() - sizes.below(10, 8)) / 2;
       GrillMeStyle.paintStone(g, x + 19, cy, 9, entry.puzzle().black());
       String number = Integer.toString(entry.puzzle().moveNumber());
       g.setFont(GrillMeStyle.font(number, Font.BOLD, 21));
