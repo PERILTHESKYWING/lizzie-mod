@@ -2,6 +2,7 @@ package featurecat.lizzie.analysis;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.gtp.GtpKomi;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import java.util.ArrayList;
@@ -53,7 +54,7 @@ public class AnalysisRequestBuilder {
    * so that a game with a komi such as 7.3 could not be analysed at all.
    */
   static double playableKomi(double komi) {
-    return Math.max(-150, Math.min(150, Math.round(komi * 2) / 2.0));
+    return GtpKomi.nearest(komi);
   }
 
   static void addRules(JSONObject request) {
