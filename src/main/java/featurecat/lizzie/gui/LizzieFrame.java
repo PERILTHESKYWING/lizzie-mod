@@ -536,6 +536,7 @@ public class LizzieFrame extends JFrame {
   private JScrollPane varTreeScrollPane;
 
   private JIMSendTextPane commentEditTextPane;
+  private CommentDraft commentDraft;
   public JScrollPane commentEditPane;
 
   public String enginePkTitile;
@@ -778,6 +779,7 @@ public class LizzieFrame extends JFrame {
     varTreeScrollPane.getHorizontalScrollBar().setUnitIncrement(16);
     varTreeScrollPane.setVisible(Lizzie.config.showVariationGraph);
     commentEditTextPane = new JIMSendTextPane(true);
+    commentDraft = new CommentDraft(commentEditTextPane);
     SidebarPanel.styleCommentEditor(commentEditTextPane);
     commentEditPane = new JScrollPane(commentEditTextPane);
     commentEditPane.setBorder(BorderFactory.createEmptyBorder());
@@ -803,6 +805,7 @@ public class LizzieFrame extends JFrame {
         new MouseWheelListener() {
           @Override
           public void mouseWheelMoved(MouseWheelEvent e) {
+            setCommentEditable(false);
             if (e.getWheelRotation() > 0) {
               Input.redo();
             } else if (e.getWheelRotation() < 0) {
@@ -846,13 +849,13 @@ public class LizzieFrame extends JFrame {
     varTreePane.addMouseMotionListener(
         new MouseAdapter() {
           public void mouseMoved(MouseEvent e) {
-            if (!mainPanel.isFocusOwner()) mainPanel.requestFocus();
+            if (!mainPanel.isFocusOwner() && !commentEditPane.isVisible()) mainPanel.requestFocus();
           }
         });
     listScrollpane.addMouseMotionListener(
         new MouseAdapter() {
           public void mouseMoved(MouseEvent e) {
-            if (!mainPanel.isFocusOwner()) mainPanel.requestFocus();
+            if (!mainPanel.isFocusOwner() && !commentEditPane.isVisible()) mainPanel.requestFocus();
           }
         });
     listScrollpane.addMouseListener(
@@ -2387,11 +2390,12 @@ public class LizzieFrame extends JFrame {
   }
 
   public void jumpToProblemMove(ProblemMoveEntry entry) {
-    if (entry == null) {
+    if (entry == null || GameEditGuard.inEngineGame(this)) {
       return;
     }
     try {
       int[] coords = Board.convertNameToCoordinates(entry.coords);
+      moveToMainTrunk(); // the list is about the main line
       Lizzie.board.goToMoveNumber(entry.moveNumber - 1);
       clickbadmove = coords;
       refresh();
@@ -2978,7 +2982,7 @@ public class LizzieFrame extends JFrame {
         return false;
       }
       Utils.changeFontRecursive(configDialog2, Config.sysDefaultFontName);
-      configDialog2.setVisible(true);
+      configDialog2.showUntilClosed();
       return true;
     } finally {
       if (oriPonder && Lizzie.leelaz == engine && !engine.isPondering()) engine.togglePonder();
@@ -3054,7 +3058,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void tryPlay(boolean needRefresh) {
-    if (GameEditGuard.coachFirst()) return;
+    if (GameEditGuard.gameFirst()) return;
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (floatBoard != null && floatBoard.isVisible() && floatBoard.editMode)
@@ -4790,7 +4794,8 @@ public class LizzieFrame extends JFrame {
       }
       return loaded[0];
     }
-    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) {
+    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()
+        || GameEditGuard.keepsBoard(this)) {
       notifySgfLoadCompletion(completion, false);
       return false;
     }
@@ -9151,7 +9156,7 @@ public class LizzieFrame extends JFrame {
 
   /** Enters root-only starting-position setup mode. */
   public boolean enterSetupMode() {
-    if (GameEditGuard.coachFirst()) return false;
+    if (GameEditGuard.gameFirst()) return false;
     if (!canEnterSetupMode()) {
       Utils.showMsg(Lizzie.resourceBundle.getString("LizzieFrame.setupModeEngineNotReady"));
       return false;
@@ -9432,7 +9437,7 @@ public class LizzieFrame extends JFrame {
         if (blackorwhite == 0) Lizzie.board.place(coords[0], coords[1]);
         if (blackorwhite == 1) Lizzie.board.place(coords[0], coords[1], Stone.BLACK);
         if (blackorwhite == 2) Lizzie.board.place(coords[0], coords[1], Stone.WHITE);
-      } else if (Lizzie.config.allowDrag) {
+      } else if (GameEditGuard.stonesMove(this)) {
         setDragStartInfo(coords, false);
       }
       //  if (Lizzie.board.inAnalysisMode()) Lizzie.board.toggleAnalysis();
@@ -10798,6 +10803,7 @@ public class LizzieFrame extends JFrame {
             .orElse("");
 
     PasteSgfDecision decision = pasteSgfDecision(sgfContent, currentGameHasPasteRisk());
+    if (decision == PasteSgfDecision.CONFIRM_REPLACE && GameEditGuard.keepsBoard(this)) return;
     if (decision == PasteSgfDecision.CONFIRM_REPLACE && !confirmPasteSgfReplace()) {
       return;
     }
@@ -10917,6 +10923,11 @@ public class LizzieFrame extends JFrame {
     }
   }
 
+  /** Closes the comment being written before the player goes to another position. */
+  void finishComment() {
+    if (commentEditPane != null && commentEditPane.isVisible()) setCommentEditable(false);
+  }
+
   public void doCommentAfterMove() {
     commentScrollPane.getVerticalScrollBar().setValue(0);
   }
@@ -10932,21 +10943,18 @@ public class LizzieFrame extends JFrame {
                   || !blackEngine.isLoaded()
                   || whiteEngine == null
                   || !whiteEngine.isLoaded())))) return;
-      String text = Lizzie.board.getHistory().getCurrentHistoryNode().getData().comment;
-      if (text.length() > 0) text = text + '\n';
       SidebarPanel.styleCommentEditor(commentEditTextPane);
-      commentEditTextPane.setText(text);
+      commentDraft.open(Lizzie.board.getHistory().getCurrentHistoryNode());
       commentEditPane.setVisible(true);
       commentEditTextPane.requestFocus(true);
       commentScrollPane.setVisible(false);
       sidebarPanel.syncCommentVisibility();
     } else if (commentEditPane.isVisible()) {
+      if (commentEditTextPane.isFocusOwner()) mainPanel.requestFocus(); // the shortcuts work again
       commentScrollPane.setVisible(true);
       commentEditPane.setVisible(false);
       sidebarPanel.syncCommentVisibility();
-      String text = commentEditTextPane.getText();
-      if (text.endsWith("\n")) text = text.substring(0, text.length() - 1);
-      Lizzie.board.getHistory().getCurrentHistoryNode().getData().comment = text;
+      commentDraft.close();
       appendComment();
     }
   }
@@ -14056,10 +14064,8 @@ public class LizzieFrame extends JFrame {
   }
 
   public void undoForRightClick() {
-    if (Lizzie.frame.isPlayingAgainstLeelaz || Lizzie.frame.isAnaPlayingAgainstLeelaz) {
-      Lizzie.board.previousMove(false);
-      Lizzie.board.previousMove(true);
-    } else Input.undo();
+    if (GameEditGuard.inEngineGame(this)) GameEditGuard.takeBack(this, Lizzie.board);
+    else Input.undo();
   }
 
   public void setMouseOverCoordsIndependentMainBoard(int index) {
@@ -16651,6 +16657,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void moveToMainTrunk() {
+    if (GameEditGuard.inEngineGame(this)) return;
     boolean moved = false;
     while (!Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()) {
       if (!moved) {
@@ -16665,7 +16672,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void firstMove() {
-    if (EngineGamePresentation.current().playing()) return;
+    if (GameEditGuard.inEngineGame(this) || EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.previousMove(false)) {
       moved = true;
@@ -16677,7 +16684,9 @@ public class LizzieFrame extends JFrame {
   }
 
   public void lastMove() {
-    if (EngineGamePresentation.current().playing()) return;
+    // the board sync shows the last move in a game played on another board, too
+    if (GameEditGuard.inEngineGame(this) && !syncBoard
+        || EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.nextMove(false)) {
       if (!moved) {
@@ -16766,7 +16775,7 @@ public class LizzieFrame extends JFrame {
   public void stopTemporaryBoard() {
     toolbar.setChkShowBlack(tempShowBlack);
     toolbar.setChkShowWhite(tempShowWhite);
-    menu.setChkShowBlack(tempShowWhite);
+    menu.setChkShowBlack(tempShowBlack);
     menu.setChkShowWhite(tempShowWhite);
     isInTemporaryBoard = false;
   }
@@ -18011,7 +18020,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void newEmptyBoard() {
-    if (GameEditGuard.coachFirst()) return;
+    if (GameEditGuard.gameFirst()) return;
     if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (Lizzie.config.showNewBoardHint
         && (Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()
@@ -18055,7 +18064,7 @@ public class LizzieFrame extends JFrame {
         // System.out.println("取消");
         return;
     }
-    Lizzie.board.clear(false);
+    Lizzie.board.clearByHand();
     Lizzie.frame.refresh();
   }
 

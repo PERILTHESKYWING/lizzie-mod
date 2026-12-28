@@ -1,10 +1,13 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.fox.FoxLiveSession;
 import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.util.Utils;
+import java.awt.GraphicsEnvironment;
 import java.util.function.Consumer;
 
 /**
@@ -20,9 +23,70 @@ final class GameEditGuard {
   static boolean blocked(LizzieFrame frame) {
     if (FoxLiveSession.rejectOrdinaryMutation() || engineGameFirst()) return true;
     HumanSlGameController coachGame = coachGame(frame);
-    if (coachGame == null) return false;
+    if (coachGame == null) return playersGameFirst(frame);
     coachGame.showDeleteBlockedHint();
     return true;
+  }
+
+  /** Whether a stone picked up on the board can be put down elsewhere ("allow drag"). */
+  static boolean stonesMove(LizzieFrame frame) {
+    return Lizzie.config.allowDrag
+        && !frame.isTrying
+        && !LizzieFrame.urlSgf
+        && !frame.isPlayingAgainstLeelaz
+        && !frame.isAnaPlayingAgainstLeelaz;
+  }
+
+  /** The player is in a game against the engine (not the AI Coach's). */
+  static boolean inEngineGame(LizzieFrame frame) {
+    return frame != null && (frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz);
+  }
+
+  /**
+   * True during a game against the engine; says so. The engine is asked for a move once, after the
+   * player's, so a game whose record is changed on the side goes on with nobody to move.
+   */
+  private static boolean playersGameFirst(LizzieFrame frame) {
+    if (!inEngineGame(frame)) return false;
+    say("EngineGame.notNow");
+    return true;
+  }
+
+  /** True while a game with an engine is on the board: no other game can be opened; says so. */
+  static boolean keepsBoard(LizzieFrame frame) {
+    if (!inEngineGame(frame) && !EngineGamePresentation.current().startingOrPlaying()) return false;
+    say("LizzieFrame.openFileFailed.inGame");
+    return true;
+  }
+
+  /** Goes back to the player's last turn in a game against the engine. */
+  static void takeBack(LizzieFrame frame, Board board) {
+    EngineGameTakeBack.Steps steps =
+        new EngineGameTakeBack.Steps() {
+          @Override
+          public BoardHistoryNode shown() {
+            return board.getHistory().getCurrentHistoryNode();
+          }
+
+          @Override
+          public boolean back() {
+            return board.previousMove(true);
+          }
+        };
+    Leelaz engine = Lizzie.leelaz;
+    if (EngineGameTakeBack.run(steps, frame.playerIsBlack, engine != null && engine.isThinking)
+        == EngineGameTakeBack.Result.ENGINE_THINKS) say("EngineGame.takeBackLater");
+  }
+
+  private static void say(String key) {
+    if (!GraphicsEnvironment.isHeadless())
+      Utils.showMsgNoModalForTime(Lizzie.resourceBundle.getString(key), 3);
+  }
+
+  /** The engine's turn in a game against it: nobody plays or passes in its place. */
+  private static boolean enginesTurn() {
+    LizzieFrame frame = Lizzie.frame;
+    return inEngineGame(frame) && frame.playerIsBlack != Lizzie.board.getData().blackToPlay;
   }
 
   /** The AI Coach game in progress, or null. */
@@ -60,9 +124,9 @@ final class GameEditGuard {
     return EngineGamePresentation.current().startingOrPlaying();
   }
 
-  /** True during an AI Coach game or an engine game, which has to end first; says so. */
+  /** True during any game with an engine on the board, which has to end first; says so. */
   static boolean gameFirst() {
-    return coachFirst() || engineGameFirst();
+    return coachFirst() || engineGameFirst() || playersGameFirst(Lizzie.frame);
   }
 
   /** True in an AI Coach game that hides the analysis until it is finished; says so. */
@@ -81,15 +145,17 @@ final class GameEditGuard {
   static void play(int[] point) {
     if (engineGame()) return;
     HumanSlGameController coachGame = coachGame();
-    if (coachGame == null) Lizzie.board.place(point[0], point[1]);
-    else coachGame.onBoardClicked(point[0], point[1]);
+    if (coachGame == null) {
+      if (!enginesTurn()) Lizzie.board.place(point[0], point[1]);
+    } else coachGame.onBoardClicked(point[0], point[1]);
   }
 
   static void pass() {
     if (engineGameFirst()) return;
     HumanSlGameController coachGame = coachGame();
-    if (coachGame == null) Lizzie.board.pass();
-    else coachGame.humanPass();
+    if (coachGame == null) {
+      if (!enginesTurn()) Lizzie.board.pass();
+    } else coachGame.humanPass();
   }
 
   /** Clears, turns or recolours the whole record, unless a game is played on it. */

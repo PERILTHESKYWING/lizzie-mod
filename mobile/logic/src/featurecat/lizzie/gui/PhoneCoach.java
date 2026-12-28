@@ -76,7 +76,8 @@ public final class PhoneCoach implements CoachGame {
   private boolean left;
 
   /**
-   * @param options {black: whether the player has Black, level, style, mode, handicap, komi}
+   * @param options {black: whether the player has Black, level, style, mode, handicap, komi, from:
+   *     how many moves there were before the game}
    * @param kept what {@link #keep} said when the game was put away, or null
    */
   private PhoneCoach(PhoneDesk desk, Page page, JsNode node, JSONObject options, JSONObject kept) {
@@ -93,7 +94,7 @@ public final class PhoneCoach implements CoachGame {
     assist = new CoachAssist(kept == null ? 0 : kept.optInt("hints"));
     takeBacks = kept == null ? 0 : kept.optInt("takeBacks");
     live = BoardHistoryNode.of(node);
-    start = root(live);
+    start = start(live, options.optInt("from"));
     reviewer =
         mode == TrainingMode.LIVE_FEEDBACK
             ? new PhoneReviewer(this::review, this::inGame, this::reviewChanged)
@@ -102,9 +103,10 @@ public final class PhoneCoach implements CoachGame {
     style = style(options.optString("style"), options.optString("ghost"));
   }
 
-  private static BoardHistoryNode root(BoardHistoryNode node) {
+  /** Where the game of {@code node} began: after {@code moves} moves of the record. */
+  private static BoardHistoryNode start(BoardHistoryNode node, int moves) {
     BoardHistoryNode at = node;
-    while (at.previous().isPresent()) at = at.previous().get();
+    while (at.previous().isPresent() && at.getData().moveNumber > moves) at = at.previous().get();
     return at;
   }
 

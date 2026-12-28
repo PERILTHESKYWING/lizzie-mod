@@ -1,7 +1,7 @@
 /**
  * Uses the app's own screens the way a finger does, with a KataGo that only makes things up: what no test of a single
  * file can see. open.mjs runs it after its own checks; `node play.mjs` runs it alone, `node play.mjs undo` only the ones
- * with that in their name.
+ * with that in their name, and SLOW=4 makes the browser four times slower.
  */
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +42,7 @@ class Phone {
 
   /** Waits until this holds in the page. */
   until(what, of) {
-    return this.page.waitForFunction(what, of, { timeout: 5000 });
+    return this.page.waitForFunction(what, of, { timeout: 30_000 });
   }
 
   async where(point) {
@@ -198,8 +198,11 @@ const CHECKS = {
 
   'every menu can be opened and read, upright and turned': async (phone) => {
     const { page } = phone;
+    /* letters as wide as they come */
+    await page.addStyleTag({ content: 'body { font-family: "DejaVu Sans", Verdana, sans-serif }' });
     for (const [width, height] of [[393, 760], [375, 667], [760, 393], [667, 375]]) {
       await page.setViewportSize({ width, height });
+      await page.waitForTimeout(100);
       const where = `at ${width} x ${height}`;
       for (const name of await page.locator('#menubar button').allTextContents()) {
         const button = `#menubar button:text-is("${name}")`;
@@ -207,7 +210,9 @@ const CHECKS = {
         const [right, hidden, broken] = await page.evaluate(() => {
           const menu = document.querySelector('.menu');
           return [Math.max(...[...document.querySelectorAll('#menubar button, .menu')].map((e) => e.getBoundingClientRect().right)),
-            menu.scrollHeight - menu.clientHeight, [...menu.querySelectorAll('span')].filter((e) => e.offsetHeight > 30).map((e) => e.textContent)];
+            menu.scrollHeight - menu.clientHeight,
+            /* two lines only where the menu is as wide as the screen */
+            [...menu.querySelectorAll('span')].filter((e) => e.offsetHeight > 30 && menu.offsetWidth < innerWidth - 9).map((e) => e.textContent)];
         });
         assert.ok(right < width + 1, `${name} goes over the edge ${where}`);
         assert.deepEqual(broken, [], `lines of ${name} ${where}`);
@@ -262,8 +267,99 @@ const CHECKS = {
     }
   },
 
+  'the AI can be asked again when it did not come to a move': async (phone) => {
+    const { page } = phone;
+    await phone.against();
+    await page.evaluate(async () => {
+      const { kata } = await import('./js/engine.js');
+      const { look } = kata;
+      kata.look = async () => {
+        kata.look = look;
+        throw new Error('no connection');
+      };
+    });
+    await phone.tap(72);
+    await phone.until(() => document.querySelector('#lead').textContent === 'no connection');
+    await phone.press('#halt:text-is("Try again")');
+    await phone.answered(2);
+    assert.equal(await page.locator('#halt').isHidden(), true);
+  },
+
+  'a game with live analysis still has it after the app was opened again, and other games do not get it': async (phone) => {
+    const { page } = phone;
+    await phone.menu('Game', 'New game');
+    await page.locator('dialog select:has([value=LIVE_ANALYSIS])').selectOption('LIVE_ANALYSIS');
+    await phone.choose('HumanSL', 'Start');
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.until(() => lizzie.kifu.current.analysis);
+    await page.evaluate(() => new Promise((go) => setTimeout(go, 2700)));
+    await phone.start();
+    await phone.until(() => lizzie.kifu.current.number === 2);
+    assert.equal(await page.evaluate(() => lizzie.analysis.on), true);
+    /* and a game without it that is taken up again */
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd])'));
+    await page.evaluate(() => lizzie.analysis.toggle(true));
+    await phone.menu('File', 'Saved games');
+    await page.locator('dialog .list button', { hasText: 'KataGo' }).first().tap();
+    await phone.until(() => lizzie.match && lizzie.kifu.current.number === 2);
+    assert.equal(await page.evaluate(() => lizzie.analysis.on), false);
+  },
+
+  'a stone tried out after the end of a game is taken back, and the game stays over': async (phone) => {
+    const state = () => phone.page.evaluate(() => [lizzie.match.over, lizzie.kifu.info.result, lizzie.kifu.mainLine().length, [...lizzie.kifu.all()].length]);
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.tap(288);
+    await phone.answered(4);
+    await phone.page.evaluate(() => lizzie.match.end({ result: 'W+R' }));
+    await phone.choose('Close');
+    const over = await state();
+    for (const button of ['Back', 'Back', 'Back']) await phone.press(`#control [aria-label=${button}]`);
+    await phone.tap(200);
+    await phone.until(() => [...lizzie.kifu.all()].length === 6);
+    await phone.menu('Edit', 'Undo');
+    assert.deepEqual(await state(), over);
+    /* the next one is for the game, which goes on then */
+    await phone.menu('Edit', 'Undo');
+    assert.deepEqual(await state(), [false, '', 3, 3]);
+  },
+
+  'the AI plays on when its game was among the branches that were deleted': async (phone) => {
+    await phone.page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
+    await phone.page.evaluate(() => lizzie.go(lizzie.kifu.root.main.main));
+    await phone.menu('Game', 'Continue game');
+    await phone.choose('KataGo', 'White', 'Start');
+    await phone.answered(3);
+    await phone.tap(200);
+    await phone.answered(5);
+    await phone.menu('Edit', 'Delete all branches');
+    await phone.answered(3);
+    assert.equal(await phone.page.evaluate(() => lizzie.kifu.current.toMove), 2);
+  },
+
+  'the coach speaks only of the moves of its own game': async (phone) => {
+    const { page } = phone;
+    await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
+    await page.evaluate(() => lizzie.go(lizzie.kifu.root.main.main.main));
+    await phone.menu('Game', 'Continue game');
+    await phone.choose('HumanSL', 'White', 'Start');
+    await phone.until(() => /Your turn/.test(document.querySelector('#coach').textContent));
+    assert.doesNotMatch(await page.locator('#coach').textContent(), /Move 2/);
+    await phone.tap(200);
+    await phone.until(() => /Move 4/.test(document.querySelector('#coach').textContent) && lizzie.kifu.current.number === 5);
+    await page.evaluate(() => lizzie.match.end({ result: 'B+R' }));
+    assert.match(await page.locator('dialog .body').textContent(), /Moves: 2\b/);
+  },
+
   'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
     const { page } = phone;
+    /* a card that slides in is lower for a moment */
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(async () => {
       await lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp];B[jj];W[qj])');
       await lizzie.study.load();
@@ -399,6 +495,7 @@ export async function play(browser, only = '') {
     await context.addInitScript(() => { localStorage.lizzie ||= JSON.stringify({ quick: false }); });
     const phone = new Phone(await context.newPage());
     try {
+      if (process.env.SLOW) await (await context.newCDPSession(phone.page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
       await phone.start();
       await check(phone);
       assert.deepEqual(phone.broke, []);

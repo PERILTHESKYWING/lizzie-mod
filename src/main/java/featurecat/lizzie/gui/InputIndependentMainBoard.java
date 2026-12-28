@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import static java.awt.event.KeyEvent.*;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.Leelaz;
 import java.awt.event.*;
 
 public class InputIndependentMainBoard implements KeyListener {
@@ -21,10 +22,12 @@ public class InputIndependentMainBoard implements KeyListener {
     // Use cases:
     // [Delete branch] Call this function and then deleteMove.
     // [Go to junction] Call this function twice.
+    if (GameEditGuard.inEngineGame(Lizzie.frame)) return;
     if (!Lizzie.board.undoToChildOfPreviousWithVariation()) Lizzie.board.previousMove(true);
   }
 
   private void undoToFirstParentWithVariations() {
+    if (GameEditGuard.inEngineGame(Lizzie.frame)) return;
     if (Lizzie.board.undoToChildOfPreviousWithVariation()) {
       Lizzie.board.previousMove(true);
     }
@@ -113,6 +116,8 @@ public class InputIndependentMainBoard implements KeyListener {
 
   @Override
   public void keyPressed(KeyEvent e) {
+    StudyHome study = Lizzie.frame.study;
+    if (study != null && study.keyPressed(e)) return;
     // If any controls key is pressed, let's disable analysis mode.
     // This is probably the user attempting to exit analysis mode.
     //  int a = e.getKeyCode();
@@ -133,8 +138,7 @@ public class InputIndependentMainBoard implements KeyListener {
         if (e.isShiftDown()) {
           if (controlIsPressed(e) && e.isAltDown()) {
             GameEditGuard.edit(board -> board.exchangeBlackWhite());
-          }
-          moveBranchDown();
+          } else moveBranchDown();
         } else {
           if (controlIsPressed(e) && e.isAltDown()) {
             GameEditGuard.edit(board -> board.SpinAndMirror(1));
@@ -220,6 +224,7 @@ public class InputIndependentMainBoard implements KeyListener {
         }
         break;
       case VK_SPACE:
+        if (e.isAltDown() || e.isAltGraphDown()) return; // the window's own menu
         Lizzie.frame.togglePonderMannul();
         break;
 
@@ -358,10 +363,9 @@ public class InputIndependentMainBoard implements KeyListener {
         // return;
         // }
         if (controlIsPressed(e)) {
-          GameEditGuard.edit(board -> board.clear(false));
-          if (Lizzie.leelaz.isPondering()) {
-            Lizzie.leelaz.ponder();
-          }
+          GameEditGuard.edit(board -> board.clearByHand());
+          Leelaz engine = Lizzie.leelaz;
+          if (engine != null && engine.isPondering()) engine.ponder();
         } else {
           Lizzie.frame.firstMove();
         }

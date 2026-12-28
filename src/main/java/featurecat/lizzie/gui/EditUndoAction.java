@@ -73,10 +73,12 @@ public final class EditUndoAction {
     @Override
     public boolean step(boolean back) {
       if (back ? !board.canUndoEdit() : !board.canRedoEdit()) return false;
-      // game details (players, komi) stay as they are now; only the moves go back
+      // game details (players, komi) stay as they are now; only the moves go back. A cleared board
+      // has none, so there they come back with the game.
       GameInfo gameInfo = board.getHistory().getGameInfo();
+      boolean cleared = board.getHistory().isEmptyBoard();
       boolean moved = back ? board.cleanedit() : board.reedit();
-      if (moved) board.getHistory().setGameInfo(gameInfo);
+      if (moved && !cleared) board.getHistory().setGameInfo(gameInfo);
       return moved;
     }
 
