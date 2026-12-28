@@ -88,4 +88,18 @@ export const TOOLS = {
     assert.equal(await look(record().replace('SZ[19]', 'SZ[19]HA[2]AB[jj][aa]')), 0);
     assert.equal(await page.locator('#tool [aria-label*="without handicap"]').count(), 1);
   },
+
+  'words that are taken back leave the screen': async (phone) => {
+    const { page } = phone;
+    await page.evaluate((text) => lizzie.openText(text), record());
+    await page.evaluate(() => lizzie.train('study.reel'));
+    await page.tap('#tool [aria-label="Share film"]');
+    await page.waitForSelector('dialog .film');
+    await phone.choose('Close');
+    const said = page.locator('#tool [aria-label="The film is ready."] canvas');
+    assert.equal(await said.count(), 1);
+    await said.evaluate((canvas) => { window.said = canvas; });
+    await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd])'));
+    await phone.until(() => !said.offsetHeight);
+  },
 };
