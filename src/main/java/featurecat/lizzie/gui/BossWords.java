@@ -87,10 +87,12 @@ final class BossWords {
   static String blow(Boss boss, Event.Blow what, int hold) {
     Turn turn = what.turn();
     int taken = taken(turn);
-    if (turn.grade() == Grade.ONLY) return StudyTexts.get("Boss.only");
+    String left =
+        hold > 0 ? StudyTexts.get("Boss." + boss.id() + ".hold", String.valueOf(hold)) : "";
+    if (turn.grade() == Grade.ONLY) return (StudyTexts.get("Boss.only") + " " + left).trim();
+    if (!left.isEmpty()) return left;
     if (taken > 0) return StudyTexts.get("Boss.taken", String.valueOf(taken));
     double change = what.to() - what.from();
-    if (hold > 0) return StudyTexts.get("Boss." + boss.id() + ".hold", String.valueOf(hold));
     if (boss.isLife()) {
       if (Math.abs(change) < 0.08) return "";
       return StudyTexts.get(
