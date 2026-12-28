@@ -1051,4 +1051,80 @@ class ProgressFeedTest {
     assertEquals(7, view.progress.games().size(), "and the rest after it");
     assertEquals(End.NEW_GAMES, view.last().end());
   }
+
+  /** Runs what is asked for while the second of six games is graded; the games graded by then. */
+  private int whileGrading(java.util.function.Consumer<ProgressFeed> asks, Runnable then) {
+    for (int id = 1; id <= 6; id++) add(id, "2026-12-0" + id, "me", "Lee", "a.sgf", "");
+    kifus.put(1, Set.of(1, 2));
+    Deque<Runnable> jobs = new ArrayDeque<>();
+    worker = jobs::add;
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    int[] graded = {0};
+    view.onStatus =
+        () -> {
+          boolean grading = view.last().work() == Work.GRADING;
+          if (grading && view.last().done() == 2 && graded[0] == 0) {
+            graded[0] = -1;
+            asks.accept(feed);
+          }
+          if (graded[0] == -1 && grading && view.last().done() > 2) {
+            graded[0] = view.last().done();
+            then.run();
+          }
+        };
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertEquals(6, view.progress.games().size(), "the grading goes on afterwards");
+    return graded[0];
+  }
+
+  @Test
+  void theListOfPlayersFollowsWhileGamesAreGraded() {
+    whileGrading(
+        f -> {
+          f.tick(Set.of(1));
+          f.depth(3);
+        },
+        () -> {
+          assertEquals(Set.of(1), view.people.ticked());
+          assertEquals(3, view.people.depth());
+        });
+  }
+
+  @Test
+  void namesAndPlatesDoNotWaitForTheEndOfAGrading() {
+    add(20, "2025-12-01", "Ann", "Bob", "b.sgf", "");
+    whileGrading(
+        f -> {
+          f.join("Ann", "Lee");
+          f.hang(List.of("Bob"));
+        },
+        () -> {
+          assertTrue(view.people.all().stream().noneMatch(p -> p.name().equals("Lee")));
+          assertEquals(Set.of("bob"), view.people.hung());
+        });
+  }
+
+  @Test
+  void aNewPlayerFromFoxEndsTheGradingOfTheOldOne() {
+    for (int id = 1; id <= 6; id++) add(id, "2026-12-0" + id, "me", "Lee", "a.sgf", "");
+    Deque<Runnable> jobs = new ArrayDeque<>();
+    worker = jobs::add;
+    library.brings = () -> add(9, "2026-12-20", "Kim", "Park", "fox:Kim:9", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.gradePlayer("me");
+    boolean[] once = {false};
+    view.onStatus =
+        () -> {
+          if (view.last().done() != 2 || once[0]) return;
+          once[0] = true;
+          feed.fetchPlayer("Kim");
+        };
+    while (!jobs.isEmpty()) jobs.poll().run();
+    assertEquals("Kim", view.player);
+    assertEquals(1, view.progress.games().size());
+    assertTrue(view.people.waiting() >= 3, "the others' games wait");
+  }
 }

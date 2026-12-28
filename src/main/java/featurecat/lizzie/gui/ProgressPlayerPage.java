@@ -112,7 +112,8 @@ final class ProgressPlayerPage extends ProgressPage {
     person = people == null ? null : people.person(id);
     if (person == null) return;
     mine = id.equals(people.me());
-    boolean bare = id.equals(built) && !onWall;
+    boolean same = id.equals(built);
+    boolean bare = same && !onWall;
     built = id;
     onWall =
         people.hung().contains(id)
@@ -131,8 +132,10 @@ final class ProgressPlayerPage extends ProgressPage {
       }
     }
     chart = chart();
-    hangs = bare && onWall && isShowing();
-    if (hangs) play(1100);
+    boolean falls = bare && onWall && isShowing();
+    // the figures that come right after it do not break the fall off
+    hangs = falls || hangs && same && onWall;
+    if (falls) play(1100);
     revalidate();
     repaint();
   }

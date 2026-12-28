@@ -272,12 +272,17 @@ final class ProgressStyle {
       double x,
       double y,
       double room) {
+    return text(g, cut(g, text, strong, size, room), strong, size, color, x, y);
+  }
+
+  /** The text, or its start and an ellipsis when it is wider than the room. */
+  static String cut(Graphics2D g, String text, boolean strong, int size, double room) {
     String shown = text;
     int end = text.length();
     while (end > 0 && width(g, shown, strong, size) > room) {
       shown = text.substring(0, --end).stripTrailing() + "\u2026";
     }
-    return text(g, shown, strong, size, color, x, y);
+    return shown;
   }
 
   /** Several lines; returns the y after the last one. */
