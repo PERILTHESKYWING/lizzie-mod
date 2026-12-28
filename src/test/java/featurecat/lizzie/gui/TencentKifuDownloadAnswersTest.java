@@ -1,0 +1,99 @@
+package featurecat.lizzie.gui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import featurecat.lizzie.Config;
+import featurecat.lizzie.Lizzie;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.function.Consumer;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import sun.misc.Unsafe;
+
+/** What the Tencent window does with the answers of the site. */
+class TencentKifuDownloadAnswersTest {
+  private final ResourceBundle previousBundle = Lizzie.resourceBundle;
+  private final Config previousConfig = Lizzie.config;
+  private final LizzieFrame previousFrame = Lizzie.frame;
+  private Unsafe allocator;
+  private Window window;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    Field unsafe = Unsafe.class.getDeclaredField("theUnsafe");
+    unsafe.setAccessible(true);
+    allocator = (Unsafe) unsafe.get(null);
+    Lizzie.resourceBundle = ResourceBundle.getBundle("l10n.DisplayStrings", Locale.US);
+    Lizzie.config = (Config) allocator.allocateInstance(Config.class);
+    window = (Window) allocator.allocateInstance(Window.class);
+    set("progressGlassPane", new JPanel());
+    set("progressMessageLabel", new JLabel());
+    set("progressBar", new JProgressBar());
+  }
+
+  @AfterEach
+  void restore() {
+    Lizzie.resourceBundle = previousBundle;
+    Lizzie.config = previousConfig;
+    Lizzie.frame = previousFrame;
+  }
+
+  /** Most games with a handicap of one have no komi; the board showed 7.5 all the same. */
+  @Test
+  void aGameKeepsItsKomi() throws Exception {
+    Board board = (Board) allocator.allocateInstance(Board.class);
+    board.komiRead = new ArrayList<>();
+    Lizzie.frame = board;
+
+    Lizzie.config.readKomi = true;
+    answer("{\"result\":0,\"chess\":\"(;GM[1]SZ[19]KM[0]HA[1];B[pd])\"}");
+    Lizzie.config.readKomi = false;
+    answer("{\"result\":0,\"chess\":\"(;GM[1]SZ[19]KM[0]HA[1];B[pd])\"}");
+
+    assertEquals(List.of(true, false), board.komiRead, "as set for opened games");
+  }
+
+  private void answer(String json) throws Exception {
+    javax.swing.SwingUtilities.invokeAndWait(() -> window.handleResult(json));
+  }
+
+  private void set(String name, Object value) throws Exception {
+    Field field = TencentKifuDownload.class.getDeclaredField(name);
+    field.setAccessible(true);
+    field.set(window, value);
+  }
+
+  private static class Window extends TencentKifuDownload {
+    @Override
+    public void presentWindow() {}
+  }
+
+  private static class Board extends LizzieFrame {
+    List<Boolean> komiRead;
+
+    @Override
+    public String kifuLoadText(String key) {
+      return key;
+    }
+
+    @Override
+    public boolean loadDownloadedSgfString(
+        String sgf,
+        int delay,
+        boolean readKomi,
+        boolean resetAnalysisWindows,
+        Runnable afterLoad,
+        Consumer<Boolean> completion) {
+      komiRead.add(readKomi);
+      return true;
+    }
+  }
+}

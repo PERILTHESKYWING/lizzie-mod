@@ -350,7 +350,7 @@ public class TencentKifuDownload extends JFrame {
         });
   }
 
-  private void handleResult(String string) {
+  void handleResult(String string) {
     try {
       JSONObject jsonObject = new JSONObject(string);
       if (!isSuccess(jsonObject)) {
@@ -364,7 +364,7 @@ public class TencentKifuDownload extends JFrame {
         String kifu = jsonObject.getString("chess");
         showProgressNotice(Lizzie.frame.kifuLoadText("KifuLoad.parsing"));
         Lizzie.frame.loadDownloadedSgfString(
-            kifu, 0, false, false, null, this::completeTencentKifuLoadRequest);
+            kifu, 0, Lizzie.config.readKomi, false, null, this::completeTencentKifuLoadRequest);
       }
     } catch (Exception e) {
       e.printStackTrace();
