@@ -128,6 +128,18 @@ class EngineCatalogRefreshTest {
         1, started.resolveEngineGameParticipant(new EngineParticipantIdentity("first", "second")));
   }
 
+  @Test
+  void shuttingDownAnEngineWhereNoneRunsDoesNothing() throws Exception {
+    Catalog catalog = new Catalog(List.of(new RunningEngine("main")));
+    EngineManager.currentEngineNo = -1;
+    Lizzie.leelaz2 = null;
+
+    catalog.killThisEngines();
+    catalog.killThisEngines2();
+
+    assertTrue(catalog.engineList.get(0).isStarted());
+  }
+
   private static ArrayList<EngineData> entries(String... names) {
     ArrayList<EngineData> entries = new ArrayList<>();
     for (String name : names) {

@@ -4668,6 +4668,7 @@ public class EngineManager {
 
   public void killThisEngines() {
     if (cancelPendingBenchmarkSelection(true)) return;
+    if (currentEngineNo < 0 || Lizzie.leelaz == null) return; // none is running
     Leelaz currentForegroundEngine = Lizzie.leelaz;
     Leelaz.ExclusiveGtpLifecycleReservation reservation =
         currentForegroundEngine == null
@@ -4704,6 +4705,7 @@ public class EngineManager {
       Lizzie.leelaz2.cancelBenchmark();
       return;
     }
+    if (currentEngineNo2 < 0 || Lizzie.leelaz2 == null) return; // none is running
     engineList.get(currentEngineNo2).normalQuit();
     currentEngineNo2 = -1;
     Lizzie.leelaz2.notPondering();
@@ -4967,7 +4969,21 @@ public class EngineManager {
     if (failure != null) {
       throw failure;
     }
-    recordEngineGameStartupIncarnation(transaction, engine, engine.captureEngineIncarnationFence());
+    Object incarnation = engine.captureEngineIncarnationFence();
+    if (!recordEngineGameStartupIncarnation(transaction, engine, incarnation)
+        && !isCurrentEngineGameTransaction(transaction)) {
+      stopHalfStartedEngine(engine, incarnation);
+    }
+  }
+
+  /**
+   * An engine whose game ended while it was starting never hears its own name and commands: its
+   * answers belong to that game. Left running, it could not play the next game either.
+   */
+  private static void stopHalfStartedEngine(Leelaz engine, Object incarnation) {
+    if (engine.isStarted() && !engine.isLoaded()) {
+      engine.normalQuitIfCurrentIncarnation(incarnation);
+    }
   }
 
   /**
@@ -9221,6 +9237,10 @@ public class EngineManager {
 
   /** A game that never began must not cost the player the engine that made room for it. */
   private static void bringBackPreviousPrimary(EngineGameOwnerTransaction transaction) {
+    if (!transaction.gameWasActiveBeforeTerminal) {
+      stopHalfStartedEngine(transaction.blackEngine, transaction.blackStartupIncarnation);
+      stopHalfStartedEngine(transaction.whiteEngine, transaction.whiteStartupIncarnation);
+    }
     if (transaction.previousPrimaryStopped && !transaction.gameWasActiveBeforeTerminal) {
       transaction.previousPrimaryStopped = false;
       transaction.manager.enginePutAway = transaction.previousPrimary;
