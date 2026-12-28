@@ -1009,7 +1009,11 @@ public class BoardRenderer {
         Board.boardWidth,
         Board.boardHeight,
         showCoordinates(),
-        showsBottomCoordinates());
+        showsBottomCoordinates(),
+        Lizzie.config.useIinCoordsName,
+        Lizzie.config.useFoxStyleCoords,
+        Lizzie.config.useNumCoordsFromTop,
+        Lizzie.config.useNumCoordsFromBottom);
   }
 
   /** The names or the raw network's numbers take the place of the coordinates below the board. */

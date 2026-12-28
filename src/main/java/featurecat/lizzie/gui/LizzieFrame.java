@@ -8016,6 +8016,7 @@ public class LizzieFrame extends JFrame {
   }
 
   private Graphics2D createBackground(int width, int height) {
+    redrawBackgroundAnyway = false;
     cachedBackground = new BufferedImage(width, height, TYPE_INT_RGB);
     cachedBackgroundWidth = cachedBackground.getWidth();
     cachedBackgroundHeight = cachedBackground.getHeight();
@@ -8046,7 +8047,6 @@ public class LizzieFrame extends JFrame {
       backgroundPaint =
           new TexturePaint(result, new Rectangle(0, 0, result.getWidth(), result.getHeight()));
     }
-    redrawBackgroundAnyway = false;
     return g;
   }
 

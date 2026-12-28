@@ -27,12 +27,14 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import javax.swing.JPanel;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -259,6 +261,34 @@ class BoardPictureTest {
   }
 
   @Test
+  void everyBoardWritesTheCoordinatesInTheChosenWay() throws Exception {
+    Lizzie.config.showCoordinates = true;
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    int usual = pixels(draw(main, 400, 400));
+    Lizzie.config.useNumCoordsFromTop = true;
+    assertNotEquals(usual, pixels(draw(main, 400, 400)));
+    Lizzie.config.useNumCoordsFromTop = false;
+    Lizzie.config.useIinCoordsName = true;
+    assertNotEquals(usual, pixels(draw(main, 400, 400)));
+    Lizzie.config.useIinCoordsName = false;
+    assertEquals(usual, pixels(draw(main, 400, 400)));
+  }
+
+  @Test
+  void aWindowInOneColourPaintsItsBackgroundOnce() throws Exception {
+    Lizzie.config.usePureBackground = true;
+    Lizzie.config.pureBackgroundColor = Color.BLUE;
+    Field panel = LizzieFrame.class.getDeclaredField("mainPanel");
+    panel.setAccessible(true);
+    panel.set(Lizzie.frame, new JPanel());
+    Lizzie.frame.redrawBackgroundAnyway = true;
+    Method create = LizzieFrame.class.getDeclaredMethod("createBackground", int.class, int.class);
+    create.setAccessible(true);
+    create.invoke(Lizzie.frame, 300, 200);
+    assertFalse(Lizzie.frame.redrawBackgroundAnyway);
+  }
+
+  @Test
   void stonesFollowTheMarginThatTheNamesNeed() throws Exception {
     Lizzie.config.showNameInBoard = true;
     for (int w = 300; w < 420; w++) {
@@ -359,6 +389,16 @@ class BoardPictureTest {
   /** A theme whose black stones are {@code black} and whose white stones are white. */
   private static Theme theme(Color black) {
     return new Theme() {
+      @Override
+      public BufferedImage background() {
+        return new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);
+      }
+
+      @Override
+      public boolean usesStockBackground() {
+        return false;
+      }
+
       @Override
       public List<BufferedImage> stoneVariants(boolean isBlack) {
         BufferedImage stone = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);

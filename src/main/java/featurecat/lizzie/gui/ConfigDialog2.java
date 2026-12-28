@@ -6396,10 +6396,6 @@ public class ConfigDialog2 extends JDialog {
     Lizzie.config.uiConfig.put("limit-playout", Lizzie.config.limitPlayout);
     Lizzie.config.uiConfig.put("limit-playouts", Lizzie.config.limitPlayouts);
     Lizzie.config.uiConfig.put("limit-time", Lizzie.config.limitTime);
-    int oriSpecialCoordsIndex =
-        Lizzie.config.useFoxStyleCoords ? 2 : (Lizzie.config.useIinCoordsName ? 1 : 0);
-    if (Lizzie.config.useNumCoordsFromTop) oriSpecialCoordsIndex = 3;
-    if (Lizzie.config.useNumCoordsFromBottom) oriSpecialCoordsIndex = 4;
     int curSpecialCoordsIndex = SpecialCoordsCbx.getSelectedIndex();
     Lizzie.config.useIinCoordsName = curSpecialCoordsIndex == 1;
     Lizzie.config.uiConfig.put("use-i-in-coords-name", Lizzie.config.useIinCoordsName);
@@ -6409,10 +6405,6 @@ public class ConfigDialog2 extends JDialog {
     Lizzie.config.uiConfig.put("use-num-coords-from-top", Lizzie.config.useNumCoordsFromTop);
     Lizzie.config.useNumCoordsFromBottom = curSpecialCoordsIndex == 4;
     Lizzie.config.uiConfig.put("use-num-coords-from-bottom", Lizzie.config.useNumCoordsFromBottom);
-    if (oriSpecialCoordsIndex != curSpecialCoordsIndex) {
-      LizzieFrame.boardRenderer.reDrawGobanAnyway();
-      if (LizzieFrame.boardRenderer2 != null) LizzieFrame.boardRenderer2.reDrawGobanAnyway();
-    }
     boolean oriShowMouseOverWinrateGraph = Lizzie.config.showMouseOverWinrateGraph;
     Lizzie.config.showMouseOverWinrateGraph = chkShowMouseOverWinrateGraph.isSelected();
     Lizzie.config.uiConfig.put(
