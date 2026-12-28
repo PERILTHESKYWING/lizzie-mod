@@ -32,6 +32,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -94,6 +96,7 @@ public class Board {
   private boolean analysisMode;
   private boolean setupMode = false;
   private EditUndoHistory editUndo;
+  private boolean rebuildingGame;
   public boolean isLoadingFile = false;
   public boolean isPkBoard = false;
   public boolean isGameBoard = false;
@@ -221,8 +224,10 @@ public class Board {
 
   /** Initialize the board completely */
   private void initialize(boolean isEngineGame) {
-    LizzieFrame.fileNameTitle = "";
-    LizzieFrame.curFile = null;
+    if (!rebuildingGame) {
+      LizzieFrame.fileNameTitle = "";
+      LizzieFrame.curFile = null;
+    }
     clearTsumegoStatus();
     // scoreMode = false;
     isGameBoard = false;
@@ -244,7 +249,10 @@ public class Board {
       if (LizzieFrame.boardRenderer2 != null) LizzieFrame.boardRenderer2.clearAfterMove();
       LizzieFrame.forceRecreate = true;
     }
-    if (Lizzie.frame != null) Lizzie.frame.clearTryPlay();
+    if (Lizzie.frame != null) {
+      Lizzie.frame.leaveScoreMode();
+      if (!rebuildingGame) Lizzie.frame.clearTryPlay();
+    }
     if (boardWidth < 4) isExtremlySmallBoard = true;
     else isExtremlySmallBoard = false;
     if (Lizzie.leelaz != null) Lizzie.leelaz.clearPonderLimit();
@@ -840,9 +848,40 @@ public class Board {
     Optional<EditUndoHistory.State> step =
         back ? editUndo.undo(current::get) : editUndo.redo(current::get);
     if (step.isEmpty()) return false;
-    SGFParser.loadFromStringforedit(step.get().sgf());
+    rebuildGame(() -> SGFParser.loadFromStringforedit(step.get().sgf()));
     restoreEditPosition(step.get().position());
     return true;
+  }
+
+  /**
+   * Builds the game on the board anew from its own text (an edit undone, back from trying moves).
+   * It stays the game of its file, and moves being tried stay a trial.
+   */
+  public boolean rebuildGame(BooleanSupplier load) {
+    rebuildingGame = true;
+    try {
+      return load.getAsBoolean();
+    } finally {
+      rebuildingGame = false;
+    }
+  }
+
+  /**
+   * Takes away everything after the position shown, so that moves can be tried from it. The caller
+   * keeps the whole game as text. Undo knows only the edits of the trial until the ones before it
+   * come back with {@link #endTrial}.
+   */
+  public EditUndoHistory startTrial() {
+    synchronized (this) {
+      EditUndoHistory before = editUndo();
+      editUndo = new EditUndoHistory();
+      history.getCurrentHistoryNode().getVariations().clear();
+      return before;
+    }
+  }
+
+  public void endTrial(EditUndoHistory before) {
+    editUndo = before;
   }
 
   private Optional<EditUndoHistory.State> captureEditState() {
@@ -2362,18 +2401,25 @@ public class Board {
         return;
       }
 
+      Leelaz engine = Lizzie.leelaz;
+      boolean feedsEngine = engine != null && !engine.isInputCommand && !engineGamePlaying();
       // check to see if this move is being replayed in history
-      if (history.getNext().map(this::isKnownPass).orElse(false) && !newBranch) {
+      if (!newBranch
+          && history
+              .getNext()
+              .filter(next -> isKnownPass(next) && next.lastMoveColor == color)
+              .isPresent()) {
         // this is the next move in history: walk into it so the redo's are kept
         history.next();
         if (Lizzie.config.playSound) Utils.playVoiceFile();
-        if (!engineGamePlaying()) feedEngineForMainlineMove(color, "pass");
+        if (feedsEngine) feedEngineForMainlineMove(color, "pass");
 
-        if (Lizzie.leelaz != null
+        if (engine != null
             && Lizzie.frame.isPlayingAgainstLeelaz
             && Lizzie.frame.playerIsBlack != getData().blackToPlay)
-          Lizzie.leelaz.genmove((history.isBlacksTurn() ? "b" : "w"));
+          engine.genmove((history.isBlacksTurn() ? "b" : "w"));
         clearAfterMove();
+        Lizzie.frame.refresh();
         return;
       }
 
@@ -2406,13 +2452,12 @@ public class Board {
         clearAfterMove();
       else history.addOrGoto(newState, newBranch);
       // update leelaz with pass
-      if (Lizzie.leelaz != null && !Lizzie.leelaz.isInputCommand && !engineGamePlaying())
-        feedEngineForMainlineMove(color, "pass");
+      if (feedsEngine) feedEngineForMainlineMove(color, "pass");
 
-      if (Lizzie.leelaz != null
+      if (engine != null
           && Lizzie.frame.isPlayingAgainstLeelaz
           && Lizzie.frame.playerIsBlack != getData().blackToPlay)
-        Lizzie.leelaz.genmove((history.isBlacksTurn() ? "b" : "w"));
+        engine.genmove((history.isBlacksTurn() ? "b" : "w"));
 
       if (Lizzie.config.playSound) Utils.playVoiceFile();
       Lizzie.frame.refresh();
@@ -2623,7 +2668,8 @@ public class Board {
       if (history.getData().winrate >= 0) nextWinrate = 100 - history.getData().winrate;
 
       // check to see if this coordinate is being replayed in history
-      Optional<int[]> nextLast = history.getNext().flatMap(n -> n.lastMove);
+      Optional<int[]> nextLast =
+          history.getNext().filter(n -> n.lastMoveColor == color).flatMap(n -> n.lastMove);
       if (nextLast.isPresent()
           && nextLast.get()[0] == x
           && nextLast.get()[1] == y
@@ -2707,8 +2753,9 @@ public class Board {
 
       int bc = history.getData().blackCaptures;
       int wc = history.getData().whiteCaptures;
-      if (color.isBlack()) bc += capturedStones;
-      else wc += capturedStones;
+      // under rules that allow suicide the player's own stones go to the opponent
+      bc += color.isBlack() ? capturedStones : isSuicidal;
+      wc += color.isBlack() ? isSuicidal : capturedStones;
       BoardData newState =
           BoardData.move(
               stones,
@@ -3361,6 +3408,7 @@ public class Board {
   private Thread ShowCandidateSchedule;
 
   public void clearAfterMove() {
+    Lizzie.frame.leaveScoreMode();
     if (Lizzie.leelaz != null) Lizzie.leelaz.clearPonderLimit();
     if (Lizzie.leelaz == null || !Lizzie.leelaz.isPondering()) Lizzie.frame.clearKataEstimate();
     if (Lizzie.frame.priorityMoveCoords.size() > 0) Lizzie.frame.priorityMoveCoords.clear();
@@ -4780,15 +4828,21 @@ public class Board {
   }
 
   public void moveBranchUp() {
-    synchronized (this) {
-      history.getCurrentHistoryNode().topOfBranch().moveUp();
-    }
+    moveBranch(BoardHistoryNode::moveUp);
   }
 
   public void moveBranchDown() {
+    moveBranch(BoardHistoryNode::moveDown);
+  }
+
+  /** The first variation is the main line, which the list of mistakes and the graph follow. */
+  private void moveBranch(Consumer<BoardHistoryNode> move) {
+    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     synchronized (this) {
-      history.getCurrentHistoryNode().topOfBranch().moveDown();
+      move.accept(history.getCurrentHistoryNode().topOfBranch());
     }
+    clearNodeInfo(history.getStart());
+    setMovelistAll();
   }
 
   public void deleteMove() {
@@ -4841,37 +4895,6 @@ public class Board {
     EngineForwardingPlan forwarding = clearBoardState(false);
     editUndo = steps;
     return forwarding;
-  }
-
-  public void deleteMoveNoHintAfter() {
-    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
-    if (!history.getCurrentHistoryNode().next().isPresent()) return;
-    saveListForEdit();
-    EngineForwardingPlan forwarding = EngineForwardingPlan.none();
-    synchronized (this) {
-      BoardHistoryNode currentNode = history.getCurrentHistoryNode().next().get();
-      if (currentNode.previous().isPresent()) {
-        BoardHistoryNode pre = currentNode.previous().get();
-        // previousMove();
-        int idx = pre.indexOfNode(currentNode);
-        pre.deleteChild(idx);
-        if (currentNode.isMainTrunk()) {
-          for (int i = 0; i < this.movelistwr.size(); i++) {
-            if (movelistwr.get(i).movenum == currentNode.getData().moveNumber) {
-              for (int j = i; j < this.movelistwr.size(); j++) {
-                movelistwr.get(j).isdelete = true;
-              }
-              break;
-            }
-          }
-        }
-      } else {
-        forwarding = clearKeepingEditUndo(); // Clear the board if we're at the top
-      }
-    }
-    forwarding.forward();
-    Lizzie.frame.redrawTree = true;
-    // LizzieFrame.forceRecreate = true;
   }
 
   public void deleteMoveNoHint() {
@@ -6486,12 +6509,12 @@ public class Board {
   }
 
   public void toggleDeadStoneOrEmptyPoint(int coordX, int coordY) {
+    if (boardGroupInfo == null) return;
     for (int j = 0; j < boardHeight; j++) {
       for (int i = 0; i < boardWidth; i++) {
         boardGroupInfo.groupStatus[i][j].hasCalculated = false;
       }
     }
-    if (boardGroupInfo == null) return;
     if (boardGroupInfo.oriStones[getIndex(coordX, coordY)] == Stone.EMPTY) {
       boardGroupInfo.groupStatus[coordX][coordY].isMarkedEmpty =
           !boardGroupInfo.groupStatus[coordX][coordY].isMarkedEmpty;

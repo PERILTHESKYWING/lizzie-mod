@@ -45,6 +45,7 @@ import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.EditUndoHistory;
 import featurecat.lizzie.rules.EngineCountDown;
 import featurecat.lizzie.rules.GIBParser;
 import featurecat.lizzie.rules.GroupInfo;
@@ -89,6 +90,7 @@ import java.awt.image.BufferedImage;
 import java.awt.image.RenderedImage;
 import java.io.*;
 import java.net.URI;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -485,6 +487,7 @@ public class LizzieFrame extends JFrame {
   List<Integer> tryHistoryPath;
   String tryString;
   BoardHistoryList.SessionRulesTarget trySessionRulesTarget;
+  private EditUndoHistory editsBeforeTrying;
   String titleBeforeTrying;
   public volatile BrowserFrame browserFrame;
   public YikeLiveDialog yikeLiveDialog;
@@ -3061,11 +3064,12 @@ public class LizzieFrame extends JFrame {
       }
       trySessionRulesTarget = Lizzie.board.getHistory().captureSessionRules();
       Lizzie.board.getHistory().getCurrentHistoryNode().getData().moveNumber = 0;
-      Lizzie.board.deleteMoveNoHintAfter();
+      editsBeforeTrying = Lizzie.board.startTrial();
+      redrawTree = true;
     } else {
       Board.ClearStateSnapshot trialState = Lizzie.board.captureClearState();
       isTrying = false;
-      if (!SGFParser.putBack(tryString)) {
+      if (!Lizzie.board.rebuildGame(() -> SGFParser.putBack(tryString))) {
         isTrying = true;
         return;
       }
@@ -3082,6 +3086,7 @@ public class LizzieFrame extends JFrame {
       Lizzie.board.getHistory().restoreSessionRulesTarget(trySessionRulesTarget);
       Lizzie.board.requireEngineAlignment();
       Lizzie.board.moveToAnyPosition(restored);
+      Lizzie.board.endTrial(editsBeforeTrying);
       isTrying = false;
       toolbar.tryPlay.setText(Lizzie.resourceBundle.getString("BottomToolbar.tryPlay"));
       Lizzie.board.setMovelistAll();
@@ -14703,10 +14708,11 @@ public class LizzieFrame extends JFrame {
     File imageFile = resolveAutoSaveFile(index, "bmp");
     File sgfFile = resolveAutoSaveFile(index, "sgf");
     try {
-      SGFParser.save(Lizzie.board, sgfFile.getPath(), true);
+      // moves being tried are in the move list; the file keeps the whole game they started from
+      if (isTrying) Files.writeString(sgfFile.toPath(), tryString);
+      else SGFParser.save(Lizzie.board, sgfFile.getPath(), true);
       ImageIO.write((RenderedImage) saveMainBoardToImageOri(), "bmp", imageFile);
     } catch (IOException e1) {
-      // TODO Auto-generated catch block
       e1.printStackTrace();
     }
     try {
@@ -17070,8 +17076,10 @@ public class LizzieFrame extends JFrame {
   }
 
   public void startFinalScore() {
-    ponderStatusBeforeScore = Lizzie.leelaz.isPondering();
-    if (ponderStatusBeforeScore) Lizzie.leelaz.togglePonder();
+    boolean pondering = Lizzie.leelaz.isPondering();
+    // counting anew: what is resumed afterwards is what ran before the first count
+    ponderStatusBeforeScore = pondering || isInScoreMode && ponderStatusBeforeScore;
+    if (pondering) Lizzie.leelaz.togglePonder();
     isInScoreMode = true;
     clearVariationPreviews();
     Lizzie.board.getGroupInfo();
@@ -17086,6 +17094,13 @@ public class LizzieFrame extends JFrame {
     isInScoreMode = false;
     clearScore();
     refresh();
+  }
+
+  /** Another position or game is on the board: the count of the old one goes away. */
+  public void leaveScoreMode() {
+    if (!isInScoreMode) return;
+    isInScoreMode = false;
+    SwingUtilities.invokeLater(this::endFinalScore);
   }
 
   public void drawScore(GroupInfo boardGroupInfo) {
