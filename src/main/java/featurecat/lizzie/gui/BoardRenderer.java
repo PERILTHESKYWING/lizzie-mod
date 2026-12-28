@@ -2429,9 +2429,9 @@ public class BoardRenderer {
           }
           boolean isBestMove = bestMoves.get(0) == move;
           boolean hasMaxWinrate = move.winrate == maxWinrate;
+          // In an engine game these can be the candidates of the move before, of the other side.
           boolean flipWinrate =
-              Lizzie.config.winrateAlwaysBlack
-                  && !Lizzie.frame.getDisplayNode().getData().blackToPlay;
+              Lizzie.config.winrateAlwaysBlack && blackToPlay == shouldShowPreviousBestMoves();
           double fraction = 0;
           float percentPlayouts = (float) move.allocationRatio(maxPlayouts);
           int[] coords = coordsOpt.get();
@@ -2696,7 +2696,10 @@ public class BoardRenderer {
     String[] texts = {
       String.format(Locale.ENGLISH, "%.1f", roundedWinrate),
       Utils.getPlayoutsString(playouts),
-      Utils.convertScoreToString(scoreLead, bestScoreLead)
+      Utils.convertScoreToString(
+          scoreLead,
+          bestScoreLead,
+          Lizzie.board.getHistory().isBlacksTurn() != shouldShowPreviousBestMoves())
     };
     Color[] colors = {winrateColor, playoutsColor, scoreLeadColor};
     List<Integer> fields = new ArrayList<>();
@@ -3461,7 +3464,7 @@ public class BoardRenderer {
     } else if (Lizzie.config.showScoremeanInSuggestion) {
       showBlunderWinrate = false;
       showBlunderScore = true;
-      nextBlunderScore = String.format(Locale.ENGLISH, "%.1f", score);
+      nextBlunderScore = Utils.convertScoreToString(score, curMaxScore);
       drawString(
           g,
           moveX,

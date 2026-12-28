@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
@@ -9,6 +10,11 @@ import featurecat.lizzie.ExtraMode;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.analysis.MoveData;
+import featurecat.lizzie.enginegame.BatchSummary;
+import featurecat.lizzie.enginegame.EngineGameModule;
+import featurecat.lizzie.enginegame.EngineGameSnapshot;
+import featurecat.lizzie.enginegame.GameActivity;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
@@ -265,6 +271,74 @@ class BoardPictureTest {
       BoardRenderer fresh = new BoardRenderer(false);
       assertEquals(pixels(draw(fresh, w, w)), pixels(draw(main, w, w)), "" + w);
     }
+  }
+
+  @Test
+  void inAnEngineGameTheCandidatesOfTheMoveBeforeAreCountedForTheirOwnSide() throws Exception {
+    Config c = Lizzie.config;
+    c.showPreviousBestmovesInEngineGame = true;
+    c.showWinrateInSuggestion = true;
+    c.showScoremeanInSuggestion = true;
+    Lizzie.board.getData().bestMoves = List.of(answer("C3", 80, 6.5));
+    play(4, 4);
+    int plain = pixels(draw(LizzieFrame.boardRenderer, 400, 400));
+    BufferedImage blacks;
+    BufferedImage always;
+    Field state = EngineGameModule.class.getDeclaredField("snapshot");
+    state.setAccessible(true);
+    Object before = state.get(Lizzie.engineGame);
+    state.set(
+        Lizzie.engineGame,
+        new EngineGameSnapshot.BatchActive(
+            allocate(BatchSummary.class), allocate(GameActivity.Playing.class)));
+    try {
+      blacks = draw(LizzieFrame.boardRenderer, 400, 400);
+      c.winrateAlwaysBlack = true;
+      always = draw(LizzieFrame.boardRenderer, 400, 400);
+    } finally {
+      state.set(Lizzie.engineGame, before);
+    }
+    assertNotEquals(plain, pixels(blacks), "the candidate is shown");
+    assertEquals(pixels(blacks), pixels(always), "Black's own numbers are Black's numbers");
+  }
+
+  @Test
+  void theNumberOnTheNextMoveIsWrittenLikeThoseOfTheCandidates() throws Exception {
+    Config c = Lizzie.config;
+    c.showNextMoves = true;
+    c.showNextMoveBlunder = true;
+    c.showScoremeanInSuggestion = true;
+    Lizzie.board.getData().bestMoves = List.of(answer("C3", 60, 6.5));
+    Lizzie.board.getData().isKataData = true;
+    play(4, 4);
+    Lizzie.board.getData().bestMoves = List.of(answer("G7", 70, 3.5));
+    Lizzie.board.getData().isKataData = true;
+    Lizzie.board.getHistory().previous();
+    BufferedImage lead = draw(LizzieFrame.boardRenderer, 400, 400);
+    c.showScoreAsDiff = true;
+    BufferedImage difference = draw(LizzieFrame.boardRenderer, 400, 400);
+    Rectangle grid = LizzieFrame.boardRenderer.grid();
+
+    assertNotEquals(pixels(around(lead, grid, 4, 4)), pixels(around(difference, grid, 4, 4)));
+  }
+
+  private static MoveData answer(String point, double winrate, double score) {
+    MoveData move = new MoveData();
+    move.coordinate = point;
+    move.winrate = winrate;
+    move.scoreMean = score;
+    move.isKataData = true;
+    move.playouts = 100;
+    move.variation = List.of(point);
+    return move;
+  }
+
+  private static BufferedImage around(BufferedImage image, Rectangle grid, int x, int y) {
+    return image.getSubimage(
+        grid.x + grid.width * x - grid.width / 2,
+        grid.y + grid.height * y - grid.height / 2,
+        grid.width,
+        grid.height);
   }
 
   private static int pixels(BufferedImage image) {
