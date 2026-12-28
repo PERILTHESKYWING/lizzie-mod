@@ -185,6 +185,8 @@ public class SubBoardRenderer {
     featurecat.lizzie.theme.Theme theme = Lizzie.config.theme;
     if (theme != cachedTheme || themedStones == null) {
       if (theme != cachedTheme) cachedBoardImage = emptyImage;
+      cachedDisplayedBranchLength = Integer.MIN_VALUE; // the stones are drawn again
+      invalidateBranchCache();
       cachedTheme = theme;
       themedStones = ThemedStones.of(theme);
     }

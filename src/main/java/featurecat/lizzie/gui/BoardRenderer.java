@@ -875,12 +875,13 @@ public class BoardRenderer {
   }
 
   public void reDrawStoneAnyway() {
-    cachedIsBigMargin = !cachedIsBigMargin;
+    cachedStonesImage = emptyImage;
+    cachedShadow = null;
   }
 
   public void reCreateStoneImageAnyway() {
     themedStones = null;
-    cachedIsBigMargin = !cachedIsBigMargin;
+    reDrawStoneAnyway();
   }
 
   /**
@@ -3280,7 +3281,6 @@ public class BoardRenderer {
   }
 
   private void drawCircleBackground(Graphics2D g, int moveX, int moveY) {
-    // TODO Auto-generated method stub
     if (isFancyBoard) {
       g.setPaint(paint);
       Composite comp = g.getComposite();

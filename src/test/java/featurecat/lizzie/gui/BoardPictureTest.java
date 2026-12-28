@@ -1,0 +1,220 @@
+package featurecat.lizzie.gui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import featurecat.lizzie.Config;
+import featurecat.lizzie.ExtraMode;
+import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.EngineManager;
+import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.analysis.MoveData;
+import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryList;
+import featurecat.lizzie.rules.Stone;
+import featurecat.lizzie.rules.Zobrist;
+import featurecat.lizzie.theme.Theme;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import org.json.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Draws whole boards and compares the picture with the position. */
+class BoardPictureTest {
+  private static final Color WOOD = new Color(198, 178, 148);
+
+  private final Leelaz engine = Lizzie.leelaz;
+  private final Board board = Lizzie.board;
+  private final Config config = Lizzie.config;
+  private final LizzieFrame frame = Lizzie.frame;
+  private final ResourceBundle words = Lizzie.resourceBundle;
+  private final boolean noEngine = EngineManager.isEmpty;
+  private final int width = Board.boardWidth;
+  private final int height = Board.boardHeight;
+  private final Font uiFont = LizzieFrame.uiFont;
+  private final Font winrateFont = LizzieFrame.winrateFont;
+  private final Font playoutsFont = LizzieFrame.playoutsFont;
+  private final BoardRenderer mainBoard = LizzieFrame.boardRenderer;
+  private final BoardRenderer secondBoard = LizzieFrame.boardRenderer2;
+  private final SubBoardRenderer smallBoard = LizzieFrame.subBoardRenderer;
+
+  @BeforeEach
+  void open() throws Exception {
+    Config c = allocate(Config.class);
+    c.persisted = new JSONObject().put("ui-persist", new JSONObject().put("max-alpha", 240));
+    c.uiConfig = new JSONObject();
+    c.analyzeUpdateIntervalCentisec = 10;
+    c.extraMode = ExtraMode.Normal;
+    c.boardStyle = Config.BOARD_STYLE_JAPANESE;
+    c.theme = new Theme();
+    c.uiFontName = Font.SANS_SERIF;
+    c.fontName = Font.SANS_SERIF;
+    c.usePureBoard = true;
+    c.pureBoardColor = WOOD;
+    c.usePureStone = true;
+    c.showBestMoves = true;
+    c.showBranch = true;
+    c.showBlackCandidates = true;
+    c.showWhiteCandidates = true;
+    c.moveRankMarkLastMove = -1;
+    c.suggestionColorRatio = 2;
+    Lizzie.config = c;
+    Lizzie.resourceBundle = ResourceBundle.getBundle("l10n.DisplayStrings", Locale.US);
+    EngineManager.isEmpty = false;
+    Lizzie.leelaz = new Leelaz("");
+    LizzieFrame f = allocate(LizzieFrame.class);
+    f.priorityMoveCoords = new ArrayList<>();
+    f.clickbadmove = LizzieFrame.outOfBoundCoordinate;
+    f.mouseOverCoordinate = LizzieFrame.outOfBoundCoordinate;
+    Lizzie.frame = f;
+    LizzieFrame.uiFont = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
+    LizzieFrame.winrateFont = LizzieFrame.uiFont;
+    LizzieFrame.playoutsFont = LizzieFrame.uiFont;
+    LizzieFrame.boardRenderer = new BoardRenderer(false);
+    size(9, 9);
+  }
+
+  @AfterEach
+  void close() {
+    Board.boardWidth = width;
+    Board.boardHeight = height;
+    Zobrist.init();
+    Lizzie.leelaz = engine;
+    Lizzie.board = board;
+    Lizzie.config = config;
+    Lizzie.frame = frame;
+    Lizzie.resourceBundle = words;
+    EngineManager.isEmpty = noEngine;
+    LizzieFrame.uiFont = uiFont;
+    LizzieFrame.winrateFont = winrateFont;
+    LizzieFrame.playoutsFont = playoutsFont;
+    LizzieFrame.boardRenderer = mainBoard;
+    LizzieFrame.boardRenderer2 = secondBoard;
+    LizzieFrame.subBoardRenderer = smallBoard;
+  }
+
+  @Test
+  void bothBoardsShowTheStonesOfAThemeChosenWhileAGameIsOpen() throws Exception {
+    Lizzie.config.usePureStone = false;
+    Lizzie.config.theme = theme(Color.BLACK);
+    SubBoardRenderer small = new SubBoardRenderer(false);
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    LizzieFrame.subBoardRenderer = small;
+    play(4, 4);
+    assertEquals(Color.BLACK.getRGB(), at(draw(main, 400, 400), main.grid(), 4, 4));
+    assertEquals(Color.BLACK.getRGB(), at(draw(small, 200, 200), grid(small), 4, 4));
+
+    Lizzie.config.theme = theme(Color.BLUE);
+    main.reCreateStoneImageAnyway();
+
+    assertEquals(Color.BLUE.getRGB(), at(draw(main, 400, 400), main.grid(), 4, 4));
+    assertEquals(Color.BLUE.getRGB(), at(draw(small, 200, 200), grid(small), 4, 4));
+  }
+
+  @Test
+  void switchingToPlainStonesRedrawsTheStonesOnTheBoard() throws Exception {
+    Lizzie.config.usePureStone = false;
+    Lizzie.config.theme = theme(Color.BLUE);
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    play(4, 4);
+    assertEquals(Color.BLUE.getRGB(), at(draw(main, 400, 400), main.grid(), 4, 4));
+
+    Lizzie.config.usePureStone = true;
+    main.reDrawStoneAnyway();
+
+    assertEquals(Color.BLACK.getRGB(), at(draw(main, 400, 400), main.grid(), 4, 4));
+  }
+
+  /** A theme whose black stones are {@code black} and whose white stones are white. */
+  private static Theme theme(Color black) {
+    return new Theme() {
+      @Override
+      public List<BufferedImage> stoneVariants(boolean isBlack) {
+        BufferedImage stone = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = stone.createGraphics();
+        g.setColor(isBlack ? black : Color.WHITE);
+        g.fillRect(0, 0, 100, 100);
+        g.dispose();
+        return List.of(stone);
+      }
+    };
+  }
+
+  private static void size(int w, int h) throws Exception {
+    Board.boardWidth = w;
+    Board.boardHeight = h;
+    Zobrist.init();
+    Board b = allocate(QuietBoard.class);
+    b.setHistory(new BoardHistoryList(BoardData.empty(w, h)));
+    Lizzie.board = b;
+  }
+
+  private static void play(int x, int y) {
+    BoardHistoryList history = Lizzie.board.getHistory();
+    history.place(x, y, history.isBlacksTurn() ? Stone.BLACK : Stone.WHITE, false);
+  }
+
+  private static BufferedImage draw(BoardRenderer renderer, int w, int h) {
+    renderer.setLocation(0, 0);
+    renderer.setBoardLength(w, h);
+    BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = image.createGraphics();
+    renderer.draw(g);
+    g.dispose();
+    return image;
+  }
+
+  private static BufferedImage draw(SubBoardRenderer renderer, int w, int h) {
+    renderer.setLocation(0, 0);
+    renderer.setBoardLength(w, h);
+    BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = image.createGraphics();
+    renderer.draw(g);
+    g.dispose();
+    return image;
+  }
+
+  private static Rectangle grid(SubBoardRenderer small) {
+    int[] sizes = SubBoardRenderer.availableLength(200, 200, false);
+    int square = (sizes[2] - 1) / (Board.boardWidth - 1);
+    return new Rectangle(small.x + sizes[1], small.y + sizes[4], square, square);
+  }
+
+  /** The colour a little below and right of the middle of a point, clear of most marks. */
+  private static int at(BufferedImage image, Rectangle grid, int x, int y) {
+    int off = grid.width * 3 / 10;
+    return image.getRGB(grid.x + grid.width * x + off, grid.y + grid.height * y + off / 2);
+  }
+
+  private static MoveData candidate(String coordinate, int visits, double winrate) {
+    MoveData move = new MoveData();
+    move.coordinate = coordinate;
+    move.playouts = visits;
+    move.winrate = winrate;
+    move.variation = new ArrayList<>(List.of(coordinate));
+    return move;
+  }
+
+  /** A board that only keeps the position: nothing outside it is told about a move. */
+  private static final class QuietBoard extends Board {
+    @Override
+    public void clearAfterMove() {}
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> T allocate(Class<T> type) throws Exception {
+    Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+    field.setAccessible(true);
+    return (T) ((sun.misc.Unsafe) field.get(null)).allocateInstance(type);
+  }
+}
