@@ -127,6 +127,22 @@ const CHECKS = {
     assert.deepEqual(await phone.moves(), before.slice(0, 2));
   },
 
+  'the AI answers after the app was opened again, also when you were looking back': async (phone) => {
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    /* the app is closed before the AI comes to an answer */
+    await phone.page.evaluate(async () => { (await import('./js/engine.js')).kata.look = () => new Promise(() => {}); });
+    await phone.tap(288);
+    await phone.press('#control [aria-label=Back]');
+    await phone.page.evaluate(() => new Promise((go) => setTimeout(go, 2700)));
+    await phone.start();
+    await phone.until(() => lizzie.kifu.current.number === 2);
+    await phone.until(() => lizzie.kifu.line().length === 5);
+    await phone.press('#control [aria-label="Last move"]');
+    await phone.answered(4);
+  },
+
   'going back in a game against the AI and playing on from there': async (phone) => {
     await phone.against();
     await phone.tap(72);

@@ -74,7 +74,7 @@ const pc = new Pc({ onChange: () => {
 } });
 const strip = new CoachStrip($('coach'), {
   RETRY: () => undo(), SHOW_BEST: () => coaching((c) => c.showBest()), CONTINUE: () => match.goOn(kifu),
-  MORE_HINT: hint, CLOSE_HINT: () => coaching((c) => c.closeHint()), again: () => match.turn(kifu),
+  MORE_HINT: hint, CLOSE_HINT: () => coaching((c) => c.closeHint()), again: () => match.turn(kifu, match.at),
 });
 const outbox = new Outbox({ pc, load: store.load, all: async () => (await store.games()).map((g) => g.id) });
 const analysis = new Analysis({
@@ -696,7 +696,8 @@ function openGame(game) {
   if (game.match) begin(game.match.bot, game.match.colour, { from: 0, own: 0, ...game.match });
   kept = JSON.stringify(record());
   stored = id;
-  if (match && !match.over && !kifu.current.main) match.turn(kifu);
+  /* also when you were looking back at an earlier move: the game stands at its end */
+  if (match && !match.over) match.turn(kifu, kifu.line().pop());
 }
 
 const title = () => {
