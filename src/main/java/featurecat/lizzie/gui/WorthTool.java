@@ -243,8 +243,8 @@ final class WorthTool implements StudyTool {
   @Override
   public boolean boardClicked(int x, int y) {
     if (page != Page.SIZES || answered || node == null) return false;
-    if (desk.game().occupied(x, y)) return true;
-    answer(y * desk.game().boardWidth() + x, null);
+    int point = y * desk.game().boardWidth() + x;
+    if (desk.query(node).position().isLegal(point)) answer(point, null);
     return true;
   }
 
