@@ -614,20 +614,28 @@ final class ProgressLevelPage extends ProgressPage {
       g.fill(new Rectangle2D.Double(x + split - 1.5, bar, 3, 14));
     }
     double line = bar + 48;
+    double taken = 0;
     if (known > 0) {
-      ProgressStyle.text(
-          g,
-          texts.format("opponents", texts.level(opponents / known)),
-          false,
-          ProgressStyle.BODY,
-          ProgressStyle.MUTED,
-          x,
-          line);
+      taken =
+          ProgressStyle.text(
+              g,
+              texts.format("opponents", texts.level(opponents / known)),
+              false,
+              ProgressStyle.BODY,
+              ProgressStyle.MUTED,
+              x,
+              line);
     }
     if (best != null) {
+      String level = texts.level(best.opponentLevel());
+      double words =
+          ProgressStyle.width(g, texts.format("bestWin", "", level), false, ProgressStyle.BODY);
+      // a long name is cut rather than written over the average
+      String name =
+          ProgressStyle.cut(g, best.opponent(), false, ProgressStyle.BODY, w - taken - 24 - words);
       ProgressStyle.right(
           g,
-          texts.format("bestWin", best.opponent(), texts.level(best.opponentLevel())),
+          texts.format("bestWin", name, level),
           false,
           ProgressStyle.BODY,
           ProgressStyle.MUTED,

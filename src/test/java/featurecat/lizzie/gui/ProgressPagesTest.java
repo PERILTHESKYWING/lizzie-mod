@@ -171,6 +171,28 @@ class ProgressPagesTest {
         });
   }
 
+  @Test
+  void theBestWinLeavesTheAverageOfTheOpponentsReadable() throws Exception {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    for (int i = 0; i < 12; i++) {
+      games.add(
+          game(i + 1, TODAY.minusDays(i), "Kobayashi Koichi honorary Kisei (Kansai Ki-in team)"));
+    }
+    Progress p = progress(games);
+    onEvents(
+        () -> {
+          ProgressLevelPage page = new ProgressLevelPage(host, place -> {});
+          page.show(p);
+          placed(page, 704);
+          TextProbe seen = new TextProbe();
+          page.paint(seen);
+          assertTrue(
+              seen.texts.stream().anyMatch(t -> t.words().startsWith("Best win: Kobayashi")));
+          assertEquals(List.of(), seen.clashes());
+          page.leave();
+        });
+  }
+
   /** The players page with two collections; what it asks for is noted. */
   private ProgressPlayersPage players(List<PlayerRatings.Game> games) {
     return players(games, 0);
