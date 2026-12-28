@@ -832,6 +832,7 @@ final class ProgressFeed {
           Rivals rivals = rivals();
           rivals.remove(rivals.names().stream().filter(n -> shelf.id(n).equals(id)).toList());
           show();
+          idle(End.NONE, ""); // no longer "1 plate hung up"
         });
   }
 
@@ -1154,11 +1155,12 @@ final class ProgressFeed {
         run = null;
       }
       if (stopped || error[0] != null || urgent.isEmpty()) break;
+      boolean inside = paused; // rivals are graded while the player's own games wait
       paused = true;
       try {
         urgent();
       } finally {
-        paused = false;
+        paused = inside;
       }
       if (stopped) break;
       left = ids.stream().filter(id -> !done.contains(id)).toList();

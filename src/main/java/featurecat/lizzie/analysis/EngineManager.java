@@ -1683,7 +1683,7 @@ public class EngineManager {
         df
             + resourceBundle.getString("Leelaz.black")
             + "("
-            + Lizzie.engineManager.engineList.get(plan.blackIndex()).currentEnginename
+            + engineList.get(plan.blackIndex()).currentEnginename
             + ")"
             + "_vs_"
             + resourceBundle.getString("Leelaz.white")

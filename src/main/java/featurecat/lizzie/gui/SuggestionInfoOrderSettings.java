@@ -23,8 +23,6 @@ import java.awt.TexturePaint;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -311,7 +309,6 @@ public class SuggestionInfoOrderSettings extends JDialog {
                 // table.updateUI();
               }
             });
-    timer.start();
     Lizzie.setFrameSize(this, 480, 366);
     try {
       this.setIconImage(ImageIO.read(MoreEngines.class.getResourceAsStream("/assets/logo.png")));
@@ -319,13 +316,15 @@ public class SuggestionInfoOrderSettings extends JDialog {
       // TODO Auto-generated catch block
       e1.printStackTrace();
     }
-    addWindowListener(
-        new WindowAdapter() {
-          public void windowClosing(WindowEvent e) {
-            if (timer != null) timer.stop();
-          }
-        });
     this.setLocationRelativeTo(owner);
+  }
+
+  /** The preview is only drawn again and again while the window is open. */
+  @Override
+  public void setVisible(boolean visible) {
+    if (visible) timer.start();
+    else timer.stop();
+    super.setVisible(visible);
   }
 
   private void paintMianPanel(Graphics g0) {

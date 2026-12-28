@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
@@ -45,13 +46,25 @@ class MenuShortcutKeysTest {
 
   @Test
   void menusShowTheKeysThatInputListensTo() throws IOException {
-    // Alt+R replays the branch and Alt+T hides the comments, neither touches an engine game.
-    shows("Menu.breakEngineGame", null);
-    shows("Menu.pauseEngineGame", null);
+    // Both only while an engine game runs: InputSubboard has the keys then, not Input.
+    shows("Menu.breakEngineGame", "Alt+R");
+    shows("Menu.pauseEngineGame", "Alt+T");
     shows("Menu.independentMainBoard", null);
     shows("Menu.independentMainBoard2", "Alt+Q");
     shows("Menu.independentSubBoard", "Alt+A");
     shows("Menu.showAllMoveNumberInBranch", "Ctrl+M");
+  }
+
+  @Test
+  void theKeySheetNamesWhatHAndYAndEDo() throws IOException {
+    for (String suffix : BUNDLES) {
+      Properties texts = bundle(suffix);
+      // Y is the hawk eye alone, E the GTP console (its name is in the text in every language).
+      assertTrue(texts.getProperty("LizzieFrame.commands.keyHandY").matches("(?i)h\\|.+"), suffix);
+      if (!suffix.startsWith("_zh"))
+        assertTrue(
+            texts.getProperty("LizzieFrame.commands.keyE").matches("(?i)e\\|.*gtp.*"), suffix);
+    }
   }
 
   @Test

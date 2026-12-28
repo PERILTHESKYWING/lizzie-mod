@@ -1,5 +1,6 @@
 package featurecat.lizzie.analysis;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -39,6 +40,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -319,6 +321,44 @@ class ReadBoardEngineResumeTest {
     }
   }
 
+  @Test
+  void aMoveAtTheEndIsPlayedOnTheOtherBoardAfterAVariationWasTriedThere() throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.activateLocalPlacement();
+      BoardHistoryNode end = harness.board.getHistory().getMainEnd();
+      harness.frame.bothSync = false;
+      harness.board.place(2, 1, Stone.BLACK, false, false, false);
+      assertSame(end, harness.board.getHistory().getMainEnd());
+      harness.board.getHistory().setHead(end);
+      harness.frame.bothSync = true;
+
+      harness.board.place(2, 2, Stone.BLACK, false, false, false);
+
+      assertTrue(harness.protocolOutput().contains("place 2 2"), harness.protocolOutput());
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aVariationIsNeverPlayedOnTheOtherBoard(boolean trialPlay) throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.activateLocalPlacement();
+      BoardHistoryNode lastRealMove = harness.board.getHistory().getMainEnd();
+      harness.frame.isTrying = trialPlay;
+      if (!trialPlay) harness.board.getHistory().setHead(lastRealMove.previous().orElseThrow());
+
+      harness.board.place(2, 2, trialPlay ? Stone.BLACK : Stone.WHITE, false, false, false);
+
+      assertEquals(
+          Stone.EMPTY, lastRealMove.getData().stones[Board.getIndex(2, 2)], "placed elsewhere");
+      assertFalse(harness.board.getHistory().getStones()[Board.getIndex(2, 2)].isEmpty());
+      assertFalse(harness.protocolOutput().contains("place "), harness.protocolOutput());
+      assertFalse(harness.readBoard.isPendingLocalMoveAwaitingReadBoard());
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"gap", "clear", "start 3 3", "socket"})
   void activeFrameBoundariesKeepSnapshotAsAcknowledgement(String control) throws Exception {
@@ -355,6 +395,50 @@ class ReadBoardEngineResumeTest {
       assertFalse(harness.frame.syncBoard);
       assertEquals(Stone.BLACK, harness.board.getHistory().getStones()[Board.getIndex(0, 0)]);
       assertEquals(Stone.WHITE, harness.board.getHistory().getStones()[Board.getIndex(1, 0)]);
+    }
+  }
+
+  @Test
+  void oneTimeRecognitionReplacesAnotherGameOnTheBoard() throws Exception {
+    BoardHistoryList history = rootHistory(emptyStones(), true);
+    try (EngineResumeHarness harness = EngineResumeHarness.create(history)) {
+      history.place(0, 0, Stone.BLACK, false);
+      history.place(1, 0, Stone.WHITE, false);
+      String oneFrame = "start 3 3\nsyncPlatform generic\nre=1,2,0\nre=1,2,0\nre=0,0,0\nend\n";
+
+      new ReadBoardStream(
+              harness.readBoard,
+              new ByteArrayInputStream(oneFrame.getBytes(StandardCharsets.UTF_8)))
+          .run();
+
+      assertFalse(harness.frame.syncBoard);
+      Stone[] stones = harness.board.getHistory().getMainEnd().getData().stones;
+      assertEquals(Stone.BLACK, stones[Board.getIndex(0, 1)]);
+      assertEquals(Stone.WHITE, stones[Board.getIndex(1, 1)]);
+    }
+  }
+
+  @Test
+  void anotherGameWithTheOtherColourOnAPointKeepsItsLastMove() throws Exception {
+    BoardHistoryList history = rootHistory(emptyStones(), true);
+    try (EngineResumeHarness harness = EngineResumeHarness.create(history)) {
+      history.place(0, 0, Stone.BLACK, false);
+      history.place(1, 0, Stone.WHITE, false);
+      history.place(2, 0, Stone.BLACK, false);
+      String oneFrame =
+          "start 3 3\nsyncPlatform generic\nlastMoveSource redBlueMarker\n"
+              + "re=2,1,0\nre=1,0,0\nre=0,0,4\nend\n";
+
+      new ReadBoardStream(
+              harness.readBoard,
+              new ByteArrayInputStream(oneFrame.getBytes(StandardCharsets.UTF_8)))
+          .run();
+
+      BoardData taken = harness.board.getHistory().getMainEnd().getData();
+      assertEquals(Stone.WHITE, taken.stones[Board.getIndex(2, 2)]);
+      assertTrue(taken.blackToPlay, "White's last move is marked, so Black is next");
+      assertEquals(4, taken.moveNumber);
+      assertArrayEquals(new int[] {2, 2}, taken.lastMove.orElseThrow());
     }
   }
 
@@ -580,7 +664,8 @@ class ReadBoardEngineResumeTest {
       assertSame(
           remoteNode,
           harness.board.getHistory().getMainEnd(),
-          "the failed child must be removed so the next engine move cannot be consumed as history-next.");
+          "the failed child must be removed so the next engine move cannot be consumed as"
+              + " history-next.");
       assertFalse(
           remoteNode.next().isPresent(),
           "the rejected local move should not remain as the next mainline child.");
@@ -590,11 +675,13 @@ class ReadBoardEngineResumeTest {
           "the engine process must be restored to the rolled-back board before analysis resumes.");
       assertTrue(
           harness.leelaz.sentCommands.stream().anyMatch(command -> command.startsWith("loadsgf ")),
-          "rollback should reload an exact snapshot into the engine rather than leaving the failed play applied.");
+          "rollback should reload an exact snapshot into the engine rather than leaving the failed"
+              + " play applied.");
       assertEquals(0, harness.leelaz.genmoveCount);
       assertTrue(
           getBooleanField(harness.readBoard, "failedLocalMoveRecoveryActive"),
-          "auto-play must keep the failed move guard until the remote board is observed or the guard expires.");
+          "auto-play must keep the failed move guard until the remote board is observed or the"
+              + " guard expires.");
       assertTrue(getBooleanField(harness.readBoard, "failedLocalMoveAwaitingRemoteObservation"));
       assertTrue(
           harness.readBoard.shouldSuppressLocalPlaceAfterFailedSync(0, 1, Stone.BLACK),
@@ -605,10 +692,48 @@ class ReadBoardEngineResumeTest {
       assertSame(
           remoteNode,
           harness.board.getHistory().getCurrentHistoryNode(),
-          "an immediate repeat of the failed move should be swallowed before it re-enters the mainline.");
+          "an immediate repeat of the failed move should be swallowed before it re-enters the"
+              + " mainline.");
       assertFalse(
           remoteNode.next().isPresent(),
           "an immediate repeat of the failed move should not recreate the rejected child.");
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void autoPlayStopsWhenTheToolThatPlacesItsMovesIsGone(boolean synced) throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.frame.syncBoard = synced;
+      harness.frame.isAnaPlayingAgainstLeelaz = true;
+
+      harness.readBoard.shutdownAfterProcessEnd();
+
+      assertFalse(harness.frame.syncBoard);
+      assertEquals(
+          !synced,
+          harness.frame.isAnaPlayingAgainstLeelaz,
+          "only auto play for the other board ends with it");
+    }
+  }
+
+  @Test
+  void analysisGoesOnAfterAPlayersMoveWasNotPlacedOnTheOtherBoard() throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.frame.bothSync = true;
+      HistoryPath path =
+          buildHistory(harness.board, placement(0, 0, Stone.BLACK), placement(1, 0, Stone.WHITE));
+
+      markPendingLocalMoveAwaitingReadBoard(harness.readBoard);
+      invokePlacementFailed(harness.readBoard);
+
+      assertSame(path.nodes.get(0), harness.board.getHistory().getMainEnd());
+      assertEquals(
+          1,
+          harness.frame.scheduleResumeAnalysisCount,
+          "taking the move back pauses the engine; nothing else would start it again");
     }
   }
 
@@ -638,7 +763,8 @@ class ReadBoardEngineResumeTest {
       assertSame(
           remoteNode,
           harness.board.getHistory().getCurrentHistoryNode(),
-          "a pending place without any readboard result must roll back to the last remote-confirmed node.");
+          "a pending place without any readboard result must roll back to the last remote-confirmed"
+              + " node.");
       assertSame(
           remoteNode,
           harness.board.getHistory().getMainEnd(),
@@ -712,7 +838,8 @@ class ReadBoardEngineResumeTest {
       assertSame(
           remoteNode,
           harness.board.getHistory().getMainEnd(),
-          "the stale-placeComplete quarantine must not swallow the real error place failed for the current command.");
+          "the stale-placeComplete quarantine must not swallow the real error place failed for the"
+              + " current command.");
       assertFalse(harness.readBoard.lastMovePlayByLizzie);
       assertFalse(getBooleanField(harness.readBoard, "waitingForReadBoardLocalMoveAck"));
     }
@@ -749,7 +876,8 @@ class ReadBoardEngineResumeTest {
       assertSame(
           remoteNode,
           harness.board.getHistory().getMainEnd(),
-          "if the remote board changed but never contains the pending target, the local pending move must be released immediately.");
+          "if the remote board changed but never contains the pending target, the local pending"
+              + " move must be released immediately.");
       assertFalse(harness.readBoard.lastMovePlayByLizzie);
       assertTrue(getBooleanField(harness.readBoard, "failedLocalMoveRecoveryActive"));
 
@@ -781,7 +909,8 @@ class ReadBoardEngineResumeTest {
       assertSame(
           pendingNode,
           harness.board.getHistory().getMainEnd(),
-          "a new local place while readboard is still confirming the previous move must not rewrite the pending target.");
+          "a new local place while readboard is still confirming the previous move must not rewrite"
+              + " the pending target.");
       assertFalse(
           pendingNode.next().isPresent(),
           "the suppressed local place must not create a new mainline child.");
@@ -913,7 +1042,8 @@ class ReadBoardEngineResumeTest {
           getBooleanField(harness.readBoard, "failedLocalMoveWaitingForOurTurnAfterRemoteChange"));
       assertTrue(
           harness.readBoard.shouldSuppressLocalPlaceAfterFailedSync(0, 2, Stone.BLACK),
-          "while the remote board says it is the opponent's turn, even a different local move must wait.");
+          "while the remote board says it is the opponent's turn, even a different local move must"
+              + " wait.");
       assertEquals(3, harness.board.getHistory().getMainEnd().getData().moveNumber);
     }
   }
@@ -1228,7 +1358,8 @@ class ReadBoardEngineResumeTest {
       assertEquals(
           0,
           harness.leelaz.readBoardGmaCount,
-          "after sync, configured white autoplay must wait because the synced board is black to play.");
+          "after sync, configured white autoplay must wait because the synced board is black to"
+              + " play.");
     }
   }
 
@@ -1304,7 +1435,8 @@ class ReadBoardEngineResumeTest {
       assertEquals(
           Stone.BLACK,
           getField(harness.readBoard, "readBoardGmaAutoPlayColor"),
-          "already-armed GMA must accept play> color changes instead of treating itself as a foreign exclusive task");
+          "already-armed GMA must accept play> color changes instead of treating itself as a"
+              + " foreign exclusive task");
       assertTrue(getBooleanField(harness.readBoard, "readBoardGmaAwaitingSyncedBoard"));
       assertTrue(LizzieFrame.toolbar.chkAutoPlayBlack.isSelected());
       assertFalse(LizzieFrame.toolbar.chkAutoPlayWhite.isSelected());
@@ -2100,7 +2232,8 @@ class ReadBoardEngineResumeTest {
           "GMA final move should replay the existing next node instead of creating a duplicate.");
       assertTrue(
           new String(readBoardBytes.toByteArray(), StandardCharsets.UTF_8).contains("place 0 1\n"),
-          "GMA final move must still click ReadBoard when local history already contains that next move.");
+          "GMA final move must still click ReadBoard when local history already contains that next"
+              + " move.");
       assertTrue(
           harness.leelaz.playedMoves.isEmpty(),
           "GMA final move comes from KataGo and must not be echoed back as a normal GTP play.");
@@ -2700,8 +2833,8 @@ class ReadBoardEngineResumeTest {
 
     @Override
     public void close() throws Exception {
-      ScheduledThreadPoolExecutor scheduler =
-          (ScheduledThreadPoolExecutor) getField(readBoard, "pendingLocalMoveTimeoutExecutor");
+      ScheduledExecutorService scheduler =
+          (ScheduledExecutorService) getField(readBoard, "pendingLocalMoveTimeoutExecutor");
       if (scheduler != null) scheduler.shutdownNow();
       leelaz.releaseBlockedLoadSgf();
       // Observing loadsgf is not completion: its terminal continuation still reads Lizzie globals.

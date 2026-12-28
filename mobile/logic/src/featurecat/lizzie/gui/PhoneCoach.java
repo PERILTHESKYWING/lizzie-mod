@@ -24,6 +24,7 @@ import featurecat.lizzie.training.MoveFeedback;
 import featurecat.lizzie.training.MoveVerdict;
 import featurecat.lizzie.training.PositionReview;
 import featurecat.lizzie.training.TrainingMode;
+import featurecat.lizzie.util.Utils;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,7 +57,7 @@ public final class PhoneCoach implements CoachGame {
   private final TrainingMode mode;
   private final boolean humanBlack;
   private final int handicap;
-  private final double komi;
+  private double komi;
   private final AiResignation resignation;
   private final CoachAssist assist;
   private final PhoneReviewer reviewer;
@@ -209,6 +210,15 @@ public final class PhoneCoach implements CoachGame {
     if (game.reviewer != null) game.reviewer.playerToMove(game.live);
   }
 
+  /** The game goes on with another komi, or by other rules. */
+  public static void rules(double komi) {
+    PhoneCoach g = game;
+    g.komi = komi;
+    if (g.reviewer == null) return;
+    g.reviewer.forget();
+    if (g.result == null && !g.counting && g.isHumanTurn()) g.reviewer.playerToMove(g.live);
+  }
+
   /** The player's move led to {@code node}. */
   public static void played(JsNode node) {
     PhoneCoach g = game;
@@ -316,7 +326,9 @@ public final class PhoneCoach implements CoachGame {
 
   public static void hint() {
     PhoneCoach g = game;
-    if (g.canHint()) g.assist.hint(g.reviewer.currentReview(g.live));
+    if (!g.canHint()) return;
+    if (g.reviewer.failed(g.live)) g.reviewer.playerToMove(g.live);
+    g.assist.hint(g.reviewer.currentReview(g.live));
   }
 
   public static void closeHint() {
@@ -441,6 +453,10 @@ public final class PhoneCoach implements CoachGame {
   private void reviewChanged() {
     if (game != this) return;
     assist.reviewArrived(reviewer.currentReview(live));
+    if (reviewer.failed(live) && assist.hintStep() == CoachAssist.Hint.WAITING) {
+      assist.closeHint(); // pressing it again asks again
+      Utils.showMsg(text("HumanSlGame.aiMoveFailed", "The AI did not respond."));
+    }
     page.changed();
   }
 

@@ -300,7 +300,7 @@ export function write(kifu) {
     ['WR', info.whiteRank], ['EV', info.event], ['DT', info.date], ['RE', info.result]]) {
     if (v) out.push(`${k}[${safe(v)}]`);
   }
-  if (info.handicap > 1) out.push(`HA[${info.handicap}]`);
+  if (info.handicap > 0) out.push(`HA[${info.handicap}]`);
   if (root.board.stones.some(Boolean)) {
     out.push(list('AB', stones(root.board, BLACK)), list('AW', stones(root.board, WHITE)));
   }

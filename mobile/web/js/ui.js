@@ -75,7 +75,9 @@ export function dropMenu(from, items) {
   const box = from.getBoundingClientRect();
   sheet.style.top = `${box.bottom}px`;
   list.style.left = `${Math.max(0, Math.min(box.left, innerWidth - list.offsetWidth))}px`;
-  list.style.maxHeight = `${innerHeight - box.bottom - 8}px`;
+  list.style.maxHeight = `calc(${innerHeight - box.bottom - 8}px - env(safe-area-inset-bottom, 0px))`;
+  /* a long menu stands closer before it has to be moved */
+  if (list.scrollHeight > list.clientHeight) list.classList.add('long');
   from.classList.add('open');
   menu = { sheet, from };
 }

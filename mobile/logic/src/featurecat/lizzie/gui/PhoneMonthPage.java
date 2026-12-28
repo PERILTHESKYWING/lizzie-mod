@@ -94,7 +94,7 @@ final class PhoneMonthPage extends ProgressMonthPage {
                 ProgressStyle.width(g, lost, true, ProgressStyle.BODY));
     double at = stones(g, 1, won, ProgressStyle.UP, x, y + 58, names, w);
     at = stones(g, -1, lost, ProgressStyle.DOWN, x, at, names, w) + 12;
-    at = fact(g, texts.format("month.days", report.days()), x, at, w);
+    at = fact(g, texts.counted("month.days", report.days()), x, at, w);
     at = fact(g, texts.format("points.sum", texts.count(report.points())), x, at, w);
     if (report.scalp() != null) {
       MyGame m = report.scalp();
