@@ -376,6 +376,11 @@ public class BoardData {
     return properties;
   }
 
+  /** Takes the letters and shapes off this position; its setup stones and game details stay. */
+  public void clearMarkup() {
+    properties.keySet().removeIf(SGFParser::isMarkupProperty);
+  }
+
   public void setProperties(Map<String, String> properties) {
     this.properties = copyProperties(properties);
   }
