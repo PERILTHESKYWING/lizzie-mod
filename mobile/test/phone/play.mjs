@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { launch, server, site } from './site.mjs';
+import { TOOLS } from './tools.mjs';
 
 const PHONE = { viewport: { width: 393, height: 760 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 
@@ -100,6 +101,8 @@ class Phone {
 }
 
 const CHECKS = {
+  ...TOOLS,
+
   'deleting the last move of the AI lets it play again': async (phone) => {
     await phone.against();
     await phone.tap(72);

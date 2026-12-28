@@ -1,0 +1,48 @@
+/** What becomes of the training tools after they were opened: more uses of the app for play.mjs. */
+import assert from 'node:assert/strict';
+import { answer, record } from './games.mjs';
+
+/** In the page: the tools' questions are answered at once, by a KataGo that makes things up. */
+const answered = async (phone) => phone.page.evaluate((code) => {
+  lizzie.study.asker.ask = new Function(`return ${code}`)();
+}, answer.toString());
+
+/** An answer as the drills keep it. */
+const given = (at) => `${JSON.stringify({ at: `2026-12-0${at}T10:00:00Z`, kind: 'count', position: `p${at}`, answer: 'B', right: 'B', ok: true, level: 1 })}\n`;
+
+/** In the page: what the phone keeps of a file of the tools. */
+const keptFile = async (path) => {
+  const { files } = await import('./js/store.js');
+  return ((await files()).find((f) => f.path === path) || {}).text;
+};
+
+export const TOOLS = {
+  'answers of the drills stay when the phone could not read them at the start': async (phone) => {
+    const { page } = phone;
+    const file = '/study/answers.jsonl';
+    await page.evaluate(async ([path, text]) => {
+      const { keepFile } = await import('./js/store.js');
+      await keepFile(path, text);
+    }, [file, given(1)]);
+    await page.addInitScript(() => {
+      const open = indexedDB.open.bind(indexedDB);
+      IDBFactory.prototype.open = (...of) => {
+        if (window.ready) return open(...of);
+        const ask = {};
+        setTimeout(() => ask.onerror(), 0);
+        return ask;
+      };
+    });
+    await phone.start();
+    await page.evaluate(async (line) => {
+      await lizzie.study.load();
+      lizzie.study.code.progressTakeAnswers(JSON.stringify([line]));
+      await lizzie.study.keep();
+      window.ready = true;
+      await lizzie.study.keep();
+    }, given(2).trim());
+    const days = (text) => text.trim().split('\n').map((line) => JSON.parse(line).position).sort();
+    assert.deepEqual(days(await page.evaluate(keptFile, file)), ['p1', 'p2']);
+    assert.equal(await page.evaluate(() => lizzie.study.code.progressAnswers()), 2);
+  },
+};
