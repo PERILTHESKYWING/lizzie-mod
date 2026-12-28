@@ -9,6 +9,7 @@ import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.enginegame.EngineGameSnapshot;
 import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.NodeInfo;
 import featurecat.lizzie.util.Utils;
@@ -6802,13 +6803,7 @@ public class MoveListFrame extends JFrame {
       String coordsName =
           Board.maybeConvertOtherCoordsToNormal(table.getValueAt(row, 2).toString());
       int[] coords = Board.convertNameToCoordinates(coordsName);
-      if (Lizzie.config.moveListTopCurNode
-          && row == 0
-          && Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()
-          && (showBranch.getSelectedIndex() == 1
-              || (showBranch.getSelectedIndex() == 0
-                  && Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()))
-          && Lizzie.board.getHistory().getCurrentHistoryNode().previous().get().nodeInfo.analyzed) {
+      if (row == 0 && currentMoveInfo() != null) {
         setBackground(new Color(220, 220, 220));
         setForeground(new Color(0, 0, 0));
       } else if (coords[0] == Lizzie.frame.clickbadmove[0]
@@ -7102,6 +7097,35 @@ public class MoveListFrame extends JFrame {
     Lizzie.frame.refresh();
   }
 
+  private boolean showsMainLine() {
+    return showBranch.getSelectedIndex() == 0;
+  }
+
+  /** The moves of the line shown that pass the filters of the tables. */
+  private ArrayList<NodeInfo> listed(boolean black, boolean white) {
+    BoardHistoryList history = Lizzie.board.getHistory();
+    Config config = Lizzie.config;
+    return MoveListRows.of(
+        showsMainLine() ? history.getMainEnd() : history.getEnd(),
+        showsMainLine(),
+        isMainEngine,
+        info ->
+            (info.isBlack ? black : white)
+                && Math.abs(info.diffWinrate) >= config.moveListWinrateThreshold
+                && info.playouts >= config.moveListVisitsThreshold
+                && info.previousPlayouts >= config.moveListVisitsThreshold
+                && (!isKatago || Math.abs(info.scoreMeanDiff) >= config.moveListScoreThreshold));
+  }
+
+  /** The move on the board for the row on top of the table, or null when there is no such row. */
+  private NodeInfo currentMoveInfo() {
+    if (!Lizzie.config.moveListTopCurNode) return null;
+    BoardHistoryNode node = Lizzie.board.getHistory().getCurrentHistoryNode();
+    if (!node.previous().isPresent() || showsMainLine() && !node.isMainTrunk()) return null;
+    NodeInfo info = MoveListRows.info(node.previous().get(), showsMainLine(), isMainEngine);
+    return info.analyzed ? info : null;
+  }
+
   public AbstractTableModel getTableModel() {
 
     return new AbstractTableModel() {
@@ -7111,48 +7135,8 @@ public class MoveListFrame extends JFrame {
       }
 
       public int getRowCount() {
-        int row = 0;
-        BoardHistoryNode lastNode =
-            showBranch.getSelectedIndex() == 0
-                ? Lizzie.board.getHistory().getMainEnd()
-                : Lizzie.board.getHistory().getEnd();
-        while (lastNode.previous().isPresent()) {
-          NodeInfo nodeInfoThis =
-              showBranch.getSelectedIndex() == 0
-                  ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                  : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-          if (nodeInfoThis.analyzed)
-            if (nodeInfoThis.isBlack && checkBlack.isSelected()
-                || !nodeInfoThis.isBlack && checkWhite.isSelected())
-              if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-                if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                    && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                  if (!isKatago
-                      || Math.abs(nodeInfoThis.scoreMeanDiff)
-                          >= Lizzie.config.moveListScoreThreshold) row = row + 1;
-          lastNode = lastNode.previous().get();
-        }
-        NodeInfo nodeInfoThis =
-            showBranch.getSelectedIndex() == 0
-                ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-        if (nodeInfoThis.analyzed)
-          if (nodeInfoThis.isBlack && checkBlack.isSelected()
-              || !nodeInfoThis.isBlack && checkWhite.isSelected())
-            if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-              if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                  && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                if (!isKatago
-                    || Math.abs(nodeInfoThis.scoreMeanDiff) >= Lizzie.config.moveListScoreThreshold)
-                  row = row + 1;
-        if (Lizzie.config.moveListTopCurNode
-            && Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()
-            && (showBranch.getSelectedIndex() == 1
-                || (showBranch.getSelectedIndex() == 0
-                    && Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()))
-            && Lizzie.board.getHistory().getCurrentHistoryNode().previous().get().nodeInfo.analyzed)
-          return row + 1;
-        else return row;
+        return listed(checkBlack.isSelected(), checkWhite.isSelected()).size()
+            + (currentMoveInfo() == null ? 0 : 1);
       }
 
       public String getColumnName(int column) {
@@ -7203,304 +7187,15 @@ public class MoveListFrame extends JFrame {
       }
 
       public Object getValueAt(int row, int col) {
-        ArrayList<NodeInfo> data2 = new ArrayList<NodeInfo>();
-        BoardHistoryNode lastNode =
-            showBranch.getSelectedIndex() == 0
-                ? Lizzie.board.getHistory().getMainEnd()
-                : Lizzie.board.getHistory().getEnd();
-        while (lastNode.previous().isPresent()) {
-          NodeInfo nodeInfoThis =
-              showBranch.getSelectedIndex() == 0
-                  ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                  : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-          if (nodeInfoThis.analyzed)
-            if (nodeInfoThis.isBlack && checkBlack.isSelected()
-                || !nodeInfoThis.isBlack && checkWhite.isSelected())
-              if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-                if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                    && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                  if (!isKatago
-                      || Math.abs(nodeInfoThis.scoreMeanDiff)
-                          >= Lizzie.config.moveListScoreThreshold) data2.add(nodeInfoThis);
-          lastNode = lastNode.previous().get();
-        }
-        NodeInfo nodeInfoThis =
-            showBranch.getSelectedIndex() == 0
-                ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-        if (nodeInfoThis.analyzed)
-          if (nodeInfoThis.isBlack && checkBlack.isSelected()
-              || !nodeInfoThis.isBlack && checkWhite.isSelected())
-            if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-              if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                  && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                if (!isKatago
-                    || Math.abs(nodeInfoThis.scoreMeanDiff) >= Lizzie.config.moveListScoreThreshold)
-                  data2.add(nodeInfoThis);
-        Collections.sort(
-            data2,
-            new Comparator<NodeInfo>() {
-
-              @Override
-              public int compare(NodeInfo s1, NodeInfo s2) {
-                // 降序
-                if (isKatago) {
-                  if (!issorted) {
-                    if (sortnum == 0) {
-                      if (s2.isBlack) return 1;
-                      if (!s2.isBlack) return -1;
-                    }
-                    if (sortnum == 1) {
-                      if (s1.moveNum > s2.moveNum) return 1;
-                      if (s1.moveNum < s2.moveNum) return -1;
-                    }
-                    if (sortnum == 2) {
-                      return 1;
-                    }
-                    if (sortnum == 3) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return 1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return -1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return 1;
-                        if (s1.diffWinrate > s2.diffWinrate) return -1;
-                      }
-                    }
-                    if (sortnum == 4) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.scoreMeanDiff) < Math.abs(s2.scoreMeanDiff)) return 1;
-                        if (Math.abs(s1.scoreMeanDiff) > Math.abs(s2.scoreMeanDiff)) return -1;
-                      } else {
-                        if (s1.scoreMeanDiff < s2.scoreMeanDiff) return 1;
-                        if (s1.scoreMeanDiff > s2.scoreMeanDiff) return -1;
-                      }
-                    }
-                    if (sortnum == 5) {
-                      if (s1.winrate < s2.winrate) return 1;
-                      if (s1.winrate > s2.winrate) return -1;
-                    }
-                    if (sortnum == 6) {
-                      if (s1.winrate - s1.diffWinrate < s2.winrate - s2.diffWinrate) return 1;
-                      if (s1.winrate - s1.diffWinrate > s2.winrate - s2.diffWinrate) return -1;
-                    }
-                    if (sortnum == 7) {
-                      if (s1.scoreLead < s2.scoreLead) return 1;
-                      if (s1.scoreLead > s2.scoreLead) return -1;
-                    }
-                    if (sortnum == 8) {
-                      if (s1.scoreLead - s1.scoreMeanDiff < s2.scoreLead - s2.scoreMeanDiff)
-                        return 1;
-                      if (s1.scoreLead - s1.scoreMeanDiff > s2.scoreLead - s2.scoreMeanDiff)
-                        return -1;
-                    }
-                    if (sortnum == 9) {
-                      if (s1.previousPlayouts < s2.previousPlayouts) return 1;
-                      if (s1.previousPlayouts > s2.previousPlayouts) return -1;
-                    }
-                    if (sortnum == 10) {
-                      if (s1.playouts < s2.playouts) return 1;
-                      if (s1.playouts > s2.playouts) return -1;
-                    }
-                    if (sortnum == 11) {
-                      if (s1.percentsMatch < s2.percentsMatch) return 1;
-                      if (s1.percentsMatch > s2.percentsMatch) return -1;
-                    }
-
-                  } else {
-                    if (sortnum == 0) {
-                      if (!s2.isBlack) return 1;
-                      if (s2.isBlack) return -1;
-                    }
-                    if (sortnum == 1) {
-                      if (s1.moveNum < s2.moveNum) return 1;
-                      if (s1.moveNum > s2.moveNum) return -1;
-                    }
-                    if (sortnum == 2) {
-                      return 1;
-                    }
-                    if (sortnum == 3) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return 1;
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return -1;
-                      } else {
-                        if (s1.diffWinrate > s2.diffWinrate) return 1;
-                        if (s1.diffWinrate < s2.diffWinrate) return -1;
-                      }
-                    }
-                    if (sortnum == 4) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.scoreMeanDiff) > Math.abs(s2.scoreMeanDiff)) return 1;
-                        if (Math.abs(s1.scoreMeanDiff) < Math.abs(s2.scoreMeanDiff)) return -1;
-                      } else {
-                        if (s1.scoreMeanDiff > s2.scoreMeanDiff) return 1;
-                        if (s1.scoreMeanDiff < s2.scoreMeanDiff) return -1;
-                      }
-                    }
-                    if (sortnum == 5) {
-                      if (s1.winrate > s2.winrate) return 1;
-                      if (s1.winrate < s2.winrate) return -1;
-                    }
-                    if (sortnum == 6) {
-                      if (s1.winrate - s1.diffWinrate > s2.winrate - s2.diffWinrate) return 1;
-                      if (s1.winrate - s1.diffWinrate < s2.winrate - s2.diffWinrate) return -1;
-                    }
-                    if (sortnum == 7) {
-                      if (s1.scoreLead > s2.scoreLead) return 1;
-                      if (s1.scoreLead < s2.scoreLead) return -1;
-                    }
-                    if (sortnum == 8) {
-                      if (s1.scoreLead - s1.scoreMeanDiff > s2.scoreLead - s2.scoreLead) return 1;
-                      if (s1.scoreLead - s1.scoreLead < s2.scoreLead - s2.scoreLead) return -1;
-                    }
-                    if (sortnum == 9) {
-                      if (s1.previousPlayouts > s2.previousPlayouts) return 1;
-                      if (s1.previousPlayouts < s2.previousPlayouts) return -1;
-                    }
-                    if (sortnum == 10) {
-                      if (s1.playouts > s2.playouts) return 1;
-                      if (s1.playouts < s2.playouts) return -1;
-                    }
-                    if (sortnum == 11) {
-                      if (s1.percentsMatch > s2.percentsMatch) return 1;
-                      if (s1.percentsMatch < s2.percentsMatch) return -1;
-                    }
-                  }
-                  return 0;
-                } else {
-                  if (!issorted) {
-                    if (sortnum == 0) {
-                      if (s2.isBlack) return 1;
-                      if (!s2.isBlack) return -1;
-                    }
-                    if (sortnum == 1) {
-                      if (s1.moveNum > s2.moveNum) return 1;
-                      if (s1.moveNum < s2.moveNum) return -1;
-                    }
-                    if (sortnum == 2) {
-                      return 1;
-                    }
-                    if (sortnum == 3) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return 1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return -1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return 1;
-                        if (s1.diffWinrate > s2.diffWinrate) return -1;
-                      }
-                    }
-                    if (sortnum == 4) {
-                      if (s1.winrate < s2.winrate) return 1;
-                      if (s1.winrate > s2.winrate) return -1;
-                    }
-                    if (sortnum == 5) {
-                      if (s1.winrate - s1.diffWinrate < s2.winrate - s2.diffWinrate) return 1;
-                      if (s1.winrate - s1.diffWinrate > s2.winrate - s2.diffWinrate) return -1;
-                    }
-                    if (sortnum == 6) {
-                      if (s1.previousPlayouts < s2.previousPlayouts) return 1;
-                      if (s1.previousPlayouts > s2.previousPlayouts) return -1;
-                    }
-                    if (sortnum == 7) {
-                      if (s1.playouts < s2.playouts) return 1;
-                      if (s1.playouts > s2.playouts) return -1;
-                    }
-                    if (sortnum == 8) {
-                      if (s1.percentsMatch < s2.percentsMatch) return 1;
-                      if (s1.percentsMatch > s2.percentsMatch) return -1;
-                    }
-
-                  } else {
-                    if (sortnum == 0) {
-                      if (!s2.isBlack) return 1;
-                      if (s2.isBlack) return -1;
-                    }
-                    if (sortnum == 1) {
-                      if (s1.moveNum < s2.moveNum) return 1;
-                      if (s1.moveNum > s2.moveNum) return -1;
-                    }
-                    if (sortnum == 2) {
-                      return 1;
-                    }
-                    if (sortnum == 3) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return 1;
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return -1;
-                      } else {
-                        if (s1.diffWinrate > s2.diffWinrate) return 1;
-                        if (s1.diffWinrate < s2.diffWinrate) return -1;
-                      }
-                    }
-                    if (sortnum == 4) {
-                      if (s1.winrate > s2.winrate) return 1;
-                      if (s1.winrate < s2.winrate) return -1;
-                    }
-                    if (sortnum == 5) {
-                      if (s1.winrate - s1.diffWinrate > s2.winrate - s2.diffWinrate) return 1;
-                      if (s1.winrate - s1.diffWinrate < s2.winrate - s2.diffWinrate) return -1;
-                    }
-                    if (sortnum == 6) {
-                      if (s1.previousPlayouts > s2.previousPlayouts) return 1;
-                      if (s1.previousPlayouts < s2.previousPlayouts) return -1;
-                    }
-                    if (sortnum == 7) {
-                      if (s1.playouts > s2.playouts) return 1;
-                      if (s1.playouts < s2.playouts) return -1;
-                    }
-                    if (sortnum == 8) {
-                      if (s1.percentsMatch > s2.percentsMatch) return 1;
-                      if (s1.percentsMatch < s2.percentsMatch) return -1;
-                    }
-                  }
-                  return 0;
-                }
-              }
-            });
-        if (Lizzie.config.moveListTopCurNode
-            && Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()
-            && (showBranch.getSelectedIndex() == 1
-                || (showBranch.getSelectedIndex() == 0
-                    && Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()))
-            && (isMainEngine
-                ? Lizzie.board
-                    .getHistory()
-                    .getCurrentHistoryNode()
-                    .previous()
-                    .get()
-                    .nodeInfo
-                    .analyzed
-                : Lizzie.board
-                    .getHistory()
-                    .getCurrentHistoryNode()
-                    .previous()
-                    .get()
-                    .nodeInfo2
-                    .analyzed)) {
-
-          data2.add(
-              0,
-              showBranch.getSelectedIndex() == 0
-                  ? (isMainEngine
-                      ? Lizzie.board
-                          .getHistory()
-                          .getCurrentHistoryNode()
-                          .previous()
-                          .get()
-                          .nodeInfoMain
-                      : Lizzie.board
-                          .getHistory()
-                          .getCurrentHistoryNode()
-                          .previous()
-                          .get()
-                          .nodeInfoMain2)
-                  : (isMainEngine
-                      ? Lizzie.board.getHistory().getCurrentHistoryNode().previous().get().nodeInfo
-                      : Lizzie.board
-                          .getHistory()
-                          .getCurrentHistoryNode()
-                          .previous()
-                          .get()
-                          .nodeInfo2));
-        }
+        ArrayList<NodeInfo> data2 = listed(checkBlack.isSelected(), checkWhite.isSelected());
+        data2.sort(
+            MoveListRows.order(
+                isKatago ? MoveListRows.DETAILS : MoveListRows.DETAILS_WITHOUT_SCORE,
+                sortnum,
+                issorted,
+                isOriginOrder));
+        NodeInfo current = currentMoveInfo();
+        if (current != null) data2.add(0, current);
         NodeInfo data = data2.get(row);
         if (isKatago) {
           if (Lizzie.board.isPkBoard) {
@@ -7667,40 +7362,7 @@ public class MoveListFrame extends JFrame {
       }
 
       public int getRowCount() {
-        int row = 0;
-
-        BoardHistoryNode lastNode =
-            showBranch.getSelectedIndex() == 0
-                ? Lizzie.board.getHistory().getMainEnd()
-                : Lizzie.board.getHistory().getEnd();
-        while (lastNode.previous().isPresent()) {
-          NodeInfo nodeInfoThis =
-              showBranch.getSelectedIndex() == 0
-                  ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                  : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-          if (nodeInfoThis.analyzed)
-            if (nodeInfoThis.isBlack)
-              if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-                if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                    && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                  if (!isKatago
-                      || Math.abs(nodeInfoThis.scoreMeanDiff)
-                          >= Lizzie.config.moveListScoreThreshold) row = row + 1;
-          lastNode = lastNode.previous().get();
-        }
-        NodeInfo nodeInfoThis =
-            showBranch.getSelectedIndex() == 0
-                ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-        if (nodeInfoThis.analyzed)
-          if (nodeInfoThis.isBlack)
-            if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-              if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                  && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                if (!isKatago
-                    || Math.abs(nodeInfoThis.scoreMeanDiff) >= Lizzie.config.moveListScoreThreshold)
-                  row = row + 1;
-        return row;
+        return listed(true, false).size();
       }
 
       public String getColumnName(int column) {
@@ -7729,144 +7391,13 @@ public class MoveListFrame extends JFrame {
       }
 
       public Object getValueAt(int row, int col) {
-        ArrayList<NodeInfo> data2 = new ArrayList<NodeInfo>();
-        BoardHistoryNode lastNode =
-            showBranch.getSelectedIndex() == 0
-                ? Lizzie.board.getHistory().getMainEnd()
-                : Lizzie.board.getHistory().getEnd();
-        while (lastNode.previous().isPresent()) {
-          NodeInfo nodeInfoThis =
-              showBranch.getSelectedIndex() == 0
-                  ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                  : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-          if (nodeInfoThis.analyzed)
-            if (nodeInfoThis.isBlack)
-              if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-                if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                    && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                  if (!isKatago
-                      || Math.abs(nodeInfoThis.scoreMeanDiff)
-                          >= Lizzie.config.moveListScoreThreshold) data2.add(nodeInfoThis);
-          lastNode = lastNode.previous().get();
-        }
-        NodeInfo nodeInfoThis =
-            showBranch.getSelectedIndex() == 0
-                ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-        if (nodeInfoThis.analyzed)
-          if (nodeInfoThis.isBlack)
-            if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-              if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                  && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                if (!isKatago
-                    || Math.abs(nodeInfoThis.scoreMeanDiff) >= Lizzie.config.moveListScoreThreshold)
-                  data2.add(nodeInfoThis);
-        Collections.sort(
-            data2,
-            new Comparator<NodeInfo>() {
-              @Override
-              public int compare(NodeInfo s1, NodeInfo s2) {
-                // 降序
-                if (isKatago) {
-                  if (!issorted) {
-                    if (sortnum == 0) {
-                      if (s1.moveNum > s2.moveNum) return 1;
-                      if (s1.moveNum < s2.moveNum) return -1;
-                    }
-                    if (sortnum == 2) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return 1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return -1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return 1;
-                        if (s1.diffWinrate > s2.diffWinrate) return -1;
-                      }
-                    }
-                    if (sortnum == 3) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.scoreMeanDiff) < Math.abs(s2.scoreMeanDiff)) return 1;
-                        if (Math.abs(s1.scoreMeanDiff) > Math.abs(s2.scoreMeanDiff)) return -1;
-                      } else {
-                        if (s1.scoreMeanDiff < s2.scoreMeanDiff) return 1;
-                        if (s1.scoreMeanDiff > s2.scoreMeanDiff) return -1;
-                      }
-                    }
-                    if (sortnum == 4) {
-                      if (s1.percentsMatch < s2.percentsMatch) return 1;
-                      if (s1.percentsMatch > s2.percentsMatch) return -1;
-                    }
-                  } else {
-                    if (sortnum == 0) {
-                      if (s1.moveNum > s2.moveNum) return -1;
-                      if (s1.moveNum < s2.moveNum) return 1;
-                    }
-                    if (sortnum == 2) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return -1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return 1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return -1;
-                        if (s1.diffWinrate > s2.diffWinrate) return 1;
-                      }
-                    }
-                    if (sortnum == 3) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.scoreMeanDiff) < Math.abs(s2.scoreMeanDiff)) return -1;
-                        if (Math.abs(s1.scoreMeanDiff) > Math.abs(s2.scoreMeanDiff)) return 1;
-                      } else {
-                        if (s1.scoreMeanDiff < s2.scoreMeanDiff) return -1;
-                        if (s1.scoreMeanDiff > s2.scoreMeanDiff) return 1;
-                      }
-                    }
-                    if (sortnum == 4) {
-                      if (s1.percentsMatch < s2.percentsMatch) return -1;
-                      if (s1.percentsMatch > s2.percentsMatch) return 1;
-                    }
-                  }
-                  return 0;
-                } else {
-                  if (!issorted) {
-                    if (sortnum == 0) {
-                      if (s1.moveNum > s2.moveNum) return 1;
-                      if (s1.moveNum < s2.moveNum) return -1;
-                    }
-                    if (sortnum == 2) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return 1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return -1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return 1;
-                        if (s1.diffWinrate > s2.diffWinrate) return -1;
-                      }
-                    }
-                    if (sortnum == 3) {
-                      if (s1.percentsMatch < s2.percentsMatch) return 1;
-                      if (s1.percentsMatch > s2.percentsMatch) return -1;
-                    }
-                  } else {
-                    if (sortnum == 0) {
-                      if (s1.moveNum > s2.moveNum) return -1;
-                      if (s1.moveNum < s2.moveNum) return 1;
-                    }
-                    if (sortnum == 2) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return -1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return 1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return -1;
-                        if (s1.diffWinrate > s2.diffWinrate) return 1;
-                      }
-                    }
-                    if (sortnum == 3) {
-                      if (s1.percentsMatch < s2.percentsMatch) return -1;
-                      if (s1.percentsMatch > s2.percentsMatch) return 1;
-                    }
-                  }
-                  return 0;
-                }
-              }
-            });
-
+        ArrayList<NodeInfo> data2 = listed(true, false);
+        data2.sort(
+            MoveListRows.order(
+                isKatago ? MoveListRows.PLAYER : MoveListRows.PLAYER_WITHOUT_SCORE,
+                sortnum,
+                issorted,
+                isOriginOrder));
         NodeInfo data = data2.get(row);
         if (isKatago) {
           if (Lizzie.board.isPkBoard) {
@@ -7967,40 +7498,7 @@ public class MoveListFrame extends JFrame {
       }
 
       public int getRowCount() {
-        int row = 0;
-
-        BoardHistoryNode lastNode =
-            showBranch.getSelectedIndex() == 0
-                ? Lizzie.board.getHistory().getMainEnd()
-                : Lizzie.board.getHistory().getEnd();
-        while (lastNode.previous().isPresent()) {
-          NodeInfo nodeInfoThis =
-              showBranch.getSelectedIndex() == 0
-                  ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                  : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-          if (nodeInfoThis.analyzed)
-            if (!nodeInfoThis.isBlack)
-              if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-                if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                    && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                  if (!isKatago
-                      || Math.abs(nodeInfoThis.scoreMeanDiff)
-                          >= Lizzie.config.moveListScoreThreshold) row = row + 1;
-          lastNode = lastNode.previous().get();
-        }
-        NodeInfo nodeInfoThis =
-            showBranch.getSelectedIndex() == 0
-                ? (isMainEngine ? lastNode.nodeInfoMain : lastNode.nodeInfoMain2)
-                : (isMainEngine ? lastNode.nodeInfo : lastNode.nodeInfo2);
-        if (nodeInfoThis.analyzed)
-          if (!nodeInfoThis.isBlack)
-            if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-              if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                  && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                if (!isKatago
-                    || Math.abs(nodeInfoThis.scoreMeanDiff) >= Lizzie.config.moveListScoreThreshold)
-                  row = row + 1;
-        return row;
+        return listed(false, true).size();
       }
 
       public String getColumnName(int column) {
@@ -8029,139 +7527,13 @@ public class MoveListFrame extends JFrame {
       }
 
       public Object getValueAt(int row, int col) {
-        ArrayList<NodeInfo> data2 = new ArrayList<NodeInfo>();
-        BoardHistoryNode lastNode =
-            showBranch.getSelectedIndex() == 0
-                ? Lizzie.board.getHistory().getMainEnd()
-                : Lizzie.board.getHistory().getEnd();
-        while (lastNode.previous().isPresent()) {
-          NodeInfo nodeInfoThis =
-              showBranch.getSelectedIndex() == 0 ? lastNode.nodeInfoMain : lastNode.nodeInfo;
-          if (nodeInfoThis.analyzed)
-            if (!nodeInfoThis.isBlack)
-              if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-                if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                    && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                  if (!isKatago
-                      || Math.abs(nodeInfoThis.scoreMeanDiff)
-                          >= Lizzie.config.moveListScoreThreshold) data2.add(nodeInfoThis);
-          lastNode = lastNode.previous().get();
-        }
-        NodeInfo nodeInfoThis =
-            showBranch.getSelectedIndex() == 0 ? lastNode.nodeInfoMain : lastNode.nodeInfo;
-        if (nodeInfoThis.analyzed)
-          if (!nodeInfoThis.isBlack)
-            if (Math.abs(nodeInfoThis.diffWinrate) >= Lizzie.config.moveListWinrateThreshold)
-              if (nodeInfoThis.playouts >= Lizzie.config.moveListVisitsThreshold
-                  && nodeInfoThis.previousPlayouts >= Lizzie.config.moveListVisitsThreshold)
-                if (!isKatago
-                    || Math.abs(nodeInfoThis.scoreMeanDiff) >= Lizzie.config.moveListScoreThreshold)
-                  data2.add(nodeInfoThis);
-        Collections.sort(
-            data2,
-            new Comparator<NodeInfo>() {
-              @Override
-              public int compare(NodeInfo s1, NodeInfo s2) {
-                // 降序
-                if (isKatago) {
-                  if (!issorted) {
-                    if (sortnum == 0) {
-                      if (s1.moveNum > s2.moveNum) return 1;
-                      if (s1.moveNum < s2.moveNum) return -1;
-                    }
-                    if (sortnum == 2) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return 1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return -1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return 1;
-                        if (s1.diffWinrate > s2.diffWinrate) return -1;
-                      }
-                    }
-                    if (sortnum == 3) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.scoreMeanDiff) < Math.abs(s2.scoreMeanDiff)) return 1;
-                        if (Math.abs(s1.scoreMeanDiff) > Math.abs(s2.scoreMeanDiff)) return -1;
-                      } else {
-                        if (s1.scoreMeanDiff < s2.scoreMeanDiff) return 1;
-                        if (s1.scoreMeanDiff > s2.scoreMeanDiff) return -1;
-                      }
-                    }
-                    if (sortnum == 4) {
-                      if (s1.percentsMatch < s2.percentsMatch) return 1;
-                      if (s1.percentsMatch > s2.percentsMatch) return -1;
-                    }
-                  } else {
-                    if (sortnum == 0) {
-                      if (s1.moveNum > s2.moveNum) return -1;
-                      if (s1.moveNum < s2.moveNum) return 1;
-                    }
-                    if (sortnum == 2) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return -1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return 1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return -1;
-                        if (s1.diffWinrate > s2.diffWinrate) return 1;
-                      }
-                    }
-                    if (sortnum == 3) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.scoreMeanDiff) < Math.abs(s2.scoreMeanDiff)) return -1;
-                        if (Math.abs(s1.scoreMeanDiff) > Math.abs(s2.scoreMeanDiff)) return 1;
-                      } else {
-                        if (s1.scoreMeanDiff < s2.scoreMeanDiff) return -1;
-                        if (s1.scoreMeanDiff > s2.scoreMeanDiff) return 1;
-                      }
-                    }
-                    if (sortnum == 4) {
-                      if (s1.percentsMatch < s2.percentsMatch) return -1;
-                      if (s1.percentsMatch > s2.percentsMatch) return 1;
-                    }
-                  }
-                  return 0;
-                } else {
-                  if (!issorted) {
-                    if (sortnum == 0) {
-                      if (s1.moveNum > s2.moveNum) return 1;
-                      if (s1.moveNum < s2.moveNum) return -1;
-                    }
-                    if (sortnum == 2) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return 1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return -1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return 1;
-                        if (s1.diffWinrate > s2.diffWinrate) return -1;
-                      }
-                    }
-                    if (sortnum == 3) {
-                      if (s1.percentsMatch < s2.percentsMatch) return 1;
-                      if (s1.percentsMatch > s2.percentsMatch) return -1;
-                    }
-                  } else {
-                    if (sortnum == 0) {
-                      if (s1.moveNum > s2.moveNum) return -1;
-                      if (s1.moveNum < s2.moveNum) return 1;
-                    }
-                    if (sortnum == 2) {
-                      if (isOriginOrder) {
-                        if (Math.abs(s1.diffWinrate) < Math.abs(s2.diffWinrate)) return -1;
-                        if (Math.abs(s1.diffWinrate) > Math.abs(s2.diffWinrate)) return 1;
-                      } else {
-                        if (s1.diffWinrate < s2.diffWinrate) return -1;
-                        if (s1.diffWinrate > s2.diffWinrate) return 1;
-                      }
-                    }
-                    if (sortnum == 3) {
-                      if (s1.percentsMatch < s2.percentsMatch) return -1;
-                      if (s1.percentsMatch > s2.percentsMatch) return 1;
-                    }
-                  }
-                  return 0;
-                }
-              }
-            });
+        ArrayList<NodeInfo> data2 = listed(false, true);
+        data2.sort(
+            MoveListRows.order(
+                isKatago ? MoveListRows.PLAYER : MoveListRows.PLAYER_WITHOUT_SCORE,
+                sortnum,
+                issorted,
+                isOriginOrder));
         NodeInfo data = data2.get(row);
         if (isKatago) {
           if (Lizzie.board.isPkBoard) {
