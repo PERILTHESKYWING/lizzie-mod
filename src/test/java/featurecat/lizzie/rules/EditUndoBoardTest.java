@@ -93,6 +93,36 @@ class EditUndoBoardTest {
   }
 
   @Test
+  void theQuestionBeforeDeletingLeavesTheBoardFreeForTheEngine() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
+      boolean[] locked = {true};
+      boolean[] answer = {false};
+      Board board =
+          new Board() {
+            @Override
+            public void clearAfterMove() {}
+
+            @Override
+            boolean mayDeleteMoves() {
+              locked[0] = Thread.holdsLock(this);
+              return answer[0];
+            }
+          };
+      Lizzie.board = board;
+      assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb];B[cc])"));
+      board.goToMoveNumber(2);
+      board.deleteMove();
+      assertFalse(locked[0], "engine threads wait for the board while the question is open");
+      assertEquals(4, nodes(board));
+      answer[0] = true;
+      board.deleteMove();
+      assertEquals(2, nodes(board));
+      awaitMoveListRefresh(board);
+    }
+  }
+
+  @Test
   void insertingAMoveIsOneUndoStep() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
       Lizzie.leelaz = null; // the harness engine cannot take the changed position

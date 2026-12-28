@@ -4805,23 +4805,24 @@ public class Board {
     }
   }
 
+  /** The moves after this one go too: asks first. Never under the board's lock. */
+  boolean mayDeleteMoves() {
+    return JOptionPane.showConfirmDialog(
+            Lizzie.frame,
+            Lizzie.resourceBundle.getString("LizzieFrame.deleteMoves"),
+            Lizzie.resourceBundle.getString("LizzieFrame.delete"),
+            JOptionPane.OK_CANCEL_OPTION)
+        == JOptionPane.OK_OPTION;
+  }
+
   public void deleteMove() {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
+    BoardHistoryNode asked = history.getCurrentHistoryNode();
+    if (asked.next(true).isPresent() && !mayDeleteMoves()) return;
     EngineForwardingPlan forwarding = EngineForwardingPlan.none();
     synchronized (this) {
       BoardHistoryNode currentNode = history.getCurrentHistoryNode();
-      if (currentNode.next(true).isPresent()) {
-        // Will delete more than one move, ask for confirmation
-        int ret =
-            JOptionPane.showConfirmDialog(
-                Lizzie.frame,
-                Lizzie.resourceBundle.getString("LizzieFrame.deleteMoves"),
-                Lizzie.resourceBundle.getString("LizzieFrame.delete"),
-                JOptionPane.OK_CANCEL_OPTION);
-        if (ret != JOptionPane.OK_OPTION) {
-          return;
-        }
-      }
+      if (currentNode != asked) return; // another move came on the board meanwhile
       saveListForEdit();
       if (currentNode.previous().isPresent()) {
         BoardHistoryNode pre = currentNode.previous().get();
