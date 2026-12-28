@@ -44,7 +44,8 @@ public final class SettingsWindowSaveTest {
                 "system-font",
                 "engine-section-replaced",
                 "blunder-rows",
-                "panel-choice-cancel")
+                "panel-choice-cancel",
+                "save-failure-shown")
             .stream()
             .map(
                 name -> () -> assertTrue(result.contains(name + "=true\n"), name + "\n" + result)));
@@ -72,6 +73,7 @@ public final class SettingsWindowSaveTest {
       report(result, "engine-section-replaced", SettingsWindowSaveTest::newEngineSectionIsKept);
       report(result, "blunder-rows", SettingsWindowSaveTest::addedBlunderRowsKeepTheOthers);
       report(result, "panel-choice-cancel", SettingsWindowSaveTest::cancelledPanelChoice);
+      report(result, "save-failure-shown", SettingsWindowSaveTest::aFailedSaveSaysSo);
       Files.writeString(resultPath, result);
       exitCode = 0;
     } catch (Throwable failure) {
@@ -216,6 +218,22 @@ public final class SettingsWindowSaveTest {
     SettingsWindowSaveTest.<JButton>field(dialog, "btnCancel").doClick();
     dialog.dispose();
     return hidden && Lizzie.config.showComment && Lizzie.config.uiConfig.getBoolean("show-comment");
+  }
+
+  private static Object aFailedSaveSaysSo() throws Exception {
+    AtomicReference<IOException> shown = new AtomicReference<>();
+    ConfigDialog2 dialog =
+        new ConfigDialog2() {
+          @Override
+          void showSaveFailure(IOException failure) {
+            shown.set(failure);
+          }
+        };
+    Path config = Path.of(Lizzie.config.getConfigFilePath());
+    Files.delete(config);
+    Files.createDirectories(config.resolve("in the way"));
+    click(dialog, "OK");
+    return shown.get() != null;
   }
 
   private static void changePanels(ConfigDialog2 dialog) throws Exception {

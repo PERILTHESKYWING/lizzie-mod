@@ -6744,11 +6744,18 @@ public class ConfigDialog2 extends JDialog {
       if (LOG.isErrorEnabled()) {
         LOG.error("config operation={} source={} outcome={}", "save", "dialog", "failed", e);
       }
+      showSaveFailure(e);
       return false;
     }
     LizzieFrame.menu.updateFastLinks();
     if (Lizzie.frame != null) Lizzie.frame.repaint();
     return true;
+  }
+
+  void showSaveFailure(IOException failure) {
+    String reason = String.valueOf(failure.getLocalizedMessage());
+    JOptionPane.showMessageDialog(
+        this, String.format(resourceBundle.getString("EngineThreadPolicy.saveFailed"), reason));
   }
 
   public void switchTab(int index) {
