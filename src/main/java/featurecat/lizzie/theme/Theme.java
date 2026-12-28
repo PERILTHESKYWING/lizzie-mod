@@ -386,8 +386,11 @@ public class Theme {
     return getIntByKey("comment-font-size", 0);
   }
 
+  /** Softer than this only takes longer to paint. */
+  public static final int MAX_BLUR = 100;
+
   public int backgroundFilter() {
-    return getIntByKey("background-filter", 20);
+    return Math.max(0, Math.min(MAX_BLUR, getIntByKey("background-filter", 20)));
   }
 
   /** The size of the shadow */
@@ -868,8 +871,9 @@ public class Theme {
     return getColorByKey("glass-accent-color", new Color(96, 165, 250));
   }
 
+  /** Follows the blur chosen in the Settings window, where 20 is the look it comes with. */
   public int glassBlurRadius() {
-    return Math.max(0, getIntByKey("glass-blur-radius", 10));
+    return Math.max(0, getIntByKey("glass-blur-radius", 10)) * backgroundFilter() / 20;
   }
 
   public int liquidBlurRadius() {
