@@ -146,6 +146,7 @@ class LizzieFrameRegressionTest {
       assertTrue(frame.isEnginePKSgfStart);
       assertEquals(2, frame.enginePKSgfString.size());
       assertEquals(1, frame.enginePkSgfWinLoss.get(1).SgfNumber);
+      assertEquals(3, frame.openingsLoaded, "or each one gets its own quick analysis");
     } finally {
       env.close();
     }
@@ -4397,6 +4398,7 @@ class LizzieFrameRegressionTest {
     private int loadFileCount;
     private File loadedFile;
     private boolean refuseFileLoads;
+    private int openingsLoaded;
 
     @Override
     public boolean loadFile(File file, boolean fromTemp, boolean showHint) {
@@ -4405,6 +4407,7 @@ class LizzieFrameRegressionTest {
       }
       loadFileCount++;
       loadedFile = file;
+      if (isEnginePKSgfStart) openingsLoaded++;
       return !refuseFileLoads;
     }
 
