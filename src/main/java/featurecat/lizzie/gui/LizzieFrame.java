@@ -3058,9 +3058,9 @@ public class LizzieFrame extends JFrame {
   }
 
   public void tryPlay(boolean needRefresh) {
+    if (EngineGamePresentation.current().starting()) return; // it asks for this itself as it starts
     if (GameEditGuard.gameFirst()) return;
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
-    if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (floatBoard != null && floatBoard.isVisible() && floatBoard.editMode)
       floatBoard.changeEetEditMode();
     if (!isTrying) {

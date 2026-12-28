@@ -34,6 +34,10 @@ public final class EngineGameSnapshotFixtures {
     Lizzie.engineGame.publishSnapshotForTest(playingAnalysis());
   }
 
+  public static void publishStarting() {
+    Lizzie.engineGame.publishSnapshotForTest(starting());
+  }
+
   public static void publishIdle() {
     Lizzie.engineGame.publishSnapshotForTest(new EngineGameSnapshot.Idle());
   }
