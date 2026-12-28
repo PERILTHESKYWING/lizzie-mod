@@ -102,4 +102,19 @@ export const TOOLS = {
     await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd])'));
     await phone.until(() => !said.offsetHeight);
   },
+
+  'a tool that a card over the board opens is on the screen': async (phone) => {
+    const { page } = phone;
+    await answered(phone);
+    /* the card's button, which knows nothing of the page */
+    await page.evaluate(async () => {
+      await lizzie.study.load();
+      lizzie.study.code.studyOpen('study.fox');
+    });
+    await page.locator('#tool input').waitFor({ timeout: 2000 });
+    await page.evaluate(() => lizzie.study.open('study.reel'));
+    await phone.until(() => document.querySelector('#tool-head h1').textContent === 'Highlights');
+    await page.evaluate(() => lizzie.desk.closeTool());
+    await phone.until(() => document.getElementById('tool').hidden);
+  },
 };
