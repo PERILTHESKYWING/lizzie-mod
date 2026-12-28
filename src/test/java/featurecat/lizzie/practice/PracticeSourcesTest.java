@@ -87,6 +87,9 @@ class PracticeSourcesTest {
     Set<String> both = new HashSet<>();
     for (int i = 0; i < 2; i++) both.add(own.next(i1 -> true, 4).get(10, TimeUnit.SECONDS).id());
     assertEquals(Set.of("1", "2"), both);
+    // with both just played, every other game is one of the app's own
+    assertFalse(own.next(i -> true, 4).get(10, TimeUnit.SECONDS).id().startsWith("classic-"));
+    assertTrue(own.next(i -> true, 4).get(10, TimeUnit.SECONDS).id().startsWith("classic-"));
     assertFalse(own.next(i -> true, 4).get(10, TimeUnit.SECONDS).id().startsWith("classic-"));
     own.close();
   }

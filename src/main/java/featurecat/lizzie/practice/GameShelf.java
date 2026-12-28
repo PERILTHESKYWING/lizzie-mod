@@ -41,6 +41,9 @@ public final class GameShelf implements AutoCloseable {
   /** The last games handed out, by their ids; only used on {@link #reader}. */
   private final Deque<String> recent = new ArrayDeque<>();
 
+  /** The last game came from the library though it was played not long ago. */
+  private boolean repeated;
+
   private final ExecutorService reader =
       Executors.newSingleThreadExecutor(
           r -> {
@@ -67,7 +70,9 @@ public final class GameShelf implements AutoCloseable {
   }
 
   /**
-   * A random 19x19 game that {@code wanted} accepts, of the library when it has one.
+   * A random 19x19 game that {@code wanted} accepts, of the library when it has one. While all of
+   * those were just played, every other one is one of the app's own, or a library of a few games
+   * without anything to ask about would be searched for ever.
    *
    * @param shortest the fewest moves it must have
    */
@@ -96,10 +101,13 @@ public final class GameShelf implements AutoCloseable {
           continue;
         }
         PlayedGame game = read(ref);
-        if (game != null && game.length() >= shortest) return game;
+        if (game == null || game.length() < shortest) continue;
+        repeated = false;
+        return game;
       }
-      PlayedGame game = again == null ? null : read(again);
-      if (game != null && game.length() >= shortest) return game;
+      PlayedGame game = again == null || repeated ? null : read(again);
+      repeated = game != null && game.length() >= shortest;
+      if (repeated) return game;
     }
     List<PlayedGame> classics =
         Classics.games().stream().filter(g -> g.length() >= shortest).toList();
