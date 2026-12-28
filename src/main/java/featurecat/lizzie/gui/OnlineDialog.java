@@ -1220,8 +1220,6 @@ public class OnlineDialog extends JDialog {
         if (diffMove >= 0) {
           syncYikeAnalysisEngineToCurrentHistory(
               previousPosition, previousBoardWidth, previousBoardHeight);
-          //     Lizzie.board.goToMoveNumberBeyondBranch(diffMove > 0 ? diffMove - 1 : 0);
-          //    while (Lizzie.board.nextMove()) ;
         }
         if (Utils.isBlank(blackPlayer)) {
           Pattern spb =
@@ -1407,7 +1405,9 @@ public class OnlineDialog extends JDialog {
       BoardHistoryNode liveAtSameMove = liveByMove.get(old.getData().moveNumber);
       if (liveAtSameMove == null
           || !Arrays.equals(old.getData().stones, liveAtSameMove.getData().stones)) continue;
-      for (int i = 1; i < old.numberOfChildren(); i++) {
+      // No move came after it: the placeholder goes along, or a move tried there joins the game.
+      boolean stillLast = liveAtSameMove.next(true).isEmpty() && old.next().isEmpty();
+      for (int i = stillLast ? 0 : 1; i < old.numberOfChildren(); i++) {
         BoardHistoryNode branch = old.getVariation(i).orElse(null);
         if (branch != null) branch.reparentAsLastVariationOf(liveAtSameMove);
       }
@@ -2291,7 +2291,6 @@ public class OnlineDialog extends JDialog {
         ;
       int diffMove = Lizzie.board.getHistory().sync(history);
       if (diffMove >= 0) {
-        //     Lizzie.board.goToMoveNumberBeyondBranch(diffMove > 0 ? diffMove - 1 : 0);
         //    while (Lizzie.board.nextMove()) {}
       }
       while (history.next(true).isPresent())
