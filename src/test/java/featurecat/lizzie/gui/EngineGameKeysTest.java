@@ -84,6 +84,16 @@ class EngineGameKeysTest {
     }
 
     @Override
+    public void exchangeBlackWhite() {
+      calls.add("swap colours");
+    }
+
+    @Override
+    public void moveBranchDown() {
+      calls.add("branch down");
+    }
+
+    @Override
     public boolean canUndoEdit() {
       return true;
     }
@@ -264,5 +274,15 @@ class EngineGameKeysTest {
         () -> frame.loadDownloadedSgfString(sgf, 0, true, true, null, told::add));
     assertEquals(List.of(false), told);
     assertSame(shown, board.game.getCurrentHistoryNode());
+  }
+
+  @Test
+  void swappingTheColoursLeavesTheOrderOfTheVariationsAlone() {
+    frame.isPlayingAgainstLeelaz = false;
+    int shift = InputEvent.SHIFT_DOWN_MASK;
+    press(KeyEvent.VK_RIGHT, shift | InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK);
+    assertEquals(List.of("swap colours", "swap colours"), board.calls);
+    press(KeyEvent.VK_RIGHT, shift);
+    assertEquals(4, board.calls.size());
   }
 }

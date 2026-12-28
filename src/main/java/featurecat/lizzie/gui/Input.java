@@ -355,8 +355,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         if (e.isShiftDown()) {
           if (controlIsPressed(e) && e.isAltDown()) {
             GameEditGuard.edit(Board::exchangeBlackWhite);
-          }
-          moveBranchDown();
+          } else moveBranchDown();
         } else {
           if (controlIsPressed(e) && e.isAltDown()) {
             GameEditGuard.edit(board -> board.SpinAndMirror(1));

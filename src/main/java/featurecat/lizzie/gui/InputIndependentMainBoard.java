@@ -116,6 +116,8 @@ public class InputIndependentMainBoard implements KeyListener {
 
   @Override
   public void keyPressed(KeyEvent e) {
+    StudyHome study = Lizzie.frame.study;
+    if (study != null && study.keyPressed(e)) return;
     // If any controls key is pressed, let's disable analysis mode.
     // This is probably the user attempting to exit analysis mode.
     //  int a = e.getKeyCode();
@@ -136,8 +138,7 @@ public class InputIndependentMainBoard implements KeyListener {
         if (e.isShiftDown()) {
           if (controlIsPressed(e) && e.isAltDown()) {
             GameEditGuard.edit(board -> board.exchangeBlackWhite());
-          }
-          moveBranchDown();
+          } else moveBranchDown();
         } else {
           if (controlIsPressed(e) && e.isAltDown()) {
             GameEditGuard.edit(board -> board.SpinAndMirror(1));
@@ -222,6 +223,7 @@ public class InputIndependentMainBoard implements KeyListener {
         }
         break;
       case VK_SPACE:
+        if (e.isAltDown() || e.isAltGraphDown()) return; // the window's own menu
         Lizzie.frame.togglePonderMannul();
         break;
 
