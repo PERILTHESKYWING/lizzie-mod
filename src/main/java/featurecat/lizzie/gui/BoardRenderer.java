@@ -332,7 +332,7 @@ public class BoardRenderer {
       boolean forceWholeGameMoveEvaluation =
           Lizzie.frame.isWholeGameMoveEvaluationVisibleFor(displayNode);
       switch (moveOverlayOrder(
-          Lizzie.config.allowMoveNumber,
+          showsBranchNumbers() || Lizzie.frame.isTrying ? -1 : Lizzie.config.allowMoveNumber,
           Lizzie.frame.isInPlayMode(),
           EngineGamePresentation.current().playing(),
           effectiveMoveRankLimit,
@@ -1852,6 +1852,11 @@ public class BoardRenderer {
     if (!branchOpt.isPresent()) unimportantLayers.draw(g, unImportantSugg, x, y);
   }
 
+  private static boolean showsBranchNumbers() {
+    return Lizzie.config.showMoveAllInBranch
+        && !Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk();
+  }
+
   /** Draw move numbers and/or mark the last played move */
   private void drawMoveNumbers(Graphics2D g) {
     VariationPreviewGenerator.Result visible = preview.published();
@@ -1867,11 +1872,9 @@ public class BoardRenderer {
     if (data.isSnapshotNode()) {
       return;
     }
-    boolean showAllinBranch = false;
-    if (Lizzie.config.showMoveAllInBranch
-        && !Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()) {
-      showAllinBranch = true;
-    } else if (Lizzie.config.allowMoveNumber == 0
+    boolean showAllinBranch = showsBranchNumbers();
+    if (!showAllinBranch
+        && Lizzie.config.allowMoveNumber == 0
         && !branchOpt.isPresent()
         && !Lizzie.frame.isTrying) {
       if (lastMoveOpt.isPresent()) {
@@ -3302,7 +3305,6 @@ public class BoardRenderer {
       List<MoveData> bestMoves,
       BoardHistoryNode displayNode,
       BoardHistoryNode nextMoveNode) {
-    // TODO Auto-generated method stub
     if (bestMoves.isEmpty()) return true;
     if ((displayNode.getData().blackToPlay && Lizzie.config.showBlackCandidates)
         || (!displayNode.getData().blackToPlay && Lizzie.config.showWhiteCandidates)) {
@@ -3324,7 +3326,6 @@ public class BoardRenderer {
   }
 
   private void drawNextBlunderFirstMove(Graphics2D g) {
-    // TODO Auto-generated method stub
     int moveX = x + scaledMarginWidth + squareWidth * nextMoveX;
     int moveY = y + scaledMarginHeight + squareHeight * nextMoveY;
     boolean blackToPlay = Lizzie.frame.getDisplayNode().getData().blackToPlay;
@@ -3414,7 +3415,6 @@ public class BoardRenderer {
       double score,
       boolean isGoodMove,
       double curMaxScore) {
-    // TODO Auto-generated method stub
     fillCircle(g, moveX, moveY, stoneRadius + 1);
     g.setStroke(new BasicStroke(Math.max(stoneRadius / 7f, 2f)));
     g.setColor(color);

@@ -1,6 +1,8 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.ExtraMode;
@@ -175,6 +177,54 @@ class BoardPictureTest {
     play(4, 4);
 
     assertEquals(Color.BLACK.getRGB(), middle(draw(small, 200, 200), grid(small), 2, 2));
+  }
+
+  @Test
+  void aVariationShowsItsNumbersAlsoWhileTheLastMoveCarriesItsRank() throws Exception {
+    Config c = Lizzie.config;
+    c.moveRankMarkLastMove = 1; // as in a new installation
+    c.allowMoveNumber = 0;
+    c.stoneIndicatorType = 1;
+    c.showMoveAllInBranch = true;
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    play(2, 2);
+    play(6, 6);
+    assertFalse(marked(draw(main, 400, 400), main.grid(), 2, 2), "no numbers on the main line");
+    Lizzie.board.getHistory().previous();
+    play(6, 2);
+    play(2, 6);
+    BufferedImage image = draw(main, 400, 400);
+    assertTrue(marked(image, main.grid(), 6, 2), "a move of the variation");
+    assertTrue(marked(image, main.grid(), 2, 6), "its last move");
+  }
+
+  @Test
+  void triedMovesShowTheirNumbersWhileTheLastMoveCarriesItsRank() throws Exception {
+    Config c = Lizzie.config;
+    c.moveRankMarkLastMove = 1;
+    c.allowMoveNumber = 0;
+    c.stoneIndicatorType = 1;
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    play(2, 2);
+    Lizzie.frame.isTrying = true;
+    play(6, 6);
+    Lizzie.board.getData().moveNumberList[Board.getIndex(6, 6)] = -1;
+    play(6, 2);
+    Lizzie.board.getData().moveNumberList[Board.getIndex(6, 6)] = -1;
+    Lizzie.board.getData().moveNumberList[Board.getIndex(6, 2)] = -2;
+    BufferedImage image = draw(main, 400, 400);
+    assertTrue(marked(image, main.grid(), 6, 6));
+    assertFalse(marked(image, main.grid(), 2, 2), "played before trying");
+  }
+
+  /** Whether something is drawn on the middle of the stone at a point. */
+  private static boolean marked(BufferedImage image, Rectangle grid, int x, int y) {
+    int cx = grid.x + grid.width * x;
+    int cy = grid.y + grid.height * y;
+    int stone = image.getRGB(cx + grid.width / 3, cy);
+    for (int i = -grid.width / 6; i <= grid.width / 6; i++)
+      if (image.getRGB(cx + i, cy) != stone || image.getRGB(cx, cy + i) != stone) return true;
+    return false;
   }
 
   /** A theme whose black stones are {@code black} and whose white stones are white. */
