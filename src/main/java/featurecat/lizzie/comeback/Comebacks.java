@@ -73,6 +73,9 @@ public final class Comebacks {
     int passed = 0;
     for (AnswerLog.Answer answer : answers) {
       LocalDate then = answer.at().atZone(zone).toLocalDate();
+      // Solved on the phone and on the computer the same day is one time. A day less than it had to
+      // wait is a journey to another time zone.
+      if (answer.ok() && then.isBefore(since.plusDays(WAITS[passed] - 1))) continue;
       passed = answer.ok() ? Math.max(passed + 1, waited(since, then)) : 0;
       since = then;
       if (passed >= WAITS.length) return new Standing(WAITS.length, null);
