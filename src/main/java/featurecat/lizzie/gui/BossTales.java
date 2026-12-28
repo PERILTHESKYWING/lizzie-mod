@@ -15,12 +15,17 @@ final class BossTales {
   private static final Map<Boss, GuardFigure.Place> GROUND = new EnumMap<>(Boss.class);
 
   static {
-    GROUND.put(Boss.FOX, new GuardFigure.Place(0.50, 0.87, 0.62, 0, 0, 1));
-    GROUND.put(Boss.MONKEY, new GuardFigure.Place(0.30, 0.95, 0.66, 0, 0.02, 0.86));
-    GROUND.put(Boss.TORTOISE, new GuardFigure.Place(0.30, 0.93, 0.50, 0.10, 0.12, 0.6));
-    GROUND.put(Boss.RIVAL, new GuardFigure.Place(0.40, 0.93, 0.72, 0, 0, 1));
-    GROUND.put(Boss.MIRROR, new GuardFigure.Place(0.40, 0.70, 0.52, 0, 0, 1));
-    GROUND.put(Boss.IMMORTAL, new GuardFigure.Place(0.40, 0.93, 0.60, 0, 0, 1));
+    GROUND.put(Boss.FOX, new GuardFigure.Place(0.505, 0.855, 0.52, 0, 0, 1));
+    GROUND.put(Boss.MONKEY, new GuardFigure.Place(0.30, 0.955, 0.56, 0, 0.02, 0.86));
+    GROUND.put(Boss.TORTOISE, new GuardFigure.Place(0.115, 0.905, 0.38, 0.275, 0.22, 0.35));
+    GROUND.put(Boss.RIVAL, new GuardFigure.Place(0.24, 0.975, 0.55, 0, 0, 1));
+    GROUND.put(Boss.MIRROR, new GuardFigure.Place(0.473, 0.85, 0.44, 0, 0, 1));
+    GROUND.put(Boss.IMMORTAL, new GuardFigure.Place(0.47, 0.885, 0.40, 0, 0, 1));
+  }
+
+  /** Why there is a mountain; see {@link PrologueFilm}. */
+  static BossFilm prologue() {
+    return new PrologueFilm(guard(Boss.IMMORTAL));
   }
 
   static BossFigure figure(Boss boss) {

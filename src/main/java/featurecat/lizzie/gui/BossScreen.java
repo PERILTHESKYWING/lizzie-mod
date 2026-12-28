@@ -39,7 +39,7 @@ final class BossScreen extends JComponent {
    */
   @Override
   public boolean isOpaque() {
-    return film != null;
+    return film != null && film.isOnStage();
   }
 
   boolean isPlaying() {
@@ -124,7 +124,7 @@ final class BossScreen extends JComponent {
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       StudyUi.smooth(g);
-      screen.behind(g);
+      if (film.isOnStage()) screen.behind(g);
       film.paint(g, screen, now);
     } finally {
       g.dispose();

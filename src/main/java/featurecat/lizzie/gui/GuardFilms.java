@@ -163,14 +163,14 @@ final class GuardFilms {
       int line = now < RISES ? view.height() : BossMist.line(view.height(), rise);
       Graphics2D valley = (Graphics2D) g.create();
       valley.clipRect(0, 0, view.width(), line);
-      Rectangle frame = guard.valley(art, view);
+      valley.translate(0, top);
+      Rectangle frame = guard.whole(art, view.width(), high);
       art.spread(valley, guard.scenery(), frame, view.width());
       double comes = StudyMotion.part(now, COMES, COMES + 700);
-      int scene = view.isSlim() ? high * 6 / 10 : view.scene().height;
+      int scene = high * 3 / 4;
       guard.paint(valley, art, frame, scene, "", comes, CALM);
       Rectangle at = guard.bounds(art, frame, scene, CALM);
       puff(valley, art, view.width(), at, StudyMotion.part(now, COMES - 500, COMES + 1300));
-      valley.translate(0, top);
       BossMist.open(valley, art, view.width(), high, StudyMotion.part(now, 0, 1500));
       valley.translate(0, -top);
       BossWords.band(valley, band, view.isSlim(), name, job, now);

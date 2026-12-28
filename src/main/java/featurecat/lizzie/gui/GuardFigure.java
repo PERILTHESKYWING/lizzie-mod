@@ -28,6 +28,9 @@ final class GuardFigure implements BossFigure {
 
   private static final int TAILS = 9;
 
+  /** The painting comes at most so much closer to bring the guard to the middle. */
+  private static final double CLOSEST = 1.7;
+
   private final String id;
   private final Place place;
   private final boolean tails;
@@ -61,10 +64,9 @@ final class GuardFigure implements BossFigure {
     return around(art, new Rectangle(0, 0, view.width(), height), scene);
   }
 
-  /** The painting while a film shows nothing but the valley. */
-  Rectangle valley(BossArt art, BossView view) {
-    if (!view.isSlim()) return frame(art, view);
-    Rectangle all = new Rectangle(0, 0, view.width(), view.band().y);
+  /** The painting where the guard has all of it to itself. */
+  Rectangle whole(BossArt art, int width, int height) {
+    Rectangle all = new Rectangle(0, 0, width, height);
     return around(art, all, all);
   }
 
@@ -73,10 +75,10 @@ final class GuardFigure implements BossFigure {
     BufferedImage picture = art.picture(scenery());
     double ratio = picture.getWidth() / (double) picture.getHeight();
     double foot = in.y + in.height * 0.93;
-    double high =
-        Math.max(
-            all.height, Math.max(foot / place.foot(), in.getCenterX() / place.across() / ratio));
-    if (in.width == all.width) high = Math.max(high, all.width / ratio);
+    double least = all.height;
+    if (in.width == all.width) least = Math.max(least, all.width / ratio);
+    double high = Math.max(foot / place.foot(), in.getCenterX() / place.across() / ratio);
+    high = Math.max(least, Math.min(CLOSEST * least, high));
     double wide = high * ratio;
     double x = in.getCenterX() - place.across() * wide;
     double y = foot - place.foot() * high;

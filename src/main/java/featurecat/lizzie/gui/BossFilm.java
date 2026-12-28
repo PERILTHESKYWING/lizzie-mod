@@ -65,6 +65,11 @@ interface BossFilm {
     return Set.of();
   }
 
+  /** Whether it plays over the stage of a fight, and not over the mountain. */
+  default boolean isOnStage() {
+    return true;
+  }
+
   /** Whether the film draws the boss in the scenery itself. */
   default boolean hasFigure() {
     return false;

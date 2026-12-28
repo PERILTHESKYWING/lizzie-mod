@@ -132,12 +132,16 @@ final class BossWords {
    * The job of the fight in one line.
    *
    * @param stones how many stones the group it is about has now
+   * @param lead how far ahead the player is, or 0 while nobody has counted
    */
   static String job(Boss boss, int stones, double lead) {
     String id = "Boss." + boss.id() + ".job";
     return switch (boss) {
       case DRAGON, TIGER -> StudyTexts.get(id, String.valueOf(stones));
-      case TORTOISE -> StudyTexts.get(id, number(Math.abs(lead)));
+      case TORTOISE ->
+          Math.abs(lead) < 1
+              ? StudyTexts.get("Boss.tortoise.behind")
+              : StudyTexts.get(id, number(Math.abs(lead)));
       default -> StudyTexts.get(id);
     };
   }

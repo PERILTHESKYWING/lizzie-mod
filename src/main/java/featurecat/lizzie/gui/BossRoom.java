@@ -88,9 +88,11 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     map.setVisible(true);
     poster.setVisible(true);
     choose(chosen);
-    if (!arrived) sound.play("mountain");
+    boolean story = !book.see("story");
+    if (!arrived && !story) sound.play("mountain");
     arrived = true;
     changed.run();
+    if (story) screen.play(BossTales.prologue(), () -> {});
   }
 
   /** Who is next: a fight that waits, or the first one on the path who was not beaten. */
