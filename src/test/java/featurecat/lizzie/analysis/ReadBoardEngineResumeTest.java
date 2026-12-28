@@ -1,5 +1,6 @@
 package featurecat.lizzie.analysis;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -376,6 +377,30 @@ class ReadBoardEngineResumeTest {
       Stone[] stones = harness.board.getHistory().getMainEnd().getData().stones;
       assertEquals(Stone.BLACK, stones[Board.getIndex(0, 1)]);
       assertEquals(Stone.WHITE, stones[Board.getIndex(1, 1)]);
+    }
+  }
+
+  @Test
+  void anotherGameWithTheOtherColourOnAPointKeepsItsLastMove() throws Exception {
+    BoardHistoryList history = rootHistory(emptyStones(), true);
+    try (EngineResumeHarness harness = EngineResumeHarness.create(history)) {
+      history.place(0, 0, Stone.BLACK, false);
+      history.place(1, 0, Stone.WHITE, false);
+      history.place(2, 0, Stone.BLACK, false);
+      String oneFrame =
+          "start 3 3\nsyncPlatform generic\nlastMoveSource redBlueMarker\n"
+              + "re=2,1,0\nre=1,0,0\nre=0,0,4\nend\n";
+
+      new ReadBoardStream(
+              harness.readBoard,
+              new ByteArrayInputStream(oneFrame.getBytes(StandardCharsets.UTF_8)))
+          .run();
+
+      BoardData taken = harness.board.getHistory().getMainEnd().getData();
+      assertEquals(Stone.WHITE, taken.stones[Board.getIndex(2, 2)]);
+      assertTrue(taken.blackToPlay, "White's last move is marked, so Black is next");
+      assertEquals(4, taken.moveNumber);
+      assertArrayEquals(new int[] {2, 2}, taken.lastMove.orElseThrow());
     }
   }
 
