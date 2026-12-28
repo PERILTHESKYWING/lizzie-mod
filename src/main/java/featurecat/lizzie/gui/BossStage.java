@@ -86,6 +86,8 @@ final class BossStage extends JPanel {
   /** The film that plays over the stage or that ended the fight, or null. */
   private BossFilm film;
 
+  private final BossStill still = new BossStill();
+
   BossStage(Host host) {
     super(null);
     this.host = host;
@@ -141,7 +143,13 @@ final class BossStage extends JPanel {
       }
 
       @Override
+      public void behind(Graphics2D g) {
+        still.paint(g, BossStage.this);
+      }
+
+      @Override
       public void playing(BossFilm next) {
+        still.drop();
         // After the film that ends a fight the stage stays as the film left it.
         if (next == null && film != null && film.isLast()) return;
         film = next;

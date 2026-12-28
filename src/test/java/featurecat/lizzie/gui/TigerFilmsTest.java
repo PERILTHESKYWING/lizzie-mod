@@ -33,8 +33,7 @@ class TigerFilmsTest {
       int last = 3 * 19 + 3;
       probe.check(
           TigerFilms.won(position, group, last), new int[] {150, 1100, 1250, 2250, 3250}, 0.02);
-      probe.check(
-          TigerFilms.lost(position, group, 0.3), new int[] {520, 900, 1900, 2320}, 0.02);
+      probe.check(TigerFilms.lost(position, group, 0.3), new int[] {520, 900, 1900, 2320}, 0.02);
     }
   }
 
@@ -92,8 +91,7 @@ class TigerFilmsTest {
     StudyUi.smooth(g);
     for (int p : stones) probe.set(g, p, true, 1, 1);
     g.setClip(probe.view().scene());
-    new TigerFigure()
-        .paint(g, probe.art(), probe.view(), new BossFigure.Mood(progress, 0.5, 0, 0));
+    new TigerFigure().paint(g, probe.art(), probe.view(), new BossFigure.Mood(progress, 0.5, 0, 0));
     g.dispose();
     return picture;
   }

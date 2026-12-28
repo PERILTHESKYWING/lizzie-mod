@@ -36,7 +36,12 @@ final class TigerFigure implements BossFigure {
 
   /** Where the path goes: how high the tiger is there, and where it sets its paws. */
   private static final double[][] WAY = {
-    {18, 545, 380}, {40, 530, 418}, {76, 518, 470}, {130, 512, 492}, {250, 514, 542}, {330, 518, 575}
+    {18, 545, 380},
+    {40, 530, 418},
+    {76, 518, 470},
+    {130, 512, 492},
+    {250, 514, 542},
+    {330, 518, 575}
   };
 
   /**
@@ -64,7 +69,9 @@ final class TigerFigure implements BossFigure {
     return BossFrame.of(WIDE, HIGH, PATH, new Rectangle(0, 0, view.width(), height), scene, 1);
   }
 
-  /** The painting when a film shows nothing but the path, from the corner of what is not its band. */
+  /**
+   * The painting when a film shows nothing but the path, from the corner of what is not its band.
+   */
   static Rectangle path(BossView view) {
     Rectangle all = new Rectangle(0, 0, view.width(), view.height() - view.band().height);
     return BossFrame.of(1024, HIGH, new Rectangle(336, 100, 372, 476), all, all, 1);
@@ -94,8 +101,10 @@ final class TigerFigure implements BossFigure {
     double step = 0.07 * Math.sin(Math.PI * mood.strike());
     double far = Math.min(1, mood.progress()) - step;
     tiger(g, art, frame, FRONT, far, 1);
-    // A blow: mist drifts past it, and behind it the tiger has drawn back.
-    bank(g, art, view.width(), place(frame, far), mood.hit(), 0.6);
+    // A blow: mist drifts past it, and behind it the tiger has drawn back. Always as much mist.
+    Place at = place(frame, far);
+    Place mist = new Place(at.x(), at.y(), place(frame, 0.4).high());
+    bank(g, art, view.width(), mist, mood.hit(), 0.6);
   }
 
   /**
@@ -125,9 +134,7 @@ final class TigerFigure implements BossFigure {
     int half = 1;
     while (whole.getHeight() / (half * 2) >= at.high()) half *= 2;
     BufferedImage picture =
-        half == 1
-            ? whole
-            : art.at(name, whole.getWidth() / half, whole.getHeight() / half);
+        half == 1 ? whole : art.at(name, whole.getWidth() / half, whole.getHeight() / half);
     double scale = at.high() / picture.getHeight();
     AffineTransform to =
         AffineTransform.getTranslateInstance(
@@ -162,20 +169,18 @@ final class TigerFigure implements BossFigure {
     if (t <= 0 || t >= 1 || mist.getWidth() < 32) return;
     double in = Math.min(1, Math.min(t, 1 - t) / 0.36);
     float alpha = (float) (thick * in * in * (3 - 2 * in));
-    double high = at.high() * 2.15;
-    double scale = high / mist.getHeight();
-    double wide = mist.getWidth() * scale;
+    int high = (int) Math.round(at.high() * 2.15);
+    int wide = mist.getWidth() * high / mist.getHeight();
+    if (high < 8) return;
+    BufferedImage bank = art.at("mist", wide, high);
     Composite old = g.getComposite();
     g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
-    DragonFigure.fine(g);
     // Two of them over each other, one a little faster, so that no gap goes through both.
     for (int i = 0; i < 2; i++) {
       double drift = 0.2 + 0.45 * i + (0.10 + 0.06 * i) * t;
-      double top = at.y() - at.high() * (0.46 - 0.08 * i) - high / 2;
-      for (double x = -wide * (drift % 1); x < width; x += wide) {
-        AffineTransform to = AffineTransform.getTranslateInstance(x, top);
-        to.scale(scale, scale);
-        g.drawImage(mist, to, null);
+      int top = (int) Math.round(at.y() - at.high() * (0.46 - 0.08 * i) - high / 2.0);
+      for (int x = -(int) (wide * (drift % 1)); x < width; x += wide) {
+        g.drawImage(bank, x, top, null);
       }
     }
     g.setComposite(old);
@@ -186,8 +191,7 @@ final class TigerFigure implements BossFigure {
     BufferedImage puff = art.picture("cloud");
     if (alpha <= 0 || puff.getWidth() < 32) return;
     Composite old = g.getComposite();
-    g.setComposite(
-        AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha)));
+    g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha)));
     AffineTransform to = AffineTransform.getTranslateInstance(x - wide / 2, y - high / 2);
     to.scale(wide / puff.getWidth(), high / puff.getHeight());
     g.drawImage(puff, to, null);
