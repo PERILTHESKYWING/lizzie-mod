@@ -860,6 +860,10 @@ public class IndependentMainBoard extends JFrame {
     boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
     if (boardCoordinates.isPresent()) {
       int[] coords = boardCoordinates.get();
+      if (GameEditGuard.coachGame() != null) {
+        GameEditGuard.play(coords);
+        return;
+      }
       if (Lizzie.board.hasStoneAt(coords)) {
         Lizzie.board.setPressStoneInfo(coords, false);
       }
@@ -1226,6 +1230,7 @@ public class IndependentMainBoard extends JFrame {
   }
 
   public boolean onClickedRight(int x, int y) {
+    if (GameEditGuard.coachGame() != null) return true;
     Optional<int[]> boardCoordinates;
     boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
 

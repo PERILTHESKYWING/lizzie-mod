@@ -97,9 +97,7 @@ public final class HumanSlGameController implements CoachGame {
   private volatile boolean aiFailed;
   private volatile boolean exitInProgress;
   private volatile boolean exitRecoveryPending;
-  private volatile long humanElapsedMillis;
-  private volatile long aiElapsedMillis;
-  private volatile long turnStartedAt;
+  CoachClock clock = new CoachClock(System::currentTimeMillis);
   private BoardHistoryNode trainingStartNode;
 
   /** Root of the history this game lives in, and the game's first node; take-backs stop there. */
@@ -236,7 +234,9 @@ public final class HumanSlGameController implements CoachGame {
 
   @Override
   public boolean isHumanTurn() {
-    return Lizzie.board.getHistory().isBlacksTurn() == humanIsBlack;
+    // The board may show another position while the player browses.
+    BoardHistoryNode live = liveNode;
+    return live != null && live.getData().blackToPlay == humanIsBlack;
   }
 
   @Override
@@ -255,12 +255,12 @@ public final class HumanSlGameController implements CoachGame {
 
   @Override
   public long humanElapsedMillis() {
-    return humanElapsedMillis + liveElapsed(true);
+    return clock.elapsed(CoachClock.Side.HUMAN);
   }
 
   @Override
   public long aiElapsedMillis() {
-    return aiElapsedMillis + liveElapsed(false);
+    return clock.elapsed(CoachClock.Side.AI);
   }
 
   @Override
@@ -323,7 +323,8 @@ public final class HumanSlGameController implements CoachGame {
         throw new IllegalStateException(
             text(
                 "HumanSlGame.error.liveUrlSgfActive",
-                "AI Coach cannot start while URL-SGF live sync is active. Stop live sync first, then try again."));
+                "AI Coach cannot start while URL-SGF live sync is active. Stop live sync first,"
+                    + " then try again."));
       }
       if (config.fromCurrentPosition) {
         // Keep the original SGF metadata and main line untouched. The first training move is forced
@@ -347,7 +348,7 @@ public final class HumanSlGameController implements CoachGame {
       liveNode = gameStartNode;
       Lizzie.frame.humanSlGame = this;
       trainingSession.setState(HumanSlTrainingSession.State.PLAYING);
-      turnStartedAt = System.currentTimeMillis();
+      clock.run(isHumanTurn() ? CoachClock.Side.HUMAN : CoachClock.Side.AI);
       Lizzie.frame.showHumanSlTrainingBar(this);
       Lizzie.frame.refresh();
       activateLiveAnalysisIfRequested();
@@ -526,7 +527,6 @@ public final class HumanSlGameController implements CoachGame {
     if (!placeLocal(x, y, humanIsBlack ? Stone.BLACK : Stone.WHITE)) {
       return;
     }
-    recordTurnElapsed(true);
     judgePlayerMove(before, Board.convertCoordinatesToName(x, y));
     scheduleAiMove();
   }
@@ -539,7 +539,6 @@ public final class HumanSlGameController implements CoachGame {
     if (!passLocal(humanIsBlack ? Stone.BLACK : Stone.WHITE)) {
       return;
     }
-    recordTurnElapsed(true);
     judgePlayerMove(before, "pass");
     if (bothPlayersPassed()) {
       countAndEnd();
@@ -696,6 +695,7 @@ public final class HumanSlGameController implements CoachGame {
   /** Both players passed: KataGo counts the game, and then it is over. */
   private void countAndEnd() {
     counting = true;
+    clock.run(CoachClock.Side.NOBODY);
     aiThinking = false;
     long generation = requestGeneration.incrementAndGet();
     BoardHistoryNode finalNode = liveNode;
@@ -724,12 +724,16 @@ public final class HumanSlGameController implements CoachGame {
 
   private void endGame(GameResult result) {
     gameResult = result;
+    clock.run(CoachClock.Side.NOBODY);
     aiThinking = false;
     aiFailed = false;
     heldReply = null;
     assist.clearTurn();
     requestGeneration.incrementAndGet();
-    if (result.isCounted() && gameInfo != null) {
+    // A game that continues a loaded record does not change how that record says it ended.
+    if (result.isCounted()
+        && gameInfo != null
+        && !(config.fromCurrentPosition && !Utils.isBlank(gameInfo.getResult()))) {
       gameInfo.setResult(result.sgf());
     }
     // The coach panel shows the result; a pop-up over the board would only repeat it.
@@ -769,7 +773,7 @@ public final class HumanSlGameController implements CoachGame {
     liveNode = board.getHistory().getCurrentHistoryNode();
     takenBackLine = withdrawn;
     takeBacks++;
-    turnStartedAt = System.currentTimeMillis();
+    clock.run(CoachClock.Side.HUMAN);
     if (reviewer != null) {
       reviewer.takenBack(liveNode);
     }
@@ -806,6 +810,10 @@ public final class HumanSlGameController implements CoachGame {
         3);
   }
 
+  void showGameFirstHint() {
+    notifier.accept(text("GrillMe.coachActive", "Finish the AI Coach game first."), 3);
+  }
+
   public void showDeleteBlockedHint() {
     notifier.accept(
         text(
@@ -840,11 +848,7 @@ public final class HumanSlGameController implements CoachGame {
    */
   private boolean returnToGamePosition(Board board, BoardHistoryNode position) {
     BoardHistoryNode root = board.getHistory().getStart();
-    if (root != gameRoot) {
-      abort();
-      return false;
-    }
-    if (!GameTreePosition.isAttached(position, root)) {
+    if (root != gameRoot || !GameTreePosition.isAttached(position, root)) {
       notifier.accept(
           text(
               "HumanSlGame.gameMovesDeleted",
@@ -892,13 +896,14 @@ public final class HumanSlGameController implements CoachGame {
     }
     aiFailed = false;
     aiThinking = true;
+    clock.run(CoachClock.Side.AI);
     long generation = requestGeneration.get();
     CompletableFuture<Optional<MoveFeedback>> judgement = lastJudgement;
     lastJudgement = NO_JUDGEMENT;
     try {
       updateTrainingBar();
       Board requestBoard = Lizzie.board;
-      BoardHistoryNode positionNode = requestBoard.getHistory().getCurrentHistoryNode();
+      BoardHistoryNode positionNode = liveNode; // the board may show another one (browsing)
       long positionContextRevision = requestBoard.getContextRevision();
       gameExecutor.execute(
           () -> {
@@ -1063,12 +1068,12 @@ public final class HumanSlGameController implements CoachGame {
       return;
     }
     aiThinking = false;
-    recordTurnElapsed(false);
+    clock.run(CoachClock.Side.HUMAN);
     Stone aiColor = humanIsBlack ? Stone.WHITE : Stone.BLACK;
     if (!move.isPresent()) {
       aiFailed = true;
-      Utils.showMsgNoModalForTime(text("HumanSlGame.aiMoveFailed", "The AI did not respond."), 4);
-      turnStartedAt = System.currentTimeMillis();
+      notifier.accept(text("HumanSlGame.aiMoveFailed", "The AI did not respond."), 4);
+      clock.run(CoachClock.Side.NOBODY);
       updateTrainingBar();
       return;
     }
@@ -1078,29 +1083,22 @@ public final class HumanSlGameController implements CoachGame {
       endGame(GameResult.resignation(humanIsBlack));
       return;
     }
-    if ("pass".equalsIgnoreCase(move.get().trim())) {
+    int[] coords = Board.convertNameToCoordinates(move.get().trim());
+    boolean onBoard =
+        coords != null
+            && coords != LizzieFrame.outOfBoundCoordinate
+            && Board.isValid(coords[0], coords[1])
+            && Lizzie.board.getHistory().getStones()[Board.getIndex(coords[0], coords[1])]
+                == Stone.EMPTY;
+    if (!onBoard || !placeLocal(coords[0], coords[1], aiColor)) {
+      // Also for a stale or illegal move: it must not leave the game stuck on the AI's turn.
       passLocal(aiColor);
       if (bothPlayersPassed()) {
         countAndEnd();
         return;
       }
-      Utils.showMsgNoModalForTime(text("HumanSlGame.aiPassed", "AI passed."), 3);
-      turnStartedAt = System.currentTimeMillis();
-      reviewPlayerTurn();
-      return;
+      notifier.accept(text("HumanSlGame.aiPassed", "AI passed."), 3);
     }
-    int[] coords = Board.convertNameToCoordinates(move.get().trim());
-    if (coords == null
-        || coords == LizzieFrame.outOfBoundCoordinate
-        || !Board.isValid(coords[0], coords[1])
-        || Lizzie.board.getHistory().getStones()[Board.getIndex(coords[0], coords[1])]
-            != Stone.EMPTY) {
-      passLocal(aiColor);
-    } else if (!placeLocal(coords[0], coords[1], aiColor)) {
-      // A stale or illegal HumanSL result must not leave the game stuck on the AI turn.
-      passLocal(aiColor);
-    }
-    turnStartedAt = System.currentTimeMillis();
     reviewPlayerTurn();
     updateTrainingBar();
   }
@@ -1130,9 +1128,9 @@ public final class HumanSlGameController implements CoachGame {
             return;
           }
           try {
+            clock.run(CoachClock.Side.NOBODY);
             updateTrainingBar();
-            Utils.showMsgNoModalForTime(
-                text("HumanSlGame.aiMoveFailed", "The AI did not respond."), 4);
+            notifier.accept(text("HumanSlGame.aiMoveFailed", "The AI did not respond."), 4);
           } catch (RuntimeException | Error uiFailure) {
             logExitFailure("game worker failure UI", uiFailure);
           }
@@ -1517,7 +1515,8 @@ public final class HumanSlGameController implements CoachGame {
     String message =
         text(
             "HumanSlGame.error.exitRecoveryFailed",
-            "AI Coach stopped, but the foreground engine could not be restored safely. Click Stop and return again to retry.");
+            "AI Coach stopped, but the foreground engine could not be restored safely. Click Stop"
+                + " and return again to retry.");
     try {
       Utils.showMsg(Utils.isBlank(detail) ? message : message + " (" + detail + ")", Lizzie.frame);
     } catch (RuntimeException | Error dialogFailure) {
@@ -1645,7 +1644,7 @@ public final class HumanSlGameController implements CoachGame {
       return;
     }
     aiThinking = false;
-    recordTurnElapsed(false);
+    clock.run(CoachClock.Side.HUMAN);
     heldReply = reply;
     assist.decideAbout(blunder);
     updateTrainingBar();
@@ -1679,7 +1678,6 @@ public final class HumanSlGameController implements CoachGame {
     }
     heldReply = null;
     assist.clearTurn();
-    recordTurnElapsed(true);
     applyAiMoveIfCurrent(held.move(), held.board(), held.position(), held.revision());
   }
 
@@ -1899,6 +1897,10 @@ public final class HumanSlGameController implements CoachGame {
         Lizzie.config.analyzeWhite = analyzeWhiteBefore;
         Lizzie.config.showWinrateGraph = showWinrateGraphBefore;
         Lizzie.config.showWinrateInSuggestion = showWinrateInSuggestionBefore;
+        if (!config.mode.isLiveAnalysis() && Lizzie.config.uiConfig != null) {
+          // The settings window, saved during the game, wrote down what was only hidden.
+          Lizzie.config.uiConfig.put("show-winrate-in-suggestion", showWinrateInSuggestionBefore);
+        }
         Lizzie.config.showKataGoEstimate = showKataGoEstimateBefore;
         if (Lizzie.frame != null) {
           Lizzie.frame.isShowingPolicy = showingPolicyBefore;
@@ -1928,24 +1930,6 @@ public final class HumanSlGameController implements CoachGame {
             "AnalysisEngine.foregroundRestoreFailed",
             "Failed to restore the foreground engine. Restart it before continuing.");
     Utils.showMsg(Utils.isBlank(detail) ? message : message + " (" + detail + ")", Lizzie.frame);
-  }
-
-  private void recordTurnElapsed(boolean humanTurn) {
-    long now = System.currentTimeMillis();
-    long elapsed = Math.max(0L, now - turnStartedAt);
-    if (humanTurn) {
-      humanElapsedMillis += elapsed;
-    } else {
-      aiElapsedMillis += elapsed;
-    }
-    turnStartedAt = now;
-  }
-
-  private long liveElapsed(boolean human) {
-    if (finished || turnStartedAt <= 0L || isHumanTurn() != human) {
-      return 0L;
-    }
-    return Math.max(0L, System.currentTimeMillis() - turnStartedAt);
   }
 
   private String text(String key, String fallback) {

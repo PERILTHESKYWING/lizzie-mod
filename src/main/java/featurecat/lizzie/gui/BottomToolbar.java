@@ -1194,7 +1194,7 @@ public class BottomToolbar extends JPanel {
     deleteMove.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.deleteMoveNoHint();
+            GameEditGuard.delete(board -> board.deleteMoveNoHint());
           }
         });
 
@@ -1256,7 +1256,7 @@ public class BottomToolbar extends JPanel {
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
             Leelaz activeEngine = Lizzie.leelaz;
-            if (activeEngine != null) {
+            if (activeEngine != null && !GameEditGuard.analysisHidden()) {
               activeEngine.toggleHeatmap(false);
             }
           }
