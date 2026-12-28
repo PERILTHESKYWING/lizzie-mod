@@ -32,7 +32,7 @@ public final class SettingsWindowSaveTest {
             SettingsWindowSaveTest.class, "settings-save", List.of(), List.of("probe"));
     String result = Files.readString(marker);
     assertAll(
-        List.of("cancel-changes-nothing", "save-applies-panels").stream()
+        List.of("cancel-changes-nothing", "save-applies-panels", "save-keeps-the-rest").stream()
             .map(
                 name -> () -> assertTrue(result.contains(name + "=true\n"), name + "\n" + result)));
   }
@@ -53,6 +53,7 @@ public final class SettingsWindowSaveTest {
       StringBuilder result = new StringBuilder();
       report(result, "cancel-changes-nothing", SettingsWindowSaveTest::cancelChangesNothing);
       report(result, "save-applies-panels", SettingsWindowSaveTest::saveAppliesPanels);
+      report(result, "save-keeps-the-rest", SettingsWindowSaveTest::saveKeepsWhatWasChosenInMenus);
       Files.writeString(resultPath, result);
       exitCode = 0;
     } catch (Throwable failure) {
@@ -101,6 +102,19 @@ public final class SettingsWindowSaveTest {
     concentration.setSelectedIndex(1);
     click(again, "OK");
     return changed && shown.equals(panels()) ? true : shown + " then " + panels();
+  }
+
+  /** Things the menus decide and the window does not show stay as they are when it saves. */
+  private static Object saveKeepsWhatWasChosenInMenus() throws Exception {
+    Lizzie.config.setMoveNumber(5);
+    Lizzie.frame.toggleBestMoves();
+    if (!Lizzie.frame.analysisFrame.isVisible()) return "the candidate list did not open";
+    click(new ConfigDialog2(), "OK");
+    boolean listShown = Lizzie.frame.analysisFrame.isVisible();
+    click(new ConfigDialog2(), "OK");
+    return listShown && Lizzie.frame.analysisFrame.isVisible() && Lizzie.config.allowMoveNumber == 5
+        ? true
+        : "list " + listShown + ", move numbers " + Lizzie.config.allowMoveNumber;
   }
 
   private static void changePanels(ConfigDialog2 dialog) throws Exception {

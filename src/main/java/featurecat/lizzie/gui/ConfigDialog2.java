@@ -5940,13 +5940,9 @@ public class ConfigDialog2 extends JDialog {
   private void setShowMoveNumber() {
     txtShowMoveNumber.setEnabled(false);
     if (Lizzie.config.allowMoveNumber > 0) {
-      if (Lizzie.config.onlyLastMoveNumber >= 0) {
-        rdoShowMoveNumberLast.setSelected(true);
-        txtShowMoveNumber.setText(
-            String.valueOf(
-                Lizzie.config.onlyLastMoveNumber <= 0 ? 1 : Lizzie.config.onlyLastMoveNumber));
-        txtShowMoveNumber.setEnabled(true);
-      }
+      rdoShowMoveNumberLast.setSelected(true);
+      txtShowMoveNumber.setText(String.valueOf(Lizzie.config.allowMoveNumber));
+      txtShowMoveNumber.setEnabled(true);
     } else {
       if (Lizzie.config.allowMoveNumber == -1) {
         rdoShowMoveNumberAll.setSelected(true);
@@ -6486,14 +6482,10 @@ public class ConfigDialog2 extends JDialog {
             && Lizzie.frame.moveListFrame.isVisible()) Lizzie.frame.toggleBadMoves();
       }
 
-      if (chkShowIndependentMoveList.isSelected()) {
-        if (Lizzie.frame != null && Lizzie.frame.analysisFrame == null
-            || !Lizzie.frame.analysisFrame.isVisible()) {}
+      boolean candidateListShown =
+          Lizzie.frame.analysisFrame != null && Lizzie.frame.analysisFrame.isVisible();
+      if (chkShowIndependentMoveList.isSelected() != candidateListShown) {
         Lizzie.frame.toggleBestMoves();
-      } else {
-        if (Lizzie.frame != null
-            && Lizzie.frame.analysisFrame != null
-            && Lizzie.frame.analysisFrame.isVisible()) Lizzie.frame.toggleBestMoves();
       }
 
       int previousTrackingAnalysisMaxVisits = Lizzie.config.trackingAnalysisMaxVisits;
