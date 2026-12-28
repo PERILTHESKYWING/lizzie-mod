@@ -1031,10 +1031,6 @@ public class WinrateGraph {
                   belowFill);
             }
           }
-          if (forkNode != null && forkNode == node) {
-            canDrawBlunderBar = true;
-            g.setStroke(WinrateGraphStyle.curve(config.winrateStrokeWidth));
-          }
           lastWr = wr;
           lastScore = score;
           lastNodeOk = true;
@@ -1100,34 +1096,12 @@ public class WinrateGraph {
           g.setFont(f);
           g.setColor(XianjingStyle.text(Color.WHITE));
           int moveNum = node.getData().moveNumber;
-          if (wr < 3) {
-            int fontHeight = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
-            if (moveNum < 10)
-              g.drawString(
-                  moveNumString,
-                  moveNum < numMoves / 2 ? x + 3 : x - 10,
-                  posy + fontHeight - margin);
-            else if (Lizzie.board.getHistory().getCurrentHistoryNode().getData().moveNumber > 99)
-              g.drawString(
-                  moveNumString,
-                  moveNum < numMoves / 2 ? x + 3 : x - 22,
-                  posy + fontHeight - margin);
-            else
-              g.drawString(
-                  moveNumString,
-                  moveNum < numMoves / 2 ? x + 3 : x - 16,
-                  posy + fontHeight - margin);
-          } else {
-            if (moveNum < 10)
-              g.drawString(
-                  moveNumString, moveNum < numMoves / 2 ? x + 3 : x - 10, posy + height - margin);
-            else if (Lizzie.board.getHistory().getCurrentHistoryNode().getData().moveNumber > 99)
-              g.drawString(
-                  moveNumString, moveNum < numMoves / 2 ? x + 3 : x - 22, posy + height - margin);
-            else
-              g.drawString(
-                  moveNumString, moveNum < numMoves / 2 ? x + 3 : x - 16, posy + height - margin);
-          }
+          int ascent = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
+          int leftOfLine = moveNum < 10 ? 10 : moveNum > 99 ? 22 : 16;
+          g.drawString(
+              moveNumString,
+              moveNum < numMoves / 2 ? x + 3 : x - leftOfLine,
+              posy + (wr < 3 ? ascent : height) - margin);
           if (Lizzie.config.showWinrateLine) {
             if (hasPrimaryAnalysisPayload(node.getData())) {
               mwr = wr;
@@ -1137,8 +1111,21 @@ public class WinrateGraph {
           g.setStroke(previousStroke);
         }
 
+        if (forkNode != null && forkNode == node) {
+          canDrawBlunderBar = true;
+          g.setStroke(WinrateGraphStyle.curve(config.winrateStrokeWidth));
+        }
         node = node.previous().get();
         movenum--;
+        if (isForkWithoutPoint(topOfVariation.orElse(null), node, lastWr)) {
+          canDrawBlunderBar = false;
+          forkNode = node;
+          g.setStroke(dashed);
+          node = graphTraversalEnd(node);
+          movenum = node.getData().moveNumber - 1;
+          topOfVariation = Optional.empty();
+          lastOkMove = -1;
+        }
       }
       g.setStroke(new BasicStroke(1));
     }
@@ -2254,8 +2241,19 @@ public class WinrateGraph {
         variationTop = Optional.empty();
       }
       node = node.previous().get();
+      if (variationTop.orElse(null) == node && !node.previous().isPresent()) {
+        node = graphTraversalEnd(node);
+        variationTop = Optional.empty();
+      }
     }
     return points;
+  }
+
+  /** At the start of the game and at a move without a result nothing marks the fork itself. */
+  private boolean isForkWithoutPoint(BoardHistoryNode fork, BoardHistoryNode node, double lastWr) {
+    return node == fork
+        && node.next().isPresent()
+        && (!node.previous().isPresent() || displayedDefaultAnchorWinrate(node, lastWr) == null);
   }
 
   private Double displayedDefaultAnchorWinrate(BoardHistoryNode node, double fallbackWinrate) {

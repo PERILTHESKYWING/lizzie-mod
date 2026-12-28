@@ -836,6 +836,51 @@ class WinrateGraphVariationHitTest {
     }
   }
 
+  @Test
+  void theMainLineStaysInTheGraphWhenNothingMarksTheFork() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      assertMainLineIsDrawnBesideAVariation(0, "another first move");
+      assertMainLineIsDrawnBesideAVariation(2, "a fork without a result");
+    } finally {
+      env.close();
+    }
+  }
+
+  private static void assertMainLineIsDrawnBesideAVariation(int forkMove, String when)
+      throws Exception {
+    TrackingBoard board = allocate(TrackingBoard.class);
+    board.startStonelist = new ArrayList<>();
+    BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+    BoardHistoryNode fork = history.getCurrentHistoryNode();
+    for (int move = 1; move <= 40; move++) {
+      boolean black = move % 2 == 1;
+      Stone color = black ? Stone.BLACK : Stone.WHITE;
+      int visits = move == forkMove ? 0 : 10;
+      history.add(moveNode(move % 3, move / 3 % 3, color, !black, move, black ? 30 : 70, visits));
+      if (move == forkMove) fork = history.getCurrentHistoryNode();
+    }
+    BoardHistoryNode mainEnd = history.getCurrentHistoryNode();
+    boolean black = forkMove % 2 == 0;
+    history.setHead(
+        fork.addAtLast(
+            moveNode(2, 2, black ? Stone.BLACK : Stone.WHITE, !black, forkMove + 1, 40, 10)));
+    board.setHistory(history);
+    WinrateGraph graph = new WinrateGraph();
+    Lizzie.board = board;
+    Lizzie.frame = allocate(TrackingFrame.class);
+    LizzieFrame.winrateGraph = graph;
+
+    BufferedImage curves = renderGraph(graph, 400, 200);
+
+    int painted = 0;
+    for (int x = 100; x < 300; x++)
+      for (int y = 0; y < 200; y++) if (curves.getRGB(x, y) >>> 24 > 128) painted++;
+    assertTrue(painted > 60, when + ": the curve of the game is drawn, pixels " + painted);
+    int[] point = renderedGraphPoint(graph, mainEnd);
+    assertSame(mainEnd, graph.resolveMoveTargetNode(point[0], point[1]), when);
+  }
+
   private static VariationFixture boardWithVisibleMainContinuation() throws Exception {
     TrackingBoard board = allocate(TrackingBoard.class);
     board.startStonelist = new ArrayList<>();
