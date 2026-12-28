@@ -98,4 +98,13 @@ final class MoveListRows {
   private static Comparator<NodeInfo> falling(ToDoubleFunction<NodeInfo> value) {
     return Comparator.comparingDouble(value).reversed();
   }
+
+  /** The position after move {@code moveNumber} on the line through {@code node}, or its end. */
+  static BoardHistoryNode at(BoardHistoryNode node, int moveNumber) {
+    while (node.getData().moveNumber > moveNumber && node.previous().isPresent())
+      node = node.previous().get();
+    while (node.getData().moveNumber < moveNumber && node.next().isPresent())
+      node = node.next().get();
+    return node;
+  }
 }

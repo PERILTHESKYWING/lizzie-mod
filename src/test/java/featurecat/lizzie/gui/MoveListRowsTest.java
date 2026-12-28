@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
@@ -94,6 +95,16 @@ class MoveListRowsTest {
     beforeCurrent.nodeInfoMain2 = info(3, true, -4);
     assertEquals(2, all.getRowCount(), "on top and in its place");
     assertEquals("-4.00↓", all.getValueAt(0, 3));
+  }
+
+  @Test
+  void theMouseFindsMovesOnTheLineItIsGiven() {
+    BoardHistoryList history = threeMoves();
+    BoardHistoryNode start = history.getStart();
+    BoardHistoryNode end = history.getCurrentHistoryNode();
+    assertSame(end, MoveListRows.at(start, 3));
+    assertSame(start.next().get(), MoveListRows.at(end, 1));
+    assertSame(end, MoveListRows.at(start, 40), "right of the game's last move");
   }
 
   private static List<Integer> sorted(List<NodeInfo> moves, int column, boolean turned) {
