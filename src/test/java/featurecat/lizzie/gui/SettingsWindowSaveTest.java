@@ -45,6 +45,7 @@ public final class SettingsWindowSaveTest {
                 "engine-section-replaced",
                 "blunder-rows",
                 "panel-choice-cancel",
+                "saved-layout",
                 "order-window",
                 "save-failure-shown")
             .stream()
@@ -74,6 +75,7 @@ public final class SettingsWindowSaveTest {
       report(result, "engine-section-replaced", SettingsWindowSaveTest::newEngineSectionIsKept);
       report(result, "blunder-rows", SettingsWindowSaveTest::addedBlunderRowsKeepTheOthers);
       report(result, "panel-choice-cancel", SettingsWindowSaveTest::cancelledPanelChoice);
+      report(result, "saved-layout", SettingsWindowSaveTest::savedLayoutClosesTheFloatingBoard);
       report(result, "order-window", SettingsWindowSaveTest::closedOrderWindowRests);
       report(result, "save-failure-shown", SettingsWindowSaveTest::aFailedSaveSaysSo);
       Files.writeString(resultPath, result);
@@ -220,6 +222,16 @@ public final class SettingsWindowSaveTest {
     SettingsWindowSaveTest.<JButton>field(dialog, "btnCancel").doClick();
     dialog.dispose();
     return hidden && Lizzie.config.showComment && Lizzie.config.uiConfig.getBoolean("show-comment");
+  }
+
+  private static Object savedLayoutClosesTheFloatingBoard() throws Exception {
+    Lizzie.config.saveCustomMode(1);
+    Lizzie.frame.toggleIndependentSubBoard();
+    boolean opened = Lizzie.frame.independentSubBoard.isVisible();
+    Lizzie.config.loadCustomLayout(1);
+    return opened
+        && !Lizzie.frame.independentSubBoard.isVisible()
+        && !Lizzie.config.isShowingIndependentSub;
   }
 
   private static Object closedOrderWindowRests() throws Exception {

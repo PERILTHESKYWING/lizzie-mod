@@ -1455,7 +1455,6 @@ public class Config {
       try {
         save();
       } catch (IOException e) {
-        // TODO Auto-generated catch block
         logConfig("save", "config", "failed", 0, e);
       }
     }
@@ -1606,7 +1605,6 @@ public class Config {
               || !(Boolean)
                   Toolkit.getDefaultToolkit().getDesktopProperty("win.xpstyle.themeActive");
     } catch (Exception e) {
-      // TODO Auto-generated catch block
     }
     showSuggestionVariations = uiConfig.optBoolean("show-suggestion-variations", true);
     subBoardRaw = uiConfig.optBoolean("subboard-raw", false);
@@ -2560,7 +2558,6 @@ public class Config {
     try {
       Lizzie.config.save();
     } catch (IOException e) {
-      // TODO Auto-generated catch block
       logConfig("save", "config", "failed", 0, e);
     }
     Lizzie.frame.setVarTreeVisible(showVariationGraph);
@@ -3718,6 +3715,8 @@ public class Config {
       Lizzie.config.toggleShowListPane();
     boolean showIndependentMain = jsonLayout.optBoolean("independent-main-board");
     boolean showIndependentSub = jsonLayout.optBoolean("independent-sub-board");
+    if (isShowingIndependentMain && !showIndependentMain) Lizzie.frame.toggleIndependentMainBoard();
+    if (isShowingIndependentSub && !showIndependentSub) Lizzie.frame.toggleIndependentSubBoard();
     if (showIndependentMain) {
       EngineManager.publishExtraMode(this, ExtraMode.Float_Board);
       if (Lizzie.frame.independentMainBoard == null
@@ -3743,6 +3742,7 @@ public class Config {
     if (jsonLayout.getBoolean("main-frame-maxsize")) {
       Lizzie.frame.setExtendedState(Frame.MAXIMIZED_BOTH);
     } else {
+      Lizzie.frame.setExtendedState(Frame.NORMAL);
       Lizzie.frame.setBounds(
           jsonLayout.getJSONArray("main-frame-position").getInt(0),
           jsonLayout.getJSONArray("main-frame-position").getInt(1),
