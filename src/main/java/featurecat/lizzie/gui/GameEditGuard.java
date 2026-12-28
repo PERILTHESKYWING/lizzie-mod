@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.fox.FoxLiveSession;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
@@ -53,6 +54,13 @@ final class GameEditGuard {
   /** True during a game against the engine or an AI Coach game, which has to end first; says so. */
   static boolean gameFirst() {
     return coachFirst() || engineGameFirst(Lizzie.frame);
+  }
+
+  /** True while a game with an engine is on the board: no other game can be opened; says so. */
+  static boolean keepsBoard(LizzieFrame frame) {
+    if (!inEngineGame(frame) && !EngineGamePresentation.current().startingOrPlaying()) return false;
+    say("LizzieFrame.openFileFailed.inGame");
+    return true;
   }
 
   /** Goes back to the player's last turn in a game against the engine. */

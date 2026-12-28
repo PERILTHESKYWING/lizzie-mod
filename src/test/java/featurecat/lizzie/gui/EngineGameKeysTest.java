@@ -253,4 +253,16 @@ class EngineGameKeysTest {
     frame.isTrying = true;
     assertEquals(false, GameEditGuard.stonesMove(frame));
   }
+
+  @Test
+  void noOtherGameTakesTheBoardWhileOneIsPlayed() throws Exception {
+    moves(2);
+    BoardHistoryNode shown = board.game.getCurrentHistoryNode();
+    List<Boolean> told = new ArrayList<>();
+    String sgf = "(;SZ[19];B[aa];W[bb];B[cc])";
+    javax.swing.SwingUtilities.invokeAndWait(
+        () -> frame.loadDownloadedSgfString(sgf, 0, true, true, null, told::add));
+    assertEquals(List.of(false), told);
+    assertSame(shown, board.game.getCurrentHistoryNode());
+  }
 }

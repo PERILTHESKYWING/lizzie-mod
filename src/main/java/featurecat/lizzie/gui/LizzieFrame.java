@@ -4763,7 +4763,8 @@ public class LizzieFrame extends JFrame {
       }
       return loaded[0];
     }
-    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) {
+    if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()
+        || GameEditGuard.keepsBoard(this)) {
       notifySgfLoadCompletion(completion, false);
       return false;
     }
@@ -10778,6 +10779,7 @@ public class LizzieFrame extends JFrame {
             .orElse("");
 
     PasteSgfDecision decision = pasteSgfDecision(sgfContent, currentGameHasPasteRisk());
+    if (decision == PasteSgfDecision.CONFIRM_REPLACE && GameEditGuard.keepsBoard(this)) return;
     if (decision == PasteSgfDecision.CONFIRM_REPLACE && !confirmPasteSgfReplace()) {
       return;
     }
