@@ -34,6 +34,15 @@ class FunctionSearchTest {
   }
 
   @Test
+  void everyFunctionHasATitleAndADescription() {
+    ResourceBundle bundle = ResourceBundle.getBundle("l10n.DisplayStrings", Locale.US);
+    for (FunctionCatalog.Entry entry : FunctionCatalog.entries()) {
+      assertTrue(bundle.containsKey(entry.titleKey()), entry.id() + " has no title");
+      assertTrue(bundle.containsKey(entry.descriptionKey()), entry.id() + " has no description");
+    }
+  }
+
+  @Test
   void productionCatalogHasOneCanonicalCategoryAndTargetPerVisibleSetting() {
     assertEquals(
         List.of(
