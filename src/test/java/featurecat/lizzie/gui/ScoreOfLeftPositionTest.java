@@ -7,6 +7,7 @@ import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.rules.Board;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,5 +63,22 @@ class ScoreOfLeftPositionTest {
     frame.isInScoreMode = true;
     SwingUtilities.invokeAndWait(board::clearAfterMove);
     assertFalse(frame.isInScoreMode);
+
+    // A game of another size used to be refused: its komi redrew the old count on the new board.
+    for (Runnable opening :
+        List.<Runnable>of(
+            () -> board.clear(false),
+            board::clearWithoutPrimaryEngineForwarding,
+            () -> board.reopen(Board.boardWidth, Board.boardHeight))) {
+      frame.isInScoreMode = true;
+      SwingUtilities.invokeAndWait(
+          () -> {
+            try {
+              opening.run();
+            } catch (NullPointerException hereTheBoardIsOnlyAStub) {
+            }
+          });
+      assertFalse(frame.isInScoreMode);
+    }
   }
 }

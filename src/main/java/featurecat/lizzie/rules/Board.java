@@ -894,6 +894,7 @@ public class Board {
    */
   public void reopen(int width, int height) {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
+    Lizzie.frame.endScoreOfLeftPosition();
     width = (width >= 2) ? width : 19;
     height = (height >= 2) ? height : 19;
 
@@ -5139,6 +5140,7 @@ public class Board {
   /** Clears all history and starts over from empty board. */
   public void clear(boolean isEngineGame) {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
+    Lizzie.frame.endScoreOfLeftPosition();
     EngineForwardingPlan forwarding;
     synchronized (this) {
       forwarding = clearBoardState(isEngineGame);
@@ -5153,6 +5155,7 @@ public class Board {
    * startup uses this after stopping the foreground engine under its mode reservation.
    */
   public void clearWithoutPrimaryEngineForwarding() {
+    Lizzie.frame.endScoreOfLeftPosition();
     EngineForwardingPlan forwarding;
     synchronized (this) {
       forwarding = clearBoardState(false);
