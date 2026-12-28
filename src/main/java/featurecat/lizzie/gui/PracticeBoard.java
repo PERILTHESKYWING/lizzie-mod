@@ -446,7 +446,8 @@ final class PracticeBoard extends StudyPart {
   /**
    * Draws the theme's stone with its middle at a point.
    *
-   * @param asked the size to ask the theme for, so that a stone in motion is always the same picture
+   * @param asked the size to ask the theme for, so that a stone in motion is always the same
+   *     picture
    */
   private void paintDisc(
       Graphics2D s, boolean black, double x, double y, double size, double asked) {

@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The dragon's cutscenes. The river of a quiet valley is its body; it leaves the water, lies down on
- * the board and becomes the stones of the group that the fight is about. When the group is dead its
- * stones are the dragon again, and it goes back up the river.
+ * The dragon's cutscenes. The river of a quiet valley is its body; it leaves the water, lies down
+ * on the board and becomes the stones of the group that the fight is about. When the group is dead
+ * its stones are the dragon again, and it goes back up the river.
  */
 final class DragonFilms {
   private DragonFilms() {}
@@ -69,8 +69,7 @@ final class DragonFilms {
     /** When the body is stones up to here, a stone has come: one place for each of them. */
     final double[] at;
 
-    Course(
-        BossFilm.Screen screen, Rectangle frame, boolean full, DragonSpine spine, int[] stones) {
+    Course(BossFilm.Screen screen, Rectangle frame, boolean full, DragonSpine spine, int[] stones) {
       StudyBoard.Grid grid = screen.grid();
       double square = grid.square();
       double thick = 1.5 * square;
@@ -206,6 +205,15 @@ final class DragonFilms {
       return course;
     }
 
+    /** One moment, once it is known where everything lies. */
+    abstract void paint(Graphics2D g, Screen screen, Course way, double now);
+
+    @Override
+    public final void paint(Graphics2D g, Screen screen, double now) {
+      DragonFigure.fine(g);
+      paint(g, screen, course(screen), now);
+    }
+
     /** The body from the tail up to {@code front} is stones, the rest is the dragon still. */
     final void paintLying(Graphics2D g, Screen screen, Course way, double front, double now) {
       double tail = Math.max(way.tail, front);
@@ -287,14 +295,13 @@ final class DragonFilms {
     }
 
     @Override
-    public void paint(Graphics2D g, Screen screen, double now) {
-      Course way = course(screen);
+    void paint(Graphics2D g, Screen screen, Course way, double now) {
       BossView view = screen.view();
       double comes = StudyMotion.part(now, LEAVES - 100, LEAVES + 900);
       if (comes < 1) {
         java.awt.Shape clip = g.getClip();
         g.clipRect(0, 0, view.width(), Math.max(0, BossMist.line(view.height(), comes)));
-        paintValley(g, screen, now);
+        paintValley(g, screen, way, now);
         g.setClip(clip);
         BossMist.rise(g, screen.art(), view.width(), view.height(), comes);
       }
@@ -329,7 +336,7 @@ final class DragonFilms {
     }
 
     /** The valley alone, in the morning mist; then scales run down the river. */
-    private void paintValley(Graphics2D g, Screen screen, double now) {
+    private void paintValley(Graphics2D g, Screen screen, Course way, double now) {
       BossView view = screen.view();
       double slide = smooth(StudyMotion.part(now, 700, LEAVES - 150));
       int x = (int) Math.round(valley.x * slide);
@@ -339,11 +346,9 @@ final class DragonFilms {
       if (shown > 0 && now < LEAVES) {
         Graphics2D moved = (Graphics2D) g.create();
         moved.translate(x - valley.x, y - valley.y);
-        Course way = course(screen);
         double soft = 2.4 * (1 - StudyMotion.part(shown, 0.75, 1));
         double to = (way.bend + 1) * smooth(shown);
-        way.body.paint(
-            moved, screen.art(), 0, Math.min(to, way.bend), 0, DragonFigure::skin, soft);
+        way.body.paint(moved, screen.art(), 0, Math.min(to, way.bend), 0, DragonFigure::skin, soft);
         double[] neck = way.body.point(way.bend);
         double looks = StudyMotion.part(now, LEAVES - 350, LEAVES - 30);
         DragonFigure.head(moved, screen.art(), neck[0], neck[1], neck[2], neck[3], looks);
@@ -384,8 +389,7 @@ final class DragonFilms {
     }
 
     @Override
-    public void paint(Graphics2D g, Screen screen, double now) {
-      Course way = course(screen);
+    void paint(Graphics2D g, Screen screen, Course way, double now) {
       if (now < LIES) {
         double t = smooth(StudyMotion.part(now, 0, LIES));
         double head = between(way.bend, way.head, t);
@@ -437,7 +441,9 @@ final class DragonFilms {
     @Override
     public List<Cue> cues() {
       return List.of(
-          new Cue(RISES, "dragon.1"), new Cue(LEAVES, "dragon.2"), new Cue(LEAVES + 1100, "dragon.3"));
+          new Cue(RISES, "dragon.1"),
+          new Cue(LEAVES, "dragon.2"),
+          new Cue(LEAVES + 1100, "dragon.3"));
     }
 
     @Override
@@ -451,8 +457,7 @@ final class DragonFilms {
     }
 
     @Override
-    public void paint(Graphics2D g, Screen screen, double now) {
-      Course way = course(screen);
+    void paint(Graphics2D g, Screen screen, Course way, double now) {
       if (home == null || homeOf != way.body) {
         List<DragonBody.Node> bed = DragonFigure.bed(frame, false);
         home = way.home(screen.view(), bed);
@@ -536,6 +541,7 @@ final class DragonFilms {
 
     @Override
     public void paint(Graphics2D g, Screen screen, double now) {
+      DragonFigure.fine(g);
       Rectangle here = figure.frame(screen.art(), screen.view());
       if (!here.equals(frame)) {
         frame = here;

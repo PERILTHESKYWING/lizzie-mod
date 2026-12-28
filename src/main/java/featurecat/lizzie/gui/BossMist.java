@@ -17,6 +17,9 @@ final class BossMist {
   /** Half the height of the mist that puts one picture in place of another. */
   private static final double WALL = 0.24;
 
+  /** How high the bands of mist are: the last of them has to be gone at the end too. */
+  private static final int BAND = 320;
+
   private BossMist() {}
 
   /**
@@ -45,7 +48,7 @@ final class BossMist {
   /** The line between two pictures while mist rises from the foot of the screen to its top. */
   static int line(int height, double t) {
     double soft = height * WALL;
-    return (int) Math.round(height + soft - (height + 2 * soft) * t);
+    return (int) Math.round(height + soft - (height + 2 * soft + BAND) * t);
   }
 
   /** The mist on that line: above it is the old picture, below it the new one. */

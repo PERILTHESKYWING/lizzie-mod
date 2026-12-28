@@ -37,7 +37,9 @@ final class BossWords {
   static String about(Boss boss) {
     if (boss == Boss.FOX) return StudyTexts.get("Boss.fox.tails");
     return StudyTexts.get(
-        boss == Boss.DRAGON ? "Boss.life.its" : boss == Boss.TIGER ? "Boss.life.yours" : "Boss.lead");
+        boss == Boss.DRAGON
+            ? "Boss.life.its"
+            : boss == Boss.TIGER ? "Boss.life.yours" : "Boss.lead");
   }
 
   /** Who it is: the Rival has a name of their own. */

@@ -56,8 +56,7 @@ public record Challenge(
    */
   public Challenge at(int level) {
     if (level == this.level) return this;
-    return new Challenge(
-        boss, game, black, blackFirst, target, komi, japanese, level, 0, own);
+    return new Challenge(boss, game, black, blackFirst, target, komi, japanese, level, 0, own);
   }
 
   /** The stone played last, or {@link GoPosition#PASS} for none. */

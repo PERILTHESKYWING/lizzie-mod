@@ -49,12 +49,7 @@ final class BossPoster extends JPanel {
     if (start != null) {
       board.show(start.position());
       board.last(start.last());
-      if (!start.target().isEmpty()) {
-        board
-            .overlay()
-            .outline(start.from().group(start.position()), XianjingStyle.SEAL, 0);
-        board.draw();
-      }
+      board.ring(start.target(), BossStage.mark(boss));
     }
     revalidate();
     repaint();

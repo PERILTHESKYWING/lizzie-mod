@@ -204,7 +204,7 @@ final class BossArena {
     return new Start(
         fight.position(),
         fight.last(),
-        from == null ? Set.of() : from.target(),
+        from == null ? Set.of() : from.group(fight.position()),
         from == null ? 0 : from.chance(),
         from);
   }
@@ -221,8 +221,7 @@ final class BossArena {
     if (ready == null) {
       ready = left(boss);
       if (ready == null && boss != Boss.FOX) {
-        ready =
-            pool.take(boss, level, book.used()).map(start -> board(start, null)).orElse(null);
+        ready = pool.take(boss, level, book.used()).map(start -> board(start, null)).orElse(null);
       }
       if (ready != null) next.put(boss, ready);
     }
@@ -259,8 +258,7 @@ final class BossArena {
   }
 
   void over(Fight fight) {
-    book.over(
-        fight.boss(), fight instanceof BoardFight board ? board.challenge().id() : "fox");
+    book.over(fight.boss(), fight instanceof BoardFight board ? board.challenge().id() : "fox");
     next.remove(fight.boss());
     if (level >= 0) open(level);
   }

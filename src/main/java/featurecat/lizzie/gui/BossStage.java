@@ -109,7 +109,9 @@ final class BossStage extends JPanel {
     return view;
   }
 
-  /** What a film plays on: this stage, with the stones and the boss that the film draws left out. */
+  /**
+   * What a film plays on: this stage, with the stones and the boss that the film draws left out.
+   */
   BossFilm.Screen screen() {
     return new BossFilm.Screen() {
       @Override
@@ -179,11 +181,15 @@ final class BossStage extends JPanel {
     mark();
   }
 
+  /** The colour of the group a fight is about: the boss's own, or yours that it hunts. */
+  static Color mark(Boss boss) {
+    return boss == Boss.TIGER ? YOURS : ITS;
+  }
+
   /** The group the fight is about can be told from all others at any time. */
   private void mark() {
     if (!(fight instanceof BoardFight b) || b.challenge().target().isEmpty()) return;
-    board.ring(
-        b.challenge().group(board.position()), fight.boss() == Boss.TIGER ? YOURS : ITS);
+    board.ring(b.challenge().group(board.position()), mark(fight.boss()));
   }
 
   /** The fight begins: from here on a click plays. */
@@ -195,8 +201,7 @@ final class BossStage extends JPanel {
   private void ready() {
     boolean yours = fight.state() == Fight.State.YOURS;
     board.ghost(yours ? fight.isBlack() : null);
-    board.setCursor(
-        Cursor.getPredefinedCursor(yours ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+    board.setCursor(Cursor.getPredefinedCursor(yours ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
     card.turn(fight);
   }
 
@@ -323,8 +328,8 @@ final class BossStage extends JPanel {
   }
 
   /**
-   * Goes back to the board before the move that cost the most: the move comes again and what it
-   * let the boss do, and then the better one shows.
+   * Goes back to the board before the move that cost the most: the move comes again and what it let
+   * the boss do, and then the better one shows.
    */
   void turningPoint(Turn turn) {
     int width = turn.before().width();

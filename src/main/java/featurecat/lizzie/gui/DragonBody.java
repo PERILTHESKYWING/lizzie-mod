@@ -15,8 +15,8 @@ import java.util.function.DoubleFunction;
 
 /**
  * The body of the dragon: one straight picture of it, laid in thin slices along a curve. Places
- * along the curve are counted in thicknesses of the body, so a part far away is as long as one close
- * by and only looks shorter.
+ * along the curve are counted in thicknesses of the body, so a part far away is as long as one
+ * close by and only looks shorter.
  */
 final class DragonBody {
   /** A place the curve goes through, and how thick the body is there. */
@@ -91,10 +91,7 @@ final class DragonBody {
     double t2 = t * t;
     double t3 = t2 * t;
     return 0.5
-        * (2 * b
-            + (c - a) * t
-            + (2 * a - 5 * b + 4 * c - d) * t2
-            + (3 * b - a - 3 * c + d) * t3);
+        * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
   }
 
   /** The length of the curve in thicknesses. */

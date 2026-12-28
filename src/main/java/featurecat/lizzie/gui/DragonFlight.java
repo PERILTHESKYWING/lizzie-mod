@@ -98,8 +98,7 @@ final class DragonFlight {
     for (int i = withEnd ? 1 : 0; i < steps + (withEnd ? 1 : 0); i++) {
       if (turn < 1e-6) break;
       double at = from + side * turn * i / steps;
-      way.add(
-          new double[] {x + Math.sin(at) * bend * side, y - Math.cos(at) * bend * side});
+      way.add(new double[] {x + Math.sin(at) * bend * side, y - Math.cos(at) * bend * side});
     }
   }
 }
