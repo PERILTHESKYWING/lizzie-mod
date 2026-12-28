@@ -10930,6 +10930,7 @@ public class LizzieFrame extends JFrame {
       commentScrollPane.setVisible(false);
       sidebarPanel.syncCommentVisibility();
     } else if (commentEditPane.isVisible()) {
+      if (commentEditTextPane.isFocusOwner()) mainPanel.requestFocus(); // the shortcuts work again
       commentScrollPane.setVisible(true);
       commentEditPane.setVisible(false);
       sidebarPanel.syncCommentVisibility();
