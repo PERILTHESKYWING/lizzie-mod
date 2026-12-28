@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.training.MoveVerdict;
@@ -69,6 +70,15 @@ class CoachPanelTextFitTest {
       assertTrue(
           words(probe).stream().noneMatch(text -> text.contains("…")), () -> "" + words(probe));
       assertEquals(List.of(), probe.clashes());
+    }
+  }
+
+  @Test
+  void aSingleMistakeIsNotCalledMistakes() {
+    var english = ResourceBundle.getBundle("l10n.DisplayStrings", new Locale("en", "US"));
+    for (String count : List.of("moves", "mistakes", "hints", "takeBacks")) {
+      String one = MessageFormat.format(english.getString("CoachPanel.stat." + count), 1);
+      assertFalse(one.matches("1 .*s"), one);
     }
   }
 
