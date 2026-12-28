@@ -15,6 +15,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -67,6 +68,10 @@ final class BossStage extends JPanel {
 
   private double measure = Double.NaN;
   private double strike;
+
+  /** When the Fox made the offer that is on the board. */
+  private long offered;
+
   private double hit;
 
   /** The last blow was the player's to regret: the boss's answer comes down harder. */
@@ -201,15 +206,19 @@ final class BossStage extends JPanel {
     } else if (event instanceof Event.Blow hitBy) {
       beats.then(LOOK, () -> show(hitBy));
     } else if (event instanceof Event.Offer) {
+      offered = System.currentTimeMillis();
       offers.offer((TailFight) fight);
       ready();
       host.changed(fight);
     } else if (event instanceof Event.Tail tail) {
+      // Of an offer that comes back the player has seen what is right.
+      if (!((TailFight) fight).isAgain()) note((TailFight) fight);
       offers.tail((TailFight) fight, tail);
       slide(fight.progress());
       host.changed(fight);
     } else if (event instanceof Event.Fooled fooled) {
       strike();
+      note((TailFight) fight);
       offers.fooled((TailFight) fight, fooled);
       host.changed(fight);
     } else if (event instanceof Event.Reply reply) {
@@ -241,6 +250,12 @@ final class BossStage extends JPanel {
     } else if (event instanceof Event.Failed failed) {
       card.failed(failed.why(), fight::again);
     }
+  }
+
+  /** Puts what the player said to an offer into the answer log. */
+  private void note(TailFight fox) {
+    long took = System.currentTimeMillis() - offered;
+    host.desk().answers().add(fox.answered(Instant.now(), "", took));
   }
 
   private double measureOf(Event.Look look) {
