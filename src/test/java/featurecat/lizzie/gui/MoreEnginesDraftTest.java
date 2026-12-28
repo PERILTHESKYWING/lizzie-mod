@@ -140,6 +140,38 @@ class MoreEnginesDraftTest {
   }
 
   @Test
+  void aCommandPastedInSeveralLinesIsSavedAsOne() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          clickRow(0);
+          editor.command.setText("katago gtp \\\n  -model b18.bin.gz\r\n-config gtp.cfg\n");
+          editor.save.doClick();
+          assertEquals(
+              "katago gtp -model b18.bin.gz -config gtp.cfg",
+              Utils.getEngineData().get(0).commands);
+        });
+  }
+
+  @Test
+  void closingAsksForEditsUnlessTheirEngineIsGone() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          clickRow(0);
+          editor.command.setText("katago gtp");
+          editor.save.doClick();
+          assertEquals(0, editor.asked);
+          editor.closeAfterAskingToSave();
+          assertEquals(0, editor.asked);
+          editor.command.setText("leelaz --gtp");
+          editor.closeAfterAskingToSave();
+          assertEquals(1, editor.asked);
+          Utils.saveEngineSettings(new ArrayList<>());
+          editor.closeAfterAskingToSave();
+          assertEquals(1, editor.asked);
+        });
+  }
+
+  @Test
   void renamingManagedEntryPreservesOwnershipButEditingCommandRevokesIt() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {
@@ -261,6 +293,13 @@ class MoreEnginesDraftTest {
     private record PendingWorker(SwingWorker<Void, Void> worker, CountDownLatch doneOnEdt) {}
 
     private final ArrayList<PendingWorker> workers = new ArrayList<>();
+    private int asked;
+
+    @Override
+    boolean askToSaveEdits() {
+      asked++;
+      return false;
+    }
 
     @Override
     void executeThreadPolicyWorker(SwingWorker<Void, Void> worker) {

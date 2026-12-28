@@ -164,12 +164,38 @@ class EngineManagerEngineGameOccupancyHandoffTest {
           EngineManager.beginEngineGameTransaction(
               mainManager, EngineGamePlans.harness(0, 1, true), null, true);
       assertTrue(mainManager.killOtherEnginesForTransaction(failed));
+      Leelaz.EngineModeReservation openWindow = main.beginEngineModeReservation();
       EngineManager.failEngineGameTransaction(failed, new IllegalStateException("broken engine"));
+      assertEquals(List.of(), switchedTo, "the engine game window still holds the engine");
+
+      openWindow.close();
+      mainManager.bringBackEnginePutAway();
       assertEquals(List.of(2), switchedTo);
+      mainManager.bringBackEnginePutAway();
+      assertEquals(List.of(2), switchedTo, "once is enough");
     } finally {
       main.started = false;
       main.isLoaded = false;
     }
+  }
+
+  @Test
+  void anEngineStillStartingWhenItsGameFailsIsStopped() throws Exception {
+    white.isLoaded = false;
+    EngineManager.EngineGameOwnerTransaction failed =
+        EngineManager.beginEngineGameTransaction(
+            manager, EngineGamePlans.harness(0, 1, true), null, true);
+    assertTrue(
+        EngineManager.recordEngineGameStartupIncarnation(
+            failed, black, black.currentEngineIncarnation()));
+    assertTrue(
+        EngineManager.recordEngineGameStartupIncarnation(
+            failed, white, white.currentEngineIncarnation()));
+
+    EngineManager.failEngineGameTransaction(failed, new IllegalStateException("broken engine"));
+
+    assertFalse(white.isStarted(), "it never learnt its commands, so no later game could use it");
+    assertTrue(black.isStarted());
   }
 
   @Test
