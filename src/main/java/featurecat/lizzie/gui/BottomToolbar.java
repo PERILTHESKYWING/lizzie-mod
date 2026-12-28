@@ -4567,6 +4567,7 @@ public class BottomToolbar extends JPanel {
               try {
                 if (curNode == Lizzie.board.getHistory().getCurrentHistoryNode()) {
                   if (Lizzie.config.directlyWithBestMove) {
+                    if (isConsecutivePass(curNode)) break;
                     Lizzie.frame.playBestMove();
                   } else if (!Lizzie.board.nextMove(true)) {
                     if (Lizzie.config.continueWithBestMove) {
