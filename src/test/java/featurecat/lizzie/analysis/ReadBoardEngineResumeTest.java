@@ -1,5 +1,6 @@
 package featurecat.lizzie.analysis;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -320,6 +321,44 @@ class ReadBoardEngineResumeTest {
     }
   }
 
+  @Test
+  void aMoveAtTheEndIsPlayedOnTheOtherBoardAfterAVariationWasTriedThere() throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.activateLocalPlacement();
+      BoardHistoryNode end = harness.board.getHistory().getMainEnd();
+      harness.frame.bothSync = false;
+      harness.board.place(2, 1, Stone.BLACK, false, false, false);
+      assertSame(end, harness.board.getHistory().getMainEnd());
+      harness.board.getHistory().setHead(end);
+      harness.frame.bothSync = true;
+
+      harness.board.place(2, 2, Stone.BLACK, false, false, false);
+
+      assertTrue(harness.protocolOutput().contains("place 2 2"), harness.protocolOutput());
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aVariationIsNeverPlayedOnTheOtherBoard(boolean trialPlay) throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.activateLocalPlacement();
+      BoardHistoryNode lastRealMove = harness.board.getHistory().getMainEnd();
+      harness.frame.isTrying = trialPlay;
+      if (!trialPlay) harness.board.getHistory().setHead(lastRealMove.previous().orElseThrow());
+
+      harness.board.place(2, 2, trialPlay ? Stone.BLACK : Stone.WHITE, false, false, false);
+
+      assertEquals(
+          Stone.EMPTY, lastRealMove.getData().stones[Board.getIndex(2, 2)], "placed elsewhere");
+      assertFalse(harness.board.getHistory().getStones()[Board.getIndex(2, 2)].isEmpty());
+      assertFalse(harness.protocolOutput().contains("place "), harness.protocolOutput());
+      assertFalse(harness.readBoard.isPendingLocalMoveAwaitingReadBoard());
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"gap", "clear", "start 3 3", "socket"})
   void activeFrameBoundariesKeepSnapshotAsAcknowledgement(String control) throws Exception {
@@ -356,6 +395,50 @@ class ReadBoardEngineResumeTest {
       assertFalse(harness.frame.syncBoard);
       assertEquals(Stone.BLACK, harness.board.getHistory().getStones()[Board.getIndex(0, 0)]);
       assertEquals(Stone.WHITE, harness.board.getHistory().getStones()[Board.getIndex(1, 0)]);
+    }
+  }
+
+  @Test
+  void oneTimeRecognitionReplacesAnotherGameOnTheBoard() throws Exception {
+    BoardHistoryList history = rootHistory(emptyStones(), true);
+    try (EngineResumeHarness harness = EngineResumeHarness.create(history)) {
+      history.place(0, 0, Stone.BLACK, false);
+      history.place(1, 0, Stone.WHITE, false);
+      String oneFrame = "start 3 3\nsyncPlatform generic\nre=1,2,0\nre=1,2,0\nre=0,0,0\nend\n";
+
+      new ReadBoardStream(
+              harness.readBoard,
+              new ByteArrayInputStream(oneFrame.getBytes(StandardCharsets.UTF_8)))
+          .run();
+
+      assertFalse(harness.frame.syncBoard);
+      Stone[] stones = harness.board.getHistory().getMainEnd().getData().stones;
+      assertEquals(Stone.BLACK, stones[Board.getIndex(0, 1)]);
+      assertEquals(Stone.WHITE, stones[Board.getIndex(1, 1)]);
+    }
+  }
+
+  @Test
+  void anotherGameWithTheOtherColourOnAPointKeepsItsLastMove() throws Exception {
+    BoardHistoryList history = rootHistory(emptyStones(), true);
+    try (EngineResumeHarness harness = EngineResumeHarness.create(history)) {
+      history.place(0, 0, Stone.BLACK, false);
+      history.place(1, 0, Stone.WHITE, false);
+      history.place(2, 0, Stone.BLACK, false);
+      String oneFrame =
+          "start 3 3\nsyncPlatform generic\nlastMoveSource redBlueMarker\n"
+              + "re=2,1,0\nre=1,0,0\nre=0,0,4\nend\n";
+
+      new ReadBoardStream(
+              harness.readBoard,
+              new ByteArrayInputStream(oneFrame.getBytes(StandardCharsets.UTF_8)))
+          .run();
+
+      BoardData taken = harness.board.getHistory().getMainEnd().getData();
+      assertEquals(Stone.WHITE, taken.stones[Board.getIndex(2, 2)]);
+      assertTrue(taken.blackToPlay, "White's last move is marked, so Black is next");
+      assertEquals(4, taken.moveNumber);
+      assertArrayEquals(new int[] {2, 2}, taken.lastMove.orElseThrow());
     }
   }
 
@@ -614,6 +697,43 @@ class ReadBoardEngineResumeTest {
       assertFalse(
           remoteNode.next().isPresent(),
           "an immediate repeat of the failed move should not recreate the rejected child.");
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void autoPlayStopsWhenTheToolThatPlacesItsMovesIsGone(boolean synced) throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.frame.syncBoard = synced;
+      harness.frame.isAnaPlayingAgainstLeelaz = true;
+
+      harness.readBoard.shutdownAfterProcessEnd();
+
+      assertFalse(harness.frame.syncBoard);
+      assertEquals(
+          !synced,
+          harness.frame.isAnaPlayingAgainstLeelaz,
+          "only auto play for the other board ends with it");
+    }
+  }
+
+  @Test
+  void analysisGoesOnAfterAPlayersMoveWasNotPlacedOnTheOtherBoard() throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.frame.bothSync = true;
+      HistoryPath path =
+          buildHistory(harness.board, placement(0, 0, Stone.BLACK), placement(1, 0, Stone.WHITE));
+
+      markPendingLocalMoveAwaitingReadBoard(harness.readBoard);
+      invokePlacementFailed(harness.readBoard);
+
+      assertSame(path.nodes.get(0), harness.board.getHistory().getMainEnd());
+      assertEquals(
+          1,
+          harness.frame.scheduleResumeAnalysisCount,
+          "taking the move back pauses the engine; nothing else would start it again");
     }
   }
 

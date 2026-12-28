@@ -77,10 +77,33 @@ public final class BundledThemes {
       try (InputStream in =
           BundledThemes.class.getResourceAsStream("/themes/" + name + "/" + file)) {
         if (in == null) throw new IOException("missing bundled file " + name + "/" + file);
+        if (file.equals(ThemePack.THEME_FILE) && writeWithSettings(dir.resolve(file), in)) continue;
         Files.copy(in, dir.resolve(file), StandardCopyOption.REPLACE_EXISTING);
       }
     }
     Files.writeString(marker, version, StandardCharsets.UTF_8);
+    return true;
+  }
+
+  /**
+   * Everything on the Settings window's theme page (fonts, colours, comment size) is saved into the
+   * theme's own file. A newer bundle must not take that back: what the window saved stays, only
+   * what it does not know (stone variants, light) comes new. False when it never saved this theme.
+   */
+  private static boolean writeWithSettings(Path file, InputStream bundled) throws IOException {
+    if (!Files.isRegularFile(file)) return false;
+    JSONObject saved;
+    try {
+      saved = new JSONObject(Files.readString(file, StandardCharsets.UTF_8));
+    } catch (IOException | RuntimeException unreadable) {
+      return false;
+    }
+    if (!saved.has("coordinate-size")) return false; // only the window writes it
+    JSONObject merged = new JSONObject(new String(bundled.readAllBytes(), StandardCharsets.UTF_8));
+    for (String key : saved.keySet()) {
+      if (ThemePack.KNOWN_KEYS.contains(key)) merged.put(key, saved.get(key));
+    }
+    Files.writeString(file, merged.toString(2), StandardCharsets.UTF_8);
     return true;
   }
 

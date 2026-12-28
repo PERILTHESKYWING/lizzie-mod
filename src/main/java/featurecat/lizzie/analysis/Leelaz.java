@@ -10,6 +10,7 @@ import featurecat.lizzie.analysis.remote.EngineTransport;
 import featurecat.lizzie.analysis.remote.RemoteComputeConfig;
 import featurecat.lizzie.analysis.remote.ZhiziGtpTransport;
 import featurecat.lizzie.enginegame.EngineGamePlayMode;
+import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.enginegame.EngineGameSide;
 import featurecat.lizzie.enginegame.EngineGameSideLimits;
 import featurecat.lizzie.enginegame.GameOutcome;
@@ -6199,14 +6200,12 @@ public class Leelaz {
     if (!EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
       return;
     }
-    if (!opponent.genmoveForPk(nextColor, postMove)) {
+    // The mover rests first: a fast opponent may answer its genmove before a later command is out.
+    if (!Lizzie.config.enginePkPonder && !mover.nameCmdfornoponder(postMove)) {
       return;
     }
-    if (!EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
-      return;
-    }
-    if (!Lizzie.config.enginePkPonder) {
-      mover.nameCmdfornoponder(postMove);
+    if (EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
+      opponent.genmoveForPk(nextColor, postMove);
     }
   }
 
@@ -23051,6 +23050,7 @@ public class Leelaz {
   }
 
   public void togglePonder() {
+    if (EngineGamePresentation.current().playing()) return; // the game would wait for ever
     if (!hasGtpCapability()) {
       if (Lizzie.gtpConsole != null) {
         Lizzie.gtpConsole.addLine(
@@ -23063,7 +23063,6 @@ public class Leelaz {
       return;
     }
     isPondering = !isPondering;
-    // if(isPondering)
     if (Lizzie.frame.isShowingHeatmap) {
       Lizzie.frame.isShowingHeatmap = false;
       ponder();
@@ -24085,7 +24084,7 @@ public class Leelaz {
   }
 
   public void toggleHeatmap(boolean bySpace) {
-    // TODO Auto-generated method stub
+    if (EngineGamePresentation.current().playing()) return;
     if (Lizzie.frame.isPlayingAgainstLeelaz) return;
     if (EngineManager.isEmpty) {
       Lizzie.frame.togglePolicy();
@@ -24132,7 +24131,6 @@ public class Leelaz {
   }
 
   public void toggleHeatmapSub(boolean bySpace) {
-    // TODO Auto-generated method stub
     if (isKatago && !bySpace) {
       if (isheatmap) {
         if (iskataHeatmapShowOwner) {

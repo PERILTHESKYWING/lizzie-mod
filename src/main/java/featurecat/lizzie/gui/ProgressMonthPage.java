@@ -97,7 +97,7 @@ final class ProgressMonthPage extends ProgressPage {
     if (report.games().isEmpty()) return least;
     Graphics2D g = MEASURE.createGraphics();
     StudyUi.smooth(g);
-    double end = facts(g, factsAt(), 0, factsRoom(width));
+    double end = facts(g, factsAt(), 0, factsRoom(width), false);
     g.dispose();
     return Math.max(least, end + 40);
   }
@@ -147,7 +147,7 @@ final class ProgressMonthPage extends ProgressPage {
     if (report.games().isEmpty()) return;
     ProgressStyle.card(g, pad, y - 22, width - 2.0 * pad, card(width), ProgressStyle.CARD);
     best(g, pad + 22, y);
-    facts(g, factsAt(), y, factsRoom(width));
+    facts(g, factsAt(), y, factsRoom(width), true);
   }
 
   /** The painting of a month. */
@@ -216,8 +216,12 @@ final class ProgressMonthPage extends ProgressPage {
     zone(x, y, BOARD, BOARD + 76, () -> host.openGame(m.id()));
   }
 
-  /** What there is to say about the month; returns where it ends. */
-  private double facts(Graphics2D g, double x, double y, double w) {
+  /**
+   * What there is to say about the month; returns where it ends.
+   *
+   * @param seen whether it is on the page, and not only measured
+   */
+  private double facts(Graphics2D g, double x, double y, double w, boolean seen) {
     double at = y + 26;
     ProgressStyle.text(
         g,
@@ -238,7 +242,7 @@ final class ProgressMonthPage extends ProgressPage {
     at = stones(g, 1, won, ProgressStyle.UP, x, at, names, w);
     at = stones(g, -1, lost, ProgressStyle.DOWN, x, at, names, w);
     at += 14;
-    at = fact(g, texts.format("month.days", report.days()), x, at, w);
+    at = fact(g, texts.counted("month.days", report.days()), x, at, w);
     at = fact(g, texts.format("points.sum", texts.count(report.points())), x, at, w);
     if (report.scalp() != null) {
       at =
@@ -263,7 +267,8 @@ final class ProgressMonthPage extends ProgressPage {
       }
       ProgressPins.badge(g, n.feat(), true, cx, at, size);
       if (n.step() > 0) ProgressArt.stars(g, n.step(), cx + size / 2, at + size + 14, 7.5);
-      zone(new Ellipse2D.Double(cx, at, size, size), null, ProgressFeatsPage.name(texts, n.feat()));
+      String name = ProgressFeatsPage.name(texts, n.feat());
+      if (seen) zone(new Ellipse2D.Double(cx, at, size, size), null, name);
       cx += size + 14;
     }
     return at + size + 20;

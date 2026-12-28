@@ -46,6 +46,25 @@ class BundledThemesTest {
   }
 
   @Test
+  void aNewerBundleKeepsWhatTheSettingsWindowSavedInATheme(@TempDir Path root) throws Exception {
+    BundledThemes.install(root);
+    Path theme = root.resolve("Hon-kaya");
+    Path file = theme.resolve("theme.txt");
+    JSONObject saved = new JSONObject(Files.readString(file, StandardCharsets.UTF_8));
+    double light = saved.getDouble("light-falloff");
+    saved.put("coordinate-size", 130).put("comment-font-size", 19).put("light-falloff", 0.9);
+    Files.writeString(file, saved.toString(2), StandardCharsets.UTF_8);
+    Files.writeString(theme.resolve(BundledThemes.MARKER), "0", StandardCharsets.UTF_8);
+
+    assertEquals(List.of("Hon-kaya"), BundledThemes.install(root));
+
+    JSONObject now = new JSONObject(Files.readString(file, StandardCharsets.UTF_8));
+    assertEquals(19, now.getInt("comment-font-size"));
+    assertEquals(130, now.getInt("coordinate-size"));
+    assertEquals(light, now.getDouble("light-falloff"), "what only the bundle decides comes new");
+  }
+
+  @Test
   void finishesACopyThatWasCutShortAtTheNextStart(@TempDir Path root) throws Exception {
     // the first start stops part-way through Hon-kaya (here: a file that cannot be copied)
     JSONObject cutShort =
