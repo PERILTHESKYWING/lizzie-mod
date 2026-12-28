@@ -662,6 +662,24 @@ class ReadBoardEngineResumeTest {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void autoPlayStopsWhenTheToolThatPlacesItsMovesIsGone(boolean synced) throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.frame.syncBoard = synced;
+      harness.frame.isAnaPlayingAgainstLeelaz = true;
+
+      harness.readBoard.shutdownAfterProcessEnd();
+
+      assertFalse(harness.frame.syncBoard);
+      assertEquals(
+          !synced,
+          harness.frame.isAnaPlayingAgainstLeelaz,
+          "only auto play for the other board ends with it");
+    }
+  }
+
   @Test
   void analysisGoesOnAfterAPlayersMoveWasNotPlacedOnTheOtherBoard() throws Exception {
     try (EngineResumeHarness harness =

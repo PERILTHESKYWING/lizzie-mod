@@ -6117,9 +6117,12 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
     clearResumeState();
     clearPendingRemoteContext();
     tempcount = new ArrayList<Integer>();
-    if (Lizzie.frame != null) {
-      Lizzie.frame.syncBoard = false;
-      Lizzie.frame.bothSync = false;
+    LizzieFrame frame = Lizzie.frame;
+    if (frame != null) {
+      // Without the other board the engine would go on playing alone.
+      if (frame.syncBoard && frame.isAnaPlayingAgainstLeelaz) frame.stopAiPlayingAndPolicy();
+      frame.syncBoard = false;
+      frame.bothSync = false;
     }
     if (requestGracefulExit && shouldSendQuitToHostedProcess()) {
       this.sendCommand("quit");
