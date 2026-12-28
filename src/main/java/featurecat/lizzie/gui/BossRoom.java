@@ -27,6 +27,10 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   private final BossMap map;
   private final BossPoster poster;
   private Boss chosen;
+
+  /** Whether the player chose that guard, or it is only the next one on the path. */
+  private boolean picked;
+
   private Climb climb;
   private long since;
 
@@ -43,7 +47,13 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     stage = new BossStage(this);
     screen = new BossScreen(stage.screen(), sound);
     poster = new BossPoster(desk, () -> fight(chosen));
-    map = new BossMap(art, this::choose);
+    map =
+        new BossMap(
+            art,
+            boss -> {
+              picked = true;
+              choose(boss);
+            });
     add(map, Integer.valueOf(0));
     add(poster, Integer.valueOf(1));
     add(stage, Integer.valueOf(2));
@@ -54,7 +64,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
 
   /** A start was found while the player looks at the mountain. */
   private void news() {
-    if (map.isVisible() && climb != null) choose(chosen);
+    if (map.isVisible() && climb != null) choose(picked ? chosen : next());
   }
 
   /** What to do when another part of the room is on show. */
@@ -83,7 +93,10 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     }
     climb = Climb.of(desk.answers().of(Fight.KIND), desk.settings().rank().index());
     arena.open(climb.level());
-    if (chosen == null || climb.isBeaten(chosen)) chosen = next();
+    if (chosen == null || climb.isBeaten(chosen)) {
+      picked = false;
+      chosen = next();
+    }
     stage.setVisible(false);
     map.setVisible(true);
     poster.setVisible(true);
@@ -114,6 +127,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   /** Begins the fight with a boss, or goes on with the one that was left. */
   void fight(Boss boss) {
     if (climb == null) mountain();
+    picked = true;
     chosen = boss;
     boolean goesOn = arena.isWaiting(boss);
     Fight fight = arena.fight(boss);
@@ -242,6 +256,8 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     int height = getHeight();
     screen.setBounds(0, 0, width, height);
     stage.setBounds(0, 0, width, height);
+    // A film over the mountain asks the stage for its measures, though it is not on show.
+    stage.doLayout();
     boolean slim = width < 720;
     map.slim(slim);
     poster.slim(slim);
@@ -254,6 +270,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
       int card = Math.max(340, Math.min(440, width * 34 / 100));
       int high = Math.min(height - 48, card + 250);
       poster.setBounds(width - card - 24, (height - high) / 2, card, high);
+      map.free(width - card - 48);
     }
   }
 }

@@ -160,12 +160,12 @@ final class PrologueFilm implements BossFilm {
       Graphics2D g, BossArt art, int width, int height, Rectangle beside, double alpha) {
     if (alpha <= 0 || !art.has("f-axe")) return;
     BufferedImage picture = art.picture("f-axe");
-    int wide = Math.min(width * 2 / 5, height * 2 / 5);
+    int wide = Math.min(width * 9 / 25, height * 9 / 25);
     int high = wide * picture.getHeight() / picture.getWidth();
-    int x = Math.min(width - wide - 12, beside.x + beside.width);
+    int x = Math.max(12, beside.x - wide * 9 / 10);
     Composite old = g.getComposite();
     g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
-    art.draw(g, "f-axe", x, height - high - height / 30, wide, high);
+    art.draw(g, "f-axe", x, height - high - height / 60, wide, high);
     g.setComposite(old);
   }
 

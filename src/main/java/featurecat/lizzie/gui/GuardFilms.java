@@ -238,8 +238,9 @@ final class GuardFilms {
     private void gift(Graphics2D g, BossArt art, Rectangle at, double alpha) {
       BufferedImage picture = art.picture(gift);
       if (picture.getWidth() <= 16) return;
-      int wide = Math.max(28, at.height / 3);
-      int high = wide * picture.getHeight() / picture.getWidth();
+      // As large as it would be in the guard's hands: a peach is as high as wide, an axe is long.
+      int high = Math.max(28, at.height * 3 / 10);
+      int wide = high * picture.getWidth() / picture.getHeight();
       Composite old = g.getComposite();
       g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
       art.draw(g, gift, (int) at.getCenterX() - wide / 2, at.y + at.height - high, wide, high);

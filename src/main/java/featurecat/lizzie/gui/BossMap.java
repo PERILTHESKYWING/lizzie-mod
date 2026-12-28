@@ -25,21 +25,23 @@ final class BossMap extends JComponent {
    */
   private record Place(double x, double y, boolean left) {}
 
-  /** The middle of the path in the painting. */
+  /** The middle of the path in the paintings: how far down, and how far across the wide one. */
   private static final double MIDDLE = 0.52;
+
+  private static final double ACROSS = 0.4;
 
   private static final Map<Boss, Place> WIDE = new EnumMap<>(Boss.class);
   private static final Map<Boss, Place> TALL = new EnumMap<>(Boss.class);
 
   static {
-    WIDE.put(Boss.FOX, new Place(0.30, 0.86, false));
-    WIDE.put(Boss.TIGER, new Place(0.47, 0.76, false));
-    WIDE.put(Boss.MONKEY, new Place(0.31, 0.66, true));
-    WIDE.put(Boss.TORTOISE, new Place(0.46, 0.56, false));
-    WIDE.put(Boss.DRAGON, new Place(0.33, 0.46, true));
-    WIDE.put(Boss.RIVAL, new Place(0.44, 0.36, false));
-    WIDE.put(Boss.MIRROR, new Place(0.35, 0.26, true));
-    WIDE.put(Boss.IMMORTAL, new Place(0.40, 0.13, false));
+    WIDE.put(Boss.FOX, new Place(0.300, 0.925, false));
+    WIDE.put(Boss.TIGER, new Place(0.368, 0.815, true));
+    WIDE.put(Boss.MONKEY, new Place(0.388, 0.708, false));
+    WIDE.put(Boss.TORTOISE, new Place(0.455, 0.622, false));
+    WIDE.put(Boss.DRAGON, new Place(0.432, 0.528, true));
+    WIDE.put(Boss.RIVAL, new Place(0.487, 0.436, false));
+    WIDE.put(Boss.MIRROR, new Place(0.503, 0.338, true));
+    WIDE.put(Boss.IMMORTAL, new Place(0.493, 0.222, false));
     TALL.put(Boss.FOX, new Place(0.560, 0.795, false));
     TALL.put(Boss.TIGER, new Place(0.392, 0.715, true));
     TALL.put(Boss.MONKEY, new Place(0.722, 0.607, true));
@@ -56,6 +58,7 @@ final class BossMap extends JComponent {
   private Climb climb;
   private Boss chosen = Boss.DRAGON;
   private boolean slim;
+  private int free;
 
   /** How far down the painting the middle of the room is, on its way to the chosen one. */
   private double looksAt = 0.5;
@@ -86,6 +89,13 @@ final class BossMap extends JComponent {
         });
   }
 
+  /**
+   * @param free how much of the width nothing covers: the path stays inside it
+   */
+  void free(int free) {
+    this.free = free;
+  }
+
   /** On a phone the painting is a tall one. */
   void slim(boolean slim) {
     this.slim = slim;
@@ -108,8 +118,9 @@ final class BossMap extends JComponent {
     int high = (int) Math.ceil(picture.getHeight() * scale);
     double middle = fits(high) ? MIDDLE : looksAt;
     int y = (int) Math.round(getHeight() / 2.0 - middle * high);
+    int x = slim ? (getWidth() - wide) / 2 : (int) Math.round(free / 2.0 - ACROSS * wide);
     return new Rectangle(
-        slim ? (getWidth() - wide) / 2 : 0,
+        Math.max(getWidth() - wide, Math.min(0, x)),
         Math.max(getHeight() - high, Math.min(0, y)),
         wide,
         high);
