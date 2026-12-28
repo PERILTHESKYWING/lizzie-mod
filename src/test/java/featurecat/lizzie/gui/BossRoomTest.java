@@ -18,6 +18,7 @@ import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyQuery;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -113,6 +114,47 @@ class BossRoomTest {
     onEvents(() -> room.escape());
     assertFalse(room.isFighting());
     assertEquals(null, book.waiting(Boss.MONKEY));
+  }
+
+  @Test
+  void theStoryIsLeftWithOneClickOnItsWordAndElseGoesShotByShot() throws Exception {
+    for (int[] size : new int[][] {{1280, 800}, {393, 760}}) {
+      onEvents(
+          () -> {
+            room.setSize(size[0], size[1]);
+            lay(room);
+            room.screen().play(BossTales.prologue(), () -> {});
+            click(size[0] / 2, size[1] / 2);
+            assertTrue(room.screen().isPlaying(), "the next shot");
+            click(size[0] - 40, size[1] - 20);
+            assertFalse(room.screen().isPlaying(), "the word at its foot ends it");
+          });
+    }
+  }
+
+  private void click(int x, int y) {
+    press(room.screen(), x, y);
+  }
+
+  @Test
+  void theClosedSummitShowsWhoHasToBeBeatenAndLeadsToThem() throws Exception {
+    onEvents(
+        () -> {
+          draw();
+          java.awt.Point summit = room.map().spot(Boss.IMMORTAL);
+          press(room.map(), summit.x, summit.y);
+          lay(room);
+          draw();
+          assertFalse(room.poster().isReady(), "there is nothing to begin");
+          // The first of the seven, at the left of the card.
+          press(room.poster(), 28 + 20, 92 + 26 + 42 + 30);
+          assertEquals(Boss.FOX, room.poster().boss());
+        });
+  }
+
+  private static void press(Component on, int x, int y) {
+    on.dispatchEvent(
+        new MouseEvent(on, MouseEvent.MOUSE_PRESSED, 0, 0, x, y, 1, false, MouseEvent.BUTTON1));
   }
 
   @Test

@@ -121,6 +121,41 @@ class BoardFightTest {
     fight.play(1);
     kataGo.until(() -> last(Event.Blow.class).from() == -9 && fight.bar() == -3);
     assertTrue(fight.progress() > 0);
+    assertEquals(List.of(new BoardFight.Gain(1, 6)), fight.gains(), "that move won points");
+  }
+
+  @Test
+  void theMovesThatWonAreThoseThatBroughtTheMostInTheirOrder() throws Exception {
+    // Black's moves are at 1, 3, 5, ... plies: they bring 3, 0, 5, 2 and 4 points.
+    double[] lead = {-15, -12, -12, -7, -5, -1};
+    BoardFight fight =
+        fight(challenge(Boss.TORTOISE, true), q -> even(q, lead[(q.moveCount() + 1) / 2]));
+    fight.start();
+    int[] points = new int[5];
+    for (int i = 0; i < points.length; i++) {
+      if (fight.state() == Fight.State.THEIRS) fight.go();
+      points[i] = free(fight);
+      play(fight, points[i]);
+    }
+    assertEquals(
+        List.of(points[0], points[2], points[4]),
+        fight.gains().stream().map(BoardFight.Gain::point).toList());
+
+    fight.go();
+    // Another day the bar begins where it stood, and what was won before is not won again.
+    BoardFight again = fight(challenge(Boss.TORTOISE, true), q -> even(q, -1));
+    again.resume(fight.json());
+    again.start();
+    kataGo.until(() -> again.state() == Fight.State.YOURS);
+    play(again, free(again));
+    assertEquals(List.of(), again.gains());
+  }
+
+  /** A point where the player can play, whatever the boss has done. */
+  private static int free(BoardFight fight) {
+    int point = 0;
+    while (!fight.position().isLegal(point, GoPosition.BLACK)) point++;
+    return point;
   }
 
   /** The Dragon lives until Black has played at A9; it is White's, and the group stays alive. */

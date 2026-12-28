@@ -78,6 +78,14 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     return stage.isVisible();
   }
 
+  BossMap map() {
+    return map;
+  }
+
+  BossPoster poster() {
+    return poster;
+  }
+
   BossStage stage() {
     return stage;
   }

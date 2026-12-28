@@ -77,6 +77,10 @@ public final class BoardFight implements Fight {
   private double first = Double.NaN;
 
   private double bar = Double.NaN;
+
+  /** Where the bar stood when this sitting began. */
+  private double began = Double.NaN;
+
   private int stage;
 
   /** The player's last moves in a row after which the group was where they want it. */
@@ -199,7 +203,7 @@ public final class BoardFight implements Fight {
   public List<Gain> gains() {
     if (terms.life()) return List.of();
     List<Gain> all = new ArrayList<>();
-    double before = first;
+    double before = began;
     for (Turn turn : turns) {
       double now = measure(turn.now());
       if (turn.point() >= 0 && now - before >= GAIN) all.add(new Gain(turn.point(), now - before));
@@ -289,7 +293,10 @@ public final class BoardFight implements Fight {
     reading = read(look, true);
     double measure = measure(reading);
     boolean begins = Double.isNaN(first);
-    if (begins) first = bar = seen.idle() == null ? measure : measure(read(seen.idle(), false));
+    if (begins) {
+      first = bar = seen.idle() == null ? measure : measure(read(seen.idle(), false));
+      began = first;
+    }
     double open = begins || measure - bar < terms.slip() ? 0 : measure - bar;
     listener.accept(new Event.Look(reading, open));
     if (lost(reading) && !isKo()) {
@@ -660,7 +667,7 @@ public final class BoardFight implements Fight {
     JSONArray played = json.optJSONArray("moves");
     for (int i = 0; played != null && i < played.length(); i++) put(played.getInt(i));
     first = json.optDouble("first", Double.NaN);
-    bar = json.optDouble("bar", Double.NaN);
+    bar = began = json.optDouble("bar", Double.NaN);
     stage = json.optInt("stage");
     held = json.optInt("held");
     tookBack = json.optBoolean("tookBack");

@@ -64,6 +64,11 @@ final class BossPoster extends JPanel {
     repaint();
   }
 
+  /** Whom it shows. */
+  Boss boss() {
+    return boss;
+  }
+
   /** Whether the button that begins is there. */
   boolean isReady() {
     return climb != null && climb.isOpen(boss) && start != null;
