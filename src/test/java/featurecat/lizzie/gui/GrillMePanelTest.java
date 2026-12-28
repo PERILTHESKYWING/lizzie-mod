@@ -37,6 +37,24 @@ class GrillMePanelTest {
   }
 
   @Test
+  void theRoundPutsTheAnalysisBackBeforeAGameTakesTheBoard() throws Exception {
+    GrillMeControllerTest.FakeHost host = new GrillMeControllerTest.FakeHost();
+    GrillMePanel panel = panel(host, new GrillMeSettings(() -> null));
+    SwingUtilities.invokeAndWait(
+        () -> {
+          panel.open();
+          GrillMePanel.makeWay(panel);
+          assertTrue(panel.isVisible(), "the choice of player may stay while a game is opened");
+          panel.controller().start(GrillPicker.Side.WHITE);
+          assertTrue(host.hidden);
+          GrillMePanel.makeWay(panel);
+          GrillMePanel.makeWay(null);
+        });
+    assertFalse(host.hidden, "the AI Coach would keep the round's settings as the player's");
+    assertFalse(panel.isVisible());
+  }
+
+  @Test
   void aRoundFromAnotherToolShowsThePanelBeforeTheWindowMakesRoom() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {

@@ -253,7 +253,7 @@ final class GrillMeController {
 
   /** Opens the panel on the choice of player. */
   boolean open() {
-    if (host.coachActive()) {
+    if (host.gameOnBoard()) {
       return false;
     }
     if (phase == Phase.CLOSED) {
@@ -288,7 +288,7 @@ final class GrillMeController {
   }
 
   private boolean start(GrillPicker.Side side, List<GrillPuzzle> puzzles) {
-    if (puzzles.isEmpty() || host.coachActive()) {
+    if (puzzles.isEmpty() || host.gameOnBoard()) {
       return false;
     }
     boolean wasOpen = isOpen();
@@ -370,12 +370,14 @@ final class GrillMeController {
 
   /** Called on a timer: follows the engine's search and notices when the board was changed. */
   void tick() {
+    if (isOpen() && host.gameOnBoard()) {
+      close();
+      return;
+    }
     if (!ownsBoard()) {
       return;
     }
-    if (host.coachActive()
-        || host.root() != root
-        || !GameTreePosition.isAttached(puzzleNode, root)) {
+    if (host.root() != root || !GameTreePosition.isAttached(puzzleNode, root)) {
       close();
       return;
     }
@@ -998,11 +1000,15 @@ final class GrillMeController {
   private void cleanUp() {
     stopFollowUp();
     boolean ran = ownsBoard();
-    if (ran && puzzleNode != null && GameTreePosition.isAttached(puzzleNode, host.root())) {
+    boolean played = host.gameOnBoard(); // a game goes on from the position on the board
+    if (ran
+        && !played
+        && puzzleNode != null
+        && GameTreePosition.isAttached(puzzleNode, host.root())) {
       host.show(puzzleNode);
     }
     for (BoardHistoryNode variation : added) {
-      if (GameTreePosition.isAttached(variation, host.root())) {
+      if (!played && GameTreePosition.isAttached(variation, host.root())) {
         host.remove(variation);
       }
     }

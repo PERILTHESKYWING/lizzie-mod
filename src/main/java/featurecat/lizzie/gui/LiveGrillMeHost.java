@@ -232,6 +232,11 @@ final class LiveGrillMeHost implements GrillMeHost {
   }
 
   @Override
+  public boolean gameOnBoard() {
+    return GameEditGuard.gameOnBoard(frame);
+  }
+
+  @Override
   public void answered(BoardHistoryNode position, GrillGrade grade, long millis) {
     if (frame.study == null) return;
     frame

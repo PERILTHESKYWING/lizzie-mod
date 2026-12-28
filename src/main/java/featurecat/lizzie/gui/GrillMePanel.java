@@ -28,6 +28,7 @@ import java.util.function.Supplier;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
@@ -291,6 +292,16 @@ public final class GrillMePanel extends JPanel {
     boolean started = controller.start(puzzles);
     sync();
     return started;
+  }
+
+  /**
+   * A game or another record is about to take the board: a round ends before it does, and puts the
+   * board and the analysis display back first, or the game would keep the round's.
+   */
+  static void makeWay(GrillMePanel panel) {
+    if (panel != null && panel.ownsBoard() && SwingUtilities.isEventDispatchThread()) {
+      panel.act(panel.controller::close);
+    }
   }
 
   /** Whether a round runs, so clicks on the board are answers. */

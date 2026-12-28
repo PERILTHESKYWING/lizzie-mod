@@ -12827,6 +12827,7 @@ public class LizzieFrame extends JFrame {
   private boolean deferUntilHumanSlExit(Runnable continuation, Runnable rejectedContinuation) {
     HumanSlGameController active = humanSlGame;
     if (active == null || active.isFinished()) {
+      if (continuation != null) GrillMePanel.makeWay(grillMePanel);
       return false;
     }
     boolean accepted = true;
@@ -12889,6 +12890,7 @@ public class LizzieFrame extends JFrame {
       Utils.showMsg(Lizzie.resourceBundle.getString("LizzieFrame.engineGameStopFirstHint"));
       return;
     }
+    GrillMePanel.makeWay(grillMePanel);
     humanSlTrainingSession = new HumanSlTrainingSession();
     humanSlTrainingSession.addListener(
         state -> SwingUtilities.invokeLater(() -> menu.updateAiCoachState(state)));
@@ -13024,10 +13026,7 @@ public class LizzieFrame extends JFrame {
   }
 
   protected void showAnalyzeGameDialogAfterModeTransition(boolean wasPondering) {
-    // Lizzie.frame.isPlayingAgainstLeelaz = false;
-    // GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
     NewAnaGameDialog newgame = new NewAnaGameDialog(this);
-    // newgame.setGameInfo(gameInfo);
     newgame.setVisible(true);
     newgame.dispose();
     if (newgame.isCancelled()) {

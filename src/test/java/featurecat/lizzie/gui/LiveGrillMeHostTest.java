@@ -119,6 +119,16 @@ class LiveGrillMeHostTest {
     assertFalse(second.pondering, "nobody else asked for this analysis");
   }
 
+  @Test
+  void aGameAgainstTheEngineOwnsTheBoard() {
+    assertFalse(host.gameOnBoard());
+    frame.isPlayingAgainstLeelaz = true;
+    assertTrue(host.gameOnBoard());
+    frame.isPlayingAgainstLeelaz = false;
+    frame.isAnaPlayingAgainstLeelaz = true;
+    assertTrue(host.gameOnBoard());
+  }
+
   /** An engine that is loaded and only knows whether it ponders. */
   private static final class PonderEngine extends Leelaz {
     boolean pondering;

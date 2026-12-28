@@ -68,6 +68,7 @@ class GrillMeControllerTest {
     Boolean hints;
     int restored;
     int analysing;
+    boolean gameOnBoard;
     BoardMarks marks;
     final List<ProblemMoveEntry> white = new ArrayList<>();
 
@@ -192,6 +193,11 @@ class GrillMeControllerTest {
     }
 
     @Override
+    public boolean gameOnBoard() {
+      return gameOnBoard;
+    }
+
+    @Override
     public void analyseGame() {}
 
     @Override
@@ -252,6 +258,26 @@ class GrillMeControllerTest {
     controller.retry();
     controller.answer(15, 15);
     assertEquals(1, host.answers.size(), "a second try does not count");
+  }
+
+  @Test
+  void aGameAgainstTheEngineTakesTheBoardFromTheRound() {
+    FakeHost host = new FakeHost();
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    controller.answer(9, 9);
+    BoardHistoryNode answer = host.current;
+    host.gameOnBoard = true; // "Continue game against AI" goes on from the position shown
+
+    controller.tick();
+
+    assertEquals(GrillMeController.Phase.CLOSED, controller.phase());
+    assertFalse(controller.boardClicked(3, 3), "clicks are moves of the game");
+    assertFalse(host.hidden);
+    assertSame(answer, host.current, "the game's position stays on the board");
+    assertTrue(host.first.getVariations().contains(answer), "and in the record");
+    assertFalse(controller.open(), "Grill Me waits for the end of the game");
+    assertFalse(controller.start(GrillPicker.Side.WHITE));
   }
 
   @Test

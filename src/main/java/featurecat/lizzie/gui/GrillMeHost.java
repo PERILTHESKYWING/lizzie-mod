@@ -64,6 +64,11 @@ interface GrillMeHost {
   /** Whether an AI Coach game owns the board. */
   boolean coachActive();
 
+  /** Whether any game is being played on the board, so that a round has to wait for its end. */
+  default boolean gameOnBoard() {
+    return coachActive();
+  }
+
   /**
    * The first answer to a puzzle was judged.
    *
