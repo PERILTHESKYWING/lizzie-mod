@@ -2154,38 +2154,7 @@ public class EngineManager {
         LizzieFrame.toolbar.enableDisabelForEngineGame(true);
         Lizzie.frame.addInput(true);
         if (plan != null && plan.batch() && plan.gameOrdinal() > 1) {
-          File file = new File(System.getProperty("user.dir", ""));
-          String courseFile = "";
-          try {
-            courseFile = file.getCanonicalPath();
-          } catch (IOException e) {
-            e.printStackTrace();
-          }
-          String passandMove = "";
-          if (doublePassGames > 0)
-            passandMove =
-                resourceBundle.getString("EngineGameInfo.doublePassGame") + doublePassGames;
-          if (maxMoveGames > 0)
-            passandMove +=
-                (passandMove.equals("") ? "" : " ")
-                    + resourceBundle.getString("EngineGameInfo.outOfMoveGame")
-                    + maxMoveGames;
-          Utils.showMsgNoModal(
-              (resourceBundle.getString("EngineGameInfo.batchGameEndAndScore")
-                  + engineList.get(plan.firstIndex()).oriEnginename
-                  + "   "
-                  + firstWins
-                  + ":"
-                  + secondWins
-                  + "   "
-                  + engineList.get(plan.secondIndex()).oriEnginename
-                  + (passandMove.equals("") ? "" : " ")
-                  + passandMove
-                  + ","
-                  + resourceBundle.getString("EngineGameInfo.engineGameEndHintKifuPos")
-                  + courseFile
-                  + File.separator
-                  + "EngineGames"));
+          Utils.showMsgNoModal(batchEndText(plan, summary));
         }
         return;
       }
@@ -2262,43 +2231,8 @@ public class EngineManager {
       }
       LizzieFrame.toolbar.enableDisabelForEngineGame(true);
       Lizzie.board.clearBestMovesAfter(Lizzie.board.getHistory().getStart());
-      File file = new File(System.getProperty("user.dir", ""));
-      String courseFile = "";
-      try {
-        courseFile = file.getCanonicalPath();
-      } catch (IOException e) {
-        e.printStackTrace();
-      }
-      // showmsg 多局
       if (plan != null && plan.batch()) {
-        String passandMove = "";
-        if (doublePassGames > 0)
-          passandMove =
-              passandMove
-                  + resourceBundle.getString("EngineGameInfo.doublePassGame")
-                  + doublePassGames;
-        if (maxMoveGames > 0)
-          passandMove =
-              passandMove
-                  + (passandMove.equals("") ? "" : " ")
-                  + resourceBundle.getString("EngineGameInfo.outOfMoveGame")
-                  + maxMoveGames;
-        Utils.showMsgNoModal(
-            (resourceBundle.getString("EngineGameInfo.batchGameEndAndScore")
-                + engineList.get(plan.firstIndex()).oriEnginename
-                + "   "
-                + firstWins
-                + ":"
-                + secondWins
-                + "   "
-                + engineList.get(plan.secondIndex()).oriEnginename
-                + (passandMove.equals("") ? "" : " ")
-                + passandMove
-                + ","
-                + resourceBundle.getString("EngineGameInfo.engineGameEndHintKifuPos")
-                + courseFile
-                + File.separator
-                + "EngineGames"));
+        Utils.showMsgNoModal(batchEndText(plan, summary));
       } else if (plan != null) {
         String jg = resourceBundle.getString("EngineGameInfo.gameFinished");
         if (engineList.get(resgnEngineIndex).outOfMoveNum)
@@ -2325,13 +2259,7 @@ public class EngineManager {
           }
         }
         if (LizzieFrame.toolbar.AutosavePk) {
-          jg =
-              jg
-                  + ","
-                  + resourceBundle.getString("EngineGameInfo.engineGameEndHintKifuPos")
-                  + courseFile
-                  + File.separator
-                  + "EngineGames";
+          jg = jg + "," + EngineGameEndText.savedIn(resourceBundle);
         }
         Utils.showMsgNoModal(jg);
       }
@@ -2369,6 +2297,14 @@ public class EngineManager {
         finishEngineGameTransactionRetirement(stoppedTransaction, restoreOnFailure);
       }
     }
+  }
+
+  private String batchEndText(EngineGamePlan plan, BatchSummary summary) {
+    return EngineGameEndText.batch(
+        resourceBundle,
+        engineList.get(plan.firstIndex()).oriEnginename,
+        engineList.get(plan.secondIndex()).oriEnginename,
+        summary);
   }
 
   /** Test seam for verifying that PK comment routing is frozen before transaction retirement. */
@@ -9466,13 +9402,12 @@ public class EngineManager {
   }
 
   private void notifyEngineGameStartFailed(String message) {
-    Throwable cause = null;
+    EngineGameOwnerTransaction broken;
     synchronized (ENGINE_SELECTION_STATE_LOCK) {
-      if (retiringEngineGameTransaction != null) {
-        cause = retiringEngineGameTransaction.terminalFailure();
-      }
+      broken = retiringEngineGameTransaction;
     }
-    Lizzie.engineGame.onOwnerStartFailed(cause);
+    Throwable cause = broken == null ? null : broken.terminalFailure();
+    Lizzie.engineGame.onOwnerBrokeOff(broken, cause);
   }
 
   /** The pair-wide deadline must cover each participant's normal startup and observed tuning. */
