@@ -1,14 +1,20 @@
 package featurecat.lizzie.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.gui.LizzieFrame;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Save writes to the file the game came from, also after an undo or after trying moves out. */
 class GameKeepsItsFileTest {
@@ -48,6 +54,31 @@ class GameKeepsItsFileTest {
       assertSame(file, LizzieFrame.curFile);
       assertEquals("game.sgf", LizzieFrame.fileNameTitle);
       assertEquals(5.5, harness.board().getHistory().getGameInfo().getKomi());
+    }
+  }
+
+  @Test
+  void aPlayedGameIsWrittenAsItWasUnderANameWindowsAllows(@TempDir Path folder) throws Exception {
+    String startedFrom = System.setProperty("user.dir", folder.toString());
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(19)) {
+      open();
+      GameInfo info = harness.board().getHistory().getGameInfo();
+      info.setPlayerBlack("a/b: \"x\"");
+      info.setPlayerWhite("who?");
+
+      Thread writer = Lizzie.frame.autoSavePlayedGame();
+      harness.board().getHistory().place(5, 5, Stone.BLACK, true); // the board is used again
+      writer.join();
+
+      try (Stream<Path> files = Files.list(folder.resolve("MyGames"))) {
+        Path game = files.findFirst().orElseThrow();
+        assertTrue(
+            game.getFileName().toString().endsWith("(a.b. 'x'_Vs_who.).sgf"), game.toString());
+        assertTrue(Files.readString(game).contains(";W[bb]"));
+        assertFalse(Files.readString(game).contains(";B[ff]"));
+      }
+    } finally {
+      System.setProperty("user.dir", startedFrom);
     }
   }
 

@@ -342,7 +342,7 @@ public class BoardData {
     if ("N".equals(key) && comment.isEmpty()) {
       comment = value;
     } else if ("MN".equals(key)) {
-      moveMNNumber = Integer.parseInt(getOrDefault("MN", "-1"));
+      moveMNNumber = SgfGameText.moveNumber(getOrDefault("MN", "-1"));
     }
   }
 

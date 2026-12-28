@@ -1,5 +1,6 @@
 package featurecat.lizzie.rules;
 
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -51,6 +52,12 @@ final class SgfGameText {
       if (c == '[') {
         boolean first = name.length() > 0;
         if (first) property = name.toString().replaceAll("[a-z]", "");
+        if (first && property.isEmpty()) {
+          // Small letters only, as in b[aa]: some programs write every property that way.
+          property = name.toString().toUpperCase(Locale.ROOT);
+          game.setLength(propertyStart);
+          game.append(property);
+        }
         name.setLength(0);
         int end = valueEnd(text, i + 1);
         if (end < 0) {
@@ -144,6 +151,11 @@ final class SgfGameText {
   /** A komi as people write it: with a comma, or with the word for points after it. */
   static String plainNumber(String value) {
     return value.trim().replace(',', '.').replaceFirst("\\s*(?:目|points?)$", "");
+  }
+
+  /** A move number, or -1 when the file has something else there. */
+  static int moveNumber(String value) {
+    return value.trim().matches("\\d{1,6}") ? Integer.parseInt(value.trim()) : -1;
   }
 
   /** Both comments, or the one there is; one that already holds the other stays as it is. */

@@ -120,7 +120,7 @@ class LizzieFrameRegressionTest {
 
   @Test
   void autoSaveFilesUseConfiguredWorkDirectoryInsteadOfProcessCwd(@TempDir Path workDir) {
-    File autoSave = LizzieFrame.autoSaveFile(workDir.toFile(), 2, "sgf");
+    File autoSave = new SaveSlots(workDir.toFile()).file(true, 2, "sgf");
 
     assertEquals(workDir.resolve("save").resolve("autoGame2.sgf").toFile(), autoSave);
     assertTrue(autoSave.getParentFile().isDirectory());

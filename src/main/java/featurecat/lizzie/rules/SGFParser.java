@@ -15,6 +15,7 @@ import featurecat.lizzie.enginegame.MatchRulesSnapshot;
 import featurecat.lizzie.enginegame.MatchRulesTexts;
 import featurecat.lizzie.gui.LizzieFrame;
 import featurecat.lizzie.logging.SgfObservation;
+import featurecat.lizzie.util.AtomicSgfFileWriter;
 import featurecat.lizzie.util.EncodingDetector;
 import featurecat.lizzie.util.Utils;
 import java.io.*;
@@ -1291,15 +1292,9 @@ public class SGFParser {
   }
 
   public static void save(Board board, String filename, boolean isAutoSave) throws IOException {
-    try {
-      try (Writer writer = new OutputStreamWriter(new FileOutputStream(filename), "utf-8")) {
-        saveToStream(board, writer, false, isAutoSave);
-      }
-      SgfObservation.record("save", "ok", filename, null);
-    } catch (IOException e) {
-      SgfObservation.record("save", "failed", filename, e);
-      throw e;
-    }
+    StringWriter text = new StringWriter();
+    saveToStream(board, text, false, isAutoSave);
+    AtomicSgfFileWriter.write(new File(filename).toPath(), text.toString());
   }
 
   private static void saveToStream(

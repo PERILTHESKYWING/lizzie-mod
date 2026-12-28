@@ -1035,7 +1035,7 @@ public class ContributeEngine {
     }
     setGameToBoard(currentWatchGame, watchingGameIndex, false);
     Lizzie.board.goToMoveNumber(moveNumber);
-    File file = new File("");
+    File file = new File(System.getProperty("user.dir", ""));
     String courseFile = "";
     try {
       courseFile = file.getCanonicalPath();
@@ -1056,7 +1056,7 @@ public class ContributeEngine {
     if (game != currentWatchGame) {
       setGameToBoard(game, index, true);
     }
-    File file = new File("");
+    File file = new File(System.getProperty("user.dir", ""));
     String courseFile = "";
     try {
       courseFile = file.getCanonicalPath();
