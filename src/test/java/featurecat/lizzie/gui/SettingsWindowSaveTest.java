@@ -48,6 +48,7 @@ public final class SettingsWindowSaveTest {
                 "saved-layout",
                 "order-window",
                 "digits-only",
+                "closed-window",
                 "save-failure-shown")
             .stream()
             .map(
@@ -79,6 +80,7 @@ public final class SettingsWindowSaveTest {
       report(result, "saved-layout", SettingsWindowSaveTest::savedLayoutClosesTheFloatingBoard);
       report(result, "order-window", SettingsWindowSaveTest::closedOrderWindowRests);
       report(result, "digits-only", SettingsWindowSaveTest::lettersAreNoNumbers);
+      report(result, "closed-window", SettingsWindowSaveTest::aClosedWindowIsLetGo);
       report(result, "save-failure-shown", SettingsWindowSaveTest::aFailedSaveSaysSo);
       Files.writeString(resultPath, result);
       exitCode = 0;
@@ -256,6 +258,17 @@ public final class SettingsWindowSaveTest {
     window.dispose();
     double seconds = Lizzie.config.replayBranchIntervalSeconds;
     return seconds == 0.75 ? true : seconds;
+  }
+
+  /** Cancel used to leave the theme page's timer running, which kept the whole window alive. */
+  private static Object aClosedWindowIsLetGo() throws Exception {
+    ConfigDialog2 dialog = new ConfigDialog2();
+    dialog.switchTab(1);
+    javax.swing.Timer preview = field(dialog, "timer");
+    boolean drawn = preview.isRunning();
+    SwingUtilities.invokeLater(() -> find(dialog.getContentPane(), "Cancel").doClick());
+    dialog.showUntilClosed();
+    return drawn && !preview.isRunning() && !dialog.isDisplayable();
   }
 
   private static Object aFailedSaveSaysSo() throws Exception {

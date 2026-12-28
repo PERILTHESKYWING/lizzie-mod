@@ -1959,15 +1959,24 @@ public class ConfigDialog2 extends JDialog {
         });
   }
 
+  /** Every opening makes a new window, so once it is closed it is let go with all it holds. */
+  void showUntilClosed() {
+    setVisible(true);
+    dispose();
+  }
+
   @Override
   public void setVisible(boolean visible) {
     if (!visible) cancelSettingNavigation();
+    if (timer != null && visible) timer.start();
+    if (timer != null && !visible) timer.stop();
     super.setVisible(visible);
   }
 
   @Override
   public void dispose() {
     disposed = true;
+    if (timer != null) timer.stop();
     cancelSettingNavigation();
     super.dispose();
   }
