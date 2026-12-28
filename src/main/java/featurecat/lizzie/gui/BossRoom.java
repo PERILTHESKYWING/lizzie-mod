@@ -76,7 +76,11 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
 
   /** Comes back to the mountain; a fight that is not over waits. */
   void mountain() {
-    if (stage.isVisible()) stage.clear();
+    if (stage.isVisible()) {
+      Fight fight = stage.fight();
+      if (fight.state() != Fight.State.WON && fight.state() != Fight.State.LOST) arena.keep(fight);
+      stage.clear();
+    }
     climb = Climb.of(desk.answers().of(Fight.KIND), desk.settings().rank().index());
     arena.open(climb.level());
     if (chosen == null || climb.isBeaten(chosen)) chosen = next();

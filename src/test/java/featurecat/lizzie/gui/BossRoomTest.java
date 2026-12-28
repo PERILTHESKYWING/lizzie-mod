@@ -97,6 +97,7 @@ class BossRoomTest {
     BoardFight again = (BoardFight) room.stage().fight();
     assertFalse(room.screen().isPlaying(), "it goes on at once");
     assertEquals(fight.movesLeft(), again.movesLeft());
+    assertTrue(again.position().isBlackToMove(), "the boss does not answer a second time");
     for (int p = 0; p < 361; p++) assertEquals(left.get(p), again.position().get(p));
   }
 

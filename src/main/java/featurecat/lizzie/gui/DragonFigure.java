@@ -73,17 +73,7 @@ final class DragonFigure implements BossFigure {
 
   /** The painting so that it covers {@code all} and its river lies in {@code scene}. */
   private static Rectangle around(Rectangle all, Rectangle scene) {
-    double fit = Math.min(scene.width / (double) RIVER.width, scene.height / (double) RIVER.height);
-    double scale = Math.max(fit, Math.max(all.width / (double) WIDE, all.height / (double) HIGH));
-    int wide = (int) Math.ceil(WIDE * scale);
-    int high = (int) Math.ceil(HIGH * scale);
-    int x = (int) Math.round(scene.getCenterX() - RIVER.getCenterX() * scale);
-    int y = (int) Math.round(scene.getCenterY() - RIVER.getCenterY() * scale);
-    return new Rectangle(
-        Math.max(all.width - wide, Math.min(0, x)),
-        Math.max(all.height - high, Math.min(0, y)),
-        wide,
-        high);
+    return BossFrame.of(WIDE, HIGH, RIVER, all, scene, 0.5);
   }
 
   /**

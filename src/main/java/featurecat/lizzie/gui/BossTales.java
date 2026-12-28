@@ -16,7 +16,6 @@ final class BossTales {
 
   static {
     GROUND.put(Boss.FOX, new GuardFigure.Place(0.50, 0.87, 0.62, 0, 0, 1));
-    GROUND.put(Boss.TIGER, new GuardFigure.Place(0.50, 0.93, 0.80, 0.02, 0.24, 0.45));
     GROUND.put(Boss.MONKEY, new GuardFigure.Place(0.30, 0.95, 0.66, 0, 0.02, 0.86));
     GROUND.put(Boss.TORTOISE, new GuardFigure.Place(0.30, 0.93, 0.50, 0.10, 0.12, 0.6));
     GROUND.put(Boss.RIVAL, new GuardFigure.Place(0.40, 0.93, 0.72, 0, 0, 1));
@@ -25,6 +24,7 @@ final class BossTales {
   }
 
   static BossFigure figure(Boss boss) {
+    if (boss == Boss.TIGER) return new TigerFigure();
     return boss == Boss.DRAGON ? new DragonFigure() : guard(boss);
   }
 
@@ -51,6 +51,11 @@ final class BossTales {
           ? DragonFilms.entrance(fight.position(), group, BossWords.name(boss), job)
           : DragonFilms.entrance(fight.position(), group);
     }
+    if (boss == Boss.TIGER) {
+      return first
+          ? TigerFilms.entrance(fight.position(), group, BossWords.name(boss), job)
+          : TigerFilms.entrance(fight.position(), group);
+    }
     GuardFigure guard = guard(boss);
     if (first) return GuardFilms.entrance(guard, fight, BossWords.name(fight), job);
     return GuardFilms.entrance(guard, fight);
@@ -61,6 +66,12 @@ final class BossTales {
    * see {@link BossStage#closer}.
    */
   static BossFilm end(Fight fight, boolean won) {
+    if (fight.boss() == Boss.TIGER) {
+      Set<Integer> group = ((BoardFight) fight).challenge().group(fight.position());
+      return won
+          ? TigerFilms.won(fight.position(), group, fight.last())
+          : TigerFilms.lost(fight.position(), group, fight.progress());
+    }
     if (fight.boss() != Boss.DRAGON) {
       if (!won) return null;
       GuardFigure guard = guard(fight.boss());
