@@ -352,8 +352,10 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   theirs), Monkey, Tortoise, Rival (a game you lost, from before the move that lost it: `RivalFinder`), `Mirror` (your ghost's habits),
   Immortal (`ImmortalStones`: 9 stones at 3 dan, one fewer each rank). `TailFight` is the Fox: nine moves people of your rank fall for, a third of
   them honest (`TrickFinder`, first the player's own old mistakes). The bar only moves when the player's stone lands, "open" is what the boss just
-  gave away; life counts what lives if the player looks away once, and a verdict is looked at again with 4 times the visits. The boss plays like
-  its rank (`Replies`), never like KataGo but on the high summits.
+  gave away; a verdict is looked at again with 4 times the visits. Life is the middle ownership of the group's stones with the boss to move, and
+  the group has to stay so for 5 of the player's moves (`Terms.hold`): the first version asked what lives if the player looks away once after
+  KataGo's best move, and the bar jumped between 8% and 85% with every threat. The boss plays like its rank (`Replies`), never like KataGo but
+  on the high summits.
 - Starts of the boss fights: `ChallengePool` looks for them in the player's own games while the mountain is open (`ChallengeFinder`: a group whose
   life hangs on who moves first and the game on it; even quiet games for Tortoise and Monkey), next to those in `resources/boss/challenges.jsonl`,
   `rematches.jsonl` and `tricks.jsonl` (from Shusaku's games and games of the human network; `ChallengeFarm`, `BossBench` in the tests make and

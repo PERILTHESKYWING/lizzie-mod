@@ -99,6 +99,7 @@ class TailFightTest {
     assertEquals(2, count(Event.Stage.class));
     assertTrue(fight.result(Instant.EPOCH, "", 1).ok());
     assertEquals("fox", fight.result(Instant.EPOCH, "", 1).answer());
+    assertEquals("3", fight.result(Instant.EPOCH, "", 1).right());
   }
 
   @Test
@@ -120,6 +121,7 @@ class TailFightTest {
     assertEquals(tricks.get(0), fight.trick());
     answer(fight, RIGHT);
     assertEquals(Fight.State.WON, fight.state());
+    assertEquals(2, fight.marks(), "fooled once");
   }
 
   @Test

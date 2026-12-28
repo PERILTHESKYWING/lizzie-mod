@@ -597,10 +597,12 @@ public final class BoardFight implements Fight {
     return measure(turns.get(turn).now()) >= terms.won();
   }
 
-  /** How well a won fight was won: 1, and 1 more each without a step back and without a blunder. */
-  public int marks() {
-    int marks = tookBack ? 1 : 2;
-    return turningPoint() == null && !slipped ? marks + 1 : marks;
+  @Override
+  public List<Earned> earned() {
+    return List.of(
+        new Earned(Earned.Feat.WON, true),
+        new Earned(Earned.Feat.KEPT, !tookBack),
+        new Earned(Earned.Feat.CLEAN, turningPoint() == null && !slipped));
   }
 
   private JSONObject json(int whole) {

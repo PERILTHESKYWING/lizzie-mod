@@ -218,6 +218,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     }
     choices.add(new BossCard.Choice(StudyTexts.get("Boss.mountain"), this::mountain));
     stage.card().result(BossWords.result(boss, end), line, choices);
+    if (end.won()) stage.card().earn(fight.earned(), () -> sound().play("stone"));
   }
 
   /** The same fight again, from before the move that lost it. */

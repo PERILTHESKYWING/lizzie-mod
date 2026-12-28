@@ -3,6 +3,7 @@ package featurecat.lizzie.boss;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.study.AnswerLog;
 import java.time.Instant;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -71,6 +72,14 @@ public interface Fight {
    * it goes the boss's way.
    */
   double progress();
+
+  /** The stones a win brings, or would bring as it stands: three of them, the win first. */
+  List<Earned> earned();
+
+  /** How well a won fight was won, from 1 to 3. */
+  default int marks() {
+    return (int) earned().stream().filter(Earned::got).count();
+  }
 
   /**
    * What goes into the answer log once the fight is over.

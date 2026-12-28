@@ -288,13 +288,21 @@ public final class TailFight implements Fight {
   }
 
   @Override
+  public List<Earned> earned() {
+    return List.of(
+        new Earned(Earned.Feat.WON, true),
+        new Earned(Earned.Feat.TWICE, misses.size() <= 2),
+        new Earned(Earned.Feat.NEVER, misses.isEmpty()));
+  }
+
+  @Override
   public AnswerLog.Answer result(Instant at, String network, long millis) {
     return new AnswerLog.Answer(
         at,
         KIND,
         CanonicalPosition.of(all.get(0).puzzle().position()).key().toString(),
         boss().id(),
-        "",
+        state == State.WON ? String.valueOf(marks()) : "",
         state == State.WON,
         level,
         left.size(),

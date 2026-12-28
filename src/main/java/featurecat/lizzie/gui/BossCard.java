@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.BoardFight;
 import featurecat.lizzie.boss.Boss;
+import featurecat.lizzie.boss.Earned;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
@@ -32,6 +33,9 @@ final class BossCard extends JComponent {
   /** A button under the result of a fight. */
   record Choice(String words, Runnable press) {}
 
+  /** The time from one stone to the next. */
+  private static final int EARN = 420;
+
   private final Hands hands;
   private final BossKeys keys = new BossKeys(this);
   private final StudyMotion motion = new StudyMotion();
@@ -54,6 +58,11 @@ final class BossCard extends JComponent {
 
   private List<Choice> choices = List.of();
 
+  /** The stones of a won fight, and how many of them are there already. */
+  private List<Earned> earned = List.of();
+
+  private double there;
+
   BossCard(Hands hands) {
     this.hands = hands;
   }
@@ -66,6 +75,7 @@ final class BossCard extends JComponent {
   void meet(Fight next) {
     fight = next;
     result = "";
+    earned = List.of();
     choices = List.of();
     open = 0;
     looking = false;
@@ -121,6 +131,24 @@ final class BossCard extends JComponent {
     looking = false;
     retry = null;
     say(line, XianjingStyle.PAPER);
+  }
+
+  /**
+   * The stones of a won fight come down one after the other, each with what it is for.
+   *
+   * @param click the sound of a stone
+   */
+  void earn(List<Earned> stones, Runnable click) {
+    earned = List.copyOf(stones);
+    there = 0;
+    motion.play(
+        EARN * earned.size(),
+        t -> {
+          double now = t * earned.size();
+          for (int i = (int) there; i < (int) now; i++) if (earned.get(i).got()) click.run();
+          there = now;
+          repaint();
+        });
   }
 
   /** What the boss's last move left for the player to take. */
@@ -210,7 +238,8 @@ final class BossCard extends JComponent {
     if (!result.isEmpty()) {
       int big = fitting(g, result, 44, width);
       write(g, result, true, big, XianjingStyle.PAPER, pad, 96);
-      paintLine(g, pad, 146, width, 22);
+      if (earned.isEmpty()) paintLine(g, pad, 146, width, 22);
+      else paintEarned(g, pad, 122, getHeight() - 28 - 46 - 12, 44, 23);
     } else {
       String number = number();
       int size = 58;
@@ -242,7 +271,8 @@ final class BossCard extends JComponent {
     Boss boss = fight.boss();
     if (!result.isEmpty()) {
       write(g, result, true, fitting(g, result, 30, width), XianjingStyle.PAPER, pad, 38);
-      paintLine(g, pad, 66, width, 17);
+      if (earned.isEmpty()) paintLine(g, pad, 66, width, 17);
+      else paintEarned(g, pad, 50, getHeight() - 44 - 10 - 8, 31, 17);
     } else {
       String number = number();
       write(g, number, true, 32, XianjingStyle.PAPER, pad, 36);
@@ -331,6 +361,39 @@ final class BossCard extends JComponent {
       g.setColor(i < b.held() ? XianjingStyle.PAPER : new Color(28, 41, 35));
       double x = right - (b.hold() - i) * step + (step - stone);
       g.fill(new Ellipse2D.Double(x, middle - stone / 2, stone, stone));
+    }
+  }
+
+  /**
+   * The stones with their words below each other, or without words side by side where that is all
+   * there is room for.
+   */
+  private void paintEarned(Graphics2D g, double x, double top, double bottom, double row, int size) {
+    boolean below = bottom - top >= row * earned.size();
+    double stone = row * 0.62;
+    for (int i = 0; i < earned.size(); i++) {
+      Earned one = earned.get(i);
+      double down = StudyMotion.settle(StudyMotion.part(there, i, i + 1));
+      double left = below ? x : x + i * stone * 1.5;
+      double middle = below ? top + row * (i + 0.5) : top + row / 2;
+      g.setColor(new Color(28, 41, 35));
+      g.fill(new Ellipse2D.Double(left, middle - stone / 2, stone, stone));
+      if (one.got() && down > 0) {
+        double large = stone * (1.5 - 0.5 * down);
+        g.setColor(StudyUi.alpha(XianjingStyle.PAPER, Math.min(1, down * 1.6)));
+        g.fill(
+            new Ellipse2D.Double(
+                left + (stone - large) / 2, middle - large / 2, large, large));
+      }
+      if (!below) continue;
+      String words = BossWords.earned(one.feat());
+      Color ink = one.got() ? XianjingStyle.PAPER : XianjingStyle.PAPER_SOFT;
+      g.setFont(StudyUi.font(words, false, size));
+      g.setColor(ink);
+      g.drawString(
+          words,
+          (float) (left + stone + size * 0.6),
+          StudyUi.baseline(g.getFontMetrics(), (float) middle));
     }
   }
 

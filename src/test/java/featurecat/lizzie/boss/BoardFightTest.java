@@ -91,6 +91,8 @@ class BoardFightTest {
     assertEquals(-5, blow.from(), 1e-9);
     assertEquals(-10, blow.to(), 1e-9);
     assertEquals(blow.turn(), fight.turningPoint());
+    assertEquals(
+        List.of(true, true, false), fight.earned().stream().map(Earned::got).toList());
   }
 
   @Test
@@ -183,8 +185,11 @@ class BoardFightTest {
     play(fight, 0);
     assertEquals(0, fight.held());
     assertEquals(0.5, fight.bar(), 1e-9);
+    assertEquals(3, fight.marks(), "in danger, but the game did not change hands");
     fight.back();
     assertEquals(3, fight.held());
+    assertEquals(2, fight.marks());
+    assertFalse(fight.earned().get(1).got(), "a move was taken back");
     assertEquals(0.975, fight.bar(), 1e-9);
   }
 

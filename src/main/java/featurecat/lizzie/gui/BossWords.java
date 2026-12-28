@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.boss.BoardFight;
 import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Challenge;
+import featurecat.lizzie.boss.Earned;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
@@ -14,6 +15,7 @@ import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.util.Locale;
 
 /** What is said about a fight: only what is true on the board, in as few words as it takes. */
 final class BossWords {
@@ -119,6 +121,11 @@ final class BossWords {
     if (end.why() == Event.Why.GAVE_UP) return StudyTexts.get("Boss.gaveUp");
     if (end.why() == Event.Why.TRADED) return StudyTexts.get("Boss.traded");
     return StudyTexts.get("Boss." + boss.id() + (end.won() ? ".won" : ".lost"));
+  }
+
+  /** What one of the stones of a won fight is for. */
+  static String earned(Earned.Feat feat) {
+    return StudyTexts.get("Boss.earned." + feat.name().toLowerCase(Locale.ROOT));
   }
 
   /** The stones a move captured. */
