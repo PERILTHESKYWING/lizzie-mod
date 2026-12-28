@@ -84,6 +84,11 @@ final class ProgressFeed {
   interface Source extends RatingRun.Records {
     Path folder();
 
+    /** Another number whenever the games have changed, whoever changed them. */
+    default int changes() {
+      return 0;
+    }
+
     List<OpeningDatabase.Collection> collections() throws IOException;
 
     /**
@@ -230,6 +235,9 @@ final class ProgressFeed {
   private Set<Integer> ticked = Set.of();
   private String player = "";
   private Progress shown;
+
+  /** The state the library was in when it was read last. */
+  private int changesRead;
 
   /** Answers in training that were counted in {@link #shown}. */
   private int trainedShown;
@@ -694,16 +702,19 @@ final class ProgressFeed {
   }
 
   /**
-   * The player is back at the window: shows what they trained meanwhile, and the new day when one
-   * has begun.
+   * The player is back at the window: shows what they trained meanwhile, what the explorer took in,
+   * and the new day when one has begun.
    */
   void returned() {
     ask(
         () -> {
-          if (shown == null) return;
-          if (!today.get().equals(shown.today())
-              || training.get().answers().size() != trainedShown
-              || !shown.trained().containsAll(PlayDays.open(kept()).days())) {
+          boolean other = shelf != null && source.changes() != changesRead;
+          if (other) read(true); // the explorer has taken games in, or out
+          if (other
+              || shown != null
+                  && (!today.get().equals(shown.today())
+                      || training.get().answers().size() != trainedShown
+                      || !shown.trained().containsAll(PlayDays.open(kept()).days()))) {
             show();
           }
         });
@@ -1012,6 +1023,7 @@ final class ProgressFeed {
     boolean early = false;
     if (shelf == null) shelf = new ProgressShelf(source, grading.store().get(), people);
     try {
+      changesRead = source.changes();
       shelf.put(source.games(Set.of()));
       kifus = source.collections();
       int done = 0;

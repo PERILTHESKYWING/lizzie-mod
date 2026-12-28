@@ -127,6 +127,26 @@ class OpeningExplorerPanelTest {
   }
 
   @Test
+  void gamesThatComeInThroughProgressShowAtOnce() throws Exception {
+    Path dir = tmp.resolve("explorer-shared");
+    seed(dir);
+    BoardHistoryList history = SGFParser.parseSgf("(;SZ[19];B[pd];W[dd])", false);
+    while (history.next().isPresent()) {}
+    AtomicReference<OpeningExplorerPanel> panel = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          panel.set(new OpeningExplorerPanel(dir, () -> history, () -> {}, () -> {}));
+          panel.get().setOpen(true);
+        });
+    OpeningExplorerPanel p = panel.get();
+    waitFor(() -> p.rowCount() == 2 && p.rowAt(0).detail().startsWith("2 "));
+    p.service()
+        .importRecords(
+            List.of("(;SZ[19]PB[d];B[pd];W[dd];B[pp])"), "board", "Mine", r -> {}, m -> {});
+    waitFor(() -> p.rowAt(0).detail().startsWith("3 "));
+  }
+
+  @Test
   void importsFromThePanelAndListsTheGamesBehindAMove() throws Exception {
     Path dir = tmp.resolve("explorer-import");
     BoardHistoryList history = SGFParser.parseSgf("(;SZ[19];B[pd];W[dd])", false);

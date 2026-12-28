@@ -136,10 +136,16 @@ class ProgressFeedTest {
     boolean cut;
 
     final List<String> collections = new ArrayList<>();
+    int changes;
 
     @Override
     public Path folder() {
       return dir;
+    }
+
+    @Override
+    public int changes() {
+      return changes;
     }
 
     @Override
@@ -636,6 +642,18 @@ class ProgressFeedTest {
     featurecat.lizzie.progress.PlayDays.open(dir.resolve(Progress.FOLDER)).add(today);
     feed.returned();
     assertTrue(view.progress.streak().today());
+  }
+
+  @Test
+  void gamesThatCameInThroughTheExplorerShowOnReturn() {
+    in(1, 1, "me", "Lee");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    int before = view.games.rows().size();
+    in(2, 2, "me", "Kim");
+    library.changes++;
+    feed.returned();
+    assertEquals(before + 1, view.games.rows().size());
   }
 
   // ---- games come in
