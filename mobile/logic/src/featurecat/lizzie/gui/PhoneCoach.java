@@ -24,6 +24,7 @@ import featurecat.lizzie.training.MoveFeedback;
 import featurecat.lizzie.training.MoveVerdict;
 import featurecat.lizzie.training.PositionReview;
 import featurecat.lizzie.training.TrainingMode;
+import featurecat.lizzie.util.Utils;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -316,7 +317,9 @@ public final class PhoneCoach implements CoachGame {
 
   public static void hint() {
     PhoneCoach g = game;
-    if (g.canHint()) g.assist.hint(g.reviewer.currentReview(g.live));
+    if (!g.canHint()) return;
+    if (g.reviewer.failed(g.live)) g.reviewer.playerToMove(g.live);
+    g.assist.hint(g.reviewer.currentReview(g.live));
   }
 
   public static void closeHint() {
@@ -441,6 +444,10 @@ public final class PhoneCoach implements CoachGame {
   private void reviewChanged() {
     if (game != this) return;
     assist.reviewArrived(reviewer.currentReview(live));
+    if (reviewer.failed(live) && assist.hintStep() == CoachAssist.Hint.WAITING) {
+      assist.closeHint(); // pressing it again asks again
+      Utils.showMsg(text("HumanSlGame.aiMoveFailed", "The AI did not respond."));
+    }
     page.changed();
   }
 

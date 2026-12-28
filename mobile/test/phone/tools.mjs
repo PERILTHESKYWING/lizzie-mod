@@ -117,6 +117,28 @@ export const TOOLS = {
     });
   },
 
+  'a hint of the coach without an answer does not wait for ever': async (phone) => {
+    const { page } = phone;
+    await page.evaluate(async () => {
+      const { Coach } = await import('./js/coach.js');
+      const { study, kifu } = lizzie;
+      await study.load();
+      study.game();
+      window.asked = 0;
+      study.asker.ask = async () => {
+        window.asked++;
+        throw new Error('KataGo did not answer.');
+      };
+      const { usual } = JSON.parse(study.code.coachChoices());
+      window.coach = new Coach(study.code, kifu.current, { bot: { level: usual, style: 'natural', mode: 'LIVE_FEEDBACK' }, colour: 2 });
+      coach.turn(kifu.current);
+      coach.hint();
+    });
+    await phone.until(() => window.asked === 1 && !coach.state.prompt);
+    await page.evaluate(() => coach.hint());
+    await phone.until(() => window.asked === 2 && !coach.state.prompt);
+  },
+
   'a tool that a card over the board opens is on the screen': async (phone) => {
     const { page } = phone;
     await answered(phone);
