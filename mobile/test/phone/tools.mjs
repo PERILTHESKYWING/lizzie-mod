@@ -76,7 +76,7 @@ export const TOOLS = {
   'no level is made up for a game with handicap': async (phone) => {
     const { page } = phone;
     await answered(phone);
-    const levels = page.locator('#tool [aria-label="Lin"], #tool [aria-label="Moonrabbit"]');
+    const levels = page.locator('#tool [aria-label^="Lin"], #tool [aria-label^="Moonrabbit"]');
     const look = async (text) => {
       await page.evaluate((game) => lizzie.openText(game), text);
       await page.evaluate(() => lizzie.train('strength'));
