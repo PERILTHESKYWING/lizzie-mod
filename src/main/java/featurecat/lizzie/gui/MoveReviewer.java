@@ -53,6 +53,9 @@ final class MoveReviewer extends JudgedMoves {
   /** Finished reviews by position. Only the worker touches it. */
   private final Map<BoardHistoryNode, PositionReview> reviews = new IdentityHashMap<>();
 
+  /** The player's turn the engine could not review; null while a review runs or once one came. */
+  private BoardHistoryNode failedTurn;
+
   private boolean closed;
 
   /**
@@ -89,16 +92,23 @@ final class MoveReviewer extends JudgedMoves {
   /** It is the player's turn in {@code position}: review it while they think. */
   void playerToMove(BoardHistoryNode position) {
     turnIn(position);
+    failedTurn = null;
     submit(
         () -> {
           Optional<PositionReview> review = reviewOf(position, TURN_VISITS, TURN_TIME);
           eventThread.accept(
               () -> {
                 if (!closed && reviewed(position, review.orElse(null))) {
+                  failedTurn = review.isEmpty() ? position : null;
                   changed.run();
                 }
               });
         });
+  }
+
+  /** Whether the review of the player's turn in {@code position} came back without an answer. */
+  boolean failed(BoardHistoryNode position) {
+    return failedTurn != null && failedTurn == position;
   }
 
   /**

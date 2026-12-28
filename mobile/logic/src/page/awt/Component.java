@@ -293,7 +293,12 @@ public abstract class Component {
 
   /** Paints itself and what it holds, as far as they changed. */
   void refresh() {
-    if (!visible || width <= 0 || height <= 0) return;
+    if (!visible) return;
+    if (width <= 0 || height <= 0) {
+      // a text that says nothing any more has no height, and its old words would stay
+      if (canvas != null) size(0, 0);
+      return;
+    }
     if (tiles != null) {
       if (stale) tiles.spoil(0, height);
       stale = false;

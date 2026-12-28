@@ -124,6 +124,23 @@ class FoxLiveWatcherTest {
   }
 
   @Test
+  void aServerThatNeverLetsInIsAskedOverANewConnection() throws Exception {
+    ScheduledThreadPoolExecutor timer = inlineTimer();
+    timer.setRemoveOnCancelPolicy(true);
+    FoxLiveWatcher w = watcher(timer);
+    w.start();
+    deliver.accept(reply(102, FoxWatchProtocol.BROADCAST_MANAGER, "shareResponse"));
+    assertEquals(1, timer.getQueue().size(), "it does not wait for ever");
+
+    w.enterAnew(); // what the timer does
+
+    assertTrue(closed);
+    assertEquals(FoxLiveWatcher.State.RECONNECTING, states.get(states.size() - 1));
+    assertEquals(1, timer.getQueue().size(), "the next connection is scheduled");
+    w.stop();
+  }
+
+  @Test
   void stoppingLeavesTheRoom() throws Exception {
     FoxLiveWatcher w = watcher();
     w.start();

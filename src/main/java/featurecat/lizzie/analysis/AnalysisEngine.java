@@ -646,7 +646,6 @@ public class AnalysisEngine {
         }
       }
       if (this.useRemoteCompute && remoteTransport != null) remoteTransport.close();
-      System.out.println("Flash analyze process ended.");
     } catch (IOException e) {
       error = e;
     } finally {
@@ -691,8 +690,7 @@ public class AnalysisEngine {
   }
 
   public void parseResult(String line) {
-    JSONObject result;
-    result = new JSONObject(line);
+    JSONObject result = new JSONObject(line);
     JSONArray moveInfos = result.getJSONArray("moveInfos");
     int id = Integer.parseInt(result.getString("id"));
     BoardHistoryNode node = analyzeMap.get(id);
@@ -1183,6 +1181,9 @@ public class AnalysisEngine {
       }
       AnalysisSettingsStamp.markFreshIfUnchanged(
           requestAnalysisSettings, data, moves, Lizzie.board, currentAnalysisRulesSignature());
+      data.foundBy(
+          moves,
+          AnalysisDiskCache.network(sharedForegroundEngine, useRemoteCompute, engineCommand));
       data.comment = SGFParser.formatComment(node);
       Lizzie.board.updateMovelist(node);
       return explicitRequestTargetVisits <= 0
@@ -1326,7 +1327,7 @@ public class AnalysisEngine {
       if (startupDiagnosticAttempt != null) {
         startupDiagnosticAttempt.beforeTermination();
       }
-      this.process.destroyForcibly();
+      UnpackedNetworkCache.shared().stopping(this.process).destroyForcibly();
     }
     Lizzie.frame.requestProblemListRefresh();
   }
@@ -1999,6 +2000,7 @@ public class AnalysisEngine {
       boolean showProgressDialog,
       Runnable afterForegroundRestore,
       Runnable afterForegroundRestoreFailure) {
+    boolean retiredIdle = isNormalEnd && !hasRequestLifecycleInProgress(); // No batch of its own.
     Consumer<ForegroundRestoreResult> failedRequestCallback = failureCallback;
     AutomaticRequestUse use = automaticRequestUse;
     if (use != null) retireAutomaticQuickAnalysisRequest(use.identity);
@@ -2028,7 +2030,7 @@ public class AnalysisEngine {
     Runnable finishRestoreFailure = chainCallbacks(deliverFailure, afterForegroundRestoreFailure);
     boolean restorePending = releaseSharedForegroundLease(finishRestore, finishRestoreFailure);
     resumeForegroundAnalysisIfRequested();
-    Lizzie.frame.stopFlashBatch();
+    if (!retiredIdle) Lizzie.frame.stopFlashBatch();
     if (waitFrame != null || showProgressDialog) {
       javax.swing.SwingUtilities.invokeLater(
           () -> {
@@ -3055,7 +3057,7 @@ public class AnalysisEngine {
       if (startupDiagnosticAttempt != null) {
         startupDiagnosticAttempt.beforeTermination();
       }
-      process.destroy();
+      UnpackedNetworkCache.shared().stopping(process).destroy();
     }
   }
 

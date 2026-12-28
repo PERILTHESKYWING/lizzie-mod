@@ -105,6 +105,7 @@ final class ProgressFeatsPage extends ProgressPage {
     for (Ledger.Tally t : progress.ledger().tallies().values()) {
       if (t.steps().size() > then.getOrDefault(t.feat().name(), 0)) fresh.add(t.feat());
     }
+    if (fresh.isEmpty() && moved < 1) return; // those that are coming down go on
     stamping = fresh.size() > MOST ? fresh.subList(fresh.size() - MOST, fresh.size()) : fresh;
     if (isShowing() && !stamping.isEmpty()) enter();
   }

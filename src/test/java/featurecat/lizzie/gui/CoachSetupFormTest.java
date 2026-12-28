@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.opponent.OpponentStyles;
+import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryList;
+import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlTrainingConfig;
 import featurecat.lizzie.training.HumanThinkTime;
@@ -59,6 +62,16 @@ class CoachSetupFormTest {
     assertEquals(7.0, form.config().komi, "the 2027 rules");
     assertEquals("7", CoachSetupForm.komiText(7.0));
     assertEquals("6.5", CoachSetupForm.komiText(6.5));
+  }
+
+  @Test
+  void aPositionThatWasSetUpCanBePlayedFrom() {
+    BoardData empty = BoardData.empty(9, 9);
+    assertFalse(CoachSetupContext.hasPosition(new BoardHistoryList(empty)));
+
+    BoardData problem = BoardData.empty(9, 9);
+    problem.stones[40] = Stone.BLACK;
+    assertTrue(CoachSetupContext.hasPosition(new BoardHistoryList(problem)));
   }
 
   @Test
@@ -137,6 +150,23 @@ class CoachSetupFormTest {
     assertEquals(0, config.handicap);
     assertEquals(HumanSlTrainingConfig.PlayerColor.WHITE, config.playerColor);
     assertEquals(7.5, config.komi);
+  }
+
+  @Test
+  void withoutTheHandicapTheChosenColourIsBack() {
+    CoachSetupForm form = form(true);
+    form.restore(
+        HumanSlTrainingConfig.builder()
+            .playerColor(HumanSlTrainingConfig.PlayerColor.WHITE)
+            .handicap(2)
+            .build(),
+        true);
+    assertEquals(HumanSlTrainingConfig.PlayerColor.BLACK, form.config().playerColor);
+
+    form.selectFromCurrentPosition();
+    form.setEnabled(true); // looks at every control again, as after a change
+
+    assertEquals(HumanSlTrainingConfig.PlayerColor.WHITE, form.config().playerColor);
   }
 
   @Test

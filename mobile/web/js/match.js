@@ -26,6 +26,8 @@ export class Match {
     this.over = false;
     this.error = null;
     this.run = 0;
+    /** The position the AI was asked about, or where it was your turn. */
+    this.at = null;
     /** The human-like opponent, once its code is there. */
     this.coach = null;
     this.coaching = bot.kind === 'human' ? coach : null;
@@ -59,6 +61,7 @@ export class Match {
   async turn(kifu) {
     if (this.over) return;
     const node = kifu.current;
+    this.at = node;
     const run = ++this.run;
     const from = performance.now();
     this.held = null;
@@ -213,7 +216,7 @@ export class Match {
  * opened again since. Returns whether there was one.
  */
 export function takeBack(kifu, match = null) {
-  const back = () => kifu.undo() || (!!match && kifu.takeBack(match.from));
+  const back = () => kifu.undo() || (!!match && kifu.takeBack(match.from, match.own));
   const done = back();
   while (done && match && kifu.current.toMove === match.colour && back());
   return done;

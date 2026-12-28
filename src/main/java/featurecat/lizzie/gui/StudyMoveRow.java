@@ -67,7 +67,7 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
     boolean same = java.util.Objects.equals(word, this.word);
     this.word = word;
     this.color = color;
-    describe((number + " " + word + " " + points).strip());
+    tell();
     if (!same) StudyPanel.refresh(this);
   }
 
@@ -81,7 +81,12 @@ final class StudyMoveRow extends StudyPart implements StudyColumn.ByWidth {
 
   void setPoints(String value) {
     points = value;
+    tell();
     repaint();
+  }
+
+  private void tell() {
+    describe((number + " " + (word == null ? "" : word + " ") + points).strip());
   }
 
   /** Writes the word, or puts it there at once. */

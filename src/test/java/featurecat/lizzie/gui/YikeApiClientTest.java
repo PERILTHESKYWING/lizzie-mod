@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.gui.YikeApiClient.YikeLiveDetail;
@@ -131,5 +132,16 @@ class YikeApiClientTest {
     assertEquals("15d1693d60abd643f7c680175a52b2b9", headers.get("accesstoken"));
     assertEquals("-1", headers.get("usertoken"));
     assertEquals("web", headers.get("Platform"));
+  }
+
+  /** The end of a game by resignation changes nothing in Yike's SGF. */
+  @Test
+  void aGameThatEndsWithoutAnotherMoveIsNews() throws Exception {
+    String answer =
+        "{\"status\":0,\"result\":{\"status\":%d,\"game_result\":\"%s\",\"sgf\":\"(;B[pd])\"}}";
+    var playing = YikeApiClient.parseLiveDetail(String.format(answer, 2, ""));
+    var over = YikeApiClient.parseLiveDetail(String.format(answer, 3, "黑中盘胜"));
+    assertEquals("(;B[pd])", playing.withResult(playing.getSgf()));
+    assertNotEquals(playing.withResult(playing.getSgf()), over.withResult(over.getSgf()));
   }
 }
