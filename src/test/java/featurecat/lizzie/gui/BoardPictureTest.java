@@ -7,7 +7,6 @@ import featurecat.lizzie.ExtraMode;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.Leelaz;
-import featurecat.lizzie.analysis.MoveData;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
@@ -21,6 +20,7 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -56,7 +56,7 @@ class BoardPictureTest {
     c.analyzeUpdateIntervalCentisec = 10;
     c.extraMode = ExtraMode.Normal;
     c.boardStyle = Config.BOARD_STYLE_JAPANESE;
-    c.theme = new Theme();
+    c.theme = theme(Color.BLACK);
     c.uiFontName = Font.SANS_SERIF;
     c.fontName = Font.SANS_SERIF;
     c.usePureBoard = true;
@@ -135,6 +135,48 @@ class BoardPictureTest {
     assertEquals(Color.BLACK.getRGB(), at(draw(main, 400, 400), main.grid(), 4, 4));
   }
 
+  @Test
+  void theSmallBoardShowsTheTerritoryOfThePositionOnItWhileCandidatesAreHidden() throws Exception {
+    Config c = Lizzie.config;
+    c.showKataGoEstimate = true;
+    c.showKataGoEstimateOnSubbord = true;
+    c.showWhiteCandidates = false;
+    SubBoardRenderer small = new SubBoardRenderer(false);
+    LizzieFrame.subBoardRenderer = small;
+    // Black's area everywhere, as the engine says it: for the side to move
+    Lizzie.board.getData().estimateArray = Collections.nCopies(81, 1.0);
+    assertEquals(Color.BLACK.getRGB(), middle(draw(small, 200, 200), grid(small), 2, 2));
+
+    play(4, 4);
+
+    assertEquals(
+        Color.BLACK.getRGB(),
+        middle(draw(small, 200, 200), grid(small), 2, 2),
+        "White to move without an answer yet: still Black's area");
+
+    Lizzie.board.getData().estimateArray = Collections.nCopies(81, 1.0);
+    assertEquals(
+        Color.WHITE.getRGB(),
+        middle(draw(small, 200, 200), grid(small), 2, 2),
+        "the answer for this position says it is White's area");
+  }
+
+  @Test
+  void theSmallBoardHeldByTheMouseKeepsItsTerritory() throws Exception {
+    Config c = Lizzie.config;
+    c.showKataGoEstimate = true;
+    c.showKataGoEstimateOnSubbord = true;
+    SubBoardRenderer small = new SubBoardRenderer(false);
+    LizzieFrame.subBoardRenderer = small;
+    Lizzie.board.getData().estimateArray = Collections.nCopies(81, 1.0);
+    draw(small, 200, 200);
+
+    small.isMouseOver = true;
+    play(4, 4);
+
+    assertEquals(Color.BLACK.getRGB(), middle(draw(small, 200, 200), grid(small), 2, 2));
+  }
+
   /** A theme whose black stones are {@code black} and whose white stones are white. */
   private static Theme theme(Color black) {
     return new Theme() {
@@ -190,19 +232,15 @@ class BoardPictureTest {
     return new Rectangle(small.x + sizes[1], small.y + sizes[4], square, square);
   }
 
+  /** The colour next to the lines in the middle of a point. */
+  private static int middle(BufferedImage image, Rectangle grid, int x, int y) {
+    return image.getRGB(grid.x + grid.width * x + 2, grid.y + grid.height * y + 2);
+  }
+
   /** The colour a little below and right of the middle of a point, clear of most marks. */
   private static int at(BufferedImage image, Rectangle grid, int x, int y) {
     int off = grid.width * 3 / 10;
     return image.getRGB(grid.x + grid.width * x + off, grid.y + grid.height * y + off / 2);
-  }
-
-  private static MoveData candidate(String coordinate, int visits, double winrate) {
-    MoveData move = new MoveData();
-    move.coordinate = coordinate;
-    move.playouts = visits;
-    move.winrate = winrate;
-    move.variation = new ArrayList<>(List.of(coordinate));
-    return move;
   }
 
   /** A board that only keeps the position: nothing outside it is told about a move. */
