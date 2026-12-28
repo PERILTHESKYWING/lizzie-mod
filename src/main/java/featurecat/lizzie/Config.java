@@ -1828,7 +1828,7 @@ public class Config {
     selectAllowMoves = uiConfig.optInt("select-allow-moves", 999);
     selectAvoidMoves = uiConfig.optInt("select-avoid-moves", 999);
     selectAllowCustomMoves = uiConfig.optInt("select-allow-custom-moves", 5);
-    selectAvoidCustomMoves = uiConfig.optInt("select-allow-custom-moves", 5);
+    selectAvoidCustomMoves = uiConfig.optInt("select-avoid-custom-moves", 5);
     customLayout1 = uiConfig.optJSONObject("custom-layout-1");
     customLayout2 = uiConfig.optJSONObject("custom-layout-2");
 
