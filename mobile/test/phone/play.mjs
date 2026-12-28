@@ -454,6 +454,7 @@ const CHECKS = {
     await phone.page.evaluate(() => lizzie.go(lizzie.kifu.root.main));
     const twice = async (button) => {
       const box = await button.boundingBox();
+      const at = [box.x + box.width / 2, box.y + box.height / 2];
       await phone.page.touchscreen.tap(...at);
       await phone.page.touchscreen.tap(...at);
       await phone.page.waitForTimeout(400);
