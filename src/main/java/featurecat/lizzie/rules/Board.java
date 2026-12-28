@@ -123,6 +123,9 @@ public class Board {
   /** Whole positions the main engine is still being told; changed under the board's lock. */
   private volatile int pendingPositionRestores;
 
+  /** The game those positions belong to: whoever puts another one here tells the engine of it. */
+  private BoardHistoryList positionRestoreHistory;
+
   /** Whether the first of them found the main engine analysing; the last one starts it again. */
   private boolean analysingBeforeRestores;
 
@@ -2427,7 +2430,7 @@ public class Board {
         // this is the next move in history: walk into it so the redo's are kept
         history.next();
         if (Lizzie.config.playSound) Utils.playVoiceFile();
-        if (feedsEngine && pendingPositionRestores == 0) feedEngineForMainlineMove(color, "pass");
+        if (feedsEngine && !isPositionRestorePending()) feedEngineForMainlineMove(color, "pass");
 
         if (engine != null
             && Lizzie.frame.isPlayingAgainstLeelaz
@@ -2467,7 +2470,7 @@ public class Board {
         clearAfterMove();
       else history.addOrGoto(newState, newBranch);
       // update leelaz with pass
-      if (feedsEngine && pendingPositionRestores == 0) feedEngineForMainlineMove(color, "pass");
+      if (feedsEngine && !isPositionRestorePending()) feedEngineForMainlineMove(color, "pass");
 
       if (engine != null
           && Lizzie.frame.isPlayingAgainstLeelaz
@@ -2710,7 +2713,7 @@ public class Board {
             && !Lizzie.frame.isPlayingAgainstLeelaz
             && !Lizzie.leelaz.isInputCommand
             && !engineGamePlaying()
-            && pendingPositionRestores == 0) {
+            && !isPositionRestorePending()) {
           Lizzie.leelaz.playMove(color, convertCoordinatesToName(x, y));
         }
         //  modifyEnd(false);
@@ -2883,7 +2886,7 @@ public class Board {
           && !Lizzie.leelaz.isInputCommand
           && !engineGamePlaying()
           && !isEngineFollowTrialActive()
-          && pendingPositionRestores == 0) {
+          && !isPositionRestorePending()) {
         Lizzie.leelaz.playMove(color, convertCoordinatesToName(x, y), true, color.isWhite());
       }
       if (shouldLogLocalMovePlace) {
@@ -3902,7 +3905,8 @@ public class Board {
             try {
               skippedStaleOwner = mutation.restoreEngine();
             } catch (RuntimeException restoreFailure) {
-              failure = restoreFailure;
+              skippedStaleOwner = wasOvertaken(mutation.engineRestore);
+              if (!skippedStaleOwner) failure = restoreFailure;
             } finally {
               if (onMainEngine) finishPositionRestore(mutation.engineRestore, failure == null);
             }
@@ -4008,7 +4012,7 @@ public class Board {
         && !isCollectingReadBoardSync()
         && !isLoadingFile
         && !isEngineAlignmentPending()
-        && pendingPositionRestores == 0
+        && !isPositionRestorePending()
         && isPrimaryEngineReady();
   }
 
@@ -4241,14 +4245,29 @@ public class Board {
     try {
       if (!restore.execute()) restore.applySuccessfulDisposition();
       done = true;
+    } catch (RuntimeException failure) {
+      done = wasOvertaken(restore);
+      if (!done) throw failure;
     } finally {
       if (onMainEngine) finishPositionRestore(restore, done);
     }
   }
 
+  /** A newer position went to the engine before it had this one: nothing is wrong with it. */
+  private boolean wasOvertaken(HistoryNavigationRestore restore) {
+    return restore != null
+        && !restore.capturedPrimaryIsCurrent()
+        && isCapturedPrimaryReady(restore.primaryEngine);
+  }
+
+  private boolean isPositionRestorePending() {
+    return pendingPositionRestores > 0 && positionRestoreHistory == history;
+  }
+
   private synchronized boolean beginPositionRestore(HistoryNavigationRestore restore) {
-    if (restore.primaryEngine != Lizzie.leelaz) return false;
+    if (restore == null || restore.primaryEngine != Lizzie.leelaz) return false;
     analysingBeforeRestores = isAnalysingOrRestoring(restore.primaryEngine);
+    positionRestoreHistory = history;
     pendingPositionRestores++;
     return true;
   }
@@ -4267,7 +4286,8 @@ public class Board {
           || restore.skipSuccessfulDisposition
           || restore.capturedPrimaryIsCurrent()
           || Lizzie.board != this
-          || !belongsToCurrentHistory(restore.targetNode) // whoever changed the game tells it
+          || positionRestoreHistory != history
+          || !belongsToCurrentHistory(restore.targetNode)
           || restore.primaryEngine != Lizzie.leelaz
           || !shouldForwardHistoryNavigationToPrimaryEngine()) return;
       Leelaz engine = restore.primaryEngine;

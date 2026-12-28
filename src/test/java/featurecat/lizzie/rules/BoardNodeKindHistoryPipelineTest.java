@@ -4816,6 +4816,45 @@ class BoardNodeKindHistoryPipelineTest {
         });
   }
 
+  @Test
+  void aPositionOvertakenByANewerGameIsNoEngineFailure() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    TrackingLeelaz engine = (TrackingLeelaz) Lizzie.leelaz;
+    ch.qos.logback.classic.Logger log =
+        (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(Board.class);
+    ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> failures =
+        new ch.qos.logback.core.read.ListAppender<>();
+    failures.start();
+    log.addAppender(failures);
+    try {
+      activatePrimaryEngine(engine);
+      BoardHistoryList history =
+          SGFParser.parseSgf("(;SZ[3];B[aa];W[ba]AE[aa]AB[cc];B[bb];W[ac])", false);
+      while (history.previous().isPresent()) {}
+      Board board = Lizzie.board;
+      board.setHistory(history);
+
+      engine.blockNextLoadSgf();
+      SwingUtilities.invokeAndWait(
+          () -> {
+            for (int step = 0; step < 3; step++) board.nextMove(false);
+          });
+      engine.awaitBlockedLoadSgf();
+      board.setHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      engine.capturePositionRestore(null).execute(() -> engine.sendCommand("clear_board"));
+      engine.releaseBlockedLoadSgf();
+      awaitHistoryNavigationIdle(board);
+
+      assertTrue(engine.isLoaded());
+      assertEquals(List.of(), failures.list, "nobody is told that the engine failed");
+    } finally {
+      engine.releaseBlockedLoadSgf();
+      awaitHistoryNavigationIdle(Lizzie.board);
+      log.detachAppender(failures);
+      env.close();
+    }
+  }
+
   /**
    * The steps all come within one event, before the restore thread has told the engine anything.
    */
