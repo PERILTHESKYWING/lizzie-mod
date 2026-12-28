@@ -170,6 +170,7 @@ final class ReadAheadDrill implements Drill {
   /** The next question, or a wait for it. */
   private void next() {
     asking.drop();
+    engineFailed = false; // it gets another chance with every question
     int length = stairs().level();
     if (judged != null && judged.length() != length) judged = null;
     if (ready != null && ready.length() != length) ready = null;
