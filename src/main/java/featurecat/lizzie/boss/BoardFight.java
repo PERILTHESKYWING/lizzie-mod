@@ -33,6 +33,9 @@ public final class BoardFight implements Fight {
   /** The same in odds to win, for fights where the group decides the game. */
   private static final double ALONE_ODDS = 0.25;
 
+  /** So far ahead without the group, the player has got more for it than it was worth. */
+  private static final double TRADE = 3;
+
   /** A move more than this share of players find comes to mind by itself. */
   private static final double OBVIOUS = 0.4;
 
@@ -262,7 +265,7 @@ public final class BoardFight implements Fight {
     listener.accept(new Event.Look(reading, open));
     if (lost(reading) && !isKo()) {
       // What the player got for the group may be worth more than the group.
-      boolean traded = terms.life() && reading.lead() > 0;
+      boolean traded = terms.life() && reading.lead() >= TRADE;
       end(traded, traded ? Event.Why.TRADED : Event.Why.REACHED);
     } else if (movesLeft() == 0) {
       end(terms.life() ? bar > terms.even() : reading.lead() > 0, Event.Why.MOVES);

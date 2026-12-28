@@ -353,7 +353,7 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   Immortal (`ImmortalStones`: 9 stones at 3 dan, one fewer each rank). `TailFight` is the Fox: nine moves people of your rank fall for, a third of
   them honest (`TrickFinder`, first the player's own old mistakes). The bar only moves when the player's stone lands, "open" is what the boss just
   gave away; a verdict is looked at again with 4 times the visits. Life is the middle ownership of the group's stones with the boss to move, and
-  the group has to stay so for 5 of the player's moves (`Terms.hold`): the first version asked what lives if the player looks away once after
+  the group has to stay so for 4 of the player's moves (`Terms.hold`): the first version asked what lives if the player looks away once after
   KataGo's best move, and the bar jumped between 8% and 85% with every threat. The boss plays like its rank (`Replies`), never like KataGo but
   on the high summits.
 - Starts of the boss fights: `ChallengePool` looks for them in the player's own games while the mountain is open (`ChallengeFinder`: a group whose

@@ -169,14 +169,15 @@ final class BossCard extends JComponent {
   void blow(Fight of, Event.Blow what, double from) {
     looking = false;
     open = 0;
-    String words = BossWords.blow(of.boss(), what, of instanceof BoardFight b ? b.toHold() : 0);
+    int hold = of instanceof BoardFight b ? b.toHold() : 0;
+    String words = BossWords.blow(of.boss(), what, hold);
     Grade grade = what.turn().grade();
     if (!words.isEmpty()) {
       say(
           words,
           grade == Grade.ONLY
               ? XianjingStyle.BRASS
-              : what.to() >= what.from() ? XianjingStyle.CELADON : XianjingStyle.SEAL);
+              : hold > 0 || what.to() >= what.from() ? XianjingStyle.CELADON : XianjingStyle.SEAL);
     }
     double start = Double.isNaN(from) ? what.from() : from;
     motion.play(

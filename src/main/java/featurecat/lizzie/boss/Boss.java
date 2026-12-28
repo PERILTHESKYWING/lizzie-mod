@@ -45,7 +45,7 @@ public enum Boss {
   Terms terms() {
     return switch (this) {
       case FOX -> null;
-      case TIGER, DRAGON -> new Terms(true, 0.85, 0.1, 5, 35);
+      case TIGER, DRAGON -> new Terms(true, 0.85, 0.1, 4, 35);
       case TORTOISE -> new Terms(false, 1, -30, 1, 40);
       case MONKEY -> new Terms(false, 30, -30, 1, 40);
       case RIVAL -> new Terms(false, 25, -40, 1, 40);

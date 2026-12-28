@@ -147,12 +147,12 @@ class BoardFightTest {
     fight.start();
     play(fight, 1, 0);
     assertEquals(1, fight.held(), "the first move did not kill it");
-    assertEquals(4, fight.toHold());
-    assertEquals(0.2, fight.progress(), 1e-9);
+    assertEquals(3, fight.toHold());
+    assertEquals(0.25, fight.progress(), 1e-9);
     assertEquals(new Event.Stage(1), last(Event.Stage.class));
-    play(fight, 2, 3, 4);
+    play(fight, 2, 3);
     assertFalse(kataGo.asked.stream().anyMatch(q -> q.getInt("maxVisits") == 40));
-    play(fight, 5);
+    play(fight, 4);
     assertFalse(has(Event.End.class), "the stage shows the last blow first");
     assertTrue(
         kataGo.asked.stream().anyMatch(q -> q.getInt("maxVisits") == 40), "a longer look first");
