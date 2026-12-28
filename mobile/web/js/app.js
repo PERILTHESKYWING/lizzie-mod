@@ -1154,7 +1154,16 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('pagehide', () => saveNow());
-new ResizeObserver(() => refresh()).observe($('app'));
+/** All the menus are in one row, also on a phone whose letters are wide. */
+function fitMenus() {
+  const bar = $('menubar');
+  bar.style.fontSize = '';
+  for (let size = 14.5; size >= 11 && bar.scrollWidth > bar.clientWidth; size -= 0.5) bar.style.fontSize = `${size}px`;
+}
+new ResizeObserver(() => {
+  fitMenus();
+  refresh();
+}).observe($('app'));
 /* iOS moves the page up for its keyboard, and may leave it there when the keyboard is gone */
 const level = () => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement ? document.activeElement.tagName : '')) return;

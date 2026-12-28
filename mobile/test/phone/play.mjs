@@ -1,7 +1,7 @@
 /**
  * Uses the app's own screens the way a finger does, with a KataGo that only makes things up: what no test of a single
  * file can see. open.mjs runs it after its own checks; `node play.mjs` runs it alone, `node play.mjs undo` only the ones
- * with that in their name.
+ * with that in their name, and SLOW=4 makes the browser four times slower.
  */
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +42,7 @@ class Phone {
 
   /** Waits until this holds in the page. */
   until(what, of) {
-    return this.page.waitForFunction(what, of, { timeout: 5000 });
+    return this.page.waitForFunction(what, of, { timeout: 30_000 });
   }
 
   async where(point) {
@@ -198,8 +198,11 @@ const CHECKS = {
 
   'every menu can be opened and read, upright and turned': async (phone) => {
     const { page } = phone;
+    /* letters as wide as they come */
+    await page.addStyleTag({ content: 'body { font-family: "DejaVu Sans", Verdana, sans-serif }' });
     for (const [width, height] of [[393, 760], [375, 667], [760, 393], [667, 375]]) {
       await page.setViewportSize({ width, height });
+      await page.waitForTimeout(100);
       const where = `at ${width} x ${height}`;
       for (const name of await page.locator('#menubar button').allTextContents()) {
         const button = `#menubar button:text-is("${name}")`;
@@ -207,7 +210,9 @@ const CHECKS = {
         const [right, hidden, broken] = await page.evaluate(() => {
           const menu = document.querySelector('.menu');
           return [Math.max(...[...document.querySelectorAll('#menubar button, .menu')].map((e) => e.getBoundingClientRect().right)),
-            menu.scrollHeight - menu.clientHeight, [...menu.querySelectorAll('span')].filter((e) => e.offsetHeight > 30).map((e) => e.textContent)];
+            menu.scrollHeight - menu.clientHeight,
+            /* two lines only where the menu is as wide as the screen */
+            [...menu.querySelectorAll('span')].filter((e) => e.offsetHeight > 30 && menu.offsetWidth < innerWidth - 9).map((e) => e.textContent)];
         });
         assert.ok(right < width + 1, `${name} goes over the edge ${where}`);
         assert.deepEqual(broken, [], `lines of ${name} ${where}`);
@@ -340,6 +345,8 @@ const CHECKS = {
 
   'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
     const { page } = phone;
+    /* a card that slides in is lower for a moment */
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(async () => {
       await lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp];B[jj];W[qj])');
       await lizzie.study.load();
@@ -475,6 +482,7 @@ export async function play(browser, only = '') {
     await context.addInitScript(() => { localStorage.lizzie ||= JSON.stringify({ quick: false }); });
     const phone = new Phone(await context.newPage());
     try {
+      if (process.env.SLOW) await (await context.newCDPSession(phone.page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
       await phone.start();
       await check(phone);
       assert.deepEqual(phone.broke, []);
