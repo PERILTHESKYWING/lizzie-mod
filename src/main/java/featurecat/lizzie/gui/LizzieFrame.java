@@ -4401,7 +4401,7 @@ public class LizzieFrame extends JFrame {
     boolean oriSound = Lizzie.config.playSound;
     Lizzie.config.playSound = false;
     for (File file : files) {
-      Lizzie.board.isLoadingFile = true;
+      isEnginePKSgfStart = Lizzie.board.isLoadingFile = true; // no quick analysis of this one
       if (!loadFile(file, true, true)) continue;
       SgfWinLossList sgfWinLoss = new SgfWinLossList();
       sgfWinLoss.SgfNumber = enginePKSgfString.size();
