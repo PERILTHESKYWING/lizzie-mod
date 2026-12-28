@@ -2608,8 +2608,18 @@ class AnalysisEngineRequestTest {
     // Captured same-session interval1/10000 responses: zhizi-finite-02-interval1/gtp.jsonl:48,62.
     List<String> payloads =
         List.of(
-            "info move D16 visits 2 edgeVisits 2 utility 0.302024 winrate 0.649161 scoreMean 0.942547 scoreStdev 12.9215 scoreLead 0.942547 scoreSelfplay 1.48592 prior 0.303762 lcb 0.109765 utilityLcb -1.20828 weight 6.4315 order 0 pv D16 Q16 rootInfo visits 4 utility 0.300658 winrate 0.64796 scoreMean 0.901886 scoreStdev 12.9778 scoreLead 0.901886 scoreSelfplay 1.47476 weight 12.6758 rawStWrError 0.0385319 rawStScoreError 0.357069 rawVarTimeLeft 57.3263",
-            "info move D16 visits 9 edgeVisits 9 utility 0.302071 winrate 0.646977 scoreMean 0.956443 scoreStdev 13.0187 scoreLead 0.956443 scoreSelfplay 1.50381 prior 0.303762 lcb 0.615269 utilityLcb 0.213288 weight 28.8412 order 0 pv D16 C4 Q16 rootInfo visits 17 utility 0.296664 winrate 0.64552 scoreMean 0.930724 scoreStdev 13.0863 scoreLead 0.930724 scoreSelfplay 1.48404 weight 54.6925 rawStWrError 0.0385319 rawStScoreError 0.357069 rawVarTimeLeft 57.3263");
+            "info move D16 visits 2 edgeVisits 2 utility 0.302024 winrate 0.649161 scoreMean"
+                + " 0.942547 scoreStdev 12.9215 scoreLead 0.942547 scoreSelfplay 1.48592 prior"
+                + " 0.303762 lcb 0.109765 utilityLcb -1.20828 weight 6.4315 order 0 pv D16 Q16"
+                + " rootInfo visits 4 utility 0.300658 winrate 0.64796 scoreMean 0.901886"
+                + " scoreStdev 12.9778 scoreLead 0.901886 scoreSelfplay 1.47476 weight 12.6758"
+                + " rawStWrError 0.0385319 rawStScoreError 0.357069 rawVarTimeLeft 57.3263",
+            "info move D16 visits 9 edgeVisits 9 utility 0.302071 winrate 0.646977 scoreMean"
+                + " 0.956443 scoreStdev 13.0187 scoreLead 0.956443 scoreSelfplay 1.50381 prior"
+                + " 0.303762 lcb 0.615269 utilityLcb 0.213288 weight 28.8412 order 0 pv D16 C4 Q16"
+                + " rootInfo visits 17 utility 0.296664 winrate 0.64552 scoreMean 0.930724"
+                + " scoreStdev 13.0863 scoreLead 0.930724 scoreSelfplay 1.48404 weight 54.6925"
+                + " rawStWrError 0.0385319 rawStScoreError 0.357069 rawVarTimeLeft 57.3263");
     for (int i = 0; i < payloads.size(); i++) {
       try (PreparationFixture fixture = new PreparationFixture(true)) {
         fixture.start();
@@ -2773,6 +2783,101 @@ class AnalysisEngineRequestTest {
       assertEquals(1, foreground.notPonderingCalls);
       assertEquals(1, foreground.ponderCalls);
       assertTrue(foreground.pondering);
+    }
+  }
+
+  @Test
+  void cancelledRequestLetsTheBoardsEngineThinkOnAlsoAfterItWasAskedTwice() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      boardWithHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      PonderTrackingLeelaz foreground = allocate(PonderTrackingLeelaz.class);
+      foreground.pondering = true;
+      Lizzie.leelaz = foreground;
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      setField(
+          AnalysisEngine.class,
+          engine,
+          "purpose",
+          AnalysisResourceCoordinator.Purpose.USER_QUICK_ANALYSIS);
+      Lizzie.frame.analysisEngine = engine;
+
+      invokeAnalysisEnginePrepareRequestState(engine, true);
+      invokeAnalysisEnginePrepareRequestState(engine, true);
+      assertFalse(foreground.pondering);
+      Lizzie.frame.isBatchAna = true;
+      Lizzie.frame.isBatchAnalysisMode = true;
+      Lizzie.frame.cancelFlashAnalysis();
+
+      assertTrue(foreground.pondering);
+      assertEquals(1, engine.normalQuitCount);
+      assertFalse(Lizzie.frame.isBatchAna);
+      assertFalse(Lizzie.frame.isBatchAnalysisMode);
+    }
+  }
+
+  @Test
+  void crashedEngineEndsTheBatchAndLetsTheBoardsEngineThinkOn() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      boardWithHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      PonderTrackingLeelaz foreground = allocate(PonderTrackingLeelaz.class);
+      foreground.pondering = true;
+      Lizzie.leelaz = foreground;
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      setField(
+          AnalysisEngine.class,
+          engine,
+          "purpose",
+          AnalysisResourceCoordinator.Purpose.USER_QUICK_ANALYSIS);
+      setField(AnalysisEngine.class, engine, "isPreLoad", true);
+      setField(
+          AnalysisEngine.class,
+          engine,
+          "inputStream",
+          new java.io.BufferedReader(new java.io.StringReader("")));
+      Lizzie.frame.analysisEngine = engine;
+      invokeAnalysisEnginePrepareRequestState(engine, true);
+      Lizzie.frame.isBatchAna = true;
+      Lizzie.frame.isBatchAnalysisMode = true;
+
+      java.lang.reflect.Method read = AnalysisEngine.class.getDeclaredMethod("read");
+      read.setAccessible(true);
+      read.invoke(engine);
+      javax.swing.SwingUtilities.invokeAndWait(() -> {});
+
+      assertTrue(foreground.pondering);
+      assertFalse(Lizzie.frame.isBatchAna);
+      assertFalse(Lizzie.frame.isBatchAnalysisMode);
+    }
+  }
+
+  @Test
+  void progressReachesTheEndWhenTheBoardsEngineWasDeeperOnAMove() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      Lizzie.config.enableLizzieCache = true;
+      BoardHistoryNode node = singleUnanalyzedMoveNode();
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      TrackingWaitForAnalysis waitFrame = allocate(TrackingWaitForAnalysis.class);
+      engine.waitFrame = waitFrame;
+      assertTrue(engine.sendRequest(node));
+      // Meanwhile the board's engine has searched this very position longer.
+      node.getData().setPlayouts(5000);
+
+      engine.parseResult(analysisResult(1, 20, 55.0));
+
+      assertEquals(5000, node.getData().getPlayouts());
+      assertEquals(waitFrame.totalMoves, waitFrame.currentMove);
+      assertEquals(1, waitFrame.totalMoves);
+    }
+  }
+
+  @Test
+  void gameWithAnOddKomiIsAnalysedWithTheNearestOneKataGoTakes() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      BoardHistoryNode node = singleUnanalyzedMoveNode();
+      Lizzie.board.getHistory().getGameInfo().setKomiNoMenu(7.3);
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      assertTrue(engine.sendRequest(node));
+      assertEquals(7.5, new JSONObject(engine.sentCommands.get(0)).getDouble("komi"));
     }
   }
 
@@ -3532,7 +3637,8 @@ class AnalysisEngineRequestTest {
       assertEquals(
           1,
           requested,
-          "missing-mainline completion is a preservation path and should not reanalyze cached nodes.");
+          "missing-mainline completion is a preservation path and should not reanalyze cached"
+              + " nodes.");
       assertEquals(1, engine.requestCount());
       assertEquals(List.of(2), engine.singleRequest().getJSONArray("analyzeTurns").toList());
     }
@@ -3662,7 +3768,8 @@ class AnalysisEngineRequestTest {
       assertEquals(
           1,
           analyzed.getPlayouts(),
-          "always override should bypass cache guards even when the new flash result has fewer visits.");
+          "always override should bypass cache guards even when the new flash result has fewer"
+              + " visits.");
       assertEquals(77.0, analyzed.winrate, 0.0001);
       assertFalse("cached-analysis".equals(analyzed.engineName));
     }
@@ -4173,7 +4280,8 @@ class AnalysisEngineRequestTest {
       assertEquals(
           8,
           countCommandStartingWith(engine.sentCommands, "play "),
-          "long remote quick curves should jump to sparse overview points first so users see a graph quickly.");
+          "long remote quick curves should jump to sparse overview points first so users see a"
+              + " graph quickly.");
       assertTrue(lastCommand(engine.sentCommands).endsWith("maxmoves 1 rootInfo true"));
       waitForMovelistRefreshThreads();
     }
@@ -4725,10 +4833,12 @@ class AnalysisEngineRequestTest {
       assertEquals(
           "clear_board",
           leelaz.sentCommands.get(0),
-          "closed-engine restore should still clear the engine before restoring removed-stone history.");
+          "closed-engine restore should still clear the engine before restoring removed-stone"
+              + " history.");
       assertTrue(
           leelaz.sentCommands.get(1).startsWith("loadsgf "),
-          "removed-stone history should restore from the latest snapshot boundary through loadsgf.");
+          "removed-stone history should restore from the latest snapshot boundary through"
+              + " loadsgf.");
       assertEquals(
           List.of("WHITE:B3"),
           leelaz.playedMoves,
@@ -4736,7 +4846,8 @@ class AnalysisEngineRequestTest {
       assertArrayEquals(
           finalStones,
           leelaz.copyStones(),
-          "closed-engine restore should keep the final board exact after a removed-stone boundary.");
+          "closed-engine restore should keep the final board exact after a removed-stone"
+              + " boundary.");
     }
   }
 
