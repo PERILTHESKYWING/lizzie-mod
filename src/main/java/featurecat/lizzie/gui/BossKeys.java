@@ -77,8 +77,8 @@ final class BossKeys {
   }
 
   /** Whether an area touches one that can be pressed. */
-  boolean isOn(Rectangle area) {
-    return keys.stream().anyMatch(key -> key.area().intersects(area));
+  boolean isOn(Rectangle a) {
+    return keys.stream().anyMatch(key -> key.area().intersects(a.x, a.y, a.width, a.height));
   }
 
   /** How wide a button with these words is. */
