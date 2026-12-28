@@ -2371,6 +2371,48 @@ class EngineManagerEngineGameStateMachineTest {
   }
 
   @Test
+  void moverRestsBeforeTheOpponentIsAskedForItsMove() throws Exception {
+    Lizzie.board = recordingBoard();
+    Lizzie.config.enginePkPonder = false;
+    List<String> sent = new CopyOnWriteArrayList<>();
+    black.bindLiveRuntime(new NamedCommandLog("black", sent));
+    white.bindLiveRuntime(new NamedCommandLog("white", sent));
+    EngineManager.EngineGameOwnerTransaction transaction =
+        activeTransaction(installManager(), EngineGamePlans.harness(0, 1, true), black, 0);
+    assertTrue(black.genmoveForPk("B", transaction));
+    int genmoveId = Integer.parseInt(sent.get(sent.size() - 1).split(" ")[1]);
+    sent.clear();
+
+    black.parseEngineGameLineForTest("=" + genmoveId + " D4");
+
+    // A quick opponent can answer at once, and then nothing more may be sent for the old turn.
+    assertEquals(
+        List.of("white play B D4", "black name", "white genmove W"),
+        sent.stream().map(line -> line.replaceFirst(" \\d+", "")).toList());
+  }
+
+  private static final class NamedCommandLog extends OutputStream {
+    private final String engine;
+    private final List<String> sent;
+    private final ByteArrayOutputStream line = new ByteArrayOutputStream();
+
+    private NamedCommandLog(String engine, List<String> sent) {
+      this.engine = engine;
+      this.sent = sent;
+    }
+
+    @Override
+    public void write(int next) {
+      if (next != '\n') {
+        line.write(next);
+        return;
+      }
+      sent.add(engine + " " + line.toString().trim());
+      line.reset();
+    }
+  }
+
+  @Test
   void opponentPlayErrorFailsExactGameAndCancelsQueuedNextGenmove() throws Exception {
     RecordingBoard board = recordingBoard();
     Lizzie.board = board;
