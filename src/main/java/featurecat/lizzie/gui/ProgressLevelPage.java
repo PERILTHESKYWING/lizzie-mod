@@ -97,6 +97,7 @@ final class ProgressLevelPage extends ProgressPage {
     build();
     before = data.level();
     grows = true;
+    revalidate(); // the list of games is longer or shorter
     play(700);
   }
 
