@@ -201,7 +201,6 @@ public class ConfigDialog2 extends JDialog {
   private javax.swing.Timer settingHighlightTimer;
   private javax.swing.Timer settingNavigationLayoutTimer;
   private boolean disposed;
-  private boolean syncingShowCommentControl = false;
 
   javax.swing.Timer timer;
   // UI Tab
@@ -578,14 +577,6 @@ public class ConfigDialog2 extends JDialog {
     lblShowCaptured.setBounds(10, 52, 221, 16);
     uiTab.add(lblShowCaptured);
     chkShowCaptured = new JCheckBox("");
-    chkShowCaptured.addChangeListener(
-        new ChangeListener() {
-          public void stateChanged(ChangeEvent e) {
-            if (chkShowCaptured.isSelected() != Lizzie.config.showCaptured) {
-              Lizzie.config.toggleShowCaptured();
-            }
-          }
-        });
     chkShowCaptured.setBounds(237, 50, 38, 23);
     uiTab.add(chkShowCaptured);
 
@@ -593,14 +584,6 @@ public class ConfigDialog2 extends JDialog {
     lblShowWinrate.setBounds(10, 78, 228, 16);
     uiTab.add(lblShowWinrate);
     chkShowWinrate = new JCheckBox("");
-    chkShowWinrate.addChangeListener(
-        new ChangeListener() {
-          public void stateChanged(ChangeEvent e) {
-            if (chkShowWinrate.isSelected() != Lizzie.config.showWinrateGraph) {
-              Lizzie.config.toggleShowWinrate();
-            }
-          }
-        });
     chkShowWinrate.setBounds(237, 76, 45, 23);
     uiTab.add(chkShowWinrate);
 
@@ -609,14 +592,6 @@ public class ConfigDialog2 extends JDialog {
     lblShowVariationGraph.setBounds(312, 52, 214, 16);
     uiTab.add(lblShowVariationGraph);
     chkShowVariationGraph = new JCheckBox("");
-    chkShowVariationGraph.addChangeListener(
-        new ChangeListener() {
-          public void stateChanged(ChangeEvent e) {
-            if (chkShowVariationGraph.isSelected() != Lizzie.config.showVariationGraph) {
-              Lizzie.config.toggleShowVariationGraph();
-            }
-          }
-        });
     chkShowVariationGraph.setBounds(532, 50, 57, 23);
     uiTab.add(chkShowVariationGraph);
 
@@ -628,14 +603,6 @@ public class ConfigDialog2 extends JDialog {
     chkShowComment = new JCheckBox("");
     chkShowComment.setToolTipText(
         resourceBundle.getString("LizzieConfig.title.showComment.tooltip"));
-    chkShowComment.addChangeListener(
-        new ChangeListener() {
-          public void stateChanged(ChangeEvent e) {
-            if (syncingShowCommentControl) return;
-            Lizzie.config.setShowComment(chkShowComment.isSelected());
-            syncShowCommentControl();
-          }
-        });
     chkShowComment.setBounds(532, 76, 57, 23);
     uiTab.add(chkShowComment);
 
@@ -644,14 +611,6 @@ public class ConfigDialog2 extends JDialog {
     lblShowSubBoard.setBounds(608, 25, 223, 16);
     uiTab.add(lblShowSubBoard);
     chkShowSubBoard = new JCheckBox("");
-    chkShowSubBoard.addChangeListener(
-        new ChangeListener() {
-          public void stateChanged(ChangeEvent e) {
-            if (chkShowSubBoard.isSelected() != Lizzie.config.showSubBoard) {
-              Lizzie.config.toggleShowSubBoard();
-            }
-          }
-        });
     chkShowSubBoard.setBounds(837, 23, 26, 23);
     uiTab.add(chkShowSubBoard);
 
@@ -660,14 +619,6 @@ public class ConfigDialog2 extends JDialog {
     lblShowStatus.setBounds(608, 52, 223, 16);
     uiTab.add(lblShowStatus);
     chkShowStatus = new JCheckBox("");
-    chkShowStatus.addChangeListener(
-        new ChangeListener() {
-          public void stateChanged(ChangeEvent e) {
-            if (chkShowStatus.isSelected() != Lizzie.config.showStatus) {
-              Lizzie.config.toggleShowStatus();
-            }
-          }
-        });
     chkShowStatus.setBounds(837, 50, 26, 23);
     uiTab.add(chkShowStatus);
 
@@ -676,14 +627,6 @@ public class ConfigDialog2 extends JDialog {
     lblShowCoordinates.setBounds(608, 104, 223, 16);
     uiTab.add(lblShowCoordinates);
     chkShowCoordinates = new JCheckBox("");
-    chkShowCoordinates.addChangeListener(
-        new ChangeListener() {
-          public void stateChanged(ChangeEvent e) {
-            if (chkShowCoordinates.isSelected() != Lizzie.config.showCoordinates) {
-              Lizzie.config.toggleCoordinates();
-            }
-          }
-        });
     chkShowCoordinates.setBounds(837, 102, 26, 23);
     uiTab.add(chkShowCoordinates);
 
@@ -799,14 +742,6 @@ public class ConfigDialog2 extends JDialog {
     comboSuggestionColorRatio.setBounds(Lizzie.config.isChinese ? 201 : 221, 395, 66, 23);
     uiTab.add(comboSuggestionColorRatio);
     comboSuggestionColorRatio.setSelectedIndex(Lizzie.config.suggestionColorRatio - 1);
-    comboSuggestionColorRatio.addItemListener(
-        new ItemListener() {
-          public void itemStateChanged(final ItemEvent e) {
-            Lizzie.config.suggestionColorRatio = comboSuggestionColorRatio.getSelectedIndex() + 1;
-            Lizzie.config.uiConfig.put(
-                "suggestion-color-ratio", Lizzie.config.suggestionColorRatio);
-          }
-        });
 
     JLabel lblAppendWinrateToComment =
         new JLabel(
@@ -4289,14 +4224,9 @@ public class ConfigDialog2 extends JDialog {
                 "LizzieConfig.title.showComment.autoHidden.tooltip",
                 "四方图和双引擎布局会自动隐藏评论/问题手面板。切回普通布局后可以重新打开。")
             : resourceBundle.getString("LizzieConfig.title.showComment.tooltip");
-    syncingShowCommentControl = true;
-    try {
-      chkShowComment.setSelected(Lizzie.config.showComment);
-      chkShowComment.setEnabled(!autoHiddenByMode);
-      chkShowComment.setToolTipText(tooltip);
-    } finally {
-      syncingShowCommentControl = false;
-    }
+    chkShowComment.setSelected(Lizzie.config.showComment);
+    chkShowComment.setEnabled(!autoHiddenByMode);
+    chkShowComment.setToolTipText(tooltip);
   }
 
   private void modernizeComponentTree(Component component) {
@@ -6400,6 +6330,19 @@ public class ConfigDialog2 extends JDialog {
     }
   }
 
+  /** The menu's own switches, for what each panel needs besides its flag (leaving minimal mode). */
+  private void toggleChangedPanels() {
+    Config config = Lizzie.config;
+    if (chkShowCaptured.isSelected() != config.showCaptured) config.toggleShowCaptured();
+    if (chkShowWinrate.isSelected() != config.showWinrateGraph) config.toggleShowWinrate();
+    if (chkShowVariationGraph.isSelected() != config.showVariationGraph)
+      config.toggleShowVariationGraph();
+    if (chkShowSubBoard.isSelected() != config.showSubBoard) config.toggleShowSubBoard();
+    if (chkShowStatus.isSelected() != config.showStatus) config.toggleShowStatus();
+    config.suggestionColorRatio = comboSuggestionColorRatio.getSelectedIndex() + 1;
+    config.uiConfig.put("suggestion-color-ratio", config.suggestionColorRatio);
+  }
+
   private void finalizeEditedBlunderColors() {
     if (tblBlunderNodes == null) return;
     TableCellEditor editor = tblBlunderNodes.getCellEditor();
@@ -6669,12 +6612,8 @@ public class ConfigDialog2 extends JDialog {
           Utils.txtFieldDoubleValue(txtMinPlayoutRatioForStats) / 100;
       Lizzie.config.uiConfig.put(
           "min-playout-ratio-for-stats", Lizzie.config.minPlayoutRatioForStats);
-      Lizzie.config.showCaptured = chkShowCaptured.isSelected();
-      Lizzie.config.showWinrateGraph = chkShowWinrate.isSelected();
-      Lizzie.config.showVariationGraph = chkShowVariationGraph.isSelected();
+      toggleChangedPanels();
       boolean requestedShowComment = chkShowComment.isSelected();
-      Lizzie.config.showSubBoard = chkShowSubBoard.isSelected();
-      Lizzie.config.showStatus = chkShowStatus.isSelected();
       Lizzie.config.showCoordinates = chkShowCoordinates.isSelected();
       Lizzie.config.setShowComment(requestedShowComment);
       syncShowCommentControl();
