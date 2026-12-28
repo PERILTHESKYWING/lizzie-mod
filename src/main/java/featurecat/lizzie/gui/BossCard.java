@@ -206,7 +206,7 @@ final class BossCard extends JComponent {
     int pad = 28;
     int width = getWidth() - 2 * pad;
     Boss boss = fight.boss();
-    write(g, BossWords.name(boss), true, 24, XianjingStyle.PAPER, pad, 40);
+    write(g, BossWords.name(fight), true, 24, XianjingStyle.PAPER, pad, 40);
     if (!result.isEmpty()) {
       int big = fitting(g, result, 44, width);
       write(g, result, true, big, XianjingStyle.PAPER, pad, 96);

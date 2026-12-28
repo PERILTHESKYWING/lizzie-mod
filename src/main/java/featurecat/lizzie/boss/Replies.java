@@ -15,7 +15,8 @@ import java.util.function.DoubleSupplier;
 
 /**
  * The boss's move: drawn from what players of the mountain's rank play, with the boss's own
- * character, and less often the more it loses. The Immortal plays KataGo's best move.
+ * character, and less often the more it loses. The Immortal of the higher mountains plays KataGo's
+ * best move.
  */
 final class Replies {
   /**
@@ -30,13 +31,15 @@ final class Replies {
   private final OpponentStyle style;
   private final boolean strongest;
   private final DoubleSupplier random;
+  private final Manner manner;
 
   /**
    * The boss's own.
    *
+   * @param manner how the boss's own moves differ from those of its rank
    * @param random uniform in [0, 1)
    */
-  Replies(Challenge challenge, DoubleSupplier random) {
+  Replies(Challenge challenge, Manner manner, DoubleSupplier random) {
     this(
         switch (challenge.boss()) {
           case TIGER, DRAGON -> new NearStyle(challenge.target());
@@ -44,13 +47,16 @@ final class Replies {
           case TORTOISE -> OpponentStyles.SOLID;
           default -> OpponentStyles.NATURAL;
         },
-        challenge.boss() == Boss.IMMORTAL,
+        challenge.boss() == Boss.IMMORTAL && ImmortalStones.isKataGo(challenge.level()),
+        manner,
         random);
   }
 
-  private Replies(OpponentStyle style, boolean strongest, DoubleSupplier random) {
+  private Replies(
+      OpponentStyle style, boolean strongest, Manner manner, DoubleSupplier random) {
     this.style = style;
     this.strongest = strongest;
+    this.manner = manner;
     this.random = random;
   }
 
@@ -60,7 +66,7 @@ final class Replies {
   static Replies ofPlayer(Challenge challenge, DoubleSupplier random) {
     OpponentStyle style =
         challenge.target().isEmpty() ? OpponentStyles.NATURAL : new NearStyle(challenge.target());
-    return new Replies(style, false, random);
+    return new Replies(style, false, Manner.USUAL, random);
   }
 
   /**
@@ -78,6 +84,7 @@ final class Replies {
     double[] human = answer.human();
     // Nothing is left to play for, or nobody knows what people play here.
     if (first < 0 || strongest || human.length == 0) return first;
+    human = manner.odds(position, human);
     byte colour = position.isBlackToMove() ? GoPosition.BLACK : GoPosition.WHITE;
     double most = 0;
     for (int p = 0; p < width * height; p++) most = Math.max(most, human[p]);

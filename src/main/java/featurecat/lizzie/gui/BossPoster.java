@@ -123,7 +123,7 @@ final class BossPoster extends JPanel {
   private String about() {
     if (!climb.isOpen(boss)) return StudyTexts.get("Boss.closed");
     if (start == null) return StudyTexts.get("Boss." + boss.id() + ".none");
-    return StudyTexts.get("Boss." + boss.id() + ".about");
+    return BossWords.about(boss, start.from());
   }
 
   /** What became of others who stood here, or how often the player did. */

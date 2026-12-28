@@ -7,6 +7,18 @@ import featurecat.lizzie.boss.Challenge;
 import featurecat.lizzie.boss.ChallengeFinder;
 import featurecat.lizzie.boss.ChallengePool;
 import featurecat.lizzie.boss.Fight;
+import featurecat.lizzie.boss.Manner;
+import featurecat.lizzie.boss.Mirror;
+import featurecat.lizzie.boss.RivalFinder;
+import featurecat.lizzie.explorer.OpeningDatabase;
+import featurecat.lizzie.ghost.Ghost;
+import featurecat.lizzie.ghost.GhostMaker;
+import featurecat.lizzie.practice.GameShelf;
+import featurecat.lizzie.study.StudyRank;
+import java.util.EnumSet;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import featurecat.lizzie.boss.TailFight;
 import featurecat.lizzie.boss.Trick;
 import featurecat.lizzie.boss.TrickFinder;
@@ -34,8 +46,10 @@ final class BossArena {
    * @param last the stone played last, or {@link GoPosition#PASS}
    * @param target the group they fight for, or nothing
    * @param chance how many of 100 players of the rank win it, 0 when nobody knows
+   * @param from the start as it was found, or null for the Fox
    */
-  record Start(GoPosition position, int last, Set<Integer> target, int chance) {}
+  record Start(
+      GoPosition position, int last, Set<Integer> target, int chance, Challenge from) {}
 
   /** How long KataGo looks at a move of a fight. */
   private static final int VISITS = 100;
@@ -47,8 +61,15 @@ final class BossArena {
   private final BossBook book;
   private final ChallengePool pool;
   private final TrickFinder tricks;
+  private final RivalFinder rivals;
+  private final GhostMaker ghosts;
   private final Map<Boss, Fight> next = new EnumMap<>(Boss.class);
-  private boolean tricking;
+
+  /** Who is being looked for. */
+  private final Set<Boss> away = EnumSet.noneOf(Boss.class);
+
+  private StudyEngine.Job job = new StudyEngine.Job();
+  private Mirror mirror;
   private int level = -1;
   private Runnable news = () -> {};
 
@@ -76,6 +97,21 @@ final class BossArena {
             desk.puzzles(),
             new TrickMaker(desk.engine(), desk.lens(), VISITS),
             Math::random);
+    this.rivals = new RivalFinder(desk.myGames(), desk.engine());
+    this.ghosts = new GhostMaker(desk.myGames(), new NoLibrary());
+  }
+
+  /** The Mirror learns from the player only. */
+  private static final class NoLibrary implements GameShelf.Library {
+    @Override
+    public void games(Consumer<List<OpeningDatabase.GameRef>> result) {
+      result.accept(List.of());
+    }
+
+    @Override
+    public String record(int id) {
+      return null;
+    }
   }
 
   private static List<PlayedGame> games(PracticeDesk desk) {
@@ -98,35 +134,61 @@ final class BossArena {
 
   /** The player is on the mountain of this rank: everybody gets ready. */
   void open(int level) {
-    if (this.level != level) next.clear();
+    if (this.level != level) {
+      next.clear();
+      close();
+    }
+    if (job.isCancelled()) job = new StudyEngine.Job();
     this.level = level;
     pool.open(level, failure -> SwingUtilities.invokeLater(news));
-    if (!tricking && !next.containsKey(Boss.FOX) && !isWaiting(Boss.FOX)) lookForTricks();
+    look(Boss.FOX, () -> tricks.nine(level, desk.answers().all(), job).thenApply(this::tails));
+    look(
+        Boss.RIVAL,
+        () ->
+            rivals
+                .next(level, desk.answers().all(), job)
+                .thenApply(rival -> rival.map(r -> board(r.challenge(), null)).orElse(null)));
+    look(Boss.MIRROR, this::reflection);
   }
 
-  private void lookForTricks() {
-    tricking = true;
+  /** Looks for the next fight with somebody the pool knows nothing of. */
+  private void look(Boss boss, Supplier<CompletableFuture<? extends Fight>> search) {
+    if (next.containsKey(boss) || isWaiting(boss) || !away.add(boss)) return;
     int asked = level;
-    tricks
-        .nine(asked, desk.answers().all(), new StudyEngine.Job())
+    search
+        .get()
         .whenComplete(
-            (nine, failure) ->
+            (fight, failure) ->
                 SwingUtilities.invokeLater(
                     () -> {
-                      tricking = false;
-                      if (failure != null || nine.isEmpty() || asked != level) return;
-                      next.put(Boss.FOX, tails(nine));
+                      away.remove(boss);
+                      if (failure != null || fight == null || asked != level) return;
+                      next.put(boss, fight);
                       news.run();
                     }));
   }
 
+  /** The player as their games show them; null while there are too few. */
+  private CompletableFuture<Fight> reflection() {
+    if (ghosts.ownGames() < Ghost.ENOUGH) return CompletableFuture.completedFuture(null);
+    return ghosts
+        .own(List.of(), new StudyRank(level))
+        .thenApply(
+            ghost -> {
+              mirror = new Mirror(ghost);
+              return board(Mirror.challenge(level, desk.answers().all()), null);
+            });
+  }
+
   private TailFight tails(List<Trick> nine) {
+    if (nine.isEmpty()) return null;
     return new TailFight(nine, level, desk.engine(), SwingUtilities::invokeLater, VISITS);
   }
 
   /** Nobody looks at the mountain any more. */
   void close() {
     pool.close();
+    job.cancel();
   }
 
   /** Whether a fight with this boss was left and waits. */
@@ -138,12 +200,13 @@ final class BossArena {
   Start start(Boss boss) {
     Fight fight = ready(boss);
     if (fight == null) return null;
-    boolean onBoard = fight instanceof BoardFight;
+    Challenge from = fight instanceof BoardFight board ? board.challenge() : null;
     return new Start(
         fight.position(),
         fight.last(),
-        onBoard ? ((BoardFight) fight).challenge().target() : Set.of(),
-        onBoard ? ((BoardFight) fight).challenge().chance() : 0);
+        from == null ? Set.of() : from.target(),
+        from == null ? 0 : from.chance(),
+        from);
   }
 
   /** The next fight with a boss, or null when there is no start yet. */
@@ -181,9 +244,10 @@ final class BossArena {
    * @param left the moves that were played already, or null
    */
   BoardFight board(Challenge start, JSONObject left) {
+    Manner manner = start.boss() == Boss.MIRROR && mirror != null ? mirror : Manner.USUAL;
     BoardFight fight =
         new BoardFight(
-            start, desk.engine(), SwingUtilities::invokeLater, Math::random, VISITS);
+            start, manner, desk.engine(), SwingUtilities::invokeLater, Math::random, VISITS);
     if (left != null) fight.resume(left);
     return fight;
   }
@@ -198,6 +262,6 @@ final class BossArena {
     book.over(
         fight.boss(), fight instanceof BoardFight board ? board.challenge().id() : "fox");
     next.remove(fight.boss());
-    if (fight.boss() == Boss.FOX && !tricking) lookForTricks();
+    if (level >= 0) open(level);
   }
 }
