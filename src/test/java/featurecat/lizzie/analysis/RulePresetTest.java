@@ -134,15 +134,19 @@ class RulePresetTest {
     config.autoLoadKataRules = true;
     config.kataRules = CHINESE.toGtpArgument();
     config.currentKataGoRules = KataGoRules.parse("japanese").orElseThrow().toResponseLine();
-    assertEquals(7.5, DefaultRules.nextEvenGameKomi(config, 6.5, false), "a Japanese record");
+    assertEquals(
+        7.5, DefaultRules.nextEvenGameKomi(config, 6.5, false, false), "a Japanese record");
     choose(config, RulePreset.CHINESE_2027);
-    assertEquals(7.0, DefaultRules.nextEvenGameKomi(config, 6.5, false));
+    assertEquals(7.0, DefaultRules.nextEvenGameKomi(config, 6.5, false, false));
 
     config.currentKataGoRules = CHINESE.toResponseLine();
-    assertEquals(7.5, DefaultRules.nextEvenGameKomi(config, 7.5, false), "the same rules");
+    assertEquals(7.5, DefaultRules.nextEvenGameKomi(config, 7.5, false, false), "the same rules");
+    config.currentKataGoRules = CHINESE.toResponseLine();
+    assertEquals(7.0, DefaultRules.nextEvenGameKomi(config, 0.0, false, true), "after a problem");
+    assertEquals(6.0, DefaultRules.nextEvenGameKomi(config, 6.0, false, false), "set by hand");
     config.autoLoadKataRules = false;
     config.currentKataGoRules = KataGoRules.parse("japanese").orElseThrow().toResponseLine();
-    assertEquals(6.5, DefaultRules.nextEvenGameKomi(config, 6.5, false), "no default rules");
+    assertEquals(6.5, DefaultRules.nextEvenGameKomi(config, 6.5, false, false), "no default rules");
   }
 
   @Test

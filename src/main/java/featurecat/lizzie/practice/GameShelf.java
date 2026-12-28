@@ -4,6 +4,8 @@ import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.PlayedGame;
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
@@ -30,8 +32,15 @@ public final class GameShelf implements AutoCloseable {
   private static final Logger LOG = LoggerFactory.getLogger(GameShelf.class);
   private static final int TRIES = 40;
 
+  /** A game comes up again after so many others, as far as there are others. */
+  private static final int APART = 12;
+
   private final Library library;
   private final Random random;
+
+  /** The last games handed out, by their ids; only used on {@link #reader}. */
+  private final Deque<String> recent = new ArrayDeque<>();
+
   private final ExecutorService reader =
       Executors.newSingleThreadExecutor(
           r -> {
@@ -63,25 +72,41 @@ public final class GameShelf implements AutoCloseable {
    * @param shortest the fewest moves it must have
    */
   public CompletableFuture<PlayedGame> next(Predicate<GameMetadata> wanted, int shortest) {
-    return list().thenApplyAsync(refs -> pick(refs, wanted, shortest), reader);
+    return list().thenApplyAsync(refs -> remembered(pick(refs, wanted, shortest)), reader);
+  }
+
+  private PlayedGame remembered(PlayedGame game) {
+    recent.remove(game.id());
+    recent.addLast(game.id());
+    if (recent.size() > APART) recent.removeFirst();
+    return game;
   }
 
   private PlayedGame pick(
       List<OpeningDatabase.GameRef> refs, Predicate<GameMetadata> wanted, int shortest) {
     if (!refs.isEmpty()) {
+      OpeningDatabase.GameRef again = null;
       for (int i = 0; i < TRIES; i++) {
         OpeningDatabase.GameRef ref = refs.get(random.nextInt(refs.size()));
         GameMetadata info = ref.metadata();
         if (!ref.hasRecord() || info.width() != 19 || info.height() != 19) continue;
         if (!wanted.test(info)) continue;
+        if (recent.contains(String.valueOf(ref.id()))) {
+          again = ref;
+          continue;
+        }
         PlayedGame game = read(ref);
         if (game != null && game.length() >= shortest) return game;
       }
+      PlayedGame game = again == null ? null : read(again);
+      if (game != null && game.length() >= shortest) return game;
     }
     List<PlayedGame> classics =
         Classics.games().stream().filter(g -> g.length() >= shortest).toList();
     List<PlayedGame> fitting = classics.stream().filter(g -> wanted.test(g.info())).toList();
-    List<PlayedGame> from = fitting.isEmpty() ? classics : fitting;
+    List<PlayedGame> all = fitting.isEmpty() ? classics : fitting;
+    List<PlayedGame> others = all.stream().filter(g -> !recent.contains(g.id())).toList();
+    List<PlayedGame> from = others.isEmpty() ? all : others;
     return from.get(random.nextInt(from.size()));
   }
 

@@ -12,6 +12,7 @@ import java.awt.geom.Ellipse2D;
 import java.time.LocalDate;
 import java.time.format.FormatStyle;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * One of the player's own games in the list: the stone they had, who it was against, and how it
@@ -21,34 +22,26 @@ final class MyGameRow extends StudyPart {
   private static final int HEIGHT = 66;
   private static final int LEFT = 42;
 
-  private final MyGame game;
-  private final double progress;
-  private final boolean chosen;
-  private final String line;
+  private MyGame game;
+  private double progress;
+  private boolean chosen;
+  private String line = "";
   private boolean hover;
 
   /**
-   * @param progress the share that is analysed while it is searched, or -1
+   * @param clicked gets the game when it is ready to be looked at
    */
-  MyGameRow(MyGame game, double progress, boolean chosen, LocalDate today, Runnable clicked) {
-    this.game = game;
-    this.progress = progress;
-    this.chosen = chosen;
-    this.line = line(game, progress, today);
-    describe(
-        game.opponent() + " " + line + (isNew() ? "  " + StudyTexts.get("Study.fox.new") : ""));
-    if (game.state() != MyGame.State.READY) return;
-    setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+  MyGameRow(Consumer<MyGame> clicked) {
     addMouseListener(
         new MouseAdapter() {
           @Override
           public void mousePressed(MouseEvent event) {
-            if (event.getButton() == MouseEvent.BUTTON1) clicked.run();
+            if (event.getButton() == MouseEvent.BUTTON1 && isReady()) clicked.accept(game);
           }
 
           @Override
           public void mouseEntered(MouseEvent event) {
-            hover = true;
+            hover = isReady();
             repaint();
           }
 
@@ -60,9 +53,31 @@ final class MyGameRow extends StudyPart {
         });
   }
 
+  /**
+   * Shows {@code game} as it is now. The row stays the same one while its game is analysed, so that
+   * a finger on the list does not lose what it is about to press.
+   *
+   * @param progress the share that is analysed while it is searched, or -1
+   */
+  MyGameRow show(MyGame game, double progress, boolean chosen, LocalDate today) {
+    this.game = game;
+    this.progress = progress;
+    this.chosen = chosen;
+    line = line(game, progress, today);
+    describe(
+        game.opponent() + " " + line + (isNew() ? "  " + StudyTexts.get("Study.fox.new") : ""));
+    if (isReady()) setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    repaint();
+    return this;
+  }
+
+  private boolean isReady() {
+    return game.state() == MyGame.State.READY;
+  }
+
   /** Analysed, and not looked at yet. */
   private boolean isNew() {
-    return game.state() == MyGame.State.READY && !game.opened();
+    return isReady() && !game.opened();
   }
 
   /** What is said about the game under its opponent's name. */
@@ -110,7 +125,6 @@ final class MyGameRow extends StudyPart {
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       StudyUi.smooth(g);
-      boolean ready = game.state() == MyGame.State.READY;
       if (chosen || hover) {
         g.setColor(StudyUi.RAISED);
         g.fillRoundRect(0, 0, getWidth(), getHeight(), StudyUi.ARC, StudyUi.ARC);
@@ -132,7 +146,7 @@ final class MyGameRow extends StudyPart {
       String name = game.opponent() + (game.rank().isEmpty() ? "" : "  " + game.rank());
       g.setFont(StudyUi.font(name, true, StudyUi.LARGE));
       FontMetrics metrics = g.getFontMetrics();
-      g.setColor(ready ? StudyUi.TEXT : StudyUi.MUTED);
+      g.setColor(isReady() ? StudyUi.TEXT : StudyUi.MUTED);
       g.drawString(StudyUi.fit(metrics, name, room), LEFT, StudyUi.baseline(metrics, 22));
       g.setFont(StudyUi.font(line, false, StudyUi.BODY));
       metrics = g.getFontMetrics();

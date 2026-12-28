@@ -97,6 +97,7 @@ final class ProgressLevelPage extends ProgressPage {
     build();
     before = data.level();
     grows = true;
+    revalidate(); // the list of games is longer or shorter
     play(700);
   }
 
@@ -613,20 +614,28 @@ final class ProgressLevelPage extends ProgressPage {
       g.fill(new Rectangle2D.Double(x + split - 1.5, bar, 3, 14));
     }
     double line = bar + 48;
+    double taken = 0;
     if (known > 0) {
-      ProgressStyle.text(
-          g,
-          texts.format("opponents", texts.level(opponents / known)),
-          false,
-          ProgressStyle.BODY,
-          ProgressStyle.MUTED,
-          x,
-          line);
+      taken =
+          ProgressStyle.text(
+              g,
+              texts.format("opponents", texts.level(opponents / known)),
+              false,
+              ProgressStyle.BODY,
+              ProgressStyle.MUTED,
+              x,
+              line);
     }
     if (best != null) {
+      String level = texts.level(best.opponentLevel());
+      double words =
+          ProgressStyle.width(g, texts.format("bestWin", "", level), false, ProgressStyle.BODY);
+      // a long name is cut rather than written over the average
+      String name =
+          ProgressStyle.cut(g, best.opponent(), false, ProgressStyle.BODY, w - taken - 24 - words);
       ProgressStyle.right(
           g,
-          texts.format("bestWin", best.opponent(), texts.level(best.opponentLevel())),
+          texts.format("bestWin", name, level),
           false,
           ProgressStyle.BODY,
           ProgressStyle.MUTED,
@@ -647,8 +656,16 @@ final class ProgressLevelPage extends ProgressPage {
     double x = left + 22;
     double y = top + 14;
     double w = wide - 44;
-    double played = x + w - 196;
-    double points = x + w - 84;
+    // games of other years say which: their dates are longer
+    boolean years = games.subList(0, rows).stream().anyMatch(this::older);
+    double dates =
+        years
+            ? 24
+                + ProgressStyle.width(
+                    g, texts.dayAndYear(LocalDate.of(2000, 12, 30)), false, ProgressStyle.SMALL)
+            : 0;
+    double points = x + w - Math.max(84, dates);
+    double played = points - 112;
     double day = x + w;
     ProgressStyle.text(
         g, texts.get("games"), true, ProgressStyle.HEAD, ProgressStyle.TEXT, x, y + 24);
@@ -697,7 +714,13 @@ final class ProgressLevelPage extends ProgressPage {
           points,
           mid + 6);
       ProgressStyle.right(
-          g, texts.day(m.day()), false, ProgressStyle.SMALL, ProgressStyle.MUTED, day, mid + 6);
+          g,
+          older(m) ? texts.dayAndYear(m.day()) : texts.day(m.day()),
+          false,
+          ProgressStyle.SMALL,
+          ProgressStyle.MUTED,
+          day,
+          mid + 6);
       zone(x - 12, at, w + 24, ROW, () -> host.openGame(m.id()));
     }
     if (rows < games.size()) {
@@ -722,6 +745,10 @@ final class ProgressLevelPage extends ProgressPage {
             repaint();
           });
     }
+  }
+
+  private boolean older(MyGame m) {
+    return m.day() != null && m.day().getYear() != data.today().getYear();
   }
 
   /** Whether a game earned points: those of before the first day did not. */

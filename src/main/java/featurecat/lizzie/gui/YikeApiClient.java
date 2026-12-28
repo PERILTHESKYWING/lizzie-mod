@@ -387,6 +387,14 @@ public class YikeApiClient {
     public String getResult() {
       return result;
     }
+
+    /**
+     * What tells one answer from the last one. Yike's SGF never holds the result, so a game that
+     * ends without another move (most do, by resignation) would look unchanged.
+     */
+    String withResult(String mainlineSgf) {
+      return status >= 3 ? mainlineSgf + result : mainlineSgf;
+    }
   }
 
   static String firstNonBlank(String first, String second) {

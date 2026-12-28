@@ -36,13 +36,18 @@ public final class DefaultRules {
 
   /**
    * The komi of the next even game. A new game gets the default rules, whatever the game before it
-   * was played under: a Japanese record on the board does not make it 6.5.
+   * was played under: a Japanese record on the board does not make it 6.5, nor a problem 0.
+   *
+   * @param komi the komi on the board, and {@code recordOnBoard} whether it belongs to a game or a
+   *     position there rather than to the empty board, where the player may have set it
    */
-  public static double nextEvenGameKomi(Config config, double komi, boolean handicapGame) {
+  public static double nextEvenGameKomi(
+      Config config, double komi, boolean handicapGame, boolean recordOnBoard) {
     KataGoRules defaults = of(config).orElse(null);
     if (defaults == null
-        || defaults.semanticallyEquals(
-            KataGoRules.parse(config.currentKataGoRules).orElse(defaults))) {
+        || !recordOnBoard
+            && defaults.semanticallyEquals(
+                KataGoRules.parse(config.currentKataGoRules).orElse(defaults))) {
       return RulePreset.evenGameKomi(config, komi, handicapGame);
     }
     return RulePreset.chosen(config)

@@ -47,6 +47,9 @@ public class EncodingDetector {
     UniversalDetector detector = new UniversalDetector(null);
     detector.handleData(data, 0, data.length);
     detector.dataEnd();
+    // One broken character, such as the last one of a file that was cut off, does not matter.
+    if ("UTF-8".equals(detector.getDetectedCharset()))
+      return new String(data, StandardCharsets.UTF_8);
     text = strictly(data, charset(detector.getDetectedCharset(), western));
     if (text != null) return text;
     return new String(data, western ? Charset.forName("windows-1252") : Charset.forName("GB18030"));

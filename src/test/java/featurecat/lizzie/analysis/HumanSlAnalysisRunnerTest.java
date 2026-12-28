@@ -36,6 +36,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -752,6 +753,46 @@ class HumanSlAnalysisRunnerTest {
               .get(0)
               .getJSONObject("overrideSettings")
               .getString("humanSLProfile"));
+      runner.close();
+    }
+  }
+
+  @Test
+  void chooseMove_anEngineThatHadToBeStartedAgainMayLoadFirst() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      boardWithHistory(history);
+      AtomicInteger started = new AtomicInteger();
+      AtomicBoolean loaded = new AtomicBoolean(true);
+      List<FakeProcess> processes = new CopyOnWriteArrayList<>();
+      HumanSlAnalysisRunner runner =
+          new HumanSlAnalysisRunner(
+              List.of("katago", "analysis"),
+              ignored -> {
+                // The second process still loads its networks when the move's time is up.
+                if (started.incrementAndGet() > 1) loaded.set(false);
+                FakeProcess process =
+                    new FakeProcess(
+                        request -> {
+                          String id = request.getString("id");
+                          if (id.startsWith("humansl-ready-")) loaded.set(true);
+                          return loaded.get()
+                              ? new JSONObject()
+                                  .put("id", id)
+                                  .put("humanPolicy", new JSONObject().put("B2", 0.6))
+                              : null;
+                        });
+                processes.add(process);
+                return process;
+              });
+      var play = featurecat.lizzie.training.CoachLevel.KYU_1.play();
+      BoardHistoryNode position = history.getCurrentHistoryNode();
+      assertTrue(runner.chooseMove(position, play, Duration.ofMillis(300)).isPresent());
+
+      runner.cancelActiveRequests(); // as a move that ran out of time or Retry does
+
+      assertEquals("B2", runner.chooseMove(position, play, Duration.ofMillis(300)).get().move());
+      assertEquals(2, processes.size());
       runner.close();
     }
   }

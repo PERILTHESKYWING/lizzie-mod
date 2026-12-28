@@ -161,7 +161,11 @@ export class Study {
       analysing: () => !!desk.analysis.auto,
       hide: () => {},
       refresh: () => desk.refresh(),
-      relayout: () => desk.refresh(),
+      relayout: () => {
+        /* a card over the board opens a tool, too */
+        if (this.code.studyTitle() !== null && desk.place.tool !== this) desk.place.open(this);
+        desk.refresh();
+      },
       player: (black) => desk.kifu.info[black ? 'black' : 'white'] || '',
     };
     return {
@@ -254,7 +258,7 @@ export class Study {
     const title = this.code.studyTitle();
     if (title !== null && (title !== before || this.desk.place.tool !== this)) {
       if (this.desk.place.tool !== this) this.desk.place.open(this);
-      else this.panel.parentElement.scrollTop = 0;
+      else if (this.panel.parentElement) this.panel.parentElement.scrollTop = 0;
     }
     this.desk.refresh();
   }

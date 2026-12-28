@@ -77,10 +77,19 @@ public final class AnalysisDiskCache {
   }
 
   /**
-   * Where a game's results from one engine are kept: the namespace of its positions, and the name
-   * the engine writes on its results so that only results of that engine are stored there.
+   * Where a game's results from one network are kept: the namespace of its positions, the name the
+   * board's engine writes on its results, and its network, by which the results of the analysis
+   * engine (lightning, whole-game and quick analysis) are known. Only those are stored there.
    */
-  public record Scope(String namespace, String engineName) {}
+  public record Scope(String namespace, String engineName, String network) {
+    public Scope(String namespace, String engineName) {
+      this(namespace, engineName, null);
+    }
+
+    public boolean covers(BoardData data) {
+      return engineName.equals(data.engineName) || data.isFoundBy(network);
+    }
+  }
 
   /**
    * The scope of {@code history}'s results from {@code engine}, or null while no engine is loaded.
@@ -95,7 +104,9 @@ public final class AnalysisDiskCache {
     String engineName = engine.bestMovesEnginename == null ? "" : engine.bestMovesEnginename;
     String rules = gameRules(history) + "|" + ruleSettings(config);
     return new Scope(
-        namespace(history.getGameInfo().getKomi(), rules, network + "|" + engineName), engineName);
+        namespace(history.getGameInfo().getKomi(), rules, network + "|" + engineName),
+        engineName,
+        network);
   }
 
   static String gameRules(BoardHistoryList history) {
@@ -116,7 +127,16 @@ public final class AnalysisDiskCache {
 
   /** The network file named by the engine's command, or the command when it names none. */
   static String network(Leelaz engine) {
-    String command = engine == null ? null : engine.engineCommand();
+    return network(engine == null ? null : engine.engineCommand());
+  }
+
+  /** The network of an analysis engine that borrows {@code shared} or runs {@code command}. */
+  static String network(Leelaz shared, boolean remote, String command) {
+    if (shared != null) return network(shared);
+    return remote ? null : network(command);
+  }
+
+  private static String network(String command) {
     if (command == null || command.isBlank()) return null;
     String weight = Leelaz.extractWeightShortName(command);
     return weight == null || weight.isBlank() ? command.trim() : weight;

@@ -202,14 +202,16 @@ export class Kifu {
 
   /**
    * Plays on the board shown, or after another node; the step can be taken back. A move that is in the record
-   * already stays there then.
+   * already stays there then. From the move `own` on, the line played goes first among the branches.
    */
-  play(point, from = this.current) {
+  play(point, from = this.current, own = Infinity) {
     const known = from.next.length;
     const next = this.add(from, point);
     if (!next) return null;
     const added = from.next.length > known;
+    const back = this.lead(next, own);
     this.remember(() => {
+      if (back) back();
       if (added) from.next = from.next.filter((n) => n !== next);
       this.current = from;
     });
@@ -230,12 +232,14 @@ export class Kifu {
 
   /**
    * Takes the last move of the line away for good, unless it is among the first `from`: for steps made before the
-   * app was opened again, which undo does not know of.
+   * app was opened again, which undo does not know of. A line that was there first when the game began in the middle
+   * of a record, before the move `own`, stays too.
    */
-  takeBack(from = 0) {
+  takeBack(from = 0, own = from) {
     let last = this.current;
     while (last.main) last = last.main;
     if (!last.move || last.number <= from) return false;
+    if (own > from && this.path(last).some((n) => n.number === own && n.parent.main === n)) return false;
     this.current = last.parent;
     this.current.next = this.current.next.filter((n) => n !== last);
     return true;
@@ -256,8 +260,15 @@ export class Kifu {
     return true;
   }
 
-  /** Makes the line of a node the main line, from this move number on. */
-  promote(node = this.current, from = 0) {
+  /** Makes the line of a node the main line. */
+  promote(node = this.current) {
+    const back = this.lead(node, 0);
+    if (back) this.remember(back);
+    return !!back;
+  }
+
+  /** Puts the line of a node first, from this move number on. Returns what puts the lines back, or null. */
+  lead(node, from) {
     const steps = [];
     for (let n = node; n.parent && n.parent.number >= from; n = n.parent) {
       const list = n.parent.next;
@@ -265,11 +276,17 @@ export class Kifu {
       steps.push([n.parent, list.slice()]);
       n.parent.next = [n, ...list.filter((x) => x !== n)];
     }
-    if (!steps.length) return false;
-    this.remember(() => steps.forEach(([p, list]) => {
+    if (!steps.length) return null;
+    return () => steps.forEach(([p, list]) => {
       p.next = list;
-    }));
-    return true;
+    });
+  }
+
+  /** Whether a node is in the record, and not among what was deleted. */
+  has(node) {
+    let n = node;
+    while (n.parent && n.parent.next.includes(n)) n = n.parent;
+    return n === this.root;
   }
 
   /** Leaves only the main line. */

@@ -91,7 +91,6 @@ public class Config {
   public boolean openHtmlOnLive = true;
   public boolean readKomi = true;
   public boolean alwaysGotoLastOnLive = false;
-  //  public boolean readBoardArg3 = true;
   public boolean alwaysSyncBoardStat = true;
   public boolean playSound = true;
   public boolean notPlaySoundInSync = true;

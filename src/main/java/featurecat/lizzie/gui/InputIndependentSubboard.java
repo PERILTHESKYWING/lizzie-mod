@@ -48,9 +48,10 @@ public class InputIndependentSubboard implements KeyListener, MouseListener, Mou
         break;
       case VK_Q:
         if (e.isAltDown()) {
-          Lizzie.frame.toggleIndependentMainBoard();
+          Lizzie.frame.toggleShowIndependMainBoard();
         }
         break;
+      case VK_A: // as in the main window and on the menu
       case VK_W:
         if (e.isAltDown()) {
           Lizzie.frame.toggleIndependentSubBoard();

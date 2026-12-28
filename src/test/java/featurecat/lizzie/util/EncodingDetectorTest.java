@@ -50,6 +50,14 @@ class EncodingDetectorTest {
   }
 
   @Test
+  void aFileCutOffInTheMiddleOfACharacterKeepsItsText() {
+    String sgf = "(;PB[柯洁]PW[李世石];B[aa]C[这步棋不好，应该在右边走";
+    byte[] bytes = sgf.getBytes(StandardCharsets.UTF_8);
+    String text = EncodingDetector.decode(java.util.Arrays.copyOf(bytes, bytes.length - 1));
+    assertEquals(sgf.substring(0, sgf.length() - 1), text.substring(0, sgf.length() - 1));
+  }
+
+  @Test
   void readsAFile(@TempDir Path folder) throws Exception {
     Path file = folder.resolve("棋.sgf");
     Files.write(file, "(;PB[柯洁]PW[李世石])".getBytes(Charset.forName("GB18030")));

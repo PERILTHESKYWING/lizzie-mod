@@ -145,6 +145,24 @@ const CHECKS = {
     assert.deepEqual([await phone.moves(), await main()], [before.slice(0, 2), before]);
   },
 
+  'deleting your move while the AI thinks about it is the end of it': async (phone) => {
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.tap(288);
+    await phone.answered(4);
+    const before = await phone.moves();
+    await phone.press('#control [aria-label=Back]');
+    await phone.press('#control [aria-label=Back]');
+    /* the AI does not come to an answer this time */
+    await phone.page.evaluate(async () => { (await import('./js/engine.js')).kata.look = () => new Promise(() => {}); });
+    await phone.tap(300);
+    await phone.until(() => lizzie.match.thinking);
+    await phone.menu('Edit', 'Delete move');
+    assert.equal(await phone.page.evaluate(() => lizzie.match.thinking), false);
+    assert.deepEqual(await phone.page.evaluate(() => [...lizzie.kifu.all()].slice(1).map((n) => n.move.point)), before);
+  },
+
   'going on with an opened game leaves its own moves in front': async (phone) => {
     await phone.page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
     await phone.page.evaluate(() => lizzie.go(lizzie.kifu.root.main.main));
