@@ -367,6 +367,23 @@ class ProgressWindowTest {
         });
   }
 
+  @Test
+  void whoeverIsAskedWhoTheyAreGetsToThePageTheyWanted() throws Exception {
+    Progress p = progress(9);
+    onEvents(
+        () -> {
+          ProgressWindow w = window("en-US");
+          w.nobody();
+          w.go(ProgressNav.Place.WALL);
+          w.progress("me", p);
+          assertEquals(ProgressNav.Place.WALL, w.place());
+          w.go(ProgressNav.Place.GRAPHS);
+          w.progress("Lee", p);
+          assertEquals(ProgressNav.Place.OVERVIEW, w.place(), "it was asked for once only");
+          w.page().leave();
+        });
+  }
+
   /** Whether the list on the left says that new achievements wait. */
   private static boolean newFeats(ProgressWindow w) {
     BufferedImage im = paint(w.content());

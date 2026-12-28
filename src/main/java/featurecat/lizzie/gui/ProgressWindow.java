@@ -236,8 +236,10 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   void go(ProgressNav.Place to) {
     if (film != null) film.finish();
     if (data == null && !opens(to)) {
-      if (player == null) ask();
-      else ungraded();
+      if (player == null) {
+        ask();
+        wanted = to; // once they have said it
+      } else ungraded();
       return;
     }
     turn(to, pages.get(to));
