@@ -4818,6 +4818,15 @@ class BoardNodeKindHistoryPipelineTest {
 
   @Test
   void aPositionOvertakenByANewerGameIsNoEngineFailure() throws Exception {
+    assertOvertakenWithoutAWord(true);
+  }
+
+  @Test
+  void aPositionToldAgainForTheSameMoveIsNoEngineFailure() throws Exception {
+    assertOvertakenWithoutAWord(false);
+  }
+
+  private void assertOvertakenWithoutAWord(boolean byANewGame) throws Exception {
     TestEnvironment env = TestEnvironment.open();
     TrackingLeelaz engine = (TrackingLeelaz) Lizzie.leelaz;
     ch.qos.logback.classic.Logger log =
@@ -4840,7 +4849,9 @@ class BoardNodeKindHistoryPipelineTest {
             for (int step = 0; step < 3; step++) board.nextMove(false);
           });
       engine.awaitBlockedLoadSgf();
-      board.setHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      if (byANewGame) {
+        board.setHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      }
       engine.capturePositionRestore(null).execute(() -> engine.sendCommand("clear_board"));
       engine.releaseBlockedLoadSgf();
       awaitHistoryNavigationIdle(board);

@@ -4256,7 +4256,7 @@ public class Board {
   /** A newer position went to the engine before it had this one: nothing is wrong with it. */
   private boolean wasOvertaken(HistoryNavigationRestore restore) {
     return restore != null
-        && !restore.capturedPrimaryIsCurrent()
+        && (!restore.capturedPrimaryIsCurrent() || restore.positionRestore.wasOvertaken())
         && isCapturedPrimaryReady(restore.primaryEngine);
   }
 
