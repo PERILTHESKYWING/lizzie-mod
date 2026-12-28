@@ -15,13 +15,13 @@ import featurecat.lizzie.rating.PlayerRatings;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -173,11 +173,17 @@ class ProgressPagesTest {
 
   /** The players page with two collections; what it asks for is noted. */
   private ProgressPlayersPage players(List<PlayerRatings.Game> games) {
-    PlayerRatings.Table table =
-        new Progress.Library(games, PlayerDirectory.of(List.of(), List.of())).table();
+    return players(games, 0);
+  }
+
+  private ProgressPlayersPage players(List<PlayerRatings.Game> games, int ungraded) {
+    Progress.Library library =
+        new Progress.Library(games, PlayerDirectory.of(List.of(), List.of()));
+    PlayerRatings.Table table = library.table();
     List<ProgressPeople.Person> all = new ArrayList<>();
     for (PlayerRatings.Player p : table.players()) {
-      all.add(new ProgressPeople.Person(p.id(), p.name(), p.games().size(), 0, p));
+      all.add(
+          new ProgressPeople.Person(p.id(), p.name(), p.games().size() + ungraded, ungraded, p));
     }
     ProgressPlayersPage.Desk desk =
         (ProgressPlayersPage.Desk)
@@ -205,7 +211,7 @@ class ProgressPagesTest {
             0,
             "me",
             Set.of(),
-            Map.of()));
+            library.tracks()));
     return placed(page, 924);
   }
 
@@ -225,6 +231,32 @@ class ProgressPagesTest {
           press(page, "Club  7"); // the figures for the first are not there yet
           assertEquals(List.of("tick [1]", "tick [1, 2]"), asked);
         });
+  }
+
+  @Test
+  void theCourseOfALevelIsOnlyDrawnFromEnoughGradedGames() throws Exception {
+    onEvents(
+        () -> {
+          // three of Ann's nine games are graded
+          ProgressPlayersPage page = players(some(), 6);
+          page.searchField().setText("Ann");
+          assertFalse(blue(page), "no course from three games");
+          page.searchField().setText("Zed");
+          assertTrue(blue(page));
+        });
+  }
+
+  private static boolean blue(ProgressPage page) {
+    BufferedImage im =
+        new BufferedImage(page.getWidth(), page.getHeight(), BufferedImage.TYPE_INT_RGB);
+    page.paint(im.createGraphics());
+    int below = ProgressPlayersPage.PAINTING + 200;
+    for (int y = below; y < im.getHeight(); y++) {
+      for (int x = 0; x < im.getWidth(); x++) {
+        if (im.getRGB(x, y) == ProgressStyle.BLUE.getRGB()) return true;
+      }
+    }
+    return false;
   }
 
   @Test

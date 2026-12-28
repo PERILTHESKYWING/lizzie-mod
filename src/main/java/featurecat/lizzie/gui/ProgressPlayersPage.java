@@ -474,7 +474,7 @@ final class ProgressPlayersPage extends ProgressPage {
     }
     if (p.rated() != null) {
       SkillTrack track = people.tracks().get(p.id());
-      if (spark > 100 && track != null && p.games() >= ProgressPlayerPage.FEW) {
+      if (spark > 100 && track != null && p.rated().games().size() >= ProgressPlayerPage.FEW) {
         double[] v = recent(track);
         ProgressGraphsPage.spark(
             g,
