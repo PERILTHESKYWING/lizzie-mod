@@ -12921,6 +12921,7 @@ public class LizzieFrame extends JFrame {
       startEngineGameDialogReserved();
     } finally {
       releaseEngineGameDialog();
+      Lizzie.engineManager.bringBackEnginePutAway();
     }
   }
 
@@ -12951,7 +12952,6 @@ public class LizzieFrame extends JFrame {
     engineGame.setVisible(true);
     LizzieFrame.toolbar.resetEnginePk();
     if (engineGame.isCancelled()) {
-      // Lizzie.frame.addInput();
       LizzieFrame.toolbar.chkenginePk.setSelected(false);
       LizzieFrame.toolbar.enginePkBlack.setEnabled(false);
       LizzieFrame.toolbar.enginePkWhite.setEnabled(false);

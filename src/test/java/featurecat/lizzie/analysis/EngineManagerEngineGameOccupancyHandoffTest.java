@@ -164,8 +164,15 @@ class EngineManagerEngineGameOccupancyHandoffTest {
           EngineManager.beginEngineGameTransaction(
               mainManager, EngineGamePlans.harness(0, 1, true), null, true);
       assertTrue(mainManager.killOtherEnginesForTransaction(failed));
+      Leelaz.EngineModeReservation openWindow = main.beginEngineModeReservation();
       EngineManager.failEngineGameTransaction(failed, new IllegalStateException("broken engine"));
+      assertEquals(List.of(), switchedTo, "the engine game window still holds the engine");
+
+      openWindow.close();
+      mainManager.bringBackEnginePutAway();
       assertEquals(List.of(2), switchedTo);
+      mainManager.bringBackEnginePutAway();
+      assertEquals(List.of(2), switchedTo, "once is enough");
     } finally {
       main.started = false;
       main.isLoaded = false;

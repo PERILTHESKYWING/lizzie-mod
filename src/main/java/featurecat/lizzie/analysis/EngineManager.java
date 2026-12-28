@@ -207,6 +207,9 @@ public class EngineManager {
   private InitialManagerStartupAuthority initialManagerStartup;
   private EngineGameParameterSession engineGameParameterSession;
 
+  /** Stopped for an engine game that then never began. */
+  private volatile Leelaz enginePutAway;
+
   enum EngineGamePhase {
     PREPARING,
     DISPATCHED,
@@ -688,6 +691,7 @@ public class EngineManager {
       Leelaz e;
       e = engineFactory.create(engineDt.commands);
       e.savedEntryId = engineDt.id;
+      e.oriEnginename = Leelaz.friendlyEngineName(engineDt.name, engineDt.commands);
       e.preload = engineDt.preload;
       e.width = engineDt.width;
       e.height = engineDt.height;
@@ -1377,8 +1381,8 @@ public class EngineManager {
       if (commandMatch < 0) {
         commandMatch = i;
       }
-      String name = engine.oriEnginename == null ? "" : engine.oriEnginename;
-      if (identity.name().equals(name)) {
+      if (identity.name().equals(engine.oriEnginename)
+          || Leelaz.friendlyEngineName(identity.name(), command).equals(engine.oriEnginename)) {
         return i;
       }
     }
@@ -4144,6 +4148,7 @@ public class EngineManager {
             return null;
           });
     }
+    retireEnginesLeftOut(previousEngines, matched, currentSecondaryEngine);
     runEngineSwitchUiUpdate(
         () -> {
           refreshEngineSelectionControls(engineData);
@@ -4162,6 +4167,26 @@ public class EngineManager {
                     + displayedEngines.get(currentEngineNo).oriEnginename);
           }
         });
+  }
+
+  /** An engine deleted or given another command may not run on where nobody can stop it. */
+  private void retireEnginesLeftOut(List<Leelaz> previous, boolean[] matched, Leelaz secondary) {
+    for (int i = 0; i < previous.size(); i++) {
+      Leelaz engine = previous.get(i);
+      if (matched[i] || engine == null || engine == Lizzie.leelaz || !engine.isStarted()) continue;
+      engine.normalQuit();
+      if (engine != secondary) continue;
+      engine.notPondering();
+      engine.clearBestMoves();
+      if (Lizzie.config == null || !Lizzie.config.isDoubleEngineMode()) continue;
+      for (int j = 0; j < engineList.size(); j++) {
+        if (!engine.savedEntryId.isBlank()
+            && engine.savedEntryId.equals(engineList.get(j).savedEntryId)) {
+          switchEngineIfAvailable(j, false);
+          break;
+        }
+      }
+    }
   }
 
   /** Catalog I/O seam; callers may run this off the Swing event thread. */
@@ -4215,12 +4240,15 @@ public class EngineManager {
   private void applySavedEngineMetadata(Leelaz engine, EngineData engineDt, int index) {
     if (engine.savedEntryId.isBlank()) engine.savedEntryId = engineDt.id;
     engine.preload = engineDt.preload;
-    engine.width = engineDt.width;
-    engine.height = engineDt.height;
     engine.oriWidth = engineDt.width;
     engine.oriHeight = engineDt.height;
-    engine.komi = RulePreset.newGameKomi(Lizzie.config, engineDt.komi);
-    engine.orikomi = engine.komi;
+    engine.orikomi = RulePreset.newGameKomi(Lizzie.config, engineDt.komi);
+    // A running engine keeps the size and komi it was told; they say what its process has.
+    if (!engine.isStarted()) {
+      engine.width = engineDt.width;
+      engine.height = engineDt.height;
+      engine.komi = engine.orikomi;
+    }
     engine.useJavaSSH = engineDt.useJavaSSH;
     engine.ip = engineDt.ip;
     engine.port = engineDt.port;
@@ -9254,17 +9282,24 @@ public class EngineManager {
 
   /** A game that never began must not cost the player the engine that made room for it. */
   private static void bringBackPreviousPrimary(EngineGameOwnerTransaction transaction) {
-    Leelaz previous = transaction.previousPrimary;
-    EngineManager manager = transaction.manager;
-    if (!transaction.previousPrimaryStopped
-        || transaction.gameWasActiveBeforeTerminal
-        || isEmpty
-        || Lizzie.leelaz != previous
-        || Lizzie.engineManager != manager) {
-      return;
+    if (transaction.previousPrimaryStopped && !transaction.gameWasActiveBeforeTerminal) {
+      transaction.previousPrimaryStopped = false;
+      transaction.manager.enginePutAway = transaction.previousPrimary;
     }
-    transaction.previousPrimaryStopped = false;
-    manager.switchEngineIfAvailable(manager.engineList.indexOf(previous), true);
+    transaction.manager.bringBackEnginePutAway();
+  }
+
+  /** Waits while the engine game window holds the engine; that window calls again as it closes. */
+  public void bringBackEnginePutAway() {
+    Leelaz engine = enginePutAway;
+    if (engine == null || engine.hasExclusiveGtpWorkInProgress()) return;
+    enginePutAway = null;
+    if (!isEmpty
+        && Lizzie.leelaz == engine
+        && Lizzie.engineManager == this
+        && !engine.isStarted()) {
+      switchEngineIfAvailable(engineList.indexOf(engine), true);
+    }
   }
 
   protected Thread createEngineGameRetirementContinuationWorker(Runnable task, String name) {
