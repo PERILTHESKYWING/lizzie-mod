@@ -3691,7 +3691,7 @@ public class Menu extends JMenuBar {
     clearBoard.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            GameEditGuard.edit(board -> board.clear(false));
+            GameEditGuard.edit(board -> board.clearByHand());
             Lizzie.frame.refresh();
           }
         });

@@ -362,7 +362,7 @@ public class InputIndependentMainBoard implements KeyListener {
         // return;
         // }
         if (controlIsPressed(e)) {
-          GameEditGuard.edit(board -> board.clear(false));
+          GameEditGuard.edit(board -> board.clearByHand());
           Leelaz engine = Lizzie.leelaz;
           if (engine != null && engine.isPondering()) engine.ponder();
         } else {

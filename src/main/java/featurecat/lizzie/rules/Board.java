@@ -802,6 +802,15 @@ public class Board {
     tempmovelist = new ArrayList<Movelist>();
   }
 
+  /** Clears the board on the player's wish: Undo brings the game back, with its names. */
+  public void clearByHand() {
+    boolean nothingThere = history.isEmptyBoard() && history.noStoneBoard();
+    EditUndoHistory steps = editUndo().copy();
+    if (!nothingThere) captureEditState().ifPresent(steps::beforeEdit);
+    clear(false);
+    editUndo = steps;
+  }
+
   public void clearEditStuff() {
     editUndo().clear();
     tempmovelist.clear();

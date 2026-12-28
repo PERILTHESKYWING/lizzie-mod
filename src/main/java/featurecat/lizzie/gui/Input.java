@@ -587,7 +587,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         // return;
         // }
         if (controlIsPressed(e)) {
-          GameEditGuard.edit(board -> board.clear(false));
+          GameEditGuard.edit(Board::clearByHand);
           Leelaz engine = Lizzie.leelaz;
           if (engine != null && engine.isPondering()) engine.ponder();
         } else {

@@ -69,7 +69,7 @@ class EngineGameKeysTest {
     }
 
     @Override
-    public void clear(boolean isEngineGame) {
+    public void clearByHand() {
       calls.add("clear");
     }
 

@@ -18016,7 +18016,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void newEmptyBoard() {
-    if (GameEditGuard.coachFirst()) return;
+    if (GameEditGuard.gameFirst()) return;
     if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (Lizzie.config.showNewBoardHint
         && (Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()
@@ -18060,7 +18060,7 @@ public class LizzieFrame extends JFrame {
         // System.out.println("取消");
         return;
     }
-    Lizzie.board.clear(false);
+    Lizzie.board.clearByHand();
     Lizzie.frame.refresh();
   }
 

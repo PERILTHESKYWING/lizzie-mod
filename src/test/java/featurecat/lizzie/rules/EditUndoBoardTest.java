@@ -72,6 +72,27 @@ class EditUndoBoardTest {
   }
 
   @Test
+  void aClearedBoardGetsItsGameBack() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
+      assertTrue(SGFParser.loadFromStringforedit(GAME));
+      Board board = Lizzie.board;
+      int full = nodes(board);
+      board.goToMoveNumber(4);
+      board.deleteMoveNoHint();
+      board.clearByHand();
+      assertEquals(1, nodes(board));
+      board.clearByHand(); // nothing there: no step of its own
+
+      assertTrue(board.cleanedit());
+      assertEquals(full - 1, nodes(board));
+      assertTrue(board.cleanedit(), "the edits before clearing are still there");
+      assertEquals(full, nodes(board));
+      awaitMoveListRefresh(board);
+    }
+  }
+
+  @Test
   void insertingAMoveIsOneUndoStep() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
       Lizzie.leelaz = null; // the harness engine cannot take the changed position
