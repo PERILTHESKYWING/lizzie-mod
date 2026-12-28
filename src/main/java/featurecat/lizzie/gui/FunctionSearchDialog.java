@@ -234,6 +234,7 @@ final class FunctionSearchDialog extends JDialog {
           private void changed() {
             if (closed) return;
             expansion.setVisible(!index.isEmptyQuery(input.getText()));
+            results.clearSelection(); // other words, other best match: Enter must take that one
             refreshResults();
             // Text views receive this document event after application listeners. Layout
             // must wait until they have updated complex-script runs such as Thai.
