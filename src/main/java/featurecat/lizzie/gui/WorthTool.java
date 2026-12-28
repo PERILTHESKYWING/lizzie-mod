@@ -62,6 +62,10 @@ final class WorthTool implements StudyTool {
 
   private Page page = Page.SIZES;
   private BoardHistoryNode node;
+
+  /** Who plays there. */
+  private boolean black;
+
   private boolean open;
 
   /** The player answered: what the engine found may be shown. */
@@ -144,9 +148,15 @@ final class WorthTool implements StudyTool {
 
   @Override
   public void boardChanged() {
-    if (!open || desk.boardTaken()) return;
-    BoardHistoryNode now = desk.game().current();
-    if (now == node) return;
+    if (!open) return;
+    boolean taken = desk.boardTaken();
+    desk.hideSuggestions(this, !taken); // the other mode decides that for itself
+    BoardHistoryNode now = taken ? null : desk.game().current();
+    if (now == node && (now == null || black == now.getData().blackToPlay)) return;
+    if (now == node) { // the user changed the turn
+      sizes.remove(now);
+      verdicts.remove(now);
+    }
     node = now;
     restart();
   }
@@ -174,7 +184,7 @@ final class WorthTool implements StudyTool {
     again.setVisible(false);
     word.setVisible(false);
     line.setVisible(true);
-    boolean black = node == null || node.getData().blackToPlay;
+    black = node == null || node.getData().blackToPlay;
     String last = last();
     boolean question = page == Page.SIZES || last != null;
     if (page == Page.SIZES) {

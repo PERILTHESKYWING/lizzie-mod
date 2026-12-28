@@ -127,6 +127,14 @@ class WorthToolTest {
   }
 
   @Test
+  void theQuestionTurnsWithTheTurn() throws Exception {
+    assertEquals(StudyTexts.get("Study.worth.askBlack"), edt(tool::line));
+    root.getData().blackToPlay = false; // "change turn" in the main window
+    StudyEdt.run(tool::boardChanged);
+    assertEquals(StudyTexts.get("Study.worth.askWhite"), edt(tool::line));
+  }
+
+  @Test
   void anotherPositionIsANewQuestion() throws Exception {
     edt(
         () -> {

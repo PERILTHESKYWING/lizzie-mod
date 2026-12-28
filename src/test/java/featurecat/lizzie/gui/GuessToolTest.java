@@ -13,7 +13,9 @@ import featurecat.lizzie.study.FakeEngine;
 import featurecat.lizzie.study.GameMovesTest;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -126,8 +128,13 @@ class GuessToolTest {
     StudyEdt.run(() -> tool.boardClicked(9, 9));
     slow.countDown();
     StudyEdt.until(() -> desk.practice.answers().of("guess").size() == 2);
-    assertEquals("Q16", desk.practice.answers().of("guess").get(0).answer());
-    StudyEdt.until(() -> tool.word().equals(StudyTexts.get("Study.live.same", "K10")));
+    assertEquals(
+        Set.of("Q16", "K10"),
+        desk.practice.answers().of("guess").stream()
+            .map(AnswerLog.Answer::answer)
+            .collect(Collectors.toSet()));
+    StudyEdt.run(
+        () -> assertEquals(StudyTexts.get("Study.live.same", "K10"), tool.word(), "the newer one"));
   }
 
   @Test

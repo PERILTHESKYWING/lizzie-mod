@@ -51,8 +51,11 @@ final class GuessTool implements StudyTool {
   private final StudyText losses = StudyText.muted("");
   private final StudyNotice notice;
 
-  /** The guesses KataGo has not judged yet, the newest last. */
+  /** The guesses KataGo has not judged yet. */
   private final List<Guess> waiting = new ArrayList<>();
+
+  /** The guess on show. */
+  private Guess last;
 
   /** The position the next move is guessed in. */
   private BoardHistoryNode node;
@@ -107,8 +110,11 @@ final class GuessTool implements StudyTool {
 
   @Override
   public void boardChanged() {
-    BoardHistoryNode now = desk.game().current();
+    boolean taken = desk.boardTaken();
+    desk.hideSuggestions(this, !taken); // the other mode decides that for itself
+    BoardHistoryNode now = taken ? null : desk.game().current();
     if (now == null || node == null) {
+      if (node != null) say("", StudyUi.TEXT, "");
       question(now);
       return;
     }
@@ -189,6 +195,7 @@ final class GuessTool implements StudyTool {
     } else {
       say(StudyTexts.get("Study.guess.played", played), StudyUi.TEXT, "");
     }
+    last = made;
     waiting.add(made);
     look(made);
   }
@@ -219,7 +226,6 @@ final class GuessTool implements StudyTool {
   }
 
   private void judged(Guess made, MoveCheck own, MoveCheck theirs) {
-    boolean newest = waiting.indexOf(made) == waiting.size() - 1;
     waiting.remove(made);
     notice.hide();
     boolean good = made.isSame() || GuessDrill.isAsGood(own, theirs);
@@ -230,8 +236,8 @@ final class GuessTool implements StudyTool {
     mine += own.lost();
     this.theirs += theirs.lost();
     keep(made, good, own.lost());
-    // No newer guess is waiting for its move or for KataGo, and the board is still at this game.
-    if (guess < 0 && newest && isPast(made.before())) tell(made, good, own, theirs);
+    // No newer guess is on show or waits for its move, and the board is still at this game.
+    if (guess < 0 && made == last && isPast(made.before())) tell(made, good, own, theirs);
     count();
   }
 
@@ -263,6 +269,7 @@ final class GuessTool implements StudyTool {
 
   /** Whether the board shows a later position of the same game. */
   private boolean isPast(BoardHistoryNode before) {
+    if (desk.boardTaken()) return false;
     BoardHistoryNode shown = desk.game().current();
     if (shown == before) return false;
     while (shown != null && shown != before) shown = shown.previous().orElse(null);
