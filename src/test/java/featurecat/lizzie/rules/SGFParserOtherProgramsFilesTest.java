@@ -3,12 +3,16 @@ package featurecat.lizzie.rules;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Lizzie;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -35,6 +39,48 @@ class SGFParserOtherProgramsFilesTest {
 
   private static Stone stone(BoardData data, String point) {
     return data.stones[Board.getIndex(point.charAt(0) - 'a', point.charAt(1) - 'a')];
+  }
+
+  @Test
+  void aLongCommentTheFileWrapsStaysOneLine() throws Exception {
+    opened(
+        "(;SZ[19]C[a very lo\\\nng head];B[aa]C[one\\\\\ntwo th\\\r\nree];W[bb])",
+        game -> {
+          assertEquals("a very long head", move(game, 0).comment);
+          assertEquals("one\\\ntwo three", move(game, 1).comment);
+        });
+  }
+
+  @Test
+  void aFileWithoutAResultHasNone(@TempDir Path folder) throws Exception {
+    Path file = Files.writeString(folder.resolve("game.sgf"), "(;GM[1]SZ[19];B[aa])");
+    assertEquals("", SGFParser.getResult(file.toString()));
+    Files.writeString(file, "(;GM[1]RE[W+2.5];B[aa])");
+    assertEquals("W+2.5", SGFParser.getResult(file.toString()));
+  }
+
+  @Test
+  void propertiesInSmallLettersAreRead() throws Exception {
+    opened(
+        "(;gm[1]sz[19]km[6.5]pb[Aa]ab[pp]\n[dd];w[aa]c[b[x\\]];Black[cc])",
+        game -> {
+          assertEquals("Aa", game.getGameInfo().getPlayerBlack());
+          assertEquals(6.5, game.getGameInfo().getKomi());
+          assertEquals("b[x]", move(game, 1).comment);
+          assertEquals(Stone.BLACK, stone(move(game, 2), "cc"));
+          assertEquals(Stone.BLACK, stone(move(game, 2), "dd"));
+        });
+  }
+
+  @Test
+  void aMoveNumberThatIsNoNumberDoesNotStopTheFile() throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(19)) {
+      assertTrue(SGFParser.loadFromString("(;SZ[19];B[aa]MN[abc];W[bb]MN[];B[cc]MN[ 7 ])"));
+
+      BoardHistoryList game = harness.board().getHistory();
+      assertEquals(7, game.getMainEnd().getData().moveMNNumber);
+      assertNotNull(SGFParser.parseSgf("(;SZ[19];B[aa]MN[abc];W[bb])", true));
+    }
   }
 
   @Test

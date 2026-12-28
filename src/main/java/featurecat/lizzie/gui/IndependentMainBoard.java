@@ -10,7 +10,7 @@ import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
-import featurecat.lizzie.rules.SGFParser;
+import featurecat.lizzie.rules.SgfMarks;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.util.Utils;
 import java.awt.Cursor;
@@ -85,10 +85,6 @@ public class IndependentMainBoard extends JFrame {
   public BoardRenderer boardRenderer;
   private JLayeredPane allPanel;
   private JPanel mainPanel;
-  private int lastLabel;
-  private boolean hasMarkup;
-  private String markupKey;
-  private String markupValue;
 
   public IndependentMainBoard() {
     // super(owner);
@@ -860,6 +856,10 @@ public class IndependentMainBoard extends JFrame {
     boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
     if (boardCoordinates.isPresent()) {
       int[] coords = boardCoordinates.get();
+      if (GameEditGuard.coachGame() != null) {
+        GameEditGuard.play(coords);
+        return;
+      }
       if (Lizzie.board.hasStoneAt(coords)) {
         Lizzie.board.setPressStoneInfo(coords, false);
       }
@@ -1127,105 +1127,17 @@ public class IndependentMainBoard extends JFrame {
   }
 
   private boolean tryToMarkup(int x, int y) {
-    // TODO Auto-generated method stub
-    if (Lizzie.frame.isMarkuping) {
-      Optional<int[]> boardCoordinates;
-      boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      if (boardCoordinates.isPresent()) {
-        int[] coords = boardCoordinates.get();
-        BoardData data = Lizzie.board.getHistory().getData();
-        lastLabel = 'A' - 1;
-        hasMarkup = false;
-        data.getProperties()
-            .forEach(
-                (key, value) -> {
-                  if (SGFParser.isListProperty(key)) {
-                    String[] labels = value.split(",");
-                    for (String label : labels) {
-                      String[] moves = label.split(":");
-                      int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-                      if (move != null && (move[0] == coords[0] && move[1] == coords[1])) {
-                        hasMarkup = true;
-                        break;
-                      }
-                      if (Lizzie.frame.markupType == 1) {
-                        if ("LB".equals(key) && moves.length > 1) {
-                          // Label
-                          if (moves[1].charAt(0) > lastLabel) lastLabel = moves[1].charAt(0);
-                        }
-                      }
-                    }
-                  }
-                });
-        if (hasMarkup) {
-          tryToRemoveMarkup(x, y);
-          return true;
-        }
-        if (Lizzie.frame.markupType == 1) {
-          lastLabel = lastLabel + 1;
-          if (lastLabel >= 91 && lastLabel <= 96) lastLabel = 97;
-          String value = SGFParser.asCoord(coords) + ":" + ((char) lastLabel);
-          data.getProperties().merge("LB", value, (old, val) -> old + "," + val);
-        } else if (Lizzie.frame.markupType == 2) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("CR", value, (old, val) -> old + "," + val);
-        } else if (Lizzie.frame.markupType == 3) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("MA", value, (old, val) -> old + "," + val);
-        } else if (Lizzie.frame.markupType == 4) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("SQ", value, (old, val) -> old + "," + val);
-        } else if (Lizzie.frame.markupType == 5) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("TR", value, (old, val) -> old + "," + val);
-        }
-        refresh();
-        return true;
-      } else return false;
-    } else return false;
-  }
-
-  private boolean tryToRemoveMarkup(int x, int y) {
-    // TODO Auto-generated method stub
-    if (Lizzie.frame.isMarkuping) {
-      Optional<int[]> boardCoordinates;
-      boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      if (boardCoordinates.isPresent()) {
-        int[] coords = boardCoordinates.get();
-        BoardData data = Lizzie.board.getHistory().getData();
-        data.getProperties()
-            .forEach(
-                (key, value) -> {
-                  if (SGFParser.isListProperty(key)) {
-                    String[] labels = value.split(",");
-                    for (String label : labels) {
-                      String[] moves = label.split(":");
-                      int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-                      if (move != null && (move[0] == coords[0] && move[1] == coords[1])) {
-                        markupKey = key;
-                        markupValue = value;
-                      }
-                    }
-                  }
-                });
-        String newValue = "";
-        String[] labels = markupValue.split(",");
-        for (String label : labels) {
-          String[] moves = label.split(":");
-          int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-          if (move != null && (move[0] != coords[0] || move[1] != coords[1])) {
-            newValue += label + ",";
-          }
-        }
-        if (newValue.endsWith(",")) newValue = newValue.substring(0, newValue.length() - 1);
-        data.getProperties().replace(markupKey, newValue);
-        refresh();
-        return true;
-      } else return false;
-    } else return false;
+    if (!Lizzie.frame.isMarkuping) return false;
+    Optional<int[]> point = boardRenderer.convertScreenToCoordinates(x, y);
+    if (!point.isPresent()) return false;
+    SgfMarks.toggle(
+        Lizzie.board.getHistory().getData().getProperties(), point.get(), Lizzie.frame.markupType);
+    refresh();
+    return true;
   }
 
   public boolean onClickedRight(int x, int y) {
+    if (GameEditGuard.coachGame() != null) return true;
     Optional<int[]> boardCoordinates;
     boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
 

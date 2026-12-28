@@ -45,17 +45,20 @@ import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.EditUndoHistory;
 import featurecat.lizzie.rules.EngineCountDown;
 import featurecat.lizzie.rules.GIBParser;
 import featurecat.lizzie.rules.GroupInfo;
 import featurecat.lizzie.rules.Movelist;
 import featurecat.lizzie.rules.NodeInfo;
 import featurecat.lizzie.rules.SGFParser;
+import featurecat.lizzie.rules.SgfMarks;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.teacher.CommentDisplayRenderer;
 import featurecat.lizzie.theme.MorandiPalette;
 import featurecat.lizzie.training.HumanSlTrainingSession;
 import featurecat.lizzie.tsumego.TsumegoPosition;
+import featurecat.lizzie.util.AtomicSgfFileWriter;
 import featurecat.lizzie.util.GraphicsDriverDiagnostics;
 import featurecat.lizzie.util.KataGoAutoSetupHelper;
 import featurecat.lizzie.util.KataGoRuntimeHelper;
@@ -89,6 +92,7 @@ import java.awt.image.BufferedImage;
 import java.awt.image.RenderedImage;
 import java.io.*;
 import java.net.URI;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -485,6 +489,7 @@ public class LizzieFrame extends JFrame {
   List<Integer> tryHistoryPath;
   String tryString;
   BoardHistoryList.SessionRulesTarget trySessionRulesTarget;
+  private EditUndoHistory editsBeforeTrying;
   String titleBeforeTrying;
   public volatile BrowserFrame browserFrame;
   public YikeLiveDialog yikeLiveDialog;
@@ -544,11 +549,6 @@ public class LizzieFrame extends JFrame {
   public static boolean isShowingByoTime = false;
   public boolean isMarkuping = false;
   public int markupType = 0;
-  private int lastLabel;
-  private int lastNumLabel;
-  private boolean hasMarkup;
-  private String markupKey;
-  private String markupValue;
   public ArrayList<String> priorityMoveCoords = new ArrayList<String>();
 
   public AnalysisEngine analysisEngine;
@@ -1393,13 +1393,9 @@ public class LizzieFrame extends JFrame {
     minScrollpaneBlack.setBackground(
         Lizzie.config.useMorandiColors ? MorandiPalette.COOL_GRAY : new Color(158, 158, 158));
     minScrollpaneBlack.getVerticalScrollBar().setUI(new DemoScrollBarUI2(true));
-    //    minScrollpaneBlack.setVerticalScrollBarPolicy(
-    //        javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
     minScrollpaneWhite.setBackground(
         Lizzie.config.useMorandiColors ? MorandiPalette.COOL_GRAY : new Color(158, 158, 158));
     minScrollpaneWhite.getVerticalScrollBar().setUI(new DemoScrollBarUI2(true));
-    //    minScrollpaneWhite.setVerticalScrollBarPolicy(
-    //        javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
     minScrollpaneBlack
         .getVerticalScrollBar()
         .addMouseListener(
@@ -3040,6 +3036,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void tryPlay(boolean needRefresh) {
+    if (GameEditGuard.coachFirst()) return;
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (floatBoard != null && floatBoard.isVisible() && floatBoard.editMode)
@@ -3064,11 +3061,12 @@ public class LizzieFrame extends JFrame {
       }
       trySessionRulesTarget = Lizzie.board.getHistory().captureSessionRules();
       Lizzie.board.getHistory().getCurrentHistoryNode().getData().moveNumber = 0;
-      Lizzie.board.deleteMoveNoHintAfter();
+      editsBeforeTrying = Lizzie.board.startTrial();
+      redrawTree = true;
     } else {
       Board.ClearStateSnapshot trialState = Lizzie.board.captureClearState();
       isTrying = false;
-      if (!SGFParser.putBack(tryString)) {
+      if (!Lizzie.board.rebuildGame(() -> SGFParser.putBack(tryString))) {
         isTrying = true;
         return;
       }
@@ -3085,6 +3083,7 @@ public class LizzieFrame extends JFrame {
       Lizzie.board.getHistory().restoreSessionRulesTarget(trySessionRulesTarget);
       Lizzie.board.requireEngineAlignment();
       Lizzie.board.moveToAnyPosition(restored);
+      Lizzie.board.endTrial(editsBeforeTrying);
       isTrying = false;
       toolbar.tryPlay.setText(Lizzie.resourceBundle.getString("BottomToolbar.tryPlay"));
       Lizzie.board.setMovelistAll();
@@ -4333,6 +4332,7 @@ public class LizzieFrame extends JFrame {
   private static final class KifuLoadRollbackState {
     private final File currentFile;
     private final String title;
+    private final String players;
     private final ReadBoard readBoard;
     private final boolean readBoardFirstSync;
     private final WinrateGraph winrateGraph;
@@ -4341,6 +4341,7 @@ public class LizzieFrame extends JFrame {
     private KifuLoadRollbackState() {
       currentFile = curFile;
       title = fileNameTitle;
+      players = Lizzie.frame == null ? "" : Lizzie.frame.playerTitle;
       readBoard = Lizzie.frame == null ? null : Lizzie.frame.readBoard;
       readBoardFirstSync = readBoard != null && readBoard.firstSync;
       winrateGraph = LizzieFrame.winrateGraph;
@@ -4361,6 +4362,7 @@ public class LizzieFrame extends JFrame {
         winrateGraph.restoreMaxScoreLeadAfterFailedModeHandoff(maxScoreLead);
       }
       if (Lizzie.frame != null) {
+        Lizzie.frame.playerTitle = players;
         Lizzie.frame.updateTitle();
         Lizzie.frame.refresh();
       }
@@ -4386,25 +4388,29 @@ public class LizzieFrame extends JFrame {
             true);
 
     if (files.length > 0) {
-      isEnginePKSgfStart = true;
-      enginePKSgfString = new ArrayList<ArrayList<Movelist>>();
-      Lizzie.board.isLoadingFile = true;
-      boolean oriSound = Lizzie.config.playSound;
-      Lizzie.config.playSound = false;
-      for (int i = 0; i < files.length; i++) {
-        loadFile(files[i], true, true);
-        Lizzie.board.isLoadingFile = true;
-        enginePKSgfString.add(Lizzie.board.getallmovelist());
-        SgfWinLossList sgfWinLoss = new SgfWinLossList();
-        sgfWinLoss.SgfNumber = i;
-        enginePkSgfWinLoss.add(sgfWinLoss);
-      }
-      Lizzie.board.isLoadingFile = false;
-      Lizzie.config.playSound = oriSound;
+      loadEngineGameStarts(files);
       Lizzie.board.clear(false);
     }
 
     this.setAlwaysOnTop(Lizzie.config.mainsalwaysontop);
+  }
+
+  /** The openings of an engine match; a file that does not open is left out. */
+  void loadEngineGameStarts(File[] files) {
+    enginePKSgfString = new ArrayList<ArrayList<Movelist>>();
+    boolean oriSound = Lizzie.config.playSound;
+    Lizzie.config.playSound = false;
+    for (File file : files) {
+      Lizzie.board.isLoadingFile = true;
+      if (!loadFile(file, true, true)) continue;
+      SgfWinLossList sgfWinLoss = new SgfWinLossList();
+      sgfWinLoss.SgfNumber = enginePKSgfString.size();
+      enginePkSgfWinLoss.add(sgfWinLoss);
+      enginePKSgfString.add(Lizzie.board.getallmovelist());
+    }
+    isEnginePKSgfStart = !enginePKSgfString.isEmpty();
+    Lizzie.board.isLoadingFile = false;
+    Lizzie.config.playSound = oriSound;
   }
 
   public void openFileWithAna(boolean isFlashMode) {
@@ -4509,10 +4515,10 @@ public class LizzieFrame extends JFrame {
     if (deferKifuOpenUntilAutomaticQuickAnalysisRestored(this::resumeFile)) {
       return;
     }
-    File file = resolveAutoSaveFile(1, "sgf");
+    File file = saveSlot(true, 1, "sgf");
     if (file.exists()) loadFile(file, true, true);
     else {
-      File file2 = resolveAutoSaveFile(2, "sgf");
+      File file2 = saveSlot(true, 2, "sgf");
       if (file2.exists()) loadFile(file2, true, true);
     }
     while (Lizzie.board.nextMove(false))
@@ -4993,10 +4999,6 @@ public class LizzieFrame extends JFrame {
     canGoAfterload = false;
     Lizzie.config.playSound = false;
     JSONObject filesystem = Lizzie.config.persisted.getJSONObject("filesystem");
-    //    if (!(file.getPath().toLowerCase().endsWith(".sgf")
-    //        || file.getPath().toLowerCase().endsWith(".gib"))) {
-    //      file = new File(file.getPath() + ".sgf");
-    //    }
     KifuLoadRollbackState rollbackState = null;
     try {
       boolean loaded;
@@ -9131,6 +9133,7 @@ public class LizzieFrame extends JFrame {
 
   /** Enters root-only starting-position setup mode. */
   public boolean enterSetupMode() {
+    if (GameEditGuard.coachFirst()) return false;
     if (!canEnterSetupMode()) {
       Utils.showMsg(Lizzie.resourceBundle.getString("LizzieFrame.setupModeEngineNotReady"));
       return false;
@@ -9234,6 +9237,7 @@ public class LizzieFrame extends JFrame {
 
   /** Converts the displayed position into a root snapshot after destructive confirmation. */
   public boolean convertCurrentPositionToStartingPositionCommand() {
+    if (GameEditGuard.coachFirst()) return false;
     if (Lizzie.board.hasRealMoveOrPassHistory() && !confirmStartingPositionConversion()) {
       return false;
     }
@@ -9518,7 +9522,7 @@ public class LizzieFrame extends JFrame {
   }
 
   private final Consumer<String> placeVariation =
-      v -> Board.asCoordinates(v).ifPresent(c -> Lizzie.board.place(c[0], c[1]));
+      v -> Board.asCoordinates(v).ifPresent(c -> GameEditGuard.play(c));
 
   public boolean playCurrentVariation() {
     return playCurrentVariation(boardRenderer);
@@ -9555,12 +9559,13 @@ public class LizzieFrame extends JFrame {
   }
 
   public void playBestMove() {
-    if (Lizzie.frame.isShowingHeatmap) {
-      Lizzie.board.playBestHeatMove();
+    if (isShowingHeatmap) {
+      GameEditGuard.edit(Board::playBestHeatMove);
     } else boardRenderer.bestMoveCoordinateName().ifPresent(placeVariation);
   }
 
   public void genmove() {
+    if (GameEditGuard.coachFirst()) return;
     Lizzie.leelaz.genmove(Lizzie.board.getHistory().isBlacksTurn() ? "B" : "W", true);
   }
 
@@ -10587,7 +10592,6 @@ public class LizzieFrame extends JFrame {
                 + "] %s",
             blackPlayer,
             whitePlayer);
-    //  updateTitle();
   }
 
   public void setResult(String result) {
@@ -10596,7 +10600,6 @@ public class LizzieFrame extends JFrame {
       resultTitle =
           String.format(
               "(" + Lizzie.resourceBundle.getString("LizzieFrame.result") + "%s)", result);
-    //  updateTitle();
   }
 
   @Override
@@ -10619,7 +10622,6 @@ public class LizzieFrame extends JFrame {
           (thinkingEngine != null ? thinkingEngine.oriEnginename : "")
               + " "
               + Lizzie.resourceBundle.getString("LizzieFrame.thinking"));
-      // sb.append(playerTitle);
       // sb.append(resultTitle);
       if (hasEnginePkTitile && enginePkTitile != null) {
         setTitle(enginePkTitile + " " + sb.toString() + webBoardSuffix);
@@ -11489,6 +11491,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void togglePolicy() {
+    if (GameEditGuard.analysisHidden()) return;
     if (isShowingHeatmap) {
       Lizzie.leelaz.toggleHeatmap(true);
     }
@@ -11499,16 +11502,10 @@ public class LizzieFrame extends JFrame {
     }
     if (!isShowingPolicy) {
       isShowingPolicy = true;
-      // if (!Lizzie.leelaz.isPondering()) lastponder = false;
-      // else {
-      // }
-      //
       if (!Lizzie.leelaz.isPondering() && Lizzie.board.getData().bestMoves.isEmpty())
         Lizzie.leelaz.ponder();
     } else {
       isShowingPolicy = false;
-      // handleAfterDrawGobanBottom();
-      // if (lastponder) Lizzie.leelaz.ponder();
     }
     Lizzie.frame.refresh();
   }
@@ -13494,6 +13491,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void togglePonderMannul() {
+    if (GameEditGuard.analysisHidden()) return;
     if (Lizzie.leelaz == null) {
       if (hasActiveAutomaticQuickAnalysis()) {
         pauseFromAnalysisControl();
@@ -13502,9 +13500,7 @@ public class LizzieFrame extends JFrame {
       }
       return;
     }
-    if (stopAiPlayingAndPolicy()) {
-      return;
-    }
+    if (!hasActiveHumanSlGame() && stopAiPlayingAndPolicy()) return;
     String unrestoredGuidance = foregroundUnrestoredGuidance();
     if (unrestoredGuidance != null) {
       // Explain the safe rejection only: pause intent, pending resumes and the engine stay as-is.
@@ -13663,39 +13659,33 @@ public class LizzieFrame extends JFrame {
     refresh();
   }
 
-  public void autoSavePlayedGame() {
-    new Thread() {
-      public void run() {
-        String fileName = Lizzie.board.getHistory().getGameInfo().getSaveFileName();
-        if (fileName.equals("")) {
-          fileName = new SimpleDateFormat("yyyy-MM-dd-HH-mmss").format(new Date());
-        } else {
-          fileName =
-              new SimpleDateFormat("yyyy-MM-dd-HH-mmss").format(new Date()) + "(" + fileName + ")";
-        }
-        File file = new File("");
-        String courseFile = "";
-        try {
-          courseFile = file.getCanonicalPath();
-        } catch (IOException e) {
-          // TODO Auto-generated catch block
-          e.printStackTrace();
-        }
-        File autoSaveFile;
-        autoSaveFile =
-            new File(courseFile + File.separator + "MyGames" + File.separator + fileName + ".sgf");
-        File fileParent = autoSaveFile.getParentFile();
-        if (!fileParent.exists()) {
-          fileParent.mkdirs();
-        }
-        try {
-          SGFParser.save(Lizzie.board, autoSaveFile.getPath());
-        } catch (IOException e) {
-          // TODO Auto-generated catch block
-          e.printStackTrace();
-        }
-      }
-    }.start();
+  /**
+   * Writes the finished game; what comes next on the board (a new game, a file) does not matter.
+   */
+  public Thread autoSavePlayedGame() {
+    String players = Lizzie.board.getHistory().getGameInfo().getSaveFileName();
+    String time = new SimpleDateFormat("yyyy-MM-dd-HH-mmss").format(new Date());
+    // Not new File(""): in an app started from a folder it may not write to, only user.dir moves.
+    File folder = new File(System.getProperty("user.dir", ""), "MyGames");
+    File file = new File(folder, time + (players.equals("") ? "" : "(" + players + ")") + ".sgf");
+    String sgf;
+    try {
+      sgf = SGFParser.saveToString(false);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    Thread writer = new Thread(() -> writePlayedGame(file, sgf));
+    writer.start();
+    return writer;
+  }
+
+  private static void writePlayedGame(File file, String sgf) {
+    file.getParentFile().mkdirs();
+    try {
+      AtomicSgfFileWriter.write(file.toPath(), sgf);
+    } catch (IOException ignored) {
+      // The writer has put the reason into the log.
+    }
   }
 
   public boolean stopAiPlayingAndPolicy() {
@@ -14612,20 +14602,20 @@ public class LizzieFrame extends JFrame {
 
   public void deleteTempGame(int index) {
     ArrayList<TempGameData> data = getSaveGameList();
-    File file = new File("save" + File.separator + "game" + index + ".bmp");
+    File file = saveSlot(false, index, "bmp");
     if (file.exists() && file.isFile()) file.delete();
-    File file2 = new File("save" + File.separator + "game" + index + ".sgf");
+    File file2 = saveSlot(false, index, "sgf");
     if (file2.exists() && file2.isFile()) file2.delete();
     for (int i = index + 1; i <= data.size(); i++) {
-      File oldfile = new File("save" + File.separator + "game" + i + ".bmp");
-      File newfile = new File("save" + File.separator + "game" + (i - 1) + ".bmp");
+      File oldfile = saveSlot(false, i, "bmp");
+      File newfile = saveSlot(false, i - 1, "bmp");
       if (oldfile.exists()) {
         oldfile.renameTo(newfile);
       }
     }
     for (int i = index + 1; i <= data.size(); i++) {
-      File oldfile = new File("save" + File.separator + "game" + i + ".sgf");
-      File newfile = new File("save" + File.separator + "game" + (i - 1) + ".sgf");
+      File oldfile = saveSlot(false, i, "sgf");
+      File newfile = saveSlot(false, i - 1, "sgf");
       if (oldfile.exists()) {
         oldfile.renameTo(newfile);
       }
@@ -14638,9 +14628,9 @@ public class LizzieFrame extends JFrame {
   public void deleteAllTempGame() {
     ArrayList<TempGameData> data = getSaveGameList();
     for (int index = 1; index < data.size() + 1; index++) {
-      File file = new File("save" + File.separator + "game" + index + ".bmp");
+      File file = saveSlot(false, index, "bmp");
       if (file.exists() && file.isFile()) file.delete();
-      File file2 = new File("save" + File.separator + "game" + index + ".sgf");
+      File file2 = saveSlot(false, index, "sgf");
       if (file2.exists() && file2.isFile()) file2.delete();
     }
     saveTempGame(new ArrayList<TempGameData>());
@@ -14661,9 +14651,9 @@ public class LizzieFrame extends JFrame {
     data.get(index - 1).moves =
         Lizzie.board.moveListToString(Lizzie.board.getmovelistForSaveLoad());
     saveTempGame(data);
-    File file = new File("save" + File.separator + "game" + index + ".bmp");
+    File file = saveSlot(false, index, "bmp");
     try {
-      SGFParser.save(Lizzie.board, "save" + File.separator + "game" + index + ".sgf");
+      SGFParser.save(Lizzie.board, saveSlot(false, index, "sgf").getPath());
       ImageIO.write((RenderedImage) saveMainBoardToImageOri(), "bmp", file);
     } catch (IOException e1) {
       // TODO Auto-generated catch block
@@ -14687,9 +14677,9 @@ public class LizzieFrame extends JFrame {
     newData.moves = Lizzie.board.moveListToString(Lizzie.board.getMoveList());
     data.add(newData);
     saveTempGame(data);
-    File file = new File("save" + File.separator + "game" + index + ".bmp");
+    File file = saveSlot(false, index, "bmp");
     try {
-      SGFParser.save(Lizzie.board, "save" + File.separator + "game" + index + ".sgf");
+      SGFParser.save(Lizzie.board, saveSlot(false, index, "sgf").getPath());
       ImageIO.write((RenderedImage) saveMainBoardToImageOri(), "bmp", file);
     } catch (IOException e1) {
       // TODO Auto-generated catch block
@@ -14713,13 +14703,14 @@ public class LizzieFrame extends JFrame {
         "save-auto-game-move-list" + index,
         Lizzie.board.moveListToString(Lizzie.board.getmovelistForSaveLoad()));
     if (index == 1) Lizzie.config.saveBoardConfig.put("save-auto-game-index2", -1);
-    File imageFile = resolveAutoSaveFile(index, "bmp");
-    File sgfFile = resolveAutoSaveFile(index, "sgf");
+    File imageFile = saveSlot(true, index, "bmp");
+    File sgfFile = saveSlot(true, index, "sgf");
     try {
-      SGFParser.save(Lizzie.board, sgfFile.getPath(), true);
+      // moves being tried are in the move list; the file keeps the whole game they started from
+      if (isTrying) Files.writeString(sgfFile.toPath(), tryString);
+      else SGFParser.save(Lizzie.board, sgfFile.getPath(), true);
       ImageIO.write((RenderedImage) saveMainBoardToImageOri(), "bmp", imageFile);
     } catch (IOException e1) {
-      // TODO Auto-generated catch block
       e1.printStackTrace();
     }
     try {
@@ -14742,11 +14733,7 @@ public class LizzieFrame extends JFrame {
       boolean oriShowListPane,
       boolean OriShowVariationGraph) {
     JLabel boardImage = new JLabel();
-    File file =
-        new File(
-            (isAutoSave ? "save" + File.separator + "autoGame" : "save" + File.separator + "game")
-                + index
-                + ".bmp");
+    File file = saveSlot(isAutoSave, index, "bmp");
     try {
       BufferedImage img = ImageIO.read(file);
       Image img2 = zoomImage(img, 300, 300);
@@ -14781,15 +14768,7 @@ public class LizzieFrame extends JFrame {
             }
             // TBD未完成
             canShowBigBoardImage = false;
-            loadFile(
-                new File(
-                    (isAutoSave
-                            ? "save" + File.separator + "autoGame"
-                            : "save" + File.separator + "game")
-                        + index
-                        + ".sgf"),
-                true,
-                true);
+            loadFile(saveSlot(isAutoSave, index, "sgf"), true, true);
             if (!moveList.equals("")) Lizzie.board.playList(moveList);
             else Lizzie.board.goToMoveNumber(moveNumber);
             if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
@@ -15336,15 +15315,7 @@ public class LizzieFrame extends JFrame {
               if (data.x < x && (data.x + 300) > x)
                 if (data.y < y && (data.y + 300) > y) {
                   canShowBigBoardImage = false;
-                  loadFile(
-                      new File(
-                          (data.isAutoSave
-                                  ? "save" + File.separator + "autoGame"
-                                  : "save" + File.separator + "game")
-                              + data.index
-                              + ".sgf"),
-                      true,
-                      true);
+                  loadFile(saveSlot(data.isAutoSave, data.index, "sgf"), true, true);
                   if (!data.moves.equals("")) Lizzie.board.playList(data.moves);
                   else Lizzie.board.goToMoveNumber(data.curMoveNumer);
 
@@ -15378,11 +15349,7 @@ public class LizzieFrame extends JFrame {
     }
     bigBoardPanel = new JPopupMenu();
     Image img2 = null;
-    File file =
-        new File(
-            (isAutoSave ? "save" + File.separator + "autoGame" : "save" + File.separator + "game")
-                + index
-                + ".bmp");
+    File file = saveSlot(isAutoSave, index, "bmp");
     try {
       BufferedImage img = ImageIO.read(file);
       img2 = zoomImage(img, 600, 600);
@@ -15405,15 +15372,7 @@ public class LizzieFrame extends JFrame {
             }
             if (e.getX() == 0 && e.getY() == 0) {
               canShowBigBoardImage = false;
-              loadFile(
-                  new File(
-                      (isAutoSave
-                              ? "save" + File.separator + "autoGame"
-                              : "save" + File.separator + "game")
-                          + index
-                          + ".sgf"),
-                  true,
-                  true);
+              loadFile(saveSlot(isAutoSave, index, "sgf"), true, true);
               if (!moveList.equals("")) Lizzie.board.playList(moveList);
               else Lizzie.board.goToMoveNumber(moveNumber);
               if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
@@ -15553,127 +15512,15 @@ public class LizzieFrame extends JFrame {
     this.markupType = type;
   }
 
-  public boolean tryToRemoveMarkup(int x, int y) {
-    if (isMarkuping) {
-      Optional<int[]> boardCoordinates;
-      if (Lizzie.config.isThinkingMode()) {
-        boardCoordinates = boardRenderer2.convertScreenToCoordinates(x, y);
-        if (!boardCoordinates.isPresent())
-          boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      } else {
-        boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      }
-      if (boardCoordinates.isPresent()) {
-        int[] coords = boardCoordinates.get();
-        BoardData data = Lizzie.board.getHistory().getData();
-        data.getProperties()
-            .forEach(
-                (key, value) -> {
-                  if (SGFParser.isListProperty(key)) {
-                    String[] labels = value.split(",");
-                    for (String label : labels) {
-                      String[] moves = label.split(":");
-                      int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-                      if (move != null && (move[0] == coords[0] && move[1] == coords[1])) {
-                        markupKey = key;
-                        markupValue = value;
-                      }
-                    }
-                  }
-                });
-        String newValue = "";
-        String[] labels = markupValue.split(",");
-        for (String label : labels) {
-          String[] moves = label.split(":");
-          int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-          if (move != null && (move[0] != coords[0] || move[1] != coords[1])) {
-            newValue += label + ",";
-          }
-        }
-        if (newValue.endsWith(",")) newValue = newValue.substring(0, newValue.length() - 1);
-        data.getProperties().replace(markupKey, newValue);
-        refresh();
-        return true;
-      } else return false;
-    } else return false;
-  }
-
   public boolean tryToMarkup(int x, int y) {
-    if (isMarkuping) {
-      Optional<int[]> boardCoordinates;
-      if (Lizzie.config.isThinkingMode()) {
-        boardCoordinates = boardRenderer2.convertScreenToCoordinates(x, y);
-        if (!boardCoordinates.isPresent())
-          boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      } else {
-        boardCoordinates = boardRenderer.convertScreenToCoordinates(x, y);
-      }
-      if (boardCoordinates.isPresent()) {
-        int[] coords = boardCoordinates.get();
-        BoardData data = Lizzie.board.getHistory().getData();
-        lastLabel = 'A' - 1;
-        lastNumLabel = 0;
-        hasMarkup = false;
-        data.getProperties()
-            .forEach(
-                (key, value) -> {
-                  if (SGFParser.isListProperty(key)) {
-                    String[] labels = value.split(",");
-                    for (String label : labels) {
-                      String[] moves = label.split(":");
-                      int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
-                      if (move != null && (move[0] == coords[0] && move[1] == coords[1])) {
-                        hasMarkup = true;
-                        break;
-                      }
-                      if (markupType == 1) {
-                        if ("LB".equals(key) && moves.length > 1) {
-                          // Label
-                          if (moves[1].charAt(0) > lastLabel) lastLabel = moves[1].charAt(0);
-                        }
-                      }
-                      if (markupType == 7) {
-                        if ("LB".equals(key) && moves.length > 1) {
-                          // Number
-                          try {
-                            lastNumLabel = Math.max(lastNumLabel, Integer.parseInt(moves[1]));
-                          } catch (NumberFormatException e) {
-                          }
-                        }
-                      }
-                    }
-                  }
-                });
-        if (hasMarkup) {
-          tryToRemoveMarkup(x, y);
-          return true;
-        }
-        if (markupType == 1) {
-          lastLabel = lastLabel + 1;
-          if (lastLabel >= 91 && lastLabel <= 96) lastLabel = 97;
-          String value = SGFParser.asCoord(coords) + ":" + ((char) lastLabel);
-          data.getProperties().merge("LB", value, (old, val) -> old + "," + val);
-        } else if (markupType == 7) {
-          lastNumLabel = lastNumLabel + 1;
-          String value = SGFParser.asCoord(coords) + ":" + lastNumLabel;
-          data.getProperties().merge("LB", value, (old, val) -> old + "," + val);
-        } else if (markupType == 2) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("CR", value, (old, val) -> old + "," + val);
-        } else if (markupType == 3) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("MA", value, (old, val) -> old + "," + val);
-        } else if (markupType == 4) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("SQ", value, (old, val) -> old + "," + val);
-        } else if (markupType == 5) {
-          String value = SGFParser.asCoord(coords);
-          data.getProperties().merge("TR", value, (old, val) -> old + "," + val);
-        }
-        refresh();
-        return true;
-      } else return false;
-    } else return false;
+    if (!isMarkuping) return false;
+    Optional<int[]> point = Optional.empty();
+    if (Lizzie.config.isThinkingMode()) point = boardRenderer2.convertScreenToCoordinates(x, y);
+    if (!point.isPresent()) point = boardRenderer.convertScreenToCoordinates(x, y);
+    if (!point.isPresent()) return false;
+    SgfMarks.toggle(Lizzie.board.getHistory().getData().getProperties(), point.get(), markupType);
+    refresh();
+    return true;
   }
 
   public void destroyAnalysisEngine() {
@@ -15925,6 +15772,7 @@ public class LizzieFrame extends JFrame {
       analysisEngine = null;
     }
     wholeGameAnalysisSession = null;
+    if (analysisCache != null) analysisCache.saveCurrent();
     if (resumeForegroundAnalysis) {
       resumeForegroundAnalysisAfterQuickAnalysisComplete();
     } else {
@@ -16206,8 +16054,15 @@ public class LizzieFrame extends JFrame {
     File kifu = Batchfiles.get(BatchAnaNum);
     BatchKifus.save(Lizzie.board, kifu, Lizzie.config.getWorkDirectory(), Lizzie.resourceBundle);
     if (toolbar.loadAutoBatchFile()) {
-      flashAnalyzeGameBatch(
-          toolbar.firstMove, toolbar.lastMove, Lizzie.config.analysisRecentIsAllBranches);
+      BoardHistoryNode root = currentHistoryRoot();
+      BatchKifus.start(
+          () -> pendingKifuEngineSyncRoot == root,
+          () -> {
+            if (!isBatchAnalysisMode || currentHistoryRoot() != root) stopFlashBatch();
+            else
+              flashAnalyzeGameBatch(
+                  toolbar.firstMove, toolbar.lastMove, Lizzie.config.analysisRecentIsAllBranches);
+          });
       return;
     }
     stopFlashBatch();
@@ -16228,6 +16083,20 @@ public class LizzieFrame extends JFrame {
           if (toolbar != null) toolbar.chkAnaAutoSave.setEnabled(true);
           if (analysisTable != null) analysisTable.resetAnalysisMode();
         });
+  }
+
+  /** The user cancels the lightning analysis in its window: the board's engine thinks on. */
+  public void cancelFlashAnalysis() {
+    AnalysisEngine cancelled = analysisEngine;
+    destroyAnalysisEngine();
+    flashAnalysisStopped(cancelled);
+  }
+
+  /** {@code engine} ended by itself; it can end late, when another one has taken its place. */
+  public void flashAnalysisStopped(AnalysisEngine engine) {
+    if (engine != analysisEngine) return;
+    stopFlashBatch();
+    if (engine != null) engine.resumeForegroundAnalysisIfRequested();
   }
 
   public void flashAnalyzeGame(boolean isAllGame, boolean isAllBranches) {
@@ -16256,6 +16125,7 @@ public class LizzieFrame extends JFrame {
       prepareForManualFlashAnalysis();
       return;
     }
+    if (!needsNewFlashAnalysisEngine() && WaitForAnalysis.showRunning(analysisEngine)) return;
     if (isWholeGameAnalysisStartingOrRunning()) {
       stopFlashBatch();
       Utils.showMsg(Lizzie.resourceBundle.getString("WholeGameAnalysis.conflict.analysis"));
@@ -16284,20 +16154,12 @@ public class LizzieFrame extends JFrame {
     }
   }
 
-  private File resolveAutoSaveFile(int index, String extension) {
+  private static File saveSlot(boolean auto, int index, String extension) {
     File workDirectory =
         Lizzie.config != null
             ? Lizzie.config.getWorkDirectory()
             : new File(System.getProperty("user.dir", "."));
-    return autoSaveFile(workDirectory, index, extension);
-  }
-
-  static File autoSaveFile(File workDirectory, int index, String extension) {
-    File saveDirectory = new File(workDirectory, "save");
-    if (!saveDirectory.isDirectory()) {
-      saveDirectory.mkdirs();
-    }
-    return new File(saveDirectory, "autoGame" + index + "." + extension);
+    return new SaveSlots(workDirectory).file(auto, index, extension);
   }
 
   private void promptForMissingFlashAnalysisCommand(boolean isAllGame, boolean isAllBranches) {
@@ -16503,7 +16365,7 @@ public class LizzieFrame extends JFrame {
     canGoAfterload = originalCanGoAfterload;
   }
 
-  private void showOpenFileFailedMessageLater() {
+  protected void showOpenFileFailedMessageLater() {
     SwingUtilities.invokeLater(
         () ->
             JOptionPane.showMessageDialog(
@@ -17061,8 +16923,10 @@ public class LizzieFrame extends JFrame {
   }
 
   public void startFinalScore() {
-    ponderStatusBeforeScore = Lizzie.leelaz.isPondering();
-    if (ponderStatusBeforeScore) Lizzie.leelaz.togglePonder();
+    boolean pondering = Lizzie.leelaz.isPondering();
+    // counting anew: what is resumed afterwards is what ran before the first count
+    ponderStatusBeforeScore = pondering || isInScoreMode && ponderStatusBeforeScore;
+    if (pondering) Lizzie.leelaz.togglePonder();
     isInScoreMode = true;
     clearVariationPreviews();
     Lizzie.board.getGroupInfo();
@@ -17077,6 +16941,13 @@ public class LizzieFrame extends JFrame {
     isInScoreMode = false;
     clearScore();
     refresh();
+  }
+
+  /** Another position or game is on the board: the count of the old one goes away. */
+  public void leaveScoreMode() {
+    if (!isInScoreMode) return;
+    isInScoreMode = false;
+    SwingUtilities.invokeLater(this::endFinalScore);
   }
 
   public void drawScore(GroupInfo boardGroupInfo) {
@@ -18119,6 +17990,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void newEmptyBoard() {
+    if (GameEditGuard.coachFirst()) return;
     if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (Lizzie.config.showNewBoardHint
         && (Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()

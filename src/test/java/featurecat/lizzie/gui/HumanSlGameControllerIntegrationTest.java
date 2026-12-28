@@ -32,8 +32,11 @@ import featurecat.lizzie.training.HumanSlTrainingSession;
 import featurecat.lizzie.training.MoveVerdict;
 import featurecat.lizzie.training.PositionReview;
 import featurecat.lizzie.training.TrainingMode;
+import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,6 +51,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import javax.swing.JPanel;
@@ -268,6 +272,140 @@ class HumanSlGameControllerIntegrationTest {
       assertSame(humanPass, Lizzie.board.getHistory().getCurrentHistoryNode().previous().get());
       assertEquals(1, root.numberOfChildren(), "the reply must not start a variation at the root");
       assertTrue(controller.isHumanTurn());
+    }
+  }
+
+  @Test
+  void theClocksStopWithTheGameAndBrowsingDoesNotSwapThem() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner);
+      AtomicLong now = new AtomicLong(1_000L);
+      controller.clock = new CoachClock(now::get);
+      controller.humanPass();
+      assertTrue(runner.awaitRequest());
+      now.addAndGet(4_000L);
+
+      assertTrue(Lizzie.board.getHistory().previous().isPresent());
+      assertFalse(controller.isHumanTurn(), "it is still the AI's turn in the game");
+      assertEquals(0L, controller.humanElapsedMillis());
+      assertEquals(4_000L, controller.aiElapsedMillis());
+
+      assertTrue(Lizzie.board.getHistory().next().isPresent());
+      controller.resign();
+      now.addAndGet(60_000L);
+      assertEquals(4_000L, controller.aiElapsedMillis());
+      assertEquals(0L, controller.humanElapsedMillis());
+    }
+  }
+
+  @Test
+  void thePanelShowsThePlayersTurnAfterTheAiPassed() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      env.allowStonePlacement();
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner, TrainingMode.POST_GAME_REVIEW);
+      controller.setThinkTimeForTesting(0L);
+      controller.setNotifierForTesting((message, seconds) -> {});
+      controller.onBoardClicked(2, 2);
+      assertFalse(((CoachFrame) Lizzie.frame).panelShowedHumanTurn);
+      runner.releaseResponse();
+
+      assertTrue(
+          awaitCondition(
+              () -> Lizzie.board.getHistory().getMoveNumber() == 2, Duration.ofSeconds(5)));
+      SwingUtilities.invokeAndWait(() -> {});
+      assertTrue(((CoachFrame) Lizzie.frame).panelShowedHumanTurn);
+      assertFalse(controller.isGameOver());
+    }
+  }
+
+  @Test
+  void anAnswerThatCannotBePlayedAfterThePlayersPassEndsTheGameLikeAPass() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      runner.replyWith(HumanMoveChoice.of("T19"));
+      HumanSlGameController controller = env.startCoach(runner);
+      controller.setThinkTimeForTesting(0L);
+      controller.setNotifierForTesting((message, seconds) -> {});
+      controller.humanPass();
+      runner.releaseResponse();
+
+      assertTrue(awaitCondition(controller::isGameOver, Duration.ofSeconds(5)));
+      assertTrue(controller.result().isCounted());
+    }
+  }
+
+  @Test
+  void aGameFromALoadedRecordKeepsTheRecordsOwnResult() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.board.getHistory().getGameInfo().setResult("W+2.5");
+      HumanSlGameController controller =
+          env.startCoach(new BlockingHumanSlRunner(), TrainingMode.POST_GAME_REVIEW);
+
+      controller.resign();
+
+      assertTrue(controller.isGameOver());
+      assertEquals("W+2.5", Lizzie.board.getHistory().getGameInfo().getResult());
+    }
+  }
+
+  @Test
+  void settingsSavedDuringTheGameKeepTheWinrateOnCandidates() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.config.uiConfig = new org.json.JSONObject();
+      Lizzie.config.showWinrateInSuggestion = true;
+      HumanSlGameController controller = env.startCoach(new BlockingHumanSlRunner());
+      // What the settings window writes when it is saved now.
+      Lizzie.config.uiConfig.put(
+          "show-winrate-in-suggestion", Lizzie.config.showWinrateInSuggestion);
+
+      controller.abort();
+
+      assertTrue(Lizzie.config.showWinrateInSuggestion);
+      assertTrue(Lizzie.config.uiConfig.getBoolean("show-winrate-in-suggestion"));
+    }
+  }
+
+  @Test
+  void aReplacedGameRecordEndsTheCoachWithAWord() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      HumanSlGameController controller = env.startCoach(new BlockingHumanSlRunner());
+      List<String> messages = new ArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+      Lizzie.board.setHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+
+      controller.humanPass();
+
+      assertTrue(controller.isFinished());
+      assertEquals(
+          List.of(Lizzie.resourceBundle.getString("HumanSlGame.gameMovesDeleted")), messages);
+    }
+  }
+
+  @Test
+  void retryWhileBrowsingAsksForTheGamesPosition() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner);
+      controller.setThinkTimeForTesting(0L);
+      controller.setNotifierForTesting((message, seconds) -> {});
+      runner.replyWith(null);
+      controller.humanPass();
+      assertTrue(runner.awaitRequest());
+      BoardHistoryNode live = Lizzie.board.getHistory().getCurrentHistoryNode();
+      runner.releaseResponse();
+      assertTrue(awaitCondition(controller::hasAiFailure, Duration.ofSeconds(5)));
+      SwingUtilities.invokeAndWait(() -> {});
+
+      assertTrue(Lizzie.board.getHistory().previous().isPresent());
+      runner.replyWith(HumanMoveChoice.of("pass"));
+      controller.retryAiMove();
+
+      assertTrue(
+          awaitCondition(
+              () -> Lizzie.board.getHistory().getMoveNumber() == 2, Duration.ofSeconds(5)));
+      assertSame(live, runner.requestedPosition);
     }
   }
 
@@ -755,21 +893,166 @@ class HumanSlGameControllerIntegrationTest {
 
   @ParameterizedTest
   @ValueSource(ints = {0, KeyEvent.CTRL_DOWN_MASK, KeyEvent.SHIFT_DOWN_MASK})
-  void nonAltSpaceKeepsExistingLiveCoachStopAction(int modifiers) throws Exception {
+  void spacePausesTheLiveAnalysisWithoutEndingTheGame(int modifiers) throws Exception {
     try (CoachEnvironment env = CoachEnvironment.open()) {
       HumanSlGameController controller =
           env.startCoach(new BlockingHumanSlRunner(), TrainingMode.LIVE_ANALYSIS);
+      TrackingLeelaz engine = new TrackingLeelaz();
+      engine.pondering = true;
+      Lizzie.leelaz = engine;
       SwingUtilities.invokeAndWait(
           () -> {
             new Input()
                 .keyPressed(
                     new KeyEvent(
                         new JPanel(), KeyEvent.KEY_PRESSED, 0L, modifiers, KeyEvent.VK_SPACE, ' '));
-            assertTrue(controller.isStopRequested());
-            assertTrue(controller.isFinished());
-            assertNull(Lizzie.frame.humanSlGame);
+            assertFalse(controller.isStopRequested());
+            assertSame(controller, Lizzie.frame.humanSlGame);
+            assertTrue(Lizzie.frame.isUserAnalysisPaused());
           });
     }
+  }
+
+  @Test
+  void theToolbarsAnalyzeButtonDoesNotEndAGameThatHidesTheAnalysis() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      TrackingLeelaz engine = new TrackingLeelaz();
+      Lizzie.leelaz = engine;
+      HumanSlGameController controller =
+          env.startCoach(new BlockingHumanSlRunner(), TrainingMode.LIVE_FEEDBACK);
+      List<String> messages = new ArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+
+      SwingUtilities.invokeAndWait(
+          () -> {
+            ((SilentBottomToolbar) LizzieFrame.toolbar).toggleAnalysisFromToolbar();
+            Lizzie.frame.togglePolicy();
+          });
+
+      String hidden = Lizzie.resourceBundle.getString("HumanSlGame.analysisHidden");
+      assertEquals(List.of(hidden, hidden), messages);
+      assertFalse(controller.isStopRequested());
+      assertFalse(engine.isPondering());
+      assertFalse(Lizzie.frame.isShowingPolicy);
+    }
+  }
+
+  @Test
+  void afterTheLastMoveTheAnalysisWaitsForTheGameToBeFinished() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.leelaz = new TrackingLeelaz();
+      HumanSlGameController controller =
+          env.startCoach(new BlockingHumanSlRunner(), TrainingMode.LIVE_FEEDBACK);
+      List<String> messages = new ArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+
+      SwingUtilities.invokeAndWait(
+          () -> {
+            controller.resign();
+            Lizzie.frame.togglePonderMannul();
+            Lizzie.frame.togglePolicy();
+          });
+
+      // "Hidden until the game ends" would be wrong: it has ended, and the panel is still open.
+      String finishFirst = Lizzie.resourceBundle.getString("HumanSlGame.finishFirst");
+      assertEquals(List.of(finishFirst, finishFirst), messages);
+    }
+  }
+
+  @Test
+  void theCandidatePlayedFromTheKeyboardIsThePlayersMove() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      env.allowStonePlacement();
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner, TrainingMode.LIVE_ANALYSIS);
+
+      SwingUtilities.invokeAndWait(() -> GameEditGuard.play(new int[] {2, 2}));
+
+      assertTrue(runner.awaitRequest(), "the AI must be asked for its answer");
+      assertTrue(controller.isAiThinking());
+      // It is the AI's turn now: the rest of a played variation is not put on the board.
+      SwingUtilities.invokeAndWait(() -> GameEditGuard.play(new int[] {3, 3}));
+      assertEquals(1, Lizzie.board.getHistory().getMoveNumber());
+    }
+  }
+
+  @Test
+  void theHintToOpenAGameIsNotOnTheBoardOfAGameThatStarts() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      assertTrue(openAGameHintShows(), "an empty board says how to begin");
+
+      env.startCoach(new BlockingHumanSlRunner());
+
+      assertFalse(openAGameHintShows(), "the first move of the game is awaited");
+    }
+  }
+
+  private static boolean openAGameHintShows() {
+    Font before = LizzieFrame.uiFont;
+    BufferedImage board = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = board.createGraphics();
+    try {
+      LizzieFrame.uiFont = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+      EmptyBoardHint.paintOnMainBoard(g, true, List.of(), 0, 0, 400, 400);
+    } finally {
+      g.dispose();
+      LizzieFrame.uiFont = before;
+    }
+    return java.util.Arrays.stream(board.getRGB(0, 0, 400, 400, null, 0, 400))
+        .anyMatch(pixel -> pixel != 0);
+  }
+
+  @Test
+  void nothingFromTheMenusChangesTheRecordDuringTheGame() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner);
+      controller.humanPass();
+      assertTrue(runner.awaitRequest());
+      List<String> messages = new ArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+      BoardHistoryList history = Lizzie.board.getHistory();
+      BoardHistoryNode position = history.getCurrentHistoryNode();
+      int rotate = KeyEvent.CTRL_DOWN_MASK | KeyEvent.ALT_DOWN_MASK;
+
+      SwingUtilities.invokeAndWait(
+          () -> {
+            GameEditGuard.delete(Board::deleteMoveNoHint);
+            GameEditGuard.pass(); // it is the AI's turn
+            pressKey(KeyEvent.VK_HOME, KeyEvent.CTRL_DOWN_MASK);
+            pressKey(KeyEvent.VK_RIGHT, rotate);
+            pressKey(KeyEvent.VK_ENTER, 0);
+            pressKey(KeyEvent.VK_N, 0);
+            pressKey(KeyEvent.VK_E, KeyEvent.ALT_DOWN_MASK);
+            Lizzie.frame.tryPlay(true);
+            Lizzie.frame.newEmptyBoard();
+            Lizzie.frame.genmove();
+            Lizzie.frame.toggleSetupMode();
+          });
+
+      String finishFirst = Lizzie.resourceBundle.getString("HumanSlGame.finishFirst");
+      List<String> expected =
+          new ArrayList<>(List.of(Lizzie.resourceBundle.getString("HumanSlGame.deleteBlocked")));
+      expected.addAll(java.util.Collections.nCopies(9, finishFirst));
+      assertEquals(expected, messages);
+      assertSame(history, Lizzie.board.getHistory());
+      assertSame(position, history.getCurrentHistoryNode());
+      assertFalse(Lizzie.frame.isTrying);
+      assertFalse(Lizzie.board.isSetupMode());
+      assertFalse(controller.isStopRequested());
+    }
+  }
+
+  private static void pressKey(int keyCode, int modifiers) {
+    new Input()
+        .keyPressed(
+            new KeyEvent(
+                new JPanel(),
+                KeyEvent.KEY_PRESSED,
+                0L,
+                modifiers,
+                keyCode,
+                KeyEvent.CHAR_UNDEFINED));
   }
 
   @Test
@@ -1072,6 +1355,30 @@ class HumanSlGameControllerIntegrationTest {
       assertTrue(onEventThread(controller::isHumanTurn));
       assertTrue(onEventThread(() -> controller.judgedMoves().feedback().isEmpty()));
       assertEquals(0, engine.forwardedUndos.get(), "retry must not undo the isolated main engine");
+    }
+  }
+
+  @Test
+  void aHintWithoutAnAnswerFromTheEngineClosesAndCanBeAskedForAgain() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner);
+      List<String> messages = new CopyOnWriteArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+      SwingUtilities.invokeAndWait(controller::hint);
+
+      // The review of the first position comes back empty: the card must not wait forever.
+      if (messages.isEmpty()) SwingUtilities.invokeAndWait(controller::hint);
+      assertTrue(awaitCondition(() -> !messages.isEmpty(), Duration.ofSeconds(5)));
+      SwingUtilities.invokeAndWait(() -> {});
+      assertFalse(onEventThread(() -> controller.assist().isHintOpen()));
+
+      runner.reviewWith(blunderReview());
+      SwingUtilities.invokeAndWait(controller::hint);
+      assertTrue(
+          awaitCondition(
+              () -> onEventThread(() -> controller.assist().hintStep() == CoachAssist.Hint.AREA),
+              Duration.ofSeconds(5)));
     }
   }
 
@@ -2706,6 +3013,7 @@ class HumanSlGameControllerIntegrationTest {
     private final CountDownLatch closed = new CountDownLatch(1);
     private final List<String> lifecycleEvents;
     private volatile HumanMoveChoice reply = HumanMoveChoice.of("pass");
+    private volatile BoardHistoryNode requestedPosition;
     private final AtomicInteger reviewCount = new AtomicInteger();
     private volatile PositionReview review;
     private volatile OptionalDouble finalBlackLead = OptionalDouble.of(3.4);
@@ -2731,6 +3039,7 @@ class HumanSlGameControllerIntegrationTest {
         int rootSymmetries,
         Duration timeout) {
       requestCount.incrementAndGet();
+      requestedPosition = positionNode;
       requestStarted.countDown();
       try {
         if (!releaseResponse.await(5, TimeUnit.SECONDS)) {
@@ -2912,6 +3221,7 @@ class HumanSlGameControllerIntegrationTest {
   }
 
   private static class CoachFrame extends LizzieFrame {
+    private volatile boolean panelShowedHumanTurn;
     private int analysisResumeRequests;
     private boolean detachedWhenAnalysisResumed;
     private int refreshRequests;
@@ -2926,7 +3236,9 @@ class HumanSlGameControllerIntegrationTest {
     public void hideHumanSlTrainingBar(HumanSlGameController controller) {}
 
     @Override
-    public void updateHumanSlTrainingBar() {}
+    public void updateHumanSlTrainingBar() {
+      panelShowedHumanTurn = humanSlGame != null && humanSlGame.isHumanTurn();
+    }
 
     @Override
     public void setMainPanelFocus() {}

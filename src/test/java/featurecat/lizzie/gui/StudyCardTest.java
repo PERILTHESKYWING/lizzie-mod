@@ -35,4 +35,16 @@ class StudyCardTest {
           assertEquals(new Point(x + 400, y + 100), card.getLocation());
         });
   }
+
+  @Test
+  void onAPhoneItStandsInTheMiddle() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          StudyCard card = new StudyCard();
+          card.show(
+              new Rectangle(0, 0, 340, 600), "Move 90", "", "See", () -> {}, "Later", () -> {});
+          assertEquals(5, card.getX());
+          assertEquals(330, card.getWidth());
+        });
+  }
 }

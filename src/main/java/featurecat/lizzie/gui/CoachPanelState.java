@@ -432,11 +432,12 @@ record CoachPanelState(
     }
     List<String> stats = new ArrayList<>();
     stats.add(
-        MessageFormat.format(text.apply("CoachPanel.stat.moves", "{0} moves"), game.movesPlayed()));
+        MessageFormat.format(
+            text.apply("CoachPanel.stat.moves", "Moves: {0}"), game.movesPlayed()));
     if (reviewer != null) {
       stats.add(
           MessageFormat.format(
-              text.apply("CoachPanel.stat.mistakes", "{0} key mistakes"), reviewer.keyMistakes()));
+              text.apply("CoachPanel.stat.mistakes", "Key mistakes: {0}"), reviewer.keyMistakes()));
       if (reviewer.hardSpots() > 0) {
         stats.add(
             MessageFormat.format(
@@ -446,11 +447,11 @@ record CoachPanelState(
       }
       stats.add(
           MessageFormat.format(
-              text.apply("CoachPanel.stat.hints", "{0} hints"), game.assist().hintsUsed()));
+              text.apply("CoachPanel.stat.hints", "Hints: {0}"), game.assist().hintsUsed()));
     }
     stats.add(
         MessageFormat.format(
-            text.apply("CoachPanel.stat.takeBacks", "{0} take-backs"), game.takeBackCount()));
+            text.apply("CoachPanel.stat.takeBacks", "Take-backs: {0}"), game.takeBackCount()));
     return new Summary(
         text.apply("CoachPanel.gameOver", "Game over"),
         headline,

@@ -63,6 +63,7 @@ final class EmptyBoardHint {
     paint(
         g,
         board != null
+            && GameEditGuard.coachGame() == null // the board waits for the game's first move
             && shows(mainBoard, recentFiles == null || recentFiles.isEmpty(), board.getHistory()),
         Lizzie.resourceBundle,
         LizzieFrame.uiFont,

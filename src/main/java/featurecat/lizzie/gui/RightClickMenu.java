@@ -179,12 +179,11 @@ public class RightClickMenu extends JPopupMenu {
                     }
                   }
                 }
-                if (LizzieFrame.avoidcoords != "") {
-                  cancelavoid.setVisible(true);
-                }
               } else {
                 allow2.setVisible(false);
               }
+              cancelavoid.setVisible(
+                  !LizzieFrame.allowcoords.isEmpty() || !LizzieFrame.avoidcoords.isEmpty());
               boolean canTrack = Lizzie.frame.canStartTrackingAnalysis();
               Leelaz engine = Lizzie.leelaz;
               boolean paused = !engine.isPondering();
@@ -511,6 +510,7 @@ public class RightClickMenu extends JPopupMenu {
       if (!coordsHere.equals(coords)) {
         if (first) newCoords = coords;
         else newCoords += "," + coords;
+        first = false;
       }
     }
     LizzieFrame.allowcoords = newCoords;
@@ -528,6 +528,8 @@ public class RightClickMenu extends JPopupMenu {
     LizzieFrame.isTempForcing = true;
     LizzieFrame.isforcing = true;
     LizzieFrame.isallow = false;
+    // One or the other: with both set, "keep" went on analysing the allowed points only.
+    LizzieFrame.allowcoords = "";
     if (Lizzie.board.iscoordsempty(coords[0], coords[1])) {
       if (LizzieFrame.avoidcoords != "") {
         LizzieFrame.avoidcoords += "," + Board.convertCoordinatesToName(coords[0], coords[1]);

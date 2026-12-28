@@ -833,7 +833,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             MovenumberDialog mvDialog = new MovenumberDialog();
             mvDialog.setVisible(true);
           }
@@ -848,7 +847,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.showMoveNumberFromOne = !Lizzie.config.showMoveNumberFromOne;
             Lizzie.config.uiConfig.put("movenumber-from-one", Lizzie.config.showMoveNumberFromOne);
             Lizzie.config.showMoveAllInBranch = false;
@@ -870,7 +868,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.newMoveNumberInBranch = true;
             // Lizzie.frame.refresh();
             Lizzie.config.uiConfig.put(
@@ -888,7 +885,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.newMoveNumberInBranch = false;
             // Lizzie.frame.refresh();
             Lizzie.config.uiConfig.put(
@@ -3129,6 +3125,13 @@ public class Menu extends JMenuBar {
           }
         });
     gameMenu.add(intervention);
+    EngineGameParameterControls.onlyDuringGame(
+        gameMenu,
+        EngineGamePresentation::current,
+        breakEngineGame,
+        pauseEngineGame,
+        changeEngineGameNumbers,
+        intervention);
     gameMenu.addSeparator();
 
     final JFontMenuItem playBestMove =
@@ -3147,20 +3150,16 @@ public class Menu extends JMenuBar {
         new MenuListener() {
 
           public void menuSelected(MenuEvent e) {
-            if (Lizzie.frame.isInScoreMode) scoreGame.setState(true);
-            else scoreGame.setState(false);
+            LizzieFrame frame = Lizzie.frame;
+            scoreGame.setState(frame.isInScoreMode);
+            breakGame.setEnabled(frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz);
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     final JFontMenuItem playPassMove =
@@ -3169,7 +3168,7 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.pass();
+            GameEditGuard.pass();
           }
         });
     gameMenu.add(playPassMove);
@@ -3474,7 +3473,7 @@ public class Menu extends JMenuBar {
     showHeatmap.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.leelaz.toggleHeatmap(false);
+            if (!GameEditGuard.analysisHidden()) Lizzie.leelaz.toggleHeatmap(false);
           }
         });
     analyzeMenu.add(showHeatmap);
@@ -3691,7 +3690,7 @@ public class Menu extends JMenuBar {
     clearBoard.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.clear(false);
+            GameEditGuard.edit(board -> board.clear(false));
             Lizzie.frame.refresh();
           }
         });
@@ -3764,7 +3763,7 @@ public class Menu extends JMenuBar {
     final JFontMenuItem delete =
         new JFontMenuItem(resourceBundle.getString("Menu.delete")); // ("删除一手(Delete)");
     editMenu.add(delete);
-    delete.addActionListener(e -> Lizzie.board.deleteMove());
+    delete.addActionListener(e -> GameEditGuard.delete(board -> board.deleteMove()));
 
     final JFontMenuItem deleteBranch =
         new JFontMenuItem(resourceBundle.getString("Menu.deleteBranch")); // ("删除分支(Shift+Delete)");
@@ -3815,7 +3814,7 @@ public class Menu extends JMenuBar {
     exchange.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.exchangeBlackWhite();
+            GameEditGuard.edit(board -> board.exchangeBlackWhite());
           }
         });
 
@@ -3825,7 +3824,7 @@ public class Menu extends JMenuBar {
     spinRight.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.SpinAndMirror(1);
+            GameEditGuard.edit(board -> board.SpinAndMirror(1));
           }
         });
     final JFontMenuItem spinLeft =
@@ -3834,7 +3833,7 @@ public class Menu extends JMenuBar {
     spinLeft.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.SpinAndMirror(2);
+            GameEditGuard.edit(board -> board.SpinAndMirror(2));
           }
         });
     final JFontMenuItem mirrorVertical =
@@ -3843,7 +3842,7 @@ public class Menu extends JMenuBar {
     mirrorVertical.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.SpinAndMirror(3);
+            GameEditGuard.edit(board -> board.SpinAndMirror(3));
           }
         });
     final JFontMenuItem mirrorHorizon =
@@ -3852,7 +3851,7 @@ public class Menu extends JMenuBar {
     mirrorHorizon.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.SpinAndMirror(4);
+            GameEditGuard.edit(board -> board.SpinAndMirror(4));
           }
         });
 
@@ -4040,6 +4039,7 @@ public class Menu extends JMenuBar {
                     Lizzie.webBoardManager.isRunning()
                         ? "Menu.webBoardStop"
                         : "Menu.webBoardStart"));
+            webBoardCopyUrl.setEnabled(Lizzie.webBoardManager.isRunning());
             webBoardExitTrial.setEnabled(
                 WebBoardTrial.canExit(Lizzie.webBoardManager, Lizzie.frame));
           }
@@ -7164,7 +7164,7 @@ public class Menu extends JMenuBar {
     playPass.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.pass();
+            GameEditGuard.pass();
           }
         });
     //  this.add(playPass);
@@ -8110,7 +8110,7 @@ public class Menu extends JMenuBar {
       btnMarkupClear.addActionListener(
           new ActionListener() {
             public void actionPerformed(ActionEvent e) {
-              Lizzie.board.getHistory().getData().getProperties().clear();
+              Lizzie.board.getHistory().getData().clearMarkup();
               Lizzie.frame.refresh();
             }
           });
@@ -9482,20 +9482,20 @@ public class Menu extends JMenuBar {
   }
 
   /** Applies the toolbar aggressiveness field to Fox or, outside engine games, to the engine. */
-  private void applyToolbarPdaText() {
+  void applyToolbarPdaText() {
     if (ShouldIgnoreDtChange) return;
     if (featurecat.lizzie.fox.FoxLiveSession.submitPda(txtGfPDA.getText())) return;
     if (EngineGameParameterControls.ordinaryHidden()) return;
-    double pda = 0;
-    boolean error = false;
+    double pda = Double.NaN;
     try {
       pda = Double.parseDouble(txtGfPDA.getText());
     } catch (NumberFormatException s) {
-      error = true;
     }
-    if (error || pda > 3 || pda < -3) {
+    if (!(Math.abs(pda) <= 3)) { // KataGo refuses it: the engine keeps the value it has
       txtGfPDA.setBackground(AppleStyleSupport.errorFieldBackground());
-    } else txtGfPDA.setBackground(AppleStyleSupport.validFieldBackground());
+      return;
+    }
+    txtGfPDA.setBackground(AppleStyleSupport.validFieldBackground());
     Lizzie.config.txtKataEnginePDA = String.valueOf(pda);
     Lizzie.leelaz.setPda(String.valueOf(pda));
     if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();

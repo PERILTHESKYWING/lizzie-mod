@@ -202,6 +202,34 @@ class GIBParserTest {
     }
   }
 
+  @Test
+  void aFileThatDoesNotOpenLeavesGameFileAndTitleAlone() throws Exception {
+    java.io.File previousFile = LizzieFrame.curFile;
+    try (RulesLayerTestHarness env = openSizedHarness()) {
+      Lizzie.config.persisted =
+          new org.json.JSONObject().put("filesystem", new org.json.JSONObject());
+      LoadTrackingFrame frame = RulesLayerTestHarness.allocate(LoadTrackingFrame.class);
+      Lizzie.frame = frame;
+      seedExistingPosition(env);
+      java.io.File open = tempDir.resolve("open.sgf").toFile();
+      LizzieFrame.curFile = open;
+      LizzieFrame.fileNameTitle = "open.sgf";
+      frame.playerTitle = "[B] a vs [W] b";
+
+      Path cut = writeGib("cut.gib", "\\\\HS\n");
+      Path noGame = writeGib("no game.sgf", "not a game");
+      assertFalse(frame.loadFile(cut.toFile(), true, false));
+      assertFalse(frame.loadFile(noGame.toFile(), true, false));
+
+      assertEquals(Stone.BLACK, env.stoneAt(SEEDED_X, SEEDED_Y));
+      assertEquals(open, LizzieFrame.curFile);
+      assertEquals("open.sgf", LizzieFrame.fileNameTitle);
+      assertEquals("[B] a vs [W] b", frame.playerTitle);
+    } finally {
+      LizzieFrame.curFile = previousFile;
+    }
+  }
+
   private static RulesLayerTestHarness openSizedHarness() throws Exception {
     RulesLayerTestHarness env = RulesLayerTestHarness.open(SIZE);
     LizzieFrame.boardRenderer.setBoardLength(400, 400);
@@ -260,6 +288,9 @@ class GIBParserTest {
 
     @Override
     public void scheduleResumeAnalysisAfterLoad(int delayMillis) {}
+
+    @Override
+    protected void showOpenFileFailedMessageLater() {}
 
     @Override
     protected void scheduleMovelistRefreshAfterKifuLoad() {}
