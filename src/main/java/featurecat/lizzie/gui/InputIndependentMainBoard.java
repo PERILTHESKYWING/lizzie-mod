@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import static java.awt.event.KeyEvent.*;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.Leelaz;
 import java.awt.event.*;
 
 public class InputIndependentMainBoard implements KeyListener {
@@ -21,10 +22,12 @@ public class InputIndependentMainBoard implements KeyListener {
     // Use cases:
     // [Delete branch] Call this function and then deleteMove.
     // [Go to junction] Call this function twice.
+    if (GameEditGuard.inEngineGame(Lizzie.frame)) return;
     if (!Lizzie.board.undoToChildOfPreviousWithVariation()) Lizzie.board.previousMove(true);
   }
 
   private void undoToFirstParentWithVariations() {
+    if (GameEditGuard.inEngineGame(Lizzie.frame)) return;
     if (Lizzie.board.undoToChildOfPreviousWithVariation()) {
       Lizzie.board.previousMove(true);
     }
@@ -358,9 +361,8 @@ public class InputIndependentMainBoard implements KeyListener {
         // }
         if (controlIsPressed(e)) {
           GameEditGuard.edit(board -> board.clear(false));
-          if (Lizzie.leelaz.isPondering()) {
-            Lizzie.leelaz.ponder();
-          }
+          Leelaz engine = Lizzie.leelaz;
+          if (engine != null && engine.isPondering()) engine.ponder();
         } else {
           Lizzie.frame.firstMove();
         }

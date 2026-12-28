@@ -1282,7 +1282,7 @@ public class BottomToolbar extends JPanel {
     forward10.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (EngineGamePresentation.current().playing()) return;
+            if (navigationWaits()) return;
             for (int i = 0; i < 10; i++) Lizzie.board.nextMove(false);
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
             Lizzie.board.clearAfterMove();
@@ -1293,7 +1293,7 @@ public class BottomToolbar extends JPanel {
     backward10.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (EngineGamePresentation.current().playing()) return;
+            if (navigationWaits()) return;
             for (int i = 0; i < 10; i++) Lizzie.board.previousMove(false);
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
             Lizzie.board.clearAfterMove();
@@ -1304,7 +1304,7 @@ public class BottomToolbar extends JPanel {
     forward1.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (EngineGamePresentation.current().playing()) return;
+            if (navigationWaits()) return;
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
             Lizzie.board.nextMove(true);
             setTxtUnfocuse();
@@ -1315,17 +1315,15 @@ public class BottomToolbar extends JPanel {
           public void actionPerformed(ActionEvent e) {
             if (EngineGamePresentation.current().playing()) return;
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
-            if (Lizzie.frame.isPlayingAgainstLeelaz || Lizzie.frame.isAnaPlayingAgainstLeelaz) {
-              Lizzie.board.previousMove(false);
-              Lizzie.board.previousMove(true);
-            } else Lizzie.board.previousMove(true);
+            if (GameEditGuard.inEngineGame(Lizzie.frame)) Lizzie.frame.undoForRightClick();
+            else Lizzie.board.previousMove(true);
             setTxtUnfocuse();
           }
         });
     gotomove.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (EngineGamePresentation.current().playing()) return;
+            if (navigationWaits()) return;
             checkMove();
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
             txtMoveNumber.setBackground(
@@ -2945,6 +2943,11 @@ public class BottomToolbar extends JPanel {
         }
       }
     }
+  }
+
+  /** During a game the board stays where the next move goes. */
+  private static boolean navigationWaits() {
+    return EngineGamePresentation.current().playing() || GameEditGuard.inEngineGame(Lizzie.frame);
   }
 
   public void setTxtUnfocuse() {

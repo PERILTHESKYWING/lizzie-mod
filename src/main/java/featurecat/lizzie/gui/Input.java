@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import static java.awt.event.KeyEvent.*;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.util.Utils;
@@ -254,10 +255,12 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
     // Use cases:
     // [Delete branch] Call this function and then deleteMove.
     // [Go to junction] Call this function twice.
+    if (playingAgainstEngine()) return;
     if (!Lizzie.board.undoToChildOfPreviousWithVariation()) Lizzie.board.previousMove(true);
   }
 
   private void undoToFirstParentWithVariations() {
+    if (playingAgainstEngine()) return;
     if (Lizzie.board.undoToChildOfPreviousWithVariation()) {
       Lizzie.board.previousMove(true);
     }
@@ -305,8 +308,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
   }
 
   private static boolean playingAgainstEngine() {
-    LizzieFrame frame = Lizzie.frame;
-    return frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz;
+    return GameEditGuard.inEngineGame(Lizzie.frame);
   }
 
   private void moveBranchUp() {
@@ -320,7 +322,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
   }
 
   private void deleteMove() {
-    Lizzie.board.deleteMove();
+    GameEditGuard.delete(Board::deleteMove);
   }
 
   private void deleteBranch() {
@@ -601,9 +603,8 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         // }
         if (controlIsPressed(e)) {
           GameEditGuard.edit(board -> board.clear(false));
-          if (Lizzie.leelaz.isPondering()) {
-            Lizzie.leelaz.ponder();
-          }
+          Leelaz engine = Lizzie.leelaz;
+          if (engine != null && engine.isPondering()) engine.ponder();
         } else {
           Lizzie.frame.firstMove();
         }

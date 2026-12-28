@@ -3040,7 +3040,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void tryPlay(boolean needRefresh) {
-    if (GameEditGuard.coachFirst()) return;
+    if (GameEditGuard.gameFirst()) return;
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
     if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (floatBoard != null && floatBoard.isVisible() && floatBoard.editMode)
@@ -9132,7 +9132,7 @@ public class LizzieFrame extends JFrame {
 
   /** Enters root-only starting-position setup mode. */
   public boolean enterSetupMode() {
-    if (GameEditGuard.coachFirst()) return false;
+    if (GameEditGuard.gameFirst()) return false;
     if (!canEnterSetupMode()) {
       Utils.showMsg(Lizzie.resourceBundle.getString("LizzieFrame.setupModeEngineNotReady"));
       return false;
@@ -9236,7 +9236,7 @@ public class LizzieFrame extends JFrame {
 
   /** Converts the displayed position into a root snapshot after destructive confirmation. */
   public boolean convertCurrentPositionToStartingPositionCommand() {
-    if (GameEditGuard.coachFirst()) return false;
+    if (GameEditGuard.gameFirst()) return false;
     if (Lizzie.board.hasRealMoveOrPassHistory() && !confirmStartingPositionConversion()) {
       return false;
     }
@@ -14048,10 +14048,8 @@ public class LizzieFrame extends JFrame {
   }
 
   public void undoForRightClick() {
-    if (Lizzie.frame.isPlayingAgainstLeelaz || Lizzie.frame.isAnaPlayingAgainstLeelaz) {
-      Lizzie.board.previousMove(false);
-      Lizzie.board.previousMove(true);
-    } else Input.undo();
+    if (GameEditGuard.inEngineGame(this)) GameEditGuard.takeBack(this, Lizzie.board);
+    else Input.undo();
   }
 
   public void setMouseOverCoordsIndependentMainBoard(int index) {
@@ -16770,6 +16768,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void moveToMainTrunk() {
+    if (GameEditGuard.inEngineGame(this)) return;
     boolean moved = false;
     while (!Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()) {
       if (!moved) {
@@ -16784,6 +16783,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void firstMove() {
+    if (GameEditGuard.inEngineGame(this)) return;
     boolean moved = false;
     while (Lizzie.board.previousMove(false)) {
       moved = true;
@@ -16795,6 +16795,8 @@ public class LizzieFrame extends JFrame {
   }
 
   public void lastMove() {
+    // the board sync shows the last move in a game played on another board, too
+    if (GameEditGuard.inEngineGame(this) && !syncBoard) return;
     boolean moved = false;
     while (Lizzie.board.nextMove(false)) {
       if (!moved) {
