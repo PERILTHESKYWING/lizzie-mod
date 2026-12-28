@@ -7542,7 +7542,7 @@ public class Leelaz {
                 stopByPlayouts = true;
                 isPondering = !isPondering;
                 outcome.sendStopCommand = true;
-                outcome.showStopTips = !Lizzie.config.stopAtEmptyBoard && !emptyBoard;
+                outcome.showStopTips = !emptyBoard;
               } else if (Lizzie.config.limitTime
                   && System.currentTimeMillis() - startPonderTime
                       > Lizzie.config.maxAnalyzeTimeMillis) {
@@ -22827,7 +22827,7 @@ public class Leelaz {
 
   public void undo(boolean addPlayer, boolean blackToPlay) {
     synchronized (this) {
-      boolean continuePonderAfterUndo = isPondering();
+      boolean continuePonderAfterUndo = stopByLimit || isPondering();
       sendCommand("undo");
       if (continuePonderAfterUndo)
         if (Lizzie.config.isAutoAna

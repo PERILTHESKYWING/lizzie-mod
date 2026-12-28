@@ -4275,6 +4275,7 @@ public class Board {
   /** The analysis is off while the engine is told a position, so ask how it was before. */
   private synchronized boolean isAnalysingOrRestoring(Leelaz engine) {
     return engine.isPondering()
+        || engine.isStopPonderingByLimit() // a limit counts for one position, as in playMove
         || pendingPositionRestores > 0 && analysingBeforeRestores && engine == Lizzie.leelaz;
   }
 
