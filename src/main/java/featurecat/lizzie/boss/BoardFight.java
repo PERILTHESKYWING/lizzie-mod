@@ -78,6 +78,9 @@ public final class BoardFight implements Fight {
 
   private boolean tookBack;
 
+  /** Whether the player made a mistake in an earlier sitting. */
+  private boolean slipped;
+
   public BoardFight(
       Challenge challenge, StudyEngine engine, Executor hands, DoubleSupplier random, int visits) {
     this(challenge, Manner.USUAL, engine, hands, random, visits);
@@ -554,7 +557,7 @@ public final class BoardFight implements Fight {
   /** How well a won fight was won: 1, and 1 more each without a step back and without a blunder. */
   public int marks() {
     int marks = tookBack ? 1 : 2;
-    return turningPoint() == null ? marks + 1 : marks;
+    return turningPoint() == null && !slipped ? marks + 1 : marks;
   }
 
   private JSONObject json(int whole) {
@@ -565,6 +568,7 @@ public final class BoardFight implements Fight {
             .put("stage", stage);
     if (Double.isFinite(first)) json.put("first", first).put("bar", bar);
     if (tookBack) json.put("tookBack", true);
+    if (slipped || turningPoint() != null) json.put("slipped", true);
     return json;
   }
 
@@ -576,5 +580,6 @@ public final class BoardFight implements Fight {
     bar = json.optDouble("bar", Double.NaN);
     stage = json.optInt("stage");
     tookBack = json.optBoolean("tookBack");
+    slipped = json.optBoolean("slipped");
   }
 }
