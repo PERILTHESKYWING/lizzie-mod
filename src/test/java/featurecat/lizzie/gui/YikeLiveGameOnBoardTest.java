@@ -127,6 +127,24 @@ class YikeLiveGameOnBoardTest {
     assertEquals("黑中盘胜", history().getGameInfo().getResult());
   }
 
+  /**
+   * The end by resignation brings no move, so what was tried after the last one is not the game.
+   */
+  @Test
+  void aMoveTriedAfterTheLastOneIsNoPartOfAGameThatEnds() throws Exception {
+    arrives(THREE, 2, "");
+    BoardHistoryNode last = history().getCurrentHistoryNode();
+    tryMove(last, -1, -1, Stone.WHITE, 4, true);
+    tryMove(last, 9, 9, Stone.WHITE, 4, false);
+    history().setHead(last);
+
+    arrives(THREE, 3, "黑中盘胜");
+
+    assertEquals(3, history().getMainEnd().getData().moveNumber);
+    assertTrue(history().getMainEnd().getData().comment.startsWith("黑中盘胜"));
+    assertEquals(2, history().getMainEnd().numberOfChildren(), "what was tried is still there");
+  }
+
   private static BoardHistoryList history() {
     return Lizzie.board.getHistory();
   }

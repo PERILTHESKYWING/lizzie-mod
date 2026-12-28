@@ -167,7 +167,8 @@ function paint() {
 
 /** What is drawn over the stones by a training tool or the coach. */
 function marks(talks) {
-  if (place.tool) return place.tool.paint ? (g) => place.tool.paint(g) : null;
+  /* the board is painted a frame later, when the tool may be closed */
+  if (place.tool) return place.tool.paint ? (g) => place.tool && place.tool.paint && place.tool.paint(g) : null;
   /* a hint is for the position the game stands at, not for one you look back at */
   return talks && talks.coach && !kifu.current.main ? (g) => talks.coach.paint(g) : null;
 }

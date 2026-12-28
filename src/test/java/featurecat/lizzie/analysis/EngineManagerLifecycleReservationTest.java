@@ -28,6 +28,7 @@ import featurecat.lizzie.gui.Menu;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
+import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
 import java.io.BufferedOutputStream;
@@ -379,6 +380,15 @@ class EngineManagerLifecycleReservationTest {
       EngineManager.isEmpty = previousEmpty;
       EngineManager.currentEngineNo = previousEngineNo;
     }
+  }
+
+  @Test
+  void aProblemOfSetupStonesIsNotAnEmptyBoard() throws Exception {
+    Board board = allocate(Board.class);
+    board.setHistory(historyWithStone(3, 3, 6.5));
+    assertTrue(EngineManager.BoardFrame.capture(board).hasGame());
+    board.setHistory(new BoardHistoryList(BoardData.empty(19, 19)));
+    assertFalse(EngineManager.BoardFrame.capture(board).hasGame());
   }
 
   @Test
@@ -781,10 +791,35 @@ class EngineManagerLifecycleReservationTest {
   }
 
   @Test
+  void updateEnginesDifferentSizeKeepsTheGameOnTheBoard() throws Exception {
+    UpdateEnginesState state = new UpdateEnginesState(13, 19);
+    try {
+      state.install();
+      BoardHistoryNode shown = state.board.getHistory().getCurrentHistoryNode();
+      state.manager.updateEngines();
+      Leelaz replacement = state.manager.engineList.get(0);
+      state.releaseStartup();
+
+      waitForLog(state.commandLog, "loadsgf ", 2000L);
+      awaitLifecycleTransitionReleased(replacement);
+      state.releaseBoardFence();
+      awaitEngineStartupReady();
+      assertEquals(0, state.board.clearCount);
+      assertSame(shown, state.board.getHistory().getCurrentHistoryNode());
+      assertEquals(19, Board.boardWidth);
+      assertEquals(19, Board.boardHeight);
+      assertEquals(19, replacement.width);
+    } finally {
+      state.restore();
+    }
+  }
+
+  @Test
   void updateEnginesDifferentSizeSkipsFrozenExactRestoreAndClearsBoard() throws Exception {
     UpdateEnginesState state = new UpdateEnginesState(13, 19);
     try {
       state.install();
+      state.board.setHistory(new BoardHistoryList(BoardData.empty(19, 19)));
       state.manager.updateEngines();
       Leelaz replacement = state.manager.engineList.get(0);
       state.releaseStartup();

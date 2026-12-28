@@ -835,6 +835,43 @@ class EngineGameModuleContractTest {
   }
 
   @Test
+  void anEngineLostInTheMiddleOfAGameEndsThePlayingState() throws Exception {
+    RecordingChrome chrome = new RecordingChrome();
+    Lizzie.engineGame.replaceChromeForTest(chrome);
+    try {
+      playAccepted(genmoveBatchSpec(3, true));
+      Object owner = Lizzie.engineGame.transaction().lifecycle().ownerToken();
+      Lizzie.engineGame.onOwnerBrokeOff(new Object(), new IllegalStateException("another game"));
+      assertInstanceOf(GameActivity.Playing.class, activity(Lizzie.engineGame.current()));
+
+      EngineManager.failEngineGameTransaction(
+          (EngineManager.EngineGameOwnerTransaction) owner,
+          new IllegalStateException("engine-game participant terminated"));
+      SwingUtilities.invokeAndWait(() -> {});
+
+      assertInstanceOf(EngineGameSnapshot.Idle.class, Lizzie.engineGame.current());
+      assertNull(Lizzie.engineGame.transaction());
+      assertEquals(EngineGameChromeTransition.Kind.LATER_GAME_FAILED, chrome.lastKind());
+      assertEquals(List.of(), observer.failures);
+    } finally {
+      Lizzie.engineGame.replaceChromeForTest(null);
+    }
+  }
+
+  @Test
+  void theEndOfABatchNamesScoreAndFolder() {
+    String text =
+        EngineGameEndText.batch(
+            java.util.ResourceBundle.getBundle(
+                "l10n.DisplayStrings", java.util.Locale.forLanguageTag("en-US")),
+            "A",
+            "B",
+            null);
+    assertTrue(text.contains("Score is A   0:0   B,"), text);
+    assertTrue(text.endsWith("EngineGames"), text);
+  }
+
+  @Test
   void recordingChromePublishesStartFailureForFirstGame() {
     RecordingChrome chrome = new RecordingChrome();
     Lizzie.engineGame.replaceChromeForTest(chrome);
@@ -1203,7 +1240,7 @@ class EngineGameModuleContractTest {
         && System.nanoTime() < deadline) {
       for (OccupancyLeelaz engine : List.of(black, white)) {
         for (String line : engine.commandText().split("\\R")) {
-          if (line.matches("\\d+ name")) {
+          if (line.matches("\\d+ (name|stop)")) {
             engine.processCommandResponseLineForTest("=" + line.substring(0, line.indexOf(' ')));
           }
         }
