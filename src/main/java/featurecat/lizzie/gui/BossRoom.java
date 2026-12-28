@@ -217,7 +217,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
       choices.add(new BossCard.Choice(StudyTexts.get("Boss.fromHere"), () -> replay(turn)));
       stage.turningPoint(turn);
     }
-    if (end.won() && stage.gains()) line = StudyTexts.get("Boss.gains");
+    if (end.won()) stage.gains();
     climb = Climb.of(desk.answers().of(Fight.KIND), desk.settings().rank().index());
     arena.open(climb.level());
     if (end.won()) {

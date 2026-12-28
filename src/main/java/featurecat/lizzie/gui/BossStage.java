@@ -385,13 +385,9 @@ final class BossStage extends JPanel {
                 }));
   }
 
-  /**
-   * The moves that won a fight, each with the points it brought, one after the other.
-   *
-   * @return whether there are any
-   */
-  boolean gains() {
-    if (!(fight instanceof BoardFight won)) return false;
+  /** The moves that won a fight, each with the points it brought, one after the other. */
+  void gains() {
+    if (!(fight instanceof BoardFight won)) return;
     StudyBoard drawing = board.overlay().clear();
     int at = 300;
     for (BoardFight.Gain gain : won.gains()) {
@@ -402,7 +398,6 @@ final class BossStage extends JPanel {
       at += 420;
     }
     board.draw();
-    return at > 300;
   }
 
   /** Ends everything that moves; the fight itself can go on another day. */
