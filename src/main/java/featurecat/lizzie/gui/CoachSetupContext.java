@@ -10,9 +10,11 @@ import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.HandicapPoints;
+import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.training.CoachLevel;
 import java.awt.Window;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -57,13 +59,19 @@ record CoachSetupContext(
     GameInfo game = history.getGameInfo();
     Config config = Lizzie.config;
     return new CoachSetupContext(
-        history.getMoveNumber() > 0,
+        hasPosition(history),
         DefaultRules.nextEvenGameKomi(config, game.getKomi(), game.getHandicap() > 0),
         game.getKomi(),
         HandicapPoints.most(Board.boardWidth, Board.boardHeight),
         new ClawdSetting(() -> config),
         withGhost(ghost),
         wanted ? GhostHome.level(ghost.ghost()) : null);
+  }
+
+  /** Moves, or stones that were set up: a problem or a handicap game can be played from too. */
+  static boolean hasPosition(BoardHistoryList history) {
+    return history.getMoveNumber() > 0
+        || Arrays.stream(history.getStones()).anyMatch(stone -> stone != Stone.EMPTY);
   }
 
   static List<OpponentStyle> withGhost(OpponentStyle ghost) {
