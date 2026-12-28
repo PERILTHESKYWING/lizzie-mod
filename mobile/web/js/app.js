@@ -640,7 +640,7 @@ async function openText(text) {
   return true;
 }
 
-/** Solves the problem on the board; its main line can become a branch. */
+/** Solves the problem on the board; its main line can become a branch, and the game keeps its own. */
 async function solveProblem() {
   if (busy()) return;
   const start = kifu.current;
@@ -650,8 +650,8 @@ async function solveProblem() {
   for (const point of line) node = (node && kifu.add(node, point)) || null;
   if (kifu.current !== start) return;
   const first = start.next.find((n) => n.move.point === line[0]);
-  if (first && start.main !== first) start.next = [first, ...start.next.filter((n) => n !== first)];
   changed();
+  if (first && start.main !== first) go(first);
   note('Press > to play the main line');
 }
 
