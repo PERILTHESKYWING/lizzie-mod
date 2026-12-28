@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +33,14 @@ public final class SettingsWindowSaveTest {
             SettingsWindowSaveTest.class, "settings-save", List.of(), List.of("probe"));
     String result = Files.readString(marker);
     assertAll(
-        List.of("cancel-changes-nothing", "save-applies-panels", "save-keeps-the-rest").stream()
+        List.of(
+                "cancel-changes-nothing",
+                "save-applies-panels",
+                "save-keeps-the-rest",
+                "odd-numbers",
+                "system-font",
+                "engine-section-replaced")
+            .stream()
             .map(
                 name -> () -> assertTrue(result.contains(name + "=true\n"), name + "\n" + result)));
   }
@@ -54,6 +62,9 @@ public final class SettingsWindowSaveTest {
       report(result, "cancel-changes-nothing", SettingsWindowSaveTest::cancelChangesNothing);
       report(result, "save-applies-panels", SettingsWindowSaveTest::saveAppliesPanels);
       report(result, "save-keeps-the-rest", SettingsWindowSaveTest::saveKeepsWhatWasChosenInMenus);
+      report(result, "odd-numbers", SettingsWindowSaveTest::oddNumbersDoNotStopTheSave);
+      report(result, "system-font", SettingsWindowSaveTest::systemFontStaysChosen);
+      report(result, "engine-section-replaced", SettingsWindowSaveTest::newEngineSectionIsKept);
       Files.writeString(resultPath, result);
       exitCode = 0;
     } catch (Throwable failure) {
@@ -115,6 +126,58 @@ public final class SettingsWindowSaveTest {
     return listShown && Lizzie.frame.analysisFrame.isVisible() && Lizzie.config.allowMoveNumber == 5
         ? true
         : "list " + listShown + ", move numbers " + Lizzie.config.allowMoveNumber;
+  }
+
+  private static Object oddNumbersDoNotStopTheSave() throws Exception {
+    ConfigDialog2 dialog = new ConfigDialog2();
+    type(dialog, "txtLimitBestMoveNum", "99999999999");
+    type(dialog, "txtMinPlayoutRatioForStats", "1.2.3");
+    type(dialog, "txtMaxAnalyzeTime", "0");
+    click(dialog, "OK");
+    ConfigDialog2 second = new ConfigDialog2();
+    String unlimited = SettingsWindowSaveTest.<JTextField>control(second, FIELD_TIME).getText();
+    type(second, "txtLimitBestMoveNum", "7");
+    type(second, "txtMinPlayoutRatioForStats", "7");
+    click(second, "OK");
+    ConfigDialog2 third = new ConfigDialog2();
+    String percent = SettingsWindowSaveTest.<JTextField>control(third, FIELD_RATIO).getText();
+    third.dispose();
+    String seen = unlimited + " " + percent + " " + Lizzie.config.limitMaxSuggestion;
+    return "0 7.0 7".equals(seen) ? true : seen;
+  }
+
+  private static final String FIELD_TIME = "txtMaxAnalyzeTime";
+  private static final String FIELD_RATIO = "txtMinPlayoutRatioForStats";
+
+  private static void type(ConfigDialog2 dialog, String field, String text) throws Exception {
+    SettingsWindowSaveTest.<JTextField>control(dialog, field).setText(text);
+  }
+
+  private static Object systemFontStaysChosen() throws Exception {
+    ConfigDialog2 dialog = new ConfigDialog2();
+    dialog.switchTab(1);
+    SettingsWindowSaveTest.<JComboBox<?>>control(dialog, "cmbFontName").setSelectedIndex(1);
+    click(dialog, "OK");
+    ConfigDialog2 again = new ConfigDialog2();
+    again.switchTab(1);
+    int shown =
+        SettingsWindowSaveTest.<JComboBox<?>>control(again, "cmbFontName").getSelectedIndex();
+    click(again, "OK");
+    return shown == 1 && "Dialog.plain".equals(Lizzie.config.theme.fontName())
+        ? true
+        : shown + " " + Lizzie.config.theme.fontName();
+  }
+
+  /** Automatic setup and engine management replace the section while the window may be open. */
+  private static Object newEngineSectionIsKept() throws Exception {
+    ConfigDialog2 dialog = new ConfigDialog2();
+    type(dialog, "txtLimitBranchLength", "33");
+    Lizzie.config.saveConfigSections(Lizzie.config.uiConfig, Lizzie.config.leelazConfig);
+    boolean ponder = Lizzie.config.playponder;
+    SettingsWindowSaveTest.<JCheckBox>control(dialog, "chkPonder").setSelected(!ponder);
+    click(dialog, "OK");
+    boolean saved = Lizzie.config.leelazConfig.optBoolean("play-ponder", ponder);
+    return saved != ponder ? true : "play-ponder stayed " + saved;
   }
 
   private static void changePanels(ConfigDialog2 dialog) throws Exception {

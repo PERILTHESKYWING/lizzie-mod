@@ -15,6 +15,7 @@ import featurecat.lizzie.search.FunctionCatalog.SettingSection;
 import featurecat.lizzie.theme.Theme;
 import featurecat.lizzie.util.DigitOnlyFilter;
 import featurecat.lizzie.util.NetworkProxy;
+import featurecat.lizzie.util.OsPlatform;
 import featurecat.lizzie.util.Utils;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
@@ -180,8 +181,9 @@ public class ConfigDialog2 extends JDialog {
   private ResourceBundle resourceBundle =
       Lizzie.resourceBundle; // ResourceBundle.getBundle("l10n.DisplayStrings");
 
-  private String osName;
-  private JSONObject leelazConfig = Lizzie.config.leelazConfig;
+  /** What {@code Config} keeps for "no time limit"; the field shows it as the 0 it was typed as. */
+  private static final int UNLIMITED_SECONDS = 9999 * 60;
+
   private List<String> fontList;
   private Theme theme;
 
@@ -939,7 +941,7 @@ public class ConfigDialog2 extends JDialog {
     chkAlwaysShowBlackWinrate.setSelected(Lizzie.config.winrateAlwaysBlack);
     chkAlwaysOnTop.setSelected(Lizzie.frame.isAlwaysOnTop());
     chkShowQuickLinks.setSelected(Lizzie.config.showQuickLinks);
-    txtMinPlayoutRatioForStats.setText(String.valueOf(Lizzie.config.minPlayoutRatioForStats * 100));
+    txtMinPlayoutRatioForStats.setText(percentText(Lizzie.config.minPlayoutRatioForStats));
     chkShowCaptured.setSelected(Lizzie.config.showCaptured);
     chkShowWinrate.setSelected(Lizzie.config.showWinrateGraph);
     chkShowVariationGraph.setSelected(Lizzie.config.showVariationGraph);
@@ -1164,13 +1166,13 @@ public class ConfigDialog2 extends JDialog {
     tabbedPane.addTab(
         resourceBundle.getString("LizzieConfig.title.about"), null, wrapAboutPanel(aboutTab), null);
     rootPane.add(createModernSettingsBody(tabbedPane), BorderLayout.CENTER);
-    // txtMaxAnalyzeTime.setText(String.valueOf(leelazConfig.getInt("max-analyze-time-minutes")));
+    // txtMaxAnalyzeTime.setText(String.valueOf(Lizzie.config.leelazConfig.getInt("max-analyze-time-minutes")));
     txtAnalyzeUpdateInterval.setText(String.valueOf(Lizzie.config.analyzeUpdateIntervalCentisec));
     txtAnalyzeUpdateIntervalSSH.setText(
         String.valueOf(Lizzie.config.analyzeUpdateIntervalCentisecSSH));
-    // txtAvoidKeepVariations.setText(String.valueOf(leelazConfig.getInt("avoid-keep-variations")));
+    // txtAvoidKeepVariations.setText(String.valueOf(Lizzie.config.leelazConfig.getInt("avoid-keep-variations")));
     txtMaxGameThinkingTime.setText(
-        String.valueOf(leelazConfig.getInt("max-game-thinking-time-seconds")));
+        String.valueOf(Lizzie.config.leelazConfig.getInt("max-game-thinking-time-seconds")));
 
     JLabel lblNoticeLimit =
         new JLabel(
@@ -1674,7 +1676,8 @@ public class ConfigDialog2 extends JDialog {
               private DocumentFilter filter = new DigitOnlyFilter();
             });
     txtMaxAnalyzeTime.setLocation(0, 32);
-    txtMaxAnalyzeTime.setText(String.valueOf(Lizzie.config.maxAnalyzeTimeMillis / 1000));
+    long analyzeSeconds = Lizzie.config.maxAnalyzeTimeMillis / 1000;
+    txtMaxAnalyzeTime.setText(String.valueOf(analyzeSeconds % UNLIMITED_SECONDS));
     uiTab.add(txtMaxAnalyzeTime);
 
     JLabel lblSeconds = new JLabel(resourceBundle.getString("LizzieConfig.title.seconds"));
@@ -5267,12 +5270,16 @@ public class ConfigDialog2 extends JDialog {
     Lizzie.board.reopen(size[0], size[1]);
   }
 
+  /** A field of digits only. More of them than an int holds count as the largest number. */
   private Integer txtFieldIntValue(JTextField txt) {
-    if (txt.getText().trim().isEmpty()) {
-      return 0;
-    } else {
-      return Integer.parseInt(txt.getText().trim());
-    }
+    String digits = txt.getText().trim();
+    if (digits.isEmpty()) return 0;
+    return digits.length() > 9 ? 999_999_999 : Integer.parseInt(digits);
+  }
+
+  /** A share as percent without the tail of binary fractions (0.07 is 7.0). */
+  private static String percentText(double share) {
+    return String.valueOf(Math.round(share * 1e6) / 1e4);
   }
 
   private static class SwitchIcon implements Icon {
@@ -5869,7 +5876,7 @@ public class ConfigDialog2 extends JDialog {
   }
 
   public boolean isWindows() {
-    return osName != null && !osName.contains("darwin") && osName.contains("win");
+    return OsPlatform.isWindows();
   }
 
   private void setBoardSize() {
@@ -5986,6 +5993,8 @@ public class ConfigDialog2 extends JDialog {
   private void setFontValue(JComboBox<String> cmb, String fontName) {
     cmb.setSelectedIndex(-1);
     cmb.setSelectedItem(fontName);
+    // How getFontItemName saves the second entry, the system's default font.
+    if ("Dialog.plain".equals(fontName)) cmb.setSelectedIndex(1);
     if (cmb.getSelectedIndex() == -1) cmb.setSelectedIndex(0);
   }
 
@@ -6034,8 +6043,7 @@ public class ConfigDialog2 extends JDialog {
         setStoneIndicatorType(theme.stoneIndicatorType());
         chkShowCommentNodeColor.setSelected(theme.showCommentNodeColor(false));
         chkUseScoreDiff.setSelected(theme.useScoreDiffInVariationTree(false));
-        txtPercentScoreDiff.setText(
-            String.valueOf(theme.scoreDiffInVariationTreeFactor(false) * 100));
+        txtPercentScoreDiff.setText(percentText(theme.scoreDiffInVariationTreeFactor(false)));
         txtPercentScoreDiff.setEnabled(chkUseScoreDiff.isSelected());
         lblCommentNodeColor.setColor(theme.commentNodeColor());
         lblCommentBackgroundColor.setColor(theme.commentBackgroundColor());
@@ -6222,7 +6230,7 @@ public class ConfigDialog2 extends JDialog {
     txtBackgroundFilter.setText(String.valueOf(ui.optInt("background-filter", 20)));
     chkUseScoreDiff.setSelected(ui.optBoolean("use-scorediff-in-variation-tree", true));
     txtPercentScoreDiff.setText(
-        String.valueOf(ui.optDouble("scorediff-in-variation-tree-factor", 0.5) * 100));
+        percentText(ui.optDouble("scorediff-in-variation-tree-factor", 0.5)));
     txtPercentScoreDiff.setEnabled(chkUseScoreDiff.isSelected());
     Theme defTheme = new Theme("");
     tblBlunderNodes.setModel(
@@ -6351,6 +6359,8 @@ public class ConfigDialog2 extends JDialog {
     if (!validateNetworkProxyInputs()) {
       return false;
     }
+    // Read now: a setup that finished while the window was open has put a new section in its place.
+    JSONObject leelazConfig = Lizzie.config.leelazConfig;
     Lizzie.config.uiConfig.put(NetworkProxy.KEY_PROXY_MODE, selectedNetworkProxyMode());
     Lizzie.config.uiConfig.put(NetworkProxy.KEY_PROXY_HOST, txtNetworkProxyHost.getText().trim());
     Lizzie.config.uiConfig.put(NetworkProxy.KEY_PROXY_PORT, savedNetworkProxyPort());
@@ -6550,9 +6560,10 @@ public class ConfigDialog2 extends JDialog {
       // System.out.println(Lizzie.config.showrect);
       Lizzie.config.uiConfig.putOpt("show-move-rect", Lizzie.config.showrect);
 
-      Lizzie.config.maxAnalyzeTimeMillis = 1000 * txtFieldIntValue(txtMaxAnalyzeTime);
+      Lizzie.config.maxAnalyzeTimeMillis =
+          1000 * Math.min(txtFieldIntValue(txtMaxAnalyzeTime), UNLIMITED_SECONDS);
       if (Lizzie.config.maxAnalyzeTimeMillis <= 0) {
-        Lizzie.config.maxAnalyzeTimeMillis = 9999 * 60 * 1000;
+        Lizzie.config.maxAnalyzeTimeMillis = 1000 * UNLIMITED_SECONDS;
       }
       leelazConfig.putOpt("max-analyze-time-seconds", Lizzie.config.maxAnalyzeTimeMillis / 1000);
       leelazConfig.putOpt(
@@ -6601,7 +6612,11 @@ public class ConfigDialog2 extends JDialog {
       Lizzie.config.winrateAlwaysBlack = chkAlwaysShowBlackWinrate.isSelected();
       Lizzie.config.uiConfig.put("win-rate-always-black", Lizzie.config.winrateAlwaysBlack);
       Lizzie.config.minPlayoutRatioForStats =
-          Utils.txtFieldDoubleValue(txtMinPlayoutRatioForStats) / 100;
+          txtMinPlayoutRatioForStats.getText().trim().isEmpty()
+              ? 0
+              : Utils.parseTextToDouble(
+                      txtMinPlayoutRatioForStats, Lizzie.config.minPlayoutRatioForStats * 100)
+                  / 100;
       Lizzie.config.uiConfig.put(
           "min-playout-ratio-for-stats", Lizzie.config.minPlayoutRatioForStats);
       toggleChangedPanels();
