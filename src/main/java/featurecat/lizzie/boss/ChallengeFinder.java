@@ -49,7 +49,7 @@ public final class ChallengeFinder {
    */
   static final double IN_REACH = 0.7;
 
-  static final double GONE = 0.2;
+  static final double GONE = 0.25;
 
   /** The group has to be worth so many points, or the game does not hang on it. */
   static final double WORTH = 15;
@@ -94,7 +94,7 @@ public final class ChallengeFinder {
   /**
    * Where the player's first move decides about a group, they are the favourite until they miss.
    */
-  static final double EASY_GROUP = 0.8;
+  static final double EASY_GROUP = 0.95;
 
   private final StudyEngine engine;
 
