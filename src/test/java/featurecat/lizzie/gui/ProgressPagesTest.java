@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.explorer.OpeningDatabase;
@@ -11,6 +12,7 @@ import featurecat.lizzie.rating.FakeKataGo;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
 import java.awt.Point;
+import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
@@ -22,8 +24,12 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.Consumer;
+import javax.swing.Action;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.JViewport;
+import javax.swing.KeyStroke;
 import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -251,6 +257,140 @@ class ProgressPagesTest {
           }
           assertTrue(laidOutAgain(page, () -> page.click(before(page), 1)));
           assertTrue(page.heightFor(924) < many, "three games need less");
+        });
+  }
+
+  @Test
+  void escapeTakesAwayWhatIsWrittenInTheSearchFirst() throws Exception {
+    onEvents(
+        () -> {
+          JTextField search = players(some()).searchField();
+          Object name = search.getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+          Action escape = search.getActionMap().get(name);
+          assertFalse(escape.isEnabled(), "in an empty field the key is for the window");
+          search.setText("zed");
+          assertTrue(escape.isEnabled());
+          escape.actionPerformed(null);
+          assertEquals("", search.getText());
+        });
+  }
+
+  @Test
+  void theListOfNamesStaysWhereItIsWhenFiguresCome() throws Exception {
+    List<ProgressFeed.Name> names = new ArrayList<>();
+    for (int i = 0; i < 90; i++) names.add(new ProgressFeed.Name("p" + i, "P" + i, 90 - i));
+    List<ProgressFeed.Name> more = new ArrayList<>(names);
+    more.add(0, new ProgressFeed.Name("new", "New", 200));
+    onEvents(
+        () -> {
+          ProgressStart start = new ProgressStart(texts("en-US"), n -> {}, n -> {});
+          start.names(names);
+          start.setSize(900, 700);
+          start.doLayout();
+          JViewport view =
+              (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, start.shown());
+          start.shown().setSelectedIndex(60);
+          view.setViewPosition(new Point(0, 2900));
+          start.names(more);
+          assertEquals("P60", start.shown().getSelectedValue().name().name());
+          assertEquals(new Point(0, 2900), view.getViewPosition());
+          start.search().setText("P1");
+          assertEquals(0, start.shown().getSelectedIndex(), "something else was written");
+        });
+  }
+
+  @Test
+  void achievementsThatComeDownAreNotCutOffByTheNextFigures() throws Exception {
+    Games.since(dir.resolve("progress"), "me", TODAY.minusDays(60));
+    Progress p = progress(some());
+    host.seen().put("feats", "-");
+    onEvents(
+        () -> {
+          ProgressFeatsPage page = new ProgressFeatsPage(host);
+          page.show(p);
+          int fresh = page.news();
+          assertTrue(fresh > 0);
+          page.enter();
+          page.show(p);
+          assertEquals(fresh, page.news());
+          page.leave();
+        });
+  }
+
+  /** A wall with this many others on it, the player below them. */
+  private ProgressWallPage wall(double level, int others) {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    for (int i = 0; i < others * 3; i++) {
+      String other = "Player" + (char) ('A' + i % others % 26) + i % others;
+      double theirs = level + i % others * 0.02;
+      games.add(Games.game(i + 1, TODAY.minusDays(i / 3), "me", other, level, theirs, "W+R"));
+    }
+    ProgressWallPage page = new ProgressWallPage(host);
+    page.show(progress(games));
+    return page;
+  }
+
+  @Test
+  void theNamesOfLowGradesDoNotRunIntoEachOther() throws Exception {
+    Progress p =
+        new Progress.Library(
+                List.of(
+                    ranked(1, "25k", "25k"),
+                    ranked(2, "25k", "24k"),
+                    ranked(3, "25k", "25k"),
+                    ranked(4, "25k", "24k")),
+                PlayerDirectory.of(List.of(), List.of()))
+            .of("me", TODAY, dir.resolve("progress"), Training.Log.NONE, true);
+    assertTrue(p.level() < -18, "about 20 kyu: " + p.level());
+    onEvents(
+        () -> {
+          ProgressWallPage page = new ProgressWallPage(host);
+          page.show(p);
+          placed(page, 924);
+          TextProbe seen = new TextProbe();
+          page.paint(seen);
+          assertEquals(List.of(), seen.clashes());
+        });
+  }
+
+  private static PlayerRatings.Game ranked(int id, String mine, String theirs) {
+    return new PlayerRatings.Game(
+        id,
+        TODAY.minusDays(9 - id).toString(),
+        "me",
+        "Lee" + id % 2,
+        mine,
+        theirs,
+        "B+R",
+        false,
+        Games.rating(-6, -6, null));
+  }
+
+  @Test
+  void theWholePlateOfThePlayerTurnsOver() throws Exception {
+    onEvents(
+        () -> {
+          ProgressWallPage page = placed(wall(3, 1), 924);
+          Point foot = new Point((int) page.plate().getCenterX(), (int) page.plate().getMaxY() - 3);
+          page.click(foot, 1);
+          assertTrue(page.motion.isRunning());
+          page.leave();
+        });
+  }
+
+  @Test
+  void theWallOpensWhereThePlayersPlateHangs() throws Exception {
+    onEvents(
+        () -> {
+          ProgressWallPage page = wall(1.2, 60);
+          JViewport window = new JViewport();
+          window.setSize(1500, 500);
+          window.setView(page);
+          page.enter();
+          Rectangle2D opened = page.plate();
+          page.heightFor(1500);
+          assertEquals(page.plate(), opened, "laid for the width the window has");
+          page.leave();
         });
   }
 }
