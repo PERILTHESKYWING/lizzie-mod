@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import java.awt.Color;
 import java.awt.event.ActionEvent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,8 @@ public final class SettingsWindowSaveTest {
                 "save-keeps-the-rest",
                 "odd-numbers",
                 "system-font",
-                "engine-section-replaced")
+                "engine-section-replaced",
+                "blunder-rows")
             .stream()
             .map(
                 name -> () -> assertTrue(result.contains(name + "=true\n"), name + "\n" + result)));
@@ -65,6 +68,7 @@ public final class SettingsWindowSaveTest {
       report(result, "odd-numbers", SettingsWindowSaveTest::oddNumbersDoNotStopTheSave);
       report(result, "system-font", SettingsWindowSaveTest::systemFontStaysChosen);
       report(result, "engine-section-replaced", SettingsWindowSaveTest::newEngineSectionIsKept);
+      report(result, "blunder-rows", SettingsWindowSaveTest::addedBlunderRowsKeepTheOthers);
       Files.writeString(resultPath, result);
       exitCode = 0;
     } catch (Throwable failure) {
@@ -178,6 +182,26 @@ public final class SettingsWindowSaveTest {
     click(dialog, "OK");
     boolean saved = Lizzie.config.leelazConfig.optBoolean("play-ponder", ponder);
     return saved != ponder ? true : "play-ponder stayed " + saved;
+  }
+
+  /** A threshold there twice, or a blank one, made the whole table count as broken. */
+  private static Object addedBlunderRowsKeepTheOthers() throws Exception {
+    ConfigDialog2 dialog = new ConfigDialog2();
+    dialog.switchTab(1);
+    JTable table = control(dialog, "tblBlunderNodes");
+    ConfigDialog2.BlunderNodeTableModel rows =
+        (ConfigDialog2.BlunderNodeTableModel) table.getModel();
+    int before = rows.getRowCount();
+    rows.addRow(null, Color.WHITE);
+    rows.addRow(-7.0, Color.GREEN);
+    rows.addRow(-12.0, Color.PINK);
+    click(dialog, "OK");
+    var saved = Lizzie.config.blunderNodeColors.orElseThrow();
+    return saved.size() == before + 1
+            && Color.GREEN.equals(saved.get(-7.0))
+            && Color.PINK.equals(saved.get(-12.0))
+        ? true
+        : saved;
   }
 
   private static void changePanels(ConfigDialog2 dialog) throws Exception {

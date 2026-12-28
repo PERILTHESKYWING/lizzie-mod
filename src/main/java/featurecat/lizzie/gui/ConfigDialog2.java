@@ -59,12 +59,12 @@ import java.nio.file.Path;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+import java.util.TreeMap;
 import java.util.Vector;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
@@ -4661,7 +4661,7 @@ public class ConfigDialog2 extends JDialog {
     //      applyBackgroundFilter.addActionListener(
     //          new ActionListener() {
     //            public void actionPerformed(ActionEvent e) {
-    //              Lizzie.frame.testFilter(txtFieldIntValue(txtBackgroundFilter));
+    //              Lizzie.frame.testFilter(chosenBlur());
     //            }
     //          });
     //      applyBackgroundFilter.setBounds(588, 463, 60, 24);
@@ -5277,6 +5277,10 @@ public class ConfigDialog2 extends JDialog {
     return digits.length() > 9 ? 999_999_999 : Integer.parseInt(digits);
   }
 
+  private int chosenBlur() {
+    return Math.min(txtFieldIntValue(txtBackgroundFilter), Theme.MAX_BLUR);
+  }
+
   /** A share as percent without the tail of binary fractions (0.07 is 7.0). */
   private static String percentText(double share) {
     return String.valueOf(Math.round(share * 1e6) / 1e4);
@@ -5865,13 +5869,14 @@ public class ConfigDialog2 extends JDialog {
       }
     }
 
+    /** Sorted rows, one for each threshold (the last one added), without those left blank. */
     public void sortData() {
-      data.sort(
-          new Comparator<Vector<Object>>() {
-            public int compare(Vector<Object> a, Vector<Object> b) {
-              return Double.compare(toDouble(a.get(0)), toDouble(b.get(0)));
-            }
-          });
+      TreeMap<Double, Vector<Object>> rows = new TreeMap<>();
+      for (Vector<Object> row : data) {
+        if (row.get(0) != null) rows.put(toDouble(row.get(0)), row);
+      }
+      data = new Vector<>(rows.values());
+      fireTableDataChanged();
     }
   }
 
@@ -6158,10 +6163,10 @@ public class ConfigDialog2 extends JDialog {
         theme.config.put("coordinate-bold", chkCoordinateBold.isSelected());
         theme.config.put(
             "coordinate-size", CoordinateLabels.SIZES[cmbCoordinateSize.getSelectedIndex()]);
-        if (txtFieldIntValue(txtBackgroundFilter) != Lizzie.frame.filter20.getRadius()) {
-          Lizzie.frame.testFilter(txtFieldIntValue(txtBackgroundFilter));
+        if (chosenBlur() != Lizzie.frame.filter20.getRadius()) {
+          Lizzie.frame.testFilter(chosenBlur());
         }
-        theme.config.put("background-filter", txtFieldIntValue(txtBackgroundFilter));
+        theme.config.put("background-filter", chosenBlur());
         theme.config.put(
             "blunder-winrate-thresholds",
             ((BlunderNodeTableModel) tblBlunderNodes.getModel()).getThresholdArray());
@@ -6280,9 +6285,9 @@ public class ConfigDialog2 extends JDialog {
     ui.put("comment-font-size", txtFieldIntValue(txtCommentFontSize));
     ui.put("coordinate-bold", chkCoordinateBold.isSelected());
     ui.put("coordinate-size", CoordinateLabels.SIZES[cmbCoordinateSize.getSelectedIndex()]);
-    ui.put("background-filter", txtFieldIntValue(txtBackgroundFilter));
-    if (txtFieldIntValue(txtBackgroundFilter) != Lizzie.frame.filter20.getRadius()) {
-      Lizzie.frame.testFilter(txtFieldIntValue(txtBackgroundFilter));
+    ui.put("background-filter", chosenBlur());
+    if (chosenBlur() != Lizzie.frame.filter20.getRadius()) {
+      Lizzie.frame.testFilter(chosenBlur());
     }
     ui.put(
         "blunder-winrate-thresholds",
