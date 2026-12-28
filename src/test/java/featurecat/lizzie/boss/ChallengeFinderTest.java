@@ -126,7 +126,7 @@ class ChallengeFinderTest {
   @Test
   void aStrongerOrWeakerPlayerWouldFindItUnfair() throws Exception {
     Doubtful kataGo = new Doubtful();
-    kataGo.humans = 0.9;
+    kataGo.humans = 0.97;
     assertEquals(List.of(), search(kataGo));
     assertTrue(
         kataGo.asked.stream()
