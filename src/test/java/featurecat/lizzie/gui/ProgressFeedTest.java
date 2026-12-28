@@ -533,6 +533,7 @@ class ProgressFeedTest {
 
     feed.takeDown("shin");
     assertTrue(view.people.hung().stream().noneMatch("shin"::equals));
+    assertEquals(End.NONE, view.last().end(), "nothing says any more that a plate was hung up");
     feed.open("me");
     assertTrue(view.people.hung().contains("lee"), "plates are kept");
   }

@@ -832,6 +832,7 @@ final class ProgressFeed {
           Rivals rivals = rivals();
           rivals.remove(rivals.names().stream().filter(n -> shelf.id(n).equals(id)).toList());
           show();
+          idle(End.NONE, ""); // no longer "1 plate hung up"
         });
   }
 
