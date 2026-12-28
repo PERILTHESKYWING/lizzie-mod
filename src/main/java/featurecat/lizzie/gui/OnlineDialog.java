@@ -10,6 +10,7 @@ import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.LiveMainLineMerge;
 import featurecat.lizzie.rules.SGFParser;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.util.AjaxHttpRequest;
@@ -742,7 +743,8 @@ public class OnlineDialog extends JDialog {
     }
     Pattern up =
         Pattern.compile(
-            "https*://(?s).*?([^\\./]+\\.[^\\./]+)/(?s).*?(live/[a-zA-Z]+/)([^/]+)/[0-9]+/([^/]+)[^\\n]*");
+            "https*://(?s).*?([^\\./]+\\.[^\\./]+)/(?s).*?(live/[a-zA-Z]+/)([^/]+)/[0-9]+/([^/]+)[^\\n"
+                + "]*");
     Matcher um = up.matcher(url);
     if (um.matches() && um.groupCount() >= 4) {
       int type = 1;
@@ -1275,12 +1277,14 @@ public class OnlineDialog extends JDialog {
       ;
     while (liveNode.next(true).isPresent())
       ;
-    if (type == YikeUrlInfo.TYPE_UNITE_ROOM) {
+    if (!firstTime) {
       if (isUserExploringVariation()) {
-        appendNewMainlineMovesPreservingHead(liveNode);
+        LiveMainLineMerge.merge(Lizzie.board.getHistory(), liveNode);
         YikeSyncDebugLog.log(
             "OnlineDialog.replaceYikeMainline appended while exploring currentMove="
                 + Lizzie.board.getHistory().getMoveNumber());
+        showYikeResult(live);
+        Lizzie.frame.refresh();
         scheduleYikeCurveCompletionIfNeeded();
         return;
       }
@@ -1294,23 +1298,7 @@ public class OnlineDialog extends JDialog {
       applyLiveKomi(Lizzie.board.getHistory().getGameInfo(), liveKomi);
     }
     Lizzie.frame.setPlayers(whitePlayer, blackPlayer);
-    if (live != null
-        && ("3".equals(live.optString("Status"))
-            || "3".equals(live.optString("status"))
-            || live.optInt("status", 0) == 3)) {
-      if (schedule != null && !schedule.isCancelled() && !schedule.isDone()) {
-        schedule.cancel(false);
-      }
-      String result =
-          firstNonBlank(
-              live.optString("GameResult"),
-              live.optString("game_result"),
-              live.optString("resultDesc"));
-      if (!Utils.isBlank(result)) {
-        Lizzie.board.getHistory().getData().comment =
-            result + "\n" + Lizzie.board.getHistory().getData().comment;
-      }
-    }
+    showYikeResult(live);
     firstTime = false;
     syncYikeAnalysisEngineToCurrentHistory(
         previousPosition, previousBoardWidth, previousBoardHeight);
@@ -1320,6 +1308,26 @@ public class OnlineDialog extends JDialog {
         "OnlineDialog.replaceYikeMainline done currentMove="
             + Lizzie.board.getHistory().getMoveNumber());
     scheduleYikeCurveCompletionIfNeeded();
+  }
+
+  /** Ends the watch of a finished game and puts its result on the last move of the game. */
+  private void showYikeResult(JSONObject live) {
+    if (live == null
+        || !"3".equals(live.optString("Status")) && !"3".equals(live.optString("status"))) return;
+    if (schedule != null && !schedule.isCancelled() && !schedule.isDone()) {
+      schedule.cancel(false);
+    }
+    String result =
+        firstNonBlank(
+            live.optString("GameResult"),
+            live.optString("game_result"),
+            live.optString("resultDesc"));
+    if (Utils.isBlank(result)) return;
+    BoardHistoryList game = Lizzie.board.getHistory();
+    BoardData last = game.getMainEnd().getData();
+    last.comment = result + "\n" + last.comment;
+    game.getGameInfo().setResult(result);
+    Lizzie.frame.setResult(result);
   }
 
   private void syncYikeAnalysisEngineToCurrentHistory(
@@ -1367,7 +1375,8 @@ public class OnlineDialog extends JDialog {
     for (BoardHistoryNode old = curHead; old != null; old = old.next(true).orElse(null)) {
       if (old.numberOfChildren() <= 1) continue;
       BoardHistoryNode liveAtSameMove = liveByMove.get(old.getData().moveNumber);
-      if (liveAtSameMove == null) continue;
+      if (liveAtSameMove == null
+          || !Arrays.equals(old.getData().stones, liveAtSameMove.getData().stones)) continue;
       for (int i = 1; i < old.numberOfChildren(); i++) {
         BoardHistoryNode branch = old.getVariation(i).orElse(null);
         if (branch != null) branch.reparentAsLastVariationOf(liveAtSameMove);
@@ -1391,32 +1400,7 @@ public class OnlineDialog extends JDialog {
     BoardHistoryNode head = current.getCurrentHistoryNode();
     if (head == null) return false;
     if (!head.isMainTrunk()) return true;
-    return head.next(true).isPresent();
-  }
-
-  /** 试下时不动 head，只把 liveNode 主线上多出的手数克隆挂到现有主线末尾，用户回到末尾就能看到新走子。 */
-  private void appendNewMainlineMovesPreservingHead(BoardHistoryList liveNode) {
-    BoardHistoryList current = Lizzie.board.getHistory();
-    if (current == null || liveNode == null) return;
-    BoardHistoryNode curHead = current.getCurrentHistoryNode();
-    if (curHead == null) return;
-    BoardHistoryNode tail = curHead.getLast();
-    int existingTailMove = tail.getData().moveNumber;
-    BoardHistoryNode liveTail = liveNode.getCurrentHistoryNode();
-    while (liveTail != null && liveTail.getData().moveNumber > existingTailMove + 1) {
-      liveTail = liveTail.previous().orElse(null);
-    }
-    java.util.Deque<BoardHistoryNode> toAppend = new java.util.ArrayDeque<>();
-    for (BoardHistoryNode c = liveTail;
-        c != null && c.getData().moveNumber > existingTailMove;
-        c = c.previous().orElse(null)) {
-      toAppend.push(c);
-    }
-    for (BoardHistoryNode src : toAppend) {
-      BoardHistoryNode newNode = new BoardHistoryNode(src.getData().clone());
-      newNode.reparentAsFirstVariationOf(tail);
-      tail = newNode;
-    }
+    return head.next().isPresent();
   }
 
   public void get() throws IOException {
@@ -1429,7 +1413,9 @@ public class OnlineDialog extends JDialog {
           con.setRequestMethod("GET");
           con.setRequestProperty(
               "User-Agent",
-              "Mozilla/5.0 (Linux; U; Android 2.3.6; zh-cn; GT-S5660 Build/GINGERBREAD) AppleWebKit/533.1 (KHTML, like Gecko) Version/4.0 Mobile Safari/533.1 MicroMessenger/4.5.255");
+              "Mozilla/5.0 (Linux; U; Android 2.3.6; zh-cn; GT-S5660 Build/GINGERBREAD)"
+                  + " AppleWebKit/533.1 (KHTML, like Gecko) Version/4.0 Mobile Safari/533.1"
+                  + " MicroMessenger/4.5.255");
           con.setConnectTimeout(10 * 1000);
           con.setReadTimeout(10 * 1000);
           con.getResponseCode();
@@ -1552,9 +1538,10 @@ public class OnlineDialog extends JDialog {
                 return;
               }
               String mainlineSgf = YikeSgfMainline.withoutVariations(detail.getSgf());
-              boolean hasNewMoves = !mainlineSgf.equals(lastYikeMainlineSgf);
+              String seen = detail.withResult(mainlineSgf);
+              boolean hasNewMoves = !seen.equals(lastYikeMainlineSgf);
               YikeSyncDebugLog.log("OnlineDialog.reqNewYikeRoom hasNewMoves=" + hasNewMoves);
-              lastYikeMainlineSgf = mainlineSgf;
+              lastYikeMainlineSgf = seen;
               if (!hasNewMoves) {
                 updateYikeSyncStatus(
                     sourceUrl,
