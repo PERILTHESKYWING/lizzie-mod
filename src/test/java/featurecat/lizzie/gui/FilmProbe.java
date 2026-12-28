@@ -16,7 +16,11 @@ final class FilmProbe implements BossFilm.Screen {
   private final BossArt art = new BossArt();
 
   FilmProbe(int width, int height) {
-    view = BossView.of(width, height);
+    this(width, height, false);
+  }
+
+  FilmProbe(int width, int height, boolean low) {
+    view = BossView.of(width, height, low);
   }
 
   @Override

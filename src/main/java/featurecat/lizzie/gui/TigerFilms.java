@@ -59,6 +59,9 @@ final class TigerFilms {
    */
   private record Step(int at, String picture, double far) {
     static final int HALF = 420;
+
+    /** Where the mist is thickest the tiger fades within this time, and comes again. */
+    static final int FADE = 110;
   }
 
   private abstract static class Film implements BossFilm {
@@ -101,19 +104,26 @@ final class TigerFilms {
         List<Step> steps) {
       String is = picture;
       double stands = far;
-      for (Step step : steps) {
-        if (now < step.at()) break;
-        is = step.picture();
-        if (is != null) stands = step.far();
+      double begins = -1e9;
+      for (int i = 0; i <= steps.size(); i++) {
+        double ends = i < steps.size() ? steps.get(i).at() : 1e9;
+        double seen =
+            Math.min(
+                StudyMotion.part(now, begins, begins + Step.FADE),
+                1 - StudyMotion.part(now, ends - Step.FADE, ends));
+        if (is != null) TigerFigure.tiger(g, screen.art(), frame, is, stands, seen);
+        if (i == steps.size()) break;
+        is = steps.get(i).picture();
+        stands = steps.get(i).far();
+        begins = ends;
       }
-      if (is != null) TigerFigure.tiger(g, screen.art(), frame, is, stands, 1);
       double before = far;
       for (Step step : steps) {
         double t = (now - step.at() + Step.HALF) / (2.0 * Step.HALF);
         double after = step.picture() == null ? before : step.far();
         // As large as the larger of the two, or something of it would show.
         TigerFigure.Place at = TigerFigure.place(frame, Math.min(before, after));
-        TigerFigure.puff(g, screen.art(), at, t, 1);
+        TigerFigure.bank(g, screen.art(), screen.view().width(), at, t, 0.84);
         before = after;
       }
     }

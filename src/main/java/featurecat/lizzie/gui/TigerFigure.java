@@ -27,12 +27,12 @@ final class TigerFigure implements BossFigure {
   private static final Rectangle PATH = new Rectangle(336, 262, 372, 314);
 
   /** How high the tiger is in the painting at the start of a fight, and when it is beaten. */
-  private static final double NEAR = 250;
+  private static final double NEAR = 222;
 
   private static final double FAR = 90;
 
   /** The nearest it comes. */
-  static final double NEAREST = -0.2;
+  static final double NEAREST = -0.12;
 
   /** Where the path goes: how high the tiger is there, and where it sets its paws. */
   private static final double[][] WAY = {
@@ -95,11 +95,11 @@ final class TigerFigure implements BossFigure {
     double far = Math.min(1, mood.progress()) - step;
     tiger(g, art, frame, FRONT, far, 1);
     // A blow: mist drifts past it, and behind it the tiger has drawn back.
-    if (mood.hit() > 0) puff(g, art, place(frame, far), mood.hit(), 0.85);
+    bank(g, art, view.width(), place(frame, far), mood.hit(), 0.6);
   }
 
   /**
-   * Draws the tiger where it stands.
+   * Draws the tiger where it stands, paler the further back.
    *
    * @param picture {@link #FRONT} or {@link #BACK}
    * @param seen 1 for all of it, less while the mist takes it
@@ -113,10 +113,9 @@ final class TigerFigure implements BossFigure {
     shadow(g, at, seen * (1 - haze));
     draw(g, art, picture, at, seen);
     draw(g, art, picture + "-mist", at, seen * haze);
-    // Low mist lies on the path, thicker further back.
-    double low = at.high() * 0.42;
-    cloud(
-        g, art, at.x(), at.y() + at.high() * 0.03, at.high() * 1.7, low, seen * (0.35 + haze * 0.6));
+    // A little low mist lies on the path.
+    double low = at.high() * 0.34;
+    cloud(g, art, at.x(), at.y() - at.high() * 0.02, at.high() * 3.2, low, seen * 0.24);
   }
 
   private static void draw(Graphics2D g, BossArt art, String name, Place at, double alpha) {
@@ -152,20 +151,34 @@ final class TigerFigure implements BossFigure {
   }
 
   /**
-   * Mist that drifts past from the left to the right and hides the tiger for a moment.
+   * A bank of mist that drifts along the valley and hides the tiger for a moment.
    *
+   * @param width how far the valley goes to the right
    * @param t from 0, not there yet, over 0.5, nothing of the tiger can be seen, to 1
    * @param thick how thick it is at the most
    */
-  static void puff(Graphics2D g, BossArt art, Place at, double t, double thick) {
-    if (t <= 0 || t >= 1) return;
-    double in = Math.min(1, Math.min(t, 1 - t) / 0.3);
-    double alpha = thick * in * in * (3 - 2 * in);
-    double wide = at.high() * 3.4;
-    double x = at.x() + (t - 0.5) * at.high() * 2.2;
-    double y = at.y() - at.high() * 0.46;
-    cloud(g, art, x, y, wide, at.high() * 1.9, alpha);
-    cloud(g, art, x - at.high() * 0.25, y + at.high() * 0.08, wide * 0.86, at.high() * 1.7, alpha);
+  static void bank(Graphics2D g, BossArt art, int width, Place at, double t, double thick) {
+    BufferedImage mist = art.picture("mist");
+    if (t <= 0 || t >= 1 || mist.getWidth() < 32) return;
+    double in = Math.min(1, Math.min(t, 1 - t) / 0.36);
+    float alpha = (float) (thick * in * in * (3 - 2 * in));
+    double high = at.high() * 2.15;
+    double scale = high / mist.getHeight();
+    double wide = mist.getWidth() * scale;
+    Composite old = g.getComposite();
+    g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+    DragonFigure.fine(g);
+    // Two of them over each other, one a little faster, so that no gap goes through both.
+    for (int i = 0; i < 2; i++) {
+      double drift = 0.2 + 0.45 * i + (0.10 + 0.06 * i) * t;
+      double top = at.y() - at.high() * (0.46 - 0.08 * i) - high / 2;
+      for (double x = -wide * (drift % 1); x < width; x += wide) {
+        AffineTransform to = AffineTransform.getTranslateInstance(x, top);
+        to.scale(scale, scale);
+        g.drawImage(mist, to, null);
+      }
+    }
+    g.setComposite(old);
   }
 
   private static void cloud(
