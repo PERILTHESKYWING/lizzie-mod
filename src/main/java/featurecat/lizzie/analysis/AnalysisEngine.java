@@ -691,8 +691,7 @@ public class AnalysisEngine {
   }
 
   public void parseResult(String line) {
-    JSONObject result;
-    result = new JSONObject(line);
+    JSONObject result = new JSONObject(line);
     JSONArray moveInfos = result.getJSONArray("moveInfos");
     int id = Integer.parseInt(result.getString("id"));
     BoardHistoryNode node = analyzeMap.get(id);
@@ -1183,6 +1182,9 @@ public class AnalysisEngine {
       }
       AnalysisSettingsStamp.markFreshIfUnchanged(
           requestAnalysisSettings, data, moves, Lizzie.board, currentAnalysisRulesSignature());
+      data.foundBy(
+          moves,
+          AnalysisDiskCache.network(sharedForegroundEngine, useRemoteCompute, engineCommand));
       data.comment = SGFParser.formatComment(node);
       Lizzie.board.updateMovelist(node);
       return explicitRequestTargetVisits <= 0

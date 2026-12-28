@@ -135,6 +135,8 @@ public class BoardData {
   // public String comment2 = "";
   public String engineName = "";
   public String engineName2 = "";
+  private List<MoveData> foundMoves;
+  private String foundNetwork;
   public boolean isSaiData;
   public boolean isSaiData2;
   public boolean scoreMeanIsBlackPerspective;
@@ -451,6 +453,17 @@ public class BoardData {
       boolean forceOverride) {
     tryToSetBestMovesWithStatus(
         moves, engName, isFromLeelaz, totalplayouts, estimateArray, forceOverride);
+  }
+
+  /** {@code moves} are results of {@code network}, whatever name the analysis is shown under. */
+  public void foundBy(List<MoveData> moves, String network) {
+    foundMoves = moves;
+    foundNetwork = network;
+  }
+
+  /** Whether the results shown here are the ones {@code network} found. */
+  public boolean isFoundBy(String network) {
+    return network != null && network.equals(foundNetwork) && bestMoves == foundMoves;
   }
 
   public boolean tryToSetBestMovesWithStatus(

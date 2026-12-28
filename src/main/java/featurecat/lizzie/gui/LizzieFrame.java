@@ -16017,6 +16017,7 @@ public class LizzieFrame extends JFrame {
       analysisEngine = null;
     }
     wholeGameAnalysisSession = null;
+    if (analysisCache != null) analysisCache.saveCurrent();
     if (resumeForegroundAnalysis) {
       resumeForegroundAnalysisAfterQuickAnalysisComplete();
     } else {
