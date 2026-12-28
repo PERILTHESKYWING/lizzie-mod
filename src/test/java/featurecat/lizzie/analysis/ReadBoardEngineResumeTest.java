@@ -321,6 +321,44 @@ class ReadBoardEngineResumeTest {
     }
   }
 
+  @Test
+  void aMoveAtTheEndIsPlayedOnTheOtherBoardAfterAVariationWasTriedThere() throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.activateLocalPlacement();
+      BoardHistoryNode end = harness.board.getHistory().getMainEnd();
+      harness.frame.bothSync = false;
+      harness.board.place(2, 1, Stone.BLACK, false, false, false);
+      assertSame(end, harness.board.getHistory().getMainEnd());
+      harness.board.getHistory().setHead(end);
+      harness.frame.bothSync = true;
+
+      harness.board.place(2, 2, Stone.BLACK, false, false, false);
+
+      assertTrue(harness.protocolOutput().contains("place 2 2"), harness.protocolOutput());
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aVariationIsNeverPlayedOnTheOtherBoard(boolean trialPlay) throws Exception {
+    try (EngineResumeHarness harness =
+        EngineResumeHarness.create(rootHistory(emptyStones(), true))) {
+      harness.activateLocalPlacement();
+      BoardHistoryNode lastRealMove = harness.board.getHistory().getMainEnd();
+      harness.frame.isTrying = trialPlay;
+      if (!trialPlay) harness.board.getHistory().setHead(lastRealMove.previous().orElseThrow());
+
+      harness.board.place(2, 2, trialPlay ? Stone.BLACK : Stone.WHITE, false, false, false);
+
+      assertEquals(
+          Stone.EMPTY, lastRealMove.getData().stones[Board.getIndex(2, 2)], "placed elsewhere");
+      assertFalse(harness.board.getHistory().getStones()[Board.getIndex(2, 2)].isEmpty());
+      assertFalse(harness.protocolOutput().contains("place "), harness.protocolOutput());
+      assertFalse(harness.readBoard.isPendingLocalMoveAwaitingReadBoard());
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"gap", "clear", "start 3 3", "socket"})
   void activeFrameBoundariesKeepSnapshotAsAcknowledgement(String control) throws Exception {

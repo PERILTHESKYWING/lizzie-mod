@@ -2901,6 +2901,13 @@ public class Board {
     }
   }
 
+  /** False for a move tried out from an earlier position: the other board must not get it. */
+  private boolean isMoveOfTheGame(BoardHistoryNode played) {
+    BoardHistoryNode end = history.getMainEnd();
+    // A variation tried at the end before leaves an empty first branch there.
+    return played == end || played.previous().orElse(null) == end;
+  }
+
   private void sendReadBoardPlaceIfAllowed(
       int x, int y, Stone color, boolean forSync, boolean shouldLogLocalMovePlace) {
     ReadBoard readBoard = Lizzie.frame != null ? Lizzie.frame.readBoard : null;
@@ -2910,7 +2917,9 @@ public class Board {
         !forSync
             && readBoard != null
             && readBoard.hasLocalMoveConfirmationAuthority()
-            && !pendingReadBoardLocalMove;
+            && !pendingReadBoardLocalMove
+            && !Lizzie.frame.isTrying
+            && isMoveOfTheGame(history.getCurrentHistoryNode());
     if (shouldLogLocalMovePlace) {
       logLocalMovePlace(
           "place readboard-gate canSend="
