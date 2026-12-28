@@ -1,7 +1,6 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.BoardFight;
-import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
@@ -85,6 +84,7 @@ final class BossStage extends JPanel {
     add(board);
     add(card);
     board.onClick(this::clicked);
+    board.onStone(host.sound()::stone);
     board.addMouseListener(
         new MouseAdapter() {
           @Override
@@ -224,7 +224,12 @@ final class BossStage extends JPanel {
       card.open(fight, look.open());
       repaint();
     } else if (event instanceof Event.Stage stage) {
-      beats.then(60, () -> card.stage(fight, stage.stage()));
+      beats.then(
+          60,
+          () -> {
+            host.sound().play("stage");
+            card.stage(fight, stage.stage());
+          });
     } else if (event instanceof Event.Back) {
       place();
       measure = ((BoardFight) fight).bar();
@@ -244,7 +249,6 @@ final class BossStage extends JPanel {
 
   private void put(int point, boolean black) {
     board.play(point, black ? GoPosition.BLACK : GoPosition.WHITE, "");
-    if (point >= 0) host.sound().play("stone");
   }
 
   /** What the player's move did: where, how much, and what it does to the boss. */
@@ -259,7 +263,11 @@ final class BossStage extends JPanel {
       board.draw();
     }
     card.blow(fight, what, from);
-    if (good && what.to() > what.from()) {
+    boolean better = good && what.to() > what.from();
+    if (punishing) host.sound().play("bad");
+    else if (turn.grade() == Grade.ONLY) host.sound().play("only");
+    else if (better) host.sound().play("good");
+    if (better) {
       blow.play(
           520,
           t -> {

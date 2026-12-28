@@ -1,5 +1,6 @@
 import { WORDS } from '../logic/words.js';
 import { bosses as pictures } from './logic.js';
+import { wake } from './sound.js';
 import { el, note } from './ui.js';
 
 /** The desktop's boss fights (mobile/logic) over the whole screen; everything in them draws itself. */
@@ -11,12 +12,14 @@ export class Bosses {
     this.leave = el('button', { type: 'button', className: 'bosses-leave', 'aria-label': 'Close', onclick: () => this.back() });
     this.view = el('section', { id: 'bosses', 'aria-label': WORDS['Boss.title'] }, this.holder, this.leave);
     this.shown = false;
+    for (const touch of ['pointerdown', 'pointerup']) this.view.addEventListener(touch, wake, true);
   }
 
   /** The tools' code opens it, see Study.open. */
   async open() {
     if (this.shown) return;
     this.shown = true;
+    wake();
     document.body.append(this.view);
     try {
       await pictures();
