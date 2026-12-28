@@ -5616,7 +5616,7 @@ public class MoveListFrame extends JFrame {
               if (draw3) {
                 cmovenumCase2 = movenum;
                 cdiffwinCase2 = diffScore;
-                cConvertHeight = diffScore;
+                cConvertHeight = convertScoreHeight;
               }
             }
             break;
@@ -5645,27 +5645,19 @@ public class MoveListFrame extends JFrame {
         if (numMoves <= 100) {
           for (int i = 1; i <= (numMoves / 10); i++)
             g.drawString(
-                (String.valueOf(
-                        Lizzie.config.matchAiFirstMove > 0 ? Lizzie.config.matchAiFirstMove : 0)
-                    + i * 10),
+                String.valueOf(movesBefore(Lizzie.config.matchAiFirstMove) + i * 10),
                 posx + (i * 10 - 1) * width / numMoves + 3,
                 posy + this.origParams[3] - 5);
         } else {
           for (int i = 1; i <= (numMoves / 20); i++)
             g.drawString(
-                (String.valueOf(
-                        Lizzie.config.matchAiFirstMove > 0 ? Lizzie.config.matchAiFirstMove : 0)
-                    + i * 20),
+                String.valueOf(movesBefore(Lizzie.config.matchAiFirstMove) + i * 20),
                 posx + (i * 20 - 1) * width / numMoves + 3,
                 posy + this.origParams[3] - 5);
         }
         int x =
             posx
-                + ((curMove.getData().moveNumber
-                        - 1
-                        - ((Lizzie.config.matchAiFirstMove - 1) > 0
-                            ? (Lizzie.config.matchAiFirstMove)
-                            : 0))
+                + ((curMove.getData().moveNumber - 1 - movesBefore(Lizzie.config.matchAiFirstMove))
                     * width
                     / numMoves);
 
@@ -5909,6 +5901,11 @@ public class MoveListFrame extends JFrame {
     params[2] = width;
     params[3] = height;
     params[4] = numMoves;
+  }
+
+  /** How many moves of the game are left of a chart that starts with {@code firstMove}. */
+  static int movesBefore(int firstMove) {
+    return Math.max(0, firstMove - 1);
   }
 
   private void drawOneBigMistakePoint(

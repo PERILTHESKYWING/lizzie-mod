@@ -148,6 +148,13 @@ class MoveListRowsTest {
     }
   }
 
+  @Test
+  void theLossChartNamesItsMoves() {
+    assertEquals(0, MoveListFrame.movesBefore(-1), "the whole game: 10, 20, 30, not 010, 020");
+    assertEquals(0, MoveListFrame.movesBefore(1));
+    assertEquals(29, MoveListFrame.movesBefore(30), "10 moves from move 30 on end with 39");
+  }
+
   private static List<Integer> sorted(List<NodeInfo> moves, int column, boolean turned) {
     return order(moves, MoveListRows.DETAILS, column, turned, true);
   }
