@@ -313,12 +313,11 @@ function tap(point, quick) {
 function play(point) {
   if (!yours() || (match && match.thinking)) return;
   if (ended) ended = null;
-  const next = kifu.play(point);
+  /* in a game, what is played now is the game, not what was played from here before */
+  const next = kifu.play(point, kifu.current, playing() ? match.own : Infinity);
   ghost = null;
   preview = null;
   if (!next) return;
-  /* what is played now is the game, not what was played from here before */
-  if (playing()) kifu.promote(next, match.own);
   click(next);
   after(next);
   if (match) match.turn(kifu);
@@ -457,9 +456,8 @@ function begin(bot, colour, { over = false, kept: known = null, from = kifu.curr
   if (match) match.stop();
   match = new Match({ bot, colour, kept: known, from, own }, {
     onMove: (point, node) => {
-      const next = kifu.play(point, node);
+      const next = kifu.play(point, node, match.own);
       if (!next) return null;
-      kifu.promote(next, match.own);
       if (kifu.current === next) click(next);
       if (next.move.point === PASS) note(`${match.name} passes.`);
       after();
@@ -1010,7 +1008,7 @@ async function remove() {
   kifu.remove(current);
   after();
   /* the game goes on from here; a branch you only tried out leaves it alone */
-  if (playing() && !kifu.current.main) match.takenBack(kifu);
+  if (playing() && (!kifu.current.main || (match.at && !kifu.has(match.at)))) match.takenBack(kifu);
 }
 
 /** A node and everything after it. */
