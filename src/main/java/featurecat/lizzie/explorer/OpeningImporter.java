@@ -69,6 +69,13 @@ public final class OpeningImporter {
     }
   }
 
+  /** The library could not be written: going on would only try the same again with every game. */
+  static final class NotSaved extends IOException {
+    NotSaved(IOException cause) {
+      super(cause.getMessage(), cause);
+    }
+  }
+
   private final OpeningDatabase db;
   private final int collectionId;
   private final boolean includeVariations;
@@ -132,6 +139,8 @@ public final class OpeningImporter {
                 named.get(file),
                 day(Files.getLastModifiedTime(file)));
           }
+        } catch (NotSaved e) {
+          throw e;
         } catch (IOException | RuntimeException e) {
           importer.fail(file.getFileName().toString(), e);
         }
@@ -341,6 +350,8 @@ public final class OpeningImporter {
           FileTime time = entry.getLastModifiedTime();
           importText(
               SgfReader.decode(readLimited(in)), label, entryName, time == null ? null : day(time));
+        } catch (NotSaved e) {
+          throw e;
         } catch (IOException | RuntimeException e) {
           fail(label, e);
         }
@@ -404,7 +415,11 @@ public final class OpeningImporter {
             added++;
             addedIds.add(db.lastAddedId());
             if (++sinceCommit >= BATCH_GAMES) {
-              db.commit();
+              try {
+                db.commit();
+              } catch (IOException e) {
+                throw new NotSaved(e);
+              }
               sinceCommit = 0;
             }
             break;

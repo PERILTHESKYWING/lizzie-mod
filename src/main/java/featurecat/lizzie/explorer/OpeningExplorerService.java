@@ -63,6 +63,10 @@ public final class OpeningExplorerService implements AutoCloseable {
   }
 
   private OpeningDatabase db() throws IOException {
+    if (db != null && db.changedOutside()) {
+      LOGGER.info("Another copy of the app changed the library: reading it again");
+      db = null;
+    }
     if (db == null) {
       if (openFailure != null) throw openFailure;
       try {

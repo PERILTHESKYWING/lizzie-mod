@@ -9,11 +9,13 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -54,6 +56,10 @@ public final class OpeningDatabase {
   private static final int SEGMENT_MAGIC = 0x4C5A4F45; // "LZOE"
   private static final int MERGE_THRESHOLD = 8;
   private static final String RECORDS = "records.bin";
+  private static final String LIBRARY = "library.json";
+
+  /** Files nothing names are only taken away after so long: another copy may be writing them. */
+  private static final long LEFTOVER_MILLIS = 60 * 60 * 1000L;
 
   /** Begins the source of a game that came from Fox: "fox:account:id". */
   private static final String FOX = "fox:";
@@ -175,6 +181,11 @@ public final class OpeningDatabase {
 
   private boolean dirtyGames;
 
+  /** What library.json held when it was read or written here last, and what its file was like. */
+  private String known;
+
+  private String knownFile = "";
+
   // Filter cache.
   private OpeningFilter cachedFilter;
   private int cachedGeneration = -1;
@@ -187,8 +198,17 @@ public final class OpeningDatabase {
   /** Opens (or creates) the database in {@code dir}. Damaged files are reported, never deleted. */
   public static OpeningDatabase open(Path dir) throws IOException {
     Files.createDirectories(dir);
-    OpeningDatabase db = new OpeningDatabase(dir);
-    db.load();
+    OpeningDatabase db = null;
+    for (int tries = 1; db == null; tries++) {
+      OpeningDatabase now = new OpeningDatabase(dir);
+      try {
+        now.load();
+        db = now;
+      } catch (IOException e) {
+        // another copy of the app put new files in the place of those that were being read
+        if (tries == 3 || !now.changedOutside()) throw e;
+      }
+    }
     if (db.dedupVersion < DEDUP_VERSION) {
       db.removeDuplicateGames(MIN_DUPLICATE_MOVES);
     }
@@ -198,6 +218,34 @@ public final class OpeningDatabase {
 
   public Path directory() {
     return dir;
+  }
+
+  /**
+   * Whether another copy of the app wrote the library since this one read or wrote it. What is in
+   * memory here is old then: writing it would throw away what the other one took in.
+   */
+  boolean changedOutside() {
+    Path library = dir.resolve(LIBRARY);
+    try {
+      String file = state(library);
+      if (file.isEmpty() || file.equals(knownFile)) return false;
+      if (!Files.readString(library, StandardCharsets.UTF_8).equals(known)) return true;
+      knownFile = file;
+      return false;
+    } catch (IOException e) {
+      return false; // it is being replaced: seen the next time
+    }
+  }
+
+  private static String state(Path file) throws IOException {
+    if (!Files.exists(file)) return "";
+    return Files.getLastModifiedTime(file).toMillis() + ":" + Files.size(file);
+  }
+
+  private void checkOwn() throws IOException {
+    if (changedOutside()) {
+      throw new IOException("another open copy of the app changed the library; please try again");
+    }
   }
 
   // ---------------------------------------------------------------- collections
@@ -220,6 +268,7 @@ public final class OpeningDatabase {
     if (clean.isEmpty()) throw new IllegalArgumentException("Collection name is empty");
     Integer existing = collectionNamed(clean);
     if (existing != null) return existing;
+    checkOwn();
     int id = nextCollectionId++;
     collectionNames.put(id, clean);
     writeLibrary();
@@ -234,6 +283,7 @@ public final class OpeningDatabase {
     if (existing != null && existing != id) {
       throw new IllegalArgumentException("Another collection has this name");
     }
+    checkOwn();
     collectionNames.put(id, clean);
     writeLibrary();
   }
@@ -401,7 +451,7 @@ public final class OpeningDatabase {
       describe(g.id, g.metadata.withDate(date));
     }
     datesVersion = DATES_VERSION;
-    if (!Files.exists(dir.resolve("library.json"))) return; // nothing to write about yet
+    if (!Files.exists(dir.resolve(LIBRARY))) return; // nothing to write about yet
     commit();
   }
 
@@ -444,6 +494,7 @@ public final class OpeningDatabase {
 
   /** Writes pending games as a new index segment, then the games file and the library. */
   public void commit() throws IOException {
+    checkOwn();
     if (!pendingFills.isEmpty() && pendingGames.isEmpty()) appendRecords();
     if (!pendingGames.isEmpty()) {
       appendRecords();
@@ -458,7 +509,7 @@ public final class OpeningDatabase {
       segments.clear();
       segments.add(merged);
       writeAll();
-      for (Segment s : old) Files.deleteIfExists(dir.resolve(s.name));
+      for (Segment s : old) discard(s.name);
       return;
     }
     writeAll();
@@ -468,13 +519,23 @@ public final class OpeningDatabase {
     pendingLinks.clear();
     if (dirtyGames || gamesFile == null) {
       String previous = gamesFile;
-      gamesFile = "games-" + (nextFileNumber++) + ".jsonl";
-      writeGames(dir.resolve(gamesFile));
+      String next = "games-" + (nextFileNumber++) + ".jsonl";
+      writeGames(dir.resolve(next));
+      gamesFile = next; // only now: a library naming a file that is not there never opens again
       writeLibrary();
-      if (previous != null) Files.deleteIfExists(dir.resolve(previous));
+      if (previous != null) discard(previous);
       dirtyGames = false;
     } else {
       writeLibrary();
+    }
+  }
+
+  /** Deletes a file nothing names any more; one that is held open goes at a later start. */
+  private void discard(String name) {
+    try {
+      Files.deleteIfExists(dir.resolve(name));
+    } catch (IOException e) {
+      LOGGER.info("Old opening index file {} stays for now: {}", name, e.toString());
     }
   }
 
@@ -777,10 +838,7 @@ public final class OpeningDatabase {
     long offset = Files.exists(file) ? Files.size(file) : 0;
     try (OutputStream out =
         new BufferedOutputStream(
-            Files.newOutputStream(
-                file,
-                java.nio.file.StandardOpenOption.CREATE,
-                java.nio.file.StandardOpenOption.APPEND))) {
+            Files.newOutputStream(file, StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
       List<Integer> ids = new ArrayList<>(pendingIds);
       List<String> texts = new ArrayList<>(pendingRecords);
       while (texts.size() < ids.size()) texts.add(null);
@@ -802,6 +860,7 @@ public final class OpeningDatabase {
         offset += packed.length;
       }
     }
+    sync(file);
     dirtyGames = true;
   }
 
@@ -931,6 +990,7 @@ public final class OpeningDatabase {
         out.writeByte(s.flags[i]);
       }
     }
+    sync(tmp);
     move(tmp, target);
     return s;
   }
@@ -964,9 +1024,11 @@ public final class OpeningDatabase {
   // ---------------------------------------------------------------- library / games files
 
   private void load() throws IOException {
-    Path library = dir.resolve("library.json");
-    if (!Files.exists(library)) return;
-    JSONObject o = new JSONObject(Files.readString(library, StandardCharsets.UTF_8));
+    Path library = dir.resolve(LIBRARY);
+    knownFile = state(library);
+    if (knownFile.isEmpty()) return;
+    known = Files.readString(library, StandardCharsets.UTF_8);
+    JSONObject o = new JSONObject(known);
     if (o.optInt("schema", 0) != SCHEMA) {
       throw new IOException("Unsupported opening database schema " + o.optInt("schema", 0));
     }
@@ -987,7 +1049,7 @@ public final class OpeningDatabase {
     if (gamesFile != null) readGames(dir.resolve(gamesFile));
     JSONArray segs = o.optJSONArray("segments");
     Set<String> keep = new HashSet<>();
-    keep.add("library.json");
+    keep.add(LIBRARY);
     if (gamesFile != null) keep.add(gamesFile);
     if (segs != null) {
       for (int i = 0; i < segs.length(); i++) {
@@ -1007,6 +1069,8 @@ public final class OpeningDatabase {
                 || n.equals("library.json.tmp");
         if (ours && !keep.contains(n)) {
           try {
+            long age = System.currentTimeMillis() - Files.getLastModifiedTime(p).toMillis();
+            if (age < LEFTOVER_MILLIS) continue;
             Files.deleteIfExists(p);
           } catch (IOException e) {
             LOGGER.warn("Could not remove stale opening index file {}", p, e);
@@ -1064,6 +1128,7 @@ public final class OpeningDatabase {
         w.write('\n');
       }
     }
+    sync(tmp);
     move(tmp, file);
   }
 
@@ -1085,8 +1150,24 @@ public final class OpeningDatabase {
     for (Segment s : segments) segs.put(s.name);
     o.put("segments", segs);
     Path tmp = dir.resolve("library.json.tmp");
-    Files.writeString(tmp, o.toString(2), StandardCharsets.UTF_8);
-    move(tmp, dir.resolve("library.json"));
+    String text = o.toString(2);
+    Files.writeString(tmp, text, StandardCharsets.UTF_8);
+    sync(tmp);
+    move(tmp, dir.resolve(LIBRARY));
+    known = text;
+    knownFile = state(dir.resolve(LIBRARY));
+  }
+
+  /**
+   * Has the file on the disk before anything names it: after a power cut the new name can be there
+   * with nothing behind it.
+   */
+  private static void sync(Path file) {
+    try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
+      channel.force(true);
+    } catch (IOException e) {
+      LOGGER.debug("Could not flush {}", file, e); // some network drives cannot
+    }
   }
 
   private static void move(Path from, Path to) throws IOException {
