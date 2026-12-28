@@ -4791,6 +4791,66 @@ class BoardNodeKindHistoryPipelineTest {
   }
 
   @Test
+  void stepsTakenAtOncePastSetUpStonesReachTheEngine() throws Exception {
+    assertEngineFollowsStepsDuringRestore(
+        board -> {
+          while (board.nextMove(false)) {}
+        });
+  }
+
+  @Test
+  void stepsBackWhileTheEngineIsToldAPositionReachIt() throws Exception {
+    assertEngineFollowsStepsDuringRestore(
+        board -> {
+          for (int step = 0; step < 3; step++) board.nextMove(false);
+          for (int step = 0; step < 3; step++) board.previousMove(false);
+        });
+  }
+
+  @Test
+  void aStoneSetWhileTheEngineIsToldAPositionReachesIt() throws Exception {
+    assertEngineFollowsStepsDuringRestore(
+        board -> {
+          for (int step = 0; step < 3; step++) board.nextMove(false);
+          board.place(0, 2, Stone.BLACK);
+        });
+  }
+
+  /**
+   * The steps all come within one event, before the restore thread has told the engine anything.
+   */
+  private void assertEngineFollowsStepsDuringRestore(java.util.function.Consumer<Board> steps)
+      throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    TrackingLeelaz engine = (TrackingLeelaz) Lizzie.leelaz;
+    BoardRenderer previousRenderer = LizzieFrame.boardRenderer;
+    try {
+      LizzieFrame.boardRenderer = allocate(BoardRenderer.class);
+      activatePrimaryEngine(engine);
+      BoardHistoryList history =
+          SGFParser.parseSgf("(;SZ[3];B[aa];W[ba]AE[aa]AB[cc];B[bb];W[ac])", false);
+      while (history.previous().isPresent()) {}
+      Board board = Lizzie.board;
+      board.setHistory(history);
+      engine.trackPondering();
+
+      SwingUtilities.invokeAndWait(() -> steps.accept(board));
+      awaitHistoryNavigationIdle(board);
+
+      assertArrayEquals(board.getHistory().getData().stones, engine.copyStones());
+      assertEquals(board.getHistory().getData().blackToPlay, engine.isBlackToPlay());
+      assertTrue(
+          engine.recordedCommands().stream()
+              .anyMatch(sent -> sent.startsWith("loadsgf") || sent.equals("clear_board")));
+      assertTrue(engine.isPondering(), "the analysis goes on");
+    } finally {
+      awaitHistoryNavigationIdle(Lizzie.board);
+      LizzieFrame.boardRenderer = previousRenderer;
+      env.close();
+    }
+  }
+
+  @Test
   void rootFallbackReplaysToCapturedPrimaryAndMirror() throws Exception {
     TestEnvironment env = TestEnvironment.open();
     Leelaz previousSecondary = Lizzie.leelaz2;
@@ -5014,6 +5074,8 @@ class BoardNodeKindHistoryPipelineTest {
     Field inFlight = Board.class.getDeclaredField("historyRestoreInFlight");
     Field pending = Board.class.getDeclaredField("pendingHistoryNavigationSteps");
     Field queueHistory = Board.class.getDeclaredField("historyNavigationHistory");
+    Field restores = Board.class.getDeclaredField("pendingPositionRestores");
+    restores.setAccessible(true);
     inFlight.setAccessible(true);
     pending.setAccessible(true);
     queueHistory.setAccessible(true);
@@ -5024,7 +5086,10 @@ class BoardNodeKindHistoryPipelineTest {
         Object queuedSteps = pending.get(board);
         boolean queueEmpty =
             queuedSteps == null || ((java.util.ArrayDeque<?>) queuedSteps).isEmpty();
-        if (!inFlight.getBoolean(board) && queueEmpty && queueHistory.get(board) == null) {
+        if (!inFlight.getBoolean(board)
+            && restores.getInt(board) == 0
+            && queueEmpty
+            && queueHistory.get(board) == null) {
           return;
         }
       }
