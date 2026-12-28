@@ -3,8 +3,8 @@ package featurecat.lizzie.gui;
 import java.awt.Rectangle;
 
 /**
- * Where everything of a fight stands in the room there is: the scenery with the boss, the board, and
- * the card with the words and buttons. Wide windows have the board on the right and the scenery
+ * Where everything of a fight stands in the room there is: the scenery with the boss, the board,
+ * and the card with the words and buttons. Wide windows have the board on the right and the scenery
  * behind everything; on a phone the three lie one below the other.
  *
  * @param scene the part of the scenery nothing covers: the boss stays inside it

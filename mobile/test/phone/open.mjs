@@ -220,7 +220,7 @@ await Promise.all(Object.entries(PHONES).map(async ([phone, [width, height]]) =>
   const tool = (id) => lizzie.train(id);
   for (const [id, , turns] of items) {
     /* these have a place of their own, below */
-    if (turns || ['study.progress', 'study.practice'].includes(id)) continue;
+    if (turns || ['study.progress', 'study.practice', 'study.boss'].includes(id)) continue;
     await check(id, /Critical$/.test(id) ? '.over' : '#tool', tool, id);
   }
   await check('strength', '#tool', tool, 'strength');
@@ -231,6 +231,19 @@ await Promise.all(Object.entries(PHONES).map(async ([phone, [width, height]]) =>
       lizzie.study.code.practiceOpen(n);
     }, i);
   }
+  await check('study.boss', '#bosses', tool, 'study.boss');
+  for (const boss of ['fox', 'tiger', 'monkey', 'tortoise', 'dragon', 'rival']) {
+    await check(`boss ${boss}`, '#bosses', async (id) => {
+      const { study } = lizzie;
+      if (!study.bosses.shown) await lizzie.train('study.boss');
+      await study.bosses.ready;
+      /* the film first, which is stopped by the way back, then the fight and the mountain again */
+      while (study.code.bossesBack());
+      study.code.bossesFight(id);
+      study.code.bossesBack();
+    }, boss);
+  }
+  await page.evaluate(() => lizzie.study.bosses.close());
   /* what the computer says about the page of games: many of them, then some that have just come */
   const answers = JSON.parse(games);
   for (const [place, said] of places.flatMap(([p]) => (p === 'GAMES' ? answers.map((a) => [p, a]) : [[p, null]]))) {

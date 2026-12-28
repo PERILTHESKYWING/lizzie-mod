@@ -69,6 +69,11 @@ public final class Logic {
   }
 
   @JSExport
+  public static void bossesFight(String id) {
+    PhoneStudy.bossesFight(id);
+  }
+
+  @JSExport
   public static void bossesHide() {
     PhoneStudy.bossesHide();
   }

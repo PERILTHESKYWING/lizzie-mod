@@ -544,7 +544,8 @@ public final class BoardFight implements Fight {
   /** The fight from before one of the player's moves, to play that one better. */
   public JSONObject before(Turn turn) {
     int since = moves.size();
-    for (int i = positions.size() - 1; i >= 0; i--) if (positions.get(i) == turn.before()) since = i;
+    for (int i = positions.size() - 1; i >= 0; i--)
+      if (positions.get(i) == turn.before()) since = i;
     int at = turns.indexOf(turn);
     double then = at > 0 ? measure(turns.get(at - 1).now()) : first;
     return json(since).put("bar", then).put("tookBack", true).put("stage", 0);

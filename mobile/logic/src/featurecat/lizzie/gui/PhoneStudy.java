@@ -121,6 +121,11 @@ public final class PhoneStudy {
     return BossWindow.current().room().escape();
   }
 
+  /** Begins the fight with a boss, or goes on with it; for the check of every screen. */
+  public static void bossesFight(String id) {
+    BossWindow.current().room().fight(featurecat.lizzie.boss.Boss.of(id));
+  }
+
   public static void bossesHide() {
     BossWindow.current().hide();
   }

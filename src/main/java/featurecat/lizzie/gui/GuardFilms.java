@@ -46,12 +46,9 @@ final class GuardFilms {
     return new Leaves(guard, progress, gift);
   }
 
-  /** The guard has won: it stays where it is, a step closer, and the mist closes the valley. */
-  static BossFilm lost(GuardFigure guard, double progress) {
-    return new Stays(guard, progress);
-  }
-
-  /** The stones that come down: the last ones that are still there, or the ones a game starts with. */
+  /**
+   * The stones that come down: the last ones that are still there, or the ones a game starts with.
+   */
   private static int[] last(Fight fight) {
     GoPosition position = fight.position();
     List<Integer> points = new ArrayList<>();
@@ -172,7 +169,7 @@ final class GuardFilms {
       int scene = view.isSlim() ? high * 6 / 10 : view.scene().height;
       guard.paint(valley, art, frame, scene, "", comes, CALM);
       Rectangle at = guard.bounds(art, frame, scene, CALM);
-      puff(valley, art, at, StudyMotion.part(now, COMES - 500, COMES + 1300));
+      puff(valley, art, view.width(), at, StudyMotion.part(now, COMES - 500, COMES + 1300));
       valley.translate(0, top);
       BossMist.open(valley, art, view.width(), high, StudyMotion.part(now, 0, 1500));
       valley.translate(0, -top);
@@ -202,6 +199,11 @@ final class GuardFilms {
     }
 
     @Override
+    public boolean isLast() {
+      return true;
+    }
+
+    @Override
     public boolean isOver(double now) {
       return true;
     }
@@ -228,8 +230,8 @@ final class GuardFilms {
       if (!gift.isEmpty() && gone > 0) {
         gift(g, art, at, gone);
       }
-      if (turns) puff(g, art, at, StudyMotion.part(now, TURNS - 700, TURNS + 900));
-      puff(g, art, at, StudyMotion.part(now, GONE - 800, GONE + 1000));
+      if (turns) puff(g, art, scene.width, at, StudyMotion.part(now, TURNS - 700, TURNS + 900));
+      puff(g, art, scene.width, at, StudyMotion.part(now, GONE - 800, GONE + 1000));
       g.setClip(clip);
     }
 
@@ -245,62 +247,14 @@ final class GuardFilms {
     }
   }
 
-  private static final class Stays implements BossFilm {
-    private final GuardFigure guard;
-    private final double progress;
-
-    Stays(GuardFigure guard, double progress) {
-      this.guard = guard;
-      this.progress = Math.min(0, progress);
-    }
-
-    @Override
-    public int millis() {
-      return 1700;
-    }
-
-    @Override
-    public boolean isOver(double now) {
-      return true;
-    }
-
-    @Override
-    public boolean hasFigure() {
-      return true;
-    }
-
-    @Override
-    public void paint(Graphics2D g, Screen screen, double now) {
-      BossView view = screen.view();
-      BossArt art = screen.art();
-      double closer = StudyMotion.settle(StudyMotion.part(now, 0, 900));
-      guard.paint(g, art, view, new BossFigure.Mood(progress - closer * 0.9, 0, 0, 0));
-    }
-  }
-
-  /** A breath of mist passes over somebody: thin, thick at a half, and gone at 1. */
-  static void puff(Graphics2D g, BossArt art, Rectangle over, double t) {
-    if (t <= 0 || t >= 1 || !art.has("puff")) return;
-    Composite old = g.getComposite();
-    double thick = Math.sin(Math.PI * t);
-    BufferedImage puff = art.picture("puff");
-    int wide = (int) Math.round(over.height * 2.3);
-    int high = wide * puff.getHeight() / puff.getWidth();
-    double drift = (t - 0.5) * over.height * 0.5;
-    double x = over.getCenterX() - wide / 2.0;
-    double y = over.y + over.height * 0.52 - high / 2.0;
-    double[][] places = {{0, 0, 1}, {-0.16, 0.18, 0.9}, {0.18, -0.16, 0.8}};
-    for (double[] p : places) {
-      g.setComposite(
-          AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, thick * p[2])));
-      art.draw(
-          g,
-          "puff",
-          (int) Math.round(x + p[0] * wide + drift * (p[0] < 0 ? -1 : 1)),
-          (int) Math.round(y + p[1] * high),
-          wide,
-          high);
-    }
-    g.setComposite(old);
+  /** A bank of mist drifts by and hides somebody: thin, thick at a half, and gone at 1. */
+  static void puff(Graphics2D g, BossArt art, int width, Rectangle over, double t) {
+    TigerFigure.bank(
+        g,
+        art,
+        width,
+        new TigerFigure.Place(over.getCenterX(), over.y + over.height, over.height),
+        t,
+        1);
   }
 }

@@ -19,6 +19,9 @@ final class FilmProbe implements BossFilm.Screen {
     this(width, height, false);
   }
 
+  /**
+   * @param low whether the boss stands on the ground, see {@link BossFigure#isLow}
+   */
   FilmProbe(int width, int height, boolean low) {
     view = BossView.of(width, height, low);
   }

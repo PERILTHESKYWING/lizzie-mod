@@ -61,7 +61,10 @@ final class BossTales {
     return GuardFilms.entrance(guard, fight);
   }
 
-  /** How it goes when it is beaten, or how it leaves when it has won; null for nothing. */
+  /**
+   * How it goes when it is beaten, or leaves when it has won; null for one who stays where it is,
+   * see {@link BossStage#closer}.
+   */
   static BossFilm end(Fight fight, boolean won) {
     if (fight.boss() == Boss.TIGER) {
       Set<Integer> group = ((BoardFight) fight).challenge().group(fight.position());
@@ -70,8 +73,8 @@ final class BossTales {
           : TigerFilms.lost(fight.position(), group, fight.progress());
     }
     if (fight.boss() != Boss.DRAGON) {
+      if (!won) return null;
       GuardFigure guard = guard(fight.boss());
-      if (!won) return GuardFilms.lost(guard, fight.progress());
       String gift =
           switch (fight.boss()) {
             case MONKEY -> "f-peach";

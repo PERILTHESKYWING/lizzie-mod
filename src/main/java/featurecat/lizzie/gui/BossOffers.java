@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What the board and the card show in the fight with the Fox: its offer as a stone that is not there
- * yet, and what came of the player's answer.
+ * What the board and the card show in the fight with the Fox: its offer as a stone that is not
+ * there yet, and what came of the player's answer.
  */
 final class BossOffers {
   /** From one stone to the next when a trick is played out. */

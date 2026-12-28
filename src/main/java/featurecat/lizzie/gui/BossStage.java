@@ -331,6 +331,11 @@ final class BossStage extends JPanel {
         });
   }
 
+  /** A guard who has won comes a step closer and stays. */
+  void closer() {
+    if (fight instanceof BoardFight) slide(-1);
+  }
+
   private void slide(double to) {
     double from = shown;
     bar.play(

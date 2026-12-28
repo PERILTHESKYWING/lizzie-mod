@@ -345,6 +345,24 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   follow one another as a film (`gui/ReelPainter`, zoomed on the fight, a frame with the better move after each mistake)
   that plays in the panel; Copy film puts it on the clipboard as an animated GIF (`GifWriter`, no library; `DesktopOutlet`
   offers the file and the picture), Save film asks where.
+- Boss fights (Train menu, toolbar's Fights; `gui/StudyHome.bossRoom`; XIAO, 2026-12-27: "there should be boss fights, all must make
+  sense, good ui design, beautiful animations, even cutscenes"). `boss/` has the rules (no Swing, no `Lizzie.*`, no waiting): eight guards on
+  Lanke Mountain (`Boss`), one mountain is one rank (`Climb`, counted from the answer log, kind "boss"), the summit opens when the seven were
+  beaten. A `BoardFight` starts at a `Challenge` (a position of a real game) and its `Terms` say what wins: Tiger (save your group), Dragon (kill
+  theirs), Monkey, Tortoise, Rival (a game you lost, from before the move that lost it: `RivalFinder`), `Mirror` (your ghost's habits),
+  Immortal (`ImmortalStones`: 9 stones at 3 dan, one fewer each rank). `TailFight` is the Fox: nine moves people of your rank fall for, a third of
+  them honest (`TrickFinder`, first the player's own old mistakes). The bar only moves when the player's stone lands, "open" is what the boss just
+  gave away; life counts what lives if the player looks away once, and a verdict is looked at again with 4 times the visits. The boss plays like
+  its rank (`Replies`), never like KataGo but on the high summits.
+- Starts of the boss fights: `ChallengePool` looks for them in the player's own games while the mountain is open (`ChallengeFinder`: a group whose
+  life hangs on who moves first and the game on it; even quiet games for Tortoise and Monkey), next to those in `resources/boss/challenges.jsonl`,
+  `rematches.jsonl` and `tricks.jsonl` (from Shusaku's games and games of the human network; `ChallengeFarm`, `BossBench` in the tests make and
+  play-test more with a real KataGo).
+- The boss's picture is the bar (`BossFigure.Mood`): the Dragon lies in the river, the Tiger comes nearer on its path, the Fox has as many tails as
+  offers are left, the others step back. `BossFilm` is a cutscene as a pure function of its moment (skipped by a click that never plays a stone);
+  `BossTales` says who has which. Mist does the moving (`BossMist`, `TigerFigure.bank`): nothing cut out ever slides or walks. In a film
+  something on the board has to happen: the dead group turns into the dragon and swims home, the last stones come down as they were played.
+  Paintings and cut-out figures (`assets/boss/`) come from an open image model on a CPU; prompts and `cut.py` are in the project files (`boss-fights/`).
 - Quiet music (Train menu, off by default; `music/`, `gui/StudyMusic`): plucked strings made as they play (`Composer` picks
   notes from the game's tension, `Pluck` a Karplus-Strong string, `Room` a small echo); it keeps its mood while an
   answer is hidden. It is silent while the app is not in front. It has its own audio line, not `SoundMixer`'s, so the stone

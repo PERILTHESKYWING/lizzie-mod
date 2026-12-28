@@ -25,6 +25,9 @@ final class BossMap extends JComponent {
    */
   private record Place(double x, double y, boolean left) {}
 
+  /** The middle of the path in the painting. */
+  private static final double MIDDLE = 0.52;
+
   private static final Map<Boss, Place> WIDE = new EnumMap<>(Boss.class);
   private static final Map<Boss, Place> TALL = new EnumMap<>(Boss.class);
 
@@ -37,14 +40,14 @@ final class BossMap extends JComponent {
     WIDE.put(Boss.RIVAL, new Place(0.44, 0.36, false));
     WIDE.put(Boss.MIRROR, new Place(0.35, 0.26, true));
     WIDE.put(Boss.IMMORTAL, new Place(0.40, 0.13, false));
-    TALL.put(Boss.FOX, new Place(0.30, 0.92, false));
-    TALL.put(Boss.TIGER, new Place(0.62, 0.82, true));
-    TALL.put(Boss.MONKEY, new Place(0.30, 0.72, false));
-    TALL.put(Boss.TORTOISE, new Place(0.64, 0.62, true));
-    TALL.put(Boss.DRAGON, new Place(0.32, 0.52, false));
-    TALL.put(Boss.RIVAL, new Place(0.62, 0.42, true));
-    TALL.put(Boss.MIRROR, new Place(0.36, 0.32, false));
-    TALL.put(Boss.IMMORTAL, new Place(0.50, 0.18, false));
+    TALL.put(Boss.FOX, new Place(0.560, 0.795, false));
+    TALL.put(Boss.TIGER, new Place(0.392, 0.715, true));
+    TALL.put(Boss.MONKEY, new Place(0.722, 0.607, true));
+    TALL.put(Boss.TORTOISE, new Place(0.452, 0.545, true));
+    TALL.put(Boss.DRAGON, new Place(0.630, 0.492, false));
+    TALL.put(Boss.RIVAL, new Place(0.412, 0.446, true));
+    TALL.put(Boss.MIRROR, new Place(0.500, 0.362, false));
+    TALL.put(Boss.IMMORTAL, new Place(0.566, 0.250, false));
   }
 
   private final BossArt art;
@@ -54,15 +57,33 @@ final class BossMap extends JComponent {
   private Boss chosen = Boss.DRAGON;
   private boolean slim;
 
+  /** How far down the painting the middle of the room is, on its way to the chosen one. */
+  private double looksAt = 0.5;
+
+  private final StudyMotion way = new StudyMotion();
+
   BossMap(BossArt art, Consumer<Boss> choose) {
     this.art = art;
     this.choose = choose;
   }
 
   void show(Climb climb, Boss chosen) {
+    boolean moves = this.climb != null && isShowing();
     this.climb = climb;
     this.chosen = chosen;
-    repaint();
+    double from = looksAt;
+    double to = places().get(chosen).y();
+    if (!moves || from == to) {
+      looksAt = to;
+      repaint();
+      return;
+    }
+    way.play(
+        420,
+        t -> {
+          looksAt = from + (to - from) * StudyMotion.settle(t);
+          repaint();
+        });
   }
 
   /** On a phone the painting is a tall one. */
@@ -74,7 +95,10 @@ final class BossMap extends JComponent {
     return slim ? TALL : WIDE;
   }
 
-  /** Where the painting lies: it covers everything there is, and is cut at the sides or the top. */
+  /**
+   * Where the painting lies: it covers everything there is. Where the path is higher than the room,
+   * as on a small phone, it stands so that the chosen one is in the middle.
+   */
   private Rectangle painting() {
     BufferedImage picture = art.picture(name());
     double scale =
@@ -82,8 +106,20 @@ final class BossMap extends JComponent {
             getWidth() / (double) picture.getWidth(), getHeight() / (double) picture.getHeight());
     int wide = (int) Math.ceil(picture.getWidth() * scale);
     int high = (int) Math.ceil(picture.getHeight() * scale);
+    double middle = fits(high) ? MIDDLE : looksAt;
+    int y = (int) Math.round(getHeight() / 2.0 - middle * high);
     return new Rectangle(
-        slim ? (getWidth() - wide) / 2 : 0, (getHeight() - high) / 2, wide, high);
+        slim ? (getWidth() - wide) / 2 : 0,
+        Math.max(getHeight() - high, Math.min(0, y)),
+        wide,
+        high);
+  }
+
+  /** Whether everybody can be seen at once. */
+  private boolean fits(int high) {
+    double from = places().get(Boss.IMMORTAL).y();
+    double to = places().get(Boss.FOX).y();
+    return (to - from) * high + face() + 16 <= getHeight();
   }
 
   private String name() {
@@ -100,7 +136,7 @@ final class BossMap extends JComponent {
   }
 
   private int face() {
-    return slim ? 58 : Math.max(60, Math.min(84, getHeight() / 11));
+    return slim ? 52 : Math.max(60, Math.min(84, getHeight() / 11));
   }
 
   @Override
@@ -109,7 +145,8 @@ final class BossMap extends JComponent {
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       StudyUi.smooth(g);
-      art.cover(g, name(), 0, 0, getWidth(), getHeight(), slim ? 0.5 : 0, 0.5);
+      Rectangle all = painting();
+      art.draw(g, name(), all.x, all.y, all.width, all.height);
       if (climb == null) return;
       for (Boss boss : Boss.values()) paintStop(g, boss);
     } finally {
@@ -136,8 +173,7 @@ final class BossMap extends JComponent {
     double py = at.y - high / 2.0;
     boolean over =
         keys.area(
-            new Rectangle(
-                (int) Math.min(x, px), (int) y, (int) (size + plate - 8), size),
+            new Rectangle((int) Math.min(x, px), (int) y, (int) (size + plate - 8), size),
             () -> choose.accept(boss));
     g.setColor(on ? XianjingStyle.LACQUER : StudyUi.alpha(XianjingStyle.LACQUER, 0.9));
     g.fill(new RoundRectangle2D.Double(px, py, plate, high, high, high));
@@ -169,7 +205,9 @@ final class BossMap extends JComponent {
     g.setClip(clip);
   }
 
-  /** A white stone for a win, another for one without a step back, another for one without a slip. */
+  /**
+   * A white stone for a win, another for one without a step back, another for one without a slip.
+   */
   private static void paintStone(Graphics2D g, double x, double y, double r) {
     g.setColor(new Color(30, 44, 36, 90));
     g.fill(new Ellipse2D.Double(x - r + 0.5, y - r + 1.5, 2 * r, 2 * r));
