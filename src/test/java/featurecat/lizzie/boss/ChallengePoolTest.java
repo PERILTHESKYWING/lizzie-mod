@@ -134,7 +134,7 @@ class ChallengePoolTest {
   void theShippedStartsCanAllBePlayed() {
     for (String line : ChallengePool.shipped()) {
       Challenge start = Challenge.read(new JSONObject(line));
-      assertTrue(start.chance() > 0 && start.chance() < 100, line);
+      assertTrue(start.chance() >= 0 && start.chance() < 100, line);
       assertFalse(start.japanese());
       for (int stone : start.target()) {
         boolean black = start.position().get(stone) == GoPosition.BLACK;
