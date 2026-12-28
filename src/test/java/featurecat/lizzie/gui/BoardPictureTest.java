@@ -22,6 +22,7 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -215,6 +216,60 @@ class BoardPictureTest {
     BufferedImage image = draw(main, 400, 400);
     assertTrue(marked(image, main.grid(), 6, 6));
     assertFalse(marked(image, main.grid(), 2, 2), "played before trying");
+  }
+
+  @Test
+  void theCoordinatesBelowTheBoardComeBackWhenTheHeatMapIsTurnedOff() throws Exception {
+    Lizzie.config.showCoordinates = true;
+    Lizzie.board.getHistory().getGameInfo().setPlayerBlack("Black");
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    int before = pixels(draw(main, 400, 400));
+
+    Lizzie.frame.isShowingHeatmap = true;
+    draw(main, 400, 400);
+    draw(main, 400, 400);
+    Lizzie.frame.isShowingHeatmap = false;
+
+    assertEquals(before, pixels(draw(main, 400, 400)));
+  }
+
+  @Test
+  void everyBoardFollowsAnotherBoardSizeAlsoAtTheSameWidth() throws Exception {
+    Lizzie.config.showCoordinates = true;
+    for (int w = 300; w < 420; w++) {
+      size(19, 19);
+      BoardRenderer main = LizzieFrame.boardRenderer;
+      SubBoardRenderer small = new SubBoardRenderer(false);
+      draw(main, w, w);
+      draw(small, w, w);
+      size(13, 13);
+      // another board drew first: the word that everything is to be drawn anew is gone
+      Lizzie.board.setForceRefresh(false);
+      Lizzie.board.setForceRefresh2(false);
+      assertEquals(pixels(draw(new BoardRenderer(false), w, w)), pixels(draw(main, w, w)), "" + w);
+      assertEquals(
+          pixels(draw(new SubBoardRenderer(false), w, w)), pixels(draw(small, w, w)), "small " + w);
+    }
+  }
+
+  @Test
+  void stonesFollowTheMarginThatTheNamesNeed() throws Exception {
+    Lizzie.config.showNameInBoard = true;
+    for (int w = 300; w < 420; w++) {
+      size(9, 9);
+      play(4, 4);
+      BoardRenderer main = LizzieFrame.boardRenderer;
+      draw(main, w, w);
+      Lizzie.board.getHistory().getGameInfo().setPlayerBlack("Black");
+      draw(main, w, w);
+      BoardRenderer fresh = new BoardRenderer(false);
+      assertEquals(pixels(draw(fresh, w, w)), pixels(draw(main, w, w)), "" + w);
+    }
+  }
+
+  private static int pixels(BufferedImage image) {
+    int w = image.getWidth();
+    return Arrays.hashCode(image.getRGB(0, 0, w, image.getHeight(), null, 0, w));
   }
 
   /** Whether something is drawn on the middle of the stone at a point. */

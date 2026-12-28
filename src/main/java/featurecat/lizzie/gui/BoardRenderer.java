@@ -61,11 +61,8 @@ public class BoardRenderer {
   private int x, y;
   public int boardWidth = 1, boardHeight = 1;
   private int boardWSize, boardHSize;
-  public boolean emptyName = true;
-  public boolean changedName = false;
   // Where the players' names were last drawn; a click there shows or hides their win rates.
   private Rectangle playerNameBounds;
-  private boolean cachedShowCoords = false;
   private String cachedBoardStyle = "";
 
   private int scaledMarginWidth, availableWidth, squareWidth, stoneRadius;
@@ -93,7 +90,9 @@ public class BoardRenderer {
   private boolean cachedIsBigMargin = false;
   private CoordinateLabels coordinateLabels;
   private CoordinateLabels cachedCoordinateLabels;
-  private int cachedBoardWidth = 0, cachedBoardHeight = 0;
+  private int cachedBoardWidth = 0;
+  // what the pictures of the empty board and of the stones were drawn for
+  private List<Object> cachedLayout, cachedStonesLayout;
   private BufferedImage cachedStonesImage = emptyImage;
   private BufferedImage cachedStonesImagedraged = emptyImage;
   private MoveBlock moveBlock;
@@ -420,7 +419,6 @@ public class BoardRenderer {
         g.drawImage(cachedStonesImagedraged, x, y, null);
       }
     }
-    cachedShowCoords = showCoordinates();
     EmptyBoardHint.paintOnMainBoard(
         g,
         !isIndependBoard && boardIndex == 0,
@@ -774,13 +772,6 @@ public class BoardRenderer {
       wr = resourceBundle.getString("BoardRenderer.noPureNetWinrate");
     }
     // "未计算胜率:"
-    if (emptyName) {
-      emptyName = false;
-      changedName = true;
-      Lizzie.frame.refresh();
-    }
-    emptyName = false;
-
     g0.setColor(Color.BLACK);
     drawStringBold(
         g0,
@@ -798,19 +789,8 @@ public class BoardRenderer {
     String black = info.getPlayerBlack();
     String white = info.getPlayerWhite();
     if (black.length() == 0 && white.length() == 0) {
-      if (!emptyName) {
-        emptyName = true;
-        changedName = true;
-        Lizzie.frame.refresh();
-      }
       return;
     }
-    if (emptyName) {
-      emptyName = false;
-      changedName = true;
-      Lizzie.frame.refresh();
-    }
-    emptyName = false;
 
     g0.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     String fontName = Lizzie.config.uiFontName;
@@ -891,12 +871,8 @@ public class BoardRenderer {
     int width = boardWidth;
     int height = boardHeight;
     // Draw the cached background image if frame size changes
-    if (cachedBackgroundImage.getWidth() != width
-        || cachedBackgroundImage.getHeight() != height
-        || cachedBoardWidth != boardWidth
-        || cachedBoardHeight != boardHeight
-        || changedName
-        || cachedShowCoords != showCoordinates()
+    if (cachedBoardWidth != boardWidth
+        || !layout().equals(cachedLayout)
         || !labels().equals(cachedCoordinateLabels)
         || !cachedBoardStyle.equals(Lizzie.config.boardStyle)
         || Lizzie.board.isForceRefresh()) {
@@ -905,9 +881,8 @@ public class BoardRenderer {
       preview.cancelPreview();
       clearPublishedPreview();
       drawUnimportantSuggCount = 101;
-      changedName = false;
       cachedBoardWidth = boardWidth;
-      cachedBoardHeight = boardHeight;
+      cachedLayout = layout();
       cachedBoardStyle = Lizzie.config.boardStyle;
       cachedCoordinateLabels = labels();
       Lizzie.board.setForceRefresh(false);
@@ -979,13 +954,7 @@ public class BoardRenderer {
               scaledMarginHeight * 4 / 10,
               coordinateLabel,
               labels);
-          if ((!Lizzie.config.showNameInBoard
-                  || (Lizzie.board != null
-                      && (Lizzie.board.getHistory().getGameInfo().getPlayerWhite().equals("")
-                          && Lizzie.board.getHistory().getGameInfo().getPlayerBlack().equals("")))
-                  || (Lizzie.config.isThinkingMode() && boardIndex == 2))
-              && (!Lizzie.frame.isShowingHeatmap || Lizzie.leelaz.isZen)
-              && (!Lizzie.frame.isShowingPolicy || Lizzie.leelaz.isKatago || Lizzie.leelaz.isZen)) {
+          if (showsBottomCoordinates()) {
             drawCoordinate(
                 g,
                 scaledMarginWidth + squareWidth * i,
@@ -1028,6 +997,28 @@ public class BoardRenderer {
 
     g0.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_OFF);
     g0.drawImage(cachedBackgroundImage, x, y, null);
+  }
+
+  /** Everything the pictures of the board and of its stones depend on, but theme and position. */
+  private List<Object> layout() {
+    return List.of(
+        boardWidth,
+        boardHeight,
+        scaledMarginWidth,
+        squareWidth,
+        Board.boardWidth,
+        Board.boardHeight,
+        showCoordinates(),
+        showsBottomCoordinates());
+  }
+
+  /** The names or the raw network's numbers take the place of the coordinates below the board. */
+  private boolean showsBottomCoordinates() {
+    return (!Lizzie.config.showNameInBoard
+            || isEmptyName()
+            || (Lizzie.config.isThinkingMode() && boardIndex == 2))
+        && (!Lizzie.frame.isShowingHeatmap || Lizzie.leelaz.isZen)
+        && (!Lizzie.frame.isShowingPolicy || Lizzie.leelaz.isKatago || Lizzie.leelaz.isZen);
   }
 
   /**
@@ -1155,10 +1146,6 @@ public class BoardRenderer {
 
   public void removeKataEstimateImage() { // nothing to draw: the shared empty image
     kataEstimateImage = emptyImage;
-  }
-
-  public static int roundToInt(double number) {
-    return (int) round(number);
   }
 
   public boolean shouldShowCountBlockBelow() {
@@ -1328,11 +1315,11 @@ public class BoardRenderer {
   /** Draw the stones. We cache the image for a performance boost. */
   public void drawStones(BoardData data, Stone[] stones) {
     // draw a new image if frame size changes or board state changes
-    if (cachedStonesImage.getWidth() != boardWidth
-        || cachedStonesImage.getHeight() != boardHeight
+    if (cachedStonesImage == emptyImage
+        || !layout().equals(cachedStonesLayout)
         || cachedDisplayedBranchLength != displayedBranchLength
-        || !cachedZhash.equals(data.zobrist)
-        || cachedShowCoords != showCoordinates()) {
+        || !cachedZhash.equals(data.zobrist)) {
+      cachedStonesLayout = layout();
       cachedZhash = data.zobrist.clone();
       cachedStonesImage = ImageBuffers.blank(cachedStonesImage, boardWidth, boardHeight);
       cachedStonesShadowImage =
@@ -3847,7 +3834,6 @@ public class BoardRenderer {
     cachedBoardImage = emptyImage;
     cachedBackgroundImage = emptyImage;
     cachedBoardWidth = 0;
-    cachedBoardHeight = 0;
   }
 
   /** Draw texture image */
@@ -4208,13 +4194,13 @@ public class BoardRenderer {
     if (this.boardWidth != boardWidth
         || this.boardHeight != boardHeight
         || boardWSize != Board.boardWidth
-        || boardHSize != Board.boardHeight) {
+        || boardHSize != Board.boardHeight
+        || isBigMargin != cachedIsBigMargin
+        || labelsChanged) {
       this.boardWidth = boardWidth;
       this.boardHeight = boardHeight;
       boardWSize = Board.boardWidth;
       boardHSize = Board.boardHeight;
-      setupSizeParameters(isBigMargin);
-    } else if (isBigMargin != cachedIsBigMargin || labelsChanged) {
       cachedIsBigMargin = isBigMargin;
       setupSizeParameters(isBigMargin);
     }
@@ -4354,8 +4340,6 @@ public class BoardRenderer {
   public boolean isShowingBranch() {
     return isShowingBranch;
   }
-
-  public void notShowingBranch() {}
 
   public void setDisplayedBranchLength(int n) {
     boolean changed;

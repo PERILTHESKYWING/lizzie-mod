@@ -688,7 +688,6 @@ public class IndependentMainBoard extends JFrame {
     isMouseOver = false;
     boardRenderer.startNormalBoard();
     boardRenderer.clearBranch();
-    boardRenderer.notShowingBranch();
   }
 
   private void cancelPendingSuggestionHoverPreview() {

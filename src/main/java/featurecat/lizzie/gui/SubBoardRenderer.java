@@ -56,7 +56,7 @@ public class SubBoardRenderer {
   private BufferedImage cachedBackgroundImage = emptyImage;
   private boolean cachedBackgroundImageHasCoordinatesEnabled = false;
   private String cachedBoardStyle = "";
-  private int cachedBoardWidth = 0, cachedBoardHeight = 0;
+  private int cachedBoardWidth = 0, cachedBoardHeight = 0, cachedSquareWidth = 0;
   private BufferedImage cachedStonesImage = emptyImage;
   // private BufferedImage cachedStonesImagedraged = emptyImage;
   private MoveBlock moveBlock;
@@ -455,8 +455,7 @@ public class SubBoardRenderer {
         || cachedBackgroundImage.getHeight() != height
         || cachedBoardWidth != boardWidth
         || cachedBoardHeight != boardHeight
-        //        || cachedX != x
-        //        || cachedY != y
+        || cachedSquareWidth != squareWidth
         || cachedBackgroundImageHasCoordinatesEnabled != showCoordinates()
         || !cachedBoardStyle.equals(Lizzie.config.boardStyle)
         || cachedTheme != Lizzie.config.theme
@@ -464,6 +463,7 @@ public class SubBoardRenderer {
 
       cachedBoardWidth = boardWidth;
       cachedBoardHeight = boardHeight;
+      cachedSquareWidth = squareWidth;
       cachedBoardStyle = Lizzie.config.boardStyle;
       followTheme();
       Lizzie.board.setForceRefresh2(false);
