@@ -61,4 +61,34 @@ class FullerCopyTest {
     assertTrue(add(sgf("PB[me]", 140), sgf("PB[me]", 120)).ids().isEmpty());
     assertEquals(1, db.gameCount());
   }
+
+  @Test
+  void whatWasCorrectedStaysWhenTheFullerRecordComes() throws IOException {
+    add(sgf("PB[me]PW[Bob]DT[2025-03-14]RE[B+R]", 110));
+    OpeningDatabase.GameRef game = db.games(OpeningFilter.ALL).get(0);
+    db.describe(game.id(), game.metadata().withDate("2025-03-04"));
+    db.commit();
+    add(sgf("PB[me]PW[Robert]EV[Club]DT[2025-03-14]RE[B+R]", 130));
+    assertEquals(1, db.gameCount());
+    GameMetadata m = db.games(OpeningFilter.ALL).get(0).metadata();
+    assertEquals("2025-03-04", m.date());
+    assertEquals("Bob", m.whitePlayer(), "the player's book knows the game by this name");
+    assertEquals(130, KifuMoves.in(db.record(db.games(OpeningFilter.ALL).get(0).id())));
+  }
+
+  @Test
+  void aShortGameThatComesFromTwoPlacesIsOneGame() throws IOException {
+    add(sgf("PB[me]PW[Bob]DT[2025-03-04]RE[W+R]", 60));
+    assertEquals(1, add(sgf("PB[Me]PW[bob]DT[2025-03-04 20:15:00]RE[W+]", 60)).duplicates());
+    assertEquals(1, db.gameCount());
+    add(sgf("PB[me]PW[Eve]DT[2025-03-04]", 60), sgf("PB[me]PW[Bob]DT[2025-03-05]", 20));
+    add(sgf("PB[me]PW[Bob]DT[2025-03-06]", 20));
+    assertEquals(4, db.gameCount(), "other people, or too few moves to be sure");
+  }
+
+  private static final class KifuMoves {
+    static int in(String record) {
+      return record.split(";[BW]\\[", -1).length - 1;
+    }
+  }
 }

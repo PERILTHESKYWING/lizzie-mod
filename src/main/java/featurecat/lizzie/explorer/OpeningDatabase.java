@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -66,6 +67,11 @@ public final class OpeningDatabase {
 
   /** Games shorter than this are never merged: short identical games can be different games. */
   public static final int MIN_DUPLICATE_MOVES = SgfGameIndexer.PREFIX_MOVES;
+
+  /**
+   * Two games of the same two players are one when all their moves are the same, so many or more.
+   */
+  private static final int MIN_SAME_PLAYERS_MOVES = 30;
 
   private static final int DEDUP_VERSION = 2;
 
@@ -218,6 +224,11 @@ public final class OpeningDatabase {
 
   public Path directory() {
     return dir;
+  }
+
+  /** Changes with the games: which there are, where they belong and what is known of them. */
+  int generation() {
+    return generation;
   }
 
   /**
@@ -548,8 +559,9 @@ public final class OpeningDatabase {
    * Removes games whose main line is the same as an earlier game's, whatever their player names,
    * dates or file names: identical move sequences produce identical index records, so games are
    * compared by a 128-bit digest of their main-line records (mirrored or rotated copies of the same
-   * record match too). Games under {@code minMoves} moves are left alone. The earliest copy is kept
-   * and joins the collections of the removed copies. Pending games must be committed first.
+   * record match too). Games under {@code minMoves} moves are left alone, unless the same two
+   * people played them. The fullest copy is kept, joins the collections of the removed copies and
+   * is known by what was said of the earliest. Pending games must be committed first.
    *
    * @return the ids of the removed games, each with that of the copy that was kept
    */
@@ -574,10 +586,15 @@ public final class OpeningDatabase {
     Map<String, Integer> byLine = new HashMap<>();
     Map<Integer, Integer> parent = new HashMap<>();
     for (GameEntry g : games.values()) {
-      if (g.moves < minMoves || count[g.id] == 0) continue;
+      if (count[g.id] == 0) continue;
+      String line = h1[g.id] + ":" + h2[g.id] + ":" + count[g.id];
+      if (g.moves < minMoves) {
+        String names = players(g.metadata);
+        if (g.moves < MIN_SAME_PLAYERS_MOVES || names.isEmpty()) continue;
+        line += ":" + names;
+      }
       parent.put(g.id, g.id);
       if (!g.prefix.isEmpty()) union(parent, g.id, byPrefix.putIfAbsent(g.prefix, g.id));
-      String line = h1[g.id] + ":" + h2[g.id] + ":" + count[g.id];
       union(parent, g.id, byLine.putIfAbsent(line, g.id));
     }
     Map<Integer, Integer> keepOfGroup = new HashMap<>();
@@ -587,7 +604,9 @@ public final class OpeningDatabase {
       if (kept == null || better(games.get(id), games.get(kept))) keepOfGroup.put(root, id);
     }
     Map<Integer, Integer> removed = new LinkedHashMap<>();
-    for (Integer id : new ArrayList<>(parent.keySet())) {
+    List<Integer> newestFirst = new ArrayList<>(parent.keySet());
+    newestFirst.sort(Comparator.reverseOrder());
+    for (Integer id : newestFirst) {
       int keepId = keepOfGroup.get(find(parent, id));
       if (keepId == id) continue;
       GameEntry g = games.remove(id);
@@ -598,7 +617,14 @@ public final class OpeningDatabase {
         keep.recordOffset = g.recordOffset;
         keep.recordLength = g.recordLength;
       }
-      knownFrom(keep, g.metadata);
+      GameMetadata other = g.metadata;
+      if (id < keepId) {
+        // the fuller record came later: what was said of the game before, which the user may have
+        // corrected and which the player's book names it by, stays
+        other = keep.metadata;
+        keep.metadata = g.metadata;
+      }
+      knownFrom(keep, other);
       byFingerprint.remove(g.fingerprint);
       removed.put(id, keepId);
     }
@@ -611,6 +637,12 @@ public final class OpeningDatabase {
       commit();
     }
     return removed;
+  }
+
+  /** The two names, "" unless there are both. */
+  private static String players(GameMetadata m) {
+    if (m.blackPlayer().isEmpty() || m.whitePlayer().isEmpty()) return "";
+    return (m.blackPlayer() + "\n" + m.whitePlayer()).toLowerCase(Locale.ROOT);
   }
 
   private static void union(Map<Integer, Integer> parent, int a, Integer b) {
