@@ -153,6 +153,23 @@ class CoachSetupFormTest {
   }
 
   @Test
+  void withoutTheHandicapTheChosenColourIsBack() {
+    CoachSetupForm form = form(true);
+    form.restore(
+        HumanSlTrainingConfig.builder()
+            .playerColor(HumanSlTrainingConfig.PlayerColor.WHITE)
+            .handicap(2)
+            .build(),
+        true);
+    assertEquals(HumanSlTrainingConfig.PlayerColor.BLACK, form.config().playerColor);
+
+    form.selectFromCurrentPosition();
+    form.setEnabled(true); // looks at every control again, as after a change
+
+    assertEquals(HumanSlTrainingConfig.PlayerColor.WHITE, form.config().playerColor);
+  }
+
+  @Test
   void aBoardThatTakesFewerStonesLimitsTheHandicap() {
     CoachSetupForm form =
         new CoachSetupForm(
