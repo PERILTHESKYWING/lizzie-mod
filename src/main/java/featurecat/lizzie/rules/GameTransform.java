@@ -78,7 +78,8 @@ final class GameTransform {
     return changed;
   }
 
-  private static void exchangePlayers(GameInfo info) {
+  /** The players keep their own moves when these change colour. */
+  static void exchangePlayers(GameInfo info) {
     String black = info.getPlayerBlack();
     info.setPlayerBlack(info.getPlayerWhite());
     info.setPlayerWhite(black);

@@ -107,6 +107,8 @@ public final class SgfSaveCoordinator {
     BoardHistoryList history = board.getHistory();
     BoardHistoryNode root = history.getStart();
     JSONObject filesystem = Lizzie.config.persisted.getJSONObject("filesystem");
+    // Moves that are only tried are not the game: that one goes on having its own file.
+    boolean becomesFile = mode.updateCurrentFile && !Lizzie.frame.isTrying;
     try {
       String snapshot = SGFParser.saveSnapshot(board, mode.raw, mode.comments, mode.branch);
       SAVES.submit(
@@ -115,7 +117,7 @@ public final class SgfSaveCoordinator {
           () ->
               Lizzie.board == board && board.getHistory() == history && history.getStart() == root,
           () -> {
-            if (mode.updateCurrentFile) LizzieFrame.curFile = target;
+            if (becomesFile) LizzieFrame.curFile = target;
             if (target.getParent() != null) filesystem.put("last-folder", target.getParent());
           },
           failure -> showFailure());
