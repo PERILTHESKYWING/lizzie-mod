@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.AnalysisRequestBuilder;
+import featurecat.lizzie.analysis.AnalysisRulesSignature;
 import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.FirstPassDraw;
 import featurecat.lizzie.analysis.GameInfo;
@@ -127,7 +128,6 @@ public final class HumanSlGameController implements CoachGame {
 
   private AiResignation aiResignation;
   private GameInfo gameInfo;
-  private double gameKomi;
   private volatile boolean counting;
   private volatile GameResult gameResult;
   private long thinkTimeOverrideMillis = -1L;
@@ -344,7 +344,6 @@ public final class HumanSlGameController implements CoachGame {
       gameRoot = history.getStart();
       gameStartNode = history.getCurrentHistoryNode();
       gameInfo = history.getGameInfo();
-      gameKomi = gameInfo.getKomi();
       liveNode = gameStartNode;
       Lizzie.frame.humanSlGame = this;
       trainingSession.setState(HumanSlTrainingSession.State.PLAYING);
@@ -358,6 +357,7 @@ public final class HumanSlGameController implements CoachGame {
                 (position, visits, time, timeout) ->
                     runner.reviewPosition(position, profile, visits, time, timeout),
                 node -> GameTreePosition.movesSince(node, liveNode) >= 0,
+                () -> gameKomi() + " " + AnalysisRulesSignature.of(Lizzie.config),
                 this::onReviewChanged);
       }
 
@@ -577,7 +577,7 @@ public final class HumanSlGameController implements CoachGame {
 
   @Override
   public double gameKomi() {
-    return gameKomi;
+    return gameInfo == null ? config.komi : gameInfo.getKomi(); // it can change during the game
   }
 
   @Override
@@ -716,7 +716,7 @@ public final class HumanSlGameController implements CoachGame {
                 counting = false;
                 endGame(
                     blackLead.isPresent()
-                        ? GameResult.byScore(blackLead.getAsDouble(), gameKomi, firstPasser)
+                        ? GameResult.byScore(blackLead.getAsDouble(), gameKomi(), firstPasser)
                         : GameResult.uncounted());
               });
         });

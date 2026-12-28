@@ -14,6 +14,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,12 +47,16 @@ final class MoveReviewer extends JudgedMoves {
 
   private final Engine engine;
   private final Predicate<BoardHistoryNode> inGame;
+  private final Supplier<String> terms;
   private final Runnable changed;
   private final Consumer<Runnable> eventThread;
   private final ExecutorService worker;
 
   /** Finished reviews by position. Only the worker touches it. */
   private final Map<BoardHistoryNode, PositionReview> reviews = new IdentityHashMap<>();
+
+  /** What {@link #reviews} were made under. */
+  private String reviewedUnder;
 
   /** The player's turn the engine could not review; null while a review runs or once one came. */
   private BoardHistoryNode failedTurn;
@@ -61,20 +66,25 @@ final class MoveReviewer extends JudgedMoves {
   /**
    * @param inGame whether a position is still part of the game, so that feedback on a move taken
    *     back meanwhile is dropped
+   * @param terms the komi and the rules the engine reviews by now: a review made under others says
+   *     nothing about a move played since
    * @param changed called on the event thread when there is something new to show
    */
-  MoveReviewer(Engine engine, Predicate<BoardHistoryNode> inGame, Runnable changed) {
-    this(engine, inGame, changed, SwingUtilities::invokeLater, newWorker());
+  MoveReviewer(
+      Engine engine, Predicate<BoardHistoryNode> inGame, Supplier<String> terms, Runnable changed) {
+    this(engine, inGame, terms, changed, SwingUtilities::invokeLater, newWorker());
   }
 
   MoveReviewer(
       Engine engine,
       Predicate<BoardHistoryNode> inGame,
+      Supplier<String> terms,
       Runnable changed,
       Consumer<Runnable> eventThread,
       ExecutorService worker) {
     this.engine = engine;
     this.inGame = inGame;
+    this.terms = terms;
     this.changed = changed;
     this.eventThread = eventThread;
     this.worker = worker;
@@ -174,6 +184,11 @@ final class MoveReviewer extends JudgedMoves {
 
   private Optional<PositionReview> reviewOf(
       BoardHistoryNode position, int maxVisits, Duration maxTime) {
+    String now = terms.get();
+    if (!now.equals(reviewedUnder)) {
+      reviews.clear();
+      reviewedUnder = now;
+    }
     PositionReview cached = reviews.get(position);
     if (cached != null) {
       return Optional.of(cached);
