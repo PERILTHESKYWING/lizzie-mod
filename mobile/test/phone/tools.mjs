@@ -45,4 +45,19 @@ export const TOOLS = {
     assert.deepEqual(days(await page.evaluate(keptFile, file)), ['p1', 'p2']);
     assert.equal(await page.evaluate(() => lizzie.study.code.progressAnswers()), 2);
   },
+
+  'Enter while a Chinese name is being written chooses its letters': async (phone) => {
+    const { page } = phone;
+    await answered(phone);
+    await page.evaluate(() => lizzie.train('study.fox'));
+    const input = page.locator('#tool input');
+    await input.fill('li');
+    for (const how of [{ isComposing: true }, { keyCode: 229 }]) {
+      await input.evaluate((field, more) => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...more })), how);
+    }
+    await page.waitForTimeout(100);
+    assert.equal(await input.count(), 1, 'the name is not finished');
+    await input.press('Enter');
+    await input.waitFor({ state: 'detached', timeout: 2000 });
+  },
 };
