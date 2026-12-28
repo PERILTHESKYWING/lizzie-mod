@@ -319,6 +319,52 @@ class SoundMixerTest {
   }
 
   @Test
+  void aKeptSoundRingsOnUnderAsManyStonesAsThereAre() throws Exception {
+    short[] ring = new short[22050 / 2];
+    java.util.Arrays.fill(ring, (short) 3000);
+    ByteArrayOutputStream written = new ByteArrayOutputStream();
+    SoundMixer mixer =
+        new SoundMixer(
+            f -> realTimeLine(written, new CountDownLatch(1)),
+            w -> new SoundMixer.Pcm(FORMAT, clack()),
+            w -> {},
+            TimeUnit.SECONDS.toNanos(10),
+            0);
+    mixer.keep(SoundMixer.MADE + "ring", new SoundMixer.Pcm(FORMAT, ring));
+
+    mixer.play("made", SoundMixer.MADE + "ring");
+    for (int i = 0; i < SoundMixer.MAX_VOICES + 3; i++) {
+      Thread.sleep(9);
+      mixer.play("stone", "/sound/Stone.wav");
+    }
+    int start = 22050 * (SoundMixer.TARGET_MS - SoundMixer.CHUNK_MS) / 1000;
+    short[] audio = awaitSamples(written, start + 1 + ring.length);
+
+    boolean stones = false;
+    for (int i = start + 1; i < start + ring.length; i++) {
+      assertTrue(audio[i] >= 3000, "cut off after " + (i - start) + " samples");
+      stones |= audio[i] > 3000;
+    }
+    assertTrue(stones, "the stones are heard on top of it");
+  }
+
+  @Test
+  void aMadeSoundIsMadeOnceForTheRateOfTheStones() {
+    SoundMixer mixer = new SoundMixer(f -> null, w -> null, w -> {});
+    List<Integer> rates = new ArrayList<>();
+    MadeSound.Maker maker =
+        rate -> {
+          rates.add(rate);
+          return new float[] {0, 1, -2};
+        };
+    assertTrue(MadeSound.make(mixer, "chime", maker));
+    assertTrue(MadeSound.make(mixer, "chime", maker));
+    assertEquals(List.of(22050), rates);
+    assertTrue(mixer.has(SoundMixer.MADE + "chime"));
+    assertTrue(!MadeSound.make(mixer, "nothing", rate -> null), "no sound, no fuss");
+  }
+
+  @Test
   void bundledSoundsDecodeToSixteenBitPcm() throws Exception {
     for (String name : List.of("Stone.wav", "deadStone.wav", "deadStoneMore.wav", "3.wav")) {
       SoundMixer.Pcm pcm = SoundPlayer.decode("/sound/" + name);

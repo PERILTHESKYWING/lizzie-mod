@@ -29,6 +29,10 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   private Boss chosen;
   private Climb climb;
   private long since;
+
+  /** Whether the player has heard the mountain since they came. */
+  private boolean arrived;
+
   private Runnable changed = () -> {};
 
   BossRoom(PracticeDesk desk, BossBook book, BossArena arena, BossSound sound) {
@@ -80,6 +84,8 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     map.setVisible(true);
     poster.setVisible(true);
     choose(chosen);
+    if (!arrived) sound.play("mountain");
+    arrived = true;
     changed.run();
   }
 
@@ -107,7 +113,15 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     Fight fight = arena.fight(boss);
     if (fight == null) return;
     BossFilm film = goesOn ? null : BossTales.entrance(fight, !book.see("met-" + boss.id()));
+    hear(boss.id(), film);
     enter(fight, film);
+  }
+
+  /** Plays the phrase of a moment, unless its film has one. */
+  private void hear(String phrase, BossFilm film) {
+    if (film == null || film.cues().stream().allMatch(cue -> BossSound.isStone(cue.sound()))) {
+      sound.play(phrase);
+    }
   }
 
   private void enter(Fight fight, BossFilm film) {
@@ -151,6 +165,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
         .add(fight.result(Instant.now(), "", System.currentTimeMillis() - since));
     arena.over(fight);
     BossFilm film = BossTales.end(fight, end.won());
+    hear(end.won() ? "won" : "lost", film);
     Runnable then = () -> result(fight, end);
     if (film == null) then.run();
     else screen.play(film, then);
@@ -196,6 +211,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
   void rest() {
     screen.skip();
     if (stage.isVisible()) mountain();
+    arrived = false;
     arena.close();
   }
 

@@ -73,6 +73,7 @@ final class BossOffers {
   /** The trick worked: what happens then is played out, and the player goes on when they saw it. */
   void fooled(TailFight fight, Event.Fooled fooled) {
     board.overlay().clear();
+    sound.play("bad");
     card.say(
         Double.isNaN(fooled.lost()) || fooled.lost() < 0.5
             ? StudyTexts.get("Boss.fox.missed")
