@@ -304,6 +304,26 @@ const CHECKS = {
     assert.equal(await page.evaluate(() => lizzie.analysis.on), false);
   },
 
+  'a stone tried out after the end of a game is taken back, and the game stays over': async (phone) => {
+    const state = () => phone.page.evaluate(() => [lizzie.match.over, lizzie.kifu.info.result, lizzie.kifu.mainLine().length, [...lizzie.kifu.all()].length]);
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.tap(288);
+    await phone.answered(4);
+    await phone.page.evaluate(() => lizzie.match.end({ result: 'W+R' }));
+    await phone.choose('Close');
+    const over = await state();
+    for (const button of ['Back', 'Back', 'Back']) await phone.press(`#control [aria-label=${button}]`);
+    await phone.tap(200);
+    await phone.until(() => [...lizzie.kifu.all()].length === 6);
+    await phone.menu('Edit', 'Undo');
+    assert.deepEqual(await state(), over);
+    /* the next one is for the game, which goes on then */
+    await phone.menu('Edit', 'Undo');
+    assert.deepEqual(await state(), [false, '', 3, 3]);
+  },
+
   'the coach speaks only of the moves of its own game': async (phone) => {
     const { page } = phone;
     await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));

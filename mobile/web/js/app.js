@@ -482,6 +482,8 @@ function begin(bot, colour, { over = false, kept: known = null, from = kifu.curr
 
 async function finished(what) {
   const { coach } = match;
+  /** The step of the game that Undo takes back, when it is not one from after the end. */
+  match.last = kifu.undone.at(-1);
   kifu.info.result = what.result;
   ended = what.owner || null;
   toolbar();
@@ -576,7 +578,9 @@ async function resign() {
 
 /** Takes back your last move, and the answer to it. */
 function undo() {
-  if (match) {
+  /* a stone tried out after the end of a game is not a move of it: the game stays over */
+  const game = match && match.over && kifu.undone.at(-1) !== match.last ? null : match;
+  if (game) {
     match.stop();
     if (match.over) {
       match.over = false;
@@ -585,7 +589,7 @@ function undo() {
       toolbar();
     }
   }
-  const done = takeBack(kifu, match);
+  const done = takeBack(kifu, game);
   if (!done) note('Nothing to undo.');
   preview = ghost = ended = null;
   after();
