@@ -779,7 +779,6 @@ public class AnalysisFrame extends JFrame {
       }
 
       public int getRowCount() {
-        data2 = new ArrayList<MoveData>();
         if (index == 1) {
           if (featurecat.lizzie.fox.FoxLiveSession.isActive())
             bestMoves = Lizzie.frame.getBestMoves();
@@ -797,19 +796,8 @@ public class AnalysisFrame extends JFrame {
                         .bestMoves;
 
           } else bestMoves = Lizzie.board.getHistory().getCurrentHistoryNode().getData().bestMoves;
-          if (bestMoves != null)
-            for (int i = 0; i < bestMoves.size(); i++) {
-              // if (!Lizzie.board.getData().bestMoves.get(i).coordinate.contains("ass"))
-              data2.add(bestMoves.get(i));
-            }
-        } else if (index == 2) {
-          if (Lizzie.board.getData().bestMoves2 != null) {
-            for (int i = 0; i < Lizzie.board.getData().bestMoves2.size(); i++) {
-              // if (!Lizzie.board.getData().bestMoves2.get(i).coordinate.contains("ass"))
-              data2.add(Lizzie.board.getData().bestMoves2.get(i));
-            }
-          }
-        }
+        } else if (index == 2) bestMoves = Lizzie.board.getData().bestMoves2;
+        data2 = CandidateTableText.rows(bestMoves);
         if (Lizzie.config.anaFrameShowNext
             && Lizzie.board.getHistory().getCurrentHistoryNode().next().isPresent()) {
           BoardHistoryNode next = Lizzie.board.getHistory().getCurrentHistoryNode().next().get();
@@ -995,7 +983,6 @@ public class AnalysisFrame extends JFrame {
         // MoveDataSorter(data2);
         // ArrayList sortedMoveData = MoveDataSorter.getSortedMoveDataByPolicy();
         //   double maxlcb = 0;
-        int totalPlayouts = MoveData.getAllocationVisits(data2);
         MoveData data = data2.get(row);
         switch (col) {
           case 0:
@@ -1024,7 +1011,7 @@ public class AnalysisFrame extends JFrame {
             if (data.order == -100) return resourceBundle.getString("AnalysisFrame.exclude");
             else return Utils.getPlayoutsString(data.playouts);
           case 5:
-            return String.format(Locale.ENGLISH, "%.1f", data.allocationRatio(totalPlayouts) * 100);
+            return CandidateTableText.share(data, bestMoves);
           case 6:
             if (data.isNextMove && data.policy < -1000) return "--";
             return String.format(Locale.ENGLISH, "%.2f", data.policy);

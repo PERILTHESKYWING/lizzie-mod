@@ -1,5 +1,8 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.analysis.MoveData;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.ToIntFunction;
 import javax.swing.JLabel;
@@ -7,6 +10,30 @@ import javax.swing.JLabel;
 /** Text of the candidate tables' winrate and score cells for the move actually played. */
 final class CandidateTableText {
   private CandidateTableText() {}
+
+  /**
+   * The table's rows for the moves of a search. The mark of the move actually played is taken off
+   * again: the game may go on elsewhere since the table was last drawn.
+   */
+  static ArrayList<MoveData> rows(List<MoveData> searched) {
+    ArrayList<MoveData> rows = searched == null ? new ArrayList<>() : new ArrayList<>(searched);
+    for (MoveData move : rows) move.isNextMove = false;
+    return rows;
+  }
+
+  /**
+   * How much of the search went to {@code row}, in percent. The row of the move actually played
+   * tells how deep the position after it was searched, which is no part of this search: it gets the
+   * share this search gave the move, and the other shares do not know about it.
+   */
+  static String share(MoveData row, List<MoveData> searched) {
+    MoveData move = searched.contains(row) ? row : null;
+    for (int i = 0; move == null && i < searched.size(); i++)
+      if (row.coordinate.equals(searched.get(i).coordinate)) move = searched.get(i);
+    double share =
+        move == null ? 0 : move.allocationRatio(MoveData.getAllocationVisits(searched)) * 100;
+    return String.format(Locale.ENGLISH, "%.1f", share);
+  }
 
   /**
    * "99.2 ↓0.1": the value, then how far the played move is from the best one. The arrow carries

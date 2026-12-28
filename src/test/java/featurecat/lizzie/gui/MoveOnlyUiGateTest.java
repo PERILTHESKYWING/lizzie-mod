@@ -84,6 +84,7 @@ class MoveOnlyUiGateTest {
       AbstractTableModel model = frame.getTableModel();
 
       assertEquals(2, model.getRowCount(), "analysis frame should still expose real next moves.");
+      assertEquals("100.0", model.getValueAt(1, 5), "the only move searched got all of the search");
     } finally {
       env.close();
     }
@@ -114,8 +115,9 @@ class MoveOnlyUiGateTest {
       Lizzie.frame = frame;
       Lizzie.board = boardWith(historyWithNext(currentData(), moveData(new int[] {2, 2}, 2)));
 
-      assertEquals(
-          2, frame.getTableModel().getRowCount(), "main suggestion table should keep real moves.");
+      AbstractTableModel model = frame.getTableModel();
+      assertEquals(2, model.getRowCount(), "main suggestion table should keep real moves.");
+      assertEquals("100.0", model.getValueAt(1, 4), "the only move searched got all of the search");
     } finally {
       env.close();
     }
