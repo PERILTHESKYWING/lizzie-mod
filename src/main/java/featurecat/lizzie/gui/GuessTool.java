@@ -5,6 +5,7 @@ import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.MoveCheck;
 import featurecat.lizzie.study.StudyQuery;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -23,14 +24,35 @@ final class GuessTool implements StudyTool {
   /** An average over fewer guesses says nothing. */
   private static final int ENOUGH = 3;
 
+  /**
+   * A guess the game has answered, with all KataGo and the answer log need of its position: the
+   * board may show another game by the time KataGo knows.
+   */
+  private record Guess(
+      BoardHistoryNode before,
+      StudyQuery position,
+      String key,
+      String mine,
+      String played,
+      int point,
+      long millis) {
+    boolean isSame() {
+      return mine.equals(played);
+    }
+  }
+
   private final StudyDesk desk;
-  private final StudyAsk asking = new StudyAsk(failure -> {});
+  private final StudyAsk asking = new StudyAsk(this::failed);
   private final StudyColumn view = new StudyColumn(StudyUi.PAD);
   private final PracticeAsk ask = new PracticeAsk();
   private final StudyText word = new StudyText("", StudyUi.LARGE, true, StudyUi.TEXT);
   private final StudyText detail = StudyText.body("");
   private final StudyTally tally = new StudyTally(i -> {});
   private final StudyText losses = StudyText.muted("");
+  private final StudyNotice notice;
+
+  /** The guesses KataGo has not judged yet, the newest last. */
+  private final List<Guess> waiting = new ArrayList<>();
 
   /** The position the next move is guessed in. */
   private BoardHistoryNode node;
@@ -46,10 +68,12 @@ final class GuessTool implements StudyTool {
 
   GuessTool(StudyDesk desk) {
     this.desk = desk;
+    this.notice = new StudyNotice(desk);
     view.setBorder(BorderFactory.createEmptyBorder(4, 0, 16, 0));
     view.put(word, 4);
     view.put(detail, 6);
     view.put(ask, 14);
+    view.put(notice.view(), 14);
     view.put(tally, 26);
     view.put(losses, 12);
     count();
@@ -70,11 +94,13 @@ final class GuessTool implements StudyTool {
     desk.hideSuggestions(this, true);
     say("", StudyUi.TEXT, "");
     question(desk.game().current());
+    askAgain();
   }
 
   @Override
   public void closed() {
     asking.drop();
+    notice.hide();
     desk.hideSuggestions(this, false);
     desk.drawing().clear();
   }
@@ -116,7 +142,6 @@ final class GuessTool implements StudyTool {
     if (over) return false;
     int point = y * desk.game().boardWidth() + x;
     if (!desk.query(node).position().isLegal(point)) return true;
-    asking.drop();
     guess = point;
     desk.drawing().clear().ring(guess, StudyUi.MARK, 0).play(desk.boardArea());
     BoardHistoryNode played = node.next().orElse(null);
@@ -137,101 +162,130 @@ final class GuessTool implements StudyTool {
     BoardHistoryNode before = node;
     int guessed = guess;
     int[] point = next.getData().lastMove.orElse(null);
-    if (point == null) { // a pass is nobody's guess
-      desk.drawing().clear();
-      say("", StudyUi.TEXT, "");
-      question(next);
-      return;
-    }
-    int played = point[1] * desk.game().boardWidth() + point[0];
     long took = System.currentTimeMillis() - askedAt;
     question(next);
     if (desk.game().current() == before) {
       desk.game().show(next);
       desk.game().refreshBoard();
     }
-    if (guessed == played) {
+    if (point == null) { // a pass is nobody's guess
       desk.drawing().clear();
-      say(StudyTexts.get("Study.live.same", name(played)), StudyUi.GREEN, "");
-    } else {
-      say(StudyTexts.get("Study.guess.played", name(played)), StudyUi.TEXT, "");
+      say("", StudyUi.TEXT, "");
+      return;
     }
-    StudyQuery position = desk.query(before);
+    String played = name(point[1] * desk.game().boardWidth() + point[0]);
+    Guess made =
+        new Guess(
+            before,
+            desk.query(before),
+            StudyDesk.key(desk.game(), before),
+            name(guessed),
+            played,
+            guessed,
+            took);
+    if (made.isSame()) {
+      desk.drawing().clear();
+      say(StudyTexts.get("Study.live.same", played), StudyUi.GREEN, "");
+    } else {
+      say(StudyTexts.get("Study.guess.played", played), StudyUi.TEXT, "");
+    }
+    waiting.add(made);
+    look(made);
+  }
+
+  /** Asks KataGo what the guess and the game's move are worth. */
+  private void look(Guess made) {
     asking.ask(
         job -> {
           CompletableFuture<MoveCheck> theirs =
-              MoveCheck.of(desk.engine(), position, name(played), GuessDrill.VISITS, job);
+              MoveCheck.of(desk.engine(), made.position(), made.played(), GuessDrill.VISITS, job);
           CompletableFuture<MoveCheck> own =
-              guessed == played
+              made.isSame()
                   ? theirs
-                  : MoveCheck.of(desk.engine(), position, name(guessed), GuessDrill.VISITS, job);
+                  : MoveCheck.of(
+                      desk.engine(), made.position(), made.mine(), GuessDrill.VISITS, job);
           return own.thenCombine(theirs, (a, b) -> new MoveCheck[] {a, b});
         },
-        both -> judged(before, guessed, played, took, both[0], both[1]));
+        both -> judged(made, both[0], both[1]));
   }
 
-  private void judged(
-      BoardHistoryNode before,
-      int guessed,
-      int played,
-      long took,
-      MoveCheck own,
-      MoveCheck theirs) {
-    boolean isSame = guessed == played;
-    boolean good = isSame || GuessDrill.isAsGood(own, theirs);
-    if (isSame) same++;
+  private void askAgain() {
+    notice.hide();
+    List.copyOf(waiting).forEach(this::look);
+  }
+
+  private void failed(Throwable failure) {
+    notice.failed(failure, this::askAgain);
+  }
+
+  private void judged(Guess made, MoveCheck own, MoveCheck theirs) {
+    boolean newest = waiting.indexOf(made) == waiting.size() - 1;
+    waiting.remove(made);
+    notice.hide();
+    boolean good = made.isSame() || GuessDrill.isAsGood(own, theirs);
+    if (made.isSame()) same++;
     else if (good) asGood++;
     else others++;
     judged++;
     mine += own.lost();
     this.theirs += theirs.lost();
-    keep(before, guessed, played, took, good, own.lost());
-    if (isSame && theirs.lost() >= COSTS && guess < 0) {
-      say(
-          StudyTexts.get("Study.live.same", name(played)),
-          StudyUi.TEXT,
-          StudyTexts.get("Study.live.costs", decimal(theirs.lost()), theirs.best()));
-    }
-    if (!isSame) {
-      String by = decimal(Math.abs(own.lost() - theirs.lost()));
-      String verdict =
-          own.lost() < theirs.lost() - 0.3
-              ? StudyTexts.get("Study.guess.better", name(guessed), by, name(played))
-              : good
-                  ? StudyTexts.get("Study.guess.asGood", name(guessed))
-                  : StudyTexts.get("Study.guess.worse", name(guessed), by, name(played));
-      if (guess < 0) { // no newer guess is waiting for its move
-        // The ring belongs to the position of the guess: the game may be a move further by now.
-        if (good && before.next().orElse(null) == desk.game().current()) {
-          desk.drawing().clear().ring(guessed, StudyUi.GREEN, 0).play(desk.boardArea());
-        }
-        say(
-            StudyTexts.get("Study.guess.played", name(played)),
-            good ? StudyUi.GREEN : StudyUi.RED,
-            verdict);
-      }
-    }
+    keep(made, good, own.lost());
+    // No newer guess is waiting for its move or for KataGo, and the board is still at this game.
+    if (guess < 0 && newest && isPast(made.before())) tell(made, good, own, theirs);
     count();
   }
 
-  private void keep(
-      BoardHistoryNode before, int guessed, int played, long took, boolean ok, double lost) {
+  private void tell(Guess made, boolean good, MoveCheck own, MoveCheck theirs) {
+    if (made.isSame()) {
+      if (theirs.lost() < COSTS) return;
+      say(
+          StudyTexts.get("Study.live.same", made.played()),
+          StudyUi.TEXT,
+          StudyTexts.get("Study.live.costs", decimal(theirs.lost()), theirs.best()));
+      return;
+    }
+    String by = decimal(Math.abs(own.lost() - theirs.lost()));
+    String verdict =
+        own.lost() < theirs.lost() - 0.3
+            ? StudyTexts.get("Study.guess.better", made.mine(), by, made.played())
+            : good
+                ? StudyTexts.get("Study.guess.asGood", made.mine())
+                : StudyTexts.get("Study.guess.worse", made.mine(), by, made.played());
+    // The ring belongs to the position of the guess: the game may be a move further by now.
+    if (good && made.before().next().orElse(null) == desk.game().current()) {
+      desk.drawing().clear().ring(made.point(), StudyUi.GREEN, 0).play(desk.boardArea());
+    }
+    say(
+        StudyTexts.get("Study.guess.played", made.played()),
+        good ? StudyUi.GREEN : StudyUi.RED,
+        verdict);
+  }
+
+  /** Whether the board shows a later position of the same game. */
+  private boolean isPast(BoardHistoryNode before) {
+    BoardHistoryNode shown = desk.game().current();
+    if (shown == before) return false;
+    while (shown != null && shown != before) shown = shown.previous().orElse(null);
+    return shown != null;
+  }
+
+  private void keep(Guess made, boolean ok, double lost) {
     desk.practice()
         .answers()
         .add(
             new AnswerLog.Answer(
                 Instant.now(),
                 GuessDrill.KIND,
-                StudyDesk.key(desk.game(), before),
-                name(guessed),
-                name(played),
+                made.key(),
+                made.mine(),
+                made.played(),
                 ok,
-                before.getData().moveNumber,
+                made.before().getData().moveNumber,
                 lost,
                 "katago",
                 GuessDrill.VISITS,
                 "",
-                took));
+                made.millis()));
   }
 
   private String name(int point) {
@@ -272,6 +326,10 @@ final class GuessTool implements StudyTool {
 
   String asked() {
     return ask.text();
+  }
+
+  StudyNotice notice() {
+    return notice;
   }
 
   String word() {

@@ -6,11 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.Stone;
+import featurecat.lizzie.rules.Zobrist;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.FakeEngine;
 import featurecat.lizzie.study.GameMovesTest;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -20,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class GuessToolTest {
   @TempDir Path folder;
-  private final FakeStudyDesk desk = new FakeStudyDesk(() -> new FakeEngine(GuessToolTest::answer));
+  private final FakeStudyDesk desk = new FakeStudyDesk(() -> new FakeEngine(this::slowly));
   private final BoardHistoryNode root = new BoardHistoryNode(BoardData.empty(19, 19));
 
   @BeforeEach
@@ -35,6 +38,21 @@ class GuessToolTest {
     desk.practice.close();
     desk.engine.close();
     desk.myGames.close();
+  }
+
+  /** Holds KataGo's answers back until it is counted down. */
+  private volatile CountDownLatch slow = new CountDownLatch(0);
+
+  private volatile boolean broken;
+
+  private JSONObject slowly(JSONObject query) {
+    try {
+      slow.await();
+    } catch (InterruptedException e) {
+      throw new IllegalStateException(e);
+    }
+    if (broken) throw new IllegalStateException("no KataGo here");
+    return answer(query);
   }
 
   /** The best move is worth 5 points, Q16 is 0.2 worse, and everything else 4 points worse. */
@@ -97,6 +115,75 @@ class GuessToolTest {
     assertEquals(corner, desk.game.current);
     StudyEdt.run(() -> assertTrue(tool.boardClicked(9, 9), "nor on a stone"));
     assertEquals(corner, desk.game.current);
+  }
+
+  @Test
+  void aSecondGuessBeforeKataGoAnsweredKeepsTheFirst() throws Exception {
+    root.add(GameMovesTest.move(3, 15, true, 1)).add(GameMovesTest.move(9, 9, false, 2));
+    GuessTool tool = open();
+    slow = new CountDownLatch(1);
+    StudyEdt.run(() -> tool.boardClicked(15, 3));
+    StudyEdt.run(() -> tool.boardClicked(9, 9));
+    slow.countDown();
+    StudyEdt.until(() -> desk.practice.answers().of("guess").size() == 2);
+    assertEquals("Q16", desk.practice.answers().of("guess").get(0).answer());
+    StudyEdt.until(() -> tool.word().equals(StudyTexts.get("Study.live.same", "K10")));
+  }
+
+  @Test
+  void aVerdictStaysOffAnotherGame() throws Exception {
+    root.add(GameMovesTest.move(3, 15, true, 1));
+    GuessTool tool = open();
+    slow = new CountDownLatch(1);
+    StudyEdt.run(() -> tool.boardClicked(15, 3));
+    StudyEdt.run(
+        () -> {
+          desk.game.root = desk.game.current = new BoardHistoryNode(BoardData.empty(9, 9));
+          tool.boardChanged();
+        });
+    slow.countDown();
+    StudyEdt.until(() -> desk.practice.answers().of("guess").size() == 1);
+    StudyEdt.run(() -> assertEquals("", tool.word()));
+    StudyEdt.run(() -> assertTrue(desk.drawing.isEmpty()));
+  }
+
+  @Test
+  void aFailureIsToldAndTheGuessCountsLater() throws Exception {
+    root.add(GameMovesTest.move(3, 15, true, 1));
+    broken = true;
+    GuessTool tool = open();
+    StudyEdt.run(() -> tool.boardClicked(15, 3));
+    StudyEdt.until(() -> tool.notice().isShown());
+    assertTrue(tool.notice().text().contains("no KataGo here"), tool.notice().text());
+    broken = false;
+    StudyEdt.run(() -> tool.notice().button().doClick());
+    StudyEdt.until(() -> tool.detail().equals(StudyTexts.get("Study.guess.asGood", "Q16")));
+    assertFalse(tool.notice().isShown());
+    assertEquals(1, desk.practice.answers().of("guess").size());
+  }
+
+  @Test
+  void aPassInTheGameIsSteppedOver() throws Exception {
+    BoardHistoryNode pass =
+        root.add(
+            new BoardHistoryNode(
+                BoardData.pass(
+                    root.getData().stones.clone(),
+                    Stone.BLACK,
+                    false,
+                    new Zobrist(),
+                    1,
+                    new int[19 * 19],
+                    0,
+                    0,
+                    50,
+                    0)));
+    pass.add(GameMovesTest.move(3, 15, false, 2));
+    GuessTool tool = open();
+    StudyEdt.run(() -> tool.boardClicked(15, 3));
+    assertEquals(pass, desk.game.current, "the board goes on");
+    StudyEdt.run(tool::boardChanged);
+    assertEquals(StudyTexts.get("Study.live.ask", "White"), tool.asked());
   }
 
   @Test
