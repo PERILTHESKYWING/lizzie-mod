@@ -4388,25 +4388,29 @@ public class LizzieFrame extends JFrame {
             true);
 
     if (files.length > 0) {
-      isEnginePKSgfStart = true;
-      enginePKSgfString = new ArrayList<ArrayList<Movelist>>();
-      Lizzie.board.isLoadingFile = true;
-      boolean oriSound = Lizzie.config.playSound;
-      Lizzie.config.playSound = false;
-      for (int i = 0; i < files.length; i++) {
-        loadFile(files[i], true, true);
-        Lizzie.board.isLoadingFile = true;
-        enginePKSgfString.add(Lizzie.board.getallmovelist());
-        SgfWinLossList sgfWinLoss = new SgfWinLossList();
-        sgfWinLoss.SgfNumber = i;
-        enginePkSgfWinLoss.add(sgfWinLoss);
-      }
-      Lizzie.board.isLoadingFile = false;
-      Lizzie.config.playSound = oriSound;
+      loadEngineGameStarts(files);
       Lizzie.board.clear(false);
     }
 
     this.setAlwaysOnTop(Lizzie.config.mainsalwaysontop);
+  }
+
+  /** The openings of an engine match; a file that does not open is left out. */
+  void loadEngineGameStarts(File[] files) {
+    enginePKSgfString = new ArrayList<ArrayList<Movelist>>();
+    boolean oriSound = Lizzie.config.playSound;
+    Lizzie.config.playSound = false;
+    for (File file : files) {
+      Lizzie.board.isLoadingFile = true;
+      if (!loadFile(file, true, true)) continue;
+      SgfWinLossList sgfWinLoss = new SgfWinLossList();
+      sgfWinLoss.SgfNumber = enginePKSgfString.size();
+      enginePkSgfWinLoss.add(sgfWinLoss);
+      enginePKSgfString.add(Lizzie.board.getallmovelist());
+    }
+    isEnginePKSgfStart = !enginePKSgfString.isEmpty();
+    Lizzie.board.isLoadingFile = false;
+    Lizzie.config.playSound = oriSound;
   }
 
   public void openFileWithAna(boolean isFlashMode) {

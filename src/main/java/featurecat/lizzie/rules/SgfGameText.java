@@ -22,6 +22,9 @@ final class SgfGameText {
       Pattern.compile("\\s*([a-zA-Z])([a-zA-Z])\\s*:\\s*([a-zA-Z])([a-zA-Z])\\s*");
   private static final Pattern NEXT_LABEL =
       Pattern.compile(",(?=(?:[a-zA-Z]{2}|\\d+_\\d+)(?::|,|$))");
+  // A backslash at the end of a line: the file wraps a long comment there, the text goes on.
+  private static final Pattern SOFT_BREAK =
+      Pattern.compile("(?<!\\\\)((?:\\\\\\\\)*+)\\\\(?:\\r\\n|\\n\\r|\\n|\\r)");
   private static final Set<String> POINT_LISTS = Set.of("AB", "AW", "AE", "TR", "SQ", "CR", "MA");
   private static final Set<String> SINGLE_VALUES =
       Set.of(
@@ -121,7 +124,7 @@ final class SgfGameText {
   private static void appendValue(StringBuilder game, String property, String value) {
     Matcher corners = POINT_LISTS.contains(property) ? RECTANGLE.matcher(value) : null;
     if (corners == null || !corners.matches()) {
-      game.append('[').append(value).append(']');
+      game.append('[').append(SOFT_BREAK.matcher(value).replaceAll("$1")).append(']');
       return;
     }
     int x1 = LETTERS.indexOf(corners.group(1));
