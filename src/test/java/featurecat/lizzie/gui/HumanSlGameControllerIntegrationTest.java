@@ -32,8 +32,11 @@ import featurecat.lizzie.training.HumanSlTrainingSession;
 import featurecat.lizzie.training.MoveVerdict;
 import featurecat.lizzie.training.PositionReview;
 import featurecat.lizzie.training.TrainingMode;
+import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -949,6 +952,32 @@ class HumanSlGameControllerIntegrationTest {
       SwingUtilities.invokeAndWait(() -> GameEditGuard.play(new int[] {3, 3}));
       assertEquals(1, Lizzie.board.getHistory().getMoveNumber());
     }
+  }
+
+  @Test
+  void theHintToOpenAGameIsNotOnTheBoardOfAGameThatStarts() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      assertTrue(openAGameHintShows(), "an empty board says how to begin");
+
+      env.startCoach(new BlockingHumanSlRunner());
+
+      assertFalse(openAGameHintShows(), "the first move of the game is awaited");
+    }
+  }
+
+  private static boolean openAGameHintShows() {
+    Font before = LizzieFrame.uiFont;
+    BufferedImage board = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = board.createGraphics();
+    try {
+      LizzieFrame.uiFont = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+      EmptyBoardHint.paintOnMainBoard(g, true, List.of(), 0, 0, 400, 400);
+    } finally {
+      g.dispose();
+      LizzieFrame.uiFont = before;
+    }
+    return java.util.Arrays.stream(board.getRGB(0, 0, 400, 400, null, 0, 400))
+        .anyMatch(pixel -> pixel != 0);
   }
 
   @Test
