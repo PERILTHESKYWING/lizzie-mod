@@ -103,6 +103,20 @@ export const TOOLS = {
     await phone.until(() => !said.offsetHeight);
   },
 
+  'a tool that closes just before the board is painted paints no more': async (phone) => {
+    await answered(phone);
+    await phone.page.evaluate(async () => {
+      const frame = () => new Promise((go) => requestAnimationFrame(go));
+      await lizzie.study.open('study.reel');
+      await frame();
+      lizzie.desk.refresh();
+      await frame();
+      lizzie.desk.closeTool();
+      await frame();
+      await frame();
+    });
+  },
+
   'a tool that a card over the board opens is on the screen': async (phone) => {
     const { page } = phone;
     await answered(phone);
