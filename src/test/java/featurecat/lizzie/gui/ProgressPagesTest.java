@@ -153,6 +153,22 @@ class ProgressPagesTest {
     return page;
   }
 
+  /** Puts a page where it is showing, as in an open window. */
+  private static <P extends ProgressPage> P open(P page, int width) {
+    JPanel window =
+        new JPanel(null) {
+          @Override
+          public boolean isShowing() {
+            return true;
+          }
+        };
+    placed(page, width);
+    window.add(page);
+    page.addNotify();
+    assertTrue(page.isShowing());
+    return page;
+  }
+
   @Test
   void theOverviewHasRoomForTheGamesOfALongerTime() throws Exception {
     List<PlayerRatings.Game> games = new ArrayList<>();
@@ -193,12 +209,75 @@ class ProgressPagesTest {
         });
   }
 
+  @Test
+  void aTitlesShapeIsNotLaidAgainAtEveryGradedGame() throws Exception {
+    Progress p = progress(some());
+    onEvents(
+        () -> {
+          ProgressTitlesPage page = new ProgressTitlesPage(host);
+          page.show(p);
+          open(page, 924);
+          page.enter();
+          page.motion.finish();
+          page.show(progress(some()));
+          assertFalse(page.motion.isRunning(), "nothing changed");
+          page.leave();
+        });
+  }
+
+  @Test
+  void aPlateHungOnTheWallFallsAllTheWay() throws Exception {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    for (int i = 0; i < 12; i++) games.add(game(i + 1, TODAY.minusDays(i), "Lee"));
+    Progress p = progress(List.of(game(1, TODAY, "Kim"))); // Lee hangs nowhere yet
+    onEvents(
+        () -> {
+          ProgressPlayerPage page = new ProgressPlayerPage(host, desk(), () -> {});
+          page.show(p);
+          page.people(people(games, 0, Set.of()));
+          page.look(PlayerDirectory.of(List.of(), List.of()).id("Lee"));
+          open(page, 924);
+          page.enter();
+          page.motion.finish();
+          Point plate = new Point(ProgressStyle.PAD + 80, 60);
+          page.people(people(games, 0, Set.of(page.id())));
+          page.show(p); // comes right after them
+          assertTrue(page.motion.isRunning());
+          page.paint(new TextProbe());
+          page.click(plate, 1);
+          assertEquals(List.of(), asked, "it is still falling");
+          page.motion.finish();
+          page.paint(new TextProbe());
+          page.click(plate, 1);
+          assertEquals(List.of("wall"), asked);
+          page.leave();
+        });
+  }
+
   /** The players page with two collections; what it asks for is noted. */
   private ProgressPlayersPage players(List<PlayerRatings.Game> games) {
     return players(games, 0);
   }
 
   private ProgressPlayersPage players(List<PlayerRatings.Game> games, int ungraded) {
+    ProgressPlayersPage page = new ProgressPlayersPage(host, desk());
+    page.people(people(games, ungraded, Set.of()));
+    return placed(page, 924);
+  }
+
+  private ProgressPlayersPage.Desk desk() {
+    return (ProgressPlayersPage.Desk)
+        Proxy.newProxyInstance(
+            getClass().getClassLoader(),
+            new Class<?>[] {ProgressPlayersPage.Desk.class},
+            (proxy, method, args) -> {
+              asked.add(method.getName() + (args == null ? "" : " " + args[0]));
+              return null;
+            });
+  }
+
+  private static ProgressPeople people(
+      List<PlayerRatings.Game> games, int ungraded, Set<String> hung) {
     Progress.Library library =
         new Progress.Library(games, PlayerDirectory.of(List.of(), List.of()));
     PlayerRatings.Table table = library.table();
@@ -207,34 +286,22 @@ class ProgressPagesTest {
       all.add(
           new ProgressPeople.Person(p.id(), p.name(), p.games().size() + ungraded, ungraded, p));
     }
-    ProgressPlayersPage.Desk desk =
-        (ProgressPlayersPage.Desk)
-            Proxy.newProxyInstance(
-                getClass().getClassLoader(),
-                new Class<?>[] {ProgressPlayersPage.Desk.class},
-                (proxy, method, args) -> {
-                  asked.add(method.getName() + (args == null ? "" : " " + args[0]));
-                  return null;
-                });
-    ProgressPlayersPage page = new ProgressPlayersPage(host, desk);
-    page.people(
-        new ProgressPeople(
-            all,
-            List.of(
-                new OpeningDatabase.Collection(1, "Cup", 5),
-                new OpeningDatabase.Collection(2, "Club", 7)),
-            Set.of(),
-            0,
-            0,
-            games.size(),
-            games.size(),
-            0,
-            0,
-            0,
-            "me",
-            Set.of(),
-            library.tracks()));
-    return placed(page, 924);
+    return new ProgressPeople(
+        all,
+        List.of(
+            new OpeningDatabase.Collection(1, "Cup", 5),
+            new OpeningDatabase.Collection(2, "Club", 7)),
+        Set.of(),
+        0,
+        0,
+        games.size(),
+        games.size(),
+        0,
+        0,
+        0,
+        "me",
+        hung,
+        library.tracks());
   }
 
   private List<PlayerRatings.Game> some() {
