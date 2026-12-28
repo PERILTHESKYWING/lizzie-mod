@@ -1141,6 +1141,13 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => saveNow());
 new ResizeObserver(() => refresh()).observe($('app'));
+/* iOS moves the page up for its keyboard, and may leave it there when the keyboard is gone */
+const level = () => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement ? document.activeElement.tagName : '')) return;
+  if (window.scrollY || (window.visualViewport && window.visualViewport.offsetTop)) window.scrollTo(0, 0);
+};
+document.addEventListener('focusout', () => setTimeout(level, 100));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', level);
 /* iOS zooms the page with two fingers whatever the page says */
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 

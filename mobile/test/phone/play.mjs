@@ -230,6 +230,21 @@ const CHECKS = {
     }
   },
 
+  'the page stands where it stood when the keyboard is gone': async (phone) => {
+    const { page } = phone;
+    await phone.press('#tabs [data-tab=comments]');
+    await phone.press('#comment');
+    /* what an iPhone does when its keyboard comes */
+    await page.evaluate(() => {
+      document.documentElement.append(Object.assign(document.createElement('p'), { style: 'height: 3000px' }));
+      window.scrollTo(0, 200);
+    });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => window.scrollY), 200, 'nothing moves while you write');
+    await page.evaluate(() => document.activeElement.blur());
+    await phone.until(() => window.scrollY === 0);
+  },
+
   'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
     const { page } = phone;
     await page.evaluate(async () => {
