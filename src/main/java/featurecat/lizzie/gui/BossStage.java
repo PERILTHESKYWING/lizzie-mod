@@ -330,8 +330,8 @@ final class BossStage extends JPanel {
                 () -> {
                   board.show(turn.before());
                   int best = StudyQuery.point(turn.best(), width, height);
-                  if (turn.point() >= 0) board.overlay().ring(turn.point(), XianjingStyle.SEAL, 0);
-                  if (best >= 0) board.overlay().ring(best, XianjingStyle.CELADON, 0);
+                  if (turn.point() >= 0) board.overlay().ring(turn.point(), BossOffers.WRONG, 0);
+                  if (best >= 0) board.overlay().ring(best, BossOffers.RIGHT, 200);
                   board.draw();
                 }));
   }
