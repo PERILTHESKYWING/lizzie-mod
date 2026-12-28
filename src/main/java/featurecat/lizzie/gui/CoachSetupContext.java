@@ -60,7 +60,8 @@ record CoachSetupContext(
     Config config = Lizzie.config;
     return new CoachSetupContext(
         hasPosition(history),
-        DefaultRules.nextEvenGameKomi(config, game.getKomi(), game.getHandicap() > 0),
+        DefaultRules.nextEvenGameKomi(
+            config, game.getKomi(), game.getHandicap() > 0, !EmptyBoardHint.isEmptyGame(history)),
         game.getKomi(),
         HandicapPoints.most(Board.boardWidth, Board.boardHeight),
         new ClawdSetting(() -> config),
