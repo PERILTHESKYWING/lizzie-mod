@@ -61,6 +61,19 @@ public final class GameMoves {
     return moves;
   }
 
+  /**
+   * Whether {@code analysed}, what {@link #of} found of {@code side}'s moves, is less than half of
+   * them: the engine looked at a position here and there, which says nothing about the game.
+   */
+  public static boolean isPartial(BoardHistoryNode root, boolean black, List<Played> analysed) {
+    int played = 0;
+    for (BoardHistoryNode at = root; at.next().isPresent(); at = at.next().get()) {
+      boolean move = at.next().get().getData().lastMove.isPresent();
+      if (move && at.getData().blackToPlay == black) played++;
+    }
+    return 2 * analysed.size() < played;
+  }
+
   /** The mistakes among {@code moves}, in the order played. */
   public static List<Played> mistakes(List<Played> moves) {
     return moves.stream()

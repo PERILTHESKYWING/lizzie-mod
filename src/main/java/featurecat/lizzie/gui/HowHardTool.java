@@ -243,36 +243,41 @@ final class HowHardTool implements StudyTool {
       restart();
       return;
     }
+    if (job.isCancelled()) return; // KataGo failed: the notice says so until its button is pressed
     moves = root == null ? List.of() : GameMoves.of(root, black(), desk::query);
     ProblemListSnapshot problems = desk.game().problems();
     boolean running = problems != null && problems.analysisRunning;
-    if (moves.isEmpty()) {
+    List<GameMoves.Played> mistakes = GameMoves.mistakes(moves);
+    boolean partial = !running && root != null && GameMoves.isPartial(root, black(), moves);
+    if (moves.isEmpty() || partial && (mistakes.isEmpty() || page == Page.NEXT_RANK)) {
       if (running) notice.show(StudyTexts.get("Study.analysing"));
-      else {
-        notice.show(
-            StudyTexts.get("Study.noAnalysis"),
-            StudyTexts.get("Study.analyse"),
-            () -> {
-              desk.game().analyseGame();
-              boardChanged();
-            });
-      }
+      else offerAnalysis();
       count();
       return;
     }
-    List<GameMoves.Played> mistakes = GameMoves.mistakes(moves);
-    StringBuilder state = new StringBuilder().append(running);
+    StringBuilder state = new StringBuilder().append(running).append(partial);
     for (GameMoves.Played p : mistakes) {
       state.append(' ').append(p.move().number()).append(p.move().played());
       state.append(Math.round(p.move().pointsLost() * 2));
     }
     if (state.toString().equals(seen)) return;
     seen = state.toString();
-    if (page == Page.MISTAKES) readMistakes(mistakes, running);
+    if (page == Page.MISTAKES) readMistakes(mistakes, running, partial);
     else readSteps(running);
+    if (partial) offerAnalysis(); // the mistakes found so far are not all
   }
 
-  private void readMistakes(List<GameMoves.Played> mistakes, boolean running) {
+  private void offerAnalysis() {
+    notice.show(
+        StudyTexts.get("Study.noAnalysis"),
+        StudyTexts.get("Study.analyse"),
+        () -> {
+          desk.game().analyseGame();
+          boardChanged();
+        });
+  }
+
+  private void readMistakes(List<GameMoves.Played> mistakes, boolean running, boolean partial) {
     items.values().removeIf(item -> item.find == null && !contains(mistakes, item));
     for (GameMoves.Played played : mistakes) {
       if (items.containsKey(played.move().number())) continue;
@@ -291,7 +296,7 @@ final class HowHardTool implements StudyTool {
     if (mistakes.isEmpty()) {
       notice.show(StudyTexts.get(running ? "Study.analysing" : "Study.clean"));
     } else notice.hide();
-    if (!running && !findsAsked) {
+    if (!running && !partial && !findsAsked) {
       findsAsked = true;
       askFinds();
     }

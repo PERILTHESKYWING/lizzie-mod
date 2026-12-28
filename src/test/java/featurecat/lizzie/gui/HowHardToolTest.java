@@ -285,6 +285,46 @@ class HowHardToolTest {
   }
 
   @Test
+  void theReasonStaysWhenTheAnalysisGoesOn() throws Exception {
+    open(query -> new JSONObject().put("error", "bad query"));
+    until(() -> tool.notice().isShown());
+    edt(
+        () -> {
+          BoardHistoryNode third = root.next().get().next().get();
+          analyse(third, 600, 60, 3, candidate("Q4", 0, 300, 60, 3), candidate("C3", 1, 90, 45, 2));
+          tool.look();
+          assertTrue(tool.notice().isShown(), "it still cannot answer");
+          assertTrue(tool.rows().isEmpty(), "no rows that would wait for ever");
+          return null;
+        });
+  }
+
+  @Test
+  void aGameAnalysedHereAndThereIsNotCalledClean() throws Exception {
+    open(HowHardToolTest::ranks);
+    until(() -> tool.rows().size() == 3);
+    BoardHistoryNode other = new BoardHistoryNode(BoardData.empty(19, 19));
+    BoardHistoryNode at = other;
+    for (int i = 0; i < 6; i++) at = at.add(move(i, 9, i % 2 == 0, i + 1));
+    analyse(other, 500, 50, 0, candidate("A10", 0, 300, 50, 0));
+    edt(
+        () -> {
+          desk.game.root = desk.game.current = other;
+          tool.look();
+          assertEquals(StudyTexts.get("Study.noAnalysis"), tool.notice().text());
+          tool.notice().button().doClick(0);
+          assertEquals(1, desk.game.analyses);
+          BoardHistoryNode next = other.next().get().next().get();
+          analyse(next, 500, 50, 0, candidate("C10", 0, 300, 50, 0));
+          next = next.next().get().next().get();
+          analyse(next, 500, 50, 0, candidate("E10", 0, 300, 50, 0));
+          tool.look();
+          assertEquals(StudyTexts.get("Study.clean"), tool.notice().text());
+          return null;
+        });
+  }
+
+  @Test
   void aGameWithoutAnalysisOffersToAnalyseIt() throws Exception {
     open(HowHardToolTest::ranks);
     edt(
