@@ -4701,15 +4701,16 @@ public class EngineManager {
 
   public void killThisEngines2() {
     if (cancelPendingBenchmarkSelection(false)) return;
-    if (Lizzie.leelaz2 != null && Lizzie.leelaz2.isBenchmark()) {
-      Lizzie.leelaz2.cancelBenchmark();
+    Leelaz second = Lizzie.leelaz2;
+    if (second == null || currentEngineNo2 < 0 && !second.isBenchmark()) return; // none is running
+    if (second.isBenchmark()) {
+      second.cancelBenchmark();
       return;
     }
-    if (currentEngineNo2 < 0 || Lizzie.leelaz2 == null) return; // none is running
     engineList.get(currentEngineNo2).normalQuit();
     currentEngineNo2 = -1;
-    Lizzie.leelaz2.notPondering();
-    Lizzie.leelaz2.clearBestMoves();
+    second.notPondering();
+    second.clearBestMoves();
   }
 
   protected void showForegroundEngineLeaseInUse() {

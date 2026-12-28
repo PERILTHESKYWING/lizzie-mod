@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.gtpconfig.GtpConfigurationProbe;
 import featurecat.lizzie.analysis.gtpconfig.GtpConfigurationSchema;
@@ -874,9 +875,10 @@ public class MoreEngines extends JPanel {
         selectedEntryId.isBlank() || EngineThreadPolicy.findSavedEntry(selectedEntryId) != null;
     if (stillSaved && !checkSave()) return;
     if (engjf != null) engjf.setVisible(false);
-    if (needUpdateEngine && Lizzie.engineManager != null)
+    EngineManager manager = Lizzie.engineManager;
+    if (needUpdateEngine && manager != null)
       try {
-        Lizzie.engineManager.updateEngines();
+        manager.updateEngines();
       } catch (JSONException | IOException e) {
         LoggerFactory.getLogger(MoreEngines.class)
             .warn("The engine list could not be refreshed", e);
