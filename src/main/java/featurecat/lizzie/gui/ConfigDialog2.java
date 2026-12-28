@@ -13,6 +13,7 @@ import featurecat.lizzie.search.FunctionCatalog;
 import featurecat.lizzie.search.FunctionCatalog.ConfigSettingTarget;
 import featurecat.lizzie.search.FunctionCatalog.SettingSection;
 import featurecat.lizzie.theme.Theme;
+import featurecat.lizzie.theme.ThemeFolderName;
 import featurecat.lizzie.util.DigitOnlyFilter;
 import featurecat.lizzie.util.NetworkProxy;
 import featurecat.lizzie.util.OsPlatform;
@@ -4408,7 +4409,8 @@ public class ConfigDialog2 extends JDialog {
                             null,
                             resourceBundle.getString("ConfigDialog2.inputThemeNameTitle"),
                             JOptionPane.INFORMATION_MESSAGE);
-                    if (themeName != null) {
+                    themeName = ThemeFolderName.of(themeName);
+                    if (!themeName.isEmpty()) {
                       for (String name : themeList) {
                         if (themeName.toLowerCase().equals(name.toLowerCase())) {
                           Utils.showMsg(
