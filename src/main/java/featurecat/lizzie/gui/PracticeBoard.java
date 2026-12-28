@@ -145,6 +145,11 @@ final class PracticeBoard extends StudyPart {
     repaint();
   }
 
+  /** The rings that are there take another colour. */
+  void ring(Color colour) {
+    ring(ringed, colour);
+  }
+
   /** Sets a stone down, with {@code number} on it unless that is "", and lifts what it captures. */
   void play(int point, byte colour, String number) {
     motion.finish();

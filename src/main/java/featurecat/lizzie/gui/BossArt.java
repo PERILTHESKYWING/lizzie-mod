@@ -42,6 +42,11 @@ final class BossArt {
     return pictures.computeIfAbsent(name, BossArt::load).image();
   }
 
+  /** Whether there is such a picture. */
+  boolean has(String name) {
+    return picture(name).getWidth() > 16;
+  }
+
   private static Picture load(String name) {
     for (String end : new String[] {".jpg", ".png"}) {
       try (InputStream in = BossArt.class.getResourceAsStream(FOLDER + name + end)) {
@@ -90,9 +95,24 @@ final class BossArt {
         high);
   }
 
+  /**
+   * Draws a whole painting, and what is left on its right up to {@code width} as if a still water
+   * stood there: turned round, so that the hills go on without a seam.
+   */
+  void spread(Graphics2D g, String name, Rectangle whole, int width) {
+    draw(g, name, whole.x, whole.y, whole.width, whole.height);
+    int end = whole.x + whole.width;
+    if (end >= width) return;
+    Graphics2D turned = (Graphics2D) g.create();
+    turned.translate(2 * end, 0);
+    turned.scale(-1, 1);
+    draw(turned, name, whole.x, whole.y, whole.width, whole.height);
+    turned.dispose();
+  }
+
   /** Draws a picture at a size, in whole pixels: sharp, and quick when it is drawn again. */
   void draw(Graphics2D g, String name, int x, int y, int width, int height) {
-    double pixels = Math.max(1, g.getTransform().getScaleX());
+    double pixels = Math.max(1, Math.abs(g.getTransform().getScaleX()));
     BufferedImage at =
         at(name, (int) Math.round(width * pixels), (int) Math.round(height * pixels));
     g.drawImage(at, x, y, width, height, null);

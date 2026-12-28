@@ -67,7 +67,7 @@ final class BossStage extends JPanel {
   private final StudyMotion blow = new StudyMotion();
   private BossFigure figure;
   private Fight fight;
-  private BossView view = BossView.of(1200, 800);
+  private BossView view = BossView.of(1200, 800, false);
 
   /** Where the bar is seen to stand, on its way to where it is. */
   private double shown;
@@ -165,6 +165,7 @@ final class BossStage extends JPanel {
     fight = next;
     film = null;
     this.figure = figure;
+    doLayout();
     fight.listen(this::happened);
     shown = 0;
     measure = Double.NaN;
@@ -256,7 +257,13 @@ final class BossStage extends JPanel {
       ready();
     } else if (event instanceof Event.End end) {
       board.ghost(null);
-      beats.then(500, () -> host.over(fight, end));
+      beats.then(
+          500,
+          () -> {
+            // A group that lives is no longer hunted.
+            if (end.won()) board.ring(ITS);
+            host.over(fight, end);
+          });
     } else if (event instanceof Event.Failed failed) {
       card.failed(failed.why(), fight::again);
     }
@@ -389,7 +396,8 @@ final class BossStage extends JPanel {
 
   @Override
   public void doLayout() {
-    view = BossView.of(Math.max(1, getWidth()), Math.max(1, getHeight()));
+    boolean low = figure != null && figure.isLow();
+    view = BossView.of(Math.max(1, getWidth()), Math.max(1, getHeight()), low);
     board.setBounds(view.board());
     card.setBounds(view.card());
     card.slim(view.isSlim());
@@ -409,7 +417,7 @@ final class BossStage extends JPanel {
       int height = view.isSlim() ? scene.height : getHeight();
       g.clipRect(0, 0, getWidth(), height);
       Rectangle whole = figure.frame(host.art(), view);
-      host.art().draw(g, figure.scenery(), whole.x, whole.y, whole.width, whole.height);
+      host.art().spread(g, figure.scenery(), whole, getWidth());
       if (film == null || !film.hasFigure()) figure.paint(g, host.art(), view, mood());
       if (!view.isSlim()) paintShadow(g, view.board());
     } finally {

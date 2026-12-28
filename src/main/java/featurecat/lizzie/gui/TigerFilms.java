@@ -142,7 +142,6 @@ final class TigerFilms {
 
   /** The first meeting. */
   private static final class Entrance extends Film {
-    private static final int NAME = 1300;
     private static final int LEAVES = 4000;
     private static final int THERE = 4900;
     private static final int MARKED = 5450;
@@ -213,14 +212,18 @@ final class TigerFilms {
     /** The path in the morning mist, which sinks to the hills, waits, and sinks to the ground. */
     private void paintPath(Graphics2D g, Screen screen, double now) {
       BossView view = screen.view();
+      Rectangle band = view.band();
       Rectangle frame = TigerFigure.path(view);
-      screen.art().draw(g, "s-tiger", frame.x, frame.y, frame.width, frame.height);
-      walk(g, screen, frame, now, TigerFigure.FRONT, 1.5, STEPS);
+      Graphics2D path = (Graphics2D) g.create();
+      path.translate(0, band.y > 0 ? 0 : band.height);
+      screen.art().draw(path, "s-tiger", frame.x, frame.y, frame.width, frame.height);
+      walk(path, screen, frame, now, TigerFigure.FRONT, 1.5, STEPS);
       double sinks =
           0.55 * StudyMotion.settle(StudyMotion.part(now, 0, 1300))
               + 0.45 * DragonFilms.smooth(StudyMotion.part(now, 1400, 2150));
-      BossMist.open(g, screen.art(), view.width(), view.band().y, sinks);
-      BossBand.paint(g, view, name, job, now - NAME);
+      BossMist.open(path, screen.art(), view.width(), view.height() - band.height, sinks);
+      path.dispose();
+      BossWords.band(g, band, view.isSlim(), name, job, now);
     }
   }
 

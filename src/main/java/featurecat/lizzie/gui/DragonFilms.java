@@ -2,6 +2,8 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.DragonSpine;
 import featurecat.lizzie.explorer.GoPosition;
+import java.awt.Color;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.ArrayList;
@@ -246,7 +248,6 @@ final class DragonFilms {
 
   /** The first meeting. */
   private static final class Entrance extends Film {
-    private static final int NAME = 1250;
     private static final int SCALES = 1250;
     private static final int LEAVES = 2500;
     private static final int LIES = 4350;
@@ -355,7 +356,7 @@ final class DragonFilms {
       }
       Rectangle band = view.band();
       BossMist.open(g, screen.art(), view.width(), band.y, StudyMotion.part(now, 0, 1500));
-      BossBand.paint(g, view, name, job, now - NAME);
+      BossWords.band(g, view.band(), view.isSlim(), name, job, now);
     }
   }
 

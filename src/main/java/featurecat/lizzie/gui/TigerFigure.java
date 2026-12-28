@@ -17,8 +17,8 @@ final class TigerFigure implements BossFigure {
   /** The path with room on the right for the board. */
   static final String SCENERY = "tiger";
 
-  static final String FRONT = "tiger-front";
-  static final String BACK = "tiger-back";
+  static final String FRONT = "f-tiger";
+  static final String BACK = "f-tiger-back";
 
   private static final int WIDE = 1504;
   private static final int HIGH = 576;
@@ -48,6 +48,11 @@ final class TigerFigure implements BossFigure {
   record Place(double x, double y, double high) {}
 
   @Override
+  public boolean isLow() {
+    return true;
+  }
+
+  @Override
   public String scenery() {
     return SCENERY;
   }
@@ -59,9 +64,9 @@ final class TigerFigure implements BossFigure {
     return BossFrame.of(WIDE, HIGH, PATH, new Rectangle(0, 0, view.width(), height), scene, 1);
   }
 
-  /** The painting when a film shows nothing but the path, down to its band. */
+  /** The painting when a film shows nothing but the path, from the corner of what is not its band. */
   static Rectangle path(BossView view) {
-    Rectangle all = new Rectangle(0, 0, view.width(), view.band().y);
+    Rectangle all = new Rectangle(0, 0, view.width(), view.height() - view.band().height);
     return BossFrame.of(1024, HIGH, new Rectangle(336, 100, 372, 476), all, all, 1);
   }
 
@@ -165,7 +170,7 @@ final class TigerFigure implements BossFigure {
 
   private static void cloud(
       Graphics2D g, BossArt art, double x, double y, double wide, double high, double alpha) {
-    BufferedImage puff = art.picture("puff");
+    BufferedImage puff = art.picture("cloud");
     if (alpha <= 0 || puff.getWidth() < 32) return;
     Composite old = g.getComposite();
     g.setComposite(
