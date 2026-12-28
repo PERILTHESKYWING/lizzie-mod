@@ -961,6 +961,8 @@ const menus = {
       const n = kifu.prune();
       note(n ? `${n} ${n === 1 ? 'branch' : 'branches'} deleted.` : 'This game has no branches.');
       after();
+      /* a game that went on from the middle of a record is a branch of it, and goes on from there again */
+      if (playing() && match.at && !kifu.has(match.at)) match.takenBack(kifu);
     } },
     { label: 'Set as main trunk', off: kifu.onMainLine(), run: () => {
       kifu.promote();

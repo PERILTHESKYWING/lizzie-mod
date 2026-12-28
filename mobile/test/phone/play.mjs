@@ -329,6 +329,19 @@ const CHECKS = {
     assert.deepEqual(await state(), [false, '', 3, 3]);
   },
 
+  'the AI plays on when its game was among the branches that were deleted': async (phone) => {
+    await phone.page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
+    await phone.page.evaluate(() => lizzie.go(lizzie.kifu.root.main.main));
+    await phone.menu('Game', 'Continue game');
+    await phone.choose('KataGo', 'White', 'Start');
+    await phone.answered(3);
+    await phone.tap(200);
+    await phone.answered(5);
+    await phone.menu('Edit', 'Delete all branches');
+    await phone.answered(3);
+    assert.equal(await phone.page.evaluate(() => lizzie.kifu.current.toMove), 2);
+  },
+
   'the coach speaks only of the moves of its own game': async (phone) => {
     const { page } = phone;
     await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
