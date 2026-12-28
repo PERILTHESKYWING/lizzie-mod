@@ -72,6 +72,7 @@ final class CoachSetupForm extends JPanel {
   private final CoachLevel ghostWanted;
   private TrainingMode mode = TrainingMode.LIVE_FEEDBACK;
   private int handicap;
+  private int evenGameColor = -1; // the colour chosen before a handicap made it Black
   private boolean more;
 
   // Where the drawn parts go; set by doLayout.
@@ -211,6 +212,7 @@ final class CoachSetupForm extends JPanel {
     style.select(styles.indexOf(config.style), false);
     selectMode(config.mode.choice());
     color.select(colorIndex(config.playerColor), false);
+    evenGameColor = -1;
     pace.select(config.pace.ordinal(), false);
     handicap = Math.max(0, Math.min(maxHandicap, config.handicap));
     more = moreVisible;
@@ -329,7 +331,11 @@ final class CoachSetupForm extends JPanel {
     // With a handicap the player always takes Black and receives the stones.
     color.setEnabled(enabled && stones() == 0);
     if (stones() > 0) {
+      if (evenGameColor < 0) evenGameColor = color.selected();
       color.select(0, false);
+    } else if (evenGameColor >= 0) {
+      color.select(evenGameColor, false);
+      evenGameColor = -1;
     }
     slider.setEnabled(enabled);
     rankChanged();

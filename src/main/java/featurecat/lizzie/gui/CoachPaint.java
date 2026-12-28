@@ -101,12 +101,16 @@ final class CoachPaint {
   /** Draws a rounded tag with its label and returns its width. */
   static int tag(Graphics2D g, int x, int y, int height, String label, Color fill, Color text) {
     FontMetrics metrics = g.getFontMetrics();
-    int width = metrics.stringWidth(label) + 14;
+    int width = tagWidth(metrics, label);
     g.setColor(fill);
     g.fillRoundRect(x, y, width, height, 12, 12);
     g.setColor(text);
     g.drawString(label, x + 7, y + (height - metrics.getHeight()) / 2 + metrics.getAscent());
     return width;
+  }
+
+  static int tagWidth(FontMetrics metrics, String label) {
+    return metrics.stringWidth(label) + 14;
   }
 
   static void stone(Graphics2D g, int cx, int cy, int radius, boolean black) {
