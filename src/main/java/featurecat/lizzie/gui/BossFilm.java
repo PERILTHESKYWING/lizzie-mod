@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.util.List;
 import java.util.Set;
 
@@ -78,6 +79,11 @@ interface BossFilm {
   /** Whether the fight is over with it: the boss and the stones it left out do not come back. */
   default boolean isLast() {
     return false;
+  }
+
+  /** Where a click ends the film at once, or null where only the shots can be skipped. */
+  default Rectangle skip(BossView view) {
+    return null;
   }
 
   void paint(Graphics2D g, Screen screen, double now);

@@ -76,6 +76,11 @@ final class BossKeys {
     return mouse != null && area.contains(mouse);
   }
 
+  /** Whether an area touches one that can be pressed. */
+  boolean isOn(Rectangle area) {
+    return keys.stream().anyMatch(key -> key.area().intersects(area));
+  }
+
   /** How wide a button with these words is. */
   static int width(Graphics2D g, String words, int size) {
     return g.getFontMetrics(StudyUi.font(words, true, size)).stringWidth(words) + 2 * size;

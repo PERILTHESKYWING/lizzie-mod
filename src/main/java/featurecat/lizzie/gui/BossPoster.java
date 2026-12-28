@@ -8,6 +8,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.geom.RoundRectangle2D;
+import java.util.function.Consumer;
 import javax.swing.JPanel;
 
 /**
@@ -17,16 +18,24 @@ import javax.swing.JPanel;
 final class BossPoster extends JPanel {
   private final PracticeBoard board;
   private final BossKeys keys = new BossKeys(this);
+  private final BossArt art;
   private final Runnable fight;
+  private final Consumer<Boss> choose;
   private Boss boss = Boss.DRAGON;
   private Climb climb;
   private BossArena.Start start;
   private boolean waiting;
   private boolean slim;
 
-  BossPoster(PracticeDesk desk, Runnable fight) {
+  /**
+   * @param fight begins the fight that is shown
+   * @param choose shows another one
+   */
+  BossPoster(PracticeDesk desk, BossArt art, Runnable fight, Consumer<Boss> choose) {
     super(null);
+    this.art = art;
     this.fight = fight;
+    this.choose = choose;
     setOpaque(false);
     board = new PracticeBoard(desk);
     add(board);
@@ -79,7 +88,7 @@ final class BossPoster extends JPanel {
       StudyUi.smooth(g);
       g.setColor(XianjingStyle.LACQUER);
       if (slim) g.fillRect(0, 0, getWidth(), getHeight());
-      else g.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 20, 20));
+      else g.fill(new RoundRectangle2D.Double(0, 0, getWidth(), tall(g), 20, 20));
       if (climb == null) return;
       if (slim) paintSlim(g);
       else paintWide(g);
@@ -88,11 +97,55 @@ final class BossPoster extends JPanel {
     }
   }
 
+  /** The summit is closed: who has to be beaten before. */
+  private boolean isClosed() {
+    return climb != null && !climb.isOpen(boss);
+  }
+
+  /** The card is as high as what is on it. */
+  private int tall(Graphics2D g) {
+    if (climb == null || start != null) return getHeight();
+    int words = 92 + high(g, about(), 19, getWidth() - 56);
+    return isClosed() ? words + 58 + 2 * (seat() + 26) : words + 8;
+  }
+
+  private int seat() {
+    return Math.min(84, (getWidth() - 56 - 3 * 14) / 4);
+  }
+
+  /** The seven below, with the stones the player has from them, and how many are beaten. */
+  private void paintSeven(Graphics2D g, int x, int y, int size, int row, int gap) {
+    int i = 0;
+    for (Boss each : Boss.PATH) {
+      if (each == Boss.IMMORTAL) continue;
+      int left = x + i % row * (size + gap);
+      int top = y + i / row * (size + 26);
+      int marks = climb.record(each).marks();
+      boolean over = keys.area(new Rectangle(left, top, size, size), () -> choose.accept(each));
+      BossFaces.face(g, art, each, left, top, size, climb.isBeaten(each) ? 0 : 0.35);
+      BossFaces.edge(g, left, top, size, over ? XianjingStyle.BRASS : XianjingStyle.PAPER, 2);
+      BossFaces.stones(g, marks, left + size / 2.0, top + size - 1, size / 10.0 + 1);
+      i++;
+    }
+  }
+
+  private String beaten() {
+    long done =
+        Boss.PATH.stream().filter(b -> b != Boss.IMMORTAL).filter(climb::isBeaten).count();
+    return StudyTexts.get("Boss.beaten", String.valueOf(done), "7");
+  }
+
   private void paintWide(Graphics2D g) {
     int pad = 28;
     int width = getWidth() - 2 * pad;
     write(g, BossWords.name(boss), true, 34, XianjingStyle.PAPER, pad, 54);
     lines(g, about(), 19, XianjingStyle.PAPER, pad, 92, width, 3);
+    if (isClosed()) {
+      int y = 92 + high(g, about(), 19, width);
+      write(g, beaten(), true, 26, XianjingStyle.BRASS, pad, y + 18);
+      paintSeven(g, pad, y + 42, seat(), 4, (width - 4 * seat()) / 3);
+      return;
+    }
     int foot = getHeight() - 28 - 54;
     String odds = odds();
     if (!odds.isEmpty()) {
@@ -105,12 +158,19 @@ final class BossPoster extends JPanel {
     int left = board.isVisible() ? board.getX() + board.getWidth() + 16 : 16;
     int width = getWidth() - left - 14;
     write(g, BossWords.name(boss), true, 25, XianjingStyle.PAPER, left, 34);
-    int room = getHeight() - 14 - 48 - 8 - 42;
+    int key = getHeight() < 150 ? 42 : 48;
+    int foot = isReady() ? 12 + key + 6 : isClosed() ? 66 : 12;
+    int room = getHeight() - foot - 42;
     int size = 17;
     while (size > 14 && high(g, about(), size, width) > room) size--;
     lines(g, about(), size, XianjingStyle.PAPER, left, 42 + size, width, 9);
     if (isReady()) {
-      keys.put(g, go(), new Rectangle(left, getHeight() - 14 - 48, width, 48), 19, true, fight);
+      keys.put(g, go(), new Rectangle(left, getHeight() - 12 - key, width, key), 19, true, fight);
+    } else if (isClosed()) {
+      int face = Math.min(48, (width - 6 * 6) / 7);
+      paintSeven(g, left, getHeight() - face - 16, face, 7, (width - 7 * face) / 6);
+      int text = g.getFontMetrics(StudyUi.font(beaten(), true, 20)).stringWidth(beaten());
+      write(g, beaten(), true, 20, XianjingStyle.BRASS, getWidth() - 16 - text, 34);
     }
   }
 

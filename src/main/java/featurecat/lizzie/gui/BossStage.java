@@ -385,6 +385,26 @@ final class BossStage extends JPanel {
                 }));
   }
 
+  /**
+   * The moves that won a fight, each with the points it brought, one after the other.
+   *
+   * @return whether there are any
+   */
+  boolean gains() {
+    if (!(fight instanceof BoardFight won)) return false;
+    StudyBoard drawing = board.overlay().clear();
+    int at = 300;
+    for (BoardFight.Gain gain : won.gains()) {
+      // A stone that was captured since then is not there to point at.
+      if (board.position().get(gain.point()) == GoPosition.EMPTY) continue;
+      String points = "+" + Math.round(gain.points());
+      drawing.tag(gain.point(), points, XianjingStyle.BRASS, XianjingStyle.LACQUER, at);
+      at += 420;
+    }
+    board.draw();
+    return at > 300;
+  }
+
   /** Ends everything that moves; the fight itself can go on another day. */
   void clear() {
     beats.clear();

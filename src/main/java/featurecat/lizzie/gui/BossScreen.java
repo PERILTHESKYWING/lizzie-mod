@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
@@ -9,7 +10,7 @@ import javax.swing.JComponent;
 
 /**
  * Plays films over the stage. A click goes to the next shot and never reaches what lies below; the
- * last one, or {@link #skip}, ends the film.
+ * last one, one on the film's own word for it, or {@link #skip}, ends the film.
  */
 final class BossScreen extends JComponent {
   private final BossFilm.Screen screen;
@@ -29,7 +30,9 @@ final class BossScreen extends JComponent {
         new MouseAdapter() {
           @Override
           public void mousePressed(MouseEvent event) {
-            next();
+            Rectangle leave = film == null ? null : film.skip(screen.view());
+            if (leave != null && leave.contains(event.getPoint())) skip();
+            else next();
           }
         });
   }

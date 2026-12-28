@@ -25,7 +25,9 @@ final class BossTales {
 
   /** Why there is a mountain; see {@link PrologueFilm}. */
   static BossFilm prologue() {
-    return new PrologueFilm(guard(Boss.IMMORTAL));
+    GuardFigure.Place seat = GROUND.get(Boss.IMMORTAL);
+    GuardFigure both = new GuardFigure("immortal", "immortals", seat, GuardFigure.Shows.DISTANCE);
+    return new PrologueFilm(both, guard(Boss.IMMORTAL));
   }
 
   static BossFigure figure(Boss boss) {
@@ -42,7 +44,7 @@ final class BossTales {
           case RIVAL, IMMORTAL -> GuardFigure.Shows.MIST;
           default -> GuardFigure.Shows.DISTANCE;
         };
-    return new GuardFigure(boss.id(), GROUND.get(boss), shows);
+    return new GuardFigure(boss.id(), boss.id(), GROUND.get(boss), shows);
   }
 
   /**
@@ -73,9 +75,19 @@ final class BossTales {
     if (first) {
       // A rival is known by the day of the game.
       String day = boss == Boss.RIVAL ? BossWords.day(fight) : "";
-      return GuardFilms.entrance(guard, fight, BossWords.name(fight), day.isEmpty() ? job : day);
+      String says = day.isEmpty() ? job : day;
+      return GuardFilms.entrance(guard, fight, BossWords.name(fight), says, gift(boss));
     }
     return GuardFilms.entrance(guard, fight);
+  }
+
+  /** The picture of what a guard leaves behind, or "". */
+  private static String gift(Boss boss) {
+    return switch (boss) {
+      case MONKEY -> "f-peach";
+      case IMMORTAL -> "f-axe";
+      default -> "";
+    };
   }
 
   /**
@@ -92,13 +104,7 @@ final class BossTales {
     if (fight.boss() != Boss.DRAGON) {
       if (!won) return null;
       GuardFigure guard = guard(fight.boss());
-      String gift =
-          switch (fight.boss()) {
-            case MONKEY -> "f-peach";
-            case IMMORTAL -> "f-axe";
-            default -> "";
-          };
-      return GuardFilms.won(guard, fight.progress(), gift);
+      return GuardFilms.won(guard, fight.progress(), gift(fight.boss()));
     }
     BoardFight board = (BoardFight) fight;
     if (!won) return DragonFilms.lost(fight.progress());

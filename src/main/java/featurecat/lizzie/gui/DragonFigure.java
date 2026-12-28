@@ -25,6 +25,15 @@ final class DragonFigure implements BossFigure {
 
   static final int HIGH = 756;
 
+  /** The painting as it was before there was room for a board in it: its upper left part. */
+  static final String VALLEY = "s-dragon";
+
+  private static final int VALLEY_WIDE = 1024;
+  private static final int VALLEY_HIGH = 576;
+
+  /** Where the middle of a slim stage is in it, so that the head comes up inside. */
+  private static final double HEAD = 0.58;
+
   /** What of the painting has to be seen beside the board: the river down to its great bend. */
   private static final Rectangle RIVER = new Rectangle(352, 160, 372, 306);
 
@@ -61,14 +70,26 @@ final class DragonFigure implements BossFigure {
     return around(new Rectangle(0, 0, view.width(), height), scene);
   }
 
-  /**
-   * The painting when a film shows nothing but the valley. Beside a board on a wide stage it does
-   * not move when the board comes; on a slim one it is larger than the strip of the fight.
-   */
-  Rectangle valley(BossArt art, BossView view) {
-    if (!view.isSlim()) return frame(art, view);
-    Rectangle all = new Rectangle(0, 0, view.width(), view.band().y);
-    return around(all, new Rectangle(0, 0, all.width, all.height * 5 / 6));
+  /** The painting when a film shows nothing but the valley: all of what is seen is valley then. */
+  Rectangle valley(BossView view) {
+    int width = view.width();
+    int height = view.band().y;
+    double scale = Math.max(width / (double) VALLEY_WIDE, height / (double) VALLEY_HIGH);
+    double left = Math.max(0, VALLEY_WIDE * scale - width);
+    double x = Math.min(left, Math.max(0, HEAD * VALLEY_WIDE * scale - width / 2.0));
+    double y = (VALLEY_HIGH * scale - height) / 2;
+    return new Rectangle(
+        -(int) Math.round(x),
+        -(int) Math.round(y),
+        (int) Math.ceil(WIDE * scale),
+        (int) Math.ceil(HIGH * scale));
+  }
+
+  /** Draws the valley where {@link #valley} would have it, with its corner at a place. */
+  static void valley(Graphics2D g, BossArt art, Rectangle valley, int x, int y) {
+    int wide = (int) Math.ceil(valley.width * VALLEY_WIDE / (double) WIDE);
+    int high = (int) Math.ceil(valley.height * VALLEY_HIGH / (double) HIGH);
+    art.draw(g, VALLEY, x, y, wide, high);
   }
 
   /** The painting so that it covers {@code all} and its river lies in {@code scene}. */

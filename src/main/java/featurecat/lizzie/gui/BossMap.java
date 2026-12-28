@@ -2,13 +2,12 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Climb;
-import java.awt.BasicStroke;
+import featurecat.lizzie.study.StudyRank;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.EnumMap;
@@ -29,6 +28,9 @@ final class BossMap extends JComponent {
   private static final double MIDDLE = 0.52;
 
   private static final double ACROSS = 0.4;
+
+  /** How large the corner with the way out is on a phone. */
+  private static final int LEAVE = 60;
 
   private static final Map<Boss, Place> WIDE = new EnumMap<>(Boss.class);
   private static final Map<Boss, Place> TALL = new EnumMap<>(Boss.class);
@@ -160,9 +162,31 @@ final class BossMap extends JComponent {
       art.draw(g, name(), all.x, all.y, all.width, all.height);
       if (climb == null) return;
       for (Boss boss : Boss.values()) paintStop(g, boss);
+      paintName(g);
     } finally {
       g.dispose();
     }
+  }
+
+  /** Which mountain it is: each rank has its own. On a phone it stands where nobody stands. */
+  private void paintName(Graphics2D g) {
+    StudyRank level = new StudyRank(climb.level());
+    String unit = level.isDan() ? "Progress.level.dan" : "Progress.level.kyu";
+    String rank = StudyTexts.get(unit, String.valueOf(level.number()));
+    String words = StudyTexts.get("Boss.where", StudyTexts.get("Boss.title"), rank);
+    int text = slim ? 16 : 22;
+    g.setFont(StudyUi.font(words, true, text));
+    FontMetrics metrics = g.getFontMetrics();
+    int gap = slim ? 12 : 24;
+    int high = text + (slim ? 16 : 22);
+    int wide = metrics.stringWidth(words) + high;
+    int top = slim ? getHeight() - gap - high : gap;
+    Rectangle plate = new Rectangle(gap, top, wide, high);
+    if (slim && keys.isOn(plate)) return;
+    g.setColor(StudyUi.alpha(XianjingStyle.LACQUER, 0.9));
+    g.fill(new RoundRectangle2D.Double(gap, top, wide, high, high, high));
+    g.setColor(XianjingStyle.PAPER);
+    g.drawString(words, gap + high / 2f, StudyUi.baseline(metrics, top + high / 2f));
   }
 
   private void paintStop(Graphics2D g, Boss boss) {
@@ -180,6 +204,8 @@ final class BossMap extends JComponent {
     int high = text + 15;
     int marks = climb.record(boss).marks();
     boolean left = places().get(boss).left();
+    // In the upper right corner of a phone is the way out.
+    if (slim && at.y - high / 2 < LEAVE && x + size - 8 + plate > getWidth() - LEAVE) left = true;
     double px = left ? x - plate + 8 : x + size - 8;
     double py = at.y - high / 2.0;
     boolean over =
@@ -194,38 +220,9 @@ final class BossMap extends JComponent {
         words,
         (float) (left ? px + 10 : px + 16),
         StudyUi.baseline(metrics, (float) (py + high / 2.0)));
-    paintFace(g, boss, x, y, size, open);
-    g.setStroke(new BasicStroke(on ? 4 : 2.5f));
-    g.setColor(on ? XianjingStyle.BRASS : over ? Color.WHITE : XianjingStyle.PAPER);
-    g.draw(new Ellipse2D.Double(x, y, size, size));
-    for (int i = 0; i < marks; i++) {
-      double r = slim ? 7 : 8;
-      double cx = at.x + (i - (marks - 1) / 2.0) * r * 2.3;
-      paintStone(g, cx, y + size - 1, r);
-    }
-  }
-
-  private void paintFace(Graphics2D g, Boss boss, double x, double y, int size, boolean open) {
-    java.awt.Shape clip = g.getClip();
-    g.clip(new Ellipse2D.Double(x, y, size, size));
-    art.cover(g, "face-" + boss.id(), (int) x, (int) y, size + 1, size + 1, 0.5, 0.5);
-    if (!open) {
-      g.setColor(StudyUi.alpha(BossArt.MIST, 0.78));
-      g.fill(new Ellipse2D.Double(x, y, size, size));
-    }
-    g.setClip(clip);
-  }
-
-  /**
-   * A white stone for a win, another for one without a step back, another for one without a slip.
-   */
-  private static void paintStone(Graphics2D g, double x, double y, double r) {
-    g.setColor(new Color(30, 44, 36, 90));
-    g.fill(new Ellipse2D.Double(x - r + 0.5, y - r + 1.5, 2 * r, 2 * r));
-    g.setColor(new Color(0xFB, 0xFA, 0xF4));
-    g.fill(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
-    g.setStroke(new BasicStroke(1));
-    g.setColor(new Color(0x9A, 0x9C, 0x90));
-    g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+    BossFaces.face(g, art, boss, x, y, size, open ? 0 : 0.5);
+    Color edge = on ? XianjingStyle.BRASS : over ? Color.WHITE : XianjingStyle.PAPER;
+    BossFaces.edge(g, x, y, size, edge, on ? 4 : 2.5f);
+    BossFaces.stones(g, marks, at.x, y + size - 1, slim ? 7 : 8);
   }
 }

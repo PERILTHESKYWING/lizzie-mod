@@ -195,7 +195,7 @@ final class DragonFilms {
       frame = figure.frame(screen.art(), screen.view());
       List<Object> now = List.of(frame, screen.grid());
       if (!now.equals(courseFor)) {
-        valley = figure.valley(screen.art(), screen.view());
+        valley = figure.valley(screen.view());
         course = new Course(screen, inValley() ? valley : frame, inValley(), spine, stones);
         river = DragonBody.along(DragonFigure.bed(frame, false));
         courseFor = now;
@@ -339,7 +339,7 @@ final class DragonFilms {
       double slide = smooth(StudyMotion.part(now, 700, LEAVES - 150));
       int x = (int) Math.round(valley.x * slide);
       int y = (int) Math.round(valley.y * slide);
-      screen.art().draw(g, DragonFigure.SCENERY, x, y, valley.width, valley.height);
+      DragonFigure.valley(g, screen.art(), valley, x, y);
       double shown = StudyMotion.part(now, SCALES, LEAVES - 250);
       if (shown > 0 && now < LEAVES) {
         Graphics2D moved = (Graphics2D) g.create();

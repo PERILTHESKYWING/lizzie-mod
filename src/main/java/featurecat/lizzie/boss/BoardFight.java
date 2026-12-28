@@ -36,6 +36,9 @@ public final class BoardFight implements Fight {
   /** So far ahead without the group, the player has got more for it than it was worth. */
   private static final double TRADE = 3;
 
+  /** A move that brought at least so many points is one of those that won the fight. */
+  private static final double GAIN = 2;
+
   /** A move more than this share of players find comes to mind by itself. */
   private static final double OBVIOUS = 0.4;
 
@@ -183,6 +186,29 @@ public final class BoardFight implements Fight {
       if (worst == null || cost(turn) > cost(worst)) worst = turn;
     }
     return worst;
+  }
+
+  /**
+   * A move of the player's that brought points.
+   *
+   * @param points how much better they stood after it than after their move before
+   */
+  public record Gain(int point, double points) {}
+
+  /** The moves that won it: up to three that brought the most, in the order they were played. */
+  public List<Gain> gains() {
+    if (terms.life()) return List.of();
+    List<Gain> all = new ArrayList<>();
+    double before = first;
+    for (Turn turn : turns) {
+      double now = measure(turn.now());
+      if (turn.point() >= 0 && now - before >= GAIN) all.add(new Gain(turn.point(), now - before));
+      before = now;
+    }
+    List<Gain> most = new ArrayList<>(all);
+    most.sort((a, b) -> Double.compare(b.points(), a.points()));
+    List<Gain> best = most.subList(0, Math.min(3, most.size()));
+    return all.stream().filter(best::contains).toList();
   }
 
   private double cost(Turn turn) {

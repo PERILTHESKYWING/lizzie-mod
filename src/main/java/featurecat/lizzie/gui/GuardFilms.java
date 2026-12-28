@@ -27,9 +27,14 @@ final class GuardFilms {
 
   private GuardFilms() {}
 
-  /** The first meeting. */
-  static BossFilm entrance(GuardFigure guard, Fight fight, String name, String job) {
-    return new Entrance(guard, fight, name, job);
+  /**
+   * The first meeting.
+   *
+   * @param gift the picture of what the guard has with it, or "": it lies there before the guard is
+   *     seen
+   */
+  static BossFilm entrance(GuardFigure guard, Fight fight, String name, String job, String gift) {
+    return new Entrance(guard, fight, name, job, gift);
   }
 
   /** Every other meeting: only the stones come down. */
@@ -124,11 +129,13 @@ final class GuardFilms {
 
     private final String name;
     private final String job;
+    private final String peach;
     private final int rises;
     private final int stage;
 
-    Entrance(GuardFigure guard, Fight fight, String name, String job) {
+    Entrance(GuardFigure guard, Fight fight, String name, String job, String gift) {
       super(guard, fight, ACTS + act(guard) + 900);
+      peach = guard.shows() == GuardFigure.Shows.DISTANCE ? gift : "";
       this.name = name;
       this.job = job;
       stage = first;
@@ -191,6 +198,7 @@ final class GuardFilms {
     private void act(Graphics2D g, BossArt art, int width, Rectangle frame, int scene, double now) {
       double comes = StudyMotion.part(now, COMES, COMES + 500);
       double act = StudyMotion.part(now, ACTS, rises - 400);
+      int hides = COMES - 500;
       switch (guard.shows()) {
         // Nine tails, nine offers: they open one after the other.
         case TAILS -> {
@@ -214,10 +222,18 @@ final class GuardFilms {
           here(g, art, frame, scene, sits, CALM);
           return;
         }
-        default -> here(g, art, frame, scene, comes, CALM);
+        default -> {
+          // A peach lies there, and then it does not: somebody has it.
+          if (!peach.isEmpty()) {
+            comes = StudyMotion.part(now, ACTS, ACTS + 300);
+            gift(g, art, peach, guard.bounds(art, frame, scene, CALM), 1 - comes);
+            hides = ACTS - 700;
+          }
+          here(g, art, frame, scene, comes, CALM);
+        }
       }
       Rectangle at = guard.bounds(art, frame, scene, CALM);
-      puff(g, art, width, at, StudyMotion.part(now, COMES - 500, COMES + 900));
+      puff(g, art, width, at, StudyMotion.part(now, hides, hides + 1400));
     }
 
     private void here(
@@ -286,22 +302,24 @@ final class GuardFilms {
         double clears = StudyMotion.part(now, 0, TURNS);
         GuardFigure.mist(g, art, at, mood.progress() * (1 - clears));
       }
-      if (!gift.isEmpty() && gone > 0) gift(g, art, at, gone);
+      if (!gift.isEmpty()) gift(g, art, gift, at, gone);
       puff(g, art, scene.width, at, StudyMotion.part(now, GONE - 800, GONE + 900));
       g.setClip(clip);
     }
+  }
 
-    private void gift(Graphics2D g, BossArt art, Rectangle at, double alpha) {
-      BufferedImage picture = art.picture(gift);
-      if (picture.getWidth() <= 16) return;
-      // As large as it would be in the guard's hands: a peach is as high as wide, an axe is long.
-      int high = Math.max(28, at.height * 3 / 10);
-      int wide = high * picture.getWidth() / picture.getHeight();
-      Composite old = g.getComposite();
-      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
-      art.draw(g, gift, (int) at.getCenterX() - wide / 2, at.y + at.height - high, wide, high);
-      g.setComposite(old);
-    }
+  /** What a guard has with it, on the ground where the guard sits. */
+  private static void gift(
+      Graphics2D g, BossArt art, String gift, Rectangle at, double alpha) {
+    BufferedImage picture = art.picture(gift);
+    if (alpha <= 0 || picture.getWidth() <= 16) return;
+    // As large as it would be in the guard's hands: a peach is as high as wide, an axe is long.
+    int high = Math.max(28, at.height * 3 / 10);
+    int wide = high * picture.getWidth() / picture.getHeight();
+    Composite old = g.getComposite();
+    g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
+    art.draw(g, gift, (int) at.getCenterX() - wide / 2, at.y + at.height - high, wide, high);
+    g.setComposite(old);
   }
 
   /** A bank of mist drifts by and hides somebody: thin, thick at a half, and gone at 1. */

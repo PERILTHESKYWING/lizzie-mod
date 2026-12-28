@@ -46,20 +46,22 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     this.sound = sound;
     stage = new BossStage(this);
     screen = new BossScreen(stage.screen(), sound);
-    poster = new BossPoster(desk, () -> fight(chosen));
+    poster = new BossPoster(desk, art, () -> fight(chosen), this::pick);
     map =
         new BossMap(
             art,
-            boss -> {
-              picked = true;
-              choose(boss);
-            });
+            this::pick);
     add(map, Integer.valueOf(0));
     add(poster, Integer.valueOf(1));
     add(stage, Integer.valueOf(2));
     add(screen, Integer.valueOf(3));
     stage.setVisible(false);
     arena.onNews(this::news);
+  }
+
+  private void pick(Boss boss) {
+    picked = true;
+    choose(boss);
   }
 
   /** A start was found while the player looks at the mountain. */
@@ -207,6 +209,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
       choices.add(new BossCard.Choice(StudyTexts.get("Boss.fromHere"), () -> replay(turn)));
       stage.turningPoint(turn);
     }
+    if (end.won() && stage.gains()) line = StudyTexts.get("Boss.gains");
     climb = Climb.of(desk.answers().of(Fight.KIND), desk.settings().rank().index());
     arena.open(climb.level());
     if (end.won()) {

@@ -15,14 +15,15 @@ import java.util.List;
  * plays once, before the player sees the mountain for the first time.
  */
 final class PrologueFilm implements BossFilm {
-  /** Up the mountain, to the two at their game, a hundred years, and back to the mountain. */
-  private static final int KNOCK = 3000;
+  /** Up the mountain, to the two at their game, a hundred years, a free seat, and back. */
+  private static final int KNOCK = 2600;
 
-  private static final int GAME = 5600;
-  private static final int YEARS = 8300;
-  private static final int AXE = 10900;
+  private static final int GAME = 4800;
+  private static final int YEARS = 7000;
+  private static final int AXE = 9200;
+  private static final int SEAT = 11200;
   private static final int HOME = 13400;
-  private static final int END = 16000;
+  private static final int END = 14100;
 
   /** How long mist takes to put one picture in place of the other. */
   private static final int RISE = 1100;
@@ -34,13 +35,16 @@ final class PrologueFilm implements BossFilm {
   private static final Color NIGHT = new Color(0x1E, 0x3A, 0x3C);
   private static final BossFigure.Mood CALM = new BossFigure.Mood(0, 0, 0, 0);
 
-  private final GuardFigure immortals;
+  private final GuardFigure both;
+  private final GuardFigure one;
 
   /**
-   * @param immortals the two at their game, as they stand on the summit
+   * @param both the two at their game, on the summit
+   * @param one the one who still sits there when the player comes, with a free seat before him
    */
-  PrologueFilm(GuardFigure immortals) {
-    this.immortals = immortals;
+  PrologueFilm(GuardFigure both, GuardFigure one) {
+    this.both = both;
+    this.one = one;
   }
 
   @Override
@@ -50,7 +54,7 @@ final class PrologueFilm implements BossFilm {
 
   @Override
   public List<Integer> shots() {
-    return List.of(KNOCK, GAME, YEARS, AXE, HOME);
+    return List.of(KNOCK, GAME, YEARS, AXE, SEAT, HOME);
   }
 
   @Override
@@ -62,10 +66,10 @@ final class PrologueFilm implements BossFilm {
         new Cue(GAME + 500, "stone"),
         new Cue(GAME + 1500, "stone"),
         new Cue(YEARS, "stone"),
-        new Cue(YEARS + 800, "stone"),
-        new Cue(YEARS + 1400, "stone"),
-        new Cue(YEARS + 1850, "stone"),
-        new Cue(YEARS + 2200, "stone"));
+        new Cue(YEARS + 700, "stone"),
+        new Cue(YEARS + 1200, "stone"),
+        new Cue(YEARS + 1600, "stone"),
+        new Cue(YEARS + 1900, "stone"));
   }
 
   @Override
@@ -83,7 +87,7 @@ final class PrologueFilm implements BossFilm {
     int width = screen.view().width();
     int height = screen.view().height();
     BossArt art = screen.art();
-    double leaves = StudyMotion.part(now, HOME, HOME + RISE);
+    double leaves = StudyMotion.part(now, HOME, END);
     int band = band(height, screen.view().isSlim());
     int high = height - band;
     // The mountain itself, with its path and everybody on it, comes from below.
@@ -104,12 +108,22 @@ final class PrologueFilm implements BossFilm {
     old.dispose();
     g.clipRect(0, 0, width, height);
     if (leaves > 0) BossMist.rise(g, art, width, high, leaves);
-    double sinks = StudyMotion.part(now, END - 500, END);
-    words(g, new Rectangle(0, high + (int) Math.round(band * sinks), width, band), now);
+    double sinks = StudyMotion.part(now, HOME + 100, END);
+    Rectangle ground = new Rectangle(0, high + (int) Math.round(band * sinks), width, band);
+    words(g, ground, screen.view().isSlim(), now);
+  }
+
+  /** The right end of the band, or its foot where there is no room beside the words. */
+  @Override
+  public Rectangle skip(BossView view) {
+    int band = band(view.height(), view.isSlim());
+    int wide = 110;
+    int high = view.isSlim() ? 46 : band;
+    return new Rectangle(view.width() - wide, view.height() - high, wide, high);
   }
 
   private static int band(int height, boolean slim) {
-    return slim ? 150 : Math.max(120, height * 17 / 100);
+    return slim ? 172 : Math.max(120, height * 17 / 100);
   }
 
   /** The eye goes up the mountain with him, out of the mist at its foot. */
@@ -129,14 +143,20 @@ final class PrologueFilm implements BossFilm {
     BossMist.open(g, art, width, height, StudyMotion.part(now, 0, 1900));
   }
 
-  /** The two at their game; the light of many days passes over them, and only the axe grows old. */
+  /**
+   * The two at their game; the light of many days passes over them, and only the axe grows old.
+   * Then the mist goes by, and one of the seats is free.
+   */
   private void summit(Graphics2D g, BossArt art, int width, int height, double now) {
-    Rectangle frame = immortals.whole(art, width, height);
-    art.spread(g, immortals.scenery(), frame, width);
+    Rectangle frame = both.whole(art, width, height);
+    art.spread(g, both.scenery(), frame, width);
     int scene = height * 7 / 10;
-    immortals.paint(g, art, frame, scene, "", 1, CALM);
-    Rectangle at = immortals.bounds(art, frame, scene, CALM);
-    axe(g, art, width, height, at, StudyMotion.part(now, AXE - 900, AXE + 200));
+    double frees = StudyMotion.part(now, SEAT - 100, SEAT + 100);
+    both.paint(g, art, frame, scene, "", 1 - frees, CALM);
+    one.paint(g, art, frame, scene, "", frees, CALM);
+    Rectangle at = both.bounds(art, frame, scene, CALM);
+    axe(g, art, width, height, at, StudyMotion.part(now, AXE - 900, AXE + 200) * (1 - frees));
+    GuardFilms.puff(g, art, width, at, StudyMotion.part(now, SEAT - 700, SEAT + 900));
     double t = (now - YEARS) / (AXE - YEARS);
     if (t <= 0 || t >= 1) return;
     double day = DAYS * Math.pow(t, 1.35) % 1;
@@ -170,10 +190,18 @@ final class PrologueFilm implements BossFilm {
   }
 
   /** The story, one sentence at a time, on solid ground. */
-  private static void words(Graphics2D g, Rectangle band, double now) {
+  private static void words(Graphics2D g, Rectangle all, boolean slim, double now) {
     g.setColor(XianjingStyle.LACQUER);
-    g.fillRect(band.x, band.y, band.width, band.height + 1);
-    int[] from = {500, KNOCK, GAME, AXE - 400, HOME};
+    g.fillRect(all.x, all.y, all.width, all.height + 1);
+    Rectangle band = new Rectangle(all.x, all.y, all.width, slim ? all.height - 34 : all.height);
+    String skip = StudyTexts.get("Boss.skip");
+    g.setFont(StudyUi.font(skip, true, 18));
+    g.setColor(XianjingStyle.BRASS);
+    FontMetrics metrics = g.getFontMetrics();
+    float middle = slim ? all.y + all.height - 23 : (float) all.getCenterY();
+    float right = all.x + all.width - 26 - metrics.stringWidth(skip);
+    g.drawString(skip, right, StudyUi.baseline(metrics, middle));
+    int[] from = {400, KNOCK, GAME, AXE - 400, SEAT};
     for (int i = from.length - 1; i >= 0; i--) {
       if (now < from[i]) continue;
       double in = StudyMotion.part(now, from[i], from[i] + 260);
@@ -186,7 +214,7 @@ final class PrologueFilm implements BossFilm {
   private static void line(Graphics2D g, String text, Rectangle band, double in) {
     if (in <= 0) return;
     int size = band.width < 720 ? 23 : 30;
-    int width = Math.min(760, band.width - 48);
+    int width = Math.min(760, band.width - (band.width < 720 ? 48 : 230));
     g.setFont(StudyUi.font(text, false, size));
     int count = StudyUi.wrap(g.getFontMetrics(), text, width).size();
     while (count > 3 && size > 16) {

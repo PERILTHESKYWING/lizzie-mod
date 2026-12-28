@@ -45,11 +45,17 @@ final class GuardFigure implements BossFigure {
   /** The painting comes at most so much closer to bring the guard to the middle. */
   private static final double CLOSEST = 1.7;
 
+  private final String scenery;
   private final String id;
   private final Place place;
   private final Shows shows;
 
-  GuardFigure(String id, Place place, Shows shows) {
+  /**
+   * @param scenery which painting it stands in: "s-" and this
+   * @param id which figure it is: "f-" and this
+   */
+  GuardFigure(String scenery, String id, Place place, Shows shows) {
+    this.scenery = "s-" + scenery;
     this.id = id;
     this.place = place;
     this.shows = shows;
@@ -66,7 +72,7 @@ final class GuardFigure implements BossFigure {
 
   @Override
   public String scenery() {
-    return "s-" + id;
+    return scenery;
   }
 
   @Override
