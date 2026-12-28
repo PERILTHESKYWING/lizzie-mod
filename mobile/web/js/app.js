@@ -828,6 +828,7 @@ async function changeInfo() {
     kifu.komi = v.komi;
     kifu.rules = v.rules;
     analysis.reset(kifu);
+    coaching((c) => c.rules(kifu.komi));
   }
   changed(false);
   toolbar();

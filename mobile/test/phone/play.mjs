@@ -10,11 +10,11 @@ import { TOOLS } from './tools.mjs';
 
 const PHONE = { viewport: { width: 393, height: 760 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 
-/** In the page: a network that likes eight points in the same order, and takes a moment for it. */
+/** In the page: networks that like eight points in the same order, and take a moment for it; who leads depends on the komi alone. */
 async function dream() {
-  const { kata } = await import('./js/engine.js');
-  kata.has = async () => true;
-  kata.look = async (p) => {
+  const { kata, human } = await import('./js/engine.js');
+  kata.has = human.has = async () => true;
+  kata.look = human.look = async (p) => {
     await new Promise((go) => setTimeout(go, 15));
     const n = p.size * p.size;
     const policy = new Float32Array(n + 1);
@@ -22,7 +22,7 @@ async function dream() {
       const q = (p.moves.length * 37 + 41 + 17 * i) % n;
       if (p.board.legal(q, p.toMove)) policy[q] = 0.5 / 2 ** k++;
     }
-    return { policy, blackLead: 1, blackWin: 0.6, scoreDeviation: 5, ownership: new Float32Array(n).fill(0.9) };
+    return { policy, blackLead: 8.5 - p.komi, blackWin: 0.6, scoreDeviation: 5, ownership: new Float32Array(n).fill(0.9) };
   };
 }
 
@@ -159,6 +159,23 @@ const CHECKS = {
     assert.equal((await main())[2], 300);
     await phone.press('#control .game');
     assert.deepEqual([await phone.moves(), await main()], [before.slice(0, 2), before]);
+  },
+
+  'another komi in the middle of a game with the coach is no mistake of yours': async (phone) => {
+    const { page } = phone;
+    const said = (text) => phone.until((t) => document.querySelector('#coach').textContent.includes(t), text);
+    await phone.menu('Game', 'New game');
+    await phone.choose('HumanSL', 'Start');
+    await phone.tap(72);
+    await said('Your turn');
+    await page.waitForTimeout(400);
+    await phone.menu('Game', 'Edit game info');
+    await page.locator('dialog input[type=number]').fill('17.5');
+    await phone.choose('Save');
+    await phone.tap(288);
+    await said('Move 3');
+    await phone.until(() => document.querySelector('#coach .top b'));
+    assert.equal(await page.locator('#coach .top b').textContent(), 'Good');
   },
 
   'deleting your move while the AI thinks about it is the end of it': async (phone) => {

@@ -269,6 +269,11 @@ public final class Logic {
   }
 
   @JSExport
+  public static void coachRules(double komi) {
+    PhoneCoach.rules(komi);
+  }
+
+  @JSExport
   public static void coachPlayed(JsNode node) {
     PhoneCoach.played(node);
   }
