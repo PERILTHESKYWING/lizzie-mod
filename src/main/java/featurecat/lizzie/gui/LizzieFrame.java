@@ -9914,10 +9914,6 @@ public class LizzieFrame extends JFrame {
     isReplayVariation = false;
     Lizzie.frame.isMouseOver = false;
     clearBoardBranchPreview();
-    boardRenderer.notShowingBranch();
-    if (Lizzie.config.isDoubleEngineMode()) {
-      boardRenderer2.notShowingBranch();
-    }
   }
 
   void clearSuggestionTablePreview() {
@@ -14749,15 +14745,8 @@ public class LizzieFrame extends JFrame {
       boolean oriShowListPane,
       boolean OriShowVariationGraph) {
     JLabel boardImage = new JLabel();
-    File file = saveSlot(isAutoSave, index, "bmp");
-    try {
-      BufferedImage img = ImageIO.read(file);
-      Image img2 = zoomImage(img, 300, 300);
-      boardImage.setIcon(new ImageIcon(img2));
-    } catch (IOException e1) {
-      // TODO Auto-generated catch block
-      e1.printStackTrace();
-    }
+    BufferedImage img = saveSlots().picture(isAutoSave, index);
+    if (img != null) boardImage.setIcon(new ImageIcon(zoomImage(img, 300, 300)));
     boardImage.setBounds(x, y, 300, 300);
     JLabel lblIndex =
         new JLabel(
@@ -15364,19 +15353,12 @@ public class LizzieFrame extends JFrame {
       bigBoardPanel.setVisible(false);
     }
     bigBoardPanel = new JPopupMenu();
-    Image img2 = null;
-    File file = saveSlot(isAutoSave, index, "bmp");
-    try {
-      BufferedImage img = ImageIO.read(file);
-      img2 = zoomImage(img, 600, 600);
-    } catch (IOException e1) {
-      // TODO Auto-generated catch block
-      return;
-    }
+    BufferedImage img = saveSlots().picture(isAutoSave, index);
+    if (img == null) return;
     bigBoardPanel.setSize(600, 600);
     bigBoardPanel.setLayout(null);
     JLabel label = new JLabel();
-    label.setIcon(new ImageIcon(img2));
+    label.setIcon(new ImageIcon(zoomImage(img, 600, 600)));
     label.setBounds(0, 0, 600, 600);
     bigBoardPanel.add(label);
     if (bigBoardPanelLis != null) bigBoardPanel.removeMouseListener(bigBoardPanelLis);
@@ -16172,11 +16154,15 @@ public class LizzieFrame extends JFrame {
   }
 
   private static File saveSlot(boolean auto, int index, String extension) {
+    return saveSlots().file(auto, index, extension);
+  }
+
+  private static SaveSlots saveSlots() {
     File workDirectory =
         Lizzie.config != null
             ? Lizzie.config.getWorkDirectory()
             : new File(System.getProperty("user.dir", "."));
-    return new SaveSlots(workDirectory).file(auto, index, extension);
+    return new SaveSlots(workDirectory);
   }
 
   private void promptForMissingFlashAnalysisCommand(boolean isAllGame, boolean isAllBranches) {
