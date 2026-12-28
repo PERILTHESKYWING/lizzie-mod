@@ -3,6 +3,7 @@ package featurecat.lizzie.analysis;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.EngineStartupStatus;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.gtp.GtpKomi;
 import featurecat.lizzie.analysis.gtp.KataRawNnResponse;
 import featurecat.lizzie.analysis.gtpconfig.GtpConfigurationProbe;
 import featurecat.lizzie.analysis.remote.EngineTransport;
@@ -6344,7 +6345,6 @@ public class Leelaz {
       long expectedPrimaryGeneration,
       Object expectedEngineIncarnation,
       EngineManager.EngineGameOwnerTransaction engineGameTransaction) {
-    // TODO Auto-generated method stub
     boolean suppressGlobalPresentation =
         suppressesGlobalEnginePresentation(expectedEngineIncarnation);
     StartupCommandAction startupCommandAction = StartupCommandAction.NONE;
@@ -6877,7 +6877,6 @@ public class Leelaz {
   }
 
   private void checkForGomokuFullBoard(boolean isGenmove) {
-    // TODO Auto-generated method stub
     if (!Lizzie.config.noCapture) return;
     Stone[] stones = Lizzie.board.getData().stones;
     for (Stone stone : stones) {
@@ -7543,7 +7542,7 @@ public class Leelaz {
                 stopByPlayouts = true;
                 isPondering = !isPondering;
                 outcome.sendStopCommand = true;
-                outcome.showStopTips = !Lizzie.config.stopAtEmptyBoard && !emptyBoard;
+                outcome.showStopTips = !emptyBoard;
               } else if (Lizzie.config.limitTime
                   && System.currentTimeMillis() - startPonderTime
                       > Lizzie.config.maxAnalyzeTimeMillis) {
@@ -13154,7 +13153,8 @@ public class Leelaz {
         queuedCommand.onResponse == null ? NO_OP_RESPONSE_HANDLER : queuedCommand.onResponse;
     PendingResponseHandler pendingHandler =
         buildPendingResponseHandler(command, responseHandler, queuedCommand);
-    String commandLine = buildCommandLine(command, pendingHandler.responseCommandId);
+    String sent = isKatago ? GtpKomi.playable(command) : command;
+    String commandLine = buildCommandLine(sent, pendingHandler.responseCommandId);
     BufferedOutputStream currentOutputStream = outputStream;
     ReaderStreamBinding outputBinding = currentReaderStreamBinding();
     AnalysisStateMutation stateMutation =
@@ -22827,7 +22827,7 @@ public class Leelaz {
 
   public void undo(boolean addPlayer, boolean blackToPlay) {
     synchronized (this) {
-      boolean continuePonderAfterUndo = isPondering();
+      boolean continuePonderAfterUndo = stopByLimit || isPondering();
       sendCommand("undo");
       if (continuePonderAfterUndo)
         if (Lizzie.config.isAutoAna

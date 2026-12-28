@@ -120,6 +120,15 @@ public class Board {
   private volatile long contextRevision = 0L;
   private volatile BoardHistoryList pendingEngineAlignmentHistory;
 
+  /** Whole positions the main engine is still being told; changed under the board's lock. */
+  private volatile int pendingPositionRestores;
+
+  /** The game those positions belong to: whoever puts another one here tells the engine of it. */
+  private BoardHistoryList positionRestoreHistory;
+
+  /** Whether the first of them found the main engine analysing; the last one starts it again. */
+  private boolean analysingBeforeRestores;
+
   /** GUI adoption leaves navigation local until an acknowledged restore reaches this history. */
   public synchronized void requireEngineAlignment() {
     pendingEngineAlignmentHistory = history;
@@ -2421,7 +2430,7 @@ public class Board {
         // this is the next move in history: walk into it so the redo's are kept
         history.next();
         if (Lizzie.config.playSound) Utils.playVoiceFile();
-        if (feedsEngine) feedEngineForMainlineMove(color, "pass");
+        if (feedsEngine && !isPositionRestorePending()) feedEngineForMainlineMove(color, "pass");
 
         if (engine != null
             && Lizzie.frame.isPlayingAgainstLeelaz
@@ -2461,7 +2470,7 @@ public class Board {
         clearAfterMove();
       else history.addOrGoto(newState, newBranch);
       // update leelaz with pass
-      if (feedsEngine) feedEngineForMainlineMove(color, "pass");
+      if (feedsEngine && !isPositionRestorePending()) feedEngineForMainlineMove(color, "pass");
 
       if (engine != null
           && Lizzie.frame.isPlayingAgainstLeelaz
@@ -2703,7 +2712,8 @@ public class Board {
             && !isCollectingReadBoardSync()
             && !Lizzie.frame.isPlayingAgainstLeelaz
             && !Lizzie.leelaz.isInputCommand
-            && !engineGamePlaying()) {
+            && !engineGamePlaying()
+            && !isPositionRestorePending()) {
           Lizzie.leelaz.playMove(color, convertCoordinatesToName(x, y));
         }
         //  modifyEnd(false);
@@ -2875,7 +2885,8 @@ public class Board {
           && !Lizzie.frame.isPlayingAgainstLeelaz
           && !Lizzie.leelaz.isInputCommand
           && !engineGamePlaying()
-          && !isEngineFollowTrialActive()) {
+          && !isEngineFollowTrialActive()
+          && !isPositionRestorePending()) {
         Lizzie.leelaz.playMove(color, convertCoordinatesToName(x, y), true, color.isWhite());
       }
       if (shouldLogLocalMovePlace) {
@@ -3886,6 +3897,7 @@ public class Board {
         historyRestoreInFlight = true;
         activeHistoryRestoreHistory = expectedHistory;
       }
+      boolean onMainEngine = beginPositionRestore(mutation.engineRestore);
       HISTORY_RESTORE_EXECUTOR.execute(
           () -> {
             RuntimeException failure = null;
@@ -3893,7 +3905,10 @@ public class Board {
             try {
               skippedStaleOwner = mutation.restoreEngine();
             } catch (RuntimeException restoreFailure) {
-              failure = restoreFailure;
+              skippedStaleOwner = wasOvertaken(mutation.engineRestore);
+              if (!skippedStaleOwner) failure = restoreFailure;
+            } finally {
+              if (onMainEngine) finishPositionRestore(mutation.engineRestore, failure == null);
             }
             RuntimeException completionFailure = failure;
             boolean staleOwner = skippedStaleOwner;
@@ -3971,6 +3986,10 @@ public class Board {
   }
 
   private static void showHistoryRestoreFailure(Throwable failure) {
+    if (failure != null) {
+      org.slf4j.LoggerFactory.getLogger(Board.class)
+          .warn("The engine did not take over the position", failure);
+    }
     if (EngineFollowController.presentSnapshotPreparationFailure(failure)) {
       return;
     }
@@ -3993,13 +4012,14 @@ public class Board {
         && !isCollectingReadBoardSync()
         && !isLoadingFile
         && !isEngineAlignmentPending()
+        && !isPositionRestorePending()
         && isPrimaryEngineReady();
   }
 
   private HistoryNavigationRestore prepareHistoryNavigationRestore(boolean stepIn) {
     Leelaz engine = Lizzie.leelaz;
     return prepareHistoryNavigationRestore(
-        stepIn, engine != null && engine.isPondering() ? engine::ponder : null);
+        stepIn, engine != null && isAnalysingOrRestoring(engine) ? engine::ponder : null);
   }
 
   private HistoryNavigationRestore prepareHistoryNavigationRestore(
@@ -4206,25 +4226,104 @@ public class Board {
   }
 
   private void finishDirectHistoryNavigation(HistoryNavigationMutation mutation) {
-    runPositionRestore(
-        () -> {
-          if (!mutation.restoreEngine()) mutation.applySuccessfulRestoreDisposition();
-        });
+    if (mutation.restorePreparationFailure != null) runPositionRestore(mutation::restoreEngine);
+    else if (mutation.engineRestore != null) submitPositionRestore(mutation.engineRestore);
+  }
+
+  /**
+   * Tells the engine a whole position on the restore thread. Steps and stones that come before the
+   * engine has it stay on the board; the engine is told the position they led to afterwards. Sent
+   * in between, they broke the restore: the analysis stayed away or the engine counted as failed.
+   */
+  private void submitPositionRestore(HistoryNavigationRestore restore) {
+    boolean onMainEngine = beginPositionRestore(restore);
+    runPositionRestore(() -> performPositionRestore(restore, onMainEngine));
+  }
+
+  private void performPositionRestore(HistoryNavigationRestore restore, boolean onMainEngine) {
+    boolean done = false;
+    try {
+      if (!restore.execute()) restore.applySuccessfulDisposition();
+      done = true;
+    } catch (RuntimeException failure) {
+      done = wasOvertaken(restore);
+      if (!done) throw failure;
+    } finally {
+      if (onMainEngine) finishPositionRestore(restore, done);
+    }
+  }
+
+  /** A newer position went to the engine before it had this one: nothing is wrong with it. */
+  private boolean wasOvertaken(HistoryNavigationRestore restore) {
+    return restore != null
+        && !restore.capturedPrimaryIsCurrent()
+        && isCapturedPrimaryReady(restore.primaryEngine);
+  }
+
+  private boolean isPositionRestorePending() {
+    return pendingPositionRestores > 0 && positionRestoreHistory == history;
+  }
+
+  private synchronized boolean beginPositionRestore(HistoryNavigationRestore restore) {
+    if (restore == null || restore.primaryEngine != Lizzie.leelaz) return false;
+    analysingBeforeRestores = isAnalysingOrRestoring(restore.primaryEngine);
+    positionRestoreHistory = history;
+    pendingPositionRestores++;
+    return true;
+  }
+
+  /** The analysis is off while the engine is told a position, so ask how it was before. */
+  private synchronized boolean isAnalysingOrRestoring(Leelaz engine) {
+    return engine.isPondering()
+        || engine.isStopPonderingByLimit() // a limit counts for one position, as in playMove
+        || pendingPositionRestores > 0 && analysingBeforeRestores && engine == Lizzie.leelaz;
+  }
+
+  private void finishPositionRestore(HistoryNavigationRestore restore, boolean done) {
+    HistoryNavigationRestore next;
+    synchronized (this) {
+      if (--pendingPositionRestores > 0
+          || !done
+          || restore.skipSuccessfulDisposition
+          || restore.capturedPrimaryIsCurrent()
+          || Lizzie.board != this
+          || positionRestoreHistory != history
+          || !belongsToCurrentHistory(restore.targetNode)
+          || restore.primaryEngine != Lizzie.leelaz
+          || !shouldForwardHistoryNavigationToPrimaryEngine()) return;
+      Leelaz engine = restore.primaryEngine;
+      Runnable resume = restore.successfulDisposition;
+      if (resume == null && (engine.isPondering() || analysingBeforeRestores)) {
+        resume = engine::ponder;
+      }
+      try {
+        next = prepareHistoryNavigationRestore(false, resume);
+        if (next == null || !beginPositionRestore(next)) return;
+      } catch (RuntimeException failure) {
+        SwingUtilities.invokeLater(() -> showHistoryRestoreFailure(failure));
+        return;
+      }
+    }
+    handOverPositionRestore(() -> performPositionRestore(next, true));
   }
 
   private void runPositionRestore(Runnable restore) {
     if (SwingUtilities.isEventDispatchThread() || Thread.holdsLock(this)) {
-      HISTORY_RESTORE_EXECUTOR.execute(
-          () -> {
-            try {
-              restore.run();
-            } catch (RuntimeException failure) {
-              SwingUtilities.invokeLater(() -> showHistoryRestoreFailure(failure));
-            }
-          });
+      handOverPositionRestore(restore);
     } else {
       restore.run();
     }
+  }
+
+  private static void handOverPositionRestore(Runnable restore) {
+    HISTORY_RESTORE_EXECUTOR.execute(
+        () -> {
+          try {
+            restore.run();
+          } catch (RuntimeException failure) {
+            SwingUtilities.invokeLater(() -> showHistoryRestoreFailure(failure));
+          }
+        });
   }
 
   void restoreHistoryNodeExact(BoardHistoryNode node) {
@@ -4234,7 +4333,7 @@ public class Board {
     HistoryNavigationRestore restore;
     synchronized (this) {
       if (!submitOrdinaryEngineForwarding(engine, () -> true)) return;
-      boolean resumePonder = engine.isPondering();
+      boolean resumePonder = isAnalysingOrRestoring(engine);
       ExactSnapshotEngineRestore.PreparedRestore exact =
           ExactSnapshotEngineRestore.prepare(
                   engine.captureHistoryNavigationExactSnapshotRestoreAdmission(mirror), node)
@@ -4254,10 +4353,7 @@ public class Board {
               exact::discard,
               resumePonder ? engine::ponder : null);
     }
-    runPositionRestore(
-        () -> {
-          if (!restore.execute()) restore.applySuccessfulDisposition();
-        });
+    submitPositionRestore(restore);
   }
 
   private void restoreEnginePosition(
@@ -4271,7 +4367,7 @@ public class Board {
     HistoryNavigationRestore restore;
     synchronized (this) {
       if (!submitOrdinaryEngineForwarding(engine, () -> true)) return;
-      boolean resumePonder = engine.isPondering();
+      boolean resumePonder = isAnalysingOrRestoring(engine);
       Optional<ExactSnapshotEngineRestore.PreparedRestore> exact =
           fromRoot
               ? Optional.empty()
@@ -4306,10 +4402,7 @@ public class Board {
               discard,
               disposition);
     }
-    runPositionRestore(
-        () -> {
-          if (!restore.execute()) restore.applySuccessfulDisposition();
-        });
+    submitPositionRestore(restore);
   }
 
   private void replayMovesToEngine(Leelaz engine, ArrayList<Movelist> moves) {
@@ -4807,10 +4900,7 @@ public class Board {
         clearPressStoneInfo(null);
       }
       if (restore != null) {
-        runPositionRestore(
-            () -> {
-              if (!restore.execute()) restore.applySuccessfulDisposition();
-            });
+        submitPositionRestore(restore);
       }
       modifyEnd();
       if (Lizzie.frame != null) Lizzie.frame.refresh();
