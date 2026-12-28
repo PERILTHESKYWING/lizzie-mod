@@ -4932,15 +4932,13 @@ public class Board {
   /** Deletes the side branch shown, from where it leaves its line; never the main line. */
   public void deleteBranch() {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
-    if (history.getCurrentHistoryNode().isMainTrunk()) return;
-    int originalMoveNumber = history.getMoveNumber();
+    BoardHistoryNode shown = history.getCurrentHistoryNode();
+    if (shown.isMainTrunk()) return;
     undoToChildOfPreviousWithVariation();
-    int moveNumberBeforeOperation = history.getMoveNumber();
+    BoardHistoryNode top = history.getCurrentHistoryNode();
     deleteMove();
-    boolean canceled = (history.getMoveNumber() == moveNumberBeforeOperation);
-    if (canceled) {
-      goToMoveNumber(originalMoveNumber);
-    }
+    boolean canceled = history.getCurrentHistoryNode() == top;
+    if (canceled) moveToAnyPosition(shown);
     Lizzie.board.clearNodeInfo(Lizzie.board.getHistory().getStart());
     Lizzie.board.setMovelistAll();
   }
