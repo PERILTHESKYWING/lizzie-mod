@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.BoardFight;
+import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
