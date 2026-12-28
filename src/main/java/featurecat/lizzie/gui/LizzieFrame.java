@@ -9413,7 +9413,7 @@ public class LizzieFrame extends JFrame {
         if (blackorwhite == 0) Lizzie.board.place(coords[0], coords[1]);
         if (blackorwhite == 1) Lizzie.board.place(coords[0], coords[1], Stone.BLACK);
         if (blackorwhite == 2) Lizzie.board.place(coords[0], coords[1], Stone.WHITE);
-      } else if (Lizzie.config.allowDrag) {
+      } else if (GameEditGuard.stonesMove(this)) {
         setDragStartInfo(coords, false);
       }
       //  if (Lizzie.board.inAnalysisMode()) Lizzie.board.toggleAnalysis();

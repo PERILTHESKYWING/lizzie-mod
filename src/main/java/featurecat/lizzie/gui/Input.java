@@ -175,11 +175,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
     }
     if (!SwingUtilities.isMiddleMouseButton(e)
         && Draggedmode
-        && !Lizzie.frame.isTrying
-        && !LizzieFrame.urlSgf
-        && !Lizzie.frame.isPlayingAgainstLeelaz
-        && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-        && Lizzie.config.allowDrag) {
+        && GameEditGuard.stonesMove(Lizzie.frame)) {
       Lizzie.frame.DraggedReleased(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
       return;
     }
@@ -207,12 +203,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
       Lizzie.frame.selectDragged(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
       return;
     }
-    if (Draggedmode
-        && !Lizzie.frame.isTrying
-        && !LizzieFrame.urlSgf
-        && !Lizzie.frame.isPlayingAgainstLeelaz
-        && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-        && Lizzie.config.allowDrag) {
+    if (Draggedmode && GameEditGuard.stonesMove(Lizzie.frame)) {
       Lizzie.frame.DraggedDragged(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
       return;
     }
@@ -226,12 +217,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
       if (selectMode || e.isAltDown()) {
         return;
       }
-      if (Draggedmode
-          && !Lizzie.frame.isTrying
-          && !LizzieFrame.urlSgf
-          && !Lizzie.frame.isPlayingAgainstLeelaz
-          && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-          && Lizzie.config.allowDrag) {
+      if (Draggedmode && GameEditGuard.stonesMove(Lizzie.frame)) {
         Lizzie.frame.DraggedMoved(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
         return;
       }

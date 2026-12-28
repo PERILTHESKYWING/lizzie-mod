@@ -240,4 +240,17 @@ class EngineGameKeysTest {
     assertEquals(Result.DONE, EngineGameTakeBack.run(steps, true, false));
     assertEquals(0, board.game.getMoveNumber());
   }
+
+  @Test
+  void stonesArePickedUpOnlyWhereTheyCanBePutDownAgain() {
+    Lizzie.config.allowDrag = true;
+    assertEquals(false, GameEditGuard.stonesMove(frame));
+    frame.isPlayingAgainstLeelaz = false;
+    assertEquals(true, GameEditGuard.stonesMove(frame));
+    frame.isAnaPlayingAgainstLeelaz = true;
+    assertEquals(false, GameEditGuard.stonesMove(frame));
+    frame.isAnaPlayingAgainstLeelaz = false;
+    frame.isTrying = true;
+    assertEquals(false, GameEditGuard.stonesMove(frame));
+  }
 }

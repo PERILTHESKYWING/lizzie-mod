@@ -26,6 +26,15 @@ final class GameEditGuard {
     return true;
   }
 
+  /** Whether a stone picked up on the board can be put down elsewhere ("allow drag"). */
+  static boolean stonesMove(LizzieFrame frame) {
+    return Lizzie.config.allowDrag
+        && !frame.isTrying
+        && !LizzieFrame.urlSgf
+        && !frame.isPlayingAgainstLeelaz
+        && !frame.isAnaPlayingAgainstLeelaz;
+  }
+
   /** The player is in a game against the engine (not the AI Coach's). */
   static boolean inEngineGame(LizzieFrame frame) {
     return frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz;
