@@ -105,7 +105,10 @@ final class BossPoster extends JPanel {
     int left = board.isVisible() ? board.getX() + board.getWidth() + 16 : 16;
     int width = getWidth() - left - 14;
     write(g, BossWords.name(boss), true, 25, XianjingStyle.PAPER, left, 34);
-    lines(g, about(), 16, XianjingStyle.PAPER, left, 58, width, 3);
+    int room = getHeight() - 14 - 48 - 8 - 42;
+    int size = 17;
+    while (size > 14 && high(g, about(), size, width) > room) size--;
+    lines(g, about(), size, XianjingStyle.PAPER, left, 42 + size, width, 9);
     if (isReady()) {
       keys.put(g, go(), new Rectangle(left, getHeight() - 14 - 48, width, 48), 19, true, fight);
     }
@@ -129,6 +132,11 @@ final class BossPoster extends JPanel {
     }
     if (start == null || start.chance() <= 0) return "";
     return StudyTexts.get("Boss.chance", String.valueOf(Math.round(start.chance() / 10.0)));
+  }
+
+  private static int high(Graphics2D g, String words, int size, int width) {
+    FontMetrics metrics = g.getFontMetrics(StudyUi.font(words, false, size));
+    return Math.round(StudyUi.wrap(metrics, words, width).size() * size * 1.35f);
   }
 
   private static void lines(

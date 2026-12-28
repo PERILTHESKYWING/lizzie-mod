@@ -46,12 +46,9 @@ final class GuardFilms {
     return new Leaves(guard, progress, gift);
   }
 
-  /** The guard has won: it stays where it is, a step closer, and the mist closes the valley. */
-  static BossFilm lost(GuardFigure guard, double progress) {
-    return new Stays(guard, progress);
-  }
-
-  /** The stones that come down: the last ones that are still there, or the ones a game starts with. */
+  /**
+   * The stones that come down: the last ones that are still there, or the ones a game starts with.
+   */
   private static int[] last(Fight fight) {
     GoPosition position = fight.position();
     List<Integer> points = new ArrayList<>();
@@ -202,6 +199,11 @@ final class GuardFilms {
     }
 
     @Override
+    public boolean isLast() {
+      return true;
+    }
+
+    @Override
     public boolean isOver(double now) {
       return true;
     }
@@ -242,39 +244,6 @@ final class GuardFilms {
       g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
       art.draw(g, gift, (int) at.getCenterX() - wide / 2, at.y + at.height - high, wide, high);
       g.setComposite(old);
-    }
-  }
-
-  private static final class Stays implements BossFilm {
-    private final GuardFigure guard;
-    private final double progress;
-
-    Stays(GuardFigure guard, double progress) {
-      this.guard = guard;
-      this.progress = Math.min(0, progress);
-    }
-
-    @Override
-    public int millis() {
-      return 1700;
-    }
-
-    @Override
-    public boolean isOver(double now) {
-      return true;
-    }
-
-    @Override
-    public boolean hasFigure() {
-      return true;
-    }
-
-    @Override
-    public void paint(Graphics2D g, Screen screen, double now) {
-      BossView view = screen.view();
-      BossArt art = screen.art();
-      double closer = StudyMotion.settle(StudyMotion.part(now, 0, 900));
-      guard.paint(g, art, view, new BossFigure.Mood(progress - closer * 0.9, 0, 0, 0));
     }
   }
 

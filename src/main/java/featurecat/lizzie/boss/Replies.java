@@ -52,8 +52,7 @@ final class Replies {
         random);
   }
 
-  private Replies(
-      OpponentStyle style, boolean strongest, Manner manner, DoubleSupplier random) {
+  private Replies(OpponentStyle style, boolean strongest, Manner manner, DoubleSupplier random) {
     this.style = style;
     this.strongest = strongest;
     this.manner = manner;

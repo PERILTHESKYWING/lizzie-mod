@@ -29,8 +29,7 @@ final class BossTales {
   }
 
   private static GuardFigure guard(Boss boss) {
-    return new GuardFigure(
-        boss.id(), GROUND.get(boss), boss == Boss.FOX, boss == Boss.MIRROR);
+    return new GuardFigure(boss.id(), GROUND.get(boss), boss == Boss.FOX, boss == Boss.MIRROR);
   }
 
   /**
@@ -57,11 +56,14 @@ final class BossTales {
     return GuardFilms.entrance(guard, fight);
   }
 
-  /** How it goes when it is beaten, or how it leaves when it has won; null for nothing. */
+  /**
+   * How it goes when it is beaten, or leaves when it has won; null for one who stays where it is,
+   * see {@link BossStage#closer}.
+   */
   static BossFilm end(Fight fight, boolean won) {
     if (fight.boss() != Boss.DRAGON) {
+      if (!won) return null;
       GuardFigure guard = guard(fight.boss());
-      if (!won) return GuardFilms.lost(guard, fight.progress());
       String gift =
           switch (fight.boss()) {
             case MONKEY -> "f-peach";

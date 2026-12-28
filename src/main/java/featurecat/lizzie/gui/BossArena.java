@@ -10,30 +10,30 @@ import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Manner;
 import featurecat.lizzie.boss.Mirror;
 import featurecat.lizzie.boss.RivalFinder;
-import featurecat.lizzie.explorer.OpeningDatabase;
-import featurecat.lizzie.ghost.Ghost;
-import featurecat.lizzie.ghost.GhostMaker;
-import featurecat.lizzie.practice.GameShelf;
-import featurecat.lizzie.study.StudyRank;
-import java.util.EnumSet;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 import featurecat.lizzie.boss.TailFight;
 import featurecat.lizzie.boss.Trick;
 import featurecat.lizzie.boss.TrickFinder;
 import featurecat.lizzie.boss.TrickMaker;
 import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.PlayedGame;
+import featurecat.lizzie.ghost.Ghost;
+import featurecat.lizzie.ghost.GhostMaker;
 import featurecat.lizzie.mygames.MyGame;
+import featurecat.lizzie.practice.GameShelf;
 import featurecat.lizzie.study.StudyEngine;
+import featurecat.lizzie.study.StudyRank;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import org.json.JSONObject;
 import org.slf4j.LoggerFactory;
@@ -48,8 +48,7 @@ final class BossArena {
    * @param chance how many of 100 players of the rank win it, 0 when nobody knows
    * @param from the start as it was found, or null for the Fox
    */
-  record Start(
-      GoPosition position, int last, Set<Integer> target, int chance, Challenge from) {}
+  record Start(GoPosition position, int last, Set<Integer> target, int chance, Challenge from) {}
 
   /** How long KataGo looks at a move of a fight. */
   private static final int VISITS = 100;

@@ -15,8 +15,13 @@ export class Bosses {
     for (const touch of ['pointerdown', 'pointerup']) this.view.addEventListener(touch, wake, true);
   }
 
-  /** The tools' code opens it, see Study.open. */
-  async open() {
+  /** The tools' code opens it, see Study.open; `ready` is kept until the pictures are there. */
+  open() {
+    this.ready = this.come();
+    return this.ready;
+  }
+
+  async come() {
     if (this.shown) return;
     this.shown = true;
     wake();

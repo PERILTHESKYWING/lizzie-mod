@@ -88,7 +88,14 @@ final class BossKeys {
    * @return its width
    */
   int put(
-      Graphics2D g, String words, int x, int y, int height, int size, boolean main, Runnable press) {
+      Graphics2D g,
+      String words,
+      int x,
+      int y,
+      int height,
+      int size,
+      boolean main,
+      Runnable press) {
     int width = width(g, words, size);
     put(g, words, new Rectangle(x, y, width, height), size, main, press);
     return width;

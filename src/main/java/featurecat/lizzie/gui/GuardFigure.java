@@ -24,8 +24,7 @@ final class GuardFigure implements BossFigure {
    * @param up how far up it is then
    * @param small and how much smaller it looks from there
    */
-  record Place(
-      double across, double foot, double size, double back, double up, double small) {}
+  record Place(double across, double foot, double size, double back, double up, double small) {}
 
   private static final int TAILS = 9;
 
@@ -74,7 +73,9 @@ final class GuardFigure implements BossFigure {
     BufferedImage picture = art.picture(scenery());
     double ratio = picture.getWidth() / (double) picture.getHeight();
     double foot = in.y + in.height * 0.93;
-    double high = Math.max(all.height, Math.max(foot / place.foot(), in.getCenterX() / place.across() / ratio));
+    double high =
+        Math.max(
+            all.height, Math.max(foot / place.foot(), in.getCenterX() / place.across() / ratio));
     if (in.width == all.width) high = Math.max(high, all.width / ratio);
     double wide = high * ratio;
     double x = in.getCenterX() - place.across() * wide;
@@ -111,8 +112,7 @@ final class GuardFigure implements BossFigure {
     int wide = high * body.getWidth() / Math.max(1, body.getHeight());
     double x = frame.x + (place.across() + gone * place.back()) * frame.width;
     double y = frame.y + (place.foot() - gone * place.up()) * frame.height;
-    return new Rectangle(
-        (int) Math.round(x - wide / 2.0), (int) Math.round(y - high), wide, high);
+    return new Rectangle((int) Math.round(x - wide / 2.0), (int) Math.round(y - high), wide, high);
   }
 
   /**
@@ -121,13 +121,7 @@ final class GuardFigure implements BossFigure {
    * @param alpha from 0 to 1, how much of it the mist lets through
    */
   void paint(
-      Graphics2D g,
-      BossArt art,
-      Rectangle frame,
-      int scene,
-      String pose,
-      double alpha,
-      Mood mood) {
+      Graphics2D g, BossArt art, Rectangle frame, int scene, String pose, double alpha, Mood mood) {
     if (alpha <= 0 || !art.has("f-" + id + pose)) return;
     Rectangle at = bounds(art, frame, scene, mood);
     double lean = Math.sin(Math.PI * mood.strike()) * 0.07;
@@ -178,8 +172,7 @@ final class GuardFigure implements BossFigure {
       double high,
       double alpha) {
     Graphics2D water = (Graphics2D) g.create();
-    water.setComposite(
-        AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (alpha * 0.42)));
+    water.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (alpha * 0.42)));
     water.translate(0, 2 * (y + high) - high * 0.03);
     water.scale(1, -1);
     put(water, art, "f-" + id + pose, x, y, wide, high, 0);

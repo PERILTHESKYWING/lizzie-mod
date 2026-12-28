@@ -159,8 +159,7 @@ public final class ChallengePool {
    *
    * @param played the ids of the starts played so far, the oldest first
    */
-  public synchronized Optional<Challenge> take(
-      Boss boss, int level, Collection<String> played) {
+  public synchronized Optional<Challenge> take(Boss boss, int level, Collection<String> played) {
     if (boss == Boss.IMMORTAL) {
       return Optional.of(ImmortalStones.challenge(level, 19));
     }
