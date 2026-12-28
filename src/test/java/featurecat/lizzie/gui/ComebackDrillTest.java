@@ -31,11 +31,13 @@ class ComebackDrillTest {
   @TempDir Path folder;
   private FakePracticeDesk desk;
   private volatile double lead = 5;
+  private volatile boolean broken;
 
   @BeforeEach
   void aGameOfThePlayers() throws Exception {
     Path fox = Files.createDirectories(folder.resolve("fox"));
-    StringBuilder sgf = new StringBuilder("(;SZ[19]KM[7.5]RU[Chinese]PB[me]PW[Snowpine]RE[W+R]");
+    StringBuilder sgf =
+        new StringBuilder("(;SZ[19]KM[7.5]RU[Chinese]PB[me]PW[Snowpine]RE[W+R]AW[rs][sr]");
     for (int i = 0; i < 60; i++) {
       sgf.append(i % 2 == 0 ? ";B[" : ";W[");
       sgf.append((char) ('a' + i % 19)).append((char) ('a' + 2 * (i / 19) + 6 * (i % 2)));
@@ -62,6 +64,7 @@ class ComebackDrillTest {
             () ->
                 new FakeEngine(
                     query -> {
+                      if (broken) return new JSONObject().put("error", "out of memory");
                       String only = FakeEngine.only(query);
                       double worth = only.isEmpty() ? 5 : lead;
                       return FakeEngine.answer(
@@ -84,10 +87,20 @@ class ComebackDrillTest {
 
   private static int free(StudyQuery position) {
     GoPosition board = position.position();
-    return IntStream.range(0, 361)
-        .filter(p -> board.get(p) == GoPosition.EMPTY)
-        .findFirst()
-        .getAsInt();
+    return IntStream.range(0, 361).filter(board::isLegal).findFirst().getAsInt();
+  }
+
+  @Test
+  void aPointThatCannotBePlayedIsNoAnswer() throws Exception {
+    ComebackDrill drill = drill(DAY.plusDays(8));
+    GoPosition board = drill.now().position();
+    int suicide =
+        IntStream.range(0, 361)
+            .filter(p -> board.get(p) == GoPosition.EMPTY && !board.isLegal(p))
+            .findFirst()
+            .orElseThrow();
+    run(() -> drill.clicked(suicide));
+    assertEquals(ComebackDrill.Stage.ASKING, drill.stage(), "KataGo would find it as good as any");
   }
 
   @Test
@@ -122,6 +135,21 @@ class ComebackDrillTest {
     assertTrue(drill.detail().contains(ComebackDrill.day(DAY.plusDays(15))));
     assertEquals(1, desk.answers().of(Comebacks.KIND).size());
     assertFalse(desk.answers().of(Comebacks.KIND).get(0).ok());
+  }
+
+  @Test
+  void aMoveKataGoCouldNotJudgeComesOffTheBoard() throws Exception {
+    broken = true;
+    Clock clock =
+        Clock.fixed(DAY.plusDays(8).atTime(9, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    PracticeBoard board = get(() -> new PracticeBoard(desk));
+    ComebackDrill drill = get(() -> new ComebackDrill(desk, board, clock));
+    run(drill::opened);
+    int point = free(drill.now());
+    run(() -> drill.clicked(point));
+    until(() -> drill.stage() == ComebackDrill.Stage.ASKING);
+    assertEquals(GoPosition.EMPTY, get(() -> board.position().get(point)));
+    assertTrue(desk.answers().of(Comebacks.KIND).isEmpty());
   }
 
   @Test

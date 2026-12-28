@@ -8,6 +8,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -500,20 +502,16 @@ public class RightClickMenu extends JPopupMenu {
     Lizzie.frame.refresh();
   }
 
+  /** The points of a list without this one. */
+  static String without(String points, String point) {
+    List<String> left = new ArrayList<>(List.of(points.trim().split(",")));
+    left.remove(point);
+    return String.join(",", left);
+  }
+
   private void allow3() {
-    String newCoords = "";
-    String[] params = LizzieFrame.allowcoords.trim().split(",");
-    String coordsHere =
-        Board.convertCoordinatesToName(RightClickMenu.coords[0], RightClickMenu.coords[1]);
-    boolean first = true;
-    for (String coords : params) {
-      if (!coordsHere.equals(coords)) {
-        if (first) newCoords = coords;
-        else newCoords += "," + coords;
-        first = false;
-      }
-    }
-    LizzieFrame.allowcoords = newCoords;
+    LizzieFrame.allowcoords =
+        without(LizzieFrame.allowcoords, Board.convertCoordinatesToName(coords[0], coords[1]));
     LizzieFrame.isforcing = true;
     LizzieFrame.isallow = true;
     LizzieFrame.avoidcoords = "";

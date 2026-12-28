@@ -818,6 +818,15 @@ public class Board {
     tempmovelist = new ArrayList<Movelist>();
   }
 
+  /** Clears the board on the player's wish: Undo brings the game back, with its names. */
+  public void clearByHand() {
+    boolean nothingThere = history.isEmptyBoard() && history.noStoneBoard();
+    EditUndoHistory steps = editUndo().copy();
+    if (!nothingThere) captureEditState().ifPresent(steps::beforeEdit);
+    clear(false);
+    editUndo = steps;
+  }
+
   public void clearEditStuff() {
     editUndo().clear();
     tempmovelist.clear();
@@ -4265,7 +4274,7 @@ public class Board {
   /** A newer position went to the engine before it had this one: nothing is wrong with it. */
   private boolean wasOvertaken(HistoryNavigationRestore restore) {
     return restore != null
-        && !restore.capturedPrimaryIsCurrent()
+        && (!restore.capturedPrimaryIsCurrent() || restore.positionRestore.wasOvertaken())
         && isCapturedPrimaryReady(restore.primaryEngine);
   }
 
@@ -4532,6 +4541,8 @@ public class Board {
   public boolean goToMoveNumberHelper(int moveNumber, boolean withinBranch) {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectHistoryNavigation()) return false;
     if (engineGamePlaying()) return false;
+    LizzieFrame window = Lizzie.frame;
+    if (window.isPlayingAgainstLeelaz || window.isAnaPlayingAgainstLeelaz) return false;
     if (Lizzie.config.noRefreshOnMouseMove) {
       LizzieFrame.boardRenderer.clearBranch();
       if (Lizzie.config.isDoubleEngineMode()) LizzieFrame.boardRenderer2.clearBranch();
@@ -4545,7 +4556,7 @@ public class Board {
     }
     if (moved) {
       clearAfterMove();
-      Lizzie.frame.refresh();
+      window.refresh();
     }
     return moved;
   }
@@ -4953,23 +4964,24 @@ public class Board {
     setMovelistAll();
   }
 
+  /** The moves after this one go too: asks first. Never under the board's lock. */
+  boolean mayDeleteMoves() {
+    return JOptionPane.showConfirmDialog(
+            Lizzie.frame,
+            Lizzie.resourceBundle.getString("LizzieFrame.deleteMoves"),
+            Lizzie.resourceBundle.getString("LizzieFrame.delete"),
+            JOptionPane.OK_CANCEL_OPTION)
+        == JOptionPane.OK_OPTION;
+  }
+
   public void deleteMove() {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
+    BoardHistoryNode asked = history.getCurrentHistoryNode();
+    if (asked.next(true).isPresent() && !mayDeleteMoves()) return;
     EngineForwardingPlan forwarding = EngineForwardingPlan.none();
     synchronized (this) {
       BoardHistoryNode currentNode = history.getCurrentHistoryNode();
-      if (currentNode.next(true).isPresent()) {
-        // Will delete more than one move, ask for confirmation
-        int ret =
-            JOptionPane.showConfirmDialog(
-                Lizzie.frame,
-                Lizzie.resourceBundle.getString("LizzieFrame.deleteMoves"),
-                Lizzie.resourceBundle.getString("LizzieFrame.delete"),
-                JOptionPane.OK_CANCEL_OPTION);
-        if (ret != JOptionPane.OK_OPTION) {
-          return;
-        }
-      }
+      if (currentNode != asked) return; // another move came on the board meanwhile
       saveListForEdit();
       if (currentNode.previous().isPresent()) {
         BoardHistoryNode pre = currentNode.previous().get();

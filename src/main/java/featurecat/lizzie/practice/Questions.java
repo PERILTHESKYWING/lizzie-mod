@@ -41,9 +41,24 @@ public final class Questions {
     this.random = random;
   }
 
-  /** The position after {@code moves} of the game's moves, as a question for KataGo. */
+  /**
+   * The position after {@code moves} of the game's moves, as a question for KataGo. The last one
+   * goes along as a move, or KataGo would not know that a ko was just taken and take it back.
+   */
   public static StudyQuery query(PlayedGame game, int moves) {
-    return StudyQuery.of(game.after(moves), rules(game.info()), game.komi(6.5));
+    String rules = rules(game.info());
+    double komi = game.komi(6.5);
+    GoPosition now = game.after(moves);
+    if (moves > 0) {
+      GoPosition before = game.after(moves - 1);
+      int last = game.moves()[moves - 1];
+      // Someone who plays twice in a row is no line of moves for KataGo.
+      if (before.isLegal(last) && before.isBlackToMove() != now.isBlackToMove()) {
+        return StudyQuery.of(before, rules, komi)
+            .play(StudyQuery.name(last, now.width(), now.height()));
+      }
+    }
+    return StudyQuery.of(now, rules, komi);
   }
 
   private static String rules(GameMetadata info) {

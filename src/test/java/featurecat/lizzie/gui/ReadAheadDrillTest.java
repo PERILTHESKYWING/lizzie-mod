@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ReadAheadDrillTest {
   @TempDir Path folder;
+  private final AtomicInteger starts = new AtomicInteger();
   private FakePracticeDesk desk;
   private ReadAheadDrill drill;
 
@@ -37,6 +38,7 @@ class ReadAheadDrillTest {
         new FakePracticeDesk(
             folder,
             () -> {
+              starts.incrementAndGet();
               throw new IOException("no engine here");
             });
     drill = get(() -> new ReadAheadDrill(desk, new PracticeBoard(desk), new Random(2)));
@@ -97,6 +99,18 @@ class ReadAheadDrillTest {
     assertTrue(kept.get(0).game().startsWith("classic-"));
   }
 
+  @Test
+  void anEngineThatFailedIsAskedAgainWithTheNextQuestion() throws Exception {
+    until(() -> starts.get() > 0);
+    run(() -> {}); // what failed has been heard
+    for (int i = 0; i < 3; i++) {
+      int before = starts.get();
+      run(() -> answer(true));
+      next();
+      until(() -> starts.get() > before);
+    }
+  }
+
   /** Sixty moves that jump from side to side: nothing in them to read. */
   private static String dull() {
     StringBuilder sgf = new StringBuilder("(;GM[1]SZ[19]KM[6.5]");
@@ -109,8 +123,7 @@ class ReadAheadDrillTest {
   }
 
   @Test
-  void looksOnWhenTheFirstGamesHaveNothingToRead() throws Exception {
-    AtomicInteger read = new AtomicInteger();
+  void aLibraryWithNothingToReadIsNotSearchedForEver() throws Exception {
     GameMetadata info =
         new GameMetadata("a", "b", "", "", "", "", "", "", "", 19, 19, "", 6.5, 0, "f.sgf");
     FakePracticeDesk other =
@@ -127,14 +140,14 @@ class ReadAheadDrillTest {
 
               @Override
               public String record(int id) {
-                return read.incrementAndGet() <= 60 ? dull() : null; // then the app's own games
+                return dull();
               }
             });
     ReadAheadDrill own =
         get(() -> new ReadAheadDrill(other, new PracticeBoard(other), new Random(2)));
     run(own::opened);
     until(() -> own.reading() != null);
-    assertTrue(read.get() > 60);
+    assertTrue(own.reading().game().id().startsWith("classic-"));
     run(own::closed);
     other.close();
   }

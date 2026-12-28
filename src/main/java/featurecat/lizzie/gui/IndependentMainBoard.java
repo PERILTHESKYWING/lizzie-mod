@@ -401,12 +401,7 @@ public class IndependentMainBoard extends JFrame {
               selectDragged(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
               return;
             }
-            if (Draggedmode
-                && !Lizzie.frame.isTrying
-                && !LizzieFrame.urlSgf
-                && !Lizzie.frame.isPlayingAgainstLeelaz
-                && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-                && Lizzie.config.allowDrag) {
+            if (Draggedmode && GameEditGuard.stonesMove(Lizzie.frame)) {
               DraggedDragged(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
               return;
             }
@@ -489,11 +484,7 @@ public class IndependentMainBoard extends JFrame {
             }
             if (!SwingUtilities.isMiddleMouseButton(e)
                 && Draggedmode
-                && !Lizzie.frame.isTrying
-                && !LizzieFrame.urlSgf
-                && !Lizzie.frame.isPlayingAgainstLeelaz
-                && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-                && Lizzie.config.allowDrag) {
+                && GameEditGuard.stonesMove(Lizzie.frame)) {
               DraggedReleased(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
               return;
             }
@@ -522,12 +513,7 @@ public class IndependentMainBoard extends JFrame {
                 Lizzie.board.clearPressStoneInfo(null);
                 return;
               }
-              if (Draggedmode
-                  && !Lizzie.frame.isTrying
-                  && !LizzieFrame.urlSgf
-                  && !Lizzie.frame.isPlayingAgainstLeelaz
-                  && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-                  && Lizzie.config.allowDrag) {
+              if (Draggedmode && GameEditGuard.stonesMove(Lizzie.frame)) {
                 DraggedMoved(x, y);
                 Lizzie.board.clearPressStoneInfo(null);
                 return;
@@ -866,14 +852,8 @@ public class IndependentMainBoard extends JFrame {
         if (Lizzie.frame.blackorwhite == 0) Lizzie.board.place(coords[0], coords[1]);
         if (Lizzie.frame.blackorwhite == 1) Lizzie.board.place(coords[0], coords[1], Stone.BLACK);
         if (Lizzie.frame.blackorwhite == 2) Lizzie.board.place(coords[0], coords[1], Stone.WHITE);
-      } else if (Lizzie.config.allowDrag) {
-        startcoords[0] = coords[0];
-        startcoords[1] = coords[1];
-        draggedstone = Lizzie.board.getstonestat(coords);
-        if (draggedstone == Stone.BLACK || draggedstone == Stone.WHITE) {
-          draggedCoords = coords;
-          Draggedmode = true;
-        }
+      } else if (GameEditGuard.stonesMove(Lizzie.frame)) {
+        setDragStartInfo(coords, false);
       }
       //  if (Lizzie.board.inAnalysisMode()) Lizzie.board.toggleAnalysis();
       if (!Lizzie.frame.isPlayingAgainstLeelaz

@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.util.DigitOnlyFilter;
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -14,8 +15,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
-import javax.swing.text.AttributeSet;
-import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.InternationalFormatter;
 
@@ -80,18 +79,8 @@ public class SetReplayTime extends JDialog {
     setLocationRelativeTo(getOwner());
   }
 
-  private class DigitOnlyFilter extends DocumentFilter {
-    @Override
-    public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
-        throws BadLocationException {
-      String newStr = string != null ? string.replaceAll("\\D++", "") : "";
-      if (!newStr.isEmpty()) {
-        fb.insertString(offset, newStr, attr);
-      }
-    }
-  }
-
   private void applyChange() {
+    if (time.getText().isBlank()) return;
     replaytime = txtFieldValue(time);
     Lizzie.config.replayBranchIntervalSeconds = replaytime / 1000.0;
     Lizzie.config.uiConfig.put("replay-branch-interval-seconds", replaytime / 1000.0);

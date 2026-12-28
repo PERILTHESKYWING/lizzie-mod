@@ -144,9 +144,20 @@ final class FunctionSearchController implements KeyEventDispatcher {
     if (reason != null) return reason;
     if (entry.targetType() != FunctionCatalog.TargetType.ACTION) return null;
     javax.swing.JComponent control = currentActionTarget(id);
-    return control instanceof javax.swing.AbstractButton target && !target.isEnabled()
+    return control instanceof javax.swing.AbstractButton target && isLocked(target)
         ? "FunctionSearch.unavailable.context"
         : null;
+  }
+
+  /** Greyed out itself, or in a menu that is, as the engines' menu is during an engine game. */
+  static boolean isLocked(java.awt.Component item) {
+    if (!item.isEnabled()) return true;
+    java.awt.Component at = item;
+    while (at != null) {
+      if (at instanceof javax.swing.JMenu menu && !menu.isEnabled()) return true;
+      at = at instanceof javax.swing.JPopupMenu popup ? popup.getInvoker() : at.getParent();
+    }
+    return false;
   }
 
   private javax.swing.JComponent currentActionTarget(String id) {

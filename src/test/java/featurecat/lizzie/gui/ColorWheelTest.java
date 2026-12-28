@@ -50,4 +50,11 @@ class ColorWheelTest {
         new BufferedImage(ColorWheel.SIZE, ColorWheel.SIZE, BufferedImage.TYPE_INT_ARGB);
     w.paint(img.createGraphics()); // paints headlessly without errors
   }
+
+  @Test
+  void aTypedColourCountsWithoutEnter() {
+    ColorWheel wheel = new ColorWheel(Color.RED);
+    assertEquals(new Color(0x12AB34), wheel.answer(" #12ab34 "));
+    assertEquals(Color.RED, wheel.answer("#12ab"));
+  }
 }

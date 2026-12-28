@@ -204,6 +204,9 @@ function emptyTable() {
   return 'Press Analyze to see the moves KataGo likes.';
 }
 
+/** Whether the AI did not come to an answer, and waits to be asked again. */
+const failed = () => playing() && !!match.error && !analysis.auto;
+
 function paintStatus() {
   const coming = loading();
   const trouble = analysis.error || (match && match.error);
@@ -220,7 +223,10 @@ function paintStatus() {
   if (!left && !right && match && match.over) left = inWords(kifu.info.result);
   $('lead').textContent = left;
   $('last').textContent = right;
-  $('halt').hidden = !stop;
+  /* a coach that comments has a button of its own for this, see CoachStrip */
+  const again = failed();
+  $('halt').textContent = again ? 'Try again' : 'Stop';
+  $('halt').hidden = !stop && !again;
 }
 
 /* ---- moving through the game ---- */
@@ -446,7 +452,7 @@ async function coached(of) {
   const choices = JSON.parse(study.code.coachChoices());
   of.bot.level = levelOf(of.bot, choices);
   return new Coach(study.code, kifu.current, {
-    bot: of.bot, colour: of.colour, komi: kifu.komi, handicap: kifu.given,
+    bot: of.bot, colour: of.colour, komi: kifu.komi, handicap: kifu.given, from: of.from,
   }, { kept: of.kept, onChange: () => {
     refresh();
     saveSoon();
@@ -476,6 +482,8 @@ function begin(bot, colour, { over = false, kept: known = null, from = kifu.curr
 
 async function finished(what) {
   const { coach } = match;
+  /** The step of the game that Undo takes back, when it is not one from after the end. */
+  match.last = kifu.undone.at(-1);
   kifu.info.result = what.result;
   ended = what.owner || null;
   toolbar();
@@ -570,7 +578,9 @@ async function resign() {
 
 /** Takes back your last move, and the answer to it. */
 function undo() {
-  if (match) {
+  /* a stone tried out after the end of a game is not a move of it: the game stays over */
+  const game = match && match.over && kifu.undone.at(-1) !== match.last ? null : match;
+  if (game) {
     match.stop();
     if (match.over) {
       match.over = false;
@@ -579,7 +589,7 @@ function undo() {
       toolbar();
     }
   }
-  const done = takeBack(kifu, match);
+  const done = takeBack(kifu, game);
   if (!done) note('Nothing to undo.');
   preview = ghost = ended = null;
   after();
@@ -698,7 +708,10 @@ function openGame(game) {
   kept = JSON.stringify(record());
   stored = id;
   /* also when you were looking back at an earlier move: the game stands at its end */
-  if (match && !match.over) match.turn(kifu, kifu.line().pop());
+  if (playing()) {
+    analysis.toggle(match.bot.mode === 'LIVE_ANALYSIS');
+    match.turn(kifu, kifu.line().pop());
+  }
 }
 
 const title = () => {
@@ -948,6 +961,8 @@ const menus = {
       const n = kifu.prune();
       note(n ? `${n} ${n === 1 ? 'branch' : 'branches'} deleted.` : 'This game has no branches.');
       after();
+      /* a game that went on from the middle of a record is a branch of it, and goes on from there again */
+      if (playing() && match.at && !kifu.has(match.at)) match.takenBack(kifu);
     } },
     { label: 'Set as main trunk', off: kifu.onMainLine(), run: () => {
       kifu.promote();
@@ -1105,7 +1120,7 @@ $('control').append(
 );
 
 $('draw').addEventListener('click', () => autoAnalysis());
-$('halt').addEventListener('click', () => analysis.halt());
+$('halt').addEventListener('click', () => (failed() ? match.turn(kifu, match.at) : analysis.halt()));
 $('info').addEventListener('click', changeInfo);
 $('comment').addEventListener('input', () => {
   $('comment').node.comment = $('comment').value;
@@ -1141,7 +1156,16 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('pagehide', () => saveNow());
-new ResizeObserver(() => refresh()).observe($('app'));
+/** All the menus are in one row, also on a phone whose letters are wide. */
+function fitMenus() {
+  const bar = $('menubar');
+  bar.style.fontSize = '';
+  for (let size = 14.5; size >= 11 && bar.scrollWidth > bar.clientWidth; size -= 0.5) bar.style.fontSize = `${size}px`;
+}
+new ResizeObserver(() => {
+  fitMenus();
+  refresh();
+}).observe($('app'));
 /* iOS moves the page up for its keyboard, and may leave it there when the keyboard is gone */
 const level = () => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement ? document.activeElement.tagName : '')) return;

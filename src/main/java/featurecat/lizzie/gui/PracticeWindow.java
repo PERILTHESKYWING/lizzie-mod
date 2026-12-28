@@ -33,6 +33,7 @@ final class PracticeWindow {
   private final KeyEventDispatcher keys = this::typed;
   private Drill drill;
   private boolean listening;
+  private boolean placed;
 
   PracticeWindow(PracticeBoard board, List<Drill> drills) {
     this.board = board;
@@ -79,7 +80,7 @@ final class PracticeWindow {
   void show(Window over) {
     if (!frame.isVisible()) {
       if (over instanceof JFrame main) frame.setIconImages(main.getIconImages());
-      if (frame.getWidth() == 0 || frame.getHeight() == 0) place(over);
+      if (!placed) place(over); // its size is no sign: a minimum size sets it
       listen(true);
       frame.setVisible(true);
       if (drill == null) home();
@@ -137,6 +138,7 @@ final class PracticeWindow {
   }
 
   private void place(Window over) {
+    placed = true;
     GraphicsConfiguration screen =
         over == null ? frame.getGraphicsConfiguration() : over.getGraphicsConfiguration();
     Rectangle room = screen.getBounds();

@@ -23,7 +23,7 @@ test('it tells the desktop\'s coach who plays, and how the game ends', async () 
   const heard = [];
   const code = new Proxy({}, { get: (_, name) => (...values) => heard.push([name, ...values]) });
   const c = new Coach(code, 'root', { bot: { level: 'DAN_3', style: 'solid', mode: 'LIVE_FEEDBACK' }, colour: 2, handicap: 0, komi: 6.5 }, { kept: 'x' });
-  assert.deepEqual(JSON.parse(heard[0][3]), { black: true, level: 'DAN_3', style: 'solid', ghost: '', mode: 'LIVE_FEEDBACK', handicap: 0, komi: 6.5 });
+  assert.deepEqual(JSON.parse(heard[0][3]), { black: true, level: 'DAN_3', style: 'solid', ghost: '', mode: 'LIVE_FEEDBACK', handicap: 0, komi: 6.5, from: 0 });
   assert.equal(heard[0][4], 'x');
   for (const r of ['B+R', 'W+3.5', '0', 'Void']) c.over(r);
   assert.deepEqual(heard.slice(1).map(([, ...v]) => v), [[1, -1], [2, 3.5], [0, -1], [-1, -1]]);

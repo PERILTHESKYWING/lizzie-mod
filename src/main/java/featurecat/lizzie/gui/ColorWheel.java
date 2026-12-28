@@ -240,12 +240,8 @@ final class ColorWheel extends JComponent {
         });
     hex.addActionListener(
         e -> {
-          String t = hex.getText().trim();
-          if (t.matches("#?[0-9A-Fa-f]{6}")) {
-            Color c = new Color(Integer.parseInt(t.replace("#", ""), 16));
-            wheel.setColor(c);
-            preview.setBackground(c);
-          }
+          wheel.setColor(wheel.answer(hex.getText()));
+          preview.setBackground(wheel.getColor());
         });
     JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
     bottom.add(preview);
@@ -264,7 +260,15 @@ final class ColorWheel extends JComponent {
             null,
             options,
             options[0]);
-    return answer == 0 ? wheel.getColor() : null;
+    return answer == 0 ? wheel.answer(hex.getText()) : null;
+  }
+
+  /** What was typed when it is a colour, also when nobody pressed Enter after it. */
+  Color answer(String typed) {
+    String t = typed.trim();
+    return t.matches("#?[0-9A-Fa-f]{6}")
+        ? new Color(Integer.parseInt(t.replace("#", ""), 16))
+        : getColor();
   }
 
   static String hex(Color c) {

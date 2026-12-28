@@ -158,7 +158,7 @@ final class PuzzleDrill implements Drill {
     markPhase();
     score.set((int) Math.round(rating().value()));
     pool.open(this::searched);
-    if (puzzle != null && stage == Stage.ASKING) present();
+    if (puzzle != null && (stage == Stage.ASKING || stage == Stage.JUDGING)) present();
     else next();
   }
 
@@ -254,7 +254,7 @@ final class PuzzleDrill implements Drill {
 
   @Override
   public void clicked(int point) {
-    if (stage != Stage.ASKING || puzzle.position().get(point) != GoPosition.EMPTY) return;
+    if (stage != Stage.ASKING || !puzzle.position().isLegal(point)) return;
     given = point;
     board.ghost(null);
     if (puzzle.right().contains(point)) {
