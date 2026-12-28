@@ -225,7 +225,7 @@ final class RushDrill implements Drill {
 
   @Override
   public void clicked(int point) {
-    if (stage != Stage.PLAYING || puzzle.position().get(point) != GoPosition.EMPTY) return;
+    if (stage != Stage.PLAYING || !puzzle.position().isLegal(point)) return;
     left = remaining();
     stage = Stage.BETWEEN;
     tick.stop();

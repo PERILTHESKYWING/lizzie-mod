@@ -254,7 +254,7 @@ final class PuzzleDrill implements Drill {
 
   @Override
   public void clicked(int point) {
-    if (stage != Stage.ASKING || puzzle.position().get(point) != GoPosition.EMPTY) return;
+    if (stage != Stage.ASKING || !puzzle.position().isLegal(point)) return;
     given = point;
     board.ghost(null);
     if (puzzle.right().contains(point)) {

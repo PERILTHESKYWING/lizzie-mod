@@ -35,7 +35,8 @@ class ComebackDrillTest {
   @BeforeEach
   void aGameOfThePlayers() throws Exception {
     Path fox = Files.createDirectories(folder.resolve("fox"));
-    StringBuilder sgf = new StringBuilder("(;SZ[19]KM[7.5]RU[Chinese]PB[me]PW[Snowpine]RE[W+R]");
+    StringBuilder sgf =
+        new StringBuilder("(;SZ[19]KM[7.5]RU[Chinese]PB[me]PW[Snowpine]RE[W+R]AW[rs][sr]");
     for (int i = 0; i < 60; i++) {
       sgf.append(i % 2 == 0 ? ";B[" : ";W[");
       sgf.append((char) ('a' + i % 19)).append((char) ('a' + 2 * (i / 19) + 6 * (i % 2)));
@@ -84,10 +85,20 @@ class ComebackDrillTest {
 
   private static int free(StudyQuery position) {
     GoPosition board = position.position();
-    return IntStream.range(0, 361)
-        .filter(p -> board.get(p) == GoPosition.EMPTY)
-        .findFirst()
-        .getAsInt();
+    return IntStream.range(0, 361).filter(board::isLegal).findFirst().getAsInt();
+  }
+
+  @Test
+  void aPointThatCannotBePlayedIsNoAnswer() throws Exception {
+    ComebackDrill drill = drill(DAY.plusDays(8));
+    GoPosition board = drill.now().position();
+    int suicide =
+        IntStream.range(0, 361)
+            .filter(p -> board.get(p) == GoPosition.EMPTY && !board.isLegal(p))
+            .findFirst()
+            .orElseThrow();
+    run(() -> drill.clicked(suicide));
+    assertEquals(ComebackDrill.Stage.ASKING, drill.stage(), "KataGo would find it as good as any");
   }
 
   @Test

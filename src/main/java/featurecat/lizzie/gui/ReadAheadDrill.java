@@ -308,6 +308,7 @@ final class ReadAheadDrill implements Drill {
         ask.ask(StudyTexts.get("Study.read.taken"), blackNext());
         return;
       }
+      if (!reading.after().isLegal(point)) return;
       if (reading.isRight(point)) answer(point);
       else judge(point);
     }

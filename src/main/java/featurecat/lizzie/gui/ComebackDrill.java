@@ -230,7 +230,7 @@ final class ComebackDrill implements Drill {
 
   @Override
   public void clicked(int point) {
-    if (stage != Stage.ASKING || now.position().get(point) != GoPosition.EMPTY) return;
+    if (stage != Stage.ASKING || !now.position().isLegal(point)) return;
     String move = StudyQuery.name(point, now.width(), now.height());
     board.ghost(null);
     board.overlay().clear();

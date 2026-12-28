@@ -209,7 +209,7 @@ final class GuessDrill implements Drill {
 
   @Override
   public void clicked(int point) {
-    if (stage != Stage.ASKING || board.position().get(point) != GoPosition.EMPTY) return;
+    if (stage != Stage.ASKING || !game.after(moves).isLegal(point)) return;
     guess = point;
     int played = game.moves()[moves];
     board.ghost(null);

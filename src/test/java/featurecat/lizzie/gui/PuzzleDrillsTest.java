@@ -114,6 +114,69 @@ class PuzzleDrillsTest {
     run(drill::closed);
   }
 
+  /** Moves of Black, White, Black and so on. */
+  private static PlayedGame game(String names) {
+    String[] parts = names.split(" ");
+    int[] moves = new int[parts.length];
+    boolean[] black = new boolean[parts.length];
+    for (int i = 0; i < parts.length; i++) {
+      moves[i] = StudyQuery.point(parts[i], 19, 19);
+      black[i] = i % 2 == 0;
+    }
+    return new PlayedGame("test", GAME.info(), GAME.start(), moves, black);
+  }
+
+  @Test
+  void aPointThatCannotBePlayedIsNoAnswer() throws Exception {
+    // A1 is suicide for Black, and White has just taken the ko at Q10.
+    PlayedGame game = game("P10 A2 Q11 B1 Q9 Q12 C3 R11 C5 S10 C7 R9 R10 Q10 C9");
+    int suicide = StudyQuery.point("A1", 19, 19);
+    int ko = StudyQuery.point("R10", 19, 19);
+    PlayedGame part =
+        new PlayedGame(
+            "test",
+            game.info(),
+            game.start(),
+            java.util.Arrays.copyOf(game.moves(), 14),
+            java.util.Arrays.copyOf(game.black(), 14));
+    Puzzle puzzle =
+        new Puzzle(
+            part,
+            List.of(StudyQuery.point("K10", 19, 19)),
+            List.of("K10"),
+            5,
+            1500,
+            Puzzle.Phase.OPENING,
+            false);
+    PuzzleDrill drill = get(() -> new PuzzleDrill(desk, new PracticeBoard(desk), pool));
+    run(
+        () -> {
+          drill.ask(puzzle);
+          drill.clicked(suicide);
+          drill.clicked(ko);
+        });
+    assertEquals(PuzzleDrill.Stage.ASKING, drill.stage(), "KataGo would find it as good as any");
+    run(() -> drill.clicked(StudyQuery.point("D10", 19, 19)));
+    assertEquals(PuzzleDrill.Stage.JUDGING, drill.stage());
+    run(drill::closed);
+
+    GuessDrill guess = get(() -> new GuessDrill(desk, new PracticeBoard(desk)));
+    run(() -> guess.start(game));
+    for (int moves = 8; moves < 14; moves += 2) {
+      int next = moves + 2;
+      run(guess::opened);
+      run(() -> guess.clicked(game.moves()[guess.moves()]));
+      until(() -> guess.moves() == next);
+    }
+    run(
+        () -> {
+          guess.clicked(suicide);
+          guess.clicked(ko);
+        });
+    assertEquals(GuessDrill.Stage.ASKING, guess.stage());
+    run(guess::closed);
+  }
+
   @Test
   void theRushEndsWithTheTimeOrTheThirdMiss() throws Exception {
     long[] now = {0};
