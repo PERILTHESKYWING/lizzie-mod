@@ -904,7 +904,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.toggleShowMoveAllInBranch();
             Lizzie.frame.refresh();
           }
@@ -921,7 +920,6 @@ public class Menu extends JMenuBar {
 
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.showVarMove = !Lizzie.config.showVarMove;
             Lizzie.config.uiConfig.put("show-var-move", Lizzie.config.showVarMove);
             if (Lizzie.config.showVariationGraph) Lizzie.frame.renderVarTree(0, 0, false, false);
@@ -1660,7 +1658,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             if (LizzieFrame.subBoardRenderer == null) return;
             Lizzie.config.showHeat = false;
             Lizzie.config.subBoardRaw = false;
@@ -1689,7 +1686,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             if (LizzieFrame.subBoardRenderer == null) return;
             Lizzie.config.showHeat = false;
             Lizzie.config.subBoardRaw = true;
@@ -2210,7 +2206,8 @@ public class Menu extends JMenuBar {
             Lizzie.config.showKataGoEstimate = false;
             Lizzie.config.uiConfig.put("show-katago-estimate", Lizzie.config.showKataGoEstimate);
             Lizzie.frame.clearKataEstimate();
-            if (Lizzie.leelaz != null) Lizzie.leelaz.ponder();
+            Leelaz engine = Lizzie.leelaz;
+            if (engine != null && engine.isPondering()) engine.ponder();
             Lizzie.frame.refresh();
           }
         });
@@ -2234,9 +2231,10 @@ public class Menu extends JMenuBar {
                   "show-katago-estimate-onsubbord", Lizzie.config.showKataGoEstimateOnSubbord);
               Lizzie.config.uiConfig.put(
                   "show-katago-estimate-onmainboard", Lizzie.config.showKataGoEstimateOnMainbord);
-              Lizzie.frame.clearKataEstimate();
             }
-            if (Lizzie.leelaz != null) Lizzie.leelaz.ponder();
+            Lizzie.frame.clearKataEstimate();
+            Leelaz engine = Lizzie.leelaz;
+            if (engine != null && engine.isPondering()) engine.ponder();
             Lizzie.frame.refresh();
           }
         });
@@ -3153,6 +3151,7 @@ public class Menu extends JMenuBar {
             LizzieFrame frame = Lizzie.frame;
             scoreGame.setState(frame.isInScoreMode);
             breakGame.setEnabled(frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz);
+            continueGameAgainstAi.setEnabled(!EngineManager.isEmpty);
           }
 
           @Override
@@ -3297,8 +3296,8 @@ public class Menu extends JMenuBar {
         new JFontMenuItem(resourceBundle.getString("Menu.game.continueLadder"));
     continueLadder.addActionListener(
         new ActionListener() {
-          @Override
           public void actionPerformed(ActionEvent e) {
+            if (GameEditGuard.gameFirst()) return;
             if (Lizzie.board.continueLadder() == 0)
               JOptionPane.showMessageDialog(
                   Lizzie.frame,
@@ -3473,7 +3472,8 @@ public class Menu extends JMenuBar {
     showHeatmap.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (!GameEditGuard.analysisHidden()) Lizzie.leelaz.toggleHeatmap(false);
+            if (GameEditGuard.analysisHidden() || GameEditGuard.engineGameFirst()) return;
+            Lizzie.leelaz.toggleHeatmap(false);
           }
         });
     analyzeMenu.add(showHeatmap);

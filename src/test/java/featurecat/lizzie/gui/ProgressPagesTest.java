@@ -13,6 +13,7 @@ import featurecat.lizzie.rating.FakeKataGo;
 import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -20,8 +21,10 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -210,6 +213,49 @@ class ProgressPagesTest {
   }
 
   @Test
+  void oneGameOnOneDayIsNotCountedAsMany() throws Exception {
+    Progress p = progress(List.of(game(1, TODAY, "Lee")));
+    onEvents(
+        () -> {
+          ProgressMonthPage month = new ProgressMonthPage(host, (shown, board) -> {});
+          month.show(p);
+          assertTrue(said(month).contains("Played or trained on 1 day"));
+          ProgressGraphsPage graphs = new ProgressGraphsPage(host);
+          graphs.show(p);
+          assertTrue(said(graphs).contains("Averages over 1 game"));
+          ProgressPlayersPage players = players(some());
+          players.people(withoutRecord(people(some(), 0, Set.of()), 1));
+          assertTrue(said(players).stream().anyMatch(t -> t.startsWith("1 game has no moves")));
+          month.leave();
+          graphs.leave();
+        });
+  }
+
+  private static ProgressPeople withoutRecord(ProgressPeople p, int games) {
+    return new ProgressPeople(
+        p.all(),
+        p.kifus(),
+        p.ticked(),
+        p.depth(),
+        p.sort(),
+        p.games(),
+        p.graded(),
+        p.waiting(),
+        games,
+        p.joined(),
+        p.me(),
+        p.hung(),
+        p.tracks());
+  }
+
+  private static List<String> said(ProgressPage page) {
+    page.setSize(924, page.heightFor(924));
+    TextProbe seen = new TextProbe();
+    page.paint(seen);
+    return seen.texts.stream().map(TextProbe.Text::words).toList();
+  }
+
+  @Test
   void aTitlesShapeIsNotLaidAgainAtEveryGradedGame() throws Exception {
     Progress p = progress(some());
     onEvents(
@@ -379,6 +425,33 @@ class ProgressPagesTest {
           }
           assertTrue(laidOutAgain(page, () -> page.click(before(page), 1)));
           assertTrue(page.heightFor(924) < many, "three games need less");
+        });
+  }
+
+  @Test
+  void theAchievementsOfAMonthAreNamedOnlyWhereTheyAre() throws Exception {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    for (int i = 0; i < 12; i++) games.add(game(i + 1, TODAY.minusDays(12 - i), "Lee"));
+    Games.since(dir.resolve("progress"), "me", TODAY.minusDays(20));
+    Progress p = progress(games);
+    onEvents(
+        () -> {
+          ProgressMonthPage page = new ProgressMonthPage(host, (month, board) -> {});
+          page.show(p);
+          placed(page, 924);
+          page.paint(
+              new BufferedImage(924, page.getHeight(), BufferedImage.TYPE_INT_RGB)
+                  .createGraphics());
+          Map<String, Rectangle> named = new HashMap<>();
+          for (int y = 0; y < page.getHeight(); y += 4) {
+            for (int x = 0; x < 924; x += 4) {
+              page.point(new Point(x, y));
+              if (page.getToolTipText() == null) continue;
+              named.merge(page.getToolTipText(), new Rectangle(x, y, 1, 1), Rectangle::union);
+            }
+          }
+          assertFalse(named.isEmpty());
+          named.forEach((name, at) -> assertTrue(at.height <= 92, name + " is named at " + at));
         });
   }
 

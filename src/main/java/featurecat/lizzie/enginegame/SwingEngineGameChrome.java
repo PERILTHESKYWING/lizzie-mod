@@ -56,7 +56,11 @@ public class SwingEngineGameChrome implements EngineGameChrome {
           menu.toggleDoubleMenuGameStatus();
         }
       }
-      case START_FAILED, USER_STOPPED, BATCH_ENDED, LATER_GAME_FAILED -> applyIdle(toolbar, menu);
+      case START_FAILED, USER_STOPPED, BATCH_ENDED -> applyIdle(toolbar, menu);
+      case LATER_GAME_FAILED -> {
+        applyIdle(toolbar, menu);
+        Utils.showMsgNoModal(text("EngineGame.brokeOff", ""));
+      }
       case PARAMETERS_CHANGED -> {
         if (menu != null
             && !Lizzie.engineGame.ordinaryParametersHidden()

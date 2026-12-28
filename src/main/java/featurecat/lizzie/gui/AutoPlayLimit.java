@@ -1,30 +1,25 @@
 package featurecat.lizzie.gui;
 
-import javax.swing.JCheckBox;
-import javax.swing.JTextField;
+import javax.swing.AbstractButton;
+import javax.swing.text.JTextComponent;
 
-/**
- * When the engine plays its move in a game on its analysis: after a time, or a number of visits. A
- * limit counts only when it is ticked and has a number: the toolbar's time limit starts out ticked
- * with an empty field, and with nothing but that the engine would think for ever.
- */
+/** When the engine plays its move in an analyze-mode game: after so much time or so many visits. */
 final class AutoPlayLimit {
   private AutoPlayLimit() {}
 
-  /** Gives the engine {@code seconds} a move when no limit is set. */
-  static void ensure(BottomToolbar toolbar, int seconds) {
-    if (isSet(toolbar.chkAutoPlayTime, toolbar.txtAutoPlayTime)
-        || isSet(toolbar.chkAutoPlayPlayouts, toolbar.txtAutoPlayPlayouts)
-        || isSet(toolbar.chkAutoPlayFirstPlayouts, toolbar.txtAutoPlayFirstPlayouts)) return;
-    toolbar.txtAutoPlayTime.setText(String.valueOf(Math.max(1, seconds)));
-    toolbar.chkAutoPlayTime.setSelected(true);
+  /** Without any limit the engine only analyses: its move never comes. */
+  static boolean isSet(BottomToolbar toolbar) {
+    return counts(toolbar.chkAutoPlayTime, toolbar.txtAutoPlayTime)
+        || counts(toolbar.chkAutoPlayPlayouts, toolbar.txtAutoPlayPlayouts)
+        || counts(toolbar.chkAutoPlayFirstPlayouts, toolbar.txtAutoPlayFirstPlayouts);
   }
 
-  private static boolean isSet(JCheckBox ticked, JTextField number) {
-    if (!ticked.isSelected()) return false;
+  /** A ticked box with nothing typed next to it, as in a new installation, is no limit. */
+  private static boolean counts(AbstractButton used, JTextComponent limit) {
+    if (!used.isSelected()) return false;
     try {
-      return Integer.parseInt(number.getText().replace(" ", "")) > 0;
-    } catch (NumberFormatException notANumber) {
+      return Integer.parseInt(limit.getText().replace(" ", "")) > 0;
+    } catch (NumberFormatException e) {
       return false;
     }
   }

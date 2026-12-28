@@ -126,7 +126,7 @@ public class InputIndependentMainBoard implements KeyListener {
         if (controlIsPressed(e)) {
           // Ctrl+E shared to the retired lizzieyzy.cn service; it stays unbound.
         } else if (e.isAltDown()) {
-          if (!GameEditGuard.coachFirst()) Lizzie.frame.startEngineGameDialog();
+          if (!GameEditGuard.coachPlays()) Lizzie.frame.startEngineGameDialog();
         } else if (e.isShiftDown()) {
           Lizzie.frame.openTsumego();
         } else Lizzie.frame.toggleGtpConsole();
@@ -216,7 +216,7 @@ public class InputIndependentMainBoard implements KeyListener {
         }
         break;
       case VK_N:
-        if (GameEditGuard.coachFirst()) break;
+        if (GameEditGuard.coachPlays()) break;
         if (e.isAltDown() && !Lizzie.leelaz.noAnalyze) {
           Lizzie.frame.startAnalyzeGameDialog();
         } else {
