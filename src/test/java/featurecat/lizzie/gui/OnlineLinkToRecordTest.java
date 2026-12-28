@@ -82,6 +82,19 @@ class OnlineLinkToRecordTest {
   }
 
   @Test
+  void aGameThatIsFollowedGoesOnWhenTheLinkIsWrong() throws Exception {
+    Field followed = OnlineDialog.class.getDeclaredField("type");
+    followed.setAccessible(true);
+    followed.set(dialog, 6);
+    LizzieFrame.urlSgf = true;
+
+    open("hello world");
+
+    assertEquals(6, followed.get(dialog), "still the kind of game that is followed");
+    assertTrue(LizzieFrame.urlSgf);
+  }
+
+  @Test
   void aPageThatIsNoRecordLeavesTheGameAlone() throws Exception {
     open(serve("<html><body>not here</body></html>"));
     assertTrue(frame.said.get(20, TimeUnit.SECONDS).startsWith("failed KifuLoad.failed"));

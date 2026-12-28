@@ -407,19 +407,19 @@ public class OnlineDialog extends JDialog {
 
   private void applyChange() {
     if (OgsKifuImport.tryOpen(this, txtUrl.getText())) return;
-    //
+    int found = checkUrl();
+    if (found == TYPE_RECORD) { // a game that is followed now goes on until the record is there
+      openRecord(ajaxUrl);
+      return;
+    }
     if (LizzieFrame.urlSgf) {
       if (client != null && client.isOpen()) {
         client.close();
         client = null;
       }
     }
-    type = checkUrl();
+    type = found;
     isStoped = false;
-    if (type == TYPE_RECORD) {
-      openRecord(ajaxUrl);
-      return;
-    }
     chineseRule = 1;
     chineseFlag = false;
     firstTime = true;
