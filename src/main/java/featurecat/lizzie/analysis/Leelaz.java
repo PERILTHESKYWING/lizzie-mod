@@ -375,9 +375,6 @@ public class Leelaz {
   private AnalysisSummaryBatch previousAnalysisSummaryBatch;
   private boolean underPonder = false;
   public boolean canGetSummaryInfo = false;
-  // public boolean canGetChatInfo = false;
-  // public boolean canGetGenmoveInfoGen = false;
-  // public boolean getGenmoveInfoPrevious= false;
 
   private boolean isPondering;
   long startPonderTime;
@@ -455,15 +452,11 @@ public class Leelaz {
   public String engineCommand;
   private List<String> commands;
   private boolean directLocalSnapshotFileAccessForTest;
-  //	private String currentWeightFile = "";
-  //	private String currentWeight = "";
-  // public boolean switching = false;
   private int currentEngineN = -1;
   private ScheduledExecutorService executor;
   private ScheduledExecutorService executorErr;
   ArrayList<Double> tempcount = new ArrayList<Double>();
   // dynamic komi and opponent komi as reported by dynamic-komi version of leelaz
-  //	private float dynamicKomi = Float.NaN;
   //	private float dynamicOppKomi = Float.NaN;
 
   public int version = -1;
@@ -21897,6 +21890,13 @@ public class Leelaz {
                 if (onFailure != null) onFailure.accept(detail);
               })
           .start();
+    }
+
+    /** The engine is well, a newer position just went to it (or is about to) before this one. */
+    public boolean wasOvertaken() {
+      return authority.engine.currentReaderStreamBinding() == authority.binding
+          && !authority.binding.terminated
+          && !authority.isCurrent();
     }
 
     /** Retires an owner capture that will not dispatch or complete. */

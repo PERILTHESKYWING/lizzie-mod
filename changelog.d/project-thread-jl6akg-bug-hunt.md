@@ -1,4 +1,4 @@
-- Bug hunt over the whole app and the phone app: 114 fixes.
+- Bug hunt over the whole app and the phone app: 206 fixes.
   - Progress: After a crash while saving, Progress keeps every earlier training answer and grade, and the next answer is no longer lost.
   - Progress: Joining two of your names no longer resets your points, title and achievements in Progress.
   - Progress: The last seven days in Progress no longer show a rest day as missed when your row of days goes on.
@@ -24,6 +24,9 @@
   - Progress: The Players list in Progress no longer draws a rising or falling line from only two or three graded games.
   - Progress: Progress: on the overview a long opponent's name is cut instead of being written over the line next to it.
   - Progress: Progress: hanging a player on the wall shows the plate falling into place again, without a blink of the graph.
+  - Progress: Progress says "1 game" and "1 day" where it said "1 games" and "1 days".
+  - Progress: Progress no longer says "1 plate hung up" after that plate was taken down again.
+  - Progress: In a new Progress window the page you clicked opens once you have said who you are.
   - Phone app: Fox games under Japanese rules open with 6.5 komi instead of 13, and games without komi stay without.
   - Phone app: Games are saved again after the app was in the background for a while; before, saving could fail until the app was closed.
   - Phone app: Undo works in a game against the AI after the app was closed in between, and no longer deletes the rest of an opened game.
@@ -46,6 +49,22 @@
   - Phone app: Phone app: Player strength no longer gives levels for games with handicap or on small boards.
   - Phone app: Phone app: words of the last question or film no longer stay on the screen in the training tools.
   - Phone app: Phone app: "Show me" on the card about new Fox games opens the list.
+  - Phone app: A game against the AI goes on when the app was closed while you were looking at an earlier move.
+  - Phone app: After a change of the komi during a game, the AI Coach no longer calls a good move a blunder.
+  - Phone app: In Grill Me the card about your answer fits on the screen of every iPhone, also turned.
+  - Phone app: The Train menu fits on the screen, and menus and dialogs that go on below the edge show it.
+  - Phone app: On 9x9 stones on the first line are no longer cut off and no longer cover the coordinates.
+  - Phone app: Games of Fox with a handicap of 1 keep it when they are saved or shared.
+  - Phone app: The screen no longer stays shifted after the keyboard was open.
+  - Phone app: On the phone, too, games of other years say which year in Progress.
+  - Phone app: The AI Coach's hint on the phone no longer waits forever when KataGo did not answer.
+  - Phone app: The buttons of the Game over dialog are wide enough for their words.
+  - Phone app: When you continue an opened game against the AI Coach, it no longer comments on moves from before.
+  - Phone app: A game against the AI that got stuck on an error has a Try again button.
+  - Phone app: Live analysis is on again when you go on with a game that has it, and off in one that has not.
+  - Phone app: Taking back a stone you tried out after a game against the AI no longer erases the result and the last moves of the game.
+  - Phone app: The menu bar fits on every phone, whatever its letters.
+  - Phone app: After deleting all branches during a game against the AI, the AI plays on.
   - Sgf: Old game files with Chinese, Japanese or accented player names no longer show garbled names.
   - Sgf: Game files from other programs open completely: passes written as tt, setup stones given as rectangles, text-only pages, komi with a comma, files with several games (the first opens) and files that were cut off.
   - Sgf: Game files with an empty or wrong move number (MN) open.
@@ -61,7 +80,9 @@
   - Board: Stepping to another move or opening a game closes the score count instead of leaving old marks on the board.
   - Board: Playing the other colour on the point of the game's next move starts a variation instead of showing the wrong stone.
   - Board: Cancelling "delete branch" leaves you at the move you were looking at.
+  - Board: Clearing the board (Ctrl+Home, Clear board) can be undone with Ctrl+Z.
   - Board: After Undo in a game with handicap stones, KataGo analyses the position on the board again; before, it had lost the handicap stones.
+  - Board: The window no longer risks freezing while "delete all moves after this one?" is open.
   - Gib: GIB files open correctly over a small board, with their result and date, and a damaged one no longer clears the board or switches off analysis.
   - Save: Save no longer overwrites a file that failed to open, and remembers the file after undo, after trying moves out and for games opened from Open recent.
   - Save: Quick saves and the automatically kept game now work in an installed app, and after a crash the app goes on with the game you were in, not with an older one.
@@ -79,7 +100,13 @@
   - Menu: Right-click: removing one point from the points to analyse keeps the others, and Clear is there whenever a limit is set.
   - Menu: Game menu items for stopping or pausing a game are greyed out while no such game is running.
   - Menu: The toolbar's PDA field no longer takes values that KataGo refuses.
+  - Menu: Continue game against AI is greyed out while there is no engine.
   - Menu: Alt+Q and Alt+A also work while the small board's own window is in front.
+  - Menu: Removing one of several "analyse only" points keeps the others, and the entry that clears them is there again after a game against the engine.
+  - Menu: Switching the territory display off no longer starts a paused analysis.
+  - Menu: Menu items and keys that change the kifu, and deep analysis, no longer break a running engine game; they say that the game has to end first.
+  - Menu: The menu shows Alt+R and Alt+T for stopping and pausing an engine game.
+  - Menu: Opening the settings or other windows during a game between two engines no longer freezes that game.
   - Coach: Space, the toolbar and the menus no longer end or break an AI Coach game; what has to wait says so.
   - Coach: In AI Coach the clocks stop when the game ends and no longer swap while you look back through the moves, and Retry works from there.
   - Coach: A game played from a loaded kifu no longer changes that kifu's result, and the AI Coach panel notices when the AI passes.
@@ -101,15 +128,80 @@
   - Study: Changing your name in "My Fox games" works while games are still being analysed; the field no longer loses the cursor.
   - Study: My Fox games: tapping a game works on the first try while games are being analysed (phone app).
   - Study: Screen readers read the rows of the training tools as they are shown.
+  - Input: In a game against the engine, Home, Delete, P pressed twice, the toolbar arrows or taking back a move while the engine thinks no longer leave the game stuck.
+  - Input: Holding Z no longer changes whether Black's moves are shown.
+  - Input: With "allow drag" on, a stone clicked during a game no longer hangs on the mouse after it.
+  - Input: Letters and signs can be put on handicap stones and the stones of a problem, and removing the last one no longer leaves an empty mark in the saved file.
+  - Input: Pasting or downloading a game during a game against the engine is refused with a message, like opening a file.
+  - Input: Swapping the colours by keyboard no longer changes the order of the variations; Alt+Down and Alt+Up find critical moments in the separate board window too.
   - Engine-match: An engine match started from opening files no longer uses the game on the board in place of a file that could not be opened.
+  - Score: Counting the score ends when you go to another move or open another game, instead of showing the old count over the new position.
+  - Score: A game with another board size can be opened while the score is being counted.
   - Tencent: Games opened from the Tencent list are analysed with their own komi.
   - Tencent: The Tencent game list can go on after a page failed to load, and no longer stays busy for good after an empty answer.
+  - Search: Function search: Enter now runs the best match of what you typed.
+  - Search: The function search no longer runs items of a greyed-out menu, such as shutting an engine down during an engine game.
+  - Help: The keyboard sheet (X) names the right keys for the raw network and the GTP console.
+  - Game: Continuing a game against the AI in analyze mode works in a new installation: the AI plays its moves.
+  - Game: A game continued against the AI in analysis mode (Alt+Enter, Game menu) no longer stands still: the AI plays its move.
+  - Autoplay: Auto play with best moves stops after two passes, and its box in the auto play window shows the real setting.
   - Fox: Searching Fox or Tencent for a name that does not exist no longer leaves the last player's games under it.
   - Engine: Engines start fast again after one was stopped within ten seconds of its start (AI Coach setup closed, quick analysis done early).
+  - Engine: The live analysis of a game with an unusual komi such as 7.3 uses the nearest komi KataGo takes instead of the komi of the game before.
+  - Engine: End, "go to move" and quick steps over stones set up in the middle of a game no longer leave KataGo with another position or without analysis.
+  - Engine: Opening or clearing a game while the engine is still busy with the one before no longer pops up "Failed to start the engine".
+  - Engine: With a limit on visits or time, going back to an earlier move analyses it as going forward does.
+  - Engine: Undo right after opening a game no longer pops up "Failed to start the engine".
   - Yike: While following a Yike live game you can go back and try moves without being thrown to the newest move or losing them, and the result shows when the game ends.
+  - Comments: A comment stays with the move it was written for when you scroll or click to another move while writing; it used to overwrite that move's comment.
+  - Comments: Keyboard shortcuts work again right after writing a comment.
   - Online: Opening an online link that is wrong or cannot be reached no longer empties the board; it says what went wrong.
   - Online: A wrong online link no longer disturbs the live game that is being followed.
   - Fox-live: Following a live Fox game stops when you open another game (which is no longer replaced when the room closes), shows the result, and take-backs keep your variations.
   - Fox-live: Following a Fox game no longer hangs at "Connecting" when Fox does not answer.
   - Ogs: OGS players are found whatever capitals are typed.
   - Practice: Practice: the same game no longer comes up twice in a row.
+  - Practice: Practice no longer calls a move right that cannot be played at all (into an eye, or taking a ko back at once).
+  - Practice: In Practice, KataGo no longer takes back a ko at once when it judges a move or a position.
+  - Practice: Read ahead asks about life and death and the next move again after KataGo failed once.
+  - Practice: Practice no longer keeps looking for ever when your own library has only a few games.
+  - Practice: In Old mistakes the board goes back to the question when KataGo could not judge a move.
+  - Practice: Three minutes ends with your score when no more puzzles can be found, instead of waiting for ever.
+  - Practice: Guess the move counts every guess exactly once, never as worse when KataGo could not judge it, and finds the winner in Chinese results too.
+  - Practice: The Practice window opens large in the middle of the screen instead of small in the corner.
+  - Practice: An old mistake solved on the phone and the computer on the same day counts once, so it comes back when it should.
+  - Sync: Board sync takes over another program's board again when it shows a different game than yours, went back a move or jumped ahead; it used to stay on the old position for good.
+  - Sync: When board sync changes to another game, the side to move, the last move and the move number are the new game's, no longer sometimes the old one's.
+  - Sync: Board sync tells you when its helper program is missing or was blocked, instead of doing nothing.
+  - Sync: With two-way board sync, analysis goes on after a move that the other program refused.
+  - Sync: Auto play for another program's board ends when the sync tool closes unexpectedly, instead of playing on alone.
+  - Sync: With two-way board sync, variations you try from an earlier position or in trial play are no longer played on the other program's board.
+  - Sync: Stopping board sync works without an engine too, and its overlay no longer stays on the screen when the sync tool breaks off.
+  - Problems: Clicking a move in the problem list shows it also when a variation is on the board, and no longer leaves a running game against the engine.
+  - Engines: Changing an engine's settings or switching engines no longer clears a 9x9 or 13x13 game or a problem from the board.
+  - Engines: Deleting or changing an engine in the settings while it is running now really stops it; two engines with the same command and different names can play each other.
+  - Engines: Closing the engine settings with the close box or Escape asks before unsaved edits are lost, and an engine command pasted in several lines works.
+  - Toolbar: The arrow keys step on right after "Go to" a move number.
+  - Settings: Cancel in the Settings window now really changes nothing: switching panels there used to stay even after Cancel.
+  - Settings: Saving in the Settings window no longer closes the separate candidate list, and no longer turns 'last 5 move numbers' into only the last one.
+  - Settings: The Settings window's Save no longer does nothing when a very long number was typed, keeps the 'System Default' font, and stays open while you pick a colour on Windows.
+  - Settings: In Settings, Theme, 'Panel background blur' works again, and adding a mistake-colour row twice no longer throws away the whole table.
+  - Settings: Cancel in the window for the panels puts the comment panel and the main window back as they were.
+  - Settings: The Settings window tells you when your settings could not be saved, and why.
+  - Settings: The window for the order of the numbers on candidates no longer keeps drawing after it was closed.
+  - Settings: The number of moves you typed for avoiding an area is still there after a restart.
+  - Settings: A layout of your own closes the floating boards it was saved without.
+  - Settings: Number fields in the small settings windows no longer take letters, and a mistyped board size cannot freeze the app.
+  - Settings: The app starts even when config.txt holds a value from another version that it cannot read.
+  - Settings: Opening the Settings window many times no longer fills the memory or slows the app down.
+  - Settings: The Theme page in the settings reacts at once, and its preview also shows pictures from other folders.
+  - Engine-game: Engine games in genmove mode with very quick engines no longer stop with "Engine game failed to start" in the middle of a batch.
+  - Engine-game: Engine game window: ticking "openings from SGF" after "continue from this position" now plays the chosen openings.
+  - Engine-game: When an engine crashes during an engine game, the game now ends with a message instead of standing still for ever.
+  - Engine-game: When an engine game fails to start, the analysis engine is started again by itself.
+  - Engine-game: Engine batches: the results file no longer shows an Elo of -Infinity, swaps the two engines' resign settings or counts games without a winner in the error of the win rate.
+  - Engine-game: After an engine game that could not start, the engine that did start can play the next game (it was refused with "Engine rules commands could not be identified").
+  - Theme: A newer version of a bundled theme no longer throws away the colours and fonts you chose for it.
+  - Theme: Adding a theme works with any name you type.
+  - Explorer: The Opening Explorer's colour window takes the colour code you typed when you press OK.
+  - L10n: The question about unknown game rules is spelled correctly in English.

@@ -149,7 +149,11 @@ final class RushDrill implements Drill {
                 });
           }
           if (stage == Stage.READY) ready();
-          else if (stage == Stage.BETWEEN && puzzle == null && !pause.isRunning()) next();
+          else if (stage == Stage.BETWEEN && puzzle == null && !pause.isRunning()) {
+            if (failure == null) next();
+            else if (solved + missed == 0) ready();
+            else over(); // no more puzzles will come
+          }
         });
   }
 
@@ -225,8 +229,12 @@ final class RushDrill implements Drill {
 
   @Override
   public void clicked(int point) {
-    if (stage != Stage.PLAYING || puzzle.position().get(point) != GoPosition.EMPTY) return;
+    if (stage != Stage.PLAYING || !puzzle.position().isLegal(point)) return;
     left = remaining();
+    if (left == 0) {
+      over();
+      return;
+    }
     stage = Stage.BETWEEN;
     tick.stop();
     boolean ok = puzzle.right().contains(point);
@@ -293,7 +301,9 @@ final class RushDrill implements Drill {
         StudyTexts.get(
             solved > before && before > 0
                 ? "Study.rush.record"
-                : missed >= LIVES ? "Study.rush.over" : "Study.rush.timeUp",
+                : missed >= LIVES
+                    ? "Study.rush.over"
+                    : left == 0 ? "Study.rush.timeUp" : "Study.rush.ranOut",
             solved),
         null);
     panel.over(solved, best());

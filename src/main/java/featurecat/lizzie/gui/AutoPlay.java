@@ -117,7 +117,7 @@ public class AutoPlay extends JFrame {
         new JFontCheckBox(resourceBundle.getString("AutoPlay.chkDirectlyWithBestMove"));
     chkDirectlyWithBestMove.setBounds(17, 33, 294, 23);
     contentPane.add(chkDirectlyWithBestMove);
-    chkDirectlyWithBestMove.setSelected(Lizzie.config.continueWithBestMove);
+    chkDirectlyWithBestMove.setSelected(Lizzie.config.directlyWithBestMove);
     chkDirectlyWithBestMove.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {

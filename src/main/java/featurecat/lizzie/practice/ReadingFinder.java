@@ -188,15 +188,8 @@ public final class ReadingFinder {
     List<Run> runs = runs(game, length);
     if (runs.isEmpty()) return CompletableFuture.completedFuture(Optional.empty());
     Run run = runs.get(random.nextInt(Math.max(1, runs.size() / 2)));
-    String rules = game.info().rules().toLowerCase(java.util.Locale.ROOT);
-    StudyQuery now =
-        StudyQuery.of(
-            game.after(run.from() + length),
-            rules.startsWith("j") ? "japanese" : "chinese",
-            game.komi(6.5));
-    StudyQuery earlier =
-        StudyQuery.of(
-            game.after(run.from()), rules.startsWith("j") ? "japanese" : "chinese", game.komi(6.5));
+    StudyQuery now = Questions.query(game, run.from() + length);
+    StudyQuery earlier = Questions.query(game, run.from());
     return engine
         .ask(earlier.visits(VISITS / 3).ownership(), job)
         .thenCombine(

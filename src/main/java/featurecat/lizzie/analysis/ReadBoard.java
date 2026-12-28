@@ -704,25 +704,24 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
         }
       }
       // this line will be reached when BoardSync shuts down
-      if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
-      showInBoard = false;
-      if (Lizzie.frame.floatBoard != null) {
-        Lizzie.frame.floatBoard.setVisible(false);
-      }
+      Leelaz engine = Lizzie.leelaz;
+      if (engine != null && engine.isPondering()) engine.ponder();
+      hideFloatBoardForGood();
       observe(() -> ReadBoardObservation.recordLifecycle("stopped", "process-ended"));
       logReadBoardExit();
       shutdownAfterProcessEnd();
       // Do no exit for switching weights
-      // System.exit(-1);
     } catch (IOException e) {
       observe(() -> ReadBoardObservation.recordFailure("reader", e));
-      if (Lizzie.frame != null) {
-        Lizzie.frame.bothSync = false;
-        Lizzie.frame.syncBoard = false;
-      }
+      hideFloatBoardForGood();
       shutdownAfterProcessEnd();
-      // System.exit(-1);
     }
+  }
+
+  private void hideFloatBoardForGood() {
+    showInBoard = false;
+    FloatBoard floatBoard = Lizzie.frame == null ? null : Lizzie.frame.floatBoard;
+    if (floatBoard != null) SwingUtilities.invokeLater(() -> floatBoard.setVisible(false));
   }
 
   /** For the thread that reads the tool: a frame held as a conflict is looked at once more. */
@@ -978,11 +977,7 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
       if (Lizzie.frame.isAnaPlayingAgainstLeelaz) {
         Lizzie.frame.stopAiPlayingAndPolicy();
       }
-      showInBoard = false;
-      if (Lizzie.frame.floatBoard != null) {
-        FloatBoard floatBoard = Lizzie.frame.floatBoard;
-        SwingUtilities.invokeLater(() -> floatBoard.setVisible(false));
-      }
+      hideFloatBoardForGood();
       publishCurrentReadBoardDiagnosticsSnapshot();
     }
     if (line.startsWith("stopsync")) {
@@ -994,12 +989,9 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
       if (Lizzie.frame.isAnaPlayingAgainstLeelaz) {
         Lizzie.frame.stopAiPlayingAndPolicy();
       }
-      Lizzie.leelaz.nameCmd();
-      showInBoard = false;
-      if (Lizzie.frame.floatBoard != null) {
-        FloatBoard floatBoard = Lizzie.frame.floatBoard;
-        SwingUtilities.invokeLater(() -> floatBoard.setVisible(false));
-      }
+      Leelaz engine = Lizzie.leelaz;
+      if (engine != null) engine.nameCmd();
+      hideFloatBoardForGood();
       publishCurrentReadBoardDiagnosticsSnapshot();
     }
     if (line.startsWith("play")) {
@@ -6081,7 +6073,8 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
   }
 
   private boolean violatesRecoverySuicide(int isSuicidal) {
-    if (Lizzie.leelaz.canSuicidal) {
+    Leelaz engine = Lizzie.leelaz;
+    if (engine != null && engine.canSuicidal) {
       return isSuicidal == 1;
     }
     return isSuicidal > 0;
