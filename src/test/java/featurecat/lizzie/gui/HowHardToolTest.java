@@ -285,6 +285,57 @@ class HowHardToolTest {
   }
 
   @Test
+  void theOpenRowStaysWhileTheSearchGoesDeeper() throws Exception {
+    open(HowHardToolTest::ranks);
+    until(() -> tool.rows().size() == 3 && tool.rows().stream().allMatch(r -> r.word() != null));
+    BoardHistoryNode before = root.next().get().next().get();
+    edt(
+        () -> {
+          tool.open(3);
+          StudyMoveRow row = tool.rows().get(0);
+          analyse(
+              before, 900, 60, 3, candidate("Q4", 0, 700, 60, 3), candidate("C3", 1, 190, 45, 0));
+          tool.look();
+          assertSame(row, tool.rows().get(0));
+          assertTrue(row.isOpen());
+          assertTrue(row.getAccessibleContext().getAccessibleName().endsWith("\u22123.0"));
+          analyse(
+              before, 2000, 60, 3, candidate("C3", 0, 1700, 60, 3), candidate("Q4", 1, 90, 50, 1));
+          tool.look();
+          assertTrue(row.isOpen(), "it is being read");
+          assertEquals(3, tool.rows().size());
+          tool.open(5);
+          tool.look();
+          assertEquals(2, tool.rows().size(), "no mistake any more");
+          assertTrue(tool.rows().get(0).isOpen());
+          return null;
+        });
+  }
+
+  @Test
+  void theOpenRowOfTheNextRankStaysToo() throws Exception {
+    open(HowHardToolTest::ranks);
+    edt(
+        () -> {
+          tool.showPage(HowHardTool.Page.NEXT_RANK);
+          return null;
+        });
+    until(() -> tool.rows().size() == 1);
+    StudyMoveRow old =
+        edt(
+            () -> {
+              tool.open(3);
+              BoardHistoryNode at = root.next().get().next().get();
+              analyse(
+                  at, 900, 60, 3, candidate("Q4", 0, 700, 60, 3), candidate("C3", 1, 190, 45, 0));
+              tool.look();
+              return tool.rows().get(0);
+            });
+    until(() -> tool.rows().get(0) != old);
+    assertTrue(edt(() -> tool.rows().get(0).isOpen()));
+  }
+
+  @Test
   void theReasonStaysWhenTheAnalysisGoesOn() throws Exception {
     open(query -> new JSONObject().put("error", "bad query"));
     until(() -> tool.notice().isShown());
