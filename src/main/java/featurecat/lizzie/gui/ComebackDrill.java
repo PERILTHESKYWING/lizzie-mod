@@ -239,6 +239,7 @@ final class ComebackDrill implements Drill {
   }
 
   private void failed(Throwable failure) {
+    if (mistake != null) place(); // without the move KataGo could not judge
     notice.failed(
         failure,
         () -> {

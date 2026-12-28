@@ -31,6 +31,7 @@ class ComebackDrillTest {
   @TempDir Path folder;
   private FakePracticeDesk desk;
   private volatile double lead = 5;
+  private volatile boolean broken;
 
   @BeforeEach
   void aGameOfThePlayers() throws Exception {
@@ -63,6 +64,7 @@ class ComebackDrillTest {
             () ->
                 new FakeEngine(
                     query -> {
+                      if (broken) return new JSONObject().put("error", "out of memory");
                       String only = FakeEngine.only(query);
                       double worth = only.isEmpty() ? 5 : lead;
                       return FakeEngine.answer(
@@ -133,6 +135,21 @@ class ComebackDrillTest {
     assertTrue(drill.detail().contains(ComebackDrill.day(DAY.plusDays(15))));
     assertEquals(1, desk.answers().of(Comebacks.KIND).size());
     assertFalse(desk.answers().of(Comebacks.KIND).get(0).ok());
+  }
+
+  @Test
+  void aMoveKataGoCouldNotJudgeComesOffTheBoard() throws Exception {
+    broken = true;
+    Clock clock =
+        Clock.fixed(DAY.plusDays(8).atTime(9, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    PracticeBoard board = get(() -> new PracticeBoard(desk));
+    ComebackDrill drill = get(() -> new ComebackDrill(desk, board, clock));
+    run(drill::opened);
+    int point = free(drill.now());
+    run(() -> drill.clicked(point));
+    until(() -> drill.stage() == ComebackDrill.Stage.ASKING);
+    assertEquals(GoPosition.EMPTY, get(() -> board.position().get(point)));
+    assertTrue(desk.answers().of(Comebacks.KIND).isEmpty());
   }
 
   @Test
