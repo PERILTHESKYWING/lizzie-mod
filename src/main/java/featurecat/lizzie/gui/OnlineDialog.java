@@ -33,15 +33,14 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.ArrayList;
@@ -85,6 +84,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public class OnlineDialog extends JDialog {
+  /** A link that is none of the live games known here: perhaps a game record. */
+  private static final int TYPE_RECORD = 99;
+
   private final ResourceBundle resourceBundle = Lizzie.resourceBundle;
   private ScheduledExecutorService online = Executors.newScheduledThreadPool(1);
   private ScheduledFuture<?> schedule = null;
@@ -268,8 +270,6 @@ public class OnlineDialog extends JDialog {
     setTitle(resourceBundle.getString("OnlineDialog.title.config"));
     setModalityType(ModalityType.APPLICATION_MODAL);
     setAlwaysOnTop(Lizzie.frame.isAlwaysOnTop());
-    // setType(Type.POPUP);
-    // setBounds(100, 100, 790, 207);
     Lizzie.setFrameSize(this, 730, 172);
     this.setResizable(false);
     try {
@@ -416,6 +416,10 @@ public class OnlineDialog extends JDialog {
     }
     type = checkUrl();
     isStoped = false;
+    if (type == TYPE_RECORD) {
+      openRecord(ajaxUrl);
+      return;
+    }
     chineseRule = 1;
     chineseFlag = false;
     firstTime = true;
@@ -437,6 +441,35 @@ public class OnlineDialog extends JDialog {
       error(true);
     }
     Lizzie.frame.syncLiveBoardStat();
+  }
+
+  /**
+   * Opens the record behind a link that is no live game. Nothing is followed, and the board keeps
+   * its game until the new one has arrived and could be read.
+   */
+  void openRecord(String link) {
+    if (!isWebAddress(link)) {
+      error(true);
+      return;
+    }
+    setVisible(false);
+    OgsKifuImport.download(
+        () -> downloadRecord(link),
+        sgf -> Lizzie.frame.loadSgfString(sgf, 0, Lizzie.config.readKomi, false, null),
+        failure -> {
+          if (failure instanceof IOException e && showNetworkProxyConfigWarning(e)) return;
+          Lizzie.frame.failKifuLoad(
+              Lizzie.frame.kifuLoadText("KifuLoad.failed") + failure.getMessage());
+        });
+  }
+
+  static boolean isWebAddress(String text) {
+    try {
+      URI uri = new URI(text);
+      return uri.getHost() != null && uri.getScheme().toLowerCase(Locale.ROOT).startsWith("http");
+    } catch (URISyntaxException e) {
+      return false;
+    }
   }
 
   private class DigitOnlyFilter extends DocumentFilter {
@@ -816,7 +849,7 @@ public class OnlineDialog extends JDialog {
 
     // Try
     ajaxUrl = url;
-    return 99;
+    return TYPE_RECORD;
   }
 
   private void proc() throws IOException, URISyntaxException {
@@ -901,9 +934,6 @@ public class OnlineDialog extends JDialog {
         break;
       case 4:
         req0();
-        break;
-      case 99:
-        get();
         break;
       default:
         break;
@@ -1403,41 +1433,23 @@ public class OnlineDialog extends JDialog {
     return head.next().isPresent();
   }
 
-  public void get() throws IOException {
-    new Thread() {
-      public void run() {
-        try {
-          URL url = URI.create(ajaxUrl).toURL();
-          HttpURLConnection con = (HttpURLConnection) NetworkProxy.openConnection(url);
-
-          con.setRequestMethod("GET");
-          con.setRequestProperty(
-              "User-Agent",
-              "Mozilla/5.0 (Linux; U; Android 2.3.6; zh-cn; GT-S5660 Build/GINGERBREAD)"
-                  + " AppleWebKit/533.1 (KHTML, like Gecko) Version/4.0 Mobile Safari/533.1"
-                  + " MicroMessenger/4.5.255");
-          con.setConnectTimeout(10 * 1000);
-          con.setReadTimeout(10 * 1000);
-          con.getResponseCode();
-
-          BufferedReader in =
-              new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
-          StringBuffer response = new StringBuffer();
-          String line;
-          while ((line = in.readLine()) != null) {
-            response.append(line);
-            response.append((char) 10);
-          }
-          in.close();
-          String sgf = response.toString();
-          parseSgf(sgf, "", 0, false, true);
-        } catch (IOException e) {
-          // TODO Auto-generated catch block
-          e.printStackTrace();
-          showNetworkProxyConfigWarning(e);
-        }
-      }
-    }.start();
+  /** The text behind a link; a page that is no game record is a failure. */
+  private static String downloadRecord(String link) throws IOException {
+    HttpURLConnection con =
+        (HttpURLConnection) NetworkProxy.openConnection(URI.create(link).toURL());
+    con.setRequestMethod("GET");
+    con.setRequestProperty(
+        "User-Agent",
+        "Mozilla/5.0 (Linux; U; Android 2.3.6; zh-cn; GT-S5660 Build/GINGERBREAD)"
+            + " AppleWebKit/533.1 (KHTML, like Gecko) Version/4.0 Mobile Safari/533.1"
+            + " MicroMessenger/4.5.255");
+    con.setConnectTimeout(10 * 1000);
+    con.setReadTimeout(10 * 1000);
+    try (InputStream in = con.getInputStream()) {
+      String sgf = new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+      if (!SGFParser.isSGF(sgf)) throw new IOException(link);
+      return sgf;
+    }
   }
 
   private void reqNewYikeRoom(
