@@ -4385,6 +4385,8 @@ public class Board {
   public boolean goToMoveNumberHelper(int moveNumber, boolean withinBranch) {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectHistoryNavigation()) return false;
     if (engineGamePlaying()) return false;
+    LizzieFrame window = Lizzie.frame;
+    if (window.isPlayingAgainstLeelaz || window.isAnaPlayingAgainstLeelaz) return false;
     if (Lizzie.config.noRefreshOnMouseMove) {
       LizzieFrame.boardRenderer.clearBranch();
       if (Lizzie.config.isDoubleEngineMode()) LizzieFrame.boardRenderer2.clearBranch();
@@ -4398,7 +4400,7 @@ public class Board {
     }
     if (moved) {
       clearAfterMove();
-      Lizzie.frame.refresh();
+      window.refresh();
     }
     return moved;
   }

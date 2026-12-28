@@ -2390,11 +2390,12 @@ public class LizzieFrame extends JFrame {
   }
 
   public void jumpToProblemMove(ProblemMoveEntry entry) {
-    if (entry == null) {
+    if (entry == null || GameEditGuard.inEngineGame(this)) {
       return;
     }
     try {
       int[] coords = Board.convertNameToCoordinates(entry.coords);
+      moveToMainTrunk(); // the list is about the main line
       Lizzie.board.goToMoveNumber(entry.moveNumber - 1);
       clickbadmove = coords;
       refresh();
