@@ -9232,7 +9232,7 @@ public class LizzieFrame extends JFrame {
 
   /** Converts the displayed position into a root snapshot after destructive confirmation. */
   public boolean convertCurrentPositionToStartingPositionCommand() {
-    if (GameEditGuard.coachFirst()) return false;
+    if (GameEditGuard.gameFirst()) return false;
     if (Lizzie.board.hasRealMoveOrPassHistory() && !confirmStartingPositionConversion()) {
       return false;
     }
@@ -9560,7 +9560,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void genmove() {
-    if (GameEditGuard.coachFirst()) return;
+    if (GameEditGuard.gameFirst()) return;
     Lizzie.leelaz.genmove(Lizzie.board.getHistory().isBlacksTurn() ? "B" : "W", true);
   }
 
@@ -16276,7 +16276,6 @@ public class LizzieFrame extends JFrame {
   }
 
   public void flashAnalyzeGameBatch(int firstMove, int lastMove, boolean isAllBranches) {
-    // TODO Auto-generated method stub
     Lizzie.config.analysisStartMove = firstMove;
     Lizzie.config.analysisEndMove = lastMove;
     isBatchAnalysisMode = true;
@@ -16347,6 +16346,7 @@ public class LizzieFrame extends JFrame {
       SwingUtilities.invokeLater(() -> flashAnalyzeGame(isAllGame, isAllBranches, resumed));
       return;
     }
+    if (GameEditGuard.engineGameFirst()) return;
     if (AnalysisEngine.reusesPrimaryForManualAnalysis()
         && pendingKifuEngineSyncRoot != null
         && pendingKifuEngineSyncRoot == currentHistoryRoot()) {
