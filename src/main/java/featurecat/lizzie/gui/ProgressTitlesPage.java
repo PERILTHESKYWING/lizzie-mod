@@ -395,12 +395,10 @@ final class ProgressTitlesPage extends ProgressPage {
 
   static String name(ProgressTexts texts, Records.Span span, Records.Line l, LocalDate today) {
     boolean thisYear = l.from().getYear() == today.getYear();
+    String day = thisYear ? texts.day(l.from()) : texts.dayAndYear(l.from());
     return switch (span) {
-      case DAY ->
-          l.now()
-              ? texts.get("today")
-              : thisYear ? texts.day(l.from()) : texts.dayAndYear(l.from());
-      case WEEK -> l.now() ? texts.get("week.this") : texts.format("week.of", texts.day(l.from()));
+      case DAY -> l.now() ? texts.get("today") : day;
+      case WEEK -> l.now() ? texts.get("week.this") : texts.format("week.of", day);
       case MONTH -> texts.month(java.time.YearMonth.from(l.from()));
     };
   }

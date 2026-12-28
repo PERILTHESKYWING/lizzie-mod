@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.progress.Games;
 import featurecat.lizzie.progress.Progress;
+import featurecat.lizzie.progress.Records;
 import featurecat.lizzie.progress.Training;
 import featurecat.lizzie.rating.FakeKataGo;
 import featurecat.lizzie.rating.PlayerDirectory;
@@ -391,6 +392,33 @@ class ProgressPagesTest {
           page.heightFor(1500);
           assertEquals(page.plate(), opened, "laid for the width the window has");
           page.leave();
+        });
+  }
+
+  @Test
+  void gamesAndWeeksOfOtherYearsSayWhich() throws Exception {
+    List<PlayerRatings.Game> games = new ArrayList<>();
+    games.add(game(1, LocalDate.of(2024, 3, 5), "Lee"));
+    games.add(game(2, LocalDate.of(2026, 12, 20), "Lee"));
+    Progress p = progress(games);
+    Records.Line week = new Records.Line(1, LocalDate.of(2024, 3, 4), null, false);
+    onEvents(
+        () -> {
+          ProgressLevelPage page = new ProgressLevelPage(host, place -> {});
+          page.show(p);
+          placed(page, 924);
+          press(page, "All");
+          page.leave();
+          page.setSize(924, page.heightFor(924));
+          TextProbe seen = new TextProbe();
+          page.paint(seen);
+          List<String> words = seen.texts.stream().map(TextProbe.Text::words).toList();
+          assertTrue(words.contains("Mar 5, 2024"));
+          assertTrue(words.contains("Dec 20"), "this year goes without saying");
+          assertEquals(List.of(), seen.clashes());
+          assertEquals(
+              "Week of Mar 4, 2024",
+              ProgressTitlesPage.name(host.texts(), Records.Span.WEEK, week, TODAY));
         });
   }
 }
