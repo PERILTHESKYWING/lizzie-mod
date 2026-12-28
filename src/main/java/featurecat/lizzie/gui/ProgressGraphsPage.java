@@ -403,7 +403,7 @@ final class ProgressGraphsPage extends ProgressPage {
     List<MyGame> games = games();
     ProgressStyle.fitted(
         g,
-        texts.format("averages.over", texts.count(games.size())),
+        texts.counted("averages.over", games.size()),
         true,
         ProgressStyle.HEAD,
         ProgressStyle.TEXT,

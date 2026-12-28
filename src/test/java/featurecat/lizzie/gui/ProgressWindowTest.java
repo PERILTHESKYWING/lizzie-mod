@@ -367,6 +367,23 @@ class ProgressWindowTest {
         });
   }
 
+  @Test
+  void whoeverIsAskedWhoTheyAreGetsToThePageTheyWanted() throws Exception {
+    Progress p = progress(9);
+    onEvents(
+        () -> {
+          ProgressWindow w = window("en-US");
+          w.nobody();
+          w.go(ProgressNav.Place.WALL);
+          w.progress("me", p);
+          assertEquals(ProgressNav.Place.WALL, w.place());
+          w.go(ProgressNav.Place.GRAPHS);
+          w.progress("Lee", p);
+          assertEquals(ProgressNav.Place.OVERVIEW, w.place(), "it was asked for once only");
+          w.page().leave();
+        });
+  }
+
   /** Whether the list on the left says that new achievements wait. */
   private static boolean newFeats(ProgressWindow w) {
     BufferedImage im = paint(w.content());
@@ -653,6 +670,21 @@ class ProgressWindowTest {
           w.go(ProgressNav.Place.GAMES);
           assertEquals(ProgressNav.Place.GAMES, w.place());
           assertTrue(says(w, 924).contains("No games of yours yet"));
+        });
+  }
+
+  @Test
+  void aSingleGameToGradeIsOneGame() throws Exception {
+    onEvents(
+        () -> {
+          ProgressWindow w = window("en-US");
+          w.nothingGraded("me", 1);
+          w.status(ProgressFeed.Status.idle(ProgressFeed.End.NONE, ""));
+          TextProbe seen = new TextProbe();
+          w.content().setSize(1200, 820);
+          paint(w.content()); // lays it out
+          w.content().paint(seen);
+          assertTrue(seen.texts.stream().anyMatch(t -> t.words().equals("Grade 1 game")));
         });
   }
 

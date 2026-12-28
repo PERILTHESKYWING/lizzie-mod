@@ -77,7 +77,10 @@ export class Goban {
     const side = Math.round(canvas.clientWidth * dpr);
     if (canvas.width !== side) canvas.width = canvas.height = side;
     const full = side * this.zoom;
-    const margin = Math.floor(((view.coords ? 0.055 : 0.032) * full * 19) / Math.max(view.size, 13));
+    /* on a small board half a stone needs more: a stone on the first line stays off the edge and off the coordinates */
+    const margin = Math.floor(full * (view.size < 13
+      ? (0.5 + (view.coords ? 0.036 : 0.004) * (view.size - 1)) / view.size
+      : ((view.coords ? 0.055 : 0.032) * 19) / view.size));
     const square = (full - 2 * margin) / (view.size - 1);
     this.dpr = dpr;
     this.side = side;
@@ -187,7 +190,7 @@ export class Goban {
     c.font = FONT(px, 500);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    const near = margin * 0.31;
+    const near = Math.min(margin * 0.31, (margin - square / 2) * 0.56);
     for (let i = 0; i < view.size; i++) {
       const x = margin + i * square - panX;
       const y = margin + i * square - panY;

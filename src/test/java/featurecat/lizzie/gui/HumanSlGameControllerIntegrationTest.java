@@ -960,6 +960,28 @@ class HumanSlGameControllerIntegrationTest {
   }
 
   @Test
+  void afterTheLastMoveTheKeysForAnotherGameWorkAgain() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      Lizzie.leelaz = new TrackingLeelaz();
+      HumanSlGameController controller = env.startCoach(new BlockingHumanSlRunner());
+      List<String> messages = new ArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+      List<Boolean> overWhenAsked = new ArrayList<>();
+      ((CoachFrame) Lizzie.frame).newGame = () -> overWhenAsked.add(controller.isGameOver());
+
+      SwingUtilities.invokeAndWait(
+          () -> {
+            pressKey(KeyEvent.VK_N, 0);
+            controller.resign();
+            pressKey(KeyEvent.VK_N, 0);
+          });
+
+      assertEquals(List.of(true), overWhenAsked);
+      assertEquals(List.of(Lizzie.resourceBundle.getString("HumanSlGame.finishFirst")), messages);
+    }
+  }
+
+  @Test
   void theCandidatePlayedFromTheKeyboardIsThePlayersMove() throws Exception {
     try (CoachEnvironment env = CoachEnvironment.open()) {
       env.allowStonePlacement();
@@ -2756,6 +2778,33 @@ class HumanSlGameControllerIntegrationTest {
     }
   }
 
+  /** During the game N would end it, but once it is over N is the way to the next one. */
+  @Test
+  void nBeginsANewGameOnceTheCoachGameIsOver() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      HumanSlGameController controller = env.startCoach(new BlockingHumanSlRunner());
+      ModeTransitionFrame frame = allocate(ModeTransitionFrame.class);
+      frame.events = new CopyOnWriteArrayList<String>();
+      frame.newGameDialog = allocate(CancelledNewGameDialog.class);
+      frame.humanSlGame = controller;
+      Lizzie.frame = frame;
+      Lizzie.leelaz = new Leelaz("");
+      controller.setNotifierForTesting((message, seconds) -> {});
+
+      SwingUtilities.invokeAndWait(() -> pressKey(KeyEvent.VK_N, 0));
+      assertEquals(List.of(), frame.events);
+
+      SwingUtilities.invokeAndWait(
+          () -> {
+            controller.resign();
+            pressKey(KeyEvent.VK_N, 0);
+          });
+
+      assertTrue(controller.isFinished());
+      assertTrue(frame.events.contains("new-game-dialog"), frame.events.toString());
+    }
+  }
+
   @Test
   void newGameTransitionWaitsForAsynchronousCoachTeardown() throws Exception {
     try (CoachEnvironment env = CoachEnvironment.open()) {
@@ -3225,6 +3274,13 @@ class HumanSlGameControllerIntegrationTest {
     private int analysisResumeRequests;
     private boolean detachedWhenAnalysisResumed;
     private int refreshRequests;
+    private Runnable newGame;
+
+    @Override
+    public void startNewGame() {
+      if (newGame == null) super.startNewGame();
+      else newGame.run();
+    }
 
     @Override
     public void clearKataEstimate() {}

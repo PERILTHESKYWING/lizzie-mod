@@ -25,6 +25,9 @@ final class PhoneReviewer extends JudgedMoves {
   private final Runnable changed;
   private final Map<BoardHistoryNode, CompletableFuture<PositionReview>> reviews = new HashMap<>();
 
+  /** The player's turn the engine could not review; null while a review runs or once one came. */
+  private BoardHistoryNode failedTurn;
+
   PhoneReviewer(Engine engine, Predicate<BoardHistoryNode> inGame, Runnable changed) {
     this.engine = engine;
     this.inGame = inGame;
@@ -33,11 +36,24 @@ final class PhoneReviewer extends JudgedMoves {
 
   void playerToMove(BoardHistoryNode position) {
     turnIn(position);
+    failedTurn = null;
     reviewOf(position, TURN_VISITS, TURN_SECONDS)
         .whenComplete(
             (review, failure) -> {
-              if (reviewed(position, review)) changed.run();
+              if (!reviewed(position, review)) return;
+              failedTurn = failure == null ? null : position;
+              changed.run();
             });
+  }
+
+  /** Whether the review of the player's turn in {@code position} came back without an answer. */
+  boolean failed(BoardHistoryNode position) {
+    return failedTurn != null && failedTurn == position;
+  }
+
+  /** The komi or the rules are other ones: what was found out before no longer counts. */
+  void forget() {
+    reviews.clear();
   }
 
   /** The rating of {@code move}; never fails, empty when there is none. */

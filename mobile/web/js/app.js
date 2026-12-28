@@ -74,7 +74,7 @@ const pc = new Pc({ onChange: () => {
 } });
 const strip = new CoachStrip($('coach'), {
   RETRY: () => undo(), SHOW_BEST: () => coaching((c) => c.showBest()), CONTINUE: () => match.goOn(kifu),
-  MORE_HINT: hint, CLOSE_HINT: () => coaching((c) => c.closeHint()), again: () => match.turn(kifu),
+  MORE_HINT: hint, CLOSE_HINT: () => coaching((c) => c.closeHint()), again: () => match.turn(kifu, match.at),
 });
 const outbox = new Outbox({ pc, load: store.load, all: async () => (await store.games()).map((g) => g.id) });
 const analysis = new Analysis({
@@ -167,7 +167,8 @@ function paint() {
 
 /** What is drawn over the stones by a training tool or the coach. */
 function marks(talks) {
-  if (place.tool) return place.tool.paint ? (g) => place.tool.paint(g) : null;
+  /* the board is painted a frame later, when the tool may be closed */
+  if (place.tool) return place.tool.paint ? (g) => place.tool && place.tool.paint && place.tool.paint(g) : null;
   /* a hint is for the position the game stands at, not for one you look back at */
   return talks && talks.coach && !kifu.current.main ? (g) => talks.coach.paint(g) : null;
 }
@@ -696,7 +697,8 @@ function openGame(game) {
   if (game.match) begin(game.match.bot, game.match.colour, { from: 0, own: 0, ...game.match });
   kept = JSON.stringify(record());
   stored = id;
-  if (match && !match.over && !kifu.current.main) match.turn(kifu);
+  /* also when you were looking back at an earlier move: the game stands at its end */
+  if (match && !match.over) match.turn(kifu, kifu.line().pop());
 }
 
 const title = () => {
@@ -827,6 +829,7 @@ async function changeInfo() {
     kifu.komi = v.komi;
     kifu.rules = v.rules;
     analysis.reset(kifu);
+    coaching((c) => c.rules(kifu.komi));
   }
   changed(false);
   toolbar();
@@ -1139,6 +1142,13 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => saveNow());
 new ResizeObserver(() => refresh()).observe($('app'));
+/* iOS moves the page up for its keyboard, and may leave it there when the keyboard is gone */
+const level = () => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement ? document.activeElement.tagName : '')) return;
+  if (window.scrollY || (window.visualViewport && window.visualViewport.offsetTop)) window.scrollTo(0, 0);
+};
+document.addEventListener('focusout', () => setTimeout(level, 100));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', level);
 /* iOS zooms the page with two fingers whatever the page says */
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 

@@ -468,6 +468,8 @@ public class NewEngineGameDialog extends JDialog {
           public void actionPerformed(ActionEvent e) {
             if (chkSGFstart.isSelected()) {
               chkContinuePlay.setSelected(false);
+              // The game is made from the toolbar's box, where "continue" wins over the openings.
+              LizzieFrame.toolbar.chkenginePkContinue.setSelected(false);
               Lizzie.config.persistEngineSgfStart(true);
               btnSGFstart.setEnabled(true);
               cbxRandomSgf.setEnabled(true);

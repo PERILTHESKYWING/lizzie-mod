@@ -313,6 +313,7 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
   private Object trackingEligibilityObserverIdentity;
   private Runnable trackingEligibilityInvalidationListener;
   private final SyncConflictTracker conflictTracker = new SyncConflictTracker();
+  private static final long HELD_FRAME_WAIT_MILLIS = 1000;
   private final SyncHistoryJumpTracker historyJumpTracker = new SyncHistoryJumpTracker();
   private final SyncLocalNavigationTracker localNavigationTracker =
       new SyncLocalNavigationTracker();
@@ -681,8 +682,9 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
     try {
       int c;
       StringBuilder line = new StringBuilder();
-      // while ((c = inputStream.read()) != -1) {
-      while ((c = inputStream.read()) != -1) {
+      InputStreamReader input = inputStream;
+      HeldFrameConfirmation heldFrame = heldFrameConfirmation();
+      while ((c = input.read()) != -1) {
         line.append((char) c);
 
         if ((c == '\n')) {
@@ -693,6 +695,7 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
             if ("ready".equals(rawLine.trim())) {
               handleReady();
             }
+            heldFrame.afterLine(rawLine, input::ready);
           } catch (Exception ex) {
             observe(() -> ReadBoardObservation.recordFailure("parse-line", ex));
             EngineFollowController.presentSnapshotPreparationFailure(ex);
@@ -701,25 +704,34 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
         }
       }
       // this line will be reached when BoardSync shuts down
-      if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
-      showInBoard = false;
-      if (Lizzie.frame.floatBoard != null) {
-        Lizzie.frame.floatBoard.setVisible(false);
-      }
+      Leelaz engine = Lizzie.leelaz;
+      if (engine != null && engine.isPondering()) engine.ponder();
+      hideFloatBoardForGood();
       observe(() -> ReadBoardObservation.recordLifecycle("stopped", "process-ended"));
       logReadBoardExit();
       shutdownAfterProcessEnd();
       // Do no exit for switching weights
-      // System.exit(-1);
     } catch (IOException e) {
       observe(() -> ReadBoardObservation.recordFailure("reader", e));
-      if (Lizzie.frame != null) {
-        Lizzie.frame.bothSync = false;
-        Lizzie.frame.syncBoard = false;
-      }
+      hideFloatBoardForGood();
       shutdownAfterProcessEnd();
-      // System.exit(-1);
     }
+  }
+
+  private void hideFloatBoardForGood() {
+    showInBoard = false;
+    FloatBoard floatBoard = Lizzie.frame == null ? null : Lizzie.frame.floatBoard;
+    if (floatBoard != null) SwingUtilities.invokeLater(() -> floatBoard.setVisible(false));
+  }
+
+  /** For the thread that reads the tool: a frame held as a conflict is looked at once more. */
+  HeldFrameConfirmation heldFrameConfirmation() {
+    return new HeldFrameConfirmation(
+        this::parseLine,
+        () ->
+            conflictTracker == null || !conflictTracker.isPending()
+                ? -1
+                : Lizzie.frame.syncBoard ? HELD_FRAME_WAIT_MILLIS : 0);
   }
 
   public void parseLine(String line) {
@@ -965,11 +977,7 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
       if (Lizzie.frame.isAnaPlayingAgainstLeelaz) {
         Lizzie.frame.stopAiPlayingAndPolicy();
       }
-      showInBoard = false;
-      if (Lizzie.frame.floatBoard != null) {
-        FloatBoard floatBoard = Lizzie.frame.floatBoard;
-        SwingUtilities.invokeLater(() -> floatBoard.setVisible(false));
-      }
+      hideFloatBoardForGood();
       publishCurrentReadBoardDiagnosticsSnapshot();
     }
     if (line.startsWith("stopsync")) {
@@ -981,12 +989,9 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
       if (Lizzie.frame.isAnaPlayingAgainstLeelaz) {
         Lizzie.frame.stopAiPlayingAndPolicy();
       }
-      Lizzie.leelaz.nameCmd();
-      showInBoard = false;
-      if (Lizzie.frame.floatBoard != null) {
-        FloatBoard floatBoard = Lizzie.frame.floatBoard;
-        SwingUtilities.invokeLater(() -> floatBoard.setVisible(false));
-      }
+      Leelaz engine = Lizzie.leelaz;
+      if (engine != null) engine.nameCmd();
+      hideFloatBoardForGood();
       publishCurrentReadBoardDiagnosticsSnapshot();
     }
     if (line.startsWith("play")) {
@@ -1317,8 +1322,9 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
             && Lizzie.runIfPrimaryEngine(engine, engineGeneration, engine::notPondering)) {
           recovery.get().execute();
           if (recovery.get().matchesCurrentBoardAndPrimary()
-              && hasLocalMoveConfirmationAuthority()) {
-            continueGameAfterSyncIfNeeded("placeFailed", current);
+              && hasLocalMoveConfirmationAuthority()
+              && !continueGameAfterSyncIfNeeded("placeFailed", current)) {
+            scheduleResumeAnalysisAfterSync(current);
           }
         }
       }
@@ -6067,7 +6073,8 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
   }
 
   private boolean violatesRecoverySuicide(int isSuicidal) {
-    if (Lizzie.leelaz.canSuicidal) {
+    Leelaz engine = Lizzie.leelaz;
+    if (engine != null && engine.canSuicidal) {
       return isSuicidal == 1;
     }
     return isSuicidal > 0;
@@ -6081,30 +6088,6 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
             stones,
             shouldIgnoreCurrentLastLocalMove(currentPendingLocalMove),
             currentPendingLocalMove);
-  }
-
-  private boolean isStoneDiff(int m, Stone[] stones, int x, int y) {
-    // TODO Auto-generated method stub
-    Stone stone = stones[Board.getIndex(x, y)];
-    if (m == 0 && stone != Stone.EMPTY) {
-      if (Lizzie.frame.bothSync && lastMovePlayByLizzie) {
-        Optional<int[]> pendingMove = currentPendingLocalMoveCoordinates();
-        if (pendingMove.isPresent()) {
-          int[] coords = pendingMove.get();
-          if (coords[0] == x && coords[1] == y) {
-            return false;
-          }
-        }
-      }
-      return true;
-    }
-    if ((m == 1 || m == 3) && !stone.isBlack()) {
-      return true;
-    }
-    if ((m == 2 || m == 4) && !stone.isWhite()) {
-      return true;
-    }
-    return false;
   }
 
   public void shutdown() {
@@ -6127,9 +6110,12 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
     clearResumeState();
     clearPendingRemoteContext();
     tempcount = new ArrayList<Integer>();
-    if (Lizzie.frame != null) {
-      Lizzie.frame.syncBoard = false;
-      Lizzie.frame.bothSync = false;
+    LizzieFrame frame = Lizzie.frame;
+    if (frame != null) {
+      // Without the other board the engine would go on playing alone.
+      if (frame.syncBoard && frame.isAnaPlayingAgainstLeelaz) frame.stopAiPlayingAndPolicy();
+      frame.syncBoard = false;
+      frame.bothSync = false;
     }
     if (requestGracefulExit && shouldSendQuitToHostedProcess()) {
       this.sendCommand("quit");
@@ -6948,9 +6934,4 @@ public class ReadBoard implements ReadBoardTrackingEligibilityAdapter.Eligibilit
       // Ignore close failures during shutdown.
     }
   }
-
-  // public void sendStopInBoard() {
-  //	// TODO Auto-generated method stub
-  //	 sendCommand("notinboard");
-  // }
 }

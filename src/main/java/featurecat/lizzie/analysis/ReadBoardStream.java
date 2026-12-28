@@ -52,6 +52,7 @@ public class ReadBoardStream extends Thread implements Closeable {
   @Override
   public void run() {
     String line;
+    HeldFrameConfirmation heldFrame = owner.heldFrameConfirmation();
     try {
       while (!closed && (line = in.readLine()) != null) {
         if (closed) {
@@ -60,6 +61,7 @@ public class ReadBoardStream extends Thread implements Closeable {
         //  System.out.println(line);
         owner.parseLine(line);
         if (line.equals("ready")) owner.handleReady();
+        heldFrame.afterLine(line, in::ready);
       }
     } catch (NumberFormatException e) {
       // TODO Auto-generated catch block

@@ -271,9 +271,35 @@ public final class AnalysisDiskCache {
     return found;
   }
 
-  /** Stores the analyses; one that is already stored unchanged is not written again. */
+  /** The keys whose stored analysis is another one than in {@code analyses}. */
+  private List<Key> differing(Map<Key, String> analyses) {
+    List<Key> keys = new ArrayList<>();
+    for (Map.Entry<Key, String> analysis : analyses.entrySet()) {
+      Entry stored = index.get(analysis.getKey());
+      if (stored != null && analysis.getValue() != null && stored.crc != crc(analysis.getValue()))
+        keys.add(analysis.getKey());
+    }
+    return keys;
+  }
+
+  /** The playouts in a payload's first line, "engine winrate playouts ..."; 0 when it has none. */
+  private static int playouts(String payload) {
+    if (payload == null) return 0;
+    String[] header = payload.split("\\s+", 4);
+    try {
+      return header.length < 3 ? 0 : Integer.parseInt(header[2]);
+    } catch (NumberFormatException e) {
+      return 0;
+    }
+  }
+
+  /**
+   * Stores the analyses; one that is already stored unchanged, or with more playouts, is not
+   * written again.
+   */
   public int putAll(Map<Key, String> analyses) {
     open();
+    Map<Key, String> known = getAll(differing(analyses));
     ByteArrayOutputStream records = new ByteArrayOutputStream();
     DataOutputStream out = new DataOutputStream(records);
     List<Map.Entry<Key, Entry>> added = new ArrayList<>();
@@ -285,7 +311,9 @@ public final class AnalysisDiskCache {
         if (payload == null || payload.isEmpty()) continue;
         int crc = crc(payload);
         Entry existing = index.get(analysis.getKey());
-        if (existing != null && existing.crc == crc) continue;
+        if (existing != null
+            && (existing.crc == crc || playouts(known.get(analysis.getKey())) > playouts(payload)))
+          continue;
         byte[] packed = deflate(payload);
         if (packed.length > MAX_RECORD_BYTES) continue;
         long start = offset + records.size();

@@ -38,8 +38,10 @@ final class SyncSnapshotClassifier {
         delta.recordRemoval(currentValue == 1 ? Stone.BLACK : Stone.WHITE);
         continue;
       }
+      // The other colour: another game. The marker of its last move may still come.
+      delta.recordRemoval(currentValue == 1 ? Stone.BLACK : Stone.WHITE);
+      delta.recordAddition(x, y, snapshotValue == 1 ? Stone.BLACK : Stone.WHITE);
       delta.invalidate();
-      return delta;
     }
     return delta;
   }

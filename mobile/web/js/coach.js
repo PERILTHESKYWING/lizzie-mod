@@ -35,6 +35,11 @@ export class Coach {
     this.code.coachTurn(node);
   }
 
+  /** The game goes on with another komi or by other rules: positions looked at before no longer count. */
+  rules(komi) {
+    this.code.coachRules(komi);
+  }
+
   played(node) {
     this.code.coachPlayed(node);
   }
