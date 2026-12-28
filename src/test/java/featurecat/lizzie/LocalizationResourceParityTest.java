@@ -107,6 +107,19 @@ class LocalizationResourceParityTest {
     }
   }
 
+  /** MessageFormat drops a single apostrophe and prints what follows it as it stands. */
+  @Test
+  void textsWithPlaceholdersHaveNoBareApostrophe() throws IOException {
+    Pattern bare = Pattern.compile("(?<!')'(?!')");
+    for (String name : FILES) {
+      for (Map.Entry<String, String> entry : read(ROOT.resolve(name)).values.entrySet()) {
+        if (entry.getValue().contains("{0}")) {
+          assertFalse(bare.matcher(entry.getValue()).find(), name + ": " + entry.getKey());
+        }
+      }
+    }
+  }
+
   private static ResourceFile read(Path path) throws IOException {
     Map<String, String> values = new LinkedHashMap<>();
     List<String> duplicates = new ArrayList<>();
