@@ -47,6 +47,23 @@ class JudgementTest {
   }
 
   @Test
+  void kataGoIsToldOfAKoThatWasJustTaken() {
+    PlayedGame game = game("P10 Q12 Q11 R11 Q9 S10 C3 R9 R10 Q10 C9");
+    StudyQuery query = Questions.query(game, 10);
+    assertEquals(1, query.moveCount());
+    assertFalse(query.position().isLegal(point("R10")), "Black cannot take it back at once");
+    assertTrue(query.blackToMove());
+    assertEquals(
+        Arrays.toString(game.after(10).copyCells()), Arrays.toString(query.position().copyCells()));
+
+    boolean[] black = {true, true, false};
+    PlayedGame twice =
+        new PlayedGame("t", game.info(), game.start(), new int[] {60, 70, 80}, black);
+    assertTrue(Questions.query(twice, 1).blackToMove(), "Black played twice in a row");
+    assertFalse(Questions.query(twice, 2).blackToMove());
+  }
+
+  @Test
   void theEndOfAGameIsCounted() {
     Counting counting = Counting.of(WALL, 7.5, counted(11.8)).orElseThrow();
     assertEquals(Set.of(point("C4"), point("C6")), counting.dead());
