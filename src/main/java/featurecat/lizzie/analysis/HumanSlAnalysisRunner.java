@@ -61,6 +61,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   private static final double ADAPTIVE_TIME_USE_RATIO = 0.85;
   private static final int MAX_STARTUP_DIAGNOSTICS = 10;
   private static final long PROCESS_TERMINATION_TIMEOUT_MILLIS = 10_000L;
+  private static final String CANCELLED = "HumanSL request cancelled.";
 
   public enum StartupStage {
     STARTING,
@@ -795,7 +796,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
    * request.
    */
   public void cancelActiveRequests() {
-    stopActiveProcess(false, "HumanSL request cancelled.");
+    stopActiveProcess(false, CANCELLED);
   }
 
   @Override
@@ -870,6 +871,10 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     if (stoppedProcess != null) {
       try {
         if (stoppedProcess.isAlive()) {
+          if (permanently || CANCELLED.equals(reason)) {
+            // Stopped by the player, not for what it did.
+            UnpackedNetworkCache.shared().stopping(stoppedProcess);
+          }
           stoppedProcess.destroyForcibly();
         }
       } catch (RuntimeException | Error failure) {

@@ -334,6 +334,23 @@ class UnpackedNetworkCacheTest {
   }
 
   @Test
+  void anEngineLizzieStopsRightAfterItsStartKeepsUsingTheCopy() throws IOException {
+    UnpackedNetworkCache cache = cache();
+    cache.apply(launch("gtp", "-model", "b18.bin.gz"));
+    runScheduled();
+    EndingProcess stopped = new EndingProcess(137);
+    cache.apply(launch("gtp", "-model", "b18.bin.gz")).accept(stopped);
+
+    cache.stopping(stopped);
+    now += 400;
+    stopped.end();
+
+    ProcessBuilder next = launch("gtp", "-model", "b18.bin.gz");
+    cache.apply(next);
+    assertNotEquals("b18.bin.gz", next.command().get(3), "the copy was not the problem");
+  }
+
+  @Test
   void aSlowProbeNeverHoldsUpAnotherEngineStart() throws Exception {
     java.util.concurrent.CountDownLatch probing = new java.util.concurrent.CountDownLatch(1);
     java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);

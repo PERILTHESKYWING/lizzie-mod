@@ -1326,7 +1326,7 @@ public class AnalysisEngine {
       if (startupDiagnosticAttempt != null) {
         startupDiagnosticAttempt.beforeTermination();
       }
-      this.process.destroyForcibly();
+      UnpackedNetworkCache.shared().stopping(this.process).destroyForcibly();
     }
     Lizzie.frame.requestProblemListRefresh();
   }
@@ -3057,7 +3057,7 @@ public class AnalysisEngine {
       if (startupDiagnosticAttempt != null) {
         startupDiagnosticAttempt.beforeTermination();
       }
-      process.destroy();
+      UnpackedNetworkCache.shared().stopping(process).destroy();
     }
   }
 
