@@ -60,4 +60,16 @@ export const TOOLS = {
     await input.press('Enter');
     await input.waitFor({ state: 'detached', timeout: 2000 });
   },
+
+  'the solver puts its line beside the moves of the game': async (phone) => {
+    const { page } = phone;
+    await page.evaluate((text) => lizzie.openText(text), '(;GM[1]SZ[9]AB[ac][bc][cb][db][da]AW[ab][bb][ca];B[ff];W[gg])');
+    await phone.menu('Train', 'Solve tsumego');
+    await phone.choose('Show main line on the board');
+    const [main, now, next] = await page.evaluate(() => [
+      lizzie.kifu.mainLine().map((n) => n.move && n.move.point), lizzie.kifu.current.number, Boolean(lizzie.kifu.current.main),
+    ]);
+    assert.deepEqual(main, [null, 50, 60], 'the game keeps its moves');
+    assert.deepEqual([now, next], [1, true], 'the line can be played on');
+  },
 };
