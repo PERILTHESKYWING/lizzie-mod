@@ -73,6 +73,14 @@ public final class BoardFight implements Fight {
   private double bar = Double.NaN;
   private int stage;
 
+  /** The player's last moves in a row after which the group was where they want it. */
+  private int held;
+
+  /** The bar and the count before the player's last move. */
+  private double barBefore = Double.NaN;
+
+  private int heldBefore;
+
   /** Won: what the last move did is still to be shown. */
   private boolean won;
 
@@ -217,8 +225,8 @@ public final class BoardFight implements Fight {
   /**
    * What KataGo says about a position.
    *
-   * @param idle the same after the player has looked away for one move, with the boss to move; null
-   *     where nobody's life depends on it
+   * @param idle the same if the player does nothing, asked at the start of a fight for a group
+   *     only: what becomes of it then is where the bar begins; null everywhere else
    */
   private record Seen(StudyAnswer answer, StudyAnswer idle) {}
 
@@ -230,40 +238,57 @@ public final class BoardFight implements Fight {
     ask(asked -> onTheirTurn(moves.size(), asked), this::looked);
   }
 
-  /**
-   * The player's turn after {@code plies} moves: which moves are good, and what if they look away.
-   */
+  /** The player's turn after {@code plies} moves: which moves are good. */
   private CompletableFuture<Seen> onTheirTurn(int plies, StudyEngine.Job asked) {
     StudyQuery position = asked(plies);
+    boolean begins = terms.life() && Double.isNaN(first);
     return deeper(
         looks -> {
           CompletableFuture<StudyAnswer> answer = engine.compare(position, looks, asked);
-          if (!terms.life()) return answer.thenApply(a -> new Seen(a, null));
+          if (!begins) return answer.thenApply(a -> new Seen(a, null));
           return answer.thenCombine(
               engine.ask(position.play("pass").visits(looks), asked), Seen::new);
         },
-        seen -> lost(read(seen, true)));
+        seen -> lost(read(seen.answer(), true)));
   }
 
   private void looked(Seen seen) {
     look = seen.answer();
-    reading = read(seen, true);
+    reading = read(look, true);
     double measure = measure(reading);
-    if (Double.isNaN(first)) first = bar = measure;
-    double open = moves.isEmpty() || measure - bar < terms.slip() ? 0 : measure - bar;
+    boolean begins = Double.isNaN(first);
+    if (begins) first = bar = seen.idle() == null ? measure : measure(read(seen.idle(), false));
+    double open = begins || measure - bar < terms.slip() ? 0 : measure - bar;
     listener.accept(new Event.Look(reading, open));
-    if (lost(reading) && !isKo()) end(false, Event.Why.REACHED);
-    else if (movesLeft() == 0) end(reading.lead() > 0, Event.Why.MOVES);
-    else weigh();
+    if (lost(reading) && !isKo()) {
+      // What the player got for the group may be worth more than the group.
+      boolean traded = terms.life() && reading.lead() > 0;
+      end(traded, traded ? Event.Why.TRADED : Event.Why.REACHED);
+    } else if (movesLeft() == 0) {
+      end(terms.life() ? bar > terms.even() : reading.lead() > 0, Event.Why.MOVES);
+    } else {
+      weigh();
+    }
   }
 
-  /** A fight for a group is not lost while what the player got for it is worth more. */
   private boolean lost(Reading of) {
-    return measure(of) <= terms.lost() && of.lead() < 0;
+    return measure(of) <= terms.lost();
   }
 
-  private boolean won(Reading of) {
-    return measure(of) >= terms.won() && of.lead() > 0;
+  /** Whether the fight stands as the player wants it, with the boss to move. */
+  private boolean good(Reading of) {
+    return measure(of) >= terms.won() && !isKo();
+  }
+
+  /** How often in a row it stood so, the player's last move included. */
+  private int held(Reading now) {
+    if (!good(now)) return 0;
+    return isTaken() ? terms.hold() : held + 1;
+  }
+
+  /** Whether the Dragon is off the board. */
+  private boolean isTaken() {
+    return boss() == Boss.DRAGON && challenge.group(position()).isEmpty();
   }
 
   /** Nobody is dead or safe while a ko can still be taken back. */
@@ -283,32 +308,19 @@ public final class BoardFight implements Fight {
               relook();
             };
     StudyQuery position = query();
+    boolean last = !opening && !isKo() && (held + 1 >= terms.hold() || isTaken());
     ask(
         asked ->
             deeper(
                 looks ->
-                    engine
-                        .ask(position.visits(looks), asked)
-                        .thenCompose(answer -> ifTheyLookAway(position, answer, looks, asked)),
-                seen -> !opening && won(read(seen, false))),
+                    engine.ask(position.visits(looks), asked).thenApply(a -> new Seen(a, null)),
+                seen -> last && measure(read(seen.answer(), false)) >= terms.won()),
         seen -> {
           after = seen.answer();
-          afterwards = read(seen, false);
+          afterwards = read(after, false);
           if (opening) go();
           else weigh();
         });
-  }
-
-  /** What comes of it if the boss answers as KataGo would, and the player plays elsewhere. */
-  private CompletableFuture<Seen> ifTheyLookAway(
-      StudyQuery position, StudyAnswer answer, int looks, StudyEngine.Job asked) {
-    String next = answer.best().map(StudyAnswer.Move::move).orElse("pass");
-    if (!terms.life() || next.equals("pass")) {
-      return CompletableFuture.completedFuture(new Seen(answer, terms.life() ? answer : null));
-    }
-    return engine
-        .ask(position.play(next).play("pass").visits(looks), asked)
-        .thenApply(idle -> new Seen(answer, idle));
   }
 
   /** The look at the board before the player's move, asked for again. */
@@ -333,11 +345,17 @@ public final class BoardFight implements Fight {
     Reading now = afterwards;
     Turn turn = turn(moves.get(moves.size() - 1), now);
     turns.add(turn);
-    double from = bar;
+    barBefore = bar;
+    heldBefore = held;
+    held = held(now);
     bar = measure(now);
-    won = won(now) && !isKo();
+    won = held >= terms.hold();
     state = State.THEIRS;
-    listener.accept(new Event.Blow(turn, from, bar));
+    listener.accept(new Event.Blow(turn, barBefore, bar));
+    if (terms.life()) {
+      if (held > 0 && !won) listener.accept(new Event.Stage(held));
+      return;
+    }
     int reached = (int) Math.floor(progress() * 3);
     if (reached > stage && !won) {
       stage = Math.min(2, reached);
@@ -426,12 +444,28 @@ public final class BoardFight implements Fight {
     return bar;
   }
 
+  /** How many more moves the group has to stay as it is; 0 while it does not stand so. */
+  public int toHold() {
+    return held == 0 ? 0 : Math.max(0, terms.hold() - held);
+  }
+
+  /** The moves in a row it takes in all, and how many of them are behind the player. */
+  public int hold() {
+    return terms.hold();
+  }
+
+  public int held() {
+    return Math.min(held, terms.hold());
+  }
+
   @Override
   public double progress() {
     if (state == State.WON) return 1;
     if (Double.isNaN(first)) return 0;
     double goal = Math.max(terms.life() ? terms.won() : Math.min(terms.won(), 5), first + 0.05);
-    return (bar - first) / (goal - first);
+    double there = (bar - first) / (goal - first);
+    if (!terms.life()) return there;
+    return held > 0 ? (double) held() / terms.hold() : Math.min(there, 1) / terms.hold();
   }
 
   @Override
@@ -450,7 +484,8 @@ public final class BoardFight implements Fight {
       moves.remove(moves.size() - 1);
     }
     turns.remove(turns.size() - 1);
-    bar = turns.isEmpty() ? first : measure(turns.get(turns.size() - 1).now());
+    bar = barBefore;
+    held = heldBefore;
     after = null;
     won = false;
     state = State.YOURS;
@@ -491,12 +526,9 @@ public final class BoardFight implements Fight {
     return query;
   }
 
-  private Reading read(Seen seen, boolean playerToMove) {
-    double life =
-        seen.idle() == null
-            ? Double.NaN
-            : Reading.life(seen.idle(), challenge.target(), challenge.boss() == Boss.DRAGON);
-    return Reading.of(seen.answer(), playerToMove, life);
+  private Reading read(StudyAnswer answer, boolean playerToMove) {
+    boolean theirs = playerToMove == (challenge.boss() == Boss.TIGER);
+    return Reading.of(answer, playerToMove, Reading.life(answer, challenge.target(), theirs));
   }
 
   private <T> void ask(Function<StudyEngine.Job, CompletableFuture<T>> what, Consumer<T> answered) {
@@ -540,8 +572,13 @@ public final class BoardFight implements Fight {
 
   /** The fight as it stands, to go on with another day. */
   public JSONObject json() {
-    int whole = state == State.LOOKING || state == State.THEIRS ? moves.size() - 1 : moves.size();
-    return json(whole);
+    // A move the boss has not answered yet is played again.
+    boolean half = state == State.LOOKING || state == State.THEIRS;
+    JSONObject json = json(half ? moves.size() - 1 : moves.size());
+    if (state == State.THEIRS && Double.isFinite(barBefore)) {
+      json.put("bar", barBefore).put("held", heldBefore);
+    }
+    return json;
   }
 
   /** The fight from before one of the player's moves, to play that one better. */
@@ -551,7 +588,17 @@ public final class BoardFight implements Fight {
       if (positions.get(i) == turn.before()) since = i;
     int at = turns.indexOf(turn);
     double then = at > 0 ? measure(turns.get(at - 1).now()) : first;
-    return json(since).put("bar", then).put("tookBack", true).put("stage", 0);
+    int before = 0;
+    while (terms.life() && at > before && good(at - before - 1)) before++;
+    return json(since)
+        .put("bar", then)
+        .put("held", before)
+        .put("tookBack", true)
+        .put("stage", 0);
+  }
+
+  private boolean good(int turn) {
+    return measure(turns.get(turn).now()) >= terms.won();
   }
 
   /** How well a won fight was won: 1, and 1 more each without a step back and without a blunder. */
@@ -565,7 +612,8 @@ public final class BoardFight implements Fight {
         new JSONObject()
             .put("challenge", challenge.json())
             .put("moves", new JSONArray(moves.subList(0, Math.max(0, whole))))
-            .put("stage", stage);
+            .put("stage", stage)
+            .put("held", held);
     if (Double.isFinite(first)) json.put("first", first).put("bar", bar);
     if (tookBack) json.put("tookBack", true);
     if (slipped || turningPoint() != null) json.put("slipped", true);
@@ -579,6 +627,7 @@ public final class BoardFight implements Fight {
     first = json.optDouble("first", Double.NaN);
     bar = json.optDouble("bar", Double.NaN);
     stage = json.optInt("stage");
+    held = json.optInt("held");
     tookBack = json.optBoolean("tookBack");
     slipped = json.optBoolean("slipped");
   }

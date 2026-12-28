@@ -79,13 +79,18 @@ final class BossWords {
     return String.valueOf(half);
   }
 
-  /** What the player's move did, or "" when it is not worth a word. */
-  static String blow(Boss boss, Event.Blow what) {
+  /**
+   * What the player's move did, or "" when it is not worth a word.
+   *
+   * @param hold how many more moves the group has to stay as it is, 0 in every other case
+   */
+  static String blow(Boss boss, Event.Blow what, int hold) {
     Turn turn = what.turn();
     int taken = taken(turn);
     if (turn.grade() == Grade.ONLY) return StudyTexts.get("Boss.only");
     if (taken > 0) return StudyTexts.get("Boss.taken", String.valueOf(taken));
     double change = what.to() - what.from();
+    if (hold > 0) return StudyTexts.get("Boss." + boss.id() + ".hold", String.valueOf(hold));
     if (boss.isLife()) {
       if (Math.abs(change) < 0.08) return "";
       return StudyTexts.get(
@@ -103,14 +108,14 @@ final class BossWords {
   }
 
   /** What is said when a third, or two thirds, of the way are behind the player. */
-  static String stage(Boss boss, int stage) {
-    return StudyTexts.get(
-        boss.isLife() ? "Boss." + boss.id() + ".stage" + stage : "Boss.stage" + stage);
+  static String stage(int stage) {
+    return StudyTexts.get("Boss.stage" + stage);
   }
 
   /** What came of a fight, in a few words. */
   static String result(Boss boss, Event.End end) {
     if (end.why() == Event.Why.GAVE_UP) return StudyTexts.get("Boss.gaveUp");
+    if (end.why() == Event.Why.TRADED) return StudyTexts.get("Boss.traded");
     return StudyTexts.get("Boss." + boss.id() + (end.won() ? ".won" : ".lost"));
   }
 

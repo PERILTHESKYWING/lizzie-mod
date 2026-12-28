@@ -121,20 +121,36 @@ class BoardFightTest {
     assertTrue(fight.progress() > 0);
   }
 
+  /** The Dragon lives until Black has played at A9; it is White's, and the group stays alive. */
+  private static Says dragon(StudyQuery q) {
+    double white = q.position().get(0) == GoPosition.EMPTY ? 0.2 : -0.95;
+    double lead = q.blackToMove() ? 10 : -10;
+    return new Says(lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
+  }
+
+  /** Plays at each of the points, and lets the boss answer all but the last one. */
+  private void play(BoardFight fight, int... points) throws Exception {
+    if (fight.turns().isEmpty()) kataGo.until(() -> fight.state() == Fight.State.YOURS);
+    for (int point : points) {
+      if (fight.state() == Fight.State.THEIRS) fight.go();
+      int before = fight.turns().size();
+      assertTrue(fight.play(point), "at " + point);
+      kataGo.until(() -> fight.turns().size() > before);
+    }
+  }
+
   @Test
-  void theDragonIsDeadWhenItCannotLiveEvenIfItMovesFirst() throws Exception {
-    BoardFight fight =
-        fight(
-            challenge(Boss.DRAGON, true),
-            q -> {
-              // White's dragon lives until Black has played at A9.
-              double white = q.position().get(0) == GoPosition.EMPTY ? 0.2 : -0.95;
-              double lead = q.blackToMove() ? 10 : -10;
-              return new Says(lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
-            });
+  void theDragonIsDeadWhenItStaysDead() throws Exception {
+    BoardFight fight = fight(challenge(Boss.DRAGON, true), BoardFightTest::dragon);
     fight.start();
-    fight.play(0);
-    kataGo.until(() -> has(Event.Blow.class));
+    play(fight, 1, 0);
+    assertEquals(1, fight.held(), "the first move did not kill it");
+    assertEquals(4, fight.toHold());
+    assertEquals(0.2, fight.progress(), 1e-9);
+    assertEquals(new Event.Stage(1), last(Event.Stage.class));
+    play(fight, 2, 3, 4);
+    assertFalse(kataGo.asked.stream().anyMatch(q -> q.getInt("maxVisits") == 40));
+    play(fight, 5);
     assertFalse(has(Event.End.class), "the stage shows the last blow first");
     assertTrue(
         kataGo.asked.stream().anyMatch(q -> q.getInt("maxVisits") == 40), "a longer look first");
@@ -147,17 +163,77 @@ class BoardFightTest {
   }
 
   @Test
-  void theTigerHasItsPreyWhenNothingHelpsAnyMore() throws Exception {
+  void aGroupThatIsInDangerAgainHasToHoldAnew() throws Exception {
+    // White's group of the Tiger lives, but not after White has played at A9.
     BoardFight fight =
         fight(
             challenge(Boss.TIGER, false),
             q -> {
-              double lead = q.blackToMove() ? 10 : -10;
-              return new Says(lead, q.blackToMove() ? 0.97 : -0.97, List.of("C3"), List.of(lead));
+              double white = q.position().get(0) == GoPosition.EMPTY ? 0.95 : 0;
+              double lead = q.blackToMove() ? -10 : 10;
+              return new Says(
+                  lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
+            });
+    fight.start();
+    play(fight, 1, 2, 3);
+    assertEquals(3, fight.held());
+    BoardFight later =
+        new BoardFight(challenge(Boss.TIGER, false), kataGo.engine, kataGo::hands, () -> 0.5, 10);
+    later.resume(new JSONObject(fight.json().toString()));
+    assertEquals(2, later.held(), "the last move is played again");
+    play(fight, 0);
+    assertEquals(0, fight.held());
+    assertEquals(0.5, fight.bar(), 1e-9);
+    fight.back();
+    assertEquals(3, fight.held());
+    assertEquals(0.975, fight.bar(), 1e-9);
+  }
+
+  @Test
+  void theBarOnlyMovesWhenThePlayerLosesSomething() throws Exception {
+    // Every move of the boss threatens the group, and every move of the player answers.
+    BoardFight fight =
+        fight(
+            challenge(Boss.TIGER, false),
+            q -> {
+              boolean threatened = q.moveCount() % 2 == 0;
+              double white = q.lastPoint() < 0 && threatened ? -0.9 : 0.9;
+              double lead = q.blackToMove() ? -10 : 10;
+              return new Says(
+                  lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
+            });
+    fight.start();
+    play(fight, 0);
+    double bar = fight.bar();
+    assertEquals(0.95, bar, 1e-9);
+    play(fight, 1, 2);
+    assertEquals(bar, fight.bar(), 1e-9);
+    assertTrue(events.stream().noneMatch(e -> e instanceof Event.Look l && l.open() != 0));
+  }
+
+  private BoardFight prey(double lead) throws Exception {
+    BoardFight fight =
+        fight(
+            challenge(Boss.TIGER, false),
+            q -> {
+              double mine = q.blackToMove() ? -lead : lead;
+              return new Says(mine, q.blackToMove() ? 0.97 : -0.97, List.of("C3"), List.of(mine));
             });
     fight.start();
     kataGo.until(() -> has(Event.End.class));
+    return fight;
+  }
+
+  @Test
+  void theTigerHasItsPreyWhenNothingHelpsAnyMore() throws Exception {
+    prey(-10);
     assertEquals(new Event.End(false, Event.Why.REACHED), last(Event.End.class));
+  }
+
+  @Test
+  void aGroupThatWasTradedForMoreIsNoLoss() throws Exception {
+    prey(10);
+    assertEquals(new Event.End(true, Event.Why.TRADED), last(Event.End.class));
   }
 
   @Test

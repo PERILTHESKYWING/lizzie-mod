@@ -26,7 +26,10 @@ public sealed interface Event {
   /** The boss has played. */
   record Reply(int point) implements Event {}
 
-  /** For the first time one third, then two thirds of the way to the win are behind the player. */
+  /**
+   * For the first time one third, then two thirds of the way to the win are behind the player. In a
+   * fight for a group: the player's {@code stage}th move in a row after which it is as it should be.
+   */
   record Stage(int stage) implements Event {}
 
   /** The last move and its answer were taken back. */
@@ -55,6 +58,8 @@ public sealed interface Event {
     REACHED,
     /** All moves of the fight were played. */
     MOVES,
+    /** The group is lost, and the player leads all the same. */
+    TRADED,
     /** Both sides passed. */
     COUNTED,
     /** The player gave up. */

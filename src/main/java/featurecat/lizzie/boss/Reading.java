@@ -1,6 +1,7 @@
 package featurecat.lizzie.boss;
 
 import featurecat.lizzie.study.StudyAnswer;
+import java.util.Arrays;
 import java.util.Set;
 
 /**
@@ -8,8 +9,8 @@ import java.util.Set;
  *
  * @param lead the player's lead in points
  * @param winrate the player's odds to win the game, from 0 to 1
- * @param life how sure the group of the fight is of its life if the player looks away for a move,
- *     from 0 to 1: alive is what lives even then, dead what dies even then. NaN without a group
+ * @param life how sure the group of the fight is of its life when both sides go on playing, from 0
+ *     to 1. NaN without a group
  */
 public record Reading(double lead, double winrate, double life) {
   static Reading of(StudyAnswer answer, boolean playerToMove, double life) {
@@ -26,9 +27,10 @@ public record Reading(double lead, double winrate, double life) {
    */
   static double life(StudyAnswer answer, Set<Integer> target, boolean own) {
     if (target.isEmpty() || answer.ownership().length == 0) return Double.NaN;
-    double owned = 0;
-    for (int stone : target) owned += answer.ownership()[stone];
-    owned /= target.size();
+    // The middle one of the stones: a group lives though a few stones of it are given up.
+    double[] each = target.stream().mapToDouble(stone -> answer.ownership()[stone]).toArray();
+    Arrays.sort(each);
+    double owned = (each[(each.length - 1) / 2] + each[each.length / 2]) / 2;
     return Math.max(0, Math.min(1, ((own ? owned : -owned) + 1) / 2));
   }
 }

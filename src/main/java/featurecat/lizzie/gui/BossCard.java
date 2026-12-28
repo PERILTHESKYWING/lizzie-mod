@@ -141,7 +141,7 @@ final class BossCard extends JComponent {
   void blow(Fight of, Event.Blow what, double from) {
     looking = false;
     open = 0;
-    String words = BossWords.blow(of.boss(), what);
+    String words = BossWords.blow(of.boss(), what, of instanceof BoardFight b ? b.toHold() : 0);
     Grade grade = what.turn().grade();
     if (!words.isEmpty()) {
       say(
@@ -174,7 +174,8 @@ final class BossCard extends JComponent {
   }
 
   void stage(Fight of, int stage) {
-    say(BossWords.stage(of.boss(), stage), XianjingStyle.CELADON);
+    // In a fight for a group the blow itself has said how many moves are left.
+    if (!of.boss().isLife()) say(BossWords.stage(stage), XianjingStyle.CELADON);
   }
 
   void failed(Throwable why, Runnable again) {
@@ -217,6 +218,7 @@ final class BossCard extends JComponent {
       double after = pad + width(g, number, true, size) + 14;
       if (!number.isEmpty())
         write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
+      paintHeld(g, pad + width, 98, 18);
       paintBar(g, pad, 128, width, 14);
       paintLine(g, pad, 184, width, 24);
     }
@@ -247,6 +249,7 @@ final class BossCard extends JComponent {
       double after = pad + width(g, number, true, 32) + 9;
       if (!number.isEmpty())
         write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
+      paintHeld(g, pad + width, 28, 13);
       paintBar(g, pad, 46, width, 10);
       paintLine(g, pad, 80, width, 18);
     }
@@ -314,6 +317,20 @@ final class BossCard extends JComponent {
             new Ellipse2D.Double(
                 x + width - (3 - i) * dot * 1.8, y + (height - dot) / 2, dot, dot));
       }
+    }
+  }
+
+  /**
+   * In a fight for a group: a stone for each move in a row it has to stay as the player wants it,
+   * light when it is behind them.
+   */
+  private void paintHeld(Graphics2D g, double right, double middle, double stone) {
+    if (!(fight instanceof BoardFight b) || b.hold() < 2) return;
+    double step = stone * 1.35;
+    for (int i = 0; i < b.hold(); i++) {
+      g.setColor(i < b.held() ? XianjingStyle.PAPER : new Color(28, 41, 35));
+      double x = right - (b.hold() - i) * step + (step - stone);
+      g.fill(new Ellipse2D.Double(x, middle - stone / 2, stone, stone));
     }
   }
 
