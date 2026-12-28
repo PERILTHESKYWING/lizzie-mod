@@ -13,7 +13,8 @@ final class BossFaces {
   /**
    * @param mist how much of the face the mist hides, from 0 to 1
    */
-  static void face(Graphics2D g, BossArt art, Boss boss, double x, double y, int size, double mist) {
+  static void face(
+      Graphics2D g, BossArt art, Boss boss, double x, double y, int size, double mist) {
     java.awt.Shape clip = g.getClip();
     g.clip(new Ellipse2D.Double(x, y, size, size));
     art.cover(g, "face-" + boss.id(), (int) x, (int) y, size + 1, size + 1, 0.5, 0.5);

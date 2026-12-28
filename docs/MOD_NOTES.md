@@ -361,10 +361,12 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   `rematches.jsonl` and `tricks.jsonl` (from Shusaku's games and games of the human network; `ChallengeFarm`, `BossBench` in the tests make and
   play-test more with a real KataGo).
 - The boss's picture is the bar (`BossFigure.Mood`): the Dragon lies in the river, the Tiger comes nearer on its path, the Fox has as many tails as
-  offers are left, the others step back. `BossFilm` is a cutscene as a pure function of its moment (skipped by a click that never plays a stone);
+  offers are left, the Tortoise is ahead on its bridge until you caught up, the Monkey steps back, and round Rival, Mirror and Immortal rises the
+  mist that takes them at the end (`GuardFigure.Shows`; each has an act of its own at the first meeting, `GuardFilms.Entrance`). `BossFilm` is a cutscene as a pure function of its moment (skipped by a click that never plays a stone);
   `BossTales` says who has which. Mist does the moving (`BossMist`, `TigerFigure.bank`): nothing cut out ever slides or walks. In a film
   something on the board has to happen: the dead group turns into the dragon and swims home, the last stones come down as they were played.
-  Paintings and cut-out figures (`assets/boss/`) come from an open image model on a CPU; prompts and `cut.py` are in the project files (`boss-fights/`).
+  Paintings and cut-out figures (`assets/boss/`) come from an open image model on a CPU; prompts and
+  scripts are in the project files (`boss-fights/art/`: `cut3.py` for pale figures, `mist.py` for the mist; `put.sh` says how each was made).
 - Quiet music (Train menu, off by default; `music/`, `gui/StudyMusic`): plucked strings made as they play (`Composer` picks
   notes from the game's tension, `Pluck` a Karplus-Strong string, `Room` a small echo); it keeps its mood while an
   answer is hidden. It is silent while the app is not in front. It has its own audio line, not `SoundMixer`'s, so the stone

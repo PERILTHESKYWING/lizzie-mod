@@ -310,8 +310,7 @@ final class GuardFilms {
   }
 
   /** What a guard has with it, on the ground where the guard sits. */
-  private static void gift(
-      Graphics2D g, BossArt art, String gift, Rectangle at, double alpha) {
+  private static void gift(Graphics2D g, BossArt art, String gift, Rectangle at, double alpha) {
     BufferedImage picture = art.picture(gift);
     if (alpha <= 0 || picture.getWidth() <= 16) return;
     // As large as it would be in the guard's hands: a peach is as high as wide, an axe is long.

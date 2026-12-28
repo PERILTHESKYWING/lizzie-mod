@@ -135,8 +135,7 @@ final class BossPoster extends JPanel {
   }
 
   private String beaten() {
-    long done =
-        Boss.PATH.stream().filter(b -> b != Boss.IMMORTAL).filter(climb::isBeaten).count();
+    long done = Boss.PATH.stream().filter(b -> b != Boss.IMMORTAL).filter(climb::isBeaten).count();
     return StudyTexts.get("Boss.beaten", String.valueOf(done), "7");
   }
 

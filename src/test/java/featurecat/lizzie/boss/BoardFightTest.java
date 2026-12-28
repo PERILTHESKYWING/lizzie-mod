@@ -91,8 +91,7 @@ class BoardFightTest {
     assertEquals(-5, blow.from(), 1e-9);
     assertEquals(-10, blow.to(), 1e-9);
     assertEquals(blow.turn(), fight.turningPoint());
-    assertEquals(
-        List.of(true, true, false), fight.earned().stream().map(Earned::got).toList());
+    assertEquals(List.of(true, true, false), fight.earned().stream().map(Earned::got).toList());
   }
 
   @Test

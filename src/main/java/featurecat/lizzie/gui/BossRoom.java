@@ -47,10 +47,7 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     stage = new BossStage(this);
     screen = new BossScreen(stage.screen(), sound);
     poster = new BossPoster(desk, art, () -> fight(chosen), this::pick);
-    map =
-        new BossMap(
-            art,
-            this::pick);
+    map = new BossMap(art, this::pick);
     add(map, Integer.valueOf(0));
     add(poster, Integer.valueOf(1));
     add(stage, Integer.valueOf(2));

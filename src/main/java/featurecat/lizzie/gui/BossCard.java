@@ -289,7 +289,8 @@ final class BossCard extends JComponent {
     int y = getHeight() - high - (low ? 6 : 10);
     if (!result.isEmpty()) {
       int at = low ? 30 : 38;
-      write(g, result, true, fitting(g, result, low ? 26 : 30, width), XianjingStyle.PAPER, pad, at);
+      write(
+          g, result, true, fitting(g, result, low ? 26 : 30, width), XianjingStyle.PAPER, pad, at);
       if (earned.isEmpty()) paintLine(g, pad, at + (low ? 23 : 28), width, low ? 15 : 17);
       else paintEarned(g, pad, at + (low ? 6 : 12), y - 8, 31, 17);
     } else {
@@ -389,7 +390,8 @@ final class BossCard extends JComponent {
    * The stones with their words below each other, or without words side by side where that is all
    * there is room for.
    */
-  private void paintEarned(Graphics2D g, double x, double top, double bottom, double row, int size) {
+  private void paintEarned(
+      Graphics2D g, double x, double top, double bottom, double row, int size) {
     boolean below = bottom - top >= row * earned.size();
     double stone = row * 0.62;
     for (int i = 0; i < earned.size(); i++) {
@@ -402,9 +404,7 @@ final class BossCard extends JComponent {
       if (one.got() && down > 0) {
         double large = stone * (1.5 - 0.5 * down);
         g.setColor(StudyUi.alpha(XianjingStyle.PAPER, Math.min(1, down * 1.6)));
-        g.fill(
-            new Ellipse2D.Double(
-                left + (stone - large) / 2, middle - large / 2, large, large));
+        g.fill(new Ellipse2D.Double(left + (stone - large) / 2, middle - large / 2, large, large));
       }
       if (!below) continue;
       String words = BossWords.earned(one.feat());
@@ -419,8 +419,7 @@ final class BossCard extends JComponent {
   }
 
   private static void fill(Graphics2D g, double x, double y, double width, double height) {
-    g.fill(
-        new RoundRectangle2D.Double(x, y, Math.max(height, width), height, height, height));
+    g.fill(new RoundRectangle2D.Double(x, y, Math.max(height, width), height, height, height));
   }
 
   /** A piece for each tail that is left, and a stone for each time the player may still miss. */
