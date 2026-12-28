@@ -115,7 +115,11 @@ public final class SgfSaveCoordinator {
           () ->
               Lizzie.board == board && board.getHistory() == history && history.getStart() == root,
           () -> {
-            if (mode.updateCurrentFile) LizzieFrame.curFile = target;
+            if (mode.updateCurrentFile) {
+              LizzieFrame.curFile = target;
+              LizzieFrame.fileNameTitle = target.getName();
+              Lizzie.frame.updateTitle();
+            }
             if (target.getParent() != null) filesystem.put("last-folder", target.getParent());
           },
           failure -> showFailure());

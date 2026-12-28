@@ -8,10 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.gui.LizzieFrame;
+import featurecat.lizzie.gui.SgfSaveCoordinator;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import javax.swing.SwingUtilities;
+import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,6 +83,22 @@ class GameKeepsItsFileTest {
       }
     } finally {
       System.setProperty("user.dir", startedFrom);
+    }
+  }
+
+  @Test
+  void theTitleNamesTheFileTheGameWasSavedTo(@TempDir Path folder) throws Exception {
+    try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(19)) {
+      open();
+      Lizzie.config.persisted = new JSONObject().put("filesystem", new JSONObject());
+      Lizzie.config.showReplaceFileHint = false;
+      File saved = LizzieFrame.curFile = folder.resolve("saved.sgf").toFile();
+
+      SwingUtilities.invokeAndWait(Lizzie.frame::saveOriFile);
+      SgfSaveCoordinator.pendingSaves().get(10, TimeUnit.SECONDS);
+
+      assertTrue(Files.readString(saved.toPath()).contains(";W[bb]"));
+      assertEquals("saved.sgf", LizzieFrame.fileNameTitle);
     }
   }
 
