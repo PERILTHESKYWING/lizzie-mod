@@ -43,6 +43,15 @@ final class GameEditGuard {
   }
 
   /**
+   * During a game against the engine the board stays where the next move goes. Once both have
+   * passed the game can be looked through; taking the passes back still goes on with it.
+   */
+  static boolean staysAtNextMove(LizzieFrame frame) {
+    return inEngineGame(frame)
+        && !Lizzie.board.getHistory().getCurrentHistoryNode().leadsToTwoPasses();
+  }
+
+  /**
    * True during a game against the engine; says so. The engine is asked for a move once, after the
    * player's, so a game whose record is changed on the side goes on with nobody to move.
    */

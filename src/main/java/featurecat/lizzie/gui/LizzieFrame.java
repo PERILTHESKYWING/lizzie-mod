@@ -2390,7 +2390,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void jumpToProblemMove(ProblemMoveEntry entry) {
-    if (entry == null || GameEditGuard.inEngineGame(this)) {
+    if (entry == null || GameEditGuard.staysAtNextMove(this)) {
       return;
     }
     try {
@@ -16657,7 +16657,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void moveToMainTrunk() {
-    if (GameEditGuard.inEngineGame(this)) return;
+    if (GameEditGuard.staysAtNextMove(this)) return;
     boolean moved = false;
     while (!Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()) {
       if (!moved) {
@@ -16672,7 +16672,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void firstMove() {
-    if (GameEditGuard.inEngineGame(this) || EngineGamePresentation.current().playing()) return;
+    if (GameEditGuard.staysAtNextMove(this) || EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.previousMove(false)) {
       moved = true;
@@ -16685,7 +16685,7 @@ public class LizzieFrame extends JFrame {
 
   public void lastMove() {
     // the board sync shows the last move in a game played on another board, too
-    if (GameEditGuard.inEngineGame(this) && !syncBoard
+    if (GameEditGuard.staysAtNextMove(this) && !syncBoard
         || EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.nextMove(false)) {
