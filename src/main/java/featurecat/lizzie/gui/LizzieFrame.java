@@ -9255,7 +9255,7 @@ public class LizzieFrame extends JFrame {
 
   /** Converts the displayed position into a root snapshot after destructive confirmation. */
   public boolean convertCurrentPositionToStartingPositionCommand() {
-    if (GameEditGuard.coachFirst()) return false;
+    if (GameEditGuard.gameFirst()) return false;
     if (Lizzie.board.hasRealMoveOrPassHistory() && !confirmStartingPositionConversion()) {
       return false;
     }
@@ -9583,7 +9583,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void genmove() {
-    if (GameEditGuard.coachFirst()) return;
+    if (GameEditGuard.gameFirst()) return;
     Lizzie.leelaz.genmove(Lizzie.board.getHistory().isBlacksTurn() ? "B" : "W", true);
   }
 
@@ -13104,9 +13104,7 @@ public class LizzieFrame extends JFrame {
       Lizzie.frame.updateTitle();
       Lizzie.frame.refresh();
     } else {
-      if (!toolbar.chkAutoPlayTime.isSelected()
-          && !toolbar.chkAutoPlayFirstPlayouts.isSelected()
-          && !toolbar.chkAutoPlayPlayouts.isSelected()) {
+      if (!AutoPlayLimit.isSet(toolbar)) {
         toolbar.txtAutoPlayTime.setText(
             String.valueOf(Math.max(1, Lizzie.config.maxGameThinkingTimeSeconds)));
         toolbar.chkAutoPlayTime.setSelected(true);
@@ -13509,7 +13507,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void togglePonderMannul() {
-    if (GameEditGuard.analysisHidden()) return;
+    if (GameEditGuard.analysisHidden() || GameEditGuard.engineGameFirst()) return;
     if (Lizzie.leelaz == null) {
       if (hasActiveAutomaticQuickAnalysis()) {
         pauseFromAnalysisControl();
@@ -16126,6 +16124,7 @@ public class LizzieFrame extends JFrame {
       SwingUtilities.invokeLater(() -> flashAnalyzeGame(isAllGame, isAllBranches, resumed));
       return;
     }
+    if (GameEditGuard.engineGameFirst()) return;
     if (AnalysisEngine.reusesPrimaryForManualAnalysis()
         && pendingKifuEngineSyncRoot != null
         && pendingKifuEngineSyncRoot == currentHistoryRoot()) {
@@ -16666,6 +16665,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void firstMove() {
+    if (EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.previousMove(false)) {
       moved = true;
@@ -16677,6 +16677,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void lastMove() {
+    if (EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.nextMove(false)) {
       if (!moved) {
@@ -17099,8 +17100,10 @@ public class LizzieFrame extends JFrame {
 
   public void refreshCurrentMove() {
     Lizzie.board.clearbestmoves();
-    Lizzie.leelaz.sendCommand("clear_cache");
-    if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
+    if (!EngineGamePresentation.current().playing()) {
+      Lizzie.leelaz.sendCommand("clear_cache");
+      if (Lizzie.leelaz.isPondering()) Lizzie.leelaz.ponder();
+    }
     refresh();
   }
 
