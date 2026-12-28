@@ -164,7 +164,8 @@ class WinrateGraphVariationHitTest {
       assertEquals(
           1,
           frame.quickAnalysisContinuationScheduleCount,
-          "clicking the graph during fast curve generation should keep a continuation guard armed.");
+          "clicking the graph during fast curve generation should keep a continuation guard"
+              + " armed.");
     } finally {
       env.close();
     }
@@ -366,7 +367,8 @@ class WinrateGraphVariationHitTest {
       assertSame(
           fixture.mainFuture,
           fixture.board.getHistory().getCurrentHistoryNode(),
-          "click should follow the real target node even when snapshot numbering inflates branch length.");
+          "click should follow the real target node even when snapshot numbering inflates branch"
+              + " length.");
     } finally {
       env.close();
     }
@@ -389,7 +391,8 @@ class WinrateGraphVariationHitTest {
       assertSame(
           fixture.variationCurrent,
           fixture.board.getHistory().getCurrentHistoryNode(),
-          "drag should stay inside the numbered variation instead of jumping to visible main trunk.");
+          "drag should stay inside the numbered variation instead of jumping to visible main"
+              + " trunk.");
     } finally {
       env.close();
     }
@@ -438,7 +441,8 @@ class WinrateGraphVariationHitTest {
       renderGraph(graph);
       assertTrue(
           currentGraphPoints(graph).isEmpty(),
-          "hiding the winrate line should leave shared move-number columns without winrate anchors.");
+          "hiding the winrate line should leave shared move-number columns without winrate"
+              + " anchors.");
 
       assertSharedMoveNumberColumnSelectsCurrentVariation(fixture, graph, frame, "hidden winrate");
     } finally {
@@ -560,7 +564,8 @@ class WinrateGraphVariationHitTest {
       assertSame(
           fixture.variationCurrent,
           fixture.board.getHistory().getCurrentHistoryNode(),
-          "direct rendered-anchor drag should stay on the current variation at the shared move number.");
+          "direct rendered-anchor drag should stay on the current variation at the shared move"
+              + " number.");
     } finally {
       env.close();
     }
@@ -766,6 +771,38 @@ class WinrateGraphVariationHitTest {
           top,
           fixture.unanalyzed,
           "unique semantic column far from mid-graph Y");
+    } finally {
+      env.close();
+    }
+  }
+
+  @Test
+  void rightEdgeOfALongGameReachesTheLastMove() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      TrackingBoard board = allocate(TrackingBoard.class);
+      board.startStonelist = new ArrayList<>();
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      for (int move = 1; move <= 60; move++) {
+        boolean black = move % 2 == 1;
+        Stone color = black ? Stone.BLACK : Stone.WHITE;
+        history.add(moveNode(move % 3, move / 3 % 3, color, !black, move, 50, 1));
+      }
+      BoardHistoryNode last = history.getCurrentHistoryNode();
+      board.setHistory(history);
+      WinrateGraph graph = new WinrateGraph();
+      Lizzie.board = board;
+      Lizzie.frame = allocate(TrackingFrame.class);
+      LizzieFrame.winrateGraph = graph;
+      renderGraph(graph, 400, 200);
+
+      int[] point = renderedGraphPoint(graph, last);
+      assertSame(last, graph.resolveMoveTargetNode(point[0], 10), "over the last move's point");
+      assertSame(last, graph.resolveMoveTargetNode(399, 190), "at the right edge");
+      assertEquals(
+          59,
+          graph.resolveMoveTargetNode(point[0] - 7, 10).getData().moveNumber,
+          "the move before the last keeps its own column");
     } finally {
       env.close();
     }

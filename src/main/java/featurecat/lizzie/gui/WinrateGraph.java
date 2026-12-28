@@ -2684,7 +2684,7 @@ public class WinrateGraph {
     }
     double scaledMoveIndex = (double) (targetX - params[0]) * params[4] / params[2];
     int moveIndex = (int) Math.round(scaledMoveIndex);
-    moveIndex = Math.max(0, Math.min(params[4] - 1, moveIndex));
+    moveIndex = Math.max(0, Math.min(params[4], moveIndex)); // params[4]: the last move's index
     return Integer.valueOf(moveIndex + 1);
   }
 
