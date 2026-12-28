@@ -1544,7 +1544,7 @@ public class Config {
     theme.getTheme(uiConfig);
 
     // showBorder = uiConfig.optBoolean("show-border", false);
-    showMoveNumber = uiConfig.getBoolean("show-move-number");
+    showMoveNumber = uiConfig.optBoolean("show-move-number", false);
     onlyLastMoveNumber = uiConfig.optInt("only-last-move-number");
 
     allowMoveNumber = showMoveNumber ? (onlyLastMoveNumber > 0 ? onlyLastMoveNumber : -1) : 0;
@@ -1553,19 +1553,19 @@ public class Config {
     isClassicMode = uiConfig.optBoolean("is-classic-mode", false);
     xianjingStyle = uiConfig.optBoolean(featurecat.lizzie.gui.XianjingStyle.CONFIG_KEY, false);
     isAppleStyle = xianjingStyle || uiConfig.optBoolean("is-apple-style", false);
-    showStatus = isClassicMode ? false : uiConfig.getBoolean("show-status");
+    showStatus = isClassicMode ? false : uiConfig.optBoolean("show-status", true);
     // changedStatus = uiConfig.optBoolean("changed-status", false);
-    showBranch = uiConfig.getBoolean("show-leelaz-variation");
-    showWinrateGraph = uiConfig.getBoolean("show-winrate-graph");
+    showBranch = uiConfig.optBoolean("show-leelaz-variation", true);
+    showWinrateGraph = uiConfig.optBoolean("show-winrate-graph", true);
     largeWinrateGraph = uiConfig.optBoolean("large-winrate-graph", false);
     showWinrateOverview = uiConfig.optBoolean("show-winrate-overview", false);
     showBlunderBar = uiConfig.optBoolean("show-blunder-bar", false);
     showMoveAllInBranch = uiConfig.optBoolean("show-moveall-inbranch", false);
     // weightedBlunderBarHeight = uiConfig.optBoolean("weighted-blunder-bar-height", false);
     // dynamicWinrateGraphWidth = uiConfig.optBoolean("dynamic-winrate-graph-width", true);
-    showVariationGraph = uiConfig.getBoolean("show-variation-graph");
+    showVariationGraph = uiConfig.optBoolean("show-variation-graph", true);
     loadPanelModeSettings();
-    showCaptured = uiConfig.getBoolean("show-captured");
+    showCaptured = uiConfig.optBoolean("show-captured", true);
     // showKataGoScoreMean = uiConfig.optBoolean("show-katago-scoremean", true);
     showKataGoScoreLeadWithKomi = uiConfig.optBoolean("show-katago-score-lead-with-komi", false);
     // kataGoScoreMeanAlwaysBlack = uiConfig.optBoolean("katago-scoremean-alwaysblack", false);
@@ -1703,10 +1703,10 @@ public class Config {
     if (!showKataGoEstimateOnMainbord && !showKataGoEstimateOnSubbord && showKataGoEstimate)
       isHiddenKataEstimate = true;
     // showBestMoves = uiConfig.getBoolean("show-best-moves");
-    showNextMoves = uiConfig.getBoolean("show-next-moves");
-    showSubBoard = uiConfig.getBoolean("show-subboard");
+    showNextMoves = uiConfig.optBoolean("show-next-moves", true);
+    showSubBoard = uiConfig.optBoolean("show-subboard", true);
     hideSubBoardFromLargeWinrate = uiConfig.optBoolean("hide-subboard-from-large-winrate");
-    largeSubBoard = uiConfig.getBoolean("large-subboard");
+    largeSubBoard = uiConfig.optBoolean("large-subboard", false);
     // handicapInsteadOfWinrate =
     // uiConfig.getBoolean("handicap-instead-of-winrate");
     // showDynamicKomi = uiConfig.getBoolean("show-dynamic-komi");
