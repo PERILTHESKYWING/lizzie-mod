@@ -38,6 +38,11 @@ interface GrillMeHost {
   /** Whether the analysis engine is loaded. */
   boolean engineReady();
 
+  /** Whether no engine runs at all, so that waiting for a search is no use. */
+  default boolean engineOff() {
+    return false;
+  }
+
   /** Makes sure the engine analyses the position shown; remembers whether it had to start it. */
   void keepAnalysing();
 

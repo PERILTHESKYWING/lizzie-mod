@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import featurecat.lizzie.analysis.EngineManager;
 import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.rules.Board;
@@ -130,6 +131,15 @@ final class LiveGrillMeHost implements GrillMeHost {
   public boolean engineReady() {
     Leelaz current = engine.get();
     return current != null && current.isLoaded();
+  }
+
+  @Override
+  public boolean engineOff() {
+    Leelaz current = engine.get();
+    return EngineManager.isEmpty
+        || current == null
+        || !current.isStarted()
+        || current.isDownWithError;
   }
 
   @Override
