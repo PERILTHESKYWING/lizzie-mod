@@ -73,10 +73,8 @@ final class DragonFigure implements BossFigure {
 
   /** The painting so that it covers {@code all} and its river lies in {@code scene}. */
   private static Rectangle around(Rectangle all, Rectangle scene) {
-    double fit =
-        Math.min(scene.width / (double) RIVER.width, scene.height / (double) RIVER.height);
-    double scale =
-        Math.max(fit, Math.max(all.width / (double) WIDE, all.height / (double) HIGH));
+    double fit = Math.min(scene.width / (double) RIVER.width, scene.height / (double) RIVER.height);
+    double scale = Math.max(fit, Math.max(all.width / (double) WIDE, all.height / (double) HIGH));
     int wide = (int) Math.ceil(WIDE * scale);
     int high = (int) Math.ceil(HIGH * scale);
     int x = (int) Math.round(scene.getCenterX() - RIVER.getCenterX() * scale);
@@ -101,9 +99,7 @@ final class DragonFigure implements BossFigure {
       double[] p = BED[i];
       bed.add(
           new DragonBody.Node(
-              frame.x + p[0] * scale,
-              frame.y + p[1] * scale,
-              p[2] * scale * (full ? 0.84 : 0.62)));
+              frame.x + p[0] * scale, frame.y + p[1] * scale, p[2] * scale * (full ? 0.84 : 0.62)));
     }
     return bed;
   }
@@ -171,8 +167,7 @@ final class DragonFigure implements BossFigure {
       double wide = at[3] * (0.6 + 1.6 * StudyMotion.settle(part));
       g.setColor(StudyUi.alpha(new Color(0xFB, 0xFA, 0xF0), 0.8 * (1 - part)));
       g.setStroke(new BasicStroke((float) Math.max(1.2, at[3] * 0.045)));
-      g.draw(
-          new Ellipse2D.Double(at[0] - wide / 2, at[1] - wide / 5, wide, wide * 0.4));
+      g.draw(new Ellipse2D.Double(at[0] - wide / 2, at[1] - wide / 5, wide, wide * 0.4));
     }
   }
 
@@ -189,13 +184,7 @@ final class DragonFigure implements BossFigure {
    * @param thick how thick the neck is
    */
   static void head(
-      Graphics2D g,
-      BossArt art,
-      double x,
-      double y,
-      double turn,
-      double thick,
-      double alpha) {
+      Graphics2D g, BossArt art, double x, double y, double turn, double thick, double alpha) {
     BufferedImage head = art.picture("dragon-head");
     if (head.getWidth() < 32 || alpha <= 0) return;
     double scale = thick / (head.getHeight() * NECK);

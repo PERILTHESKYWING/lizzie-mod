@@ -26,8 +26,7 @@ final class BossTales {
     Set<Integer> dragon = board.challenge().group(fight.position());
     if (!first) return DragonFilms.entrance(fight.position(), dragon);
     String job = BossWords.job(Boss.DRAGON, dragon.size(), 0);
-    return DragonFilms.entrance(
-        fight.position(), dragon, BossWords.name(Boss.DRAGON), job);
+    return DragonFilms.entrance(fight.position(), dragon, BossWords.name(Boss.DRAGON), job);
   }
 
   /** How it goes when it is beaten, or how it leaves when it has won; null for nothing. */
@@ -43,7 +42,6 @@ final class BossTales {
   /** A scenery without anybody in it. */
   private record BossScenery(String scenery) implements BossFigure {
     @Override
-    public void paint(
-        java.awt.Graphics2D g, BossArt art, BossView view, BossFigure.Mood mood) {}
+    public void paint(java.awt.Graphics2D g, BossArt art, BossView view, BossFigure.Mood mood) {}
   }
 }

@@ -43,9 +43,7 @@ interface BossFilm {
   /** How long it takes. */
   int millis();
 
-  /**
-   * The moments a click jumps to, one after the other; after the last one it ends the film.
-   */
+  /** The moments a click jumps to, one after the other; after the last one it ends the film. */
   default List<Integer> shots() {
     return List.of();
   }

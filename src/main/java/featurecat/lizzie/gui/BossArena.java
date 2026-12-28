@@ -138,12 +138,12 @@ final class BossArena {
   Start start(Boss boss) {
     Fight fight = ready(boss);
     if (fight == null) return null;
-    boolean onBoard = fight instanceof BoardFight;
+    Challenge about = fight instanceof BoardFight board ? board.challenge() : null;
     return new Start(
         fight.position(),
         fight.last(),
-        onBoard ? ((BoardFight) fight).challenge().target() : Set.of(),
-        onBoard ? ((BoardFight) fight).challenge().chance() : 0);
+        about == null ? Set.of() : about.group(fight.position()),
+        about == null ? 0 : about.chance());
   }
 
   /** The next fight with a boss, or null when there is no start yet. */
@@ -158,8 +158,7 @@ final class BossArena {
     if (ready == null) {
       ready = left(boss);
       if (ready == null && boss != Boss.FOX) {
-        ready =
-            pool.take(boss, level, book.used()).map(start -> board(start, null)).orElse(null);
+        ready = pool.take(boss, level, book.used()).map(start -> board(start, null)).orElse(null);
       }
       if (ready != null) next.put(boss, ready);
     }
@@ -182,8 +181,7 @@ final class BossArena {
    */
   BoardFight board(Challenge start, JSONObject left) {
     BoardFight fight =
-        new BoardFight(
-            start, desk.engine(), SwingUtilities::invokeLater, Math::random, VISITS);
+        new BoardFight(start, desk.engine(), SwingUtilities::invokeLater, Math::random, VISITS);
     if (left != null) fight.resume(left);
     return fight;
   }
@@ -195,8 +193,7 @@ final class BossArena {
   }
 
   void over(Fight fight) {
-    book.over(
-        fight.boss(), fight instanceof BoardFight board ? board.challenge().id() : "fox");
+    book.over(fight.boss(), fight instanceof BoardFight board ? board.challenge().id() : "fox");
     next.remove(fight.boss());
     if (fight.boss() == Boss.FOX && !tricking) lookForTricks();
   }
