@@ -894,6 +894,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
     }
     if (e.getWhen() - wheelWhen > 0) {
       wheelWhen = e.getWhen();
+      if (e.getWheelRotation() != 0) Lizzie.frame.finishComment();
       if (e.getWheelRotation() > 0) {
         if (LizzieFrame.boardRenderer.hasSelectedVariation()
             || (Lizzie.config.isDoubleEngineMode()

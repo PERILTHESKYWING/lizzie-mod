@@ -532,6 +532,7 @@ public class LizzieFrame extends JFrame {
   private JScrollPane varTreeScrollPane;
 
   private JIMSendTextPane commentEditTextPane;
+  private CommentDraft commentDraft;
   public JScrollPane commentEditPane;
 
   public String enginePkTitile;
@@ -774,6 +775,7 @@ public class LizzieFrame extends JFrame {
     varTreeScrollPane.getHorizontalScrollBar().setUnitIncrement(16);
     varTreeScrollPane.setVisible(Lizzie.config.showVariationGraph);
     commentEditTextPane = new JIMSendTextPane(true);
+    commentDraft = new CommentDraft(commentEditTextPane);
     SidebarPanel.styleCommentEditor(commentEditTextPane);
     commentEditPane = new JScrollPane(commentEditTextPane);
     commentEditPane.setBorder(BorderFactory.createEmptyBorder());
@@ -799,6 +801,7 @@ public class LizzieFrame extends JFrame {
         new MouseWheelListener() {
           @Override
           public void mouseWheelMoved(MouseWheelEvent e) {
+            setCommentEditable(false);
             if (e.getWheelRotation() > 0) {
               Input.redo();
             } else if (e.getWheelRotation() < 0) {
@@ -842,13 +845,13 @@ public class LizzieFrame extends JFrame {
     varTreePane.addMouseMotionListener(
         new MouseAdapter() {
           public void mouseMoved(MouseEvent e) {
-            if (!mainPanel.isFocusOwner()) mainPanel.requestFocus();
+            if (!mainPanel.isFocusOwner() && !commentEditPane.isVisible()) mainPanel.requestFocus();
           }
         });
     listScrollpane.addMouseMotionListener(
         new MouseAdapter() {
           public void mouseMoved(MouseEvent e) {
-            if (!mainPanel.isFocusOwner()) mainPanel.requestFocus();
+            if (!mainPanel.isFocusOwner() && !commentEditPane.isVisible()) mainPanel.requestFocus();
           }
         });
     listScrollpane.addMouseListener(
@@ -10899,6 +10902,11 @@ public class LizzieFrame extends JFrame {
     }
   }
 
+  /** Closes the comment being written before the player goes to another position. */
+  void finishComment() {
+    if (commentEditPane != null && commentEditPane.isVisible()) setCommentEditable(false);
+  }
+
   public void doCommentAfterMove() {
     commentScrollPane.getVerticalScrollBar().setValue(0);
   }
@@ -10914,10 +10922,8 @@ public class LizzieFrame extends JFrame {
                   || !blackEngine.isLoaded()
                   || whiteEngine == null
                   || !whiteEngine.isLoaded())))) return;
-      String text = Lizzie.board.getHistory().getCurrentHistoryNode().getData().comment;
-      if (text.length() > 0) text = text + '\n';
       SidebarPanel.styleCommentEditor(commentEditTextPane);
-      commentEditTextPane.setText(text);
+      commentDraft.open(Lizzie.board.getHistory().getCurrentHistoryNode());
       commentEditPane.setVisible(true);
       commentEditTextPane.requestFocus(true);
       commentScrollPane.setVisible(false);
@@ -10926,9 +10932,7 @@ public class LizzieFrame extends JFrame {
       commentScrollPane.setVisible(true);
       commentEditPane.setVisible(false);
       sidebarPanel.syncCommentVisibility();
-      String text = commentEditTextPane.getText();
-      if (text.endsWith("\n")) text = text.substring(0, text.length() - 1);
-      Lizzie.board.getHistory().getCurrentHistoryNode().getData().comment = text;
+      commentDraft.close();
       appendComment();
     }
   }
