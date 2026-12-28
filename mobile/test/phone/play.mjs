@@ -245,6 +245,23 @@ const CHECKS = {
     await phone.until(() => window.scrollY === 0);
   },
 
+  'the buttons at the end of a game hold their words': async (phone) => {
+    const { page } = phone;
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await page.evaluate(() => lizzie.match.end({ result: 'B+R' }));
+    for (const width of [393, 375]) {
+      await page.setViewportSize({ width, height: 667 });
+      const tight = await page.evaluate(() => [...document.querySelectorAll('dialog footer button')].filter((b) => {
+        const words = document.createRange();
+        words.selectNodeContents(b);
+        return b.getBoundingClientRect().right - words.getBoundingClientRect().right < 10;
+      }).map((b) => b.textContent));
+      assert.deepEqual(tight, [], `at ${width}`);
+    }
+  },
+
   'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
     const { page } = phone;
     await page.evaluate(async () => {
