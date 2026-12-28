@@ -189,6 +189,24 @@ class BoardPictureTest {
   }
 
   @Test
+  void theSmallBoardHeldByTheMouseShowsAnotherGameAtOnce() throws Exception {
+    Lizzie.config.showKataGoEstimate = true;
+    Lizzie.config.showKataGoEstimateOnSubbord = true;
+    SubBoardRenderer small = new SubBoardRenderer(false);
+    LizzieFrame.subBoardRenderer = small;
+    play(4, 4);
+    Lizzie.board.getData().estimateArray = Collections.nCopies(81, 1.0);
+    draw(small, 200, 200);
+    small.isMouseOver = true;
+    draw(small, 200, 200);
+
+    size(13, 13);
+
+    assertEquals(
+        pixels(draw(new SubBoardRenderer(false), 200, 200)), pixels(draw(small, 200, 200)));
+  }
+
+  @Test
   void aVariationShowsItsNumbersAlsoWhileTheLastMoveCarriesItsRank() throws Exception {
     Config c = Lizzie.config;
     c.moveRankMarkLastMove = 1; // as in a new installation

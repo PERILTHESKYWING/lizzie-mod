@@ -12,6 +12,7 @@ import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.MoveData;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
@@ -131,6 +132,7 @@ public class SubBoardRenderer {
 
   private int subOrder = 0;
   public boolean isMouseOver = false;
+  private BoardHistoryList shownGame;
   //  public int stopRefresh = 0;//0=未点击 1=暂停 2=继续
   public boolean statChanged = false;
 
@@ -214,6 +216,7 @@ public class SubBoardRenderer {
         && !clip.intersects(x, y, boardWidth, boardHeight)) {
       return;
     }
+    releaseForAnotherGame();
     Shape oldClip = g.getClip();
     g.clipRect(x, y, boardWidth, boardHeight);
     try {
@@ -281,6 +284,16 @@ public class SubBoardRenderer {
 
   private Optional<int[]> copyCoords(Optional<int[]> coordsOpt) {
     return coordsOpt.map(coords -> coords.clone());
+  }
+
+  /** The mouse holds the variation of one game: another one on the board is shown at once. */
+  private void releaseForAnotherGame() {
+    BoardHistoryList game = Lizzie.board.getHistory();
+    if (isMouseOver && shownGame != null && shownGame != game) {
+      isMouseOver = false;
+      invalidateBranchCache();
+    }
+    shownGame = game;
   }
 
   /**
