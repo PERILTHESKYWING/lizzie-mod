@@ -42,7 +42,7 @@ public record OpeningFilter(
     if (!player.isEmpty()
         && !contains(m.blackPlayer(), player)
         && !contains(m.whitePlayer(), player)) return false;
-    if (!rank.isEmpty() && !contains(m.blackRank(), rank) && !contains(m.whiteRank(), rank))
+    if (!rank.isEmpty() && !hasRank(m.blackRank(), rank) && !hasRank(m.whiteRank(), rank))
       return false;
     if (!event.isEmpty() && !contains(m.event(), event)) return false;
     if (minYear > 0 || maxYear > 0) {
@@ -56,6 +56,17 @@ public record OpeningFilter(
 
   public boolean restrictsMetadata() {
     return !player.isEmpty() || !rank.isEmpty() || !event.isEmpty() || minYear > 0 || maxYear > 0;
+  }
+
+  /** Like {@link #contains}, but 1k is not part of 11k. */
+  private static boolean hasRank(String value, String rank) {
+    String all = value.toLowerCase(Locale.ROOT);
+    for (int at = all.indexOf(rank); at >= 0; at = all.indexOf(rank, at + 1)) {
+      boolean inNumber =
+          at > 0 && Character.isDigit(rank.charAt(0)) && Character.isDigit(all.charAt(at - 1));
+      if (!inNumber) return true;
+    }
+    return false;
   }
 
   private static boolean contains(String value, String needle) {
