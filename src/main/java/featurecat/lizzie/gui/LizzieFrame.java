@@ -8037,7 +8037,7 @@ public class LizzieFrame extends JFrame {
       g.dispose();
       return g;
     }
-    boardRenderer.drawTextureImage(g, wallpaper, 0, 0, drawWidth, drawHeight, false);
+    boardRenderer.drawTextureImage(g, wallpaper, 0, 0, drawWidth, drawHeight);
 
     if (Lizzie.config.isAppleStyle && !XianjingStyle.showsValley()) {
       g.setColor(new Color(20, 20, 20, 160));

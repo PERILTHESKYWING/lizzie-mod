@@ -2,6 +2,8 @@ package featurecat.lizzie.gui;
 
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.TexturePaint;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 
@@ -49,6 +51,28 @@ final class ImageBuffers {
     g.drawImage(image, 0, 0, null);
     g.dispose();
     return opaque;
+  }
+
+  /**
+   * What a board looks like at this moment, to paint pieces of it again later: the empty wood under
+   * a mark that hides the lines. {@code board} may be drawn on afterwards.
+   */
+  static TexturePaint pieces(BufferedImage board) {
+    BufferedImage copy =
+        new BufferedImage(board.getWidth(), board.getHeight(), BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = copy.createGraphics();
+    g.drawImage(board, 0, 0, null);
+    g.dispose();
+    return pieces(copy, 0, 0);
+  }
+
+  /** {@code pieces} for a drawing where the board lies at ({@code x}, {@code y}). */
+  static TexturePaint pieces(TexturePaint pieces, int x, int y) {
+    return pieces(pieces.getImage(), x, y);
+  }
+
+  private static TexturePaint pieces(BufferedImage image, int x, int y) {
+    return new TexturePaint(image, new Rectangle(x, y, image.getWidth(), image.getHeight()));
   }
 
   /**

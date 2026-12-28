@@ -893,6 +893,7 @@ public class BoardRenderer {
 
       // Draw the wooden background
       drawWoodenBoard(g);
+      paint = ImageBuffers.pieces(cachedBackgroundImage);
       // Draw the lines
       g.setColor(Color.BLACK);
       BasicStroke borderStroke =
@@ -1487,7 +1488,11 @@ public class BoardRenderer {
                 boardIndex != 1 && shouldShowPreviousBestMoves()
                     ? Lizzie.board.getHistory().getCurrentHistoryNode().previous().orElse(null)
                     : Lizzie.frame.getDisplayNode());
-    if (capture == null) {
+    if (capture
+        == null) { // the start of an engine game that shows the candidates of the move before
+      bestMoves = new ArrayList<>();
+      estimateArray = null;
+      preEstimateArray = null;
       clearBranch();
       return null;
     }
@@ -2523,22 +2528,13 @@ public class BoardRenderer {
             } else {
               if (!hasBackground || isMouseOver) {
                 if (!needSkipNumbers) {
-                  if (isFancyBoard) {
-                    g.setPaint(paint);
-                    Composite comp = g.getComposite();
-                    if (percentPlayouts < 0.05 && !isMouseOver && !needShow) {
-                      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
-                    }
-                    fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
-                    g.setComposite(comp);
-                  } else {
-                    g.setColor(noFancyColor);
-                    Composite comp = g.getComposite();
-                    if (percentPlayouts < 0.05)
-                      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
-                    fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
-                    g.setComposite(comp);
+                  g.setPaint(ImageBuffers.pieces(paint, x, y));
+                  Composite comp = g.getComposite();
+                  if (percentPlayouts < 0.05 && !isMouseOver && !needShow) {
+                    g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
                   }
+                  fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
+                  g.setComposite(comp);
                 }
                 boolean isOnNext = isOnNext(coords);
                 g.setColor(color);
@@ -3278,19 +3274,11 @@ public class BoardRenderer {
   }
 
   private void drawCircleBackground(Graphics2D g, int moveX, int moveY) {
-    if (isFancyBoard) {
-      g.setPaint(paint);
-      Composite comp = g.getComposite();
-      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
-      fillCircle(g, moveX, moveY, stoneRadius + 1);
-      g.setComposite(comp);
-    } else {
-      g.setColor(noFancyColor);
-      Composite comp = g.getComposite();
-      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
-      fillCircle(g, moveX, moveY, stoneRadius + 1);
-      g.setComposite(comp);
-    }
+    g.setPaint(ImageBuffers.pieces(paint, x, y));
+    Composite comp = g.getComposite();
+    g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
+    fillCircle(g, moveX, moveY, stoneRadius + 1);
+    g.setComposite(comp);
   }
 
   private boolean notEnoughSuggestionAt(
@@ -3545,12 +3533,12 @@ public class BoardRenderer {
       }
 
       if (Lizzie.config.theme.isUsingCustomBoardImage()) {
-        drawCoverTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight, true);
+        drawCoverTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight);
         // A light overlay helps user-supplied photos behave like a usable board texture.
         g.setColor(new Color(0, 0, 0, 50));
         g.fillRect(0, 0, boardWidth, boardHeight);
       } else {
-        drawTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight, true);
+        drawTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight);
         ThemedStones.paintBoardFalloff(g, boardWidth, boardHeight, themedStones().falloff());
       }
 
@@ -3786,11 +3774,7 @@ public class BoardRenderer {
   private void drawCapturedStone(
       Graphics2D g, int centerX, int centerY, Stone stone, boolean isDarker) {
     if (isDarker) {
-      if (isFancyBoard) {
-        g.setPaint(paint);
-      } else {
-        g.setColor(noFancyColor);
-      }
+      g.setPaint(paint);
       g.fillOval(
           centerX - stoneRadius, centerY - stoneRadius, 2 * stoneRadius + 1, 2 * stoneRadius + 1);
     }
@@ -3845,18 +3829,13 @@ public class BoardRenderer {
 
   /** Draw texture image */
   public void drawTextureImage(
-      Graphics2D g, BufferedImage img, int x, int y, int width, int height, boolean createPaint) {
-    if (createPaint) {
-      if (paint == null || paint.getImage() != img) {
-        paint = new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight()));
-      }
-      g.setPaint(paint);
-    } else g.setPaint(new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight())));
+      Graphics2D g, BufferedImage img, int x, int y, int width, int height) {
+    g.setPaint(new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight())));
     g.fillRect(x, y, width, height);
   }
 
   private void drawCoverTextureImage(
-      Graphics2D g, BufferedImage img, int x, int y, int width, int height, boolean createPaint) {
+      Graphics2D g, BufferedImage img, int x, int y, int width, int height) {
     if (img == null || img.getWidth() <= 0 || img.getHeight() <= 0 || width <= 0 || height <= 0) {
       return;
     }
@@ -3868,9 +3847,6 @@ public class BoardRenderer {
     double drawY = y + (height - drawHeight) / 2.0;
     TexturePaint coverPaint =
         new TexturePaint(img, new Rectangle2D.Double(drawX, drawY, drawWidth, drawHeight));
-    if (createPaint) {
-      paint = coverPaint;
-    }
     g.setPaint(coverPaint);
     g.fill(new Rectangle(x, y, width, height));
   }

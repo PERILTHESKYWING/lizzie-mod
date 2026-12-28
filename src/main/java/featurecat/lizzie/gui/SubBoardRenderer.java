@@ -487,6 +487,7 @@ public class SubBoardRenderer {
 
       // Draw the wooden background
       drawWoodenBoard(g);
+      paint = ImageBuffers.pieces(cachedBackgroundImage);
 
       // Draw the lines
       g.setColor(Color.BLACK);
@@ -1529,8 +1530,7 @@ public class SubBoardRenderer {
   /** Draw texture image */
   public void drawTextureImage(
       Graphics2D g, BufferedImage img, int x, int y, int width, int height) {
-    paint = new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight()));
-    g.setPaint(paint);
+    g.setPaint(new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight())));
     g.fill(new Rectangle(x, y, width, height));
   }
 

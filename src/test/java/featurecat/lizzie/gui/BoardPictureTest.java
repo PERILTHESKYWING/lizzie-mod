@@ -364,24 +364,15 @@ class BoardPictureTest {
     Lizzie.board.getData().bestMoves = List.of(answer("C3", 80, 6.5));
     play(4, 4);
     int plain = pixels(draw(LizzieFrame.boardRenderer, 400, 400));
-    BufferedImage blacks;
-    BufferedImage always;
-    Field state = EngineGameModule.class.getDeclaredField("snapshot");
-    state.setAccessible(true);
-    Object before = state.get(Lizzie.engineGame);
-    state.set(
-        Lizzie.engineGame,
-        new EngineGameSnapshot.BatchActive(
-            allocate(BatchSummary.class), allocate(GameActivity.Playing.class)));
-    try {
-      blacks = draw(LizzieFrame.boardRenderer, 400, 400);
-      c.winrateAlwaysBlack = true;
-      always = draw(LizzieFrame.boardRenderer, 400, 400);
-    } finally {
-      state.set(Lizzie.engineGame, before);
-    }
-    assertNotEquals(plain, pixels(blacks), "the candidate is shown");
-    assertEquals(pixels(blacks), pixels(always), "Black's own numbers are Black's numbers");
+    BufferedImage[] shown = new BufferedImage[2];
+    inAnEngineGame(
+        () -> {
+          shown[0] = draw(LizzieFrame.boardRenderer, 400, 400);
+          c.winrateAlwaysBlack = true;
+          shown[1] = draw(LizzieFrame.boardRenderer, 400, 400);
+        });
+    assertNotEquals(plain, pixels(shown[0]), "the candidate is shown");
+    assertEquals(pixels(shown[0]), pixels(shown[1]), "Black's own numbers are Black's numbers");
   }
 
   @Test
@@ -402,6 +393,73 @@ class BoardPictureTest {
     Rectangle grid = LizzieFrame.boardRenderer.grid();
 
     assertNotEquals(pixels(around(lead, grid, 4, 4)), pixels(around(difference, grid, 4, 4)));
+  }
+
+  @Test
+  void aNewEngineGameStartsWithoutTheCandidatesOfTheLastOne() throws Exception {
+    Lizzie.config.showPreviousBestmovesInEngineGame = true;
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    Lizzie.board.getData().bestMoves = List.of(answer("C3", 80, 6.5));
+    play(4, 4);
+    inAnEngineGame(
+        () -> {
+          draw(main, 400, 400);
+          size(9, 9);
+          assertEquals(
+              pixels(draw(new BoardRenderer(false), 400, 400)), pixels(draw(main, 400, 400)));
+        });
+  }
+
+  private interface Drawing {
+    void run() throws Exception;
+  }
+
+  private static void inAnEngineGame(Drawing drawing) throws Exception {
+    Field state = EngineGameModule.class.getDeclaredField("snapshot");
+    state.setAccessible(true);
+    Object before = state.get(Lizzie.engineGame);
+    state.set(
+        Lizzie.engineGame,
+        new EngineGameSnapshot.BatchActive(
+            allocate(BatchSummary.class), allocate(GameActivity.Playing.class)));
+    try {
+      drawing.run();
+    } finally {
+      state.set(Lizzie.engineGame, before);
+    }
+  }
+
+  @Test
+  void whatACandidateHidesIsTheWoodAtItsOwnPlace() throws Exception {
+    Lizzie.config.usePureBoard = false;
+    Lizzie.board.getData().bestMoves = List.of(answer("C3", 80, 6.5));
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    BufferedImage atTheCorner = draw(main, 400, 400);
+
+    BufferedImage window = new BufferedImage(500, 500, BufferedImage.TYPE_INT_ARGB);
+    main.setLocation(70, 40);
+    main.setBoardLength(400, 400);
+    Graphics2D g = window.createGraphics();
+    main.draw(g);
+    g.dispose();
+
+    assertEquals(pixels(atTheCorner), pixels(window.getSubimage(70, 40, 400, 400)));
+  }
+
+  @Test
+  void theSmallBoardTakesCapturedStonesOffAPlainBoard() throws Exception {
+    Lizzie.config.removeDeadChainInVariation = true;
+    SubBoardRenderer small = new SubBoardRenderer(false);
+    LizzieFrame.subBoardRenderer = small;
+    play(1, 0);
+    play(0, 0);
+    MoveData capture = answer("A8", 80, 6.5);
+    Lizzie.board.getData().bestMoves = List.of(capture);
+    BufferedImage image = draw(small, 200, 200);
+
+    assertEquals(Stone.WHITE, Lizzie.board.getStones()[Board.getIndex(0, 0)]);
+    Color corner = new Color(middle(image, grid(small), 0, 0));
+    assertTrue(corner.getBlue() < 200, "the wood shimmers through: " + corner);
   }
 
   private static MoveData answer(String point, double winrate, double score) {
@@ -444,6 +502,18 @@ class BoardPictureTest {
       @Override
       public BufferedImage background() {
         return new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);
+      }
+
+      @Override
+      public BufferedImage board() {
+        BufferedImage wood = new BufferedImage(250, 250, BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < 250 * 250; i++) wood.setRGB(i % 250, i / 250, 0xff806000 + i % 250);
+        return wood;
+      }
+
+      @Override
+      public boolean isUsingCustomBoardImage() {
+        return false;
       }
 
       @Override
