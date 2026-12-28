@@ -47,6 +47,7 @@ public final class SettingsWindowSaveTest {
                 "panel-choice-cancel",
                 "saved-layout",
                 "order-window",
+                "digits-only",
                 "save-failure-shown")
             .stream()
             .map(
@@ -77,6 +78,7 @@ public final class SettingsWindowSaveTest {
       report(result, "panel-choice-cancel", SettingsWindowSaveTest::cancelledPanelChoice);
       report(result, "saved-layout", SettingsWindowSaveTest::savedLayoutClosesTheFloatingBoard);
       report(result, "order-window", SettingsWindowSaveTest::closedOrderWindowRests);
+      report(result, "digits-only", SettingsWindowSaveTest::lettersAreNoNumbers);
       report(result, "save-failure-shown", SettingsWindowSaveTest::aFailedSaveSaysSo);
       Files.writeString(resultPath, result);
       exitCode = 0;
@@ -243,6 +245,17 @@ public final class SettingsWindowSaveTest {
     window.setVisible(false);
     window.dispose();
     return drawn && !preview.isRunning();
+  }
+
+  /** A letter in one of these fields closed the window without keeping the number. */
+  private static Object lettersAreNoNumbers() throws Exception {
+    SetReplayTime window = new SetReplayTime();
+    JTextField time = field(window, "time");
+    time.setText("7x50");
+    find(window.getContentPane(), "OK").doClick();
+    window.dispose();
+    double seconds = Lizzie.config.replayBranchIntervalSeconds;
+    return seconds == 0.75 ? true : seconds;
   }
 
   private static Object aFailedSaveSaysSo() throws Exception {
