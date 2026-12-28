@@ -113,10 +113,21 @@ final class CoachHistoryView extends JComponent {
 
   private void tallies(Graphics2D g, List<CoachPanelState.Tally> tallies, int width) {
     int gap = 6;
-    int cell = (width - gap * (tallies.size() - 1)) / Math.max(1, tallies.size());
+    // Each cell is as wide as its word needs, and all share what is left.
+    int[] cells = new int[tallies.size()];
+    int spare = width - gap * (tallies.size() - 1);
+    for (int i = 0; i < cells.length; i++) {
+      String label = tallies.get(i).label();
+      cells[i] = g.getFontMetrics(CoachPaint.font(label, Font.PLAIN, 12f)).stringWidth(label);
+      spare -= cells[i];
+    }
+    int x = 0;
     for (int i = 0; i < tallies.size(); i++) {
       CoachPanelState.Tally tally = tallies.get(i);
-      int x = i * (cell + gap);
+      int cell =
+          cells[i]
+              + Math.floorDiv(spare * (i + 1), cells.length)
+              - Math.floorDiv(spare * i, cells.length);
       g.setColor(CoachPanel.SURFACE);
       g.fillRoundRect(x, 0, cell, TALLY_HEIGHT, 20, 20);
       String count = String.valueOf(tally.count());
@@ -126,9 +137,10 @@ final class CoachHistoryView extends JComponent {
       g.drawString(count, x + (cell - countMetrics.stringWidth(count)) / 2, 24);
       g.setFont(CoachPaint.font(tally.label(), Font.PLAIN, 12f));
       FontMetrics labelMetrics = g.getFontMetrics();
-      String label = CoachPaint.fit(labelMetrics, tally.label(), cell - 6);
+      String label = CoachPaint.fit(labelMetrics, tally.label(), cell);
       g.setColor(CoachPanel.MUTED);
       g.drawString(label, x + (cell - labelMetrics.stringWidth(label)) / 2, 42);
+      x += cell + gap;
     }
   }
 

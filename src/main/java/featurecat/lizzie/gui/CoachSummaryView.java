@@ -69,19 +69,31 @@ final class CoachSummaryView extends JComponent {
       FontMetrics pill = g.getFontMetrics(pillFont);
       int pillWidth = pill.stringWidth(s.status()) + 20;
       int pillX = width - pillWidth;
+      int textWidth = pillX - 56 - 8;
+      String subtitle = s.subtitle();
+      Font subtitleFont = CoachPaint.font(subtitle, Font.PLAIN, 12.5f);
+      FontMetrics subtitleMetrics = g.getFontMetrics(subtitleFont);
+      // The stone shows the colour, so that part goes first where there is little room.
+      int character = subtitle.indexOf(" · ");
+      if (character > 0 && subtitleMetrics.stringWidth(subtitle) > textWidth) {
+        subtitle = subtitle.substring(character + 3);
+      }
+      // Then the status makes room for the whole line below it.
+      boolean wholeLine = subtitleMetrics.stringWidth(subtitle) > textWidth;
+      int pillY = wholeLine ? 0 : 9;
       Color[] tone = tone(s.tone());
       g.setColor(tone[0]);
-      g.fillRoundRect(pillX, 9, pillWidth, 26, 26, 26);
+      g.fillRoundRect(pillX, pillY, pillWidth, 26, 26, 26);
       g.setColor(tone[1]);
       g.setFont(pillFont);
-      g.drawString(s.status(), pillX + 10, 9 + (26 - pill.getHeight()) / 2 + pill.getAscent());
-      int textWidth = pillX - 56 - 8;
+      g.drawString(s.status(), pillX + 10, pillY + (26 - pill.getHeight()) / 2 + pill.getAscent());
       g.setColor(CoachPanel.TEXT);
       g.setFont(CoachPaint.font(s.title(), Font.BOLD, 17f));
       g.drawString(CoachPaint.fit(g.getFontMetrics(), s.title(), textWidth), 56, 20);
       g.setColor(CoachPanel.MUTED);
-      g.setFont(CoachPaint.font(s.subtitle(), Font.PLAIN, 12.5f));
-      g.drawString(CoachPaint.fit(g.getFontMetrics(), s.subtitle(), textWidth), 56, 39);
+      g.setFont(subtitleFont);
+      int subtitleWidth = wholeLine ? width - 56 : textWidth;
+      g.drawString(CoachPaint.fit(subtitleMetrics, subtitle, subtitleWidth), 56, 39);
     }
     return 44;
   }

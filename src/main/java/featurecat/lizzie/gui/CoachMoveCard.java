@@ -125,13 +125,22 @@ final class CoachMoveCard extends JPanel {
     if (inner <= 0) return 0;
     Font bodyFont = CoachPaint.font(prompt.body(), Font.PLAIN, 13.5f);
     List<String> body = CoachPaint.wrap(prompt.body(), getFontMetrics(bodyFont), inner);
+    // The title says where to look, so it is never cut: too long for the tag's line it goes below.
+    Font tagFont = CoachPaint.font(prompt.tag(), Font.BOLD, 13f);
+    Font titleFont = CoachPaint.font(prompt.title(), prompt.warm() ? Font.PLAIN : Font.BOLD, 15f);
+    FontMetrics title = getFontMetrics(titleFont);
+    int besideTag = inner - CoachPaint.tagWidth(getFontMetrics(tagFont), prompt.tag()) - 10;
+    List<String> titleBelow =
+        title.stringWidth(prompt.title()) <= besideTag
+            ? List.of()
+            : CoachPaint.wrap(prompt.title(), title, inner);
     int y = PROMPT_PADDING;
     if (g != null) {
       g.setColor(prompt.warm() ? WARM_FILL : CoachPanel.SURFACE);
       g.fillRoundRect(0, 0, width, getHeight(), 28, 28);
       g.setColor(prompt.warm() ? WARM_EDGE : HINT_EDGE);
       g.drawRoundRect(0, 0, width - 1, getHeight() - 1, 28, 28);
-      g.setFont(CoachPaint.font(prompt.tag(), Font.BOLD, 13f));
+      g.setFont(tagFont);
       int tagWidth =
           CoachPaint.tag(
               g,
@@ -145,15 +154,20 @@ final class CoachMoveCard extends JPanel {
               prompt.verdict() == null
                   ? new Color(0x0b, 0x26, 0x22)
                   : CoachPaint.verdictSolidText(prompt.verdict()));
-      g.setFont(CoachPaint.font(prompt.title(), prompt.warm() ? Font.PLAIN : Font.BOLD, 15f));
-      FontMetrics title = g.getFontMetrics();
+      g.setFont(titleFont);
       g.setColor(prompt.warm() ? WARM_TITLE : CoachPanel.TEXT);
-      g.drawString(
-          CoachPaint.fit(title, prompt.title(), inner - tagWidth - 10),
-          PROMPT_PADDING + tagWidth + 10,
-          y + (24 - title.getHeight()) / 2 + title.getAscent());
+      if (titleBelow.isEmpty()) {
+        g.drawString(
+            prompt.title(),
+            PROMPT_PADDING + tagWidth + 10,
+            y + (24 - title.getHeight()) / 2 + title.getAscent());
+      }
+      for (int i = 0; i < titleBelow.size(); i++) {
+        g.drawString(
+            titleBelow.get(i), PROMPT_PADDING, y + 24 + 6 + i * PROMPT_LINE + title.getAscent());
+      }
     }
-    y += 24;
+    y += 24 + (titleBelow.isEmpty() ? 0 : 6 + titleBelow.size() * PROMPT_LINE);
     if (prompt.headline() != null || prompt.detail() != null) {
       y = promptHeadline(g, prompt, inner, y + GAP);
     }

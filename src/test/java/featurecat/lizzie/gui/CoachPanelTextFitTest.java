@@ -3,7 +3,9 @@ package featurecat.lizzie.gui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.training.MoveVerdict;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -71,6 +73,66 @@ class CoachPanelTextFitTest {
   }
 
   @Test
+  void aHintSaysInFullWhereToLook() throws Exception {
+    for (String area : List.of("topLeft", "bottomRight", "center", "right")) {
+      String title =
+          MessageFormat.format(
+              strings.getString("CoachPanel.hint.area"),
+              strings.getString("CoachPanel.area." + area));
+      CoachPanelState.Prompt prompt =
+          new CoachPanelState.Prompt(
+              false,
+              MessageFormat.format(strings.getString("CoachPanel.hint.step"), 1),
+              null,
+              title,
+              null,
+              null,
+              strings.getString("CoachPanel.hint.areaBody"),
+              List.of());
+      CoachPanelState state = state(null, null, prompt, null);
+      CoachMoveCard card = new CoachMoveCard(() -> state, action -> {});
+
+      TextProbe probe = paint(card, card::heightFor);
+
+      assertTrue(String.join(" ", words(probe)).contains(title), () -> "" + words(probe));
+      assertEquals(List.of(), probe.clashes());
+    }
+  }
+
+  @Test
+  void theNamesOfTheRatingsAreNotCutOff() throws Exception {
+    List<String> names = new ArrayList<>();
+    List<CoachPanelState.Tally> tallies = new ArrayList<>();
+    for (String key : List.of("brilliant", "good", "slow", "problem", "blunder")) {
+      names.add(strings.getString("CoachPanel.verdict." + key));
+      tallies.add(new CoachPanelState.Tally(MoveVerdict.GOOD, names.get(names.size() - 1), 1));
+    }
+    CoachPanelState state =
+        state(
+            null,
+            null,
+            null,
+            new CoachPanelState.History("Recent moves", tallies, List.of(), false));
+    CoachHistoryView view = new CoachHistoryView(() -> state, move -> {});
+
+    TextProbe probe = paint(view, () -> CoachHistoryView.TALLY_HEIGHT);
+
+    assertTrue(words(probe).containsAll(names), () -> "" + words(probe));
+    assertEquals(List.of(), probe.clashes());
+  }
+
+  @Test
+  void theOpponentsCharacterIsReadInFull() throws Exception {
+    String imitates = MessageFormat.format(strings.getString("CoachPanel.imitates"), "Fox 10D");
+    CoachPanelState state = state(null, null);
+    CoachSummaryView view = new CoachSummaryView(() -> state);
+
+    TextProbe probe = paint(view, () -> view.heightFor(WIDTH));
+
+    assertTrue(words(probe).contains(imitates), () -> "" + words(probe));
+  }
+
+  @Test
   void aShortCaptionStaysBesideItsLabel() throws Exception {
     double[] values = {50.0};
     int[] heights = new int[2];
@@ -94,6 +156,7 @@ class CoachPanelTextFitTest {
           view.setSize(WIDTH, 1);
           view.setSize(WIDTH, height.getAsInt());
           if (view instanceof CoachMoveCard card) card.paintComponent(probe);
+          else if (view instanceof CoachHistoryView history) history.paintComponent(probe);
           else ((CoachSummaryView) view).paintComponent(probe);
         });
     return probe;
@@ -110,10 +173,27 @@ class CoachPanelTextFitTest {
 
   private static CoachPanelState state(
       CoachPanelState.WinChance chance, CoachPanelState.Summary summary, String captured) {
+    return state(chance, summary, captured, null, null);
+  }
+
+  private static CoachPanelState state(
+      CoachPanelState.WinChance chance,
+      CoachPanelState.Summary summary,
+      CoachPanelState.Prompt prompt,
+      CoachPanelState.History history) {
+    return state(chance, summary, "0 captured", prompt, history);
+  }
+
+  private static CoachPanelState state(
+      CoachPanelState.WinChance chance,
+      CoachPanelState.Summary summary,
+      String captured,
+      CoachPanelState.Prompt prompt,
+      CoachPanelState.History history) {
     return new CoachPanelState(
-        "Fox 1D AI",
-        "Plays White",
-        "Game over",
+        "Fox 10D AI",
+        "Plays White · Plays like a Fox 10D player",
+        "AI thinking",
         CoachPanelState.Tone.DONE,
         false,
         "You · Black",
@@ -123,8 +203,8 @@ class CoachPanelTextFitTest {
         "Time: you 00:22 · AI 00:18 · komi 0.5",
         chance,
         null,
-        null,
+        prompt,
         summary,
-        null);
+        history);
   }
 }
