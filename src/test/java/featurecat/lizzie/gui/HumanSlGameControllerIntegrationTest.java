@@ -971,6 +971,8 @@ class HumanSlGameControllerIntegrationTest {
             pressKey(KeyEvent.VK_HOME, KeyEvent.CTRL_DOWN_MASK);
             pressKey(KeyEvent.VK_RIGHT, rotate);
             pressKey(KeyEvent.VK_ENTER, 0);
+            pressKey(KeyEvent.VK_N, 0);
+            pressKey(KeyEvent.VK_E, KeyEvent.ALT_DOWN_MASK);
             Lizzie.frame.tryPlay(true);
             Lizzie.frame.newEmptyBoard();
             Lizzie.frame.genmove();
@@ -980,7 +982,7 @@ class HumanSlGameControllerIntegrationTest {
       String finishFirst = Lizzie.resourceBundle.getString("GrillMe.coachActive");
       List<String> expected =
           new ArrayList<>(List.of(Lizzie.resourceBundle.getString("HumanSlGame.deleteBlocked")));
-      expected.addAll(java.util.Collections.nCopies(7, finishFirst));
+      expected.addAll(java.util.Collections.nCopies(9, finishFirst));
       assertEquals(expected, messages);
       assertSame(history, Lizzie.board.getHistory());
       assertSame(position, history.getCurrentHistoryNode());
