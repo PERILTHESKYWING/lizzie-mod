@@ -6149,13 +6149,17 @@ public class LizzieFrame extends JFrame {
     return frameBuffers.forFullRedraw(cachedImage, width, height);
   }
 
-  /** The board renderers an incremental frame redraws. */
+  /**
+   * The board renderers an incremental frame redraws: those the layout shows. The others may still
+   * be there from another layout, and know a place that is not theirs any more.
+   */
   private List<Object> dynamicBoardSurfaces() {
     List<Object> surfaces = new ArrayList<>(6);
-    surfaces.add(boardRenderer);
-    if (boardRenderer2 != null) surfaces.add(boardRenderer2);
+    if (!Lizzie.config.isFloatBoardMode()) surfaces.add(boardRenderer);
+    boolean twoBoards = Lizzie.config.isDoubleEngineMode() || Lizzie.config.isThinkingMode();
+    if (twoBoards && boardRenderer2 != null) surfaces.add(boardRenderer2);
     boolean fourSub = Lizzie.config.isFourSubMode();
-    if (Lizzie.config.showSubBoard || fourSub) surfaces.add(subBoardRenderer);
+    if (fourSub || Lizzie.config.showSubBoard && !twoBoards) surfaces.add(subBoardRenderer);
     if (fourSub)
       surfaces.addAll(Arrays.asList(subBoardRenderer2, subBoardRenderer3, subBoardRenderer4));
     return surfaces;

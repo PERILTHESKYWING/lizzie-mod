@@ -207,6 +207,40 @@ class BoardPictureTest {
   }
 
   @Test
+  void onlyTheBoardsOfTheLayoutAreDrawnWithTheAnalysis() throws Exception {
+    Config c = Lizzie.config;
+    BoardRenderer main = LizzieFrame.boardRenderer;
+    BoardRenderer second = new BoardRenderer(false);
+    SubBoardRenderer small = new SubBoardRenderer(false);
+    LizzieFrame.boardRenderer2 = second; // stays when its layout is left
+    LizzieFrame.subBoardRenderer = small;
+    c.showSubBoard = true;
+    assertEquals(List.of(main, small), surfaces());
+    c.extraMode = ExtraMode.Thinking;
+    assertEquals(List.of(main, second), surfaces());
+    c.extraMode = ExtraMode.Double_Engine;
+    assertEquals(List.of(main, second), surfaces());
+    c.extraMode = ExtraMode.Float_Board;
+    assertEquals(List.of(small), surfaces());
+  }
+
+  @Test
+  void theGlowOfTheCandidatesFollowsTheLook() {
+    CandidateGlow glow = new CandidateGlow();
+    int usual = pixels(glow.sprite(0.4f, 20));
+    Lizzie.config.xianjingStyle = true;
+    assertNotEquals(usual, pixels(glow.sprite(0.4f, 20)));
+    Lizzie.config.xianjingStyle = false;
+    assertEquals(usual, pixels(glow.sprite(0.4f, 20)));
+  }
+
+  private static Object surfaces() throws Exception {
+    Method surfaces = LizzieFrame.class.getDeclaredMethod("dynamicBoardSurfaces");
+    surfaces.setAccessible(true);
+    return surfaces.invoke(Lizzie.frame);
+  }
+
+  @Test
   void aVariationShowsItsNumbersAlsoWhileTheLastMoveCarriesItsRank() throws Exception {
     Config c = Lizzie.config;
     c.moveRankMarkLastMove = 1; // as in a new installation

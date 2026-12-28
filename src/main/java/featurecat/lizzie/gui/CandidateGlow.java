@@ -233,7 +233,7 @@ final class CandidateGlow {
   /** The glow picture for a hue and disc radius, made again only for a new hue step or size. */
   BufferedImage sprite(float hue, int radius) {
     int step = Math.floorMod(Math.round(hue * HUE_STEPS), HUE_STEPS);
-    long key = ((long) step << 32) | radius;
+    long key = ((long) step << 32) | (XianjingStyle.isOn() ? 1L << 31 : 0) | radius;
     BufferedImage sprite = sprites.get(key);
     if (sprite == null) {
       sprite = renderSprite(step / (float) HUE_STEPS, radius);
