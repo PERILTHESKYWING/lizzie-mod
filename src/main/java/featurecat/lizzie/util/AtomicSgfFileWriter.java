@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.UUID;
 
 /** Writes a captured SGF without exposing a truncated destination, even when replacement fails. */
@@ -38,9 +39,12 @@ public final class AtomicSgfFileWriter {
     Path staged = null;
     try {
       // A link stays a link, and a file that may not be written is not replaced either.
-      if (Files.exists(destination)) destination = destination.toRealPath();
+      // Nothing here may ask Windows for the real path, the drive or the rights of an ordinary
+      // file:
+      // it fails or answers wrongly on network, RAM and encrypted drives that can be written to.
+      if (Files.isSymbolicLink(destination)) destination = destination.toRealPath();
       boolean replaces = Files.exists(destination);
-      if (replaces && !Files.isWritable(destination)) {
+      if (replaces && !destination.toFile().canWrite()) {
         throw new AccessDeniedException(destination.toString());
       }
       // Not createTempFile: its files are for this user only, and so the saved game would be.
@@ -51,7 +55,8 @@ public final class AtomicSgfFileWriter {
         while (bytes.hasRemaining()) channel.write(bytes);
         channel.force(true);
       }
-      if (replaces && Files.getFileStore(destination).supportsFileAttributeView("posix")) {
+      if (replaces
+          && Files.getFileAttributeView(destination, PosixFileAttributeView.class) != null) {
         Files.setPosixFilePermissions(staged, Files.getPosixFilePermissions(destination));
       }
       // Do not fall back to a delete/copy or non-atomic replace: a failed save must retain

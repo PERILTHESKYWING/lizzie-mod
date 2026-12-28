@@ -848,8 +848,16 @@ public class Board {
     Optional<EditUndoHistory.State> step =
         back ? editUndo.undo(current::get) : editUndo.redo(current::get);
     if (step.isEmpty()) return false;
+    GameInfo info = history.getGameInfo();
     rebuildGame(() -> SGFParser.loadFromStringforedit(step.get().sgf()));
+    if (step.get().exchanged() != editUndo.exchanged()) {
+      editUndo.exchangeColors();
+      GameTransform.exchangePlayers(info); // the window keeps the game details as they are
+      info.setHandicap(history.getGameInfo().getHandicap());
+    }
     restoreEditPosition(step.get().position());
+    // Walking there tells the engine the moves only, not the stones the game starts with.
+    resendCurrentPositionToPrimaryEngine();
     return true;
   }
 
@@ -887,7 +895,8 @@ public class Board {
   private Optional<EditUndoHistory.State> captureEditState() {
     try {
       return Optional.of(
-          new EditUndoHistory.State(SGFParser.saveToString(false), captureEditPosition()));
+          new EditUndoHistory.State(
+              SGFParser.saveToString(false), captureEditPosition(), editUndo().exchanged()));
     } catch (IOException e) {
       org.slf4j.LoggerFactory.getLogger(Board.class).warn("Could not save the game for undo", e);
       return Optional.empty();
@@ -6271,6 +6280,7 @@ public class Board {
       return;
     }
     saveListForEdit();
+    if (type == GameTransform.EXCHANGE_COLORS) editUndo().exchangeColors();
     synchronized (this) {
       boolean pk = isPkBoard, pkB = isPkBoardKataB, pkW = isPkBoardKataW, kata = isKataBoard;
       setHistory(GameTransform.of(history, type));
