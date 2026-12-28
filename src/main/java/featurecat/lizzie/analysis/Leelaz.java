@@ -19739,7 +19739,12 @@ public class Leelaz {
     GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
     gameInfo.setResult(texts.getString(blackWins ? "Leelaz.blackWin" : "Leelaz.whiteWin"));
     if (window.bothSync) togglePonder();
-    else SwingUtilities.invokeLater(window::stopAiPlayingAndPolicy);
+    else
+      SwingUtilities.invokeLater(
+          () -> {
+            window.stopAiPlayingAndPolicy();
+            LizzieFrame.menu.toggleEngineMenuStatus(false, false); // no longer thinking
+          });
   }
 
   private boolean isResponseUpToPreDate() {

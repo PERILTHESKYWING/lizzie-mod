@@ -7,6 +7,7 @@ import featurecat.lizzie.ConfigTestHelper;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.gui.GtpConsolePane;
 import featurecat.lizzie.gui.LizzieFrame;
+import featurecat.lizzie.gui.Menu;
 import featurecat.lizzie.gui.Message;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
@@ -51,6 +52,15 @@ class LeelazResignTest {
     }
   }
 
+  static class EngineMenu extends Menu {
+    String shown;
+
+    @Override
+    public void toggleEngineMenuStatus(boolean isPondering, boolean isThinking) {
+      shown = isThinking ? "thinking" : isPondering ? "analysing" : "ready";
+    }
+  }
+
   static class ShownMessage extends Message {
     @Override
     public boolean isVisible() {
@@ -91,6 +101,8 @@ class LeelazResignTest {
   private ResourceBundle oldBundle;
   private Leelaz oldEngine;
   private GtpConsolePane oldConsole;
+  private Menu oldMenu;
+  private EngineMenu menu;
   private GameFrame frame;
   private GameBoard board;
   private QuietEngine engine;
@@ -110,6 +122,9 @@ class LeelazResignTest {
     oldBundle = Lizzie.resourceBundle;
     oldEngine = Lizzie.leelaz;
     oldConsole = Lizzie.gtpConsole;
+    oldMenu = LizzieFrame.menu;
+    menu = allocate(EngineMenu.class);
+    LizzieFrame.menu = menu;
     Lizzie.gtpConsole = allocate(HiddenConsole.class);
     Lizzie.config = ConfigTestHelper.createForTests(tmp);
     Lizzie.resourceBundle = ResourceBundle.getBundle("l10n.DisplayStrings");
@@ -134,6 +149,7 @@ class LeelazResignTest {
     Lizzie.resourceBundle = oldBundle;
     Lizzie.leelaz = oldEngine;
     Lizzie.gtpConsole = oldConsole;
+    LizzieFrame.menu = oldMenu;
   }
 
   private void engineSays(String line) throws Exception {
@@ -149,6 +165,7 @@ class LeelazResignTest {
     assertEquals(
         Lizzie.resourceBundle.getString("Leelaz.blackWin"), board.game.getGameInfo().getResult());
     assertEquals(1, frame.stopped);
+    assertEquals("ready", menu.shown);
     assertEquals(0, engine.ponderToggles);
   }
 
