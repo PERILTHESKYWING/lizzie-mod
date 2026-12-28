@@ -131,26 +131,6 @@ class ChallengePoolTest {
   }
 
   @Test
-  void theSummitTakesAStoneLessOnEveryMountain() {
-    ChallengePool pool = pool();
-    Challenge best = pool.take(Boss.IMMORTAL, 28, List.of()).orElseThrow();
-    assertEquals(2, best.game().info().handicap());
-    assertEquals(0.5, best.komi(), 1e-9);
-    assertFalse(best.position().isBlackToMove());
-    assertTrue(best.black());
-    for (int level = 1; level <= 28; level++) {
-      Challenge start = Summit.start(level);
-      int stones = 0;
-      for (byte cell : start.position().copyCells()) if (cell == GoPosition.BLACK) stones++;
-      assertEquals(start.game().info().handicap(), stones);
-      assertTrue(Math.abs(start.komi()) < 150, "KataGo takes no more");
-      Challenge read = Challenge.read(new JSONObject(start.json().toString()));
-      assertEquals(start.id(), read.id());
-      assertEquals(start.query().json().toMap(), read.query().json().toMap());
-    }
-  }
-
-  @Test
   void theShippedStartsCanAllBePlayed() {
     for (String line : ChallengePool.shipped()) {
       Challenge start = Challenge.read(new JSONObject(line));

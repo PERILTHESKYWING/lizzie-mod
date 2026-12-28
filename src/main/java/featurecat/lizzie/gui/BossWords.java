@@ -1,9 +1,14 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.boss.BoardFight;
 import featurecat.lizzie.boss.Boss;
+import featurecat.lizzie.boss.Challenge;
 import featurecat.lizzie.boss.Event;
+import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
+import featurecat.lizzie.boss.ImmortalStones;
 import featurecat.lizzie.boss.Turn;
+import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.GoPosition;
 
 /** What is said about a fight: only what is true on the board, in as few words as it takes. */
@@ -31,6 +36,36 @@ final class BossWords {
         boss == Boss.DRAGON
             ? "Boss.life.its"
             : boss == Boss.TIGER ? "Boss.life.yours" : "Boss.lead");
+  }
+
+  /** Who it is: the Rival has a name of their own. */
+  static String name(Fight fight) {
+    if (fight.boss() != Boss.RIVAL || !(fight instanceof BoardFight board)) {
+      return name(fight.boss());
+    }
+    String opponent = opponent(board.challenge());
+    return opponent.isBlank() ? name(fight.boss()) : opponent;
+  }
+
+  private static String opponent(Challenge start) {
+    GameMetadata info = start.game().info();
+    return start.black() ? info.whitePlayer() : info.blackPlayer();
+  }
+
+  /** How they fight, in a sentence or two; {@code start} is null while nobody knows it. */
+  static String about(Boss boss, Challenge start) {
+    if (start == null) return StudyTexts.get("Boss." + boss.id() + ".about");
+    GameMetadata info = start.game().info();
+    String opponent = opponent(start);
+    if (boss == Boss.RIVAL && !opponent.isBlank() && !info.date().isBlank()) {
+      if (start.own()) return StudyTexts.get("Boss.rival.beat", opponent, info.date());
+      String loser = start.black() ? info.blackPlayer() : info.whitePlayer();
+      return StudyTexts.get("Boss.rival.famous", loser, opponent, info.date().substring(0, 4));
+    }
+    if (boss == Boss.IMMORTAL && !ImmortalStones.isKataGo(start.level())) {
+      return StudyTexts.get("Boss.immortal.near");
+    }
+    return StudyTexts.get("Boss." + boss.id() + ".about");
   }
 
   /** Points as players say them: whole ones, and halves below ten. */

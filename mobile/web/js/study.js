@@ -8,6 +8,7 @@ import { files, logic } from './logic.js';
 import { Bosses } from './bosses.js';
 import { Practice } from './practice.js';
 import * as sgf from './sgf.js';
+import { play } from './sound.js';
 import * as store from './store.js';
 import { round } from './tool.js';
 import { dialog, el, note } from './ui.js';
@@ -160,6 +161,7 @@ export class Study {
         (found) => answer(found, null),
         (error) => answer(null, error.message || String(error)),
       ),
+      sound: (name, make) => play(name, make),
       humanNetwork: (done) => {
         human.start().then(() => done(null, null), (error) => done(null, error.message));
       },

@@ -173,7 +173,7 @@ final class StudyHome {
   static BossRoom bossRoom(PracticeDesk desk) {
     Path folder = LiveStudyDesk.folder().resolve("bosses");
     BossBook book = new BossBook(folder.resolve("fights.json"));
-    return new BossRoom(desk, book, new BossArena(desk, book, folder), BossSound.NONE);
+    return new BossRoom(desk, book, new BossArena(desk, book, folder), desk.sound());
   }
 
   static PracticeWindow practiceWindow(PracticeDesk desk) {

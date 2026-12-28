@@ -162,11 +162,7 @@ public final class ChallengePool {
   public synchronized Optional<Challenge> take(
       Boss boss, int level, Collection<String> played) {
     if (boss == Boss.IMMORTAL) {
-      Challenge start = Summit.start(level);
-      return shipped.stream()
-          .filter(s -> s.level() == level && s.id().equals(start.id()))
-          .findFirst()
-          .or(() -> Optional.of(start));
+      return Optional.of(ImmortalStones.challenge(level, 19));
     }
     List<Challenge> all = new ArrayList<>(found);
     all.addAll(shipped);

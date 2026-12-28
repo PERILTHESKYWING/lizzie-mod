@@ -54,6 +54,7 @@ final class PracticeBoard extends StudyPart {
   private int last = -1;
   private double moved = 1;
   private IntConsumer clicked = point -> {};
+  private IntConsumer landed = captured -> {};
   private Boolean ghost;
   private int hover = -1;
   private Timer player;
@@ -96,6 +97,11 @@ final class PracticeBoard extends StudyPart {
 
   void onClick(IntConsumer clicked) {
     this.clicked = clicked;
+  }
+
+  /** Hears of every stone that is set down, with how many it takes. */
+  void onStone(IntConsumer landed) {
+    this.landed = landed;
   }
 
   GoPosition position() {
@@ -156,6 +162,7 @@ final class PracticeBoard extends StudyPart {
       }
       numbers.remove(point);
       if (!number.isEmpty()) numbers.put(point, number);
+      landed.accept(lifted.size());
     }
     motion.play(
         lifted.isEmpty() ? LAND_MILLIS : LIFT_MILLIS,

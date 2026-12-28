@@ -222,6 +222,35 @@ class BookkeeperTest {
   }
 
   @Test
+  void aFightIsWorthAGameButTheSameOneOnlyOnce() {
+    Book book = Book.open(folder, "me", FIRST);
+    List<Answer> answers =
+        List.of(
+            fight(1, "dragon", "a", false, 300),
+            fight(2, "dragon", "a", true, 300),
+            fight(3, "dragon", "a", true, 300),
+            fight(4, "dragon", "b", false, 5),
+            fight(5, "immortal", "c", true, 3000),
+            Games.answer(FIRST, 6, "fox", "d", true, 1400),
+            Games.answer(FIRST, 7, "fox", "d", true, 1400),
+            Games.answer(FIRST, 8, "fox", "e", false, 1400));
+    Ledger ledger = ledger(book, List.of(), answers, FIRST);
+    assertEquals(200 + 1500 + 300 + 0 + 3500 + 100, ledger.on(FIRST).training());
+    assertEquals(3, ledger.on(FIRST).asked(), "a fight is no question");
+    assertEquals(2, ledger.on(FIRST).right());
+
+    List<Answer> later = new ArrayList<>(answers);
+    later.add(Games.answer(FIRST.plusDays(8), 0, "fox", "d", true, 1400));
+    assertEquals(
+        100, ledger(book, List.of(), later, FIRST.plusDays(8)).on(FIRST.plusDays(8)).training());
+  }
+
+  private static Answer fight(int minute, String boss, String start, boolean won, int seconds) {
+    Answer a = Games.answer(FIRST, minute, "boss", start, won, 14);
+    return new Answer(a.at(), a.kind(), start, boss, "", won, 14, 0, "", 0, "", 1000L * seconds);
+  }
+
+  @Test
   void theClimbStartsFromTheFirstDay() {
     List<MyGame> games = new ArrayList<>();
     for (int i = 0; i < 60; i++) {

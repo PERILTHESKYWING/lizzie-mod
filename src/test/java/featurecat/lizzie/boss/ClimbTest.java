@@ -51,7 +51,7 @@ class ClimbTest {
     fought(Boss.TIGER, 24, true);
     Climb climb = Climb.of(fights, 25);
     assertEquals(21, climb.level(), "the first fight says where the climb began");
-    assertEquals(new Climb.Record(1, 2), climb.record(Boss.FOX));
+    assertEquals(new Climb.Record(1, 2, 1), climb.record(Boss.FOX));
     assertTrue(climb.isBeaten(Boss.FOX));
     assertFalse(climb.isBeaten(Boss.TIGER));
     assertEquals(Set.of(Boss.FOX), climb.beaten());

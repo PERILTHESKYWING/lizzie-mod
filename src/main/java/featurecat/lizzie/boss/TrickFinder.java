@@ -191,7 +191,7 @@ public final class TrickFinder {
     List<Integer> lies = new ArrayList<>();
     for (int i = 0; i < count; i++) if (!honest.contains(i)) lies.add(i);
     Trick[] chosen = new Trick[count];
-    // The player's own mistakes lie in the middle of the fight and at its end, never one by one.
+    // The player's own mistakes take the later places: they are known to be hard for them.
     int from = Math.max(0, lies.size() - OWN);
     for (int i = 0; i < Math.min(OWN, own.size()); i++) {
       chosen[lies.get(from + i)] = own.get(i);

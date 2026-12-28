@@ -1,7 +1,6 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.BoardFight;
-import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
 import featurecat.lizzie.boss.Grade;
@@ -16,6 +15,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -73,6 +73,10 @@ final class BossStage extends JPanel {
 
   private double measure = Double.NaN;
   private double strike;
+
+  /** When the Fox made the offer that is on the board. */
+  private long offered;
+
   private double hit;
 
   /** The last blow was the player's to regret: the boss's answer comes down harder. */
@@ -90,6 +94,7 @@ final class BossStage extends JPanel {
     add(board);
     add(card);
     board.onClick(this::clicked);
+    board.onStone(host.sound()::stone);
     board.addMouseListener(
         new MouseAdapter() {
           @Override
@@ -211,20 +216,23 @@ final class BossStage extends JPanel {
     } else if (event instanceof Event.Blow hitBy) {
       beats.then(LOOK, () -> show(hitBy));
     } else if (event instanceof Event.Offer) {
+      offered = System.currentTimeMillis();
       offers.offer((TailFight) fight);
       ready();
       host.changed(fight);
     } else if (event instanceof Event.Tail tail) {
+      // Of an offer that comes back the player has seen what is right.
+      if (!((TailFight) fight).isAgain()) note((TailFight) fight);
       offers.tail((TailFight) fight, tail);
       slide(fight.progress());
       host.changed(fight);
     } else if (event instanceof Event.Fooled fooled) {
       strike();
+      note((TailFight) fight);
       offers.fooled((TailFight) fight, fooled);
       host.changed(fight);
     } else if (event instanceof Event.Reply reply) {
       put(reply.point(), !fight.isBlack());
-      mark();
       if (punishing) strike();
       punishing = false;
       ready();
@@ -234,7 +242,12 @@ final class BossStage extends JPanel {
       card.open(fight, look.open());
       repaint();
     } else if (event instanceof Event.Stage stage) {
-      beats.then(60, () -> card.stage(fight, stage.stage()));
+      beats.then(
+          60,
+          () -> {
+            host.sound().play("stage");
+            card.stage(fight, stage.stage());
+          });
     } else if (event instanceof Event.Back) {
       place();
       measure = ((BoardFight) fight).bar();
@@ -248,6 +261,12 @@ final class BossStage extends JPanel {
     }
   }
 
+  /** Puts what the player said to an offer into the answer log. */
+  private void note(TailFight fox) {
+    long took = System.currentTimeMillis() - offered;
+    host.desk().answers().add(fox.answered(Instant.now(), "", took));
+  }
+
   private double measureOf(Event.Look look) {
     return fight instanceof BoardFight b ? b.bar() : look.reading().lead();
   }
@@ -255,7 +274,6 @@ final class BossStage extends JPanel {
   private void put(int point, boolean black) {
     board.play(point, black ? GoPosition.BLACK : GoPosition.WHITE, "");
     mark();
-    if (point >= 0) host.sound().play("stone");
   }
 
   /** What the player's move did: where, how much, and what it does to the boss. */
@@ -270,7 +288,11 @@ final class BossStage extends JPanel {
       board.draw();
     }
     card.blow(fight, what, from);
-    if (good && what.to() > what.from()) {
+    boolean better = good && what.to() > what.from();
+    if (punishing) host.sound().play("bad");
+    else if (turn.grade() == Grade.ONLY) host.sound().play("only");
+    else if (better) host.sound().play("good");
+    if (better) {
       blow.play(
           520,
           t -> {
