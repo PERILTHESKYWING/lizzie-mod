@@ -29,8 +29,7 @@ final class BossTales {
   }
 
   private static GuardFigure guard(Boss boss) {
-    return new GuardFigure(
-        boss.id(), GROUND.get(boss), boss == Boss.FOX, boss == Boss.MIRROR);
+    return new GuardFigure(boss.id(), GROUND.get(boss), boss == Boss.FOX, boss == Boss.MIRROR);
   }
 
   /**

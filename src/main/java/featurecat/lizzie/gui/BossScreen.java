@@ -34,6 +34,14 @@ final class BossScreen extends JComponent {
         });
   }
 
+  /**
+   * While a film plays nothing below it has to be painted: the film's screen knows how it looks.
+   */
+  @Override
+  public boolean isOpaque() {
+    return film != null;
+  }
+
   boolean isPlaying() {
     return film != null;
   }
@@ -116,6 +124,7 @@ final class BossScreen extends JComponent {
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       StudyUi.smooth(g);
+      screen.behind(g);
       film.paint(g, screen, now);
     } finally {
       g.dispose();

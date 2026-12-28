@@ -308,8 +308,7 @@ final class PracticeBoard extends StudyPart {
   }
 
   /** The ring that says which group it is about. */
-  static void paintRing(
-      Graphics2D g, StudyBoard.Grid grid, int point, Color colour, double alpha) {
+  static void paintRing(Graphics2D g, StudyBoard.Grid grid, int point, Color colour, double alpha) {
     if (alpha <= 0) return;
     double square = grid.square();
     double wide = Math.max(1.6, square * 0.075);

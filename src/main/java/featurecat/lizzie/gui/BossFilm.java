@@ -36,6 +36,9 @@ interface BossFilm {
      */
     void set(Graphics2D g, int point, boolean black, double alpha, double down);
 
+    /** Draws the stage below the film, which stands still as long as the film plays. */
+    default void behind(Graphics2D g) {}
+
     /** A film begins, or ends when it is null. */
     default void playing(BossFilm film) {}
   }

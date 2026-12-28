@@ -84,8 +84,7 @@ final class TigerFilms {
 
     private static double apart(int point, int from, int columns) {
       if (from < 0) return point % columns + point / columns * 0.001;
-      return Math.hypot(
-          point % columns - from % columns, point / columns - from / columns);
+      return Math.hypot(point % columns - from % columns, point / columns - from / columns);
     }
 
     @Override
@@ -158,8 +157,7 @@ final class TigerFilms {
     private static final int END = 5600;
 
     private static final List<Step> STEPS =
-        List.of(
-            new Step(2650, TigerFigure.FRONT, 0.75), new Step(3300, TigerFigure.FRONT, -0.05));
+        List.of(new Step(2650, TigerFigure.FRONT, 0.75), new Step(3300, TigerFigure.FRONT, -0.05));
 
     private final String name;
     private final String job;
@@ -338,8 +336,7 @@ final class TigerFilms {
     private static final int END = 2500;
     private final double far;
     private final List<Step> steps =
-        List.of(
-            new Step(520, TigerFigure.FRONT, TigerFigure.NEAREST), new Step(1900, null, 0));
+        List.of(new Step(520, TigerFigure.FRONT, TigerFigure.NEAREST), new Step(1900, null, 0));
 
     Lost(GoPosition position, Set<Integer> stones, double progress) {
       super(position, stones, -1);

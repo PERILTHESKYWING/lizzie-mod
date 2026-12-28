@@ -34,8 +34,7 @@ final class BossMist {
     int soft = (int) Math.round(height * SOFT);
     double sunk = Math.pow(t, 1.35);
     int edge = (int) Math.round((height + soft * 0.4) * sunk);
-    BufferedImage veil = art.picture("veil");
-    g.drawImage(veil, 0, edge, width, soft, null);
+    g.drawImage(art.at("veil", width, soft), 0, edge, null);
     if (edge + soft < height) {
       g.setColor(BossArt.MIST);
       g.fillRect(0, edge + soft, width, height - edge - soft);
@@ -56,7 +55,7 @@ final class BossMist {
     if (t <= 0 || t >= 1) return;
     int soft = (int) Math.round(height * WALL);
     int line = line(height, t);
-    g.drawImage(art.picture("fog"), 0, line - soft, width, 2 * soft, null);
+    g.drawImage(art.at("fog", width, 2 * soft), 0, line - soft, null);
     band(g, art, width, 300 + 160 * t, line - soft * 0.95, 0.85);
     band(g, art, width, 820 - 190 * t, line - soft * 0.05, 0.85);
   }
