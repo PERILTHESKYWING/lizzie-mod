@@ -2,8 +2,6 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.boss.DragonSpine;
 import featurecat.lizzie.explorer.GoPosition;
-import java.awt.Color;
-import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.ArrayList;
@@ -248,6 +246,7 @@ final class DragonFilms {
 
   /** The first meeting. */
   private static final class Entrance extends Film {
+    private static final int NAME = 1250;
     private static final int SCALES = 1250;
     private static final int LEAVES = 2500;
     private static final int LIES = 4350;
@@ -356,42 +355,7 @@ final class DragonFilms {
       }
       Rectangle band = view.band();
       BossMist.open(g, screen.art(), view.width(), band.y, StudyMotion.part(now, 0, 1500));
-      paintBand(g, view, now);
-    }
-
-    private void paintBand(Graphics2D g, BossView view, double now) {
-      Rectangle band = view.band();
-      g.setColor(XianjingStyle.LACQUER);
-      g.fillRect(band.x, band.y, band.width, band.height);
-      int large = view.isSlim() ? 34 : 44;
-      int small = view.isSlim() ? 20 : 26;
-      line(g, name, true, large, band, band.y + band.height * 0.34, XianjingStyle.PAPER, now, 1250);
-      line(g, job, false, small, band, band.y + band.height * 0.72, XianjingStyle.BRASS, now, 1700);
-    }
-
-    private static void line(
-        Graphics2D g,
-        String text,
-        boolean strong,
-        int size,
-        Rectangle band,
-        double middle,
-        Color colour,
-        double now,
-        int from) {
-      double in = StudyMotion.part(now, from, from + 300);
-      if (in <= 0) return;
-      int fits = size;
-      g.setFont(StudyUi.font(text, strong, fits));
-      while (fits > 14 && g.getFontMetrics().stringWidth(text) > band.width - 40) {
-        g.setFont(StudyUi.font(text, strong, --fits));
-      }
-      FontMetrics metrics = g.getFontMetrics();
-      g.setColor(StudyUi.mix(XianjingStyle.LACQUER, colour, in));
-      g.drawString(
-          text,
-          (float) (band.getCenterX() - metrics.stringWidth(text) / 2.0),
-          StudyUi.baseline(metrics, (float) middle));
+      BossBand.paint(g, view, name, job, now - NAME);
     }
   }
 

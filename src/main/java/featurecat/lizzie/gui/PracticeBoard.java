@@ -288,7 +288,7 @@ final class PracticeBoard extends StudyPart {
         boolean black = stone == GoPosition.BLACK;
         double down = p == landing ? StudyMotion.part(moved, 0, landMillisShare()) : 1;
         paintStone(g, grid, p, black, Math.min(1, down * 2.4), down);
-        if (ringed.contains(p) && down >= 1) paintRing(g, grid, p, 1);
+        if (ringed.contains(p) && down >= 1) paintRing(g, grid, p, ringColour, 1);
         String number = numbers.get(p);
         if (number != null) paintNumber(g, grid, p, black, number);
         else if (p == last && numbers.isEmpty()) paintLast(g, grid, p, black);
@@ -302,10 +302,13 @@ final class PracticeBoard extends StudyPart {
     }
   }
 
-  private void paintRing(Graphics2D g, StudyBoard.Grid grid, int point, double alpha) {
+  /** The ring that says which group it is about. */
+  static void paintRing(
+      Graphics2D g, StudyBoard.Grid grid, int point, Color colour, double alpha) {
+    if (alpha <= 0) return;
     double square = grid.square();
     double wide = Math.max(1.6, square * 0.075);
-    g.setColor(StudyUi.alpha(ringColour, alpha));
+    g.setColor(StudyUi.alpha(colour, alpha));
     g.setStroke(new BasicStroke((float) wide));
     g.draw(grid.circle(point, 0.97 - 1.4 * wide / square));
   }
@@ -489,7 +492,7 @@ final class PracticeBoard extends StudyPart {
     s.translate(getX(), getY());
     StudyBoard.Grid grid = grid();
     paintStone(s, grid, point, black, alpha, down);
-    if (ringed.contains(point)) paintRing(s, grid, point, Math.max(0, 3 * down - 2));
+    if (ringed.contains(point)) paintRing(s, grid, point, ringColour, Math.max(0, 3 * down - 2));
     if (point == last && down >= 1) paintLast(s, grid, point, black);
     s.dispose();
   }

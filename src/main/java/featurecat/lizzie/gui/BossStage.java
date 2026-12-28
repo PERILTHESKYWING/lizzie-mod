@@ -53,7 +53,7 @@ final class BossStage extends JPanel {
   /** The rings of the group to be killed, jade as the dragon, and of the one to be saved. */
   private static final Color ITS = new Color(0x58, 0xA8, 0x7E);
 
-  private static final Color YOURS = new Color(0xE9, 0xAE, 0x35);
+  static final Color YOURS = new Color(0xE9, 0xAE, 0x35);
 
   /** How many moves of the boss's best answer are played out after a fight was lost. */
   private static final int ANSWER = 5;
