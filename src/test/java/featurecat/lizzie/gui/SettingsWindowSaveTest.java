@@ -7,6 +7,7 @@ import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import java.awt.Color;
 import java.awt.event.ActionEvent;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,7 +43,8 @@ public final class SettingsWindowSaveTest {
                 "odd-numbers",
                 "system-font",
                 "engine-section-replaced",
-                "blunder-rows")
+                "blunder-rows",
+                "panel-choice-cancel")
             .stream()
             .map(
                 name -> () -> assertTrue(result.contains(name + "=true\n"), name + "\n" + result)));
@@ -69,6 +71,7 @@ public final class SettingsWindowSaveTest {
       report(result, "system-font", SettingsWindowSaveTest::systemFontStaysChosen);
       report(result, "engine-section-replaced", SettingsWindowSaveTest::newEngineSectionIsKept);
       report(result, "blunder-rows", SettingsWindowSaveTest::addedBlunderRowsKeepTheOthers);
+      report(result, "panel-choice-cancel", SettingsWindowSaveTest::cancelledPanelChoice);
       Files.writeString(resultPath, result);
       exitCode = 0;
     } catch (Throwable failure) {
@@ -204,6 +207,17 @@ public final class SettingsWindowSaveTest {
         : saved;
   }
 
+  /** The other window for the panels shows each choice at once and has to take it back whole. */
+  private static Object cancelledPanelChoice() throws Exception {
+    Lizzie.config.setShowComment(true);
+    SetCustomMode dialog = new SetCustomMode(-1, false, Lizzie.frame);
+    SettingsWindowSaveTest.<JCheckBox>field(dialog, "commentPanel").doClick();
+    boolean hidden = !Lizzie.config.showComment;
+    SettingsWindowSaveTest.<JButton>field(dialog, "btnCancel").doClick();
+    dialog.dispose();
+    return hidden && Lizzie.config.showComment && Lizzie.config.uiConfig.getBoolean("show-comment");
+  }
+
   private static void changePanels(ConfigDialog2 dialog) throws Exception {
     for (String name :
         List.of(
@@ -257,10 +271,14 @@ public final class SettingsWindowSaveTest {
     return null;
   }
 
+  private static <T> T control(ConfigDialog2 dialog, String name) throws Exception {
+    return field(dialog, name);
+  }
+
   @SuppressWarnings("unchecked")
-  private static <T> T control(ConfigDialog2 dialog, String field) throws Exception {
-    var control = ConfigDialog2.class.getDeclaredField(field);
-    control.setAccessible(true);
-    return (T) control.get(dialog);
+  private static <T> T field(Object owner, String name) throws Exception {
+    var field = owner.getClass().getDeclaredField(name);
+    field.setAccessible(true);
+    return (T) field.get(owner);
   }
 }
