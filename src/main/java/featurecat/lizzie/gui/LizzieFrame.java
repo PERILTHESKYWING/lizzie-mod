@@ -16885,7 +16885,7 @@ public class LizzieFrame extends JFrame {
   public void stopTemporaryBoard() {
     toolbar.setChkShowBlack(tempShowBlack);
     toolbar.setChkShowWhite(tempShowWhite);
-    menu.setChkShowBlack(tempShowWhite);
+    menu.setChkShowBlack(tempShowBlack);
     menu.setChkShowWhite(tempShowWhite);
     isInTemporaryBoard = false;
   }
