@@ -304,6 +304,28 @@ class GrillMeControllerTest {
   }
 
   @Test
+  void theMarksStayWithThePuzzleWhenThePlayerLooksElsewhere() {
+    FakeHost host = new FakeHost();
+    analysePuzzle(host);
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    controller.answer(16, 15);
+    controller.tick();
+    assertSame(controller.marks(), host.marks);
+    host.show(host.root); // the mouse wheel
+    controller.tick();
+    assertNull(host.marks, "the answer's dot and the AI's move are of another position");
+    controller.backToPuzzle();
+    controller.tick();
+    assertSame(controller.marks(), host.marks);
+    controller.followUp();
+    controller.tick();
+    now += GrillMeController.FOLLOW_UP_STEP_MILLIS;
+    controller.tick();
+    assertSame(controller.marks(), host.marks, "the follow-up numbers its own stones");
+  }
+
+  @Test
   void retryingAfterAnotherGameWasOpenedAsksForItsBlunders() {
     FakeHost host = new FakeHost();
     GrillMeController controller = controller(host);

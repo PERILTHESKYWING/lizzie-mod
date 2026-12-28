@@ -82,6 +82,7 @@ final class GrillMeController {
   private long answeredAt;
   private long gainedAt;
   private int marksVersion;
+  private boolean marksShown;
   private boolean revealed;
   private boolean hints;
   private List<int[]> followLine = List.of();
@@ -308,6 +309,7 @@ final class GrillMeController {
     host.hideAnalysis();
     host.showHints(hints);
     host.setMarks(marks);
+    marksShown = true;
     phase = Phase.ANSWERING;
     if (!wasOpen) {
       host.relayout();
@@ -414,6 +416,12 @@ final class GrillMeController {
       } else if (state == GrillCheck.State.NO_ENGINE) {
         phase = Phase.NO_ENGINE;
       }
+    }
+    boolean elsewhere = away() && host.current() != followNode;
+    if (elsewhere == marksShown) {
+      marksShown = !elsewhere; // they belong to the round's position, not to others of the game
+      host.setMarks(marksShown ? marks : null);
+      marksVersion = -1;
     }
     if (marks.version() != marksVersion) {
       marksVersion = marks.version();
