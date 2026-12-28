@@ -1306,6 +1306,30 @@ class HumanSlGameControllerIntegrationTest {
   }
 
   @Test
+  void aHintWithoutAnAnswerFromTheEngineClosesAndCanBeAskedForAgain() throws Exception {
+    try (CoachEnvironment env = CoachEnvironment.open()) {
+      BlockingHumanSlRunner runner = new BlockingHumanSlRunner();
+      HumanSlGameController controller = env.startCoach(runner);
+      List<String> messages = new CopyOnWriteArrayList<>();
+      controller.setNotifierForTesting((message, seconds) -> messages.add(message));
+      SwingUtilities.invokeAndWait(controller::hint);
+
+      // The review of the first position comes back empty: the card must not wait forever.
+      if (messages.isEmpty()) SwingUtilities.invokeAndWait(controller::hint);
+      assertTrue(awaitCondition(() -> !messages.isEmpty(), Duration.ofSeconds(5)));
+      SwingUtilities.invokeAndWait(() -> {});
+      assertFalse(onEventThread(() -> controller.assist().isHintOpen()));
+
+      runner.reviewWith(blunderReview());
+      SwingUtilities.invokeAndWait(controller::hint);
+      assertTrue(
+          awaitCondition(
+              () -> onEventThread(() -> controller.assist().hintStep() == CoachAssist.Hint.AREA),
+              Duration.ofSeconds(5)));
+    }
+  }
+
+  @Test
   void hintAndHShowTheAreaThenThePointInLiveFeedback() throws Exception {
     try (CoachEnvironment env = CoachEnvironment.open()) {
       TrackingLeelaz engine = new TrackingLeelaz();
