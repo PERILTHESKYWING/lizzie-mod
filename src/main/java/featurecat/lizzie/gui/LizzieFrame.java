@@ -2982,7 +2982,7 @@ public class LizzieFrame extends JFrame {
         return false;
       }
       Utils.changeFontRecursive(configDialog2, Config.sysDefaultFontName);
-      configDialog2.setVisible(true);
+      configDialog2.showUntilClosed();
       return true;
     } finally {
       if (oriPonder && Lizzie.leelaz == engine && !engine.isPondering()) engine.togglePonder();

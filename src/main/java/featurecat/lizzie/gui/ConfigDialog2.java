@@ -13,6 +13,7 @@ import featurecat.lizzie.search.FunctionCatalog;
 import featurecat.lizzie.search.FunctionCatalog.ConfigSettingTarget;
 import featurecat.lizzie.search.FunctionCatalog.SettingSection;
 import featurecat.lizzie.theme.Theme;
+import featurecat.lizzie.theme.ThemeFolderName;
 import featurecat.lizzie.util.DigitOnlyFilter;
 import featurecat.lizzie.util.NetworkProxy;
 import featurecat.lizzie.util.OsPlatform;
@@ -1958,15 +1959,24 @@ public class ConfigDialog2 extends JDialog {
         });
   }
 
+  /** Every opening makes a new window, so once it is closed it is let go with all it holds. */
+  void showUntilClosed() {
+    setVisible(true);
+    dispose();
+  }
+
   @Override
   public void setVisible(boolean visible) {
     if (!visible) cancelSettingNavigation();
+    if (timer != null && visible) timer.start();
+    if (timer != null && !visible) timer.stop();
     super.setVisible(visible);
   }
 
   @Override
   public void dispose() {
     disposed = true;
+    if (timer != null) timer.stop();
     cancelSettingNavigation();
     super.dispose();
   }
@@ -4408,7 +4418,8 @@ public class ConfigDialog2 extends JDialog {
                             null,
                             resourceBundle.getString("ConfigDialog2.inputThemeNameTitle"),
                             JOptionPane.INFORMATION_MESSAGE);
-                    if (themeName != null) {
+                    themeName = ThemeFolderName.of(themeName);
+                    if (!themeName.isEmpty()) {
                       for (String name : themeList) {
                         if (themeName.toLowerCase().equals(name.toLowerCase())) {
                           Utils.showMsg(
@@ -4935,6 +4946,7 @@ public class ConfigDialog2 extends JDialog {
 
     readThemeValues();
 
+    ThemePreviewImages pictures = new ThemePreviewImages();
     pnlBoardPreview =
         new JPanel() {
           @Override
@@ -4949,16 +4961,10 @@ public class ConfigDialog2 extends JDialog {
                   RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
               bsGraphics.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
 
+              Theme shown = cmbThemes.getSelectedIndex() <= 0 ? null : theme;
               BufferedImage backgroundImage = null;
               try {
-                if (cmbThemes.getSelectedIndex() <= 0) {
-                  backgroundImage =
-                      ImageIO.read(getClass().getResourceAsStream(txtBackgroundPath.getText()));
-                } else {
-                  backgroundImage =
-                      ImageIO.read(
-                          new File(theme == null ? "" : theme.path + txtBackgroundPath.getText()));
-                }
+                backgroundImage = pictures.read(shown, txtBackgroundPath.getText());
                 if (backgroundImage == null) {
                   bsGraphics.setColor(lblPureBackgroundColor.getColor());
                   bsGraphics.fillRect(0, 0, width, height);
@@ -4980,13 +4986,7 @@ public class ConfigDialog2 extends JDialog {
               }
               BufferedImage boardImage = null;
               try {
-                if (cmbThemes.getSelectedIndex() <= 0) {
-                  boardImage = ImageIO.read(getClass().getResourceAsStream(txtBoardPath.getText()));
-                } else {
-                  boardImage =
-                      ImageIO.read(
-                          new File(theme == null ? "" : theme.path + txtBoardPath.getText()));
-                }
+                boardImage = pictures.read(shown, txtBoardPath.getText());
                 if (boardImage == null) {
                   bsGraphics.setColor(lblPureBoardColor.getColor());
                   bsGraphics.fillRect(30, 30, width, height);
@@ -5023,14 +5023,7 @@ public class ConfigDialog2 extends JDialog {
 
               BufferedImage blackStoneImage = null;
               try {
-                if (cmbThemes.getSelectedIndex() <= 0) {
-                  blackStoneImage =
-                      ImageIO.read(getClass().getResourceAsStream(txtBlackStonePath.getText()));
-                } else {
-                  blackStoneImage =
-                      ImageIO.read(
-                          new File(theme == null ? "" : theme.path + txtBlackStonePath.getText()));
-                }
+                blackStoneImage = pictures.read(shown, txtBlackStonePath.getText());
                 BufferedImage stoneImage = new BufferedImage(size, size, TYPE_INT_ARGB);
                 if (chkShowStoneShaow.isSelected()) {
                   RadialGradientPaint TOP_GRADIENT_PAINT =
@@ -5087,14 +5080,7 @@ public class ConfigDialog2 extends JDialog {
 
               BufferedImage whiteStoneImage = null;
               try {
-                if (cmbThemes.getSelectedIndex() <= 0) {
-                  whiteStoneImage =
-                      ImageIO.read(getClass().getResourceAsStream(txtWhiteStonePath.getText()));
-                } else {
-                  whiteStoneImage =
-                      ImageIO.read(
-                          new File(theme == null ? "" : theme.path + txtWhiteStonePath.getText()));
-                }
+                whiteStoneImage = pictures.read(shown, txtWhiteStonePath.getText());
                 BufferedImage stoneImage = new BufferedImage(size, size, TYPE_INT_ARGB);
                 if (chkShowStoneShaow.isSelected()) {
                   RadialGradientPaint TOP_GRADIENT_PAINT =
