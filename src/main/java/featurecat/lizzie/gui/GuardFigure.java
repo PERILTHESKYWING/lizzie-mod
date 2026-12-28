@@ -11,8 +11,8 @@ import java.awt.image.BufferedImage;
 
 /**
  * A guard who stands on the ground of its painting. It never walks: it leans towards the board when
- * it strikes, starts back when it is hit, and steps back into the valley as the player gets closer
- * to the win.
+ * it strikes and starts back when it is hit. How the fight stands shows in one more thing, see
+ * {@link Shows}.
  */
 final class GuardFigure implements BossFigure {
   /**
@@ -26,6 +26,20 @@ final class GuardFigure implements BossFigure {
    */
   record Place(double across, double foot, double size, double back, double up, double small) {}
 
+  /** What of the picture tells how close the player is to the win. */
+  enum Shows {
+    /** It steps back into the valley. */
+    DISTANCE,
+    /** It is ahead, and the player catches up with it. */
+    LEAD,
+    /** As many tails as offers are left. */
+    TAILS,
+    /** The mist that will take it rises around it. */
+    MIST,
+    /** As mist, and the water shows it a second time. */
+    MIRROR
+  }
+
   private static final int TAILS = 9;
 
   /** The painting comes at most so much closer to bring the guard to the middle. */
@@ -33,18 +47,16 @@ final class GuardFigure implements BossFigure {
 
   private final String id;
   private final Place place;
-  private final boolean tails;
-  private final boolean mirrored;
+  private final Shows shows;
 
-  /**
-   * @param tails whether it is the Fox: as many tails as offers are left
-   * @param mirrored whether it sits at the water that shows it a second time
-   */
-  GuardFigure(String id, Place place, boolean tails, boolean mirrored) {
+  GuardFigure(String id, Place place, Shows shows) {
     this.id = id;
     this.place = place;
-    this.tails = tails;
-    this.mirrored = mirrored;
+    this.shows = shows;
+  }
+
+  Shows shows() {
+    return shows;
   }
 
   @Override
@@ -100,14 +112,35 @@ final class GuardFigure implements BossFigure {
     Rectangle scene = view.scene();
     java.awt.Shape clip = g.getClip();
     g.clip(scene);
-    paint(g, art, frame(art, view), scene.height, "", 1, mood);
+    Rectangle frame = frame(art, view);
+    paint(g, art, frame, scene.height, "", 1, mood);
+    if (shows == Shows.MIST || shows == Shows.MIRROR) {
+      mist(g, art, bounds(art, frame, scene.height, mood), mood.progress());
+    }
     g.setClip(clip);
+  }
+
+  /** The mist it sits in, up to its chest just before the player has won. */
+  static void mist(Graphics2D g, BossArt art, Rectangle at, double progress) {
+    double up = Math.max(0, Math.min(1, progress));
+    if (up <= 0) return;
+    double thick = Math.min(1, up * 2.5);
+    for (int i = 0; i < 3; i++) {
+      double high = at.height * (0.34 + 0.5 * up) * (1 - 0.14 * i);
+      double x = at.getCenterX() + at.height * (i - 1) * 0.55;
+      double y = at.y + at.height * (1.02 - 0.24 * up);
+      TigerFigure.cloud(g, art, x, y, at.height * 2.1, high, 0.8 * thick);
+    }
   }
 
   /** The middle of the guard on the stage, from its feet to its head. */
   Rectangle bounds(BossArt art, Rectangle frame, int scene, Mood mood) {
     double gone = Math.max(0, Math.min(1, mood.progress()));
     double near = Math.max(0, Math.min(1, -mood.progress()));
+    if (shows == Shows.LEAD) {
+      gone = 1 - gone;
+      near = 0;
+    }
     double scale = (1 - gone * (1 - place.small())) * (1 + near * 0.1);
     int high = (int) Math.round(scene * place.size() * scale);
     BufferedImage body = art.picture("f-" + id);
@@ -137,9 +170,9 @@ final class GuardFigure implements BossFigure {
     if (alpha < 1) {
       g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
     }
-    if (mirrored) reflection(g, art, body, pose, x, y, wide, high, alpha);
+    if (shows == Shows.MIRROR) reflection(g, art, body, pose, x, y, wide, high, alpha);
     else shadow(g, at.getCenterX(), y + high * 0.985, wide * 0.46);
-    if (tails) paintTails(g, art, at.getCenterX(), y, wide, high, mood);
+    if (shows == Shows.TAILS) paintTails(g, art, at.getCenterX(), y, wide, high, mood);
     put(g, art, "f-" + id + pose, x, y, wide, high, scene);
     g.setComposite(old);
   }
@@ -161,6 +194,13 @@ final class GuardFigure implements BossFigure {
             }));
     flat.fill(new java.awt.geom.Ellipse2D.Double(-r, -r, 2 * r, 2 * r));
     flat.dispose();
+  }
+
+  /** Only what the water shows of it, as if it sat there. */
+  void reflection(Graphics2D g, BossArt art, Rectangle frame, int scene, double alpha) {
+    BufferedImage body = art.picture("f-" + id);
+    Rectangle at = bounds(art, frame, scene, new Mood(0, 0, 0, 0));
+    reflection(g, art, body, "", at.x, at.y, at.width, at.height, alpha);
   }
 
   private void reflection(

@@ -184,8 +184,9 @@ final class BossRoom extends JLayeredPane implements BossStage.Host {
     desk.answers().add(fight.result(Instant.now(), "", System.currentTimeMillis() - since));
     arena.over(fight);
     boolean traded = end.why() == Event.Why.TRADED;
-    BossFilm film = traded ? null : BossTales.end(fight, end.won());
+    BossFilm film = BossTales.end(fight, end.won() && !traded);
     hear(end.won() ? "won" : "lost", film);
+    stage.card().result(BossWords.result(fight.boss(), end), "", List.of());
     Runnable then = () -> result(fight, end);
     if (film != null) {
       screen.play(film, then);

@@ -97,6 +97,11 @@ final class BossCard extends JComponent {
     repaint();
   }
 
+  /** One more sentence after what was said. */
+  void also(String words) {
+    say((line + " " + words).trim(), tone);
+  }
+
   /** The words on show, for tests. */
   String line() {
     return line;
@@ -234,25 +239,25 @@ final class BossCard extends JComponent {
   private void paintWide(Graphics2D g) {
     int pad = 28;
     int width = getWidth() - 2 * pad;
-    Boss boss = fight.boss();
-    write(g, BossWords.name(fight), true, 24, XianjingStyle.PAPER, pad, 40);
+    int foot = getHeight() - 28 - 46;
+    // In a small window everything moves up a little, so that the words have their two lines.
+    boolean low = getHeight() < 330;
+    int first = low ? 34 : 40;
+    write(g, BossWords.name(fight), true, 24, XianjingStyle.PAPER, pad, first);
     if (!result.isEmpty()) {
-      int big = fitting(g, result, 44, width);
-      write(g, result, true, big, XianjingStyle.PAPER, pad, 96);
-      if (earned.isEmpty()) paintLine(g, pad, 146, width, 22);
-      else paintEarned(g, pad, 122, getHeight() - 28 - 46 - 12, 44, 23);
+      int big = fitting(g, result, low ? 36 : 44, width);
+      int at = low ? 78 : 96;
+      write(g, result, true, big, XianjingStyle.PAPER, pad, at);
+      if (earned.isEmpty()) paintLine(g, pad, at + (low ? 36 : 50), width, low ? 20 : 22);
+      else paintEarned(g, pad, at + (low ? 14 : 26), foot - 12, low ? 32 : 44, low ? 19 : 23);
     } else {
-      String number = number();
-      int size = 58;
-      write(g, number, true, size, XianjingStyle.PAPER, pad, 108);
-      double after = pad + width(g, number, true, size) + 14;
-      if (!number.isEmpty())
-        write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
-      paintHeld(g, pad + width, 98, 18);
-      paintBar(g, pad, 128, width, 14);
-      paintLine(g, pad, 184, width, 24);
+      int at = low ? 86 : 108;
+      paintNumber(g, pad, at, low ? 46 : 58, 20);
+      paintHeld(g, pad + width, first - 8, 18);
+      paintBar(g, pad, at + (low ? 14 : 20), width, 14);
+      paintLine(g, pad, at + (low ? 56 : 76), width, low ? 20 : 24);
     }
-    int y = getHeight() - 28 - 46;
+    int y = foot;
     if (!choices.isEmpty()) {
       choose(g, pad, y, width, 46, 18);
       return;
@@ -266,26 +271,34 @@ final class BossCard extends JComponent {
     key(g, StudyTexts.get("Boss.leave"), x, y, 46, hands::leave);
   }
 
+  /** The large number and, next to it, what it counts. */
+  private void paintNumber(Graphics2D g, int x, int y, int size, int small) {
+    String number = number();
+    write(g, number, true, size, XianjingStyle.PAPER, x, y);
+    String about = BossWords.about(fight.boss(), measure());
+    if (number.isEmpty() || about.isEmpty()) return;
+    double after = x + width(g, number, true, size) + small * 0.6;
+    write(g, about, false, small, XianjingStyle.PAPER_SOFT, after, y);
+  }
+
   private void paintSlim(Graphics2D g) {
     int pad = 14;
     int width = getWidth() - 2 * pad;
-    Boss boss = fight.boss();
+    boolean low = getHeight() < 170;
+    int high = low ? 40 : 44;
+    int y = getHeight() - high - (low ? 6 : 10);
     if (!result.isEmpty()) {
-      write(g, result, true, fitting(g, result, 30, width), XianjingStyle.PAPER, pad, 38);
-      if (earned.isEmpty()) paintLine(g, pad, 66, width, 17);
-      else paintEarned(g, pad, 50, getHeight() - 44 - 10 - 8, 31, 17);
+      int at = low ? 30 : 38;
+      write(g, result, true, fitting(g, result, low ? 26 : 30, width), XianjingStyle.PAPER, pad, at);
+      if (earned.isEmpty()) paintLine(g, pad, at + (low ? 23 : 28), width, low ? 15 : 17);
+      else paintEarned(g, pad, at + (low ? 6 : 12), y - 8, 31, 17);
     } else {
-      String number = number();
-      write(g, number, true, 32, XianjingStyle.PAPER, pad, 36);
-      double after = pad + width(g, number, true, 32) + 9;
-      if (!number.isEmpty())
-        write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
-      paintHeld(g, pad + width, 28, 13);
-      paintBar(g, pad, 46, width, 10);
-      paintLine(g, pad, 80, width, 18);
+      int at = low ? 28 : 36;
+      paintNumber(g, pad, at, low ? 27 : 32, 16);
+      paintHeld(g, pad + width, at - 8, 13);
+      paintBar(g, pad, at + (low ? 7 : 10), width, 10);
+      paintLine(g, pad, at + (low ? 36 : 44), width, low ? 16 : 18);
     }
-    int high = 44;
-    int y = getHeight() - high - 10;
     if (!choices.isEmpty()) {
       choose(g, pad, y, width, high, 16);
       return;
@@ -297,9 +310,12 @@ final class BossCard extends JComponent {
     key(g, StudyTexts.get("Boss.leave"), x, y, high, hands::leave);
   }
 
+  private double measure() {
+    return fight instanceof TailFight tails ? tails.tails() : shown;
+  }
+
   private String number() {
-    return BossWords.measure(
-        fight.boss(), fight instanceof TailFight tails ? tails.tails() : shown);
+    return BossWords.measure(fight.boss(), measure());
   }
 
   private void again() {
@@ -327,19 +343,23 @@ final class BossCard extends JComponent {
     double share = share(shown);
     double then = share(shown + Math.max(0, open));
     g.setColor(new Color(28, 41, 35));
-    g.fill(new RoundRectangle2D.Double(x, y, width, height, height, height));
-    java.awt.Shape clip = g.getClip();
-    g.clip(new RoundRectangle2D.Double(x, y, width, height, height, height));
-    g.setColor(theirs ? XianjingStyle.SEAL : XianjingStyle.CELADON);
-    g.fill(new java.awt.geom.Rectangle2D.Double(x, y, width * share, height));
-    if (open > 0) {
+    fill(g, x, y, width, height);
+    if (open > 0 && then > share) {
       g.setColor(XianjingStyle.BRASS);
-      double from = Math.min(share, then);
+      fill(g, x, y, width * then, height);
+    }
+    g.setColor(theirs ? XianjingStyle.SEAL : XianjingStyle.CELADON);
+    fill(g, x, y, width * share, height);
+    if (open > 0 && then < share) {
+      g.setColor(XianjingStyle.BRASS);
       g.fill(
           new java.awt.geom.Rectangle2D.Double(
-              x + width * from, y, width * Math.abs(then - share), height));
+              x + width * then, y, width * (share - then) - height / 2, height));
     }
-    g.setClip(clip);
+    // Where it is won: ahead, or a group that lives or is dead.
+    double goal = x + width * share(((BoardFight) fight).goal());
+    g.setColor(XianjingStyle.BRASS);
+    g.fill(new java.awt.geom.Rectangle2D.Double(goal - 1, y - 4, 2, height + 8));
     if (looking) {
       g.setColor(XianjingStyle.PAPER_SOFT);
       double dot = height * 0.6;
@@ -356,7 +376,7 @@ final class BossCard extends JComponent {
    * light when it is behind them.
    */
   private void paintHeld(Graphics2D g, double right, double middle, double stone) {
-    if (!(fight instanceof BoardFight b) || b.hold() < 2) return;
+    if (!(fight instanceof BoardFight b) || b.hold() < 2 || b.held() == 0) return;
     double step = stone * 1.35;
     for (int i = 0; i < b.hold(); i++) {
       g.setColor(i < b.held() ? XianjingStyle.PAPER : new Color(28, 41, 35));
@@ -396,6 +416,11 @@ final class BossCard extends JComponent {
           (float) (left + stone + size * 0.6),
           StudyUi.baseline(g.getFontMetrics(), (float) middle));
     }
+  }
+
+  private static void fill(Graphics2D g, double x, double y, double width, double height) {
+    g.fill(
+        new RoundRectangle2D.Double(x, y, Math.max(height, width), height, height, height));
   }
 
   /** A piece for each tail that is left, and a stone for each time the player may still miss. */

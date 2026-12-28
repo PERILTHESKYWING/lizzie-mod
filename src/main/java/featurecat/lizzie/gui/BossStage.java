@@ -221,6 +221,7 @@ final class BossStage extends JPanel {
   private void happened(Event event) {
     if (event instanceof Event.Played played) {
       board.ghost(null);
+      board.overlay().clear();
       put(played.point(), fight.isBlack());
       card.looking();
     } else if (event instanceof Event.Blow hitBy) {
@@ -269,7 +270,8 @@ final class BossStage extends JPanel {
           500,
           () -> {
             // A group that lives is no longer hunted.
-            if (end.won()) board.ring(ITS);
+            if (end.won() && end.why() != Event.Why.TRADED) board.ring(ITS);
+            board.overlay().clear();
             host.over(fight, end);
           });
     } else if (event instanceof Event.Failed failed) {
@@ -379,6 +381,7 @@ final class BossStage extends JPanel {
                   if (turn.point() >= 0) board.overlay().ring(turn.point(), BossOffers.WRONG, 0);
                   if (best >= 0) board.overlay().ring(best, BossOffers.RIGHT, 200);
                   board.draw();
+                  if (best >= 0) card.also(StudyTexts.get("Boss.turn.better"));
                 }));
   }
 

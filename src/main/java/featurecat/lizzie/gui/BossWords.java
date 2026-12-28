@@ -25,23 +25,25 @@ final class BossWords {
     return StudyTexts.get("Boss." + boss.id());
   }
 
-  /** The number beside the boss, such as "4.5 behind" or "64%". */
+  /** The number beside the boss, such as "4.5" or "64%"; {@link #about} says what it counts. */
   static String measure(Boss boss, double measure) {
     if (Double.isNaN(measure)) return "";
     if (boss == Boss.FOX) return String.valueOf(Math.round(measure));
     if (boss.isLife()) return Math.round(100 * (boss == Boss.DRAGON ? 1 - measure : measure)) + "%";
     String points = number(Math.abs(measure));
-    if (points.equals("0")) return StudyTexts.get("Boss.even");
-    return StudyTexts.get(measure > 0 ? "Boss.ahead" : "Boss.behind", points);
+    return points.equals("0") ? StudyTexts.get("Boss.even") : points;
   }
 
-  /** What the number is about. */
-  static String about(Boss boss) {
+  /** What the number counts; "" where it says all there is to say. */
+  static String about(Boss boss, double measure) {
     if (boss == Boss.FOX) return StudyTexts.get("Boss.fox.tails");
+    if (boss.isLife()) {
+      return StudyTexts.get(boss == Boss.DRAGON ? "Boss.life.its" : "Boss.life.yours");
+    }
+    String points = number(Math.abs(measure));
+    if (points.equals("0")) return "";
     return StudyTexts.get(
-        boss == Boss.DRAGON
-            ? "Boss.life.its"
-            : boss == Boss.TIGER ? "Boss.life.yours" : "Boss.lead");
+        (points.equals("1") ? "Boss.point." : "Boss.points.") + (measure > 0 ? "ahead" : "behind"));
   }
 
   /** Who it is: the Rival has a name of their own. */
@@ -51,6 +53,11 @@ final class BossWords {
     }
     String opponent = opponent(board.challenge());
     return opponent.isBlank() ? name(fight.boss()) : opponent;
+  }
+
+  /** The day of the game a fight comes from, as the record has it, or "". */
+  static String day(Fight fight) {
+    return fight instanceof BoardFight board ? board.challenge().game().info().date() : "";
   }
 
   private static String opponent(Challenge start) {
@@ -119,7 +126,7 @@ final class BossWords {
   /** What came of a fight, in a few words. */
   static String result(Boss boss, Event.End end) {
     if (end.why() == Event.Why.GAVE_UP) return StudyTexts.get("Boss.gaveUp");
-    if (end.why() == Event.Why.TRADED) return StudyTexts.get("Boss.traded");
+    if (end.why() == Event.Why.TRADED) return StudyTexts.get("Boss." + boss.id() + ".traded");
     return StudyTexts.get("Boss." + boss.id() + (end.won() ? ".won" : ".lost"));
   }
 

@@ -17,7 +17,7 @@ final class BossTales {
   static {
     GROUND.put(Boss.FOX, new GuardFigure.Place(0.505, 0.855, 0.52, 0, 0, 1));
     GROUND.put(Boss.MONKEY, new GuardFigure.Place(0.30, 0.955, 0.56, 0, 0.02, 0.86));
-    GROUND.put(Boss.TORTOISE, new GuardFigure.Place(0.115, 0.905, 0.38, 0.275, 0.22, 0.35));
+    GROUND.put(Boss.TORTOISE, new GuardFigure.Place(0.115, 0.905, 0.38, 0.07, 0.105, 0.42));
     GROUND.put(Boss.RIVAL, new GuardFigure.Place(0.24, 0.975, 0.55, 0, 0, 1));
     GROUND.put(Boss.MIRROR, new GuardFigure.Place(0.473, 0.85, 0.44, 0, 0, 1));
     GROUND.put(Boss.IMMORTAL, new GuardFigure.Place(0.47, 0.885, 0.40, 0, 0, 1));
@@ -34,7 +34,15 @@ final class BossTales {
   }
 
   private static GuardFigure guard(Boss boss) {
-    return new GuardFigure(boss.id(), GROUND.get(boss), boss == Boss.FOX, boss == Boss.MIRROR);
+    GuardFigure.Shows shows =
+        switch (boss) {
+          case FOX -> GuardFigure.Shows.TAILS;
+          case TORTOISE -> GuardFigure.Shows.LEAD;
+          case MIRROR -> GuardFigure.Shows.MIRROR;
+          case RIVAL, IMMORTAL -> GuardFigure.Shows.MIST;
+          default -> GuardFigure.Shows.DISTANCE;
+        };
+    return new GuardFigure(boss.id(), GROUND.get(boss), shows);
   }
 
   /**
@@ -62,7 +70,11 @@ final class BossTales {
           : TigerFilms.entrance(fight.position(), group);
     }
     GuardFigure guard = guard(boss);
-    if (first) return GuardFilms.entrance(guard, fight, BossWords.name(fight), job);
+    if (first) {
+      // A rival is known by the day of the game.
+      String day = boss == Boss.RIVAL ? BossWords.day(fight) : "";
+      return GuardFilms.entrance(guard, fight, BossWords.name(fight), day.isEmpty() ? job : day);
+    }
     return GuardFilms.entrance(guard, fight);
   }
 

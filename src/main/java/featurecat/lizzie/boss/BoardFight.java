@@ -87,6 +87,9 @@ public final class BoardFight implements Fight {
   /** Won: what the last move did is still to be shown. */
   private boolean won;
 
+  /** Won without the group the fight was about. */
+  private boolean traded;
+
   private boolean tookBack;
 
   /** Whether the player made a mistake in an earlier sitting. */
@@ -265,7 +268,7 @@ public final class BoardFight implements Fight {
     listener.accept(new Event.Look(reading, open));
     if (lost(reading) && !isKo()) {
       // What the player got for the group may be worth more than the group.
-      boolean traded = terms.life() && reading.lead() >= TRADE;
+      traded = terms.life() && reading.lead() >= TRADE;
       end(traded, traded ? Event.Why.TRADED : Event.Why.REACHED);
     } else if (movesLeft() == 0) {
       end(terms.life() ? bar > terms.even() : reading.lead() > 0, Event.Why.MOVES);
@@ -447,6 +450,11 @@ public final class BoardFight implements Fight {
     return bar;
   }
 
+  /** The measure the player has to reach, or to be beyond when the last move is played. */
+  public double goal() {
+    return terms.life() ? terms.won() : 0;
+  }
+
   /** How many more moves the group has to stay as it is; 0 while it does not stand so. */
   public int toHold() {
     return held == 0 ? 0 : Math.max(0, terms.hold() - held);
@@ -605,7 +613,7 @@ public final class BoardFight implements Fight {
     return List.of(
         new Earned(Earned.Feat.WON, true),
         new Earned(Earned.Feat.KEPT, !tookBack),
-        new Earned(Earned.Feat.CLEAN, turningPoint() == null && !slipped));
+        new Earned(Earned.Feat.CLEAN, !traded && turningPoint() == null && !slipped));
   }
 
   private JSONObject json(int whole) {

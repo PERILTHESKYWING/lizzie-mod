@@ -45,7 +45,8 @@ final class BossOffers {
     place(fight);
     Trick trick = fight.trick();
     board.overlay().ghost(trick.bait(), fight.isBlack(), "", 260);
-    board.overlay().ring(trick.bait(), WRONG, 320);
+    // Not red: one offer in three is honest.
+    board.overlay().ring(trick.bait(), XianjingStyle.BRASS, 320);
     board.draw();
     card.say(
         StudyTexts.get(
@@ -76,7 +77,7 @@ final class BossOffers {
     sound.play("bad");
     card.say(
         Double.isNaN(fooled.lost()) || fooled.lost() < 0.5
-            ? StudyTexts.get("Boss.fox.missed")
+            ? ""
             : StudyTexts.get("Boss.fox.fooled", BossWords.number(fooled.lost())),
         XianjingStyle.SEAL);
     GoPosition before = fight.position();
@@ -112,6 +113,7 @@ final class BossOffers {
       board.overlay().ghost(right, fight.isBlack(), "", 200).ring(right, RIGHT, 260);
     }
     board.draw();
+    card.also(StudyTexts.get("Boss.fox.missed"));
     after.run();
   }
 }

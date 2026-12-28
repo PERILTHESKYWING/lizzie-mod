@@ -186,7 +186,7 @@ final class TigerFigure implements BossFigure {
     g.setComposite(old);
   }
 
-  private static void cloud(
+  static void cloud(
       Graphics2D g, BossArt art, double x, double y, double wide, double high, double alpha) {
     BufferedImage puff = art.picture("cloud");
     if (alpha <= 0 || puff.getWidth() < 32) return;
