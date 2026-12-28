@@ -777,6 +777,34 @@ class WinrateGraphVariationHitTest {
   }
 
   @Test
+  void theMouseStillFindsMovesWhileResultsComeIn() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      Lizzie.config.showWinrateOverview = true;
+      LinearFixture fixture = boardWithUnanalyzedInteriorMove();
+      WinrateGraph graph = new WinrateGraph();
+      Lizzie.board = fixture.board;
+      Lizzie.frame = allocate(TrackingFrame.class);
+      LizzieFrame.winrateGraph = graph;
+      renderGraph(graph, 400, 200);
+      int[] point = renderedGraphPoint(graph, fixture.current);
+      int[] overview = renderedQuickOverviewPoint(graph, fixture.current);
+
+      // Results the graph has not drawn yet: one more analysed move, and other numbers.
+      fixture.unanalyzed.getData().setPlayouts(10);
+      fixture.unanalyzed.getData().winrate = 80;
+      fixture.current.getData().setPlayouts(10);
+      fixture.current.getData().winrate = 5;
+
+      assertSame(fixture.current, graph.resolveMoveTargetNode(point[0], 10));
+      assertSame(fixture.current, graph.resolveMoveTargetNode(point[0], point[1]));
+      assertSame(fixture.current, graph.resolveMoveTargetNode(overview[0], overview[1]));
+    } finally {
+      env.close();
+    }
+  }
+
+  @Test
   void rightEdgeOfALongGameReachesTheLastMove() throws Exception {
     TestEnvironment env = TestEnvironment.open();
     try {

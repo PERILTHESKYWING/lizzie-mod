@@ -146,13 +146,11 @@ public class WinrateGraph {
   private int[] params = {0, 0, 0, 0, 0};
   public BoardHistoryNode mouseOverNode;
   private double maxScoreLead = Lizzie.config.initialMaxScoreLead;
-  private double weightedMaxScoreBlunder = 50;
   private boolean largeEnough = false;
   private BoardHistoryNode forkNode = null;
   private int scoreAjustMove = -10;
   private boolean scoreAjustBelow;
   private Color whiteColor = new Color(240, 240, 240);
-  private boolean noC = false;
   private List<GraphPoint> renderedGraphPoints = Collections.emptyList();
   private List<GraphNavigationTarget> renderedGraphNavigationTargets = Collections.emptyList();
   private QuickOverviewLayout renderedQuickOverviewLayout;
@@ -1466,7 +1464,6 @@ public class WinrateGraph {
     int mwrHeight = -1;
     int mWinFontHeight = -1;
     int oriMWrHeight = -1;
-    int mx = -1;
     if (mwr >= 0) {
       g.setColor(Color.RED);
       g.fillOval(
@@ -1489,7 +1486,6 @@ public class WinrateGraph {
       int x = posx + (mmovenum * width / numMoves) - stringWidth / 2;
       x = Math.max(x, origParams[0]);
       x = Math.min(x, origParams[0] + origParams[2] - stringWidth);
-      mx = x;
       drawPlacedString(g, mwrString, x, mwrHeight, graphTextBoxes);
     }
     if (mScoreMoveNum >= 0) {
@@ -1524,7 +1520,6 @@ public class WinrateGraph {
     int cwrHeight = -1;
     int winFontHeight = -1;
     int oriWrHeight = -1;
-    noC = false;
     if (cwr >= 0) {
       Font f = new Font(Config.sysDefaultFontName, Font.BOLD, largeEnough ? Utils.zoomOut(16) : 16);
       g.setFont(f);
@@ -1540,7 +1535,6 @@ public class WinrateGraph {
       int x = posx + (cmovenum * width / numMoves) - stringWidth / 2;
       x = Math.max(x, origParams[0]);
       x = Math.min(x, origParams[0] + origParams[2] - stringWidth);
-      if (mx >= 0 && Math.abs(x - mx) < stringWidth) noC = true;
       if (curScoreMoveNum >= 0) {
         int scoreX = posx + curScoreMoveNum * width / numMoves;
         int scoreY = scoreLabelY(posy, height, drawCurSoreMean) + WinrateGraphStyle.SCORE_LABEL_GAP;
@@ -2705,10 +2699,6 @@ public class WinrateGraph {
         && Math.abs(point.y - targetY) <= GRAPH_ANCHOR_HIT_HALF_SIZE;
   }
 
-  private boolean isInsideGraphColumnHitRegion(GraphPoint point, int targetX, int hitHalfWidth) {
-    return Math.abs(point.x - targetX) <= hitHalfWidth;
-  }
-
   private long graphDistanceSquared(GraphPoint point, int targetX, int targetY) {
     long dx = point.x - targetX;
     long dy = point.y - targetY;
@@ -2861,8 +2851,14 @@ public class WinrateGraph {
         && hasFreshRenderedQuickOverviewLayout(renderedCurrentGraphNode);
   }
 
+  /**
+   * New results put points on the curve and move them up or down many times a second while a game
+   * is analysed. The mouse means what the last frame shows, so outside a tried variation it is
+   * enough that the moves are the same, which the navigation targets tell.
+   */
   private boolean hasFreshRenderedGraphPoints(BoardHistoryNode currentNode) {
-    return sameGraphPoints(renderedGraphPoints, buildGraphAnchorPoints(currentNode));
+    return !isFrameTryingMode()
+        || sameGraphPoints(renderedGraphPoints, buildGraphAnchorPoints(currentNode));
   }
 
   private boolean hasFreshRenderedGraphNavigationTargets(BoardHistoryNode currentNode) {
@@ -2939,7 +2935,7 @@ public class WinrateGraph {
       QuickOverviewPoint currentPoint = currentPoints.get(i);
       if (renderedPoint.move.node != currentPoint.move.node
           || renderedPoint.x != currentPoint.x
-          || renderedPoint.y != currentPoint.y) {
+          || (renderedPoint.y != currentPoint.y && isFrameTryingMode())) {
         return false;
       }
     }
