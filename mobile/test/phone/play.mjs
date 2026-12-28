@@ -280,6 +280,30 @@ const CHECKS = {
     assert.equal(await page.locator('#halt').isHidden(), true);
   },
 
+  'a game with live analysis still has it after the app was opened again, and other games do not get it': async (phone) => {
+    const { page } = phone;
+    await phone.menu('Game', 'New game');
+    await page.locator('dialog select:has([value=LIVE_ANALYSIS])').selectOption('LIVE_ANALYSIS');
+    await phone.choose('HumanSL', 'Start');
+    await phone.tap(72);
+    await phone.answered(2);
+    await phone.until(() => lizzie.kifu.current.analysis);
+    await page.evaluate(() => new Promise((go) => setTimeout(go, 2700)));
+    await phone.start();
+    await phone.until(() => lizzie.kifu.current.number === 2);
+    assert.equal(await page.evaluate(() => lizzie.analysis.on), true);
+    /* and a game without it that is taken up again */
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd])'));
+    await page.evaluate(() => lizzie.analysis.toggle(true));
+    await phone.menu('File', 'Saved games');
+    await page.locator('dialog .list button', { hasText: 'KataGo' }).first().tap();
+    await phone.until(() => lizzie.match && lizzie.kifu.current.number === 2);
+    assert.equal(await page.evaluate(() => lizzie.analysis.on), false);
+  },
+
   'the coach speaks only of the moves of its own game': async (phone) => {
     const { page } = phone;
     await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));

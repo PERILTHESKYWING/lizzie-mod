@@ -703,7 +703,10 @@ function openGame(game) {
   kept = JSON.stringify(record());
   stored = id;
   /* also when you were looking back at an earlier move: the game stands at its end */
-  if (match && !match.over) match.turn(kifu, kifu.line().pop());
+  if (playing()) {
+    analysis.toggle(match.bot.mode === 'LIVE_ANALYSIS');
+    match.turn(kifu, kifu.line().pop());
+  }
 }
 
 const title = () => {
