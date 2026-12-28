@@ -1453,11 +1453,10 @@ public class EngineManager {
     if (plan.genmove()) {
       transaction.settingFirst = resourceBundle.getString("EngineGameInfo.settingFirst");
       transaction.settingSecond = resourceBundle.getString("EngineGameInfo.settingSecond");
-      if (EngineGameTimeModes.sideMode(plan.blackLimits().timeMode())
+      if (EngineGameTimeModes.sideMode(firstLimits.timeMode())
           == DesktopTimeControl.SideMode.RAW_ADVANCED) {
         transaction.settingFirst +=
-            resourceBundle.getString("EngineGameInfo.time")
-                + plan.blackLimits().advancedTimeCommand();
+            resourceBundle.getString("EngineGameInfo.time") + firstLimits.advancedTimeCommand();
       } else if (firstLimits.timeSeconds() > 0) {
         transaction.settingFirst +=
             resourceBundle.getString("EngineGameInfo.time")
@@ -1468,11 +1467,10 @@ public class EngineManager {
           "\r\n"
               + resourceBundle.getString("EngineGameInfo.command")
               + engineList.get(plan.firstIndex()).getEngineCommand();
-      if (EngineGameTimeModes.sideMode(plan.whiteLimits().timeMode())
+      if (EngineGameTimeModes.sideMode(secondLimits.timeMode())
           == DesktopTimeControl.SideMode.RAW_ADVANCED) {
         transaction.settingSecond +=
-            resourceBundle.getString("EngineGameInfo.time")
-                + plan.whiteLimits().advancedTimeCommand();
+            resourceBundle.getString("EngineGameInfo.time") + secondLimits.advancedTimeCommand();
       } else if (secondLimits.timeSeconds() > 0) {
         transaction.settingSecond +=
             resourceBundle.getString("EngineGameInfo.time")
@@ -1503,11 +1501,11 @@ public class EngineManager {
     transaction.settingFirst +=
         "\r\n"
             + resourceBundle.getString("EngineGameInfo.resignThreshold")
-            + plan.blackLimits().resign().minMove()
+            + firstLimits.resign().minMove()
             + resourceBundle.getString("EngineGameInfo.resignThreshold2")
-            + plan.blackLimits().resign().consecutiveMoves()
+            + firstLimits.resign().consecutiveMoves()
             + resourceBundle.getString("EngineGameInfo.resignThreshold3")
-            + plan.blackLimits().resign().winrate();
+            + firstLimits.resign().winrate();
     transaction.settingFirst +=
         "\r\n"
             + resourceBundle.getString("EngineGameInfo.command")
@@ -1530,11 +1528,11 @@ public class EngineManager {
     transaction.settingSecond +=
         "\r\n"
             + resourceBundle.getString("EngineGameInfo.resignThreshold")
-            + plan.whiteLimits().resign().minMove()
+            + secondLimits.resign().minMove()
             + resourceBundle.getString("EngineGameInfo.resignThreshold2")
-            + plan.whiteLimits().resign().consecutiveMoves()
+            + secondLimits.resign().consecutiveMoves()
             + resourceBundle.getString("EngineGameInfo.resignThreshold3")
-            + plan.whiteLimits().resign().winrate();
+            + secondLimits.resign().winrate();
     transaction.settingSecond +=
         "\r\n"
             + resourceBundle.getString("EngineGameInfo.command")
@@ -1695,7 +1693,8 @@ public class EngineManager {
     // 添加结果
     if (engineList.get(resignIndex).doublePass) {
       df += resourceBundle.getString("EngineManager.doublePassFileName"); // "_双pass对局";
-    } else if (Lizzie.board.getHistory().getMoveNumber() > plan.resolvedMaxMoves()) {
+    } else if (engineList.get(resignIndex).outOfMoveNum
+        || Lizzie.board.getHistory().getMoveNumber() > plan.resolvedMaxMoves()) {
       df += resourceBundle.getString("EngineManager.outOfMoveFileName"); // "_超手数对局";
     } else {
       if (resignIndex == plan.whiteIndex()) {
@@ -1849,29 +1848,7 @@ public class EngineManager {
     int secondWins = summary == null ? 0 : summary.secondWins();
     try (FileOutputStream writerStream = new FileOutputStream(file);
         BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(writerStream, "UTF-8"))) {
-      double wr =
-          (firstWins + secondWins) == 0
-              ? 0.0
-              : (double) firstWins / (double) (firstWins + secondWins);
-
-      double elo = Math.log10(1.0 / wr - 1.0) * 400;
-      double zxwr = (wr + 1.0 / (2.0 * games)) / (1.0 + 1.0 / games);
-      double zxwrc =
-          1.0
-              * Math.sqrt(wr * (1.0 - wr) / games + 1.0 / ((2.0 * games) * (2.0 * games)))
-              / (1.0 + 1.0 / games);
-      double zxwr2 = (wr + 4.0 / (2.0 * games)) / (1.0 + 4.0 / games);
-      double zxwrc2 =
-          2.0
-              * Math.sqrt(wr * (1.0 - wr) / games + 4.0 / ((2.0 * games) * (2.0 * games)))
-              / (1.0 + 4.0 / games);
-      double zxwr3 = (wr + 9.0 / (2.0 * games)) / (1.0 + 9.0 / games);
-      double zxwrc3 =
-          3.0
-              * Math.sqrt(wr * (1.0 - wr) / games + 9.0 / ((2.0 * games) * (2.0 * games)))
-              / (1.0 + 9.0 / games);
-      double elo2 = Math.log10(1.0 / ((zxwr2 > 0.5 ? zxwr2 + zxwrc2 : zxwr2 - zxwrc2)) - 1.0) * 400;
-
+      EngineGameScore score = new EngineGameScore(firstWins, secondWins);
       writer.write(
           settingAll
               + resourceBundle.getString("EngineGameInfo.backgroundPonder")
@@ -1894,7 +1871,7 @@ public class EngineManager {
               + ":"
               + secondWins
               + resourceBundle.getString("EngineGameInfo.gameWinrate")
-              + String.format(Locale.ENGLISH, "%.2f", wr * 100)
+              + score.winrate()
               + "%");
       writer.write("\r\n");
       writer.write("\r\n");
@@ -1909,44 +1886,7 @@ public class EngineManager {
       writer.write(resultOther);
       writer.write("\r\n");
       writer.write("\r\n");
-      if (firstWins == 0)
-        writer.write(
-            resourceBundle.getString("EngineGameInfo.secondEngineElo")
-                + resourceBundle.getString("EngineGameInfo.elo100Wr"));
-      else {
-        writer.write(
-            resourceBundle.getString("EngineGameInfo.secondEngineElo")
-                + (elo > 0 ? "+" : "")
-                + String.format(Locale.ENGLISH, "%.2f", elo)
-                + " ± "
-                + (zxwr2 + zxwrc2 < 1 && zxwr2 + zxwrc2 > 0
-                    ? String.format(Locale.ENGLISH, "%.2f", Math.abs(elo2 - elo))
-                    : ""));
-        if (games < 50)
-          writer.write("?(" + resourceBundle.getString("EngineGameInfo.notEnoughGames") + ")");
-      }
-      writer.write("\r\n");
-      writer.write(
-          resourceBundle.getString("EngineGameInfo.oneStdev")
-              + String.format(Locale.ENGLISH, "%.2f", zxwr * 100)
-              + "% ± "
-              + String.format(Locale.ENGLISH, "%.2f", zxwrc * 100)
-              + "%");
-      writer.write("\r\n");
-      writer.write(
-          resourceBundle.getString("EngineGameInfo.twoStdev")
-              + String.format(Locale.ENGLISH, "%.2f", zxwr2 * 100)
-              + "% ± "
-              + String.format(Locale.ENGLISH, "%.2f", zxwrc2 * 100)
-              + "%");
-      writer.write("\r\n");
-      writer.write(
-          resourceBundle.getString("EngineGameInfo.threeStdev")
-              + String.format(Locale.ENGLISH, "%.2f", zxwr3 * 100)
-              + "% ± "
-              + String.format(Locale.ENGLISH, "%.2f", zxwrc3 * 100)
-              + "%");
-      writer.write("\r\n");
+      writer.write(score.statistics(resourceBundle));
 
       Lizzie.frame.hasEnginePkTitile = true;
       Lizzie.frame.enginePkTitile =
@@ -1957,14 +1897,13 @@ public class EngineManager {
               + engineList.get(plan == null ? 0 : plan.firstIndex()).oriEnginename
               + " VS "
               + engineList.get(plan == null ? 1 : plan.secondIndex()).oriEnginename
-              + resourceBundle.getString("EngineGameInfo.titleWinRate")
-              + String.format(Locale.ENGLISH, "%.1f", wr * 100)
+              + " "
+              + resourceBundle.getString("EngineGameInfo.titleWinRate").trim()
+              + " "
+              + score.winrate()
               + "%"
               + " 2σ "
-              + String.format(Locale.ENGLISH, "%.2f", zxwr2 * 100)
-              + "%±"
-              + String.format(Locale.ENGLISH, "%.2f", zxwrc2 * 100)
-              + "%";
+              + score.interval(2);
 
       if (Lizzie.config.chkEngineSgfStart) {
         writer.write("\r\n");
