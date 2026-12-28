@@ -198,7 +198,9 @@ final class StudyHome {
     if (desk.boardTaken() || game.current() == null) return;
     Optional<CriticalMoments.Moment> moment = CriticalMoments.next(game.current(), forward);
     if (moment.isEmpty()) {
-      say(StudyTexts.get(forward ? "Study.critical.none" : "Study.critical.noneBefore"));
+      boolean unknown = CriticalMoments.isUnknown(game.current(), forward);
+      String none = forward ? "Study.critical.none" : "Study.critical.noneBefore";
+      say(StudyTexts.get(unknown ? "Study.noAnalysis" : none));
       return;
     }
     thinkFirst.reveal();

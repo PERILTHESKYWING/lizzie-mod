@@ -46,6 +46,20 @@ public final class CriticalMoments {
     return Optional.empty();
   }
 
+  /** Whether the main line goes on that way without a single analysed position to judge. */
+  public static boolean isUnknown(BoardHistoryNode from, boolean forward) {
+    BoardHistoryNode node = from;
+    while (node != null && !node.isMainTrunk()) node = node.previous().orElse(null);
+    if (node == null) return false;
+    node = (forward ? node.next() : node.previous()).orElse(null);
+    boolean any = node != null;
+    while (node != null) {
+      if (GameMoves.outlook(node) != null) return false;
+      node = (forward ? node.next() : node.previous()).orElse(null);
+    }
+    return any;
+  }
+
   /** The points the one right move at {@code node} is worth over the next best, or 0. */
   public static double points(BoardHistoryNode node) {
     return gap(node.getData());
