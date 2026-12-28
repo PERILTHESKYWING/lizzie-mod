@@ -3,17 +3,34 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.boss.BoardFight;
 import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Fight;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Set;
 
 /** The picture of every boss, and the films that begin and end its fights. */
 final class BossTales {
   private BossTales() {}
 
+  /** Where those who stand on the ground have their feet, and how they step back. */
+  private static final Map<Boss, GuardFigure.Place> GROUND = new EnumMap<>(Boss.class);
+
+  static {
+    GROUND.put(Boss.FOX, new GuardFigure.Place(0.50, 0.87, 0.62, 0, 0, 1));
+    GROUND.put(Boss.TIGER, new GuardFigure.Place(0.50, 0.93, 0.80, 0.02, 0.24, 0.45));
+    GROUND.put(Boss.MONKEY, new GuardFigure.Place(0.30, 0.95, 0.66, 0, 0.02, 0.86));
+    GROUND.put(Boss.TORTOISE, new GuardFigure.Place(0.30, 0.93, 0.50, 0.10, 0.12, 0.6));
+    GROUND.put(Boss.RIVAL, new GuardFigure.Place(0.40, 0.93, 0.72, 0, 0, 1));
+    GROUND.put(Boss.MIRROR, new GuardFigure.Place(0.40, 0.70, 0.52, 0, 0, 1));
+    GROUND.put(Boss.IMMORTAL, new GuardFigure.Place(0.40, 0.93, 0.60, 0, 0, 1));
+  }
+
   static BossFigure figure(Boss boss) {
-    return switch (boss) {
-      case DRAGON -> new DragonFigure();
-      default -> new BossScenery("s-" + boss.id());
-    };
+    return boss == Boss.DRAGON ? new DragonFigure() : guard(boss);
+  }
+
+  private static GuardFigure guard(Boss boss) {
+    return new GuardFigure(
+        boss.id(), GROUND.get(boss), boss == Boss.FOX, boss == Boss.MIRROR);
   }
 
   /**
@@ -22,28 +39,42 @@ final class BossTales {
    * @param first whether the player meets it for the first time
    */
   static BossFilm entrance(Fight fight, boolean first) {
-    if (fight.boss() != Boss.DRAGON || !(fight instanceof BoardFight board)) return null;
-    Set<Integer> dragon = board.challenge().group(fight.position());
-    if (!first) return DragonFilms.entrance(fight.position(), dragon);
-    String job = BossWords.job(Boss.DRAGON, dragon.size(), 0);
-    return DragonFilms.entrance(
-        fight.position(), dragon, BossWords.name(Boss.DRAGON), job);
+    Boss boss = fight.boss();
+    Set<Integer> group = Set.of();
+    double lead = 0;
+    if (fight instanceof BoardFight board) {
+      group = board.challenge().group(fight.position());
+      lead = Double.isNaN(board.bar()) ? 0 : board.bar();
+    }
+    String job = BossWords.job(boss, group.size(), lead);
+    if (boss == Boss.DRAGON) {
+      return first
+          ? DragonFilms.entrance(fight.position(), group, BossWords.name(boss), job)
+          : DragonFilms.entrance(fight.position(), group);
+    }
+    GuardFigure guard = guard(boss);
+    if (first) return GuardFilms.entrance(guard, fight, BossWords.name(fight), job);
+    return GuardFilms.entrance(guard, fight);
   }
 
   /** How it goes when it is beaten, or how it leaves when it has won; null for nothing. */
   static BossFilm end(Fight fight, boolean won) {
-    if (fight.boss() != Boss.DRAGON || !(fight instanceof BoardFight board)) return null;
+    if (fight.boss() != Boss.DRAGON) {
+      GuardFigure guard = guard(fight.boss());
+      if (!won) return GuardFilms.lost(guard, fight.progress());
+      String gift =
+          switch (fight.boss()) {
+            case MONKEY -> "f-peach";
+            case IMMORTAL -> "f-axe";
+            default -> "";
+          };
+      return GuardFilms.won(guard, fight.progress(), gift);
+    }
+    BoardFight board = (BoardFight) fight;
     if (!won) return DragonFilms.lost(fight.progress());
     Set<Integer> left = board.challenge().group(fight.position());
     return left.isEmpty()
         ? DragonFilms.won(board.challenge().position(), board.challenge().target(), left)
         : DragonFilms.won(fight.position(), left, left);
-  }
-
-  /** A scenery without anybody in it. */
-  private record BossScenery(String scenery) implements BossFigure {
-    @Override
-    public void paint(
-        java.awt.Graphics2D g, BossArt art, BossView view, BossFigure.Mood mood) {}
   }
 }

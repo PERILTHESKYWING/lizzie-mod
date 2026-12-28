@@ -10,6 +10,10 @@ import featurecat.lizzie.boss.ImmortalStones;
 import featurecat.lizzie.boss.Turn;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.GoPosition;
+import java.awt.Color;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
 
 /** What is said about a fight: only what is true on the board, in as few words as it takes. */
 final class BossWords {
@@ -134,5 +138,39 @@ final class BossWords {
       case TORTOISE -> StudyTexts.get(id, number(Math.abs(lead)));
       default -> StudyTexts.get(id);
     };
+  }
+
+  /** The solid band of a film: a name, and below it what the fight is about. */
+  static void band(
+      Graphics2D g, Rectangle band, boolean slim, String name, String job, double now) {
+    g.setColor(XianjingStyle.LACQUER);
+    g.fillRect(band.x, band.y, band.width, band.height);
+    int large = slim ? 34 : 44;
+    int small = slim ? 20 : 26;
+    line(g, name, true, large, band, 0.34, XianjingStyle.PAPER, StudyMotion.part(now, 1250, 1550));
+    line(g, job, false, small, band, 0.72, XianjingStyle.BRASS, StudyMotion.part(now, 1700, 2000));
+  }
+
+  private static void line(
+      Graphics2D g,
+      String text,
+      boolean strong,
+      int size,
+      Rectangle band,
+      double down,
+      Color colour,
+      double in) {
+    if (in <= 0) return;
+    int fits = size;
+    g.setFont(StudyUi.font(text, strong, fits));
+    while (fits > 14 && g.getFontMetrics().stringWidth(text) > band.width - 40) {
+      g.setFont(StudyUi.font(text, strong, --fits));
+    }
+    FontMetrics metrics = g.getFontMetrics();
+    g.setColor(StudyUi.mix(XianjingStyle.LACQUER, colour, in));
+    g.drawString(
+        text,
+        (float) (band.getCenterX() - metrics.stringWidth(text) / 2.0),
+        StudyUi.baseline(metrics, (float) (band.y + band.height * down)));
   }
 }

@@ -52,7 +52,7 @@ final class BossPoster extends JPanel {
       if (!start.target().isEmpty()) {
         board
             .overlay()
-            .outline(BossWords.group(start.position(), start.target()), XianjingStyle.SEAL, 0);
+            .outline(start.from().group(start.position()), XianjingStyle.SEAL, 0);
         board.draw();
       }
     }

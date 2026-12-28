@@ -18,6 +18,11 @@ interface BossFigure {
    */
   record Mood(double progress, double measure, double strike, double hit) {}
 
+  /** Whether the boss stands on the ground: then the card is above it on a wide stage. */
+  default boolean isLow() {
+    return false;
+  }
+
   /** The painting behind everything. */
   String scenery();
 
