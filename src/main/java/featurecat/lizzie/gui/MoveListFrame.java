@@ -6593,7 +6593,7 @@ public class MoveListFrame extends JFrame {
         valueStartY + valueRowHeight * 3,
         valueWidth,
         valueRowHeight,
-        blackAvgScoreLoss / maxAvgWinLoss,
+        blackAvgScoreLoss / maxAvgScoreLoss,
         String.format(Locale.ENGLISH, "%.1f", blackAvgScoreLoss),
         Color.BLACK,
         Color.BLACK,
@@ -6663,7 +6663,7 @@ public class MoveListFrame extends JFrame {
         valueStartY + valueRowHeight * 3,
         valueWidth,
         valueRowHeight,
-        whiteAvgScoreLoss / maxAvgWinLoss,
+        whiteAvgScoreLoss / maxAvgScoreLoss,
         String.format(Locale.ENGLISH, "%.1f", whiteAvgScoreLoss),
         Color.WHITE,
         Color.WHITE,
@@ -6703,7 +6703,7 @@ public class MoveListFrame extends JFrame {
       Color fontColorInside,
       Font f,
       boolean isLeft) {
-    if (Double.isNaN(value) || value <= 0 || value > 1) return;
+    if (Double.isNaN(value) || value < 0 || value > 1) return;
     g.setColor(rectColor);
     if (isLeft)
       g.fillRect(

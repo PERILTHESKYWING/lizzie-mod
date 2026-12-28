@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
@@ -12,11 +13,18 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.NodeInfo;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JPanel;
 import javax.swing.table.AbstractTableModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -105,6 +113,39 @@ class MoveListRowsTest {
     assertSame(end, MoveListRows.at(start, 3));
     assertSame(start.next().get(), MoveListRows.at(end, 1));
     assertSame(end, MoveListRows.at(start, 40), "right of the game's last move");
+  }
+
+  @Test
+  void aLargeAverageScoreLossFillsItsBar() throws Exception {
+    LizzieFrame mainWindow = Lizzie.frame;
+    Font font = LizzieFrame.uiFont;
+    ResourceBundle texts = Lizzie.resourceBundle;
+    try {
+      BoardHistoryList history = threeMoves();
+      history.getStart().nodeInfoMain = scored(1, 0, -12);
+      MoveListFrame window = secondEngineFrame(history);
+      window.isMainEngine = true;
+      Lizzie.config.matchAiFirstMove = -1;
+      Lizzie.config.matchAiLastMove = 1000;
+      Lizzie.frame = allocate(LizzieFrame.class);
+      LizzieFrame.uiFont = new Font(Font.DIALOG, Font.PLAIN, 12);
+      Lizzie.resourceBundle = ResourceBundle.getBundle("l10n.DisplayStrings", Locale.US);
+      set(window, "keyPanel_tooltip1", new JPanel());
+      set(window, "keyPanel_tooltip2", new JPanel());
+      BufferedImage panel = new BufferedImage(500, 400, BufferedImage.TYPE_INT_RGB);
+
+      Graphics2D g = panel.createGraphics();
+      window.drawKeyPanel(g, 500, 400);
+      g.dispose();
+
+      int black = 0;
+      for (int x = 13; x < 200; x++) if (panel.getRGB(x, 275) == Color.BLACK.getRGB()) black++;
+      assertTrue(black > 100, "12 points a move are the longest bar, not none: " + black);
+    } finally {
+      Lizzie.frame = mainWindow;
+      LizzieFrame.uiFont = font;
+      Lizzie.resourceBundle = texts;
+    }
   }
 
   private static List<Integer> sorted(List<NodeInfo> moves, int column, boolean turned) {
