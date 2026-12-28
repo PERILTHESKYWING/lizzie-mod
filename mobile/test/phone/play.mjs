@@ -196,6 +196,26 @@ const CHECKS = {
     assert.deepEqual(await phone.page.evaluate(() => [...lizzie.kifu.all()].slice(1).map((n) => n.move.point)), before);
   },
 
+  'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
+    const { page } = phone;
+    await page.evaluate(async () => {
+      await lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp];B[jj];W[qj])');
+      await lizzie.study.load();
+      lizzie.desk.grill(JSON.stringify([{ number: 5, black: true, move: 'K10', winrate: 20, points: 8 }]));
+    });
+    await phone.tap(65);
+    await phone.until(() => document.querySelectorAll('.verdict .rows b').length === 6);
+    for (const [width, height] of [[393, 760], [430, 739], [375, 667], [375, 553], [760, 393], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      const [hidden, head] = await page.evaluate(() => {
+        const cards = document.querySelector('.cards');
+        return [cards.scrollHeight - cards.clientHeight, document.querySelector('#tool-head').offsetHeight];
+      });
+      assert.ok(hidden <= 0, `${hidden} px of it are hidden at ${width} x ${height}`);
+      assert.ok(head < 70, `the head is ${head} px high at ${width} x ${height}`);
+    }
+  },
+
   'going on with an opened game leaves its own moves in front': async (phone) => {
     await phone.page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
     await phone.page.evaluate(() => lizzie.go(lizzie.kifu.root.main.main));
