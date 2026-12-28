@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.practice.Classics;
 import featurecat.lizzie.practice.Puzzle;
@@ -17,7 +18,10 @@ import featurecat.lizzie.study.StudyQuery;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
+import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +33,8 @@ class PuzzleDrillsTest {
   @TempDir Path folder;
   private FakePracticeDesk desk;
   private PuzzlePool pool;
+  private volatile CountDownLatch busy = new CountDownLatch(0);
+  private volatile boolean broken;
 
   @BeforeEach
   void open() throws Exception {
@@ -43,6 +49,8 @@ class PuzzleDrillsTest {
             () ->
                 new FakeEngine(
                     query -> {
+                      await(busy);
+                      if (broken) return new JSONObject().put("error", "out of memory");
                       String only = FakeEngine.only(query);
                       double lead =
                           only.isEmpty()
@@ -58,6 +66,14 @@ class PuzzleDrillsTest {
   @AfterEach
   void close() {
     desk.close();
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      assertTrue(latch.await(10, TimeUnit.SECONDS));
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   /** An empty point whose column is {@code letter}. */
@@ -214,6 +230,124 @@ class PuzzleDrillsTest {
   }
 
   @Test
+  void theRushEndsWhenNoMorePuzzlesCome() throws Exception {
+    broken = true; // KataGo finds no new ones
+    RushDrill drill = get(() -> new RushDrill(desk, new PracticeBoard(desk), pool, () -> 0));
+    run(drill::opened);
+    run(drill::start);
+    int solved = 0;
+    while (get(() -> drill.stage() != RushDrill.Stage.OVER)) {
+      run(
+          () -> {
+            if (drill.puzzle() != null) drill.clicked(drill.puzzle().right().get(0));
+            drill.goOn();
+          });
+      assertTrue(++solved < 5000, "it never ends");
+    }
+    assertEquals(drill.solved(), last(RushDrill.RESULT).level());
+    assertEquals(StudyTexts.get("Study.rush.ranOut", drill.solved()), drill.said());
+    run(drill::closed);
+  }
+
+  @Test
+  void aMoveAfterTheTimeIsUpDoesNotCount() throws Exception {
+    long[] now = {0};
+    RushDrill drill = get(() -> new RushDrill(desk, new PracticeBoard(desk), pool, () -> now[0]));
+    run(drill::opened);
+    run(drill::start);
+    now[0] = RushDrill.MILLIS + 5;
+    run(() -> drill.clicked(drill.puzzle().right().get(0)));
+    assertEquals(RushDrill.Stage.OVER, drill.stage());
+    assertEquals(0, drill.solved());
+    run(drill::closed);
+  }
+
+  @Test
+  void aPuzzleBeingJudgedIsStillThereWhenTheWindowComesBack() throws Exception {
+    PuzzleDrill drill = get(() -> new PuzzleDrill(desk, new PracticeBoard(desk), pool));
+    run(drill::opened);
+    Puzzle puzzle = drill.puzzle();
+    run(
+        () -> {
+          drill.clicked(empty(puzzle, "K"));
+          drill.closed();
+          drill.opened();
+        });
+    assertEquals(puzzle, drill.puzzle());
+    assertEquals(PuzzleDrill.Stage.ASKING, drill.stage());
+    run(drill::closed);
+  }
+
+  private static int other(GuessDrill drill, PlayedGame game) {
+    return IntStream.range(0, 361)
+        .filter(p -> game.after(drill.moves()).isLegal(p) && p != game.moves()[drill.moves()])
+        .filter(p -> StudyQuery.name(p, 19, 19).startsWith("K"))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  @Test
+  void aGuessCountsThoughThePlayerIsFasterThanKataGo() throws Exception {
+    busy = new CountDownLatch(1);
+    GuessDrill drill = get(() -> new GuessDrill(desk, new PracticeBoard(desk)));
+    run(() -> drill.start(GAME));
+    int at = drill.moves();
+    run(
+        () -> {
+          drill.clicked(other(drill, GAME));
+          drill.typed(
+              new java.awt.event.KeyEvent(
+                  new javax.swing.JPanel(), 401, 0, 0, java.awt.event.KeyEvent.VK_ENTER, '\n'));
+        });
+    assertTrue(drill.moves() > at);
+    busy.countDown();
+    until(() -> !desk.answers.of(GuessDrill.KIND).isEmpty());
+    assertEquals(at, last(GuessDrill.KIND).level());
+    assertFalse(last(GuessDrill.KIND).ok());
+    assertEquals(1, drill.counts().get(2).number());
+    assertEquals(GuessDrill.Stage.ASKING, drill.stage());
+
+    busy = new CountDownLatch(1); // and when the window is closed before the word is there
+    run(
+        () -> {
+          drill.clicked(other(drill, GAME));
+          drill.closed();
+        });
+    busy.countDown();
+    run(drill::opened);
+    until(() -> desk.answers.of(GuessDrill.KIND).size() == 2);
+    run(drill::closed);
+  }
+
+  @Test
+  void aGuessKataGoCannotJudgeIsNotWorse() throws Exception {
+    broken = true;
+    GuessDrill drill = get(() -> new GuessDrill(desk, new PracticeBoard(desk)));
+    run(() -> drill.start(GAME));
+    run(() -> drill.clicked(other(drill, GAME)));
+    until(() -> drill.notice().isShown());
+    assertTrue(drill.notice().text().contains("out of memory"));
+    assertTrue(desk.answers.of(GuessDrill.KIND).isEmpty());
+    assertEquals(0, drill.counts().get(2).number());
+    broken = false;
+    run(() -> drill.notice().button().doClick());
+    until(() -> desk.answers.of(GuessDrill.KIND).size() == 1);
+    assertFalse(get(() -> drill.notice().isShown()));
+    run(drill::closed);
+  }
+
+  @Test
+  void aResultInChineseHasAWinnerToo() throws Exception {
+    GameMetadata info =
+        new GameMetadata("甲", "乙", "", "", "", "", "", "", "白中盘胜", 19, 19, "Chinese", 7.5, 0, "");
+    PlayedGame game = new PlayedGame("z", info, GAME.start(), GAME.moves(), GAME.black());
+    GuessDrill drill = get(() -> new GuessDrill(desk, new PracticeBoard(desk)));
+    run(() -> drill.start(game));
+    assertEquals(9, drill.moves(), "White's move");
+    run(drill::closed);
+  }
+
+  @Test
   void guessingAGameFromTheWinnersSide() throws Exception {
     GuessDrill drill = get(() -> new GuessDrill(desk, new PracticeBoard(desk)));
     PlayedGame game =
@@ -228,9 +362,9 @@ class PuzzleDrillsTest {
     until(() -> !desk.answers.of(GuessDrill.KIND).isEmpty());
     assertTrue(last(GuessDrill.KIND).ok());
     assertEquals(1, drill.counts().get(0).number());
-    run(drill::opened); // asks the same move again, now with the window there
-    run(() -> drill.clicked(first));
-    until(() -> drill.moves() > 9);
+    run(drill::opened); // the window was away: on to the next move, that one is known
+    assertEquals(11, drill.moves());
+    assertEquals(1, desk.answers.of(GuessDrill.KIND).size());
 
     assertFalse(get(() -> drill.why().isVisible()));
     int second = drill.moves();

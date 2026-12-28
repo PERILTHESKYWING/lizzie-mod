@@ -158,7 +158,7 @@ final class PuzzleDrill implements Drill {
     markPhase();
     score.set((int) Math.round(rating().value()));
     pool.open(this::searched);
-    if (puzzle != null && stage == Stage.ASKING) present();
+    if (puzzle != null && (stage == Stage.ASKING || stage == Stage.JUDGING)) present();
     else next();
   }
 
