@@ -114,9 +114,10 @@ final class GuessTool implements StudyTool {
     if (node == null || node != desk.game().current()) return false;
     boolean over = node.next().isEmpty() && !desk.live();
     if (over) return false;
-    if (desk.game().occupied(x, y)) return true;
+    int point = y * desk.game().boardWidth() + x;
+    if (!desk.query(node).position().isLegal(point)) return true;
     asking.drop();
-    guess = y * desk.game().boardWidth() + x;
+    guess = point;
     desk.drawing().clear().ring(guess, StudyUi.MARK, 0).play(desk.boardArea());
     BoardHistoryNode played = node.next().orElse(null);
     if (played != null) {

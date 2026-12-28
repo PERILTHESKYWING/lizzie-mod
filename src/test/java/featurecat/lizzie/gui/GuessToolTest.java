@@ -84,6 +84,22 @@ class GuessToolTest {
   }
 
   @Test
+  void aPointThatCannotBePlayedIsNoGuess() throws Exception {
+    BoardHistoryNode corner =
+        root.add(GameMovesTest.move(0, 1, true, 1)) // A18
+            .add(GameMovesTest.move(9, 9, false, 2))
+            .add(GameMovesTest.move(1, 0, true, 3)); // B19
+    corner.add(GameMovesTest.move(3, 15, false, 4));
+    desk.game.current = corner;
+    GuessTool tool = open();
+    StudyEdt.run(() -> assertTrue(tool.boardClicked(0, 0), "White has no liberty there"));
+    assertEquals("", tool.word());
+    assertEquals(corner, desk.game.current);
+    StudyEdt.run(() -> assertTrue(tool.boardClicked(9, 9), "nor on a stone"));
+    assertEquals(corner, desk.game.current);
+  }
+
+  @Test
   void aLiveGuessWaitsForTheMove() throws Exception {
     desk.live = true;
     GuessTool tool = open();
