@@ -40,11 +40,12 @@ final class GameEditGuard {
     return true;
   }
 
-  /** True in an AI Coach game that hides the analysis until its end; says so. */
+  /** True in an AI Coach game that hides the analysis until it is finished; says so. */
   static boolean analysisHidden() {
     HumanSlGameController coachGame = coachGame();
     if (coachGame == null || coachGame.isLiveAnalysisMode()) return false;
-    coachGame.showAnalysisHiddenHint();
+    if (coachGame.isGameOver()) coachGame.showGameFirstHint();
+    else coachGame.showAnalysisHiddenHint();
     return true;
   }
 

@@ -242,13 +242,13 @@ final class CoachSetupForm extends JPanel {
     return fromCurrent.isOn() && fromCurrentAvailable;
   }
 
-  /** The handicap stones of the game: none when it goes on from the position on the board. */
   /** A game played on from the board keeps the komi it has. */
   private double komi() {
     if (startsFromCurrent()) return currentKomi;
     return stones() > 0 ? HANDICAP_KOMI : evenKomi;
   }
 
+  /** The handicap stones of the game: none when it goes on from the position on the board. */
   private int stones() {
     return startsFromCurrent() ? 0 : handicap;
   }

@@ -97,6 +97,30 @@ test('your move and the answer are taken back, also after the app was opened aga
   assert.equal(takeBack(k), false, 'and without a game only what was done is undone');
 });
 
+test('a game that began in the middle of a record never takes the record away', () => {
+  const moves = (k) => k.mainLine().filter((n) => n.move).map((n) => n.move.point);
+  const k = new Kifu({ size: 9 });
+  [10, 11, 20, 40].forEach((p) => k.play(p));
+  k.undone = [];
+  k.current = k.root.main;
+  const m = new Match({ bot: human, colour: BLACK, from: 1, own: 2 }, { onState: () => {} });
+  /* you play what the record has, and the AI something else: one step back is both */
+  k.play(11, k.current, m.own);
+  k.play(30, k.current, m.own);
+  assert.deepEqual(moves(k), [10, 11, 30]);
+  assert.equal(takeBack(k, m), true);
+  assert.deepEqual([k.current, moves(k)], [k.root.main, [10, 11, 20, 40]]);
+  assert.equal(takeBack(k, m), false);
+  assert.deepEqual([k.current, moves(k)], [k.root.main, [10, 11, 20, 40]]);
+  /* also after the app was opened again */
+  k.play(12, k.current, m.own);
+  k.play(31, k.current, m.own);
+  k.undone = [];
+  assert.equal(takeBack(k, m), true);
+  assert.equal(takeBack(k, m), false);
+  assert.deepEqual([[...k.all()].length, moves(k)], [5, [10, 11, 20, 40]]);
+});
+
 test('two passes end it with a count', async () => {
   const k = new Kifu({ size: 9 });
   const friend = coach({ reply: async () => ({ point: PASS, pause: 0 }) });
