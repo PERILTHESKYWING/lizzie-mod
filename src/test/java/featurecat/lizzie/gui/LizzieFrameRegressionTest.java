@@ -126,6 +126,33 @@ class LizzieFrameRegressionTest {
   }
 
   @Test
+  void anEngineMatchDoesNotStartFromAnOpeningThatDidNotOpen() throws Exception {
+    Config previousConfig = Lizzie.config;
+    Board previousBoard = Lizzie.board;
+    try {
+      Lizzie.config = allocate(Config.class);
+      Lizzie.board = boardWith(historyWithUnanalyzedMove());
+      AnalysisResumeTrackingFrame frame = allocate(AnalysisResumeTrackingFrame.class);
+      frame.interceptFileLoads = true;
+      frame.enginePkSgfWinLoss = new ArrayList<>();
+      frame.refuseFileLoads = true;
+
+      frame.loadEngineGameStarts(new File[] {new File("broken.sgf")});
+      assertFalse(frame.isEnginePKSgfStart);
+      assertTrue(frame.enginePKSgfString.isEmpty());
+
+      frame.refuseFileLoads = false;
+      frame.loadEngineGameStarts(new File[] {new File("a.sgf"), new File("b.sgf")});
+      assertTrue(frame.isEnginePKSgfStart);
+      assertEquals(2, frame.enginePKSgfString.size());
+      assertEquals(1, frame.enginePkSgfWinLoss.get(1).SgfNumber);
+    } finally {
+      Lizzie.config = previousConfig;
+      Lizzie.board = previousBoard;
+    }
+  }
+
+  @Test
   void aiPositionToggleIsNoOpWithoutAnEngine() throws Exception {
     Leelaz previousEngine = Lizzie.leelaz;
     try {

@@ -8,8 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Lizzie;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -36,6 +39,14 @@ class SGFParserOtherProgramsFilesTest {
 
   private static Stone stone(BoardData data, String point) {
     return data.stones[Board.getIndex(point.charAt(0) - 'a', point.charAt(1) - 'a')];
+  }
+
+  @Test
+  void aFileWithoutAResultHasNone(@TempDir Path folder) throws Exception {
+    Path file = Files.writeString(folder.resolve("game.sgf"), "(;GM[1]SZ[19];B[aa])");
+    assertEquals("", SGFParser.getResult(file.toString()));
+    Files.writeString(file, "(;GM[1]RE[W+2.5];B[aa])");
+    assertEquals("W+2.5", SGFParser.getResult(file.toString()));
   }
 
   @Test
