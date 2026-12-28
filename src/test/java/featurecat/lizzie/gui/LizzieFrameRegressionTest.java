@@ -127,8 +127,7 @@ class LizzieFrameRegressionTest {
 
   @Test
   void anEngineMatchDoesNotStartFromAnOpeningThatDidNotOpen() throws Exception {
-    Config previousConfig = Lizzie.config;
-    Board previousBoard = Lizzie.board;
+    TestEnvironment env = TestEnvironment.open();
     try {
       Lizzie.config = allocate(Config.class);
       Lizzie.board = boardWith(historyWithUnanalyzedMove());
@@ -147,8 +146,7 @@ class LizzieFrameRegressionTest {
       assertEquals(2, frame.enginePKSgfString.size());
       assertEquals(1, frame.enginePkSgfWinLoss.get(1).SgfNumber);
     } finally {
-      Lizzie.config = previousConfig;
-      Lizzie.board = previousBoard;
+      env.close();
     }
   }
 
