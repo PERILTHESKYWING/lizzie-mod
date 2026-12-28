@@ -42,6 +42,16 @@ class SGFParserOtherProgramsFilesTest {
   }
 
   @Test
+  void aLongCommentTheFileWrapsStaysOneLine() throws Exception {
+    opened(
+        "(;SZ[19]C[a very lo\\\nng head];B[aa]C[one\\\\\ntwo th\\\r\nree];W[bb])",
+        game -> {
+          assertEquals("a very long head", move(game, 0).comment);
+          assertEquals("one\\\ntwo three", move(game, 1).comment);
+        });
+  }
+
+  @Test
   void aFileWithoutAResultHasNone(@TempDir Path folder) throws Exception {
     Path file = Files.writeString(folder.resolve("game.sgf"), "(;GM[1]SZ[19];B[aa])");
     assertEquals("", SGFParser.getResult(file.toString()));
