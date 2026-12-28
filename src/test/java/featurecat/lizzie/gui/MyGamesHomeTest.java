@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -131,6 +132,21 @@ class MyGamesHomeTest {
         });
     assertEquals("me", desk.settings.text(MyGamesHome.NAME_KEY, ""));
     assertEquals("me", desk.myGames.account());
+  }
+
+  @Test
+  void newsOfTheGamesDoesNotTakeTheNameFieldFromWhoWritesInIt() throws Exception {
+    MyGamesTool tool = StudyEdt.get(home::tool);
+    AtomicInteger left = new AtomicInteger();
+    StudyEdt.run(
+        () -> {
+          tool.opened();
+          tool.nameField().addHierarchyListener(event -> left.incrementAndGet());
+          tool.nameField().setText("m");
+          tool.show();
+          assertEquals(0, left.get());
+          assertEquals("m", tool.nameField().getText());
+        });
   }
 
   @Test

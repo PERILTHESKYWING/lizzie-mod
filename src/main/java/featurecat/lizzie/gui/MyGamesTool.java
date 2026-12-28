@@ -132,6 +132,8 @@ final class MyGamesTool implements StudyTool {
   void show() {
     String account = games.account();
     boolean asks = account.isEmpty() || changing;
+    // Games come in while the name is written, and a field that is put in anew loses the cursor.
+    if (asks && name.getParent() == head) return;
     head.clear();
     list.clear();
     grill.setVisible(false);
