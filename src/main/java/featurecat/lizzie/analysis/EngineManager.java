@@ -280,6 +280,7 @@ public class EngineManager {
     private volatile boolean gameWasActiveBeforeTerminal;
     private volatile boolean gameWasStartingBeforeTerminal;
     private volatile boolean gameHadUnfinishedWork;
+    private volatile boolean previousPrimaryStopped;
     private volatile Throwable terminalFailure;
     private volatile boolean externalTerminalOwner;
     private volatile long inactiveEpoch = -1L;
@@ -4680,7 +4681,7 @@ public class EngineManager {
     }
   }
 
-  private boolean killOtherEnginesForTransaction(EngineGameOwnerTransaction transaction) {
+  boolean killOtherEnginesForTransaction(EngineGameOwnerTransaction transaction) {
     List<Leelaz> catalog = new ArrayList<>(transaction.manager.engineList);
     for (Leelaz engine : catalog) {
       if (engine == null
@@ -4689,6 +4690,7 @@ public class EngineManager {
           || !engine.isStarted()) {
         continue;
       }
+      if (engine == transaction.previousPrimary) transaction.previousPrimaryStopped = true;
       engine.normalQuit();
       if (!isCurrentEngineGameTransaction(transaction)) {
         return false;
@@ -9211,7 +9213,10 @@ public class EngineManager {
     EngineGameParameterSession.refreshPresentation();
     EngineGameRetirementContinuation continuation =
         transaction.retirementContinuation.getAndSet(null);
-    if (continuation == null) return;
+    if (continuation == null) {
+      bringBackPreviousPrimary(transaction);
+      return;
+    }
     EngineManager manager = transaction.manager;
     AtomicInteger owner = new AtomicInteger();
     Runnable guarded =
@@ -9245,6 +9250,21 @@ public class EngineManager {
         schedulingFailure.printStackTrace();
       }
     }
+  }
+
+  /** A game that never began must not cost the player the engine that made room for it. */
+  private static void bringBackPreviousPrimary(EngineGameOwnerTransaction transaction) {
+    Leelaz previous = transaction.previousPrimary;
+    EngineManager manager = transaction.manager;
+    if (!transaction.previousPrimaryStopped
+        || transaction.gameWasActiveBeforeTerminal
+        || isEmpty
+        || Lizzie.leelaz != previous
+        || Lizzie.engineManager != manager) {
+      return;
+    }
+    transaction.previousPrimaryStopped = false;
+    manager.switchEngineIfAvailable(manager.engineList.indexOf(previous), true);
   }
 
   protected Thread createEngineGameRetirementContinuationWorker(Runnable task, String name) {
