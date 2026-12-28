@@ -51,6 +51,11 @@ final class PhoneReviewer extends JudgedMoves {
     return failedTurn != null && failedTurn == position;
   }
 
+  /** The komi or the rules are other ones: what was found out before no longer counts. */
+  void forget() {
+    reviews.clear();
+  }
+
   /** The rating of {@code move}; never fails, empty when there is none. */
   CompletableFuture<Optional<MoveFeedback>> judge(
       BoardHistoryNode before, BoardHistoryNode after, String move) {

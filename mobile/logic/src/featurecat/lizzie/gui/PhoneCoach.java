@@ -57,7 +57,7 @@ public final class PhoneCoach implements CoachGame {
   private final TrainingMode mode;
   private final boolean humanBlack;
   private final int handicap;
-  private final double komi;
+  private double komi;
   private final AiResignation resignation;
   private final CoachAssist assist;
   private final PhoneReviewer reviewer;
@@ -208,6 +208,15 @@ public final class PhoneCoach implements CoachGame {
     game.thinking = false;
     game.failed = false;
     if (game.reviewer != null) game.reviewer.playerToMove(game.live);
+  }
+
+  /** The game goes on with another komi, or by other rules. */
+  public static void rules(double komi) {
+    PhoneCoach g = game;
+    g.komi = komi;
+    if (g.reviewer == null) return;
+    g.reviewer.forget();
+    if (g.result == null && !g.counting && g.isHumanTurn()) g.reviewer.playerToMove(g.live);
   }
 
   /** The player's move led to {@code node}. */

@@ -99,6 +99,7 @@ test('the komi is in points, however it was written', () => {
   assert.equal(komi('KM[375]HA[0]RU[Chinese]AP[GNU Go:3.8]AP[foxwq]'), 7.5);
   assert.equal(komi('KM[50]HA[2]RU[Japanese]AP[foxwq]'), 0.5);
   assert.equal(komi('KM[0]HA[1]RU[Chinese]AP[foxwq]'), 0, 'Black begins and gives nothing for it');
+  assert.match(write(parse('(;GM[1]SZ[19]KM[0]HA[1]RU[Chinese]AP[foxwq];B[pd])')), /KM\[0\].*HA\[1\]/, 'and that stays in the record');
   /* and other programs */
   assert.equal(komi('KM[650]RU[Japanese]'), 6.5);
   assert.equal(komi('KM[3.75]RU[Chinese]'), 7.5);

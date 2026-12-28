@@ -10,11 +10,11 @@ import { TOOLS } from './tools.mjs';
 
 const PHONE = { viewport: { width: 393, height: 760 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 
-/** In the page: a network that likes eight points in the same order, and takes a moment for it. */
+/** In the page: networks that like eight points in the same order, and take a moment for it; who leads depends on the komi alone. */
 async function dream() {
-  const { kata } = await import('./js/engine.js');
-  kata.has = async () => true;
-  kata.look = async (p) => {
+  const { kata, human } = await import('./js/engine.js');
+  kata.has = human.has = async () => true;
+  kata.look = human.look = async (p) => {
     await new Promise((go) => setTimeout(go, 15));
     const n = p.size * p.size;
     const policy = new Float32Array(n + 1);
@@ -22,7 +22,7 @@ async function dream() {
       const q = (p.moves.length * 37 + 41 + 17 * i) % n;
       if (p.board.legal(q, p.toMove)) policy[q] = 0.5 / 2 ** k++;
     }
-    return { policy, blackLead: 1, blackWin: 0.6, scoreDeviation: 5, ownership: new Float32Array(n).fill(0.9) };
+    return { policy, blackLead: 8.5 - p.komi, blackWin: 0.6, scoreDeviation: 5, ownership: new Float32Array(n).fill(0.9) };
   };
 }
 
@@ -127,6 +127,22 @@ const CHECKS = {
     assert.deepEqual(await phone.moves(), before.slice(0, 2));
   },
 
+  'the AI answers after the app was opened again, also when you were looking back': async (phone) => {
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    /* the app is closed before the AI comes to an answer */
+    await phone.page.evaluate(async () => { (await import('./js/engine.js')).kata.look = () => new Promise(() => {}); });
+    await phone.tap(288);
+    await phone.press('#control [aria-label=Back]');
+    await phone.page.evaluate(() => new Promise((go) => setTimeout(go, 2700)));
+    await phone.start();
+    await phone.until(() => lizzie.kifu.current.number === 2);
+    await phone.until(() => lizzie.kifu.line().length === 5);
+    await phone.press('#control [aria-label="Last move"]');
+    await phone.answered(4);
+  },
+
   'going back in a game against the AI and playing on from there': async (phone) => {
     await phone.against();
     await phone.tap(72);
@@ -145,6 +161,23 @@ const CHECKS = {
     assert.deepEqual([await phone.moves(), await main()], [before.slice(0, 2), before]);
   },
 
+  'another komi in the middle of a game with the coach is no mistake of yours': async (phone) => {
+    const { page } = phone;
+    const said = (text) => phone.until((t) => document.querySelector('#coach').textContent.includes(t), text);
+    await phone.menu('Game', 'New game');
+    await phone.choose('HumanSL', 'Start');
+    await phone.tap(72);
+    await said('Your turn');
+    await page.waitForTimeout(400);
+    await phone.menu('Game', 'Edit game info');
+    await page.locator('dialog input[type=number]').fill('17.5');
+    await phone.choose('Save');
+    await phone.tap(288);
+    await said('Move 3');
+    await phone.until(() => document.querySelector('#coach .top b'));
+    assert.equal(await page.locator('#coach .top b').textContent(), 'Good');
+  },
+
   'deleting your move while the AI thinks about it is the end of it': async (phone) => {
     await phone.against();
     await phone.tap(72);
@@ -161,6 +194,92 @@ const CHECKS = {
     await phone.menu('Edit', 'Delete move');
     assert.equal(await phone.page.evaluate(() => lizzie.match.thinking), false);
     assert.deepEqual(await phone.page.evaluate(() => [...lizzie.kifu.all()].slice(1).map((n) => n.move.point)), before);
+  },
+
+  'every menu can be opened and read, upright and turned': async (phone) => {
+    const { page } = phone;
+    for (const [width, height] of [[393, 760], [375, 667], [760, 393], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      const where = `at ${width} x ${height}`;
+      for (const name of await page.locator('#menubar button').allTextContents()) {
+        const button = `#menubar button:text-is("${name}")`;
+        await phone.press(button);
+        const [right, hidden, broken] = await page.evaluate(() => {
+          const menu = document.querySelector('.menu');
+          return [Math.max(...[...document.querySelectorAll('#menubar button, .menu')].map((e) => e.getBoundingClientRect().right)),
+            menu.scrollHeight - menu.clientHeight, [...menu.querySelectorAll('span')].filter((e) => e.offsetHeight > 30).map((e) => e.textContent)];
+        });
+        assert.ok(right < width + 1, `${name} goes over the edge ${where}`);
+        assert.deepEqual(broken, [], `lines of ${name} ${where}`);
+        if (width === 393) assert.equal(hidden, 0, `the end of ${name} is hidden ${where}`);
+        await phone.press(button);
+        await phone.settled();
+      }
+    }
+  },
+
+  'a stone on the first line stands off the edge and off the coordinates': async (phone) => {
+    for (const size of [9, 13, 19]) {
+      await phone.page.evaluate((n) => lizzie.openText(`(;SZ[${n}];B[aa])`), size);
+      for (const free of [0.025, 0]) {
+        await phone.page.waitForTimeout(60);
+        const left = await phone.page.evaluate(() => (lizzie.goban.x(0) - lizzie.goban.radius) / lizzie.goban.side);
+        assert.ok(left >= free, `${left} of the board is left beside it on ${size} x ${size}`);
+        await phone.menu('View', 'Coordinates');
+      }
+    }
+  },
+
+  'the page stands where it stood when the keyboard is gone': async (phone) => {
+    const { page } = phone;
+    await phone.press('#tabs [data-tab=comments]');
+    await phone.press('#comment');
+    /* what an iPhone does when its keyboard comes */
+    await page.evaluate(() => {
+      document.documentElement.append(Object.assign(document.createElement('p'), { style: 'height: 3000px' }));
+      window.scrollTo(0, 200);
+    });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => window.scrollY), 200, 'nothing moves while you write');
+    await page.evaluate(() => document.activeElement.blur());
+    await phone.until(() => window.scrollY === 0);
+  },
+
+  'the buttons at the end of a game hold their words': async (phone) => {
+    const { page } = phone;
+    await phone.against();
+    await phone.tap(72);
+    await phone.answered(2);
+    await page.evaluate(() => lizzie.match.end({ result: 'B+R' }));
+    for (const width of [393, 375]) {
+      await page.setViewportSize({ width, height: 667 });
+      const tight = await page.evaluate(() => [...document.querySelectorAll('dialog footer button')].filter((b) => {
+        const words = document.createRange();
+        words.selectNodeContents(b);
+        return b.getBoundingClientRect().right - words.getBoundingClientRect().right < 10;
+      }).map((b) => b.textContent));
+      assert.deepEqual(tight, [], `at ${width}`);
+    }
+  },
+
+  'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
+    const { page } = phone;
+    await page.evaluate(async () => {
+      await lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp];B[jj];W[qj])');
+      await lizzie.study.load();
+      lizzie.desk.grill(JSON.stringify([{ number: 5, black: true, move: 'K10', winrate: 20, points: 8 }]));
+    });
+    await phone.tap(65);
+    await phone.until(() => document.querySelectorAll('.verdict .rows b').length === 6);
+    for (const [width, height] of [[393, 760], [430, 739], [375, 667], [375, 553], [760, 393], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      const [hidden, head] = await page.evaluate(() => {
+        const cards = document.querySelector('.cards');
+        return [cards.scrollHeight - cards.clientHeight, document.querySelector('#tool-head').offsetHeight];
+      });
+      assert.ok(hidden <= 0, `${hidden} px of it are hidden at ${width} x ${height}`);
+      assert.ok(head < 70, `the head is ${head} px high at ${width} x ${height}`);
+    }
   },
 
   'going on with an opened game leaves its own moves in front': async (phone) => {
