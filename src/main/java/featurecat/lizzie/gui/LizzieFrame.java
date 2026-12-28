@@ -16963,6 +16963,13 @@ public class LizzieFrame extends JFrame {
     refresh();
   }
 
+  /** A count on the board belongs to the position it was started in, so leaving that ends it. */
+  public void endScoreOfLeftPosition() {
+    if (!isInScoreMode) return;
+    if (SwingUtilities.isEventDispatchThread()) endFinalScore();
+    else SwingUtilities.invokeLater(this::endScoreOfLeftPosition);
+  }
+
   public void drawScore(GroupInfo boardGroupInfo) {
     if (Lizzie.config.isFloatBoardMode() && independentMainBoard != null)
       this.independentMainBoard.boardRenderer.drawScore(boardGroupInfo);

@@ -3364,6 +3364,7 @@ public class Board {
   public void clearAfterMove() {
     if (Lizzie.leelaz != null) Lizzie.leelaz.clearPonderLimit();
     if (Lizzie.leelaz == null || !Lizzie.leelaz.isPondering()) Lizzie.frame.clearKataEstimate();
+    Lizzie.frame.endScoreOfLeftPosition();
     if (Lizzie.frame.priorityMoveCoords.size() > 0) Lizzie.frame.priorityMoveCoords.clear();
     if (isLoadingFile) return;
     Lizzie.frame.clickbadmove = LizzieFrame.outOfBoundCoordinate;
