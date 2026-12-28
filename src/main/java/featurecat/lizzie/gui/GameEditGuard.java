@@ -40,6 +40,12 @@ final class GameEditGuard {
     return true;
   }
 
+  /** As {@link #coachFirst()}, but a game that is over (its summary still shows) may be left. */
+  static boolean coachPlaying() {
+    HumanSlGameController coachGame = coachGame();
+    return coachGame != null && !coachGame.isGameOver() && coachFirst();
+  }
+
   /** True in an AI Coach game that hides the analysis until it is finished; says so. */
   static boolean analysisHidden() {
     HumanSlGameController coachGame = coachGame();
