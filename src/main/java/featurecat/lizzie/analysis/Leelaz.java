@@ -6205,14 +6205,12 @@ public class Leelaz {
     if (!EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
       return;
     }
-    if (!opponent.genmoveForPk(nextColor, postMove)) {
+    // The mover rests first: a fast opponent may answer its genmove before a later command is out.
+    if (!Lizzie.config.enginePkPonder && !mover.nameCmdfornoponder(postMove)) {
       return;
     }
-    if (!EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
-      return;
-    }
-    if (!Lizzie.config.enginePkPonder) {
-      mover.nameCmdfornoponder(postMove);
+    if (EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
+      opponent.genmoveForPk(nextColor, postMove);
     }
   }
 
