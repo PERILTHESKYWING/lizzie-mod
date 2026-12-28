@@ -445,7 +445,7 @@ async function coached(of) {
   const choices = JSON.parse(study.code.coachChoices());
   of.bot.level = levelOf(of.bot, choices);
   return new Coach(study.code, kifu.current, {
-    bot: of.bot, colour: of.colour, komi: kifu.komi, handicap: kifu.given,
+    bot: of.bot, colour: of.colour, komi: kifu.komi, handicap: kifu.given, from: of.from,
   }, { kept: of.kept, onChange: () => {
     refresh();
     saveSoon();

@@ -262,6 +262,20 @@ const CHECKS = {
     }
   },
 
+  'the coach speaks only of the moves of its own game': async (phone) => {
+    const { page } = phone;
+    await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
+    await page.evaluate(() => lizzie.go(lizzie.kifu.root.main.main.main));
+    await phone.menu('Game', 'Continue game');
+    await phone.choose('HumanSL', 'White', 'Start');
+    await phone.until(() => /Your turn/.test(document.querySelector('#coach').textContent));
+    assert.doesNotMatch(await page.locator('#coach').textContent(), /Move 2/);
+    await phone.tap(200);
+    await phone.until(() => /Move 4/.test(document.querySelector('#coach').textContent) && lizzie.kifu.current.number === 5);
+    await page.evaluate(() => lizzie.match.end({ result: 'B+R' }));
+    assert.match(await page.locator('dialog .body').textContent(), /Moves: 2\b/);
+  },
+
   'what Grill Me says of an answer fits between the board and the buttons': async (phone) => {
     const { page } = phone;
     await page.evaluate(async () => {
