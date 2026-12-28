@@ -72,4 +72,20 @@ export const TOOLS = {
     assert.deepEqual(main, [null, 50, 60], 'the game keeps its moves');
     assert.deepEqual([now, next], [1, true], 'the line can be played on');
   },
+
+  'no level is made up for a game with handicap': async (phone) => {
+    const { page } = phone;
+    await answered(phone);
+    const levels = page.locator('#tool [aria-label="Lin"], #tool [aria-label="Moonrabbit"]');
+    const look = async (text) => {
+      await page.evaluate((game) => lizzie.openText(game), text);
+      await page.evaluate(() => lizzie.train('strength'));
+      await page.waitForTimeout(300);
+      return levels.evaluateAll((rows) => rows.filter((row) => row.checkVisibility()).length);
+    };
+    assert.equal(await look(record()), 2);
+    await page.evaluate(() => lizzie.desk.closeTool());
+    assert.equal(await look(record().replace('SZ[19]', 'SZ[19]HA[2]AB[jj][aa]')), 0);
+    assert.equal(await page.locator('#tool [aria-label*="without handicap"]').count(), 1);
+  },
 };
