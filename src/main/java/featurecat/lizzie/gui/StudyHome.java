@@ -7,6 +7,7 @@ import featurecat.lizzie.study.CriticalMoments;
 import featurecat.lizzie.util.Utils;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -170,8 +171,9 @@ final class StudyHome {
   }
 
   static BossRoom bossRoom(PracticeDesk desk) {
-    BossBook book = new BossBook(LiveStudyDesk.folder().resolve("bosses.json"));
-    return new BossRoom(desk, book, new BossArena(desk, book), BossSound.NONE);
+    Path folder = LiveStudyDesk.folder().resolve("bosses");
+    BossBook book = new BossBook(folder.resolve("fights.json"));
+    return new BossRoom(desk, book, new BossArena(desk, book, folder), BossSound.NONE);
   }
 
   static PracticeWindow practiceWindow(PracticeDesk desk) {

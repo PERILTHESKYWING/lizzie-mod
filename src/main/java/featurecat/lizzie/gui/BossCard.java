@@ -169,7 +169,8 @@ final class BossCard extends JComponent {
                 () -> {
                   choices = List.of();
                   next.run();
-                }));
+                }),
+            new Choice(StudyTexts.get("Boss.leave"), hands::leave));
     repaint();
   }
 
@@ -215,7 +216,7 @@ final class BossCard extends JComponent {
       int size = 58;
       write(g, number, true, size, XianjingStyle.PAPER, pad, 108);
       double after = pad + width(g, number, true, size) + 14;
-      write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
+      if (!number.isEmpty()) write(g, BossWords.about(boss), false, 20, XianjingStyle.PAPER_SOFT, after, 108);
       paintBar(g, pad, 128, width, 14);
       paintLine(g, pad, 184, width, 24);
     }
@@ -244,7 +245,7 @@ final class BossCard extends JComponent {
       String number = number();
       write(g, number, true, 32, XianjingStyle.PAPER, pad, 36);
       double after = pad + width(g, number, true, 32) + 9;
-      write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
+      if (!number.isEmpty()) write(g, BossWords.about(boss), false, 16, XianjingStyle.PAPER_SOFT, after, 36);
       paintBar(g, pad, 46, width, 10);
       paintLine(g, pad, 80, width, 18);
     }
@@ -277,24 +278,31 @@ final class BossCard extends JComponent {
     return fight.boss() == Boss.MONKEY || fight.boss() == Boss.IMMORTAL;
   }
 
-  /** The bar: what the player has, and hollow beside it what the boss left open. */
+  /**
+   * The bar says what the number says: the life of the Dragon, which goes down, or what the player
+   * has, which goes up. Golden is what the boss has left open.
+   */
   private void paintBar(Graphics2D g, double x, double y, double width, double height) {
     if (fight instanceof TailFight tails) {
       paintTails(g, tails, x, y, width, height);
       return;
     }
     if (Double.isNaN(shown)) return;
+    boolean theirs = fight.boss() == Boss.DRAGON;
     double share = share(shown);
+    double then = share(shown + Math.max(0, open));
     g.setColor(new Color(28, 41, 35));
     g.fill(new RoundRectangle2D.Double(x, y, width, height, height, height));
     java.awt.Shape clip = g.getClip();
     g.clip(new RoundRectangle2D.Double(x, y, width, height, height, height));
-    g.setColor(XianjingStyle.CELADON);
+    g.setColor(theirs ? XianjingStyle.SEAL : XianjingStyle.CELADON);
     g.fill(new java.awt.geom.Rectangle2D.Double(x, y, width * share, height));
     if (open > 0) {
-      double to = share(shown + open);
       g.setColor(XianjingStyle.BRASS);
-      g.fill(new java.awt.geom.Rectangle2D.Double(x + width * share, y, width * (to - share), height));
+      double from = Math.min(share, then);
+      g.fill(
+          new java.awt.geom.Rectangle2D.Double(
+              x + width * from, y, width * Math.abs(then - share), height));
     }
     g.setClip(clip);
     if (looking) {
@@ -331,6 +339,7 @@ final class BossCard extends JComponent {
   /** The bar's share for a measure: life as it is, a lead from 20 behind to 20 ahead. */
   private double share(double measure) {
     double share = fight.boss().isLife() ? measure : 0.5 + measure / 40;
+    if (fight.boss() == Boss.DRAGON) share = 1 - share;
     return Math.max(0.02, Math.min(1, share));
   }
 
