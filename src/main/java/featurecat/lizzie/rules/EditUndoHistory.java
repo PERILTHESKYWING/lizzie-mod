@@ -12,10 +12,14 @@ import java.util.function.Supplier;
  * whole game as SGF text plus the path to the position shown.
  */
 public final class EditUndoHistory {
-  /** A saved game and the position shown in it. */
-  public record State(String sgf, List<Integer> position) {
+  /** A saved game, the position shown in it and whether the players had exchanged colours. */
+  public record State(String sgf, List<Integer> position, boolean exchanged) {
     public State {
       position = List.copyOf(position);
+    }
+
+    public State(String sgf, List<Integer> position) {
+      this(sgf, position, false);
     }
   }
 
@@ -26,6 +30,16 @@ public final class EditUndoHistory {
 
   private final Deque<State> undo = new ArrayDeque<>();
   private final Deque<State> redo = new ArrayDeque<>();
+  private boolean exchanged;
+
+  boolean exchanged() {
+    return exchanged;
+  }
+
+  /** The players changed colours, which no other edit does: undoing it has to change them back. */
+  void exchangeColors() {
+    exchanged = !exchanged;
+  }
 
   /** Remembers the game before an edit. A new edit drops the steps that could be redone. */
   public void beforeEdit(State before) {
@@ -67,6 +81,7 @@ public final class EditUndoHistory {
     EditUndoHistory copy = new EditUndoHistory();
     copy.undo.addAll(undo);
     copy.redo.addAll(redo);
+    copy.exchanged = exchanged;
     return copy;
   }
 

@@ -2882,6 +2882,42 @@ class AnalysisEngineRequestTest {
   }
 
   @Test
+  void resultsKnowTheNetworkThatFoundThem() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      BoardHistoryNode node = singleUnanalyzedMoveNode();
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      setField(AnalysisEngine.class, engine, "engineCommand", "kg analysis -model b10.txt.gz -c a");
+      assertTrue(engine.sendRequest(node));
+      engine.parseResult(analysisResult(1, 20, 55.0));
+
+      String network = Leelaz.extractWeightShortName("kg gtp -model b10.txt.gz -config gtp.cfg");
+      assertTrue(node.getData().isFoundBy(network));
+      assertFalse(node.getData().isFoundBy("b18"));
+      assertFalse(node.getData().isFoundBy(null));
+    }
+  }
+
+  @Test
+  void retiringAnOldEngineDoesNotEndTheBatchThatIsAboutToStart() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      boardWithHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      java.lang.reflect.Method fail =
+          AnalysisEngine.class.getDeclaredMethod("finishFailedRequestDispatch", boolean.class);
+      fail.setAccessible(true);
+      Lizzie.frame.isBatchAnalysisMode = true;
+
+      setField(AnalysisEngine.class, engine, "isNormalEnd", true);
+      fail.invoke(engine, false);
+      assertTrue(Lizzie.frame.isBatchAnalysisMode);
+
+      assertTrue(engine.sendRequest(singleUnanalyzedMoveNode()));
+      fail.invoke(engine, false);
+      assertFalse(Lizzie.frame.isBatchAnalysisMode);
+    }
+  }
+
+  @Test
   void startRequestSkipsSnapshotRootOnlyHistory() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       BoardHistoryList history =

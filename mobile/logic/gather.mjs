@@ -30,6 +30,7 @@ const OWN = {
   'Strength.once': 'How they played here, ±{0} ranks',
   'Strength.few': 'Too few moves to judge.',
   'Strength.short': 'A game needs {0} moves for a grade.',
+  'Strength.even': 'Only games on a 19×19 board without handicap get a grade.',
   'Strength.deeper': 'A grade needs a deeper analysis of the game.',
   'Strength.sure': '±{0} ranks, from {1}',
   'Strength.none': 'Your level appears here once your Fox games are analysed.',

@@ -44,17 +44,22 @@ public class OgsGameClient {
         JSONObject json = json("players/" + query + "/");
         return player(json);
       }
-      JSONObject json =
-          json("players/?username=" + URLEncoder.encode(query, StandardCharsets.UTF_8));
-      JSONArray players = json.getJSONArray("results");
-      for (int i = 0; i < players.length(); i++) {
-        JSONObject candidate = players.getJSONObject(i);
-        if (query.equalsIgnoreCase(candidate.getString("username"))) return player(candidate);
-      }
-      return null;
+      Player exact = named(query, "username=", "");
+      // OGS tells "Anoek" from "anoek" there; this list is sorted by name, the name itself first.
+      return exact != null ? exact : named(query, "username__istartswith=", "&page_size=100");
     } catch (JSONException | IllegalArgumentException e) {
       throw new IOException("Invalid OGS player response", e);
     }
+  }
+
+  private Player named(String name, String filter, String options) throws IOException {
+    String query = URLEncoder.encode(name, StandardCharsets.UTF_8);
+    JSONArray players = json("players/?" + filter + query + options).getJSONArray("results");
+    for (int i = 0; i < players.length(); i++) {
+      JSONObject candidate = players.getJSONObject(i);
+      if (name.equalsIgnoreCase(candidate.getString("username"))) return player(candidate);
+    }
+    return null;
   }
 
   private static Player player(JSONObject json) throws IOException {

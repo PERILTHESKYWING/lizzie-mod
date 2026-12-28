@@ -378,11 +378,7 @@ public class FoxKifuDownload extends JFrame {
     advanceToNextPageAfterLoad = false;
     shutdownFoxRequest();
     foxReq = new GetFoxRequest(this);
-    foxKifuInfos = new ArrayList<KifuInfo>();
-    rows = null;
-    model = null;
-    tabNumber = 1;
-    curTabNumber = 1;
+    clearGames();
     paginationCursor.reset();
     cbxQueryMode.setSelectedIndex(byUid ? 1 : 0);
     txtUserName.setText(normalizedUser);
@@ -406,6 +402,17 @@ public class FoxKifuDownload extends JFrame {
     } else {
       foxReq.sendCommand("user_name " + normalizedUser);
     }
+  }
+
+  /** A new search starts empty: when it finds nobody, the last player's games must not stay. */
+  void clearGames() {
+    foxKifuInfos = new ArrayList<KifuInfo>();
+    rows = null;
+    if (model != null) model.setRowCount(0);
+    model = null;
+    tabNumber = 1;
+    curTabNumber = 1;
+    lblTab.setText("1/1");
   }
 
   public void loadFoxKifu(String chessid) {

@@ -186,10 +186,12 @@ public class GetTencentRequest {
     throw new RuntimeException(lastError);
   }
 
-  private void emit(String payload) {
-    if (payload != null && !payload.trim().isEmpty()) {
-      tencentKifuDownload.receiveResult(payload);
+  void emit(String payload) {
+    if (payload == null || payload.trim().isEmpty()) {
+      emitError("empty response from server"); // the window waits for an answer of some kind
+      return;
     }
+    tencentKifuDownload.receiveResult(this, payload);
   }
 
   private void emitError(String msg) {

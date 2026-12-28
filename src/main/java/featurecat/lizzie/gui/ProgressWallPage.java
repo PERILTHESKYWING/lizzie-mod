@@ -131,7 +131,10 @@ final class ProgressWallPage extends ProgressPage {
   @Override
   void enter() {
     if (data == null) return;
-    int width = getWidth() > 0 ? getWidth() : 860;
+    // opened just now it has no size yet, or the one of the last visit
+    java.awt.Container window = getParent();
+    int width = window != null && window.getWidth() > 0 ? window.getWidth() : getWidth();
+    if (width <= 0) width = 860;
     lay(width);
     int now = grade(data.level());
     int then = (int) host.seen().number("wall.grade", now);
@@ -175,8 +178,7 @@ final class ProgressWallPage extends ProgressPage {
   @Override
   void click(Point p, int count) {
     super.click(p, count);
-    Spot me = mine();
-    if (p.x >= me.x && p.x < me.x + PLATE && p.y >= me.y && p.y < me.y + TALL && moved >= 1) {
+    if (plate().contains(p) && moved >= 1) {
       boolean back = turned > 0.5;
       flipping = true;
       motion.play(
@@ -188,6 +190,12 @@ final class ProgressWallPage extends ProgressPage {
           },
           () -> host.knock());
     }
+  }
+
+  /** Where the player's plate hangs: it is larger than the others, and lower. */
+  Rectangle2D plate() {
+    Spot me = mine();
+    return new Rectangle2D.Double(me.x - OWN / 2.0, me.y, PLATE + OWN, TALL + 2 * OWN);
   }
 
   @Override
@@ -218,7 +226,10 @@ final class ProgressWallPage extends ProgressPage {
         said(g, s);
         continue;
       }
-      boolean over = over(s.x - GAP / 2.0, s.y, PLATE + GAP, TALL);
+      boolean over =
+          s.plate.own()
+              ? mouse != null && plate().contains(mouse)
+              : over(s.x - GAP / 2.0, s.y, PLATE + GAP, TALL);
       if (over) pointed = s;
       if (s.plate.own()) continue;
       ProgressPlates.paint(

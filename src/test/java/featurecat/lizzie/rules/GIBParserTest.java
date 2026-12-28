@@ -204,6 +204,7 @@ class GIBParserTest {
 
   @Test
   void aFileThatDoesNotOpenLeavesGameFileAndTitleAlone() throws Exception {
+    java.io.File previousFile = LizzieFrame.curFile;
     try (RulesLayerTestHarness env = openSizedHarness()) {
       Lizzie.config.persisted =
           new org.json.JSONObject().put("filesystem", new org.json.JSONObject());
@@ -224,6 +225,8 @@ class GIBParserTest {
       assertEquals(open, LizzieFrame.curFile);
       assertEquals("open.sgf", LizzieFrame.fileNameTitle);
       assertEquals("[B] a vs [W] b", frame.playerTitle);
+    } finally {
+      LizzieFrame.curFile = previousFile;
     }
   }
 

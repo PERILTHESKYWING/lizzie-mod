@@ -10,6 +10,7 @@ import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.LiveMainLineMerge;
 import featurecat.lizzie.rules.SGFParser;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.util.AjaxHttpRequest;
@@ -32,15 +33,14 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.ArrayList;
@@ -84,6 +84,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public class OnlineDialog extends JDialog {
+  /** A link that is none of the live games known here: perhaps a game record. */
+  private static final int TYPE_RECORD = 99;
+
   private final ResourceBundle resourceBundle = Lizzie.resourceBundle;
   private ScheduledExecutorService online = Executors.newScheduledThreadPool(1);
   private ScheduledFuture<?> schedule = null;
@@ -267,8 +270,6 @@ public class OnlineDialog extends JDialog {
     setTitle(resourceBundle.getString("OnlineDialog.title.config"));
     setModalityType(ModalityType.APPLICATION_MODAL);
     setAlwaysOnTop(Lizzie.frame.isAlwaysOnTop());
-    // setType(Type.POPUP);
-    // setBounds(100, 100, 790, 207);
     Lizzie.setFrameSize(this, 730, 172);
     this.setResizable(false);
     try {
@@ -406,14 +407,18 @@ public class OnlineDialog extends JDialog {
 
   private void applyChange() {
     if (OgsKifuImport.tryOpen(this, txtUrl.getText())) return;
-    //
+    int found = checkUrl();
+    if (found == TYPE_RECORD) { // a game that is followed now goes on until the record is there
+      openRecord(ajaxUrl);
+      return;
+    }
     if (LizzieFrame.urlSgf) {
       if (client != null && client.isOpen()) {
         client.close();
         client = null;
       }
     }
-    type = checkUrl();
+    type = found;
     isStoped = false;
     chineseRule = 1;
     chineseFlag = false;
@@ -436,6 +441,35 @@ public class OnlineDialog extends JDialog {
       error(true);
     }
     Lizzie.frame.syncLiveBoardStat();
+  }
+
+  /**
+   * Opens the record behind a link that is no live game. Nothing is followed, and the board keeps
+   * its game until the new one has arrived and could be read.
+   */
+  void openRecord(String link) {
+    if (!isWebAddress(link)) {
+      error(true);
+      return;
+    }
+    setVisible(false);
+    OgsKifuImport.download(
+        () -> downloadRecord(link),
+        sgf -> Lizzie.frame.loadSgfString(sgf, 0, Lizzie.config.readKomi, false, null),
+        failure -> {
+          if (failure instanceof IOException e && showNetworkProxyConfigWarning(e)) return;
+          Lizzie.frame.failKifuLoad(
+              Lizzie.frame.kifuLoadText("KifuLoad.failed") + failure.getMessage());
+        });
+  }
+
+  static boolean isWebAddress(String text) {
+    try {
+      URI uri = new URI(text);
+      return uri.getHost() != null && uri.getScheme().toLowerCase(Locale.ROOT).startsWith("http");
+    } catch (URISyntaxException e) {
+      return false;
+    }
   }
 
   private class DigitOnlyFilter extends DocumentFilter {
@@ -742,7 +776,8 @@ public class OnlineDialog extends JDialog {
     }
     Pattern up =
         Pattern.compile(
-            "https*://(?s).*?([^\\./]+\\.[^\\./]+)/(?s).*?(live/[a-zA-Z]+/)([^/]+)/[0-9]+/([^/]+)[^\\n]*");
+            "https*://(?s).*?([^\\./]+\\.[^\\./]+)/(?s).*?(live/[a-zA-Z]+/)([^/]+)/[0-9]+/([^/]+)[^\\n"
+                + "]*");
     Matcher um = up.matcher(url);
     if (um.matches() && um.groupCount() >= 4) {
       int type = 1;
@@ -814,7 +849,7 @@ public class OnlineDialog extends JDialog {
 
     // Try
     ajaxUrl = url;
-    return 99;
+    return TYPE_RECORD;
   }
 
   private void proc() throws IOException, URISyntaxException {
@@ -899,9 +934,6 @@ public class OnlineDialog extends JDialog {
         break;
       case 4:
         req0();
-        break;
-      case 99:
-        get();
         break;
       default:
         break;
@@ -1275,12 +1307,14 @@ public class OnlineDialog extends JDialog {
       ;
     while (liveNode.next(true).isPresent())
       ;
-    if (type == YikeUrlInfo.TYPE_UNITE_ROOM) {
+    if (!firstTime) {
       if (isUserExploringVariation()) {
-        appendNewMainlineMovesPreservingHead(liveNode);
+        LiveMainLineMerge.merge(Lizzie.board.getHistory(), liveNode);
         YikeSyncDebugLog.log(
             "OnlineDialog.replaceYikeMainline appended while exploring currentMove="
                 + Lizzie.board.getHistory().getMoveNumber());
+        showYikeResult(live);
+        Lizzie.frame.refresh();
         scheduleYikeCurveCompletionIfNeeded();
         return;
       }
@@ -1294,23 +1328,7 @@ public class OnlineDialog extends JDialog {
       applyLiveKomi(Lizzie.board.getHistory().getGameInfo(), liveKomi);
     }
     Lizzie.frame.setPlayers(whitePlayer, blackPlayer);
-    if (live != null
-        && ("3".equals(live.optString("Status"))
-            || "3".equals(live.optString("status"))
-            || live.optInt("status", 0) == 3)) {
-      if (schedule != null && !schedule.isCancelled() && !schedule.isDone()) {
-        schedule.cancel(false);
-      }
-      String result =
-          firstNonBlank(
-              live.optString("GameResult"),
-              live.optString("game_result"),
-              live.optString("resultDesc"));
-      if (!Utils.isBlank(result)) {
-        Lizzie.board.getHistory().getData().comment =
-            result + "\n" + Lizzie.board.getHistory().getData().comment;
-      }
-    }
+    showYikeResult(live);
     firstTime = false;
     syncYikeAnalysisEngineToCurrentHistory(
         previousPosition, previousBoardWidth, previousBoardHeight);
@@ -1320,6 +1338,26 @@ public class OnlineDialog extends JDialog {
         "OnlineDialog.replaceYikeMainline done currentMove="
             + Lizzie.board.getHistory().getMoveNumber());
     scheduleYikeCurveCompletionIfNeeded();
+  }
+
+  /** Ends the watch of a finished game and puts its result on the last move of the game. */
+  private void showYikeResult(JSONObject live) {
+    if (live == null
+        || !"3".equals(live.optString("Status")) && !"3".equals(live.optString("status"))) return;
+    if (schedule != null && !schedule.isCancelled() && !schedule.isDone()) {
+      schedule.cancel(false);
+    }
+    String result =
+        firstNonBlank(
+            live.optString("GameResult"),
+            live.optString("game_result"),
+            live.optString("resultDesc"));
+    if (Utils.isBlank(result)) return;
+    BoardHistoryList game = Lizzie.board.getHistory();
+    BoardData last = game.getMainEnd().getData();
+    last.comment = result + "\n" + last.comment;
+    game.getGameInfo().setResult(result);
+    Lizzie.frame.setResult(result);
   }
 
   private void syncYikeAnalysisEngineToCurrentHistory(
@@ -1367,7 +1405,8 @@ public class OnlineDialog extends JDialog {
     for (BoardHistoryNode old = curHead; old != null; old = old.next(true).orElse(null)) {
       if (old.numberOfChildren() <= 1) continue;
       BoardHistoryNode liveAtSameMove = liveByMove.get(old.getData().moveNumber);
-      if (liveAtSameMove == null) continue;
+      if (liveAtSameMove == null
+          || !Arrays.equals(old.getData().stones, liveAtSameMove.getData().stones)) continue;
       for (int i = 1; i < old.numberOfChildren(); i++) {
         BoardHistoryNode branch = old.getVariation(i).orElse(null);
         if (branch != null) branch.reparentAsLastVariationOf(liveAtSameMove);
@@ -1391,67 +1430,26 @@ public class OnlineDialog extends JDialog {
     BoardHistoryNode head = current.getCurrentHistoryNode();
     if (head == null) return false;
     if (!head.isMainTrunk()) return true;
-    return head.next(true).isPresent();
+    return head.next().isPresent();
   }
 
-  /** 试下时不动 head，只把 liveNode 主线上多出的手数克隆挂到现有主线末尾，用户回到末尾就能看到新走子。 */
-  private void appendNewMainlineMovesPreservingHead(BoardHistoryList liveNode) {
-    BoardHistoryList current = Lizzie.board.getHistory();
-    if (current == null || liveNode == null) return;
-    BoardHistoryNode curHead = current.getCurrentHistoryNode();
-    if (curHead == null) return;
-    BoardHistoryNode tail = curHead.getLast();
-    int existingTailMove = tail.getData().moveNumber;
-    BoardHistoryNode liveTail = liveNode.getCurrentHistoryNode();
-    while (liveTail != null && liveTail.getData().moveNumber > existingTailMove + 1) {
-      liveTail = liveTail.previous().orElse(null);
+  /** The text behind a link; a page that is no game record is a failure. */
+  private static String downloadRecord(String link) throws IOException {
+    HttpURLConnection con =
+        (HttpURLConnection) NetworkProxy.openConnection(URI.create(link).toURL());
+    con.setRequestMethod("GET");
+    con.setRequestProperty(
+        "User-Agent",
+        "Mozilla/5.0 (Linux; U; Android 2.3.6; zh-cn; GT-S5660 Build/GINGERBREAD)"
+            + " AppleWebKit/533.1 (KHTML, like Gecko) Version/4.0 Mobile Safari/533.1"
+            + " MicroMessenger/4.5.255");
+    con.setConnectTimeout(10 * 1000);
+    con.setReadTimeout(10 * 1000);
+    try (InputStream in = con.getInputStream()) {
+      String sgf = new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+      if (!SGFParser.isSGF(sgf)) throw new IOException(link);
+      return sgf;
     }
-    java.util.Deque<BoardHistoryNode> toAppend = new java.util.ArrayDeque<>();
-    for (BoardHistoryNode c = liveTail;
-        c != null && c.getData().moveNumber > existingTailMove;
-        c = c.previous().orElse(null)) {
-      toAppend.push(c);
-    }
-    for (BoardHistoryNode src : toAppend) {
-      BoardHistoryNode newNode = new BoardHistoryNode(src.getData().clone());
-      newNode.reparentAsFirstVariationOf(tail);
-      tail = newNode;
-    }
-  }
-
-  public void get() throws IOException {
-    new Thread() {
-      public void run() {
-        try {
-          URL url = URI.create(ajaxUrl).toURL();
-          HttpURLConnection con = (HttpURLConnection) NetworkProxy.openConnection(url);
-
-          con.setRequestMethod("GET");
-          con.setRequestProperty(
-              "User-Agent",
-              "Mozilla/5.0 (Linux; U; Android 2.3.6; zh-cn; GT-S5660 Build/GINGERBREAD) AppleWebKit/533.1 (KHTML, like Gecko) Version/4.0 Mobile Safari/533.1 MicroMessenger/4.5.255");
-          con.setConnectTimeout(10 * 1000);
-          con.setReadTimeout(10 * 1000);
-          con.getResponseCode();
-
-          BufferedReader in =
-              new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
-          StringBuffer response = new StringBuffer();
-          String line;
-          while ((line = in.readLine()) != null) {
-            response.append(line);
-            response.append((char) 10);
-          }
-          in.close();
-          String sgf = response.toString();
-          parseSgf(sgf, "", 0, false, true);
-        } catch (IOException e) {
-          // TODO Auto-generated catch block
-          e.printStackTrace();
-          showNetworkProxyConfigWarning(e);
-        }
-      }
-    }.start();
   }
 
   private void reqNewYikeRoom(
@@ -1552,9 +1550,10 @@ public class OnlineDialog extends JDialog {
                 return;
               }
               String mainlineSgf = YikeSgfMainline.withoutVariations(detail.getSgf());
-              boolean hasNewMoves = !mainlineSgf.equals(lastYikeMainlineSgf);
+              String seen = detail.withResult(mainlineSgf);
+              boolean hasNewMoves = !seen.equals(lastYikeMainlineSgf);
               YikeSyncDebugLog.log("OnlineDialog.reqNewYikeRoom hasNewMoves=" + hasNewMoves);
-              lastYikeMainlineSgf = mainlineSgf;
+              lastYikeMainlineSgf = seen;
               if (!hasNewMoves) {
                 updateYikeSyncStatus(
                     sourceUrl,
