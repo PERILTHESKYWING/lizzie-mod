@@ -646,7 +646,6 @@ public class AnalysisEngine {
         }
       }
       if (this.useRemoteCompute && remoteTransport != null) remoteTransport.close();
-      System.out.println("Flash analyze process ended.");
     } catch (IOException e) {
       error = e;
     } finally {
@@ -2001,6 +2000,7 @@ public class AnalysisEngine {
       boolean showProgressDialog,
       Runnable afterForegroundRestore,
       Runnable afterForegroundRestoreFailure) {
+    boolean retiredIdle = isNormalEnd && !hasRequestLifecycleInProgress(); // No batch of its own.
     Consumer<ForegroundRestoreResult> failedRequestCallback = failureCallback;
     AutomaticRequestUse use = automaticRequestUse;
     if (use != null) retireAutomaticQuickAnalysisRequest(use.identity);
@@ -2030,7 +2030,7 @@ public class AnalysisEngine {
     Runnable finishRestoreFailure = chainCallbacks(deliverFailure, afterForegroundRestoreFailure);
     boolean restorePending = releaseSharedForegroundLease(finishRestore, finishRestoreFailure);
     resumeForegroundAnalysisIfRequested();
-    Lizzie.frame.stopFlashBatch();
+    if (!retiredIdle) Lizzie.frame.stopFlashBatch();
     if (waitFrame != null || showProgressDialog) {
       javax.swing.SwingUtilities.invokeLater(
           () -> {

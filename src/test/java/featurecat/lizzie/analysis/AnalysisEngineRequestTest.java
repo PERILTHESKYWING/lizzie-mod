@@ -2898,6 +2898,26 @@ class AnalysisEngineRequestTest {
   }
 
   @Test
+  void retiringAnOldEngineDoesNotEndTheBatchThatIsAboutToStart() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      boardWithHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      TrackingAnalysisEngine engine = TrackingAnalysisEngine.create();
+      java.lang.reflect.Method fail =
+          AnalysisEngine.class.getDeclaredMethod("finishFailedRequestDispatch", boolean.class);
+      fail.setAccessible(true);
+      Lizzie.frame.isBatchAnalysisMode = true;
+
+      setField(AnalysisEngine.class, engine, "isNormalEnd", true);
+      fail.invoke(engine, false);
+      assertTrue(Lizzie.frame.isBatchAnalysisMode);
+
+      assertTrue(engine.sendRequest(singleUnanalyzedMoveNode()));
+      fail.invoke(engine, false);
+      assertFalse(Lizzie.frame.isBatchAnalysisMode);
+    }
+  }
+
+  @Test
   void startRequestSkipsSnapshotRootOnlyHistory() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       BoardHistoryList history =
