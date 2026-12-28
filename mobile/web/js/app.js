@@ -203,6 +203,9 @@ function emptyTable() {
   return 'Press Analyze to see the moves KataGo likes.';
 }
 
+/** Whether the AI did not come to an answer, and waits to be asked again. */
+const failed = () => playing() && !!match.error && !analysis.auto;
+
 function paintStatus() {
   const coming = loading();
   const trouble = analysis.error || (match && match.error);
@@ -219,7 +222,10 @@ function paintStatus() {
   if (!left && !right && match && match.over) left = inWords(kifu.info.result);
   $('lead').textContent = left;
   $('last').textContent = right;
-  $('halt').hidden = !stop;
+  /* a coach that comments has a button of its own for this, see CoachStrip */
+  const again = failed();
+  $('halt').textContent = again ? 'Try again' : 'Stop';
+  $('halt').hidden = !stop && !again;
 }
 
 /* ---- moving through the game ---- */
@@ -1104,7 +1110,7 @@ $('control').append(
 );
 
 $('draw').addEventListener('click', () => autoAnalysis());
-$('halt').addEventListener('click', () => analysis.halt());
+$('halt').addEventListener('click', () => (failed() ? match.turn(kifu, match.at) : analysis.halt()));
 $('info').addEventListener('click', changeInfo);
 $('comment').addEventListener('input', () => {
   $('comment').node.comment = $('comment').value;

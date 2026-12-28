@@ -262,6 +262,24 @@ const CHECKS = {
     }
   },
 
+  'the AI can be asked again when it did not come to a move': async (phone) => {
+    const { page } = phone;
+    await phone.against();
+    await page.evaluate(async () => {
+      const { kata } = await import('./js/engine.js');
+      const { look } = kata;
+      kata.look = async () => {
+        kata.look = look;
+        throw new Error('no connection');
+      };
+    });
+    await phone.tap(72);
+    await phone.until(() => document.querySelector('#lead').textContent === 'no connection');
+    await phone.press('#halt:text-is("Try again")');
+    await phone.answered(2);
+    assert.equal(await page.locator('#halt').isHidden(), true);
+  },
+
   'the coach speaks only of the moves of its own game': async (phone) => {
     const { page } = phone;
     await page.evaluate(() => lizzie.openText('(;SZ[19];B[pd];W[dd];B[pp];W[dp])'));
