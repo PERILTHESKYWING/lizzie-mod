@@ -38,6 +38,9 @@ final class PracticeBoard extends StudyPart {
   /** The room for the names of the lines, left of the board and under it, in squares. */
   private static final double NAMES = 0.7;
 
+  /** The narrowest square whose name can still be read; smaller boards go without. */
+  private static final double READABLE = 14;
+
   /** A captured stone on its way off the board. */
   private record Lifted(int point, boolean black) {}
 
@@ -252,14 +255,22 @@ final class PracticeBoard extends StudyPart {
   StudyBoard.Grid grid() {
     int columns = position.width();
     int rows = position.height();
+    double names = isNamed() ? NAMES : 0;
     double square =
-        Math.min(getWidth() / (columns + 0.4 + NAMES), getHeight() / (rows + 0.4 + NAMES));
+        Math.min(getWidth() / (columns + 0.4 + names), getHeight() / (rows + 0.4 + names));
     return new StudyBoard.Grid(
-        (getWidth() - square * (columns - 1 - NAMES)) / 2,
-        (getHeight() - square * (rows - 1 + NAMES)) / 2,
+        (getWidth() - square * (columns - 1 - names)) / 2,
+        (getHeight() - square * (rows - 1 + names)) / 2,
         square,
         square,
         columns);
+  }
+
+  /** Whether there is room for names of the lines that can be read. */
+  private boolean isNamed() {
+    double across = getWidth() / (position.width() + 0.4 + NAMES);
+    double down = getHeight() / (position.height() + 0.4 + NAMES);
+    return Math.min(across, down) >= READABLE;
   }
 
   int pointAt(Point at) {
@@ -338,7 +349,7 @@ final class PracticeBoard extends StudyPart {
       f.scale(scale, scale);
       paintWood(f, wood, getWidth(), getHeight());
       paintLines(f, grid);
-      paintNames(f, grid);
+      if (isNamed()) paintNames(f, grid);
       f.dispose();
     }
     g.scale(1 / scale, 1 / scale);
