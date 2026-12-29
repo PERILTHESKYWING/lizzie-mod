@@ -37,6 +37,10 @@ final class AskTool implements StudyTool {
   private final WhyNot whyNot;
   private final AskAi ai;
   private final StudyAsk asks = new StudyAsk(this::failed);
+
+  /** The move asked about last. */
+  private String asked;
+
   private final ExecutorService talking =
       Executors.newSingleThreadExecutor(
           r -> {
@@ -59,7 +63,12 @@ final class AskTool implements StudyTool {
   private final StudyText connectAbout = StudyText.muted(StudyTexts.get("Study.ask.connect.about"));
   private final StudyButton connect;
 
+  /** The position asked about; null while another mode has the board. */
   private BoardHistoryNode node;
+
+  /** Who plays there; the user can change the turn. */
+  private boolean black;
+
   private WhyNot.Reason reason;
   private AskAi.Reply reply;
   private final List<AskSentence> shown = new ArrayList<>();
@@ -110,9 +119,15 @@ final class AskTool implements StudyTool {
 
   @Override
   public void opened() {
-    node = desk.game().current();
-    clear();
+    at(desk.game().current());
     lookForModel();
+  }
+
+  /** Goes to a position, where nothing was asked yet. */
+  private void at(BoardHistoryNode position) {
+    node = position;
+    black = position == null || position.getData().blackToPlay;
+    clear();
   }
 
   @Override
@@ -124,10 +139,8 @@ final class AskTool implements StudyTool {
 
   @Override
   public void boardChanged() {
-    BoardHistoryNode now = desk.game().current();
-    if (now == node) return;
-    node = now;
-    clear();
+    BoardHistoryNode now = desk.boardTaken() ? null : desk.game().current();
+    if (now != node || now != null && now.getData().blackToPlay != black) at(now);
   }
 
   /** Forgets the last answer: the board shows another position. */
@@ -150,7 +163,7 @@ final class AskTool implements StudyTool {
 
   private void failed(Throwable failure) {
     clear();
-    notice.failed(failure, () -> notice.hide());
+    notice.failed(failure, () -> ask(asked));
   }
 
   // A move on the board
@@ -160,13 +173,18 @@ final class AskTool implements StudyTool {
     if (node == null || node != desk.game().current()) return false;
     StudyQuery position = desk.query(node);
     String move = StudyQuery.name(y * position.width() + x, position.width(), position.height());
-    if (!WhyNot.isLegal(position, move)) return true;
+    if (WhyNot.isLegal(position, move)) ask(move);
+    return true;
+  }
+
+  private void ask(String move) {
+    asked = move;
+    StudyQuery position = desk.query(node);
     clear();
     desk.hideSuggestions(this, true); // the engine's own moves would stand among the answer's
     word.setText(StudyTexts.get("Study.ask.trying", move), StudyUi.MUTED);
     desk.drawing().stone(point(move), position.blackToMove(), null, 0).play(desk.boardArea());
     asks.ask(job -> whyNot.ask(position, move, job), this::found);
-    return true;
   }
 
   private void found(WhyNot.Reason found) {
@@ -309,12 +327,15 @@ final class AskTool implements StudyTool {
 
   void send() {
     String text = field.getText().trim();
+    if (!text.isEmpty() && send(text)) field.setText("");
+  }
+
+  private boolean send(String text) {
     AskModels.Talk model = talk;
-    if (text.isEmpty() || model == null || node == null) return;
+    if (model == null || node == null) return false;
     List<AskAi.Turn> before = List.copyOf(earlier);
     clear();
     earlier.addAll(before);
-    field.setText("");
     desk.hideSuggestions(this, true);
     word.setText(text, StudyUi.TEXT);
     line.setText(StudyTexts.get("Study.ask.thinking"), StudyUi.MUTED);
@@ -338,9 +359,10 @@ final class AskTool implements StudyTool {
           } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
           } catch (IOException | RuntimeException e) {
-            later(own, () -> notSaid(e));
+            later(own, () -> notSaid(text, e));
           }
         });
+    return true;
   }
 
   private void later(StudyEngine.Job own, Runnable then) {
@@ -388,14 +410,14 @@ final class AskTool implements StudyTool {
     StudyPanel.refresh(view);
   }
 
-  private void notSaid(Exception failure) {
+  private void notSaid(String text, Exception failure) {
     if (GameStudy.isCancelled(failure)) return;
     line.setVisible(false);
     desk.drawing().clear();
     desk.hideSuggestions(this, false);
     if (failure instanceof AskAi.NothingShown) {
       notice.show(StudyTexts.get("Study.ask.nothing"));
-    } else notice.failed(failure, notice::hide);
+    } else notice.failed(failure, () -> send(text));
   }
 
   /** Plays the line a sentence is about. */

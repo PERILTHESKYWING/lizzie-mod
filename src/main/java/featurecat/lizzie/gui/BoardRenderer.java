@@ -61,11 +61,8 @@ public class BoardRenderer {
   private int x, y;
   public int boardWidth = 1, boardHeight = 1;
   private int boardWSize, boardHSize;
-  public boolean emptyName = true;
-  public boolean changedName = false;
   // Where the players' names were last drawn; a click there shows or hides their win rates.
   private Rectangle playerNameBounds;
-  private boolean cachedShowCoords = false;
   private String cachedBoardStyle = "";
 
   private int scaledMarginWidth, availableWidth, squareWidth, stoneRadius;
@@ -93,7 +90,9 @@ public class BoardRenderer {
   private boolean cachedIsBigMargin = false;
   private CoordinateLabels coordinateLabels;
   private CoordinateLabels cachedCoordinateLabels;
-  private int cachedBoardWidth = 0, cachedBoardHeight = 0;
+  private int cachedBoardWidth = 0;
+  // what the pictures of the empty board and of the stones were drawn for
+  private List<Object> cachedLayout, cachedStonesLayout;
   private BufferedImage cachedStonesImage = emptyImage;
   private BufferedImage cachedStonesImagedraged = emptyImage;
   private MoveBlock moveBlock;
@@ -332,7 +331,7 @@ public class BoardRenderer {
       boolean forceWholeGameMoveEvaluation =
           Lizzie.frame.isWholeGameMoveEvaluationVisibleFor(displayNode);
       switch (moveOverlayOrder(
-          Lizzie.config.allowMoveNumber,
+          showsBranchNumbers() || Lizzie.frame.isTrying ? -1 : Lizzie.config.allowMoveNumber,
           Lizzie.frame.isInPlayMode(),
           EngineGamePresentation.current().playing(),
           effectiveMoveRankLimit,
@@ -420,7 +419,6 @@ public class BoardRenderer {
         g.drawImage(cachedStonesImagedraged, x, y, null);
       }
     }
-    cachedShowCoords = showCoordinates();
     EmptyBoardHint.paintOnMainBoard(
         g,
         !isIndependBoard && boardIndex == 0,
@@ -774,13 +772,6 @@ public class BoardRenderer {
       wr = resourceBundle.getString("BoardRenderer.noPureNetWinrate");
     }
     // "未计算胜率:"
-    if (emptyName) {
-      emptyName = false;
-      changedName = true;
-      Lizzie.frame.refresh();
-    }
-    emptyName = false;
-
     g0.setColor(Color.BLACK);
     drawStringBold(
         g0,
@@ -798,19 +789,8 @@ public class BoardRenderer {
     String black = info.getPlayerBlack();
     String white = info.getPlayerWhite();
     if (black.length() == 0 && white.length() == 0) {
-      if (!emptyName) {
-        emptyName = true;
-        changedName = true;
-        Lizzie.frame.refresh();
-      }
       return;
     }
-    if (emptyName) {
-      emptyName = false;
-      changedName = true;
-      Lizzie.frame.refresh();
-    }
-    emptyName = false;
 
     g0.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     String fontName = Lizzie.config.uiFontName;
@@ -875,12 +855,13 @@ public class BoardRenderer {
   }
 
   public void reDrawStoneAnyway() {
-    cachedIsBigMargin = !cachedIsBigMargin;
+    cachedStonesImage = emptyImage;
+    cachedShadow = null;
   }
 
   public void reCreateStoneImageAnyway() {
     themedStones = null;
-    cachedIsBigMargin = !cachedIsBigMargin;
+    reDrawStoneAnyway();
   }
 
   /**
@@ -890,12 +871,8 @@ public class BoardRenderer {
     int width = boardWidth;
     int height = boardHeight;
     // Draw the cached background image if frame size changes
-    if (cachedBackgroundImage.getWidth() != width
-        || cachedBackgroundImage.getHeight() != height
-        || cachedBoardWidth != boardWidth
-        || cachedBoardHeight != boardHeight
-        || changedName
-        || cachedShowCoords != showCoordinates()
+    if (cachedBoardWidth != boardWidth
+        || !layout().equals(cachedLayout)
         || !labels().equals(cachedCoordinateLabels)
         || !cachedBoardStyle.equals(Lizzie.config.boardStyle)
         || Lizzie.board.isForceRefresh()) {
@@ -904,9 +881,8 @@ public class BoardRenderer {
       preview.cancelPreview();
       clearPublishedPreview();
       drawUnimportantSuggCount = 101;
-      changedName = false;
       cachedBoardWidth = boardWidth;
-      cachedBoardHeight = boardHeight;
+      cachedLayout = layout();
       cachedBoardStyle = Lizzie.config.boardStyle;
       cachedCoordinateLabels = labels();
       Lizzie.board.setForceRefresh(false);
@@ -917,6 +893,7 @@ public class BoardRenderer {
 
       // Draw the wooden background
       drawWoodenBoard(g);
+      paint = ImageBuffers.pieces(cachedBackgroundImage);
       // Draw the lines
       g.setColor(Color.BLACK);
       BasicStroke borderStroke =
@@ -978,13 +955,7 @@ public class BoardRenderer {
               scaledMarginHeight * 4 / 10,
               coordinateLabel,
               labels);
-          if ((!Lizzie.config.showNameInBoard
-                  || (Lizzie.board != null
-                      && (Lizzie.board.getHistory().getGameInfo().getPlayerWhite().equals("")
-                          && Lizzie.board.getHistory().getGameInfo().getPlayerBlack().equals("")))
-                  || (Lizzie.config.isThinkingMode() && boardIndex == 2))
-              && (!Lizzie.frame.isShowingHeatmap || Lizzie.leelaz.isZen)
-              && (!Lizzie.frame.isShowingPolicy || Lizzie.leelaz.isKatago || Lizzie.leelaz.isZen)) {
+          if (showsBottomCoordinates()) {
             drawCoordinate(
                 g,
                 scaledMarginWidth + squareWidth * i,
@@ -1027,6 +998,32 @@ public class BoardRenderer {
 
     g0.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_OFF);
     g0.drawImage(cachedBackgroundImage, x, y, null);
+  }
+
+  /** Everything the pictures of the board and of its stones depend on, but theme and position. */
+  private List<Object> layout() {
+    return List.of(
+        boardWidth,
+        boardHeight,
+        scaledMarginWidth,
+        squareWidth,
+        Board.boardWidth,
+        Board.boardHeight,
+        showCoordinates(),
+        showsBottomCoordinates(),
+        Lizzie.config.useIinCoordsName,
+        Lizzie.config.useFoxStyleCoords,
+        Lizzie.config.useNumCoordsFromTop,
+        Lizzie.config.useNumCoordsFromBottom);
+  }
+
+  /** The names or the raw network's numbers take the place of the coordinates below the board. */
+  private boolean showsBottomCoordinates() {
+    return (!Lizzie.config.showNameInBoard
+            || isEmptyName()
+            || (Lizzie.config.isThinkingMode() && boardIndex == 2))
+        && (!Lizzie.frame.isShowingHeatmap || Lizzie.leelaz.isZen)
+        && (!Lizzie.frame.isShowingPolicy || Lizzie.leelaz.isKatago || Lizzie.leelaz.isZen);
   }
 
   /**
@@ -1154,10 +1151,6 @@ public class BoardRenderer {
 
   public void removeKataEstimateImage() { // nothing to draw: the shared empty image
     kataEstimateImage = emptyImage;
-  }
-
-  public static int roundToInt(double number) {
-    return (int) round(number);
   }
 
   public boolean shouldShowCountBlockBelow() {
@@ -1327,11 +1320,11 @@ public class BoardRenderer {
   /** Draw the stones. We cache the image for a performance boost. */
   public void drawStones(BoardData data, Stone[] stones) {
     // draw a new image if frame size changes or board state changes
-    if (cachedStonesImage.getWidth() != boardWidth
-        || cachedStonesImage.getHeight() != boardHeight
+    if (cachedStonesImage == emptyImage
+        || !layout().equals(cachedStonesLayout)
         || cachedDisplayedBranchLength != displayedBranchLength
-        || !cachedZhash.equals(data.zobrist)
-        || cachedShowCoords != showCoordinates()) {
+        || !cachedZhash.equals(data.zobrist)) {
+      cachedStonesLayout = layout();
       cachedZhash = data.zobrist.clone();
       cachedStonesImage = ImageBuffers.blank(cachedStonesImage, boardWidth, boardHeight);
       cachedStonesShadowImage =
@@ -1495,7 +1488,11 @@ public class BoardRenderer {
                 boardIndex != 1 && shouldShowPreviousBestMoves()
                     ? Lizzie.board.getHistory().getCurrentHistoryNode().previous().orElse(null)
                     : Lizzie.frame.getDisplayNode());
-    if (capture == null) {
+    if (capture
+        == null) { // the start of an engine game that shows the candidates of the move before
+      bestMoves = new ArrayList<>();
+      estimateArray = null;
+      preEstimateArray = null;
       clearBranch();
       return null;
     }
@@ -1851,6 +1848,11 @@ public class BoardRenderer {
     if (!branchOpt.isPresent()) unimportantLayers.draw(g, unImportantSugg, x, y);
   }
 
+  private static boolean showsBranchNumbers() {
+    return Lizzie.config.showMoveAllInBranch
+        && !Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk();
+  }
+
   /** Draw move numbers and/or mark the last played move */
   private void drawMoveNumbers(Graphics2D g) {
     VariationPreviewGenerator.Result visible = preview.published();
@@ -1866,11 +1868,9 @@ public class BoardRenderer {
     if (data.isSnapshotNode()) {
       return;
     }
-    boolean showAllinBranch = false;
-    if (Lizzie.config.showMoveAllInBranch
-        && !Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()) {
-      showAllinBranch = true;
-    } else if (Lizzie.config.allowMoveNumber == 0
+    boolean showAllinBranch = showsBranchNumbers();
+    if (!showAllinBranch
+        && Lizzie.config.allowMoveNumber == 0
         && !branchOpt.isPresent()
         && !Lizzie.frame.isTrying) {
       if (lastMoveOpt.isPresent()) {
@@ -2438,9 +2438,9 @@ public class BoardRenderer {
           }
           boolean isBestMove = bestMoves.get(0) == move;
           boolean hasMaxWinrate = move.winrate == maxWinrate;
+          // In an engine game these can be the candidates of the move before, of the other side.
           boolean flipWinrate =
-              Lizzie.config.winrateAlwaysBlack
-                  && !Lizzie.frame.getDisplayNode().getData().blackToPlay;
+              Lizzie.config.winrateAlwaysBlack && blackToPlay == shouldShowPreviousBestMoves();
           double fraction = 0;
           float percentPlayouts = (float) move.allocationRatio(maxPlayouts);
           int[] coords = coordsOpt.get();
@@ -2528,22 +2528,13 @@ public class BoardRenderer {
             } else {
               if (!hasBackground || isMouseOver) {
                 if (!needSkipNumbers) {
-                  if (isFancyBoard) {
-                    g.setPaint(paint);
-                    Composite comp = g.getComposite();
-                    if (percentPlayouts < 0.05 && !isMouseOver && !needShow) {
-                      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
-                    }
-                    fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
-                    g.setComposite(comp);
-                  } else {
-                    g.setColor(noFancyColor);
-                    Composite comp = g.getComposite();
-                    if (percentPlayouts < 0.05)
-                      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
-                    fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
-                    g.setComposite(comp);
+                  g.setPaint(ImageBuffers.pieces(paint, x, y));
+                  Composite comp = g.getComposite();
+                  if (percentPlayouts < 0.05 && !isMouseOver && !needShow) {
+                    g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
                   }
+                  fillCircle(g, suggestionX, suggestionY, stoneRadius + 1);
+                  g.setComposite(comp);
                 }
                 boolean isOnNext = isOnNext(coords);
                 g.setColor(color);
@@ -2705,7 +2696,10 @@ public class BoardRenderer {
     String[] texts = {
       String.format(Locale.ENGLISH, "%.1f", roundedWinrate),
       Utils.getPlayoutsString(playouts),
-      Utils.convertScoreToString(scoreLead, bestScoreLead)
+      Utils.convertScoreToString(
+          scoreLead,
+          bestScoreLead,
+          Lizzie.board.getHistory().isBlacksTurn() != shouldShowPreviousBestMoves())
     };
     Color[] colors = {winrateColor, playoutsColor, scoreLeadColor};
     List<Integer> fields = new ArrayList<>();
@@ -3280,20 +3274,11 @@ public class BoardRenderer {
   }
 
   private void drawCircleBackground(Graphics2D g, int moveX, int moveY) {
-    // TODO Auto-generated method stub
-    if (isFancyBoard) {
-      g.setPaint(paint);
-      Composite comp = g.getComposite();
-      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
-      fillCircle(g, moveX, moveY, stoneRadius + 1);
-      g.setComposite(comp);
-    } else {
-      g.setColor(noFancyColor);
-      Composite comp = g.getComposite();
-      g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
-      fillCircle(g, moveX, moveY, stoneRadius + 1);
-      g.setComposite(comp);
-    }
+    g.setPaint(ImageBuffers.pieces(paint, x, y));
+    Composite comp = g.getComposite();
+    g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, 0.8f));
+    fillCircle(g, moveX, moveY, stoneRadius + 1);
+    g.setComposite(comp);
   }
 
   private boolean notEnoughSuggestionAt(
@@ -3302,7 +3287,6 @@ public class BoardRenderer {
       List<MoveData> bestMoves,
       BoardHistoryNode displayNode,
       BoardHistoryNode nextMoveNode) {
-    // TODO Auto-generated method stub
     if (bestMoves.isEmpty()) return true;
     if ((displayNode.getData().blackToPlay && Lizzie.config.showBlackCandidates)
         || (!displayNode.getData().blackToPlay && Lizzie.config.showWhiteCandidates)) {
@@ -3324,7 +3308,6 @@ public class BoardRenderer {
   }
 
   private void drawNextBlunderFirstMove(Graphics2D g) {
-    // TODO Auto-generated method stub
     int moveX = x + scaledMarginWidth + squareWidth * nextMoveX;
     int moveY = y + scaledMarginHeight + squareHeight * nextMoveY;
     boolean blackToPlay = Lizzie.frame.getDisplayNode().getData().blackToPlay;
@@ -3414,7 +3397,6 @@ public class BoardRenderer {
       double score,
       boolean isGoodMove,
       double curMaxScore) {
-    // TODO Auto-generated method stub
     fillCircle(g, moveX, moveY, stoneRadius + 1);
     g.setStroke(new BasicStroke(Math.max(stoneRadius / 7f, 2f)));
     g.setColor(color);
@@ -3474,7 +3456,7 @@ public class BoardRenderer {
     } else if (Lizzie.config.showScoremeanInSuggestion) {
       showBlunderWinrate = false;
       showBlunderScore = true;
-      nextBlunderScore = String.format(Locale.ENGLISH, "%.1f", score);
+      nextBlunderScore = Utils.convertScoreToString(score, curMaxScore);
       drawString(
           g,
           moveX,
@@ -3551,12 +3533,12 @@ public class BoardRenderer {
       }
 
       if (Lizzie.config.theme.isUsingCustomBoardImage()) {
-        drawCoverTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight, true);
+        drawCoverTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight);
         // A light overlay helps user-supplied photos behave like a usable board texture.
         g.setColor(new Color(0, 0, 0, 50));
         g.fillRect(0, 0, boardWidth, boardHeight);
       } else {
-        drawTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight, true);
+        drawTextureImage(g, cachedBoardImage, 0, 0, boardWidth, boardHeight);
         ThemedStones.paintBoardFalloff(g, boardWidth, boardHeight, themedStones().falloff());
       }
 
@@ -3792,11 +3774,7 @@ public class BoardRenderer {
   private void drawCapturedStone(
       Graphics2D g, int centerX, int centerY, Stone stone, boolean isDarker) {
     if (isDarker) {
-      if (isFancyBoard) {
-        g.setPaint(paint);
-      } else {
-        g.setColor(noFancyColor);
-      }
+      g.setPaint(paint);
       g.fillOval(
           centerX - stoneRadius, centerY - stoneRadius, 2 * stoneRadius + 1, 2 * stoneRadius + 1);
     }
@@ -3847,23 +3825,17 @@ public class BoardRenderer {
     cachedBoardImage = emptyImage;
     cachedBackgroundImage = emptyImage;
     cachedBoardWidth = 0;
-    cachedBoardHeight = 0;
   }
 
   /** Draw texture image */
   public void drawTextureImage(
-      Graphics2D g, BufferedImage img, int x, int y, int width, int height, boolean createPaint) {
-    if (createPaint) {
-      if (paint == null || paint.getImage() != img) {
-        paint = new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight()));
-      }
-      g.setPaint(paint);
-    } else g.setPaint(new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight())));
+      Graphics2D g, BufferedImage img, int x, int y, int width, int height) {
+    g.setPaint(new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight())));
     g.fillRect(x, y, width, height);
   }
 
   private void drawCoverTextureImage(
-      Graphics2D g, BufferedImage img, int x, int y, int width, int height, boolean createPaint) {
+      Graphics2D g, BufferedImage img, int x, int y, int width, int height) {
     if (img == null || img.getWidth() <= 0 || img.getHeight() <= 0 || width <= 0 || height <= 0) {
       return;
     }
@@ -3875,9 +3847,6 @@ public class BoardRenderer {
     double drawY = y + (height - drawHeight) / 2.0;
     TexturePaint coverPaint =
         new TexturePaint(img, new Rectangle2D.Double(drawX, drawY, drawWidth, drawHeight));
-    if (createPaint) {
-      paint = coverPaint;
-    }
     g.setPaint(coverPaint);
     g.fill(new Rectangle(x, y, width, height));
   }
@@ -4208,13 +4177,13 @@ public class BoardRenderer {
     if (this.boardWidth != boardWidth
         || this.boardHeight != boardHeight
         || boardWSize != Board.boardWidth
-        || boardHSize != Board.boardHeight) {
+        || boardHSize != Board.boardHeight
+        || isBigMargin != cachedIsBigMargin
+        || labelsChanged) {
       this.boardWidth = boardWidth;
       this.boardHeight = boardHeight;
       boardWSize = Board.boardWidth;
       boardHSize = Board.boardHeight;
-      setupSizeParameters(isBigMargin);
-    } else if (isBigMargin != cachedIsBigMargin || labelsChanged) {
       cachedIsBigMargin = isBigMargin;
       setupSizeParameters(isBigMargin);
     }
@@ -4354,8 +4323,6 @@ public class BoardRenderer {
   public boolean isShowingBranch() {
     return isShowingBranch;
   }
-
-  public void notShowingBranch() {}
 
   public void setDisplayedBranchLength(int n) {
     boolean changed;

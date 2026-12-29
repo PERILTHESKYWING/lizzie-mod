@@ -3,6 +3,8 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.proverbs.Proverb;
 import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.proverbs.Shape;
+import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.GameMoves;
 import featurecat.lizzie.study.LocalLine;
@@ -60,6 +62,14 @@ final class ProverbTool implements StudyTool {
   private boolean all;
   private boolean open;
   private StudyMoveRow chosen;
+
+  /** What the open row is about. */
+  private GameMoves.Played reading;
+
+  /** The game noted last, and its name then: it may go on under another one. */
+  private BoardHistoryNode notedRoot;
+
+  private String noted;
 
   ProverbTool(StudyDesk desk) {
     this.desk = desk;
@@ -160,29 +170,49 @@ final class ProverbTool implements StudyTool {
     ProblemListSnapshot problems = desk.game().problems();
     boolean running = problems != null && problems.analysisRunning;
     List<GameMoves.Played> mistakes = GameMoves.mistakes(moves);
+    boolean partial = !running && root != null && GameMoves.isPartial(root, black(), moves);
     StringBuilder state = new StringBuilder().append(running).append(moves.isEmpty());
+    state.append(partial);
     for (GameMoves.Played p : mistakes) {
       state.append(' ').append(p.move().number()).append(p.move().played()).append(p.move().best());
     }
     if (state.toString().equals(seen)) return;
     seen = state.toString();
     found = moves.isEmpty() ? List.of() : find(mistakes);
-    if (!running && !moves.isEmpty()) {
-      Map<Proverb, Found> kinds = new EnumMap<>(Proverb.class);
-      for (Found f : found) kinds.put(f.proverb(), f);
-      desk.proverbs().note(name(moves), kinds.keySet());
-    }
+    if (!running && !partial && !moves.isEmpty()) note();
     if (all) showBook();
-    else showGame(running, moves.isEmpty());
+    else if (reading != null && marks.isShown() && shown(reading) == null) {
+      seen = ""; // the search there forgives the move: its row stays while it is read
+    } else showGame(running, partial || moves.isEmpty());
   }
 
-  /** The game and the player, the same whenever it is opened again. */
-  private String name(List<GameMoves.Played> moves) {
-    StringBuilder name = new StringBuilder(black() ? "B" : "W");
-    for (GameMoves.Played p : moves.subList(0, Math.min(40, moves.size()))) {
-      name.append(p.move().number()).append(p.move().played());
+  private void note() {
+    Map<Proverb, Found> kinds = new EnumMap<>(Proverb.class);
+    for (Found f : found) kinds.put(f.proverb(), f);
+    String name = name();
+    // A game that went on since is still the same one, and each side has a name of its own.
+    boolean on = root == notedRoot && noted.charAt(0) == name.charAt(0);
+    desk.proverbs().note(name.substring(1), kinds.keySet(), on ? noted.substring(1) : null);
+    notedRoot = root;
+    noted = name;
+  }
+
+  /**
+   * The side, and a name of the game and the player: the same whenever it is opened again, however
+   * much of it is analysed.
+   */
+  private String name() {
+    String side = black() ? "B" : "W";
+    StringBuilder name = new StringBuilder(side);
+    int moves = 0;
+    for (BoardHistoryNode at = root; at.next().isPresent() && moves < 40; at = at.next().get()) {
+      BoardData after = at.next().get().getData();
+      if (at.getData().blackToPlay != black() || after.lastMove.isEmpty()) continue;
+      int[] point = after.lastMove.get();
+      name.append(after.moveNumber).append(Board.convertCoordinatesToName(point[0], point[1]));
+      moves++;
     }
-    return Long.toString(hash(name), 36);
+    return side + Long.toString(hash(name), 36);
   }
 
   private static long hash(CharSequence text) { // FNV-1a
@@ -218,8 +248,26 @@ final class ProverbTool implements StudyTool {
 
   // The pages
 
+  /** The moves of a saying that have a row, the biggest mistakes. */
+  private static List<GameMoves.Played> most(Found found) {
+    return found.moves().subList(0, Math.min(3, found.moves().size()));
+  }
+
+  /** The move of the game that {@code played} is, as it is in the list now, or null. */
+  private GameMoves.Played shown(GameMoves.Played played) {
+    for (Found f : found.subList(0, Math.min(MOST, found.size()))) {
+      for (GameMoves.Played p : most(f)) if (p.before() == played.before()) return p;
+    }
+    return null;
+  }
+
+  /**
+   * @param unread less than half of the moves are analysed
+   */
   private void showGame(boolean running, boolean unread) {
-    choose(null, null);
+    GameMoves.Played read = reading;
+    GameMoves.Played still = read == null ? null : shown(read);
+    if (still == null) choose(null, null);
     list.clear();
     if (unread && !running) {
       notice.show(
@@ -235,9 +283,11 @@ final class ProverbTool implements StudyTool {
     for (Found f : found.subList(0, Math.min(MOST, found.size()))) {
       list.put(saying(f.proverb()), 26);
       boolean first = true;
-      for (GameMoves.Played p : f.moves().subList(0, Math.min(3, f.moves().size()))) {
-        list.put(row(p), first ? 6 : 0);
+      for (GameMoves.Played p : most(f)) {
+        StudyMoveRow row = row(p);
+        list.put(row, first ? 6 : 0);
         first = false;
+        if (p == still) keepOpen(row, p, read);
       }
     }
     StudyPanel.refresh(list);
@@ -259,9 +309,19 @@ final class ProverbTool implements StudyTool {
     return row[0];
   }
 
+  /** Puts {@code row} in the place of the open one, which was made anew. */
+  private void keepOpen(StudyMoveRow row, GameMoves.Played played, GameMoves.Played before) {
+    chosen = row;
+    reading = played;
+    row.setOpen(true);
+    if (!marks.isShown() || played.move().best().equals(before.move().best())) return;
+    marks.show(played.before(), null, played.move().best(), () -> showAnswer(played));
+  }
+
   private void choose(StudyMoveRow row, GameMoves.Played played) {
     if (chosen != null) chosen.setOpen(false);
     chosen = row == chosen ? null : row;
+    reading = chosen == null ? null : played;
     if (chosen == null) {
       marks.clear();
       return;

@@ -77,11 +77,7 @@ public class GtpConsolePane extends JDialog {
             && Lizzie.config.persistedUi.optJSONArray("gtp-console-position").length() == 4;
     if (persisted) {
       JSONArray pos = Lizzie.config.persistedUi.getJSONArray("gtp-console-position");
-      this.setBounds(pos.getInt(0), pos.getInt(1), pos.getInt(2), pos.getInt(3));
-      Dimension screensize = Toolkit.getDefaultToolkit().getScreenSize();
-      int width = (int) screensize.getWidth();
-      int height = (int) screensize.getHeight();
-      if (pos.getInt(0) >= width || pos.getInt(1) >= height) this.setLocation(0, 0);
+      setBounds(WindowPlace.onScreen(pos, 0));
     } else {
       Dimension screensize = Toolkit.getDefaultToolkit().getScreenSize();
       setBounds((int) screensize.getWidth() - 400, (int) screensize.getHeight() - 700, 400, 650);

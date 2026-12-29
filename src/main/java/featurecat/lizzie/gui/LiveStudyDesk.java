@@ -29,6 +29,8 @@ import featurecat.lizzie.util.Utils;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Taskbar;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -77,7 +79,9 @@ final class LiveStudyDesk implements StudyDesk {
     this.config = config;
     this.game = new LiveGrillMeHost(frame, board, boardEngine, config);
     this.settings = new StudySettings(config);
-    drawing.over(p -> game.occupied(p % game.boardWidth(), p / game.boardWidth()));
+    drawing
+        .over(p -> game.occupied(p % game.boardWidth(), p / game.boardWidth()))
+        .at(this::boardArea);
     this.engine = new StudyEngine(() -> start(config.get()));
     this.lens = new HumanLens(engine, folder().resolve("human-views.jsonl"));
     this.myGames = new MyGames(folder().resolve("fox"), new FoxImportSource(), engine);
@@ -241,6 +245,22 @@ final class LiveStudyDesk implements StudyDesk {
   }
 
   @Override
+  public void onRoom(Runnable moved) {
+    frame.mainPanel.addComponentListener(
+        new ComponentAdapter() {
+          @Override
+          public void componentResized(ComponentEvent event) {
+            moved.run();
+          }
+
+          @Override
+          public void componentMoved(ComponentEvent event) {
+            moved.run();
+          }
+        });
+  }
+
+  @Override
   public StudyQuery query(BoardHistoryNode node) {
     return StudyQuery.of(
         AnalysisRequestBuilder.buildRequest("study", node, 1, false, false, false));
@@ -379,7 +399,7 @@ final class LiveStudyDesk implements StudyDesk {
 
   @Override
   public boolean grill(List<StudyMove> mistakes) {
-    if (mistakes.isEmpty() || frame.grillMePanel == null) return false;
+    if (mistakes.isEmpty() || frame.grillMePanel == null || GameEditGuard.gameFirst()) return false;
     List<GrillPuzzle> puzzles =
         mistakes.stream()
             .map(

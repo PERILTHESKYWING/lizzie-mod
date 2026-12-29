@@ -1,10 +1,45 @@
 package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import featurecat.lizzie.analysis.MoveData;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CandidateTableTextTest {
+  @Test
+  void theMovePlayedDoesNotTakeAwayFromTheOtherMovesShares() {
+    MoveData best = move("Q16", 800);
+    MoveData second = move("D4", 200);
+    List<MoveData> searched = List.of(best, second);
+    // The position after D4 was searched for itself: that is what its row tells, not a share.
+    MoveData played = move("D4", 5000);
+    played.isNextMove = true;
+
+    assertEquals("80.0", CandidateTableText.share(best, searched));
+    assertEquals("20.0", CandidateTableText.share(second, searched));
+    assertEquals("20.0", CandidateTableText.share(played, searched));
+    assertEquals("0.0", CandidateTableText.share(move("K10", 5000), searched));
+  }
+
+  @Test
+  void theMarkOfTheMovePlayedGoesWhenTheGameGoesOnElsewhere() {
+    MoveData best = move("Q16", 800);
+    best.isNextMove = true;
+
+    assertEquals(List.of(best), CandidateTableText.rows(List.of(best)));
+    assertFalse(best.isNextMove);
+    assertEquals(0, CandidateTableText.rows(null).size());
+  }
+
+  private static MoveData move(String coordinate, int visits) {
+    MoveData move = new MoveData();
+    move.coordinate = coordinate;
+    move.playouts = visits;
+    return move;
+  }
+
   @Test
   void playedMoveShowsItsValueThenTheGapToTheBestMove() {
     assertEquals("99.2 ↓0.1", CandidateTableText.valueWithDifference(99.2, -0.1));

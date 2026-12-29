@@ -851,7 +851,10 @@ class EngineGameModuleContractTest {
 
       assertInstanceOf(EngineGameSnapshot.Idle.class, Lizzie.engineGame.current());
       assertNull(Lizzie.engineGame.transaction());
-      assertEquals(EngineGameChromeTransition.Kind.LATER_GAME_FAILED, chrome.lastKind());
+      // The settings from before the game come back on a thread of their own, before or after this.
+      List<EngineGameChromeTransition.Kind> kinds = chrome.kinds();
+      kinds.removeIf(kind -> kind == EngineGameChromeTransition.Kind.PARAMETERS_CHANGED);
+      assertEquals(EngineGameChromeTransition.Kind.LATER_GAME_FAILED, kinds.get(kinds.size() - 1));
       assertEquals(List.of(), observer.failures);
     } finally {
       Lizzie.engineGame.replaceChromeForTest(null);
@@ -1318,7 +1321,7 @@ class EngineGameModuleContractTest {
   }
 
   private static final class RecordingChrome implements EngineGameChrome {
-    private final List<EngineGameChromeTransition> events = new ArrayList<>();
+    private final List<EngineGameChromeTransition> events = new CopyOnWriteArrayList<>();
 
     @Override
     public void publish(EngineGameChromeTransition transition) {

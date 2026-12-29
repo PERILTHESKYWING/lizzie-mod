@@ -1,6 +1,8 @@
 package featurecat.lizzie.gui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.Config;
@@ -12,8 +14,10 @@ import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Zobrist;
+import featurecat.lizzie.training.GrillPicker;
 import java.lang.reflect.Field;
 import java.util.List;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,6 +121,33 @@ class LiveGrillMeHostTest {
 
     host.restoreAnalysis();
     assertFalse(second.pondering, "nobody else asked for this analysis");
+  }
+
+  @Test
+  void aGameAgainstTheEngineOwnsTheBoard() {
+    assertFalse(host.gameOnBoard());
+    frame.isPlayingAgainstLeelaz = true;
+    assertTrue(host.gameOnBoard());
+    frame.isPlayingAgainstLeelaz = false;
+    frame.isAnaPlayingAgainstLeelaz = true;
+    assertTrue(host.gameOnBoard());
+  }
+
+  @Test
+  void closingTheAppEndsTheRoundBeforeTheGameIsSaved() throws Exception {
+    GrillMeControllerTest.FakeHost game = new GrillMeControllerTest.FakeHost();
+    GrillMeController controller = new GrillMeController(game);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          frame.grillMePanel = new GrillMePanel(controller);
+          controller.start(GrillPicker.Side.WHITE);
+          controller.answer(9, 9);
+          assertEquals(2, game.first.getVariations().size());
+          frame.shutdownHumanSlPreparation();
+          assertEquals(1, game.first.getVariations().size(), "the try is not in the record");
+          assertSame(game.first, game.current);
+        });
+    assertFalse(controller.isOpen());
   }
 
   /** An engine that is loaded and only knows whether it ponders. */

@@ -94,6 +94,18 @@ class ExplorerUiV3Test {
   }
 
   @Test
+  void aNameThatEndsInANumberIsKeptWhenTheFilterIsOpenedAgain() {
+    OpeningDatabase.Facets none =
+        new OpeningDatabase.Facets(Map.of(), Map.of(), Map.of("Cup (3)", 4), Map.of(), 4);
+    OpeningFilterDialog d =
+        new OpeningFilterDialog(
+            none, new OpeningFilterDialog.Choice("", "", "Cup (3)", 0, 0), k -> k);
+    assertEquals("Cup (3)", d.read().event());
+    d.event.setSelectedItem("Cup (3)  (4)");
+    assertEquals("Cup (3)", d.read().event());
+  }
+
+  @Test
   void gamesWindowExplainsMissingRecords() {
     GameMetadata m =
         new GameMetadata("a", "b", "", "", "", "", "", "", "", 19, 19, "", Double.NaN, 0, "f.sgf");

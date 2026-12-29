@@ -515,23 +515,9 @@ public class SetKataEngines extends JDialog {
     //  if (Lizzie.config.chkKataEngineWRN || Lizzie.config.autoLoadKataEngineWRN)
     txtWRN.setText(Lizzie.config.txtKataEngineWRN);
 
-    if (Lizzie.config.showWRNInMenu) {
-      chkWRNInMenu.setSelected(true);
-      // txtWRN.setEnabled(false);
-      //   chkAutoLoadWRN.setEnabled(false);
-      //   chkEditWRN.setEnabled(false);
-    } else {
-      chkWRNInMenu.setSelected(false);
-    }
+    chkWRNInMenu.setSelected(TopBarGroup.BREADTH.shown(topToolbar(), Lizzie.config.showWRNInMenu));
 
-    if (Lizzie.config.showPDAInMenu) {
-      chkPDAInMenu.setSelected(true);
-      //    txtPDA.setEnabled(false);
-      //    chkAutoLoadPDA.setEnabled(false);
-      //    chkEditPDA.setEnabled(false);
-    } else {
-      chkPDAInMenu.setSelected(false);
-    }
+    chkPDAInMenu.setSelected(TopBarGroup.PDA.shown(topToolbar(), Lizzie.config.showPDAInMenu));
 
     //   if (Lizzie.config.chkKataEngineRPT || Lizzie.config.autoLoadKataEngineRPT)
     //  txtRPT.setText(Lizzie.config.txtKataEngineRPT);
@@ -831,6 +817,10 @@ public class SetKataEngines extends JDialog {
     return edit.isSelected() + " " + value.getText();
   }
 
+  private static TopHeaderPanel topToolbar() {
+    return Lizzie.frame == null ? null : Lizzie.frame.topPanel;
+  }
+
   /**
    * Saves only edited parameters; unedited copies never overwrite newer runtime or startup values.
    */
@@ -843,10 +833,10 @@ public class SetKataEngines extends JDialog {
     boolean validWrn = OrdinaryBreadth.validDraft(txtWRN.getText());
     boolean applyWrn =
         !engineGame && !wrnDraft.equals(loadedWrn) && (!chkEditWRN.isSelected() || validWrn);
-    Lizzie.config.showWRNInMenu = chkWRNInMenu.isSelected();
+    Lizzie.config.showWRNInMenu = TopBarGroup.BREADTH.set(topToolbar(), chkWRNInMenu.isSelected());
     Lizzie.config.uiConfig.put("show-wrn-in-menu", Lizzie.config.showWRNInMenu);
 
-    Lizzie.config.showPDAInMenu = chkPDAInMenu.isSelected();
+    Lizzie.config.showPDAInMenu = TopBarGroup.PDA.set(topToolbar(), chkPDAInMenu.isSelected());
     Lizzie.config.uiConfig.put("show-pda-in-menu", Lizzie.config.showPDAInMenu);
 
     if (!isPdaEngine) {

@@ -9,11 +9,13 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -23,6 +25,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -54,12 +57,22 @@ public final class OpeningDatabase {
   private static final int SEGMENT_MAGIC = 0x4C5A4F45; // "LZOE"
   private static final int MERGE_THRESHOLD = 8;
   private static final String RECORDS = "records.bin";
+  private static final String LIBRARY = "library.json";
+
+  /** Files nothing names are only taken away after so long: another copy may be writing them. */
+  private static final long LEFTOVER_MILLIS = 60 * 60 * 1000L;
 
   /** Begins the source of a game that came from Fox: "fox:account:id". */
   private static final String FOX = "fox:";
 
   /** Games shorter than this are never merged: short identical games can be different games. */
   public static final int MIN_DUPLICATE_MOVES = SgfGameIndexer.PREFIX_MOVES;
+
+  /**
+   * Moves that tell a game from every other when the players are the same as well; see {@link
+   * #MIN_DUPLICATE_MOVES}.
+   */
+  private static final int MIN_SURE_MOVES = 30;
 
   private static final int DEDUP_VERSION = 2;
 
@@ -175,6 +188,11 @@ public final class OpeningDatabase {
 
   private boolean dirtyGames;
 
+  /** What library.json held when it was read or written here last, and what its file was like. */
+  private String known;
+
+  private String knownFile = "";
+
   // Filter cache.
   private OpeningFilter cachedFilter;
   private int cachedGeneration = -1;
@@ -187,8 +205,17 @@ public final class OpeningDatabase {
   /** Opens (or creates) the database in {@code dir}. Damaged files are reported, never deleted. */
   public static OpeningDatabase open(Path dir) throws IOException {
     Files.createDirectories(dir);
-    OpeningDatabase db = new OpeningDatabase(dir);
-    db.load();
+    OpeningDatabase db = null;
+    for (int tries = 1; db == null; tries++) {
+      OpeningDatabase now = new OpeningDatabase(dir);
+      try {
+        now.load();
+        db = now;
+      } catch (IOException e) {
+        // another copy of the app put new files in the place of those that were being read
+        if (tries == 3 || !now.changedOutside()) throw e;
+      }
+    }
     if (db.dedupVersion < DEDUP_VERSION) {
       db.removeDuplicateGames(MIN_DUPLICATE_MOVES);
     }
@@ -198,6 +225,39 @@ public final class OpeningDatabase {
 
   public Path directory() {
     return dir;
+  }
+
+  /** Changes with the games: which there are, where they belong and what is known of them. */
+  int generation() {
+    return generation;
+  }
+
+  /**
+   * Whether another copy of the app wrote the library since this one read or wrote it. What is in
+   * memory here is old then: writing it would throw away what the other one took in.
+   */
+  boolean changedOutside() {
+    Path library = dir.resolve(LIBRARY);
+    try {
+      String file = state(library);
+      if (file.isEmpty() || file.equals(knownFile)) return false;
+      if (!Files.readString(library, StandardCharsets.UTF_8).equals(known)) return true;
+      knownFile = file;
+      return false;
+    } catch (IOException e) {
+      return false; // it is being replaced: seen the next time
+    }
+  }
+
+  private static String state(Path file) throws IOException {
+    if (!Files.exists(file)) return "";
+    return Files.getLastModifiedTime(file).toMillis() + ":" + Files.size(file);
+  }
+
+  private void checkOwn() throws IOException {
+    if (changedOutside()) {
+      throw new IOException("another open copy of the app changed the library; please try again");
+    }
   }
 
   // ---------------------------------------------------------------- collections
@@ -220,6 +280,7 @@ public final class OpeningDatabase {
     if (clean.isEmpty()) throw new IllegalArgumentException("Collection name is empty");
     Integer existing = collectionNamed(clean);
     if (existing != null) return existing;
+    checkOwn();
     int id = nextCollectionId++;
     collectionNames.put(id, clean);
     writeLibrary();
@@ -234,6 +295,7 @@ public final class OpeningDatabase {
     if (existing != null && existing != id) {
       throw new IllegalArgumentException("Another collection has this name");
     }
+    checkOwn();
     collectionNames.put(id, clean);
     writeLibrary();
   }
@@ -365,11 +427,7 @@ public final class OpeningDatabase {
 
   /** The same game came again: what only the other copy says of it stays known. */
   private void knownFrom(GameEntry e, GameMetadata other) {
-    GameMetadata m = e.metadata;
-    boolean nameless = m.blackPlayer().isEmpty() && m.whitePlayer().isEmpty();
-    GameMetadata named = nameless ? other : m;
-    String result = m.result().isEmpty() ? other.result() : m.result();
-    m = m.withPlayers(named.blackPlayer(), named.whitePlayer(), result);
+    GameMetadata m = e.metadata.filledFrom(other);
     LocalDate today = LocalDate.now();
     if (GameDates.day(m.date(), GameDates.Order.YMD, today) == null
         && GameDates.day(other.date(), GameDates.Order.YMD, today) != null) {
@@ -401,7 +459,7 @@ public final class OpeningDatabase {
       describe(g.id, g.metadata.withDate(date));
     }
     datesVersion = DATES_VERSION;
-    if (!Files.exists(dir.resolve("library.json"))) return; // nothing to write about yet
+    if (!Files.exists(dir.resolve(LIBRARY))) return; // nothing to write about yet
     commit();
   }
 
@@ -444,6 +502,7 @@ public final class OpeningDatabase {
 
   /** Writes pending games as a new index segment, then the games file and the library. */
   public void commit() throws IOException {
+    checkOwn();
     if (!pendingFills.isEmpty() && pendingGames.isEmpty()) appendRecords();
     if (!pendingGames.isEmpty()) {
       appendRecords();
@@ -458,7 +517,7 @@ public final class OpeningDatabase {
       segments.clear();
       segments.add(merged);
       writeAll();
-      for (Segment s : old) Files.deleteIfExists(dir.resolve(s.name));
+      for (Segment s : old) discard(s.name);
       return;
     }
     writeAll();
@@ -468,13 +527,23 @@ public final class OpeningDatabase {
     pendingLinks.clear();
     if (dirtyGames || gamesFile == null) {
       String previous = gamesFile;
-      gamesFile = "games-" + (nextFileNumber++) + ".jsonl";
-      writeGames(dir.resolve(gamesFile));
+      String next = "games-" + (nextFileNumber++) + ".jsonl";
+      writeGames(dir.resolve(next));
+      gamesFile = next; // only now: a library naming a file that is not there never opens again
       writeLibrary();
-      if (previous != null) Files.deleteIfExists(dir.resolve(previous));
+      if (previous != null) discard(previous);
       dirtyGames = false;
     } else {
       writeLibrary();
+    }
+  }
+
+  /** Deletes a file nothing names any more; one that is held open goes at a later start. */
+  private void discard(String name) {
+    try {
+      Files.deleteIfExists(dir.resolve(name));
+    } catch (IOException e) {
+      LOGGER.info("Old opening index file {} stays for now: {}", name, e.toString());
     }
   }
 
@@ -487,8 +556,9 @@ public final class OpeningDatabase {
    * Removes games whose main line is the same as an earlier game's, whatever their player names,
    * dates or file names: identical move sequences produce identical index records, so games are
    * compared by a 128-bit digest of their main-line records (mirrored or rotated copies of the same
-   * record match too). Games under {@code minMoves} moves are left alone. The earliest copy is kept
-   * and joins the collections of the removed copies. Pending games must be committed first.
+   * record match too). Games under {@code minMoves} moves are left alone, unless the same two
+   * people played them. The fullest copy is kept, joins the collections of the removed copies and
+   * is known by what was said of the earliest. Pending games must be committed first.
    *
    * @return the ids of the removed games, each with that of the copy that was kept
    */
@@ -497,6 +567,7 @@ public final class OpeningDatabase {
     long[] h1 = new long[nextGameId];
     long[] h2 = new long[nextGameId];
     int[] count = new int[nextGameId];
+    Map<Integer, PositionKey> ends = new HashMap<>(); // of the shorter games
     for (Segment s : segments) {
       for (int i = 0; i < s.size(); i++) {
         int g = s.game[i];
@@ -505,6 +576,11 @@ public final class OpeningDatabase {
         h1[g] += mix(v);
         h2[g] += mix(v ^ 0xD1B54A32D192ED03L);
         count[g]++;
+        if (s.move[i] != CanonicalPosition.END) continue;
+        GameEntry e = games.get(g);
+        if (e != null && e.moves >= MIN_SURE_MOVES && e.moves < minMoves) {
+          ends.put(g, new PositionKey(s.hi[i], s.lo[i]));
+        }
       }
     }
     // Group games that share their first 100 moves, or (for games indexed before that digest
@@ -513,11 +589,27 @@ public final class OpeningDatabase {
     Map<String, Integer> byLine = new HashMap<>();
     Map<Integer, Integer> parent = new HashMap<>();
     for (GameEntry g : games.values()) {
-      if (g.moves < minMoves || count[g.id] == 0) continue;
+      if (count[g.id] == 0) continue;
+      String line = h1[g.id] + ":" + h2[g.id] + ":" + count[g.id];
+      if (g.moves < minMoves) {
+        String names = players(g.metadata);
+        if (g.moves < MIN_SURE_MOVES || names.isEmpty()) continue;
+        line += ":" + names;
+      }
       parent.put(g.id, g.id);
       if (!g.prefix.isEmpty()) union(parent, g.id, byPrefix.putIfAbsent(g.prefix, g.id));
-      String line = h1[g.id] + ":" + h2[g.id] + ":" + count[g.id];
       union(parent, g.id, byLine.putIfAbsent(line, g.id));
+    }
+    for (Map.Entry<Integer, PositionKey> end : ends.entrySet()) {
+      // only one of them: two games that both go on from here are two games
+      GameEntry full = null;
+      for (GameEntry e : goingOn(games.get(end.getKey()), end.getValue())) {
+        if (full == null || better(e, full)) full = e;
+      }
+      if (full == null) continue;
+      parent.putIfAbsent(end.getKey(), end.getKey());
+      parent.putIfAbsent(full.id, full.id);
+      union(parent, end.getKey(), full.id);
     }
     Map<Integer, Integer> keepOfGroup = new HashMap<>();
     for (Integer id : parent.keySet()) {
@@ -526,7 +618,9 @@ public final class OpeningDatabase {
       if (kept == null || better(games.get(id), games.get(kept))) keepOfGroup.put(root, id);
     }
     Map<Integer, Integer> removed = new LinkedHashMap<>();
-    for (Integer id : new ArrayList<>(parent.keySet())) {
+    List<Integer> newestFirst = new ArrayList<>(parent.keySet());
+    newestFirst.sort(Comparator.reverseOrder());
+    for (Integer id : newestFirst) {
       int keepId = keepOfGroup.get(find(parent, id));
       if (keepId == id) continue;
       GameEntry g = games.remove(id);
@@ -537,7 +631,14 @@ public final class OpeningDatabase {
         keep.recordOffset = g.recordOffset;
         keep.recordLength = g.recordLength;
       }
-      knownFrom(keep, g.metadata);
+      GameMetadata other = g.metadata;
+      if (id < keepId) {
+        // the fuller record came later: what was said of the game before, which the user may have
+        // corrected and which the player's book names it by, stays
+        other = keep.metadata;
+        keep.metadata = g.metadata;
+      }
+      knownFrom(keep, other);
       byFingerprint.remove(g.fingerprint);
       removed.put(id, keepId);
     }
@@ -550,6 +651,47 @@ public final class OpeningDatabase {
       commit();
     }
     return removed;
+  }
+
+  /**
+   * The games that go on from the end of {@code begun}: a game that was saved while it was played
+   * and again when it was over came in twice, for the first time without its end.
+   */
+  private List<GameEntry> goingOn(GameEntry begun, PositionKey end) {
+    List<GameEntry> full = new ArrayList<>();
+    for (Segment s : segments) {
+      for (int i = s.lowerBound(end.hi(), end.lo()); i < s.size(); i++) {
+        if (s.hi[i] != end.hi() || s.lo[i] != end.lo()) break;
+        if ((s.flags[i] & SgfGameIndexer.FLAG_VARIATION) != 0) continue;
+        GameEntry e = games.get(s.game[i]);
+        if (e != null && e.moves > begun.moves && goesOn(begun.metadata, e.metadata)) full.add(e);
+      }
+    }
+    return full;
+  }
+
+  /** Whether nothing said of a game that broke off speaks against another being the whole of it. */
+  private static boolean goesOn(GameMetadata begun, GameMetadata full) {
+    LocalDate today = LocalDate.now();
+    LocalDate day = GameDates.day(begun.date(), GameDates.Order.YMD, today);
+    LocalDate then = GameDates.day(full.date(), GameDates.Order.YMD, today);
+    boolean sameBlack = begun.blackPlayer().equalsIgnoreCase(full.blackPlayer());
+    boolean sameWhite = begun.whitePlayer().equalsIgnoreCase(full.whitePlayer());
+    boolean known =
+        sameBlack && !begun.blackPlayer().isEmpty()
+            || sameWhite && !begun.whitePlayer().isEmpty()
+            || day != null && day.equals(then);
+    return known
+        && (sameBlack || begun.blackPlayer().isEmpty() || full.blackPlayer().isEmpty())
+        && (sameWhite || begun.whitePlayer().isEmpty() || full.whitePlayer().isEmpty())
+        && (day == null || then == null || day.equals(then))
+        && (begun.result().isEmpty() || begun.result().equalsIgnoreCase(full.result()));
+  }
+
+  /** The two names, "" unless there are both. */
+  private static String players(GameMetadata m) {
+    if (m.blackPlayer().isEmpty() || m.whitePlayer().isEmpty()) return "";
+    return (m.blackPlayer() + "\n" + m.whitePlayer()).toLowerCase(Locale.ROOT);
   }
 
   private static void union(Map<Integer, Integer> parent, int a, Integer b) {
@@ -777,10 +919,7 @@ public final class OpeningDatabase {
     long offset = Files.exists(file) ? Files.size(file) : 0;
     try (OutputStream out =
         new BufferedOutputStream(
-            Files.newOutputStream(
-                file,
-                java.nio.file.StandardOpenOption.CREATE,
-                java.nio.file.StandardOpenOption.APPEND))) {
+            Files.newOutputStream(file, StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
       List<Integer> ids = new ArrayList<>(pendingIds);
       List<String> texts = new ArrayList<>(pendingRecords);
       while (texts.size() < ids.size()) texts.add(null);
@@ -802,6 +941,7 @@ public final class OpeningDatabase {
         offset += packed.length;
       }
     }
+    sync(file);
     dirtyGames = true;
   }
 
@@ -931,6 +1071,7 @@ public final class OpeningDatabase {
         out.writeByte(s.flags[i]);
       }
     }
+    sync(tmp);
     move(tmp, target);
     return s;
   }
@@ -964,9 +1105,11 @@ public final class OpeningDatabase {
   // ---------------------------------------------------------------- library / games files
 
   private void load() throws IOException {
-    Path library = dir.resolve("library.json");
-    if (!Files.exists(library)) return;
-    JSONObject o = new JSONObject(Files.readString(library, StandardCharsets.UTF_8));
+    Path library = dir.resolve(LIBRARY);
+    knownFile = state(library);
+    if (knownFile.isEmpty()) return;
+    known = Files.readString(library, StandardCharsets.UTF_8);
+    JSONObject o = new JSONObject(known);
     if (o.optInt("schema", 0) != SCHEMA) {
       throw new IOException("Unsupported opening database schema " + o.optInt("schema", 0));
     }
@@ -987,7 +1130,7 @@ public final class OpeningDatabase {
     if (gamesFile != null) readGames(dir.resolve(gamesFile));
     JSONArray segs = o.optJSONArray("segments");
     Set<String> keep = new HashSet<>();
-    keep.add("library.json");
+    keep.add(LIBRARY);
     if (gamesFile != null) keep.add(gamesFile);
     if (segs != null) {
       for (int i = 0; i < segs.length(); i++) {
@@ -1007,6 +1150,8 @@ public final class OpeningDatabase {
                 || n.equals("library.json.tmp");
         if (ours && !keep.contains(n)) {
           try {
+            long age = System.currentTimeMillis() - Files.getLastModifiedTime(p).toMillis();
+            if (age < LEFTOVER_MILLIS) continue;
             Files.deleteIfExists(p);
           } catch (IOException e) {
             LOGGER.warn("Could not remove stale opening index file {}", p, e);
@@ -1064,6 +1209,7 @@ public final class OpeningDatabase {
         w.write('\n');
       }
     }
+    sync(tmp);
     move(tmp, file);
   }
 
@@ -1085,8 +1231,24 @@ public final class OpeningDatabase {
     for (Segment s : segments) segs.put(s.name);
     o.put("segments", segs);
     Path tmp = dir.resolve("library.json.tmp");
-    Files.writeString(tmp, o.toString(2), StandardCharsets.UTF_8);
-    move(tmp, dir.resolve("library.json"));
+    String text = o.toString(2);
+    Files.writeString(tmp, text, StandardCharsets.UTF_8);
+    sync(tmp);
+    move(tmp, dir.resolve(LIBRARY));
+    known = text;
+    knownFile = state(dir.resolve(LIBRARY));
+  }
+
+  /**
+   * Has the file on the disk before anything names it: after a power cut the new name can be there
+   * with nothing behind it.
+   */
+  static void sync(Path file) {
+    try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
+      channel.force(true);
+    } catch (IOException e) {
+      LOGGER.debug("Could not flush {}", file, e); // some network drives cannot
+    }
   }
 
   private static void move(Path from, Path to) throws IOException {

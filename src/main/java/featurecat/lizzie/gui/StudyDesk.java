@@ -80,6 +80,9 @@ interface StudyDesk extends HumanNetworkSource {
   /** The part of the window with the board and its side panels, or null when unknown. */
   Rectangle window();
 
+  /** Runs {@code moved} whenever {@link #window} became larger, smaller or moved. */
+  default void onRoom(Runnable moved) {}
+
   /** The position of {@code node} as a question for the engine, with the game's rules and komi. */
   StudyQuery query(BoardHistoryNode node);
 

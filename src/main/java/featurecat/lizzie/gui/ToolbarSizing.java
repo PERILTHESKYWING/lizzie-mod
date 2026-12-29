@@ -1,10 +1,14 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Config;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Insets;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.border.EmptyBorder;
 
 /**
  * Sizes the top toolbar's controls to their content, so the row of a 1600-pixel window holds them
@@ -24,6 +28,24 @@ final class ToolbarSizing {
     button.setMargin(new Insets(0, TEXT_PADDING, 0, TEXT_PADDING));
     button.setPreferredSize(null);
     button.setPreferredSize(new Dimension(button.getPreferredSize().width, Config.menuHeight));
+  }
+
+  /**
+   * In panels whose buttons have a fixed size, gives a label the padding's room where it needs it;
+   * with the full padding the narrow buttons there showed "..." only.
+   */
+  static void keepLabelsReadable(Container... panels) {
+    for (Container panel : panels) {
+      if (panel == null) continue;
+      for (Component child : panel.getComponents()) {
+        if (!(child instanceof JButton button) || button.getText() == null) continue;
+        int text = button.getFontMetrics(button.getFont()).stringWidth(button.getText());
+        int room = Math.max(0, (button.getWidth() - text) / 2);
+        Insets now = button.getInsets();
+        if (room < Math.max(now.left, now.right))
+          button.setBorder(new EmptyBorder(now.top, room, now.bottom, room));
+      }
+    }
   }
 
   /** Shows or hides a labelled field group: its panel once built, its checkbox and its field. */

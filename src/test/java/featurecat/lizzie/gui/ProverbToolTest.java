@@ -83,6 +83,68 @@ class ProverbToolTest {
   }
 
   @Test
+  void theOpenRowStaysWhileKataGoThinksOn() throws Exception {
+    analyse();
+    ProverbTool tool = open();
+    StudyEdt.run(
+        () -> {
+          tool.open(0, 0);
+          GameMovesTest.analyse(root, 900, 60, 3, GameMovesTest.candidate("D4", 0, 700, 60, 3));
+          tool.look();
+          assertEquals("D4", tool.found().get(0).moves().get(0).move().best());
+          assertTrue(desk.suggestionsHidden, "its marks are still on the board");
+          StudyMoveRow row = (StudyMoveRow) tool.list().getComponent(1);
+          assertTrue(row.isOpen());
+          // The move was not so bad after all.
+          GameMovesTest.analyse(root, 2000, 60, -1, GameMovesTest.candidate("D4", 0, 1800, 60, -1));
+          tool.look();
+          assertSame(row, tool.list().getComponent(1), "it is being read");
+          assertTrue(desk.suggestionsHidden);
+          desk.game.current = first;
+          tool.boardChanged();
+          tool.look();
+          assertEquals(0, tool.list().getComponentCount());
+          tool.closed();
+        });
+  }
+
+  @Test
+  void aGameAnalysedHereAndThereIsNotJudgedAndCountsOnce() throws Exception {
+    BoardHistoryNode end = first;
+    for (int i = 0; i < 6; i++) end = end.add(GameMovesTest.move(i, 0, i % 2 == 1, i + 2));
+    analyse();
+    ProverbTool tool = open();
+    StudyEdt.run(
+        () -> {
+          assertEquals(StudyTexts.get("Study.noAnalysis"), tool.notice().text());
+          assertTrue(tool.notice().button().isShowing() || tool.notice().isShown());
+          assertEquals(1, tool.found().size(), "what is known so far");
+        });
+    assertEquals(0, desk.proverbs().games());
+    BoardHistoryNode at = first;
+    for (int i = 0; at != null; i++, at = at.next().orElse(null)) {
+      if (i == 5) StudyEdt.run(tool::look); // the last ones come later
+      GameMovesTest.analyse(at, 500, 55, 2, GameMovesTest.candidate("Q16", 0, 300, 55, 2));
+    }
+    StudyEdt.run(
+        () -> {
+          tool.look();
+          tool.closed();
+          tool.opened();
+        });
+    assertEquals(1, desk.proverbs().games());
+    end.add(GameMovesTest.move(9, 3, true, 8));
+    StudyEdt.run(
+        () -> {
+          tool.look();
+          tool.closed();
+          tool.opened();
+          tool.closed();
+        });
+    assertEquals(1, desk.proverbs().games(), "the same game with another move");
+  }
+
+  @Test
   void aGameWithoutAnalysisOffersIt() throws Exception {
     ProverbTool tool = open();
     StudyEdt.run(

@@ -1379,6 +1379,11 @@ public class Utils {
   }
 
   public static String convertScoreToString(double score, double bestScore) {
+    return convertScoreToString(score, bestScore, Lizzie.board.getHistory().isBlacksTurn());
+  }
+
+  /** {@code score} is the lead of Black, or else of White: whoever would play the move. */
+  public static String convertScoreToString(double score, double bestScore, boolean black) {
     if (Lizzie.config.showScoreAsDiff) {
       double diff = score - bestScore;
       String result = "";
@@ -1386,7 +1391,7 @@ public class Utils {
       else if (diff < 0) result = "-" + String.valueOf(round(Math.abs(diff) * 10) / 10.0);
       else result = String.valueOf(round(diff * 10) / 10.0);
       return result;
-    } else if (Lizzie.board.getHistory().isBlacksTurn()) {
+    } else if (black) {
       if (Lizzie.config.showKataGoScoreLeadWithKomi) {
         score += Lizzie.board.getHistory().getGameInfo().getKomi();
       }

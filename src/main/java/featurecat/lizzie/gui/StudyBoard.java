@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 
 /**
  * What the study tools draw on the main board: areas, sizes and lines played out stone by stone. It
@@ -83,6 +84,7 @@ final class StudyBoard extends JComponent {
   private final Supplier<Grid> grid;
   private final Stones stones;
   private IntPredicate occupied = point -> false;
+  private Supplier<Rectangle> board = () -> null;
   private final StudyMotion motion = new StudyMotion();
   private final List<Piece> pieces = new ArrayList<>();
   private final Set<Integer> tagged = new HashSet<>();
@@ -102,6 +104,14 @@ final class StudyBoard extends JComponent {
    */
   StudyBoard over(IntPredicate occupied) {
     this.occupied = occupied;
+    return this;
+  }
+
+  /**
+   * @param board where the board below is now, in the parent's pixels, or null when unknown
+   */
+  StudyBoard at(Supplier<Rectangle> board) {
+    this.board = board;
     return this;
   }
 
@@ -477,6 +487,11 @@ final class StudyBoard extends JComponent {
 
   @Override
   protected void paintComponent(Graphics graphics) {
+    // The board was painted just before this; in a window of another size it has moved by then.
+    Rectangle below = board.get();
+    if (below != null && !below.equals(getBounds())) {
+      SwingUtilities.invokeLater(() -> follow(board.get()));
+    }
     Grid lines = grid.get();
     if (lines == null || lines.square() < 4 || pieces.isEmpty() || fade <= 0) return;
     Graphics2D g = (Graphics2D) graphics.create();

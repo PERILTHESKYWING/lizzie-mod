@@ -98,6 +98,31 @@ class AskToolTest {
   }
 
   @Test
+  void anotherTurnOrAnotherModeStartsAnewToo() throws Exception {
+    AskTool tool = open();
+    StudyEdt.run(() -> tool.boardClicked(9, 9));
+    StudyEdt.until(() -> !tool.line().isEmpty());
+    StudyEdt.run(
+        () -> {
+          root.getData().blackToPlay = false; // "change turn"
+          tool.boardChanged();
+          assertEquals(StudyTexts.get("Study.ask.hint"), tool.word(), "it was Black's answer");
+          assertTrue(desk.drawing.isEmpty());
+          root.getData().blackToPlay = true;
+          tool.boardChanged();
+          tool.boardClicked(9, 9);
+          assertTrue(desk.suggestionsHidden);
+          desk.taken = true; // a Grill Me round begins at this position
+          tool.boardChanged();
+          assertFalse(desk.suggestionsHidden, "the round has hints of its own");
+          assertFalse(tool.boardClicked(9, 9), "and takes the clicks");
+          desk.taken = false;
+          tool.boardChanged();
+          assertTrue(tool.boardClicked(9, 9));
+        });
+  }
+
+  @Test
   void aFailureGivesTheBoardBack() throws Exception {
     FakeStudyDesk broken =
         new FakeStudyDesk(
@@ -117,6 +142,53 @@ class AskToolTest {
         });
     broken.engine.close();
     broken.myGames.close();
+  }
+
+  @Test
+  void tryAgainAsksTheSameAgain() throws Exception {
+    boolean[] works = {false};
+    FakeStudyDesk shaky =
+        new FakeStudyDesk(
+            () -> {
+              if (!works[0]) throw new IOException("no engine here");
+              return new FakeEngine(AskToolTest::answer);
+            });
+    shaky.game.root = root;
+    shaky.game.current = root;
+    shaky.model =
+        new AskModels.Talk() {
+          @Override
+          public String reply(List<AskAi.Turn> talk) throws IOException {
+            if (!works[0]) throw new IOException("no network");
+            return "{\"say\": [{\"text\": \"Black takes D4.\", \"test\": 0}]}";
+          }
+
+          @Override
+          public void stop() {}
+        };
+    AskTool tool = StudyEdt.get(() -> new AskTool(shaky));
+    StudyEdt.run(tool::opened);
+    StudyEdt.run(() -> tool.boardClicked(9, 9));
+    StudyEdt.until(() -> tool.notice().isShown());
+    works[0] = true;
+    StudyEdt.run(() -> tool.notice().button().doClick());
+    StudyEdt.until(() -> tool.word().equals(StudyTexts.get("Study.ask.loses", "K10", "5")));
+    StudyEdt.run(() -> assertFalse(tool.notice().isShown()));
+
+    works[0] = false;
+    StudyEdt.until(tool::canTalk);
+    StudyEdt.run(
+        () -> {
+          tool.field().setText("Where?");
+          tool.send();
+        });
+    StudyEdt.until(() -> tool.notice().isShown());
+    works[0] = true;
+    StudyEdt.run(() -> tool.notice().button().doClick());
+    StudyEdt.until(() -> tool.sentences().size() == 1);
+    assertEquals("Where?", tool.word());
+    shaky.engine.close();
+    shaky.myGames.close();
   }
 
   @Test

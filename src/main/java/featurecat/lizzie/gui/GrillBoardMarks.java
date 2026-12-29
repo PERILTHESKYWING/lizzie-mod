@@ -7,7 +7,9 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * What Grill Me marks on the main board: the blunder played in the game (a red cross), the area of
@@ -29,6 +31,10 @@ final class GrillBoardMarks implements BoardMarks {
   private int[] best;
   private List<int[]> sequence;
   private boolean sequenceBlackFirst;
+
+  /** Which stones of {@link #sequence} are on the board, by their place in it. */
+  private final BitSet standing = new BitSet();
+
   private int version;
 
   void showGameMove(int[] point) {
@@ -57,8 +63,24 @@ final class GrillBoardMarks implements BoardMarks {
    * blackFirst}; null takes the numbers away.
    */
   void showSequence(List<int[]> points, boolean blackFirst) {
+    showSequence(points, blackFirst, point -> true);
+  }
+
+  /**
+   * The same for a line in which stones were taken: only those that still stand get their number.
+   *
+   * @param stands whether a stone is on the point now
+   */
+  void showSequence(List<int[]> points, boolean blackFirst, Predicate<int[]> stands) {
     if (points == null && sequence == null) {
       return;
+    }
+    standing.clear();
+    for (int i = 0; points != null && i < points.size(); i++) {
+      int[] point = points.get(i);
+      boolean replaced =
+          points.subList(i + 1, points.size()).stream().anyMatch(later -> same(later, point));
+      standing.set(i, !replaced && stands.test(point)); // in a ko a point is played twice
     }
     List<int[]> copy = null;
     if (points != null) {
@@ -128,8 +150,8 @@ final class GrillBoardMarks implements BoardMarks {
     if (sequence == null || point == null) {
       return false;
     }
-    for (int[] stone : sequence) {
-      if (same(stone, point)) {
+    for (int i = 0; i < sequence.size(); i++) {
+      if (standing.get(i) && same(sequence.get(i), point)) {
         return true;
       }
     }
@@ -198,7 +220,7 @@ final class GrillBoardMarks implements BoardMarks {
         }
       }
       if (sequence != null) {
-        for (int i = 0; i < sequence.size(); i++) {
+        for (int i = standing.nextSetBit(0); i >= 0; i = standing.nextSetBit(i + 1)) {
           int[] stone = sequence.get(i);
           boolean black = (i % 2 == 0) == sequenceBlackFirst;
           paintNumber(

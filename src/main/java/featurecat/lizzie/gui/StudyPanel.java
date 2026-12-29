@@ -26,6 +26,9 @@ final class StudyPanel extends JPanel {
   private final JButton close = new CloseButton();
   private StudyTool tool;
 
+  /** Another mode, such as a Grill Me round, had the board at the last look. */
+  private boolean away;
+
   StudyPanel(StudyDesk desk) {
     super(new BorderLayout());
     this.desk = desk;
@@ -91,6 +94,9 @@ final class StudyPanel extends JPanel {
   /** The window was refreshed: the position or its analysis may be another one. */
   void look() {
     if (tool == null) return;
+    boolean taken = desk.boardTaken();
+    if (taken && !away) desk.drawing().clear(); // what the tool drew is about its own position
+    away = taken;
     if (desk.game().coachActive()) close();
     else tool.boardChanged();
   }

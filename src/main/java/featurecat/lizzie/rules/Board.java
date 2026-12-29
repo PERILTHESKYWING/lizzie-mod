@@ -995,9 +995,6 @@ public class Board {
         boardHeight = height;
         Zobrist.init();
         forwarding = clearBoardState(false);
-        //  Lizzie.leelaz.boardSize(boardWidth, boardHeight);
-        //  Lizzie.leelaz.ponder();
-        //  Lizzie.leelaz.setResponseUpToDate();
         forceRefresh = true;
         forceRefresh2 = true;
       }
@@ -1050,17 +1047,6 @@ public class Board {
    */
   public void comment(String comment) {
     synchronized (this) {
-      //      String[] params = comment.split("\n");
-      //      comment = "";
-      //      boolean first = true;
-      //      for (int i = 0; i < params.length; i++) {
-      //        if (!params[i].startsWith("贴目")) {
-      //          if (first) {
-      //            comment += params[i];
-      //            first = false;
-      //          } else comment += "\n" + params[i];
-      //        }
-      //      }
       history.getData().comment = comment;
     }
   }
@@ -2414,10 +2400,6 @@ public class Board {
       return -1;
     }
     int mvnumbers = -1;
-    //    try {
-    //      mvnumbers = mvnumber[getIndex(coords[0], coords[1])];
-    //    } catch (Exception ex) {
-    //    }
     return mvnumbers;
   }
 
@@ -2687,10 +2669,6 @@ public class Board {
           // Lizzie.leelaz.playMove(color, convertCoordinatesToName(x, y));
         }
       }
-      //      try {
-      //        mvnumber[getIndex(x, y)] = history.getCurrentHistoryNode().getData().moveNumber + 1;
-      //      } catch (Exception ex) {
-      //      }
       double nextWinrate = -100;
       if (history.getData().winrate >= 0) nextWinrate = 100 - history.getData().winrate;
 
@@ -3252,13 +3230,6 @@ public class Board {
     }
     submitFlattenEngineForwarding(flattenIntent);
   }
-
-  //  private void addExtraStoneNow(int x, int y, Stone color) {
-  //    if (color != null) {
-  //      history.getCurrentHistoryNode().addExtraStones(x, y, color == Stone.BLACK);
-  //      Lizzie.leelaz.playMove(color, convertCoordinatesToName(x, y));
-  //    }
-  //  }
 
   /**
    * Removes a chain if it has no liberties
@@ -5970,10 +5941,9 @@ public class Board {
                     return;
                   }
                 }
-                if (generation == movelistRefreshGeneration
-                    && history == refreshHistory
-                    && onComplete != null) {
-                  onComplete.run();
+                if (generation == movelistRefreshGeneration && history == refreshHistory) {
+                  updateForksOfCurrentLine(refreshHistory);
+                  if (onComplete != null) onComplete.run();
                 }
               }
             },
@@ -5981,6 +5951,25 @@ public class Board {
     thread.setDaemon(true);
     thread.setPriority(Thread.MIN_PRIORITY);
     thread.start();
+  }
+
+  /**
+   * A position's {@code nodeInfo} is about one move only, the one played next. Where the game forks
+   * that has to be the move of the line shown, not of whichever branch was looked at last.
+   */
+  private void updateForksOfCurrentLine(BoardHistoryList shown) {
+    BoardHistoryNode node = shown.getEnd();
+    while (node.previous().isPresent()) {
+      BoardHistoryNode previous = node.previous().get();
+      if (previous.numberOfChildren() > 1) updateMovelist(node);
+      node = previous;
+    }
+  }
+
+  private static boolean isAboutOtherMove(NodeInfo info, BoardHistoryNode node) {
+    return info.coords != null
+        && node.getData().isMoveNode()
+        && !Arrays.equals(info.coords, node.getData().lastMove.get());
   }
 
   public long getContextRevision() {
@@ -6043,6 +6032,7 @@ public class Board {
     int movenumer = node.getData().moveNumber;
     int playouts = node.getData().getPlayouts();
     if (((playouts != previousNode.nodeInfo.playouts
+                || isAboutOtherMove(previousNode.nodeInfo, node)
                 || node.previous().get().getData().getPlayouts()
                     != previousNode.nodeInfo.previousPlayouts)
             && previousNode.getData().winrate >= 0)
@@ -6137,6 +6127,7 @@ public class Board {
     int movenumer = node.getData().moveNumber;
     int playouts = node.getData().getPlayouts2();
     if ((playouts != previousNode.nodeInfo2.playouts
+            || isAboutOtherMove(previousNode.nodeInfo2, node)
             || node.previous().get().getData().getPlayouts2()
                 != previousNode.nodeInfo2.previousPlayouts)
         && previousNode.getData().winrate2 >= 0) {
@@ -6218,6 +6209,8 @@ public class Board {
   }
 
   private void updateMovelistNext(BoardHistoryNode node) {
+    // Back at a fork the line shown goes on with its own next move, not with the branch just left.
+    if (node.numberOfChildren() > 1) node.next().ifPresent(this::updateMovelist);
     if (!(node.next().isPresent() && node.next().get().next().isPresent())) {
       updateMovelist(node);
       return;

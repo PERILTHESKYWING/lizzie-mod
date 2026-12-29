@@ -29,20 +29,24 @@ class HighlightsToolTest implements HighlightsTool.Outlet {
   private BoardHistoryNode mistake;
   private Path copied;
   private Path chosen;
+  private Path place;
 
   {
     desk.game.root = root;
     desk.game.current = root;
   }
 
+  private boolean clipboardBusy;
+
   @Override
   public void copy(Path file) {
+    if (clipboardBusy) throw new IllegalStateException("cannot open system clipboard");
     copied = file;
   }
 
   @Override
   public Optional<Path> saveAs(String name) {
-    chosen = folder.resolve(name);
+    chosen = (place == null ? folder : place).resolve(name);
     return Optional.of(chosen);
   }
 
@@ -104,6 +108,70 @@ class HighlightsToolTest implements HighlightsTool.Outlet {
   }
 
   @Test
+  void theFilmGoesOnWhileKataGoThinks() throws Exception {
+    HighlightsTool tool = open(true);
+    StudyEdt.run(
+        () -> {
+          clickRow(tool);
+          int at = tool.preview().at();
+          assertTrue(at > 0);
+          BoardHistoryNode before = mistake.previous().get();
+          GameMovesTest.analyse(before, 900, 70, 7); // two points more were lost
+          tool.look();
+          String black = StudyTexts.get("Study.black");
+          assertEquals(
+              StudyTexts.get("Study.reel.turn", black, 17),
+              ((StudyMoveRow) tool.list().getComponent(0)).word());
+          assertEquals(at, tool.preview().at(), "not back at the title");
+          assertTrue(tool.preview().isRunning());
+          tool.preview().hold(true);
+          GameMovesTest.analyse(before, 1900, 70, 8);
+          tool.look();
+          assertEquals(at, tool.preview().at());
+          assertFalse(tool.preview().isRunning(), "the player stopped it");
+          desk.game.root = desk.game.root.next().get(); // another game with the same moments
+          tool.look();
+          assertEquals(0, tool.preview().at());
+          tool.closed();
+        });
+  }
+
+  @Test
+  void aGameAnalysedHereAndThereIsNotCalledDull() throws Exception {
+    HighlightsTool tool = open(false);
+    StudyEdt.run(
+        () -> {
+          GameMovesTest.analyse(root, 100, 50, 0);
+          tool.look();
+          assertEquals(StudyTexts.get("Study.noAnalysis"), tool.notice().text());
+          tool.notice().button().doClick();
+          assertEquals(1, desk.game.analyses);
+          tool.closed();
+        });
+  }
+
+  @Test
+  void whatKeepsAFilmFromBeingSharedIsSaid() throws Exception {
+    HighlightsTool tool = open(true);
+    clipboardBusy = true;
+    StudyEdt.run(() -> tool.copyButton().doClick());
+    String busy = StudyTexts.get("Study.fox.failed", "cannot open system clipboard");
+    StudyEdt.until(() -> tool.said().equals(busy));
+    Path file = Files.createFile(folder.resolve("a file"));
+    place = file; // no folder: nothing can be saved in it
+    StudyEdt.run(() -> tool.saveButton().doClick());
+    StudyEdt.until(() -> tool.said().equals(StudyTexts.get("Study.reel.failed", file)));
+    StudyEdt.run(tool::closed);
+  }
+
+  private static void clickRow(HighlightsTool tool) {
+    java.awt.Component row = tool.list().getComponent(0);
+    row.dispatchEvent(
+        new java.awt.event.MouseEvent(
+            row, java.awt.event.MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false, 1));
+  }
+
+  @Test
   void aGameWithoutAnalysisOffersIt() throws Exception {
     HighlightsTool tool = open(false);
     StudyEdt.run(
@@ -133,10 +201,7 @@ class HighlightsToolTest implements HighlightsTool.Outlet {
     HighlightsTool tool = open(true);
     StudyEdt.run(
         () -> {
-          StudyMoveRow row = (StudyMoveRow) tool.list().getComponent(0);
-          row.dispatchEvent(
-              new java.awt.event.MouseEvent(
-                  row, java.awt.event.MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false, 1));
+          clickRow(tool);
           assertSame(mistake, desk.game.current);
           assertTrue(tool.preview().at() > 0);
           tool.closed();

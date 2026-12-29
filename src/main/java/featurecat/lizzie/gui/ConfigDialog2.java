@@ -1242,7 +1242,7 @@ public class ConfigDialog2 extends JDialog {
     chkShowTitleWr = new JCheckBox(); // $NON-NLS-1$
     chkShowTitleWr.setBounds(837, 180, 26, 23);
     uiTab.add(chkShowTitleWr);
-    chkShowTitleWr.setSelected(Lizzie.config.showTitleWr);
+    chkShowTitleWr.setSelected(Lizzie.config.uiConfig.optBoolean("show-title-wr", true));
 
     JLabel lblAlwaysLogGtpInfo =
         new JLabel(
@@ -1850,10 +1850,9 @@ public class ConfigDialog2 extends JDialog {
         resourceBundle.getString("LizzieConfig.comboMoveHint.circle")); // ("显示圈");
     comboMoveHint.addItem(
         resourceBundle.getString("LizzieConfig.comboMoveHint.winrate")); // ("显示胜率");
-    if (Lizzie.config.showNextMoves && Lizzie.config.showNextMoveBlunder)
-      comboMoveHint.setSelectedIndex(2);
-    else if (Lizzie.config.showNextMoves) comboMoveHint.setSelectedIndex(1);
-    else comboMoveHint.setSelectedIndex(0);
+    // As chosen: a Grill Me round hides both the hint and the title's win rate for a while.
+    boolean nextMoves = Lizzie.config.uiConfig.optBoolean("show-next-moves", true);
+    comboMoveHint.setSelectedIndex(!nextMoves ? 0 : Lizzie.config.showNextMoveBlunder ? 2 : 1);
 
     if (Lizzie.config.isChinese) {
       chkLimitTime.setBounds(102, 444, 20, 23);
@@ -6382,10 +6381,6 @@ public class ConfigDialog2 extends JDialog {
     Lizzie.config.uiConfig.put("limit-playout", Lizzie.config.limitPlayout);
     Lizzie.config.uiConfig.put("limit-playouts", Lizzie.config.limitPlayouts);
     Lizzie.config.uiConfig.put("limit-time", Lizzie.config.limitTime);
-    int oriSpecialCoordsIndex =
-        Lizzie.config.useFoxStyleCoords ? 2 : (Lizzie.config.useIinCoordsName ? 1 : 0);
-    if (Lizzie.config.useNumCoordsFromTop) oriSpecialCoordsIndex = 3;
-    if (Lizzie.config.useNumCoordsFromBottom) oriSpecialCoordsIndex = 4;
     int curSpecialCoordsIndex = SpecialCoordsCbx.getSelectedIndex();
     Lizzie.config.useIinCoordsName = curSpecialCoordsIndex == 1;
     Lizzie.config.uiConfig.put("use-i-in-coords-name", Lizzie.config.useIinCoordsName);
@@ -6395,10 +6390,6 @@ public class ConfigDialog2 extends JDialog {
     Lizzie.config.uiConfig.put("use-num-coords-from-top", Lizzie.config.useNumCoordsFromTop);
     Lizzie.config.useNumCoordsFromBottom = curSpecialCoordsIndex == 4;
     Lizzie.config.uiConfig.put("use-num-coords-from-bottom", Lizzie.config.useNumCoordsFromBottom);
-    if (oriSpecialCoordsIndex != curSpecialCoordsIndex) {
-      LizzieFrame.boardRenderer.reDrawGobanAnyway();
-      if (LizzieFrame.boardRenderer2 != null) LizzieFrame.boardRenderer2.reDrawGobanAnyway();
-    }
     boolean oriShowMouseOverWinrateGraph = Lizzie.config.showMouseOverWinrateGraph;
     Lizzie.config.showMouseOverWinrateGraph = chkShowMouseOverWinrateGraph.isSelected();
     Lizzie.config.uiConfig.put(
@@ -6595,8 +6586,7 @@ public class ConfigDialog2 extends JDialog {
       leelazConfig.putOpt("show-nosugg-circle", chkShowNoSuggCircle.isSelected());
       Lizzie.config.showNoSuggCircle = chkShowNoSuggCircle.isSelected();
 
-      Lizzie.frame.setAlwaysOnTop(chkAlwaysOnTop.isSelected());
-      Lizzie.config.uiConfig.put("mains-always-ontop", chkAlwaysOnTop.isSelected());
+      Lizzie.frame.keepOnTop(chkAlwaysOnTop.isSelected());
 
       Lizzie.config.showQuickLinks = chkShowQuickLinks.isSelected();
       Lizzie.config.uiConfig.put("show-quick-links", chkShowQuickLinks.isSelected());

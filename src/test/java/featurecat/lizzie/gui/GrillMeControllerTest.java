@@ -22,7 +22,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class GrillMeControllerTest {
-  private static BoardData move(int x, int y, boolean blackPlayed, int number) {
+  static BoardData move(int x, int y, boolean blackPlayed, int number) {
     Stone[] stones = new Stone[19 * 19];
     java.util.Arrays.fill(stones, Stone.EMPTY);
     return BoardData.move(
@@ -68,6 +68,8 @@ class GrillMeControllerTest {
     Boolean hints;
     int restored;
     int analysing;
+    boolean gameOnBoard;
+    boolean engineOff;
     BoardMarks marks;
     final List<ProblemMoveEntry> white = new ArrayList<>();
 
@@ -155,6 +157,11 @@ class GrillMeControllerTest {
     }
 
     @Override
+    public boolean engineOff() {
+      return engineOff;
+    }
+
+    @Override
     public void keepAnalysing() {
       analysing++;
     }
@@ -192,6 +199,11 @@ class GrillMeControllerTest {
     }
 
     @Override
+    public boolean gameOnBoard() {
+      return gameOnBoard;
+    }
+
+    @Override
     public void analyseGame() {}
 
     @Override
@@ -210,8 +222,12 @@ class GrillMeControllerTest {
 
   /** White to play after Q16: KataGo prefers Q4 and also looked hard at R4. */
   static void analysePuzzle(FakeHost host) {
+    analysePosition(host.first);
+  }
+
+  static void analysePosition(BoardHistoryNode node) {
     analyse(
-        host.first.getData(),
+        node.getData(),
         1000,
         48,
         -1.0,
@@ -252,6 +268,93 @@ class GrillMeControllerTest {
     controller.retry();
     controller.answer(15, 15);
     assertEquals(1, host.answers.size(), "a second try does not count");
+  }
+
+  @Test
+  void aGameAgainstTheEngineTakesTheBoardFromTheRound() {
+    FakeHost host = new FakeHost();
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    controller.answer(9, 9);
+    BoardHistoryNode answer = host.current;
+    host.gameOnBoard = true; // "Continue game against AI" goes on from the position shown
+
+    controller.tick();
+
+    assertEquals(GrillMeController.Phase.CLOSED, controller.phase());
+    assertFalse(controller.boardClicked(3, 3), "clicks are moves of the game");
+    assertFalse(host.hidden);
+    assertSame(answer, host.current, "the game's position stays on the board");
+    assertTrue(host.first.getVariations().contains(answer), "and in the record");
+    assertFalse(controller.open(), "Grill Me waits for the end of the game");
+    assertFalse(controller.start(GrillPicker.Side.WHITE));
+  }
+
+  @Test
+  void aMovePlayedAfterTheAnswerWasShownIsNotKeptAsSolved() {
+    FakeHost host = new FakeHost();
+    analysePuzzle(host);
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    controller.reveal();
+    controller.retry();
+    controller.answer(15, 15); // Q4, the move just shown
+    assertEquals(GrillVerdict.PERFECT, controller.grade().verdict());
+    assertTrue(host.answers.isEmpty(), "it would count as training done right");
+  }
+
+  @Test
+  void theMarksStayWithThePuzzleWhenThePlayerLooksElsewhere() {
+    FakeHost host = new FakeHost();
+    analysePuzzle(host);
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    controller.answer(16, 15);
+    controller.tick();
+    assertSame(controller.marks(), host.marks);
+    host.show(host.root); // the mouse wheel
+    controller.tick();
+    assertNull(host.marks, "the answer's dot and the AI's move are of another position");
+    controller.backToPuzzle();
+    controller.tick();
+    assertSame(controller.marks(), host.marks);
+    controller.followUp();
+    controller.tick();
+    now += GrillMeController.FOLLOW_UP_STEP_MILLIS;
+    controller.tick();
+    assertSame(controller.marks(), host.marks, "the follow-up numbers its own stones");
+  }
+
+  @Test
+  void retryingAfterAnotherGameWasOpenedAsksForItsBlunders() {
+    FakeHost host = new FakeHost();
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    controller.finish();
+    host.gameRoot = new BoardHistoryNode(BoardData.empty(19, 19));
+    assertFalse(controller.retryMissed());
+    assertEquals(GrillMeController.Phase.SETUP, controller.phase(), "not a round of skipped ones");
+    assertFalse(host.hidden);
+  }
+
+  @Test
+  void withoutAnEngineNobodyWaitsForTheSearch() {
+    FakeHost host = new FakeHost();
+    host.engineOff = true;
+    GrillMeController controller = controller(host);
+    controller.start(GrillPicker.Side.WHITE);
+    controller.answer(9, 9);
+    now += 1000;
+    controller.tick();
+    assertEquals(GrillMeController.Phase.CHECKING, controller.phase(), "it may be switching");
+    now += 1000;
+    controller.tick();
+    assertEquals(GrillMeController.Phase.NO_ENGINE, controller.phase());
+    host.engineOff = false;
+    controller.checkAgain();
+    now += 5000;
+    controller.tick();
+    assertEquals(GrillMeController.Phase.CHECKING, controller.phase());
   }
 
   @Test

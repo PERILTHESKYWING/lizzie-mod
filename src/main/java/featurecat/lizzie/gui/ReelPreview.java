@@ -46,17 +46,42 @@ final class ReelPreview extends StudyPart implements StudyColumn.ByWidth {
     StudyPanel.refresh(this);
   }
 
+  /** Shows another version of the same film, from the picture that is on now. */
+  void change(Reel next, ReelPainter painter) {
+    int frame = reel == null ? 0 : place(next);
+    boolean hold = held;
+    show(next, painter);
+    turnTo(frame);
+    hold(hold);
+  }
+
+  /** The picture of {@code next} that is the one on show now; the first where it has none. */
+  private int place(Reel next) {
+    Moment told = reel.running(at);
+    if (told == null) return at == 0 ? 0 : next.frames().size() - 1;
+    for (Reel.Frame frame : next.frames()) {
+      Moment moment = frame.moment();
+      if (moment == null || moment.at() != told.at()) continue;
+      return Math.min(next.frames().size() - 1, start(next, moment) + at - start(reel, told));
+    }
+    return 0;
+  }
+
+  /** The first picture of {@code moment}, which comes before the move it is about. */
+  private static int start(Reel reel, Moment moment) {
+    List<Reel.Frame> frames = reel.frames();
+    int i = 0;
+    while (i < frames.size() && frames.get(i).moment() != moment) i++;
+    return Math.max(0, i - (moment.at() - moment.from()));
+  }
+
   /** Goes on from the first picture of {@code moment}. */
   void jump(Moment moment) {
-    List<Reel.Frame> frames = reel.frames();
-    for (int i = 0; i < frames.size(); i++) {
-      if (frames.get(i).moment() != moment) continue;
-      turnTo(Math.max(0, i - (moment.at() - moment.from())));
-      held = false;
-      wait(at);
-      repaint();
-      return;
-    }
+    if (reel.frames().stream().noneMatch(frame -> frame.moment() == moment)) return;
+    turnTo(start(reel, moment));
+    held = false;
+    wait(at);
+    repaint();
   }
 
   private void turnTo(int frame) {

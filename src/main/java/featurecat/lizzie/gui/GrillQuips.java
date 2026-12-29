@@ -95,7 +95,10 @@ final class GrillQuips {
     if (award.firstTry() && award.streak() >= STREAK_LINE) {
       return Kind.STREAK;
     }
-    return verdict == GrillVerdict.PERFECT && award.firstTry() ? Kind.PERFECT : Kind.GOOD;
+    // "That's the AI's move!" is for that move only: one as good as it can be perfect too.
+    return verdict == GrillVerdict.PERFECT && grade.playedBest() && award.firstTry()
+        ? Kind.PERFECT
+        : Kind.GOOD;
   }
 
   /** A line of {@code kind}, not the one shown last for it when there is a choice. */

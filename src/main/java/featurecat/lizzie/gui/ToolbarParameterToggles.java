@@ -14,6 +14,7 @@ final class ToolbarParameterToggles {
   private final Runnable refresh;
   final JFontCheckBoxMenuItem pda;
   final JFontCheckBoxMenuItem wrn;
+  private TopHeaderPanel bar;
 
   /** {@code refresh} shows or hides the fields after a change. */
   ToolbarParameterToggles(Config config, ResourceBundle strings, Runnable refresh) {
@@ -21,8 +22,10 @@ final class ToolbarParameterToggles {
     this.refresh = refresh;
     pda = new JFontCheckBoxMenuItem(strings.getString("Menu.lblPDA"));
     wrn = new JFontCheckBoxMenuItem(strings.getString("Menu.lblWRN"));
-    pda.addActionListener(e -> show("show-pda-in-menu", pda.isSelected()));
-    wrn.addActionListener(e -> show("show-wrn-in-menu", wrn.isSelected()));
+    pda.addActionListener(
+        e -> show("show-pda-in-menu", TopBarGroup.PDA.toggled(bar, config.showPDAInMenu)));
+    wrn.addActionListener(
+        e -> show("show-wrn-in-menu", TopBarGroup.BREADTH.toggled(bar, config.showWRNInMenu)));
   }
 
   void addTo(JMenu menu) {
@@ -31,11 +34,20 @@ final class ToolbarParameterToggles {
   }
 
   /**
-   * Shows the current choices; called when the menu opens, as the engine dialog changes them too.
+   * Shows the current choices; called when the menu opens, as the engine dialog changes them too. A
+   * field that the ⚙ choice of {@code bar} hides counts as switched off.
    */
-  void sync() {
-    pda.setSelected(config.showPDAInMenu);
-    wrn.setSelected(config.showWRNInMenu);
+  void sync(TopHeaderPanel bar) {
+    this.bar = bar;
+    pda.setSelected(TopBarGroup.PDA.shown(bar, config.showPDAInMenu));
+    wrn.setSelected(TopBarGroup.BREADTH.shown(bar, config.showWRNInMenu));
+  }
+
+  /** Switches on the fields that were ticked in the ⚙ choice of {@code bar}. */
+  void follow(TopHeaderPanel bar) {
+    if (!config.showPDAInMenu && TopBarGroup.PDA.shown(bar, true)) show("show-pda-in-menu", true);
+    if (!config.showWRNInMenu && TopBarGroup.BREADTH.shown(bar, true))
+      show("show-wrn-in-menu", true);
   }
 
   private void show(String key, boolean shown) {
