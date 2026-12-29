@@ -995,9 +995,6 @@ public class Board {
         boardHeight = height;
         Zobrist.init();
         forwarding = clearBoardState(false);
-        //  Lizzie.leelaz.boardSize(boardWidth, boardHeight);
-        //  Lizzie.leelaz.ponder();
-        //  Lizzie.leelaz.setResponseUpToDate();
         forceRefresh = true;
         forceRefresh2 = true;
       }
@@ -1050,17 +1047,6 @@ public class Board {
    */
   public void comment(String comment) {
     synchronized (this) {
-      //      String[] params = comment.split("\n");
-      //      comment = "";
-      //      boolean first = true;
-      //      for (int i = 0; i < params.length; i++) {
-      //        if (!params[i].startsWith("贴目")) {
-      //          if (first) {
-      //            comment += params[i];
-      //            first = false;
-      //          } else comment += "\n" + params[i];
-      //        }
-      //      }
       history.getData().comment = comment;
     }
   }
@@ -2414,10 +2400,6 @@ public class Board {
       return -1;
     }
     int mvnumbers = -1;
-    //    try {
-    //      mvnumbers = mvnumber[getIndex(coords[0], coords[1])];
-    //    } catch (Exception ex) {
-    //    }
     return mvnumbers;
   }
 
@@ -2687,10 +2669,6 @@ public class Board {
           // Lizzie.leelaz.playMove(color, convertCoordinatesToName(x, y));
         }
       }
-      //      try {
-      //        mvnumber[getIndex(x, y)] = history.getCurrentHistoryNode().getData().moveNumber + 1;
-      //      } catch (Exception ex) {
-      //      }
       double nextWinrate = -100;
       if (history.getData().winrate >= 0) nextWinrate = 100 - history.getData().winrate;
 
@@ -3252,13 +3230,6 @@ public class Board {
     }
     submitFlattenEngineForwarding(flattenIntent);
   }
-
-  //  private void addExtraStoneNow(int x, int y, Stone color) {
-  //    if (color != null) {
-  //      history.getCurrentHistoryNode().addExtraStones(x, y, color == Stone.BLACK);
-  //      Lizzie.leelaz.playMove(color, convertCoordinatesToName(x, y));
-  //    }
-  //  }
 
   /**
    * Removes a chain if it has no liberties
