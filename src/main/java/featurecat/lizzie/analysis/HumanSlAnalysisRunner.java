@@ -49,6 +49,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   // KataGo's gtp_human5k_example.cfg keeps 40 visits only to judge passing and resigning.
   static final int PASS_CHECK_VISITS = 40;
   static final int FINAL_SCORE_VISITS = 200;
+  private static final Duration LOADING_AGAIN_TIMEOUT = Duration.ofSeconds(90);
   // When the human policy is mostly pass, the game is over for players of that rank.
   static final double HUMAN_PASS_SHARE = 0.5;
   private static final int HUMAN_LIKE_PLAY_VISITS = 64;
@@ -60,6 +61,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   private static final double ADAPTIVE_TIME_USE_RATIO = 0.85;
   private static final int MAX_STARTUP_DIAGNOSTICS = 10;
   private static final long PROCESS_TERMINATION_TIMEOUT_MILLIS = 10_000L;
+  private static final String CANCELLED = "HumanSL request cancelled.";
 
   public enum StartupStage {
     STARTING,
@@ -101,6 +103,10 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   private volatile String unavailableReason;
   private volatile KataGoRuntimeHelper.TensorRtRepairContext tensorRtRepairContext;
   private volatile int activeProcessGeneration;
+
+  /** The process that answered last; -1 before the first answer. */
+  private volatile int answeringGeneration = -1;
+
   private volatile StartupListener startupListener;
 
   public HumanSlAnalysisRunner(String analysisCommand, Path humanModelPath) {
@@ -307,7 +313,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     if (positionNode == null || profile == null) {
       return Optional.empty();
     }
-    if (!ensureStarted()) {
+    if (!ensureAnswering(positionNode, profile)) {
       return Optional.empty();
     }
     int generation = activeProcessGeneration;
@@ -433,7 +439,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
   /** Chooses the AI's move at an AI 陪练 level, see {@link OpponentTurn}. */
   public Optional<HumanMoveChoice> chooseMove(
       BoardHistoryNode positionNode, HumanSlPlaySettings play, Duration timeout) {
-    if (positionNode == null || play == null || !ensureStarted()) {
+    if (positionNode == null || play == null || !ensureAnswering(positionNode, play.profile())) {
       return Optional.empty();
     }
     int generation = activeProcessGeneration;
@@ -790,7 +796,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
    * request.
    */
   public void cancelActiveRequests() {
-    stopActiveProcess(false, "HumanSL request cancelled.");
+    stopActiveProcess(false, CANCELLED);
   }
 
   @Override
@@ -865,6 +871,10 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     if (stoppedProcess != null) {
       try {
         if (stoppedProcess.isAlive()) {
+          if (permanently || CANCELLED.equals(reason)) {
+            // Stopped by the player, not for what it did.
+            UnpackedNetworkCache.shared().stopping(stoppedProcess);
+          }
           stoppedProcess.destroyForcibly();
         }
       } catch (RuntimeException | Error failure) {
@@ -1084,9 +1094,10 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
         AnalysisRequestBuilder.buildRequest(
             id, positionNode, FINAL_SCORE_VISITS, false, false, false);
     request.put("maxVisits", FINAL_SCORE_VISITS);
+    Duration effectiveTimeout = timeout == null ? Duration.ofSeconds(20) : timeout;
     try {
       JSONObject rootInfo =
-          requestHumanMove(request, timeout == null ? Duration.ofSeconds(20) : timeout)
+          requestHumanMove(request, isLoadingAgain() ? LOADING_AGAIN_TIMEOUT : effectiveTimeout)
               .optJSONObject("rootInfo");
       double lead = rootInfo == null ? Double.NaN : rootInfo.optDouble("scoreLead", Double.NaN);
       if (!Double.isFinite(lead)) {
@@ -1325,6 +1336,21 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
     return isStarted() || start();
   }
 
+  /** Whether the engine runs again after it had stopped, and has not answered since. */
+  private boolean isLoadingAgain() {
+    return answeringGeneration >= 0 && answeringGeneration != activeProcessGeneration;
+  }
+
+  /**
+   * Starts the engine where it does not run and, after a crash or a request that took too long,
+   * waits until it answers. Loading the networks can take longer than a move may: each move that
+   * ran out of time over it stopped the engine and started the loading over, for good.
+   */
+  private boolean ensureAnswering(BoardHistoryNode positionNode, String profile) {
+    return ensureStarted()
+        && (!isLoadingAgain() || verifyReady(positionNode, profile, LOADING_AGAIN_TIMEOUT));
+  }
+
   private void readLoop(int generation, BufferedReader reader) {
     IOException failure = null;
     try {
@@ -1344,6 +1370,7 @@ public class HumanSlAnalysisRunner implements AutoCloseable {
           continue;
         }
         JSONObject response = new JSONObject(line);
+        answeringGeneration = generation;
         String id = response.optString("id", "");
         CompletableFuture<JSONObject> future = pendingResponses.get(id);
         if (future != null) {

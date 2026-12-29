@@ -132,6 +132,73 @@ class EngineManagerEngineGameOccupancyHandoffTest {
   }
 
   @Test
+  void aGameThatNeverBeganBringsTheAnalysisEngineBack() throws Exception {
+    OccupancyLeelaz main = new OccupancyLeelaz();
+    main.bindLiveRuntime();
+    List<Integer> switchedTo = new ArrayList<>();
+    EngineManager mainManager =
+        new EngineManager(List.of(black, white, main)) {
+          @Override
+          protected void dispatchEngineGameUi(Runnable update) {
+            update.run();
+          }
+
+          @Override
+          public boolean switchEngineIfAvailable(int index, boolean isMain) {
+            assertTrue(isMain);
+            switchedTo.add(index);
+            return true;
+          }
+        };
+    Lizzie.setPrimaryEngine(main);
+    Lizzie.engineManager = mainManager;
+    EngineManager.currentEngineNo = 2;
+    try {
+      EngineManager.EngineGameOwnerTransaction refused =
+          EngineManager.beginEngineGameTransaction(
+              mainManager, EngineGamePlans.harness(0, 1, true), null, true);
+      EngineManager.failEngineGameTransaction(refused, new IllegalStateException("too early"));
+      assertEquals(List.of(), switchedTo, "an engine that was never put away needs no restart");
+
+      EngineManager.EngineGameOwnerTransaction failed =
+          EngineManager.beginEngineGameTransaction(
+              mainManager, EngineGamePlans.harness(0, 1, true), null, true);
+      assertTrue(mainManager.killOtherEnginesForTransaction(failed));
+      Leelaz.EngineModeReservation openWindow = main.beginEngineModeReservation();
+      EngineManager.failEngineGameTransaction(failed, new IllegalStateException("broken engine"));
+      assertEquals(List.of(), switchedTo, "the engine game window still holds the engine");
+
+      openWindow.close();
+      mainManager.bringBackEnginePutAway();
+      assertEquals(List.of(2), switchedTo);
+      mainManager.bringBackEnginePutAway();
+      assertEquals(List.of(2), switchedTo, "once is enough");
+    } finally {
+      main.started = false;
+      main.isLoaded = false;
+    }
+  }
+
+  @Test
+  void anEngineStillStartingWhenItsGameFailsIsStopped() throws Exception {
+    white.isLoaded = false;
+    EngineManager.EngineGameOwnerTransaction failed =
+        EngineManager.beginEngineGameTransaction(
+            manager, EngineGamePlans.harness(0, 1, true), null, true);
+    assertTrue(
+        EngineManager.recordEngineGameStartupIncarnation(
+            failed, black, black.currentEngineIncarnation()));
+    assertTrue(
+        EngineManager.recordEngineGameStartupIncarnation(
+            failed, white, white.currentEngineIncarnation()));
+
+    EngineManager.failEngineGameTransaction(failed, new IllegalStateException("broken engine"));
+
+    assertFalse(white.isStarted(), "it never learnt its commands, so no later game could use it");
+    assertTrue(black.isStarted());
+  }
+
+  @Test
   void endThenUnfinishedRestoreThenImmediateRestartDropsDelayedExclusivePrompt() throws Exception {
     EngineManager.EngineGameOwnerTransaction transaction =
         EngineManager.beginEngineGameTransaction(
@@ -167,7 +234,8 @@ class EngineManagerEngineGameOccupancyHandoffTest {
     assertEquals(
         List.of(),
         black.displayedKeys,
-        "a delayed exclusive-task prompt from end-game restore must not appear after occupancy already succeeded");
+        "a delayed exclusive-task prompt from end-game restore must not appear after occupancy"
+            + " already succeeded");
   }
 
   @Test
@@ -257,7 +325,8 @@ class EngineManagerEngineGameOccupancyHandoffTest {
       assertEquals(
           List.of(),
           blackEngine.displayedKeys,
-          "a delayed exclusive-task prompt from end-game restore must not appear after occupancy already succeeded");
+          "a delayed exclusive-task prompt from end-game restore must not appear after occupancy"
+              + " already succeeded");
       assertEquals(List.of(), whiteEngine.displayedKeys);
       assertTrue(
           hasRouteOwnedRestoreCommand(blackEngine.transport),

@@ -118,6 +118,32 @@ class ConfigBootstrapTest {
     assertEquals(USER_SAVE_MARKER, writtenSave.getJSONObject("save").getString("future-save-key"));
   }
 
+  @Test
+  void valuesOfAnotherKindAndNamesOfAnotherVersionDoNotStopTheStart() throws Exception {
+    Path workDir = isolatedWorkDir("other-version");
+    JSONObject ui = new JSONObject().put("large-subboard", 1).put("future-ui-key", USER_UI_MARKER);
+    for (String key : List.of("show-captured", "show-status", "show-subboard")) {
+      ui.put(key, "yes");
+    }
+    JSONObject logging =
+        new JSONObject()
+            .put("diagnostic-modules", List.of("engine", "from-the-future"))
+            .put("preferred-full-trace-scopes", List.of("engine-gtp", 7));
+    writeJson(configFile(workDir), new JSONObject().put("ui", ui).put("logging", logging));
+
+    Config config = ConfigTestHelper.createBootstrapped(workDir);
+
+    assertTrue(config.showCaptured && config.showStatus && config.showSubBoard);
+    assertFalse(config.largeSubBoard);
+    assertEquals(USER_UI_MARKER, config.uiConfig.getString("future-ui-key"));
+    assertEquals(
+        List.of("engine"),
+        config.loggingSettings.diagnosticModules().stream().map(m -> m.wireName()).toList());
+    assertEquals(
+        List.of("engine-gtp"),
+        config.loggingSettings.preferredTraceScopes().stream().map(s -> s.wireName()).toList());
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"", "{\"ui\":{"})
   void corruptedMainConfigIsBackedUpAndRebuiltWithoutResettingOthers(String payload)

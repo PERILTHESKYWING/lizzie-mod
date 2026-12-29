@@ -166,7 +166,7 @@ final class ComebackDrill implements Drill {
       PlayedGame game = desk.myGames().played(each.game());
       if (game != null && each.number() >= 1 && each.number() <= game.length()) {
         mistake = each;
-        then = before(game, each.number());
+        then = Questions.query(game, each.number() - 1);
         now = turned(then, each.id(), comebacks().standing(each).passed());
         return true;
       }
@@ -176,16 +176,6 @@ final class ComebackDrill implements Drill {
     }
     unreadable.add(each.id());
     return false;
-  }
-
-  /** The position a move was played in, with the move before it, which the board rings. */
-  private static StudyQuery before(PlayedGame game, int number) {
-    if (number < 2) return Questions.query(game, number - 1);
-    StudyQuery earlier = Questions.query(game, number - 2);
-    boolean black = game.black()[number - 2];
-    return black == earlier.blackToMove()
-        ? earlier.play(StudyQuery.name(game.moves()[number - 2], earlier.width(), earlier.height()))
-        : Questions.query(game, number - 1);
   }
 
   /** Every time a mistake comes back it is turned another way, and every other time recoloured. */
@@ -230,7 +220,7 @@ final class ComebackDrill implements Drill {
 
   @Override
   public void clicked(int point) {
-    if (stage != Stage.ASKING || now.position().get(point) != GoPosition.EMPTY) return;
+    if (stage != Stage.ASKING || !now.position().isLegal(point)) return;
     String move = StudyQuery.name(point, now.width(), now.height());
     board.ghost(null);
     board.overlay().clear();
@@ -249,6 +239,7 @@ final class ComebackDrill implements Drill {
   }
 
   private void failed(Throwable failure) {
+    if (mistake != null) place(); // without the move KataGo could not judge
     notice.failed(
         failure,
         () -> {

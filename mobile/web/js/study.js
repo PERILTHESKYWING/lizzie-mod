@@ -27,8 +27,19 @@ const TOP = 12;
 const FOLDER = '/study';
 const ANSWERS = `${FOLDER}/answers.jsonl`;
 const KEEP = 5000;
+/** Tries to read the files at the start, and the time between them: iOS is not always ready for the first one. */
+const TRIES = 4;
+const PAUSE = 250;
 /** The switches of the menu that are on. */
 const SWITCHES = 'lizzie-switches';
+
+async function kept() {
+  for (let i = 1; ; i++) {
+    const found = await store.files();
+    if (found || i === TRIES || !globalThis.indexedDB) return found;
+    await new Promise((go) => setTimeout(go, PAUSE));
+  }
+}
 
 const switches = () => JSON.parse(localStorage.getItem(SWITCHES) || '[]');
 export class Study {
@@ -45,6 +56,7 @@ export class Study {
     this.fitted = '';
     this.code = null;
     this.kept = {};
+    this.refused = new Set();
     this.practice = new Practice(desk, this);
     this.bosses = new Bosses(this);
     /** Something was answered in a drill, see Exchange. */
@@ -61,8 +73,10 @@ export class Study {
   }
 
   async start() {
-    const [code, kept] = await Promise.all([logic(), store.files(), files()]);
-    for (const { path, text } of kept) code.fileWrite(path, text);
+    const [code, before] = await Promise.all([logic(), kept(), files()]);
+    for (const { path, text } of before || []) code.fileWrite(path, text);
+    /** Whether the phone's files are here, so they may be written over. */
+    this.read = !!before;
     this.kept = JSON.parse(code.files(FOLDER));
     window.lizzieWords = WORDS;
     window.lizzieSays = note;
@@ -77,15 +91,37 @@ export class Study {
   }
 
   /** Holds on to the files that changed: the tools have them only as long as the page is open. */
-  keep() {
+  async keep() {
+    if (!this.read && !(await this.late())) return;
     const now = JSON.parse(this.code.files(FOLDER));
-    for (const [path, mark] of Object.entries(now)) {
-      if (this.kept[path] === mark) continue;
-      store.keepFile(path, this.code.fileRead(path)).catch(() => {});
-      if (path === ANSWERS) this.onAnswers();
-    }
-    for (const path of Object.keys(this.kept)) if (!(path in now)) store.dropFile(path).catch(() => {});
+    const before = this.kept;
     this.kept = now;
+    if (now[ANSWERS] !== before[ANSWERS]) this.onAnswers();
+    const paths = Object.keys(now).filter((path) => before[path] !== now[path] || this.refused.has(path));
+    await Promise.all(paths.map(async (path) => {
+      const there = await store.keepFile(path, this.code.fileRead(path)).catch(() => null);
+      /* what the phone did not take is tried again the next time */
+      if (there === null) this.refused.add(path);
+      else this.refused.delete(path);
+    }));
+    for (const path of Object.keys(before)) if (!(path in now)) store.dropFile(path).catch(() => {});
+  }
+
+  /** The files could not be read at the start: they come first, and what was done meanwhile after them. */
+  async late() {
+    const before = await store.files();
+    if (this.read || !before) return this.read;
+    const { code } = this;
+    const now = JSON.parse(code.files(FOLDER));
+    for (const { path, text } of before) {
+      if (path === ANSWERS) code.progressTakeAnswers(JSON.stringify(text.split('\n').filter(Boolean)));
+      else if (!(path in now)) code.fileWrite(path, text);
+      else if (path.endsWith('.jsonl')) code.fileWrite(path, `${text.replace(/\n?$/, '\n')}${code.fileRead(path)}`);
+    }
+    this.read = true;
+    /* the answers are written a moment later */
+    await new Promise((go) => setTimeout(go, 0));
+    return true;
   }
 
   /** A film that is ready; the phone's share sheet opens only for a finger. */
@@ -128,7 +164,11 @@ export class Study {
       analysing: () => !!desk.analysis.auto,
       hide: () => {},
       refresh: () => desk.refresh(),
-      relayout: () => desk.refresh(),
+      relayout: () => {
+        /* a card over the board opens a tool, too */
+        if (this.code.studyTitle() !== null && desk.place.tool !== this) desk.place.open(this);
+        desk.refresh();
+      },
       player: (black) => desk.kifu.info[black ? 'black' : 'white'] || '',
     };
     return {
@@ -223,7 +263,7 @@ export class Study {
     const title = this.code.studyTitle();
     if (title !== null && (title !== before || this.desk.place.tool !== this)) {
       if (this.desk.place.tool !== this) this.desk.place.open(this);
-      else this.panel.parentElement.scrollTop = 0;
+      else if (this.panel.parentElement) this.panel.parentElement.scrollTop = 0;
     }
     this.desk.refresh();
   }

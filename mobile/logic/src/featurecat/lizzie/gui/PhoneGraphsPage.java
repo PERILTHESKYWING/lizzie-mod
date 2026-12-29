@@ -88,7 +88,7 @@ final class PhoneGraphsPage extends ProgressGraphsPage {
     List<MyGame> games = games();
     ProgressStyle.lines(
         g,
-        texts.format("averages.over", texts.count(games.size())),
+        texts.counted("averages.over", games.size()),
         true,
         ProgressStyle.HEAD,
         ProgressStyle.TEXT,

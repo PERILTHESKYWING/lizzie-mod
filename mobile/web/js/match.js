@@ -16,15 +16,18 @@ const PATIENCE = 4000;
 export class Match {
   /**
    * @param bot {kind: 'katago', visits} or {kind: 'human', level, style, mode, name}; colour: the bot's;
-   *   kept: what the coach knew of the game when it was put away
+   *   kept: what the coach knew of the game when it was put away; from: how many moves there were before the game;
+   *   own: from which move on the line of the game goes first among the branches
    * @param coach (match) => promise of the Coach of a game with the human-like opponent
    */
-  constructor({ bot, colour, kept = null }, { onMove, onEnd, onState, coach = null, engine = kata, pc = null, pause = PAUSE }) {
-    Object.assign(this, { bot, colour, kept, onMove, onEnd, onState, engine, pc, pause });
+  constructor({ bot, colour, kept = null, from = 0, own = from }, { onMove, onEnd, onState, coach = null, engine = kata, pc = null, pause = PAUSE }) {
+    Object.assign(this, { bot, colour, kept, from, own, onMove, onEnd, onState, engine, pc, pause });
     this.thinking = false;
     this.over = false;
     this.error = null;
     this.run = 0;
+    /** The position the AI was asked about, or where it was your turn. */
+    this.at = null;
     /** The human-like opponent, once its code is there. */
     this.coach = null;
     this.coaching = bot.kind === 'human' ? coach : null;
@@ -54,16 +57,16 @@ export class Match {
     this.coach = await this.coaching(this);
   }
 
-  /** Goes on from the position on the board: the AI answers, or it is your turn. */
-  async turn(kifu) {
+  /** Goes on from this position, usually the one on the board: the AI answers, or it is your turn. */
+  async turn(kifu, node = kifu.current) {
     if (this.over) return;
-    const node = kifu.current;
+    this.at = node;
     const run = ++this.run;
     const from = performance.now();
     this.held = null;
     this.error = null;
     const mine = node.toMove === this.colour;
-    this.thinking = mine && !kifu.over();
+    this.thinking = mine && !kifu.over(node);
     this.onState();
     try {
       await this.ready();
@@ -73,8 +76,8 @@ export class Match {
     }
     if (run !== this.run) return;
     const { coach } = this;
-    if (kifu.over()) {
-      this.finish(kifu);
+    if (kifu.over(node)) {
+      this.finish(kifu, node);
       return;
     }
     if (!mine) {
@@ -97,7 +100,7 @@ export class Match {
         this.onState();
         return;
       }
-    } else answer = this.katago(kifu);
+    } else answer = this.katago(kifu, node);
     await this.give(kifu, node, answer, run, from);
   }
 
@@ -156,8 +159,8 @@ export class Match {
     return this.pc.search(position, visits).catch(() => null);
   }
 
-  async katago(kifu) {
-    const position = kifu.position();
+  async katago(kifu, node = kifu.current) {
+    const position = kifu.position(node);
     const { board, toMove, size, moves } = position;
     const latest = moves[moves.length - 1];
     const far = await this.fromPc(position, this.bot.visits);
@@ -205,6 +208,17 @@ export class Match {
     if (this.coach) this.coach.over(what.result);
     this.onEnd(what);
   }
+}
+
+/**
+ * Takes back the last step; in a game against the AI your last move with the answer to it, also when the app was
+ * opened again since. Returns whether there was one.
+ */
+export function takeBack(kifu, match = null) {
+  const back = () => kifu.undo() || (!!match && kifu.takeBack(match.from, match.own));
+  const done = back();
+  while (done && match && kifu.current.toMove === match.colour && back());
+  return done;
 }
 
 /** The result of a finished board: {result, margin, owner, dead}. */

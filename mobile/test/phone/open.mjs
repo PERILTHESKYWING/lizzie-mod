@@ -1,21 +1,21 @@
 /**
  * Opens everything the phone has of the desktop at the size of a phone: each tool of the Train menu, each drill and
  * each page of Progress. It fails when one breaks, stays empty, or has words that are cut off, lie on others or are
- * too small. So a feature built on the desktop needs no second look on a phone. It needs a browser and what
+ * too small. So a feature built on the desktop needs no second look on a phone. Then it uses the app's own screens the
+ * way a finger does, see play.mjs. It needs a browser and what
  * logic/build.sh makes, and no network of KataGo: open.mjs [folder for the pictures]. Chance is the same every time;
  * CHANCE=7 is another one.
  */
 import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { answer, record } from './games.mjs';
+import { play } from './play.mjs';
+import { launch, server, site } from './site.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-const WEB = join(HERE, '../../web');
 const LOGIC = join(HERE, '../../logic');
 /** An iPhone SE, the smallest there is, and an iPhone 16. */
 const PHONES = { small: [375, 553], phone: [393, 760] };
@@ -27,15 +27,6 @@ const SLACK = 2.5;
 const MOST = 6;
 const [pictures] = process.argv.slice(2);
 if (pictures) mkdirSync(pictures, { recursive: true });
-
-const require = createRequire(import.meta.url);
-const { chromium } = (() => {
-  try {
-    return require('playwright');
-  } catch {
-    return require('playwright-core');
-  }
-})();
 
 /* ---- what a computer would send for Progress ---- */
 
@@ -56,19 +47,6 @@ function packed() {
 }
 
 /* ---- the app ---- */
-
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
-const server = createServer((request, response) => {
-  const path = decodeURIComponent(new URL(request.url, 'http://x').pathname).replace(/^\/$/, '/index.html');
-  try {
-    const file = readFileSync(join(WEB, path));
-    response.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' }).end(file);
-  } catch {
-    response.writeHead(404).end();
-  }
-});
-await new Promise((go) => server.listen(0, '127.0.0.1', go));
-const site = `http://127.0.0.1:${server.address().port}/`;
 
 /** In the page: numbers that only look like chance, or a drill would fit on one day and not on the next. */
 function chance(seed) {
@@ -154,7 +132,7 @@ function roll(root) {
   return box.scrollTop > before + 1;
 }
 
-const browser = await chromium.launch(process.env.CI ? { channel: 'chrome' } : {});
+const browser = await launch();
 const [sample, games] = packed();
 let failed = 0;
 let opened = 0;
@@ -262,7 +240,8 @@ await Promise.all(Object.entries(PHONES).map(async ([phone, [width, height]]) =>
   }
   await context.close();
 }));
+console.log(failed ? `${failed} of ${opened} do not fit a phone.` : `All ${opened} open and fit.`);
+const broken = await play(browser);
 await browser.close();
 server.close();
-console.log(failed ? `${failed} of ${opened} do not fit a phone.` : `All ${opened} open and fit.`);
-process.exit(failed ? 1 : 0);
+process.exit(failed || broken ? 1 : 0);

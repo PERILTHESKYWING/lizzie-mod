@@ -276,8 +276,8 @@ public class BoardHistoryList {
   public void addNodeProperty(String key, String value) {
     synchronized (this) {
       this.getData().addProperty(key, value);
-      if ("MN".equals(key)) {
-        moveNumber(Integer.parseInt(value));
+      if ("MN".equals(key) && SgfGameText.moveNumber(value) >= 0) {
+        moveNumber(SgfGameText.moveNumber(value));
       }
     }
   }
@@ -625,22 +625,14 @@ public class BoardHistoryList {
     return top;
   }
 
-  /**
-   * Returns the length of current branch
-   *
-   * @return length of current branch
-   */
+  /** The number of the last move of the branch shown. */
   public int currentBranchLength() {
-    return getMoveNumber() + head.getDepth();
+    return getEnd().getData().moveNumber;
   }
 
-  /**
-   * Returns the length of main trunk
-   *
-   * @return length of main trunk
-   */
+  /** The number of the last move of the main line. */
   public int mainTrunkLength() {
-    return root().getDepth();
+    return getMainEnd().getData().moveNumber;
   }
 
   public BoardHistoryNode getStart() {
@@ -722,7 +714,9 @@ public class BoardHistoryList {
       // check to see if this move is being replayed in history
       if (!engineGamePure
           && !addLast
-          && this.getNext().map(BoardHistoryList::isReplayablePass).orElse(false)
+          && this.getNext()
+              .filter(next -> isReplayablePass(next) && next.lastMoveColor == color)
+              .isPresent()
           && !newBranch) {
         // this is the next move in history. Just increment history so that we don't
         // erase the
@@ -843,7 +837,8 @@ public class BoardHistoryList {
 
       // check to see if this coordinate is being replayed in history
       if (!engineGamePure && !addLast) {
-        Optional<int[]> nextLast = this.getNext().flatMap(n -> n.lastMove);
+        Optional<int[]> nextLast =
+            this.getNext().filter(n -> n.lastMoveColor == color).flatMap(n -> n.lastMove);
         if (nextLast.isPresent()
             && nextLast.get()[0] == x
             && nextLast.get()[1] == y
@@ -894,8 +889,9 @@ public class BoardHistoryList {
 
       int bc = curNode.getData().blackCaptures;
       int wc = curNode.getData().whiteCaptures;
-      if (color.isBlack()) bc += capturedStones;
-      else wc += capturedStones;
+      // under rules that allow suicide the player's own stones go to the opponent
+      bc += color.isBlack() ? capturedStones : isSuicidal;
+      wc += color.isBlack() ? isSuicidal : capturedStones;
       BoardData newState =
           BoardData.move(
               stones,
@@ -1014,21 +1010,29 @@ public class BoardHistoryList {
   }
 
   public boolean goToMoveNumber(int moveNumber, boolean withinBranch) {
-    int delta = moveNumber - this.getMoveNumber();
+    int way = wayTo(moveNumber);
     boolean moved = false;
-    for (int i = 0; i < Math.abs(delta); i++) {
-      if (withinBranch && delta < 0) {
-        BoardHistoryNode currentNode = this.getCurrentHistoryNode();
-        if (!currentNode.isFirstChild()) {
-          break;
-        }
-      }
-      if (!(delta > 0 ? next().isPresent() : previous().isPresent())) {
-        break;
-      }
+    while (way != 0 && wayTo(moveNumber) == way) {
+      if (withinBranch && way < 0 && !head.isFirstChild()) break;
+      if (!(way > 0 ? next().isPresent() : previous().isPresent())) break;
       moved = true;
     }
     return moved;
+  }
+
+  /**
+   * Which way move {@code moveNumber} lies from here: 1 for on, -1 for back, 0 for here. Stones set
+   * up in the middle of a game are a step of their own but no move: they have the number of the
+   * move before them, which is the one meant.
+   */
+  int wayTo(int moveNumber) {
+    BoardData data = head.getData();
+    if (data.moveNumber < moveNumber) return 1;
+    if (data.moveNumber > moveNumber) return -1;
+    boolean moveIsBefore =
+        data.isSnapshotNode()
+            && head.previous().filter(node -> node.getData().moveNumber == moveNumber).isPresent();
+    return moveIsBefore ? -1 : 0;
   }
 
   public int sync(BoardHistoryList newList) {

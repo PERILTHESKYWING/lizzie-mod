@@ -24,6 +24,7 @@ import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.GroupInfo;
 import featurecat.lizzie.rules.NodeInfo;
 import featurecat.lizzie.rules.SGFParser;
+import featurecat.lizzie.rules.SgfMarks;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
 import featurecat.lizzie.util.Utils;
@@ -229,8 +230,8 @@ public class BoardRenderer {
     if (propertyValue == null || propertyValue.isEmpty()) {
       return remaining;
     }
-    for (String label : propertyValue.split(",")) {
-      String[] moves = label.split(":");
+    for (String label : SgfMarks.entries(propertyValue)) {
+      String[] moves = SgfMarks.parts(label);
       int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
       if (move != null && isMarkupOnBoard(move[0], move[1], boardWidth, boardHeight)) {
         remaining.add(label);
@@ -2968,7 +2969,6 @@ public class BoardRenderer {
   }
 
   private void drawOrder(Graphics2D g, int x, int y, int order, boolean blackToPlay) {
-    // TODO Auto-generated method stub
     if (shouldShowPreviousBestMoves()) blackToPlay = !blackToPlay;
     drawStringForOrder(
         g,
@@ -3896,12 +3896,12 @@ public class BoardRenderer {
     data.getProperties()
         .forEach(
             (key, value) -> {
-              if (!SGFParser.isListProperty(key)) {
+              if (!SGFParser.isMarkupProperty(key)) {
                 return;
               }
               for (String label :
                   remainingMarkupEntries(value, Board.boardWidth, Board.boardHeight)) {
-                String[] moves = label.split(":");
+                String[] moves = SgfMarks.parts(label);
                 int[] move = SGFParser.convertSgfPosToCoord(moves[0]);
                 if (move == null) {
                   continue;

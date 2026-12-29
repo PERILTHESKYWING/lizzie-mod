@@ -2,6 +2,7 @@ package featurecat.lizzie.analysis;
 
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.gtp.GtpKomi;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ public class AnalysisRequestBuilder {
       request.put("initialPlayer", initialPlayer);
     }
     addRules(request);
-    request.put("komi", Lizzie.board.getHistory().getGameInfo().getKomi());
+    request.put("komi", playableKomi(Lizzie.board.getHistory().getGameInfo().getKomi()));
     request.put("boardXSize", Board.boardWidth);
     request.put("boardYSize", Board.boardHeight);
     ArrayList<String[]> moveList =
@@ -46,6 +47,14 @@ public class AnalysisRequestBuilder {
     overrideSettings.put("reportAnalysisWinratesAs", "SIDETOMOVE");
     request.put("overrideSettings", overrideSettings);
     return request;
+  }
+
+  /**
+   * The nearest komi KataGo takes: a whole or half number from -150 to 150. It refuses every other,
+   * so that a game with a komi such as 7.3 could not be analysed at all.
+   */
+  static double playableKomi(double komi) {
+    return GtpKomi.nearest(komi);
   }
 
   static void addRules(JSONObject request) {

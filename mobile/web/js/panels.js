@@ -1,7 +1,7 @@
 import { BLACK, PASS } from './board.js';
-import { RANKS, loss, rankOf, visitsText } from './colours.js';
+import { RANKS, loss, problemOf, visitsText } from './colours.js';
 import { nameOf } from './sgf.js';
-import { el } from './ui.js';
+import { el, fill } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const signed = (v, digits = 1) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toFixed(digits)}`;
@@ -58,12 +58,15 @@ export function standing(node) {
 export class MoveTable {
   constructor(box, { onPick }) {
     this.box = box;
-    this.onPick = onPick;
+    box.addEventListener('click', (e) => {
+      const row = e.target.closest('tr[data-point]');
+      if (row) onPick(Number(row.dataset.point));
+    });
   }
 
   show(node, moves, picked, text) {
     if (!moves.length) {
-      this.box.replaceChildren(el('p', { className: 'empty' }, text));
+      fill(this.box, el('p', { className: 'empty' }, text));
       return;
     }
     const all = moves.reduce((s, m) => s + m.visits, 0) || 1;
@@ -71,7 +74,7 @@ export class MoveTable {
     const bar = (part, colour) => el('i', {}, el('u', { style: `width:${Math.max(0, Math.min(100, part))}%;background:${colour}` }));
     const rows = moves.map((m, i) => el('tr', {
       className: [m.point === next && 'actual', m.point === picked && 'picked'].filter(Boolean).join(' '),
-      onclick: () => this.onPick(m.point),
+      'data-point': String(m.point),
     },
     el('td', {}, el('span', { className: 'order' }, String(i + 1)), nameOf(m.point, node.board.size),
       m.point === next ? el('em', {}, 'actual') : null),
@@ -79,11 +82,9 @@ export class MoveTable {
     el('td', {}, visitsText(m.visits)),
     el('td', {}, ((100 * m.visits) / all).toFixed(1), bar((100 * m.visits) / all, '#6fae9d')),
     el('td', {}, Number.isFinite(m.score) ? m.score.toFixed(1) : '')));
-    const top = this.box.scrollTop;
-    this.box.replaceChildren(el('table', {},
+    fill(this.box, el('table', {},
       el('thead', {}, el('tr', {}, ['Move', 'Win%', 'Visits', 'Share', 'Score'].map((t) => el('th', {}, t)))),
       el('tbody', {}, rows)));
-    this.box.scrollTop = top;
   }
 }
 
@@ -104,41 +105,47 @@ export function accuracy(line) {
 
 /** The moves of the main line that lost the most, the worst first. */
 export function problems(line, colour = 0) {
-  return line.filter((n) => rankOf(n) >= 3 && (!colour || n.move.colour === colour))
-    .map((node) => ({ node, rank: rankOf(node), ...loss(node) }))
+  return line.filter((n) => problemOf(n) >= 3 && (!colour || n.move.colour === colour))
+    .map((node) => ({ node, rank: problemOf(node), ...loss(node) }))
     .sort((a, b) => (b.points ?? b.win / 2) - (a.points ?? a.win / 2));
 }
 
 export class ProblemList {
   constructor(box, { onGo, onAnalyse }) {
-    Object.assign(this, { box, onGo, onAnalyse });
+    this.box = box;
     this.colour = 0;
+    /** The positions the rows lead to. */
+    this.places = [];
+    box.addEventListener('click', (e) => {
+      const { at, colour, act } = (e.target.closest('[data-at], [data-colour], [data-act]') || { dataset: {} }).dataset;
+      if (act) onAnalyse();
+      else if (colour) {
+        this.colour = Number(colour);
+        this.show(...this.shown);
+      } else if (at) onGo(this.places[at]);
+    });
   }
 
   show(kifu, busy) {
+    this.shown = [kifu, busy];
     const line = kifu.mainLine();
     const known = line.filter((n) => n.analysis).length;
     if (known < 2) {
-      this.box.replaceChildren(el('p', { className: 'empty' }, line.length > 1
+      fill(this.box, el('p', { className: 'empty' }, line.length > 1
         ? 'Auto analysis finds the moves that lost the most.' : 'Open a game to see its problem moves.'),
-      line.length > 1 && !busy ? el('button', { className: 'pill tint', onclick: this.onAnalyse }, 'Auto analysis') : '');
+      ...(line.length > 1 && !busy ? [el('button', { className: 'pill tint', 'data-act': 'analyse' }, 'Auto analysis')] : []));
       return;
     }
     const [black, white] = accuracy(line);
     const say = (v) => (v === null ? '–' : v.toFixed(1));
     const list = problems(line, this.colour);
-    const pick = (c, label) => el('button', {
-      className: `pill${this.colour === c ? ' on' : ''}`, onclick: () => {
-        this.colour = c;
-        this.show(kifu, busy);
-      },
-    }, label);
-    const top = this.box.scrollTop;
-    this.box.replaceChildren(
+    this.places = list.map(({ node }) => node.parent);
+    const pick = (c, label) => el('button', { className: `pill${this.colour === c ? ' on' : ''}`, 'data-colour': String(c) }, label);
+    fill(this.box,
       el('div', { className: 'filter' }, pick(0, 'All'), pick(1, 'Black'), pick(2, 'White'),
         black !== null || white !== null ? el('span', { className: 'second' }, `Accuracy ${say(black)} / ${say(white)}`) : null),
-      list.length ? el('ul', {}, list.map(({ node, rank, win, points }) => el('li', {
-        className: node.parent === kifu.current ? 'here' : '', onclick: () => this.onGo(node.parent),
+      list.length ? el('ul', {}, list.map(({ node, rank, win, points }, i) => el('li', {
+        className: node.parent === kifu.current ? 'here' : '', 'data-at': String(i),
       },
       el('i', { className: node.move.colour === BLACK ? 'black' : 'white' }),
       el('b', {}, String(node.number)),
@@ -147,6 +154,5 @@ export class ProblemList {
       el('span', {}, `${signed(-win)}%`),
       el('span', {}, points === null ? '' : `${signed(-points)}pts`))))
         : el('p', { className: 'empty' }, 'No problem moves.'));
-    this.box.scrollTop = top;
   }
 }

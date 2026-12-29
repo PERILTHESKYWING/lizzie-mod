@@ -4,7 +4,7 @@ import { Exchange } from './exchange.js';
 import { pictures } from './logic.js';
 import { play } from './sound.js';
 import { round } from './tool.js';
-import { ask, el, note } from './ui.js';
+import { ask, el, note, pick } from './ui.js';
 
 /**
  * The desktop's Progress (mobile/logic): its own screen, whose pages the desktop's code draws. The
@@ -208,12 +208,7 @@ export class ProgressView {
   async kifus() {
     const { pc } = this.desk;
     if (!pc.linked) throw new Error('Your PC has to be connected to take games in.');
-    const files = await new Promise((yes) => {
-      const input = el('input', { type: 'file', multiple: true });
-      input.addEventListener('change', () => yes([...input.files]));
-      input.addEventListener('cancel', () => yes([]));
-      input.click();
-    });
+    const files = await pick(true);
     if (!files.length) return false;
     try {
       await bring(files, (question) => pc.ask(question, 60_000), (part) => this.tell(`Sending ${Math.round(100 * part)}%`, true));

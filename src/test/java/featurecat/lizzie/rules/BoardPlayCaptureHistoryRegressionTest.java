@@ -58,6 +58,88 @@ class BoardPlayCaptureHistoryRegressionTest {
   }
 
   @Test
+  void stonesTakenBySuicideGoToTheOpponent() throws Exception {
+    try (RulesLayerTestHarness env = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz.canSuicidal = true;
+      Board board = env.board();
+      board.place(0, 0, Stone.BLACK);
+      board.place(0, 1, Stone.WHITE);
+      board.place(4, 4, Stone.BLACK);
+      board.place(1, 1, Stone.WHITE);
+      board.place(4, 3, Stone.BLACK);
+      board.place(2, 0, Stone.WHITE);
+      BoardHistoryNode before = env.current();
+
+      board.place(1, 0, Stone.BLACK);
+
+      assertEquals(Stone.EMPTY, env.stoneAt(0, 0));
+      assertEquals(Stone.EMPTY, env.stoneAt(1, 0));
+      assertEquals(0, env.current().getData().blackCaptures);
+      assertEquals(2, env.current().getData().whiteCaptures);
+
+      BoardHistoryList line = new BoardHistoryList(before.getData().clone());
+      line.place(1, 0, Stone.BLACK, false);
+      assertEquals(0, line.getData().blackCaptures);
+      assertEquals(2, line.getData().whiteCaptures);
+    }
+  }
+
+  @Test
+  void passingAgainIntoARecordedPassShowsIt() throws Exception {
+    try (RulesLayerTestHarness env = RulesLayerTestHarness.open(SIZE)) {
+      Board board = env.board();
+      board.place(2, 2, Stone.BLACK);
+      board.pass();
+      BoardHistoryNode pass = env.current();
+      board.previousMove(false);
+      RulesLayerTestHarness.TrackingFrame frame =
+          (RulesLayerTestHarness.TrackingFrame) Lizzie.frame;
+      int refreshes = frame.refreshes;
+
+      board.pass();
+
+      assertSame(pass, env.current());
+      assertTrue(frame.refreshes > refreshes, "the board shows the pass");
+    }
+  }
+
+  @Test
+  void theOtherPlayersMoveOnTheSamePointIsAVariation() throws Exception {
+    try (RulesLayerTestHarness env = RulesLayerTestHarness.open(SIZE)) {
+      Board board = env.board();
+      board.place(2, 2, Stone.BLACK);
+      board.pass();
+      board.goToMoveNumber(0);
+
+      board.place(2, 2, Stone.WHITE); // after "change who is to play"
+
+      assertEquals(Stone.WHITE, env.stoneAt(2, 2));
+      assertEquals(2, board.getHistory().getStart().numberOfChildren());
+
+      board.previousMove(false);
+      board.place(2, 2, Stone.BLACK);
+      board.pass(Stone.BLACK);
+      assertEquals(Stone.BLACK, env.current().getData().lastMoveColor);
+      assertFalse(board.getHistory().isBlacksTurn());
+
+      BoardHistoryList line = board.getHistory();
+      BoardHistoryNode.runWithoutGlobalMoveSideEffects(
+          () -> {
+            line.toStart();
+            line.place(2, 2, Stone.WHITE, false);
+          });
+      assertEquals(Stone.WHITE, env.stoneAt(2, 2));
+      BoardHistoryNode.runWithoutGlobalMoveSideEffects(
+          () -> {
+            line.previous();
+            line.place(2, 2, Stone.BLACK, false);
+            line.pass(Stone.WHITE, false, false);
+          });
+      assertEquals(Stone.WHITE, env.current().getData().lastMoveColor);
+    }
+  }
+
+  @Test
   void occupyingAnExistingStoneIsIgnored() throws Exception {
     try (RulesLayerTestHarness env = RulesLayerTestHarness.open(SIZE)) {
       Board board = env.board();

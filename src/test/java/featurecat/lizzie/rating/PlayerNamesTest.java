@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,39 @@ class PlayerNamesTest {
     assertEquals(d.id("柯潔"), d.id("kejie"));
     assertEquals(d.id("Lee"), d.id("Lee2"));
     assertNotEquals(d.id("Lee"), d.id("kejie"));
+  }
+
+  @Test
+  void aListSavedByNotepadIsReadAndNotWrittenOver() throws Exception {
+    Path file = folder.resolve(PlayerNames.FILE);
+    String list = "# 我的名单\r\n柯洁 = 潜伏, 柯潔九段\r\n芈昱廷 = 小米, 密密麻麻\r\n";
+    Files.write(file, list.getBytes(Charset.forName("GBK")));
+    assertEquals(directory().id("柯洁"), directory().id("潜伏"));
+    PlayerNames.join(folder, List.of("Lee", "Lee2"));
+    assertTrue(PlayerNames.read(folder).startsWith(list), PlayerNames.read(folder));
+
+    Files.writeString(file, "\uFEFFLee = Lee2\n");
+    assertEquals(directory().id("Lee"), directory().id("Lee2"));
+  }
+
+  @Test
+  void aNameWithACommaIsOneName() throws Exception {
+    PlayerNames.join(folder, List.of("me", "Lee, Sedol", "#1"));
+    PlayerNames.join(folder, List.of("Park, Junghwan", "Park"));
+    PlayerDirectory d = directory();
+    assertEquals(d.id("me"), d.id("Lee, Sedol"));
+    assertEquals(d.id("me"), d.id("#1"));
+    assertNotEquals(d.id("me"), d.id("Lee"));
+    assertEquals(d.id("Park"), d.id("Park, Junghwan"));
+    assertEquals("Park, Junghwan", d.preferredName(d.id("Park")));
+    PlayerNames.leave(folder, "#1");
+    assertEquals(directory().id("me"), directory().id("Lee, Sedol"));
+    PlayerNames.leave(folder, "Lee, Sedol");
+    assertNotEquals(directory().id("me"), directory().id("Lee, Sedol"));
+    // quotes within a name are its own
+    PlayerDirectory old = PlayerDirectory.of(List.of("Bob \"B\" Ross = bob\"1\", b2"), List.of());
+    assertEquals(old.id("b2"), old.id("bob\"1\""));
+    assertEquals("Bob \"B\" Ross", old.preferredName(old.id("b2")));
   }
 
   @Test

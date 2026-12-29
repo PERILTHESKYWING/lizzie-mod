@@ -237,7 +237,8 @@ export class Asker {
     const wanted = only ? (p) => only.has(p) : q.without === undefined ? null : (p) => p !== q.without;
     const search = new Search(at, this.look, { wanted, every: !!only });
     const looks = near(q.visits, this.quick());
-    await search.run(only ? Math.max(looks, only.size + 1) : looks, { lanes: this.lanes(), stop: dropped });
+    /* each of a few moves is looked at; of half the board those the network likes best, or it would take minutes */
+    await search.run(only && only.size <= looks ? Math.max(looks, only.size + 1) : looks, { lanes: this.lanes(), stop: dropped });
     if (!search.summary) throw new Error('KataGo did not answer.');
     return fromPhone(search, q);
   }

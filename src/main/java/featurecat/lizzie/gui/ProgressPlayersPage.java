@@ -5,13 +5,17 @@ import featurecat.lizzie.rating.SkillTrack;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import javax.swing.AbstractAction;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 
 /**
  * Everybody in the library: how strong they are, and which way they are going. At the top the kifus
@@ -74,13 +78,40 @@ final class ProgressPlayersPage extends ProgressPage {
   /** Somebody another name is looked for. */
   private ProgressPeople.Person joining;
 
+  /** What was ticked while the figures for it are still worked out, or null. */
+  private Set<Integer> ticking;
+
+  /** The order picked here: the feed hears of it when it has time, the list has it at once. */
+  private ProgressPeople.Sort order;
+
   private double listTop;
 
   ProgressPlayersPage(Host host, Desk desk) {
     super(host);
     this.desk = desk;
     search = new ProgressField(texts.get("people.search"), ProgressStyle.BODY, this::search);
+    clears(search);
     add(search);
+  }
+
+  /** Esc takes away what is written; in an empty field it is for the window. */
+  private static void clears(JTextField field) {
+    field.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "clear");
+    field
+        .getActionMap()
+        .put(
+            "clear",
+            new AbstractAction() {
+              @Override
+              public boolean isEnabled() {
+                return !field.getText().isEmpty();
+              }
+
+              @Override
+              public void actionPerformed(ActionEvent e) {
+                field.setText("");
+              }
+            });
   }
 
   @Override
@@ -89,7 +120,8 @@ final class ProgressPlayersPage extends ProgressPage {
   }
 
   void people(ProgressPeople now) {
-    people = now;
+    people = order == null ? now : now.in(order);
+    if (now.ticked().equals(ticking)) ticking = null;
     if (joining != null) joining = now.person(joining.id());
     search();
   }
@@ -170,7 +202,7 @@ final class ProgressPlayersPage extends ProgressPage {
   }
 
   private void chip(Graphics2D g, Chip c) {
-    boolean on = c.id == -1 ? people.ticked().isEmpty() : people.ticked().contains(c.id);
+    boolean on = c.id == -1 ? ticked().isEmpty() : ticked().contains(c.id);
     boolean over = over(c.x, c.y, c.w, CHIP);
     g.setColor(on ? ProgressStyle.UP : over ? ProgressStyle.RAISED : ProgressStyle.TRACK);
     g.fill(new RoundRectangle2D.Double(c.x, c.y, c.w, CHIP, 14, 14));
@@ -186,6 +218,10 @@ final class ProgressPlayersPage extends ProgressPage {
     zone(c.x, c.y, c.w, CHIP, () -> pressed(c.id));
   }
 
+  private Set<Integer> ticked() {
+    return ticking == null ? people.ticked() : ticking;
+  }
+
   private void pressed(int id) {
     if (id == -2) {
       unfolded = true;
@@ -193,10 +229,12 @@ final class ProgressPlayersPage extends ProgressPage {
       repaint();
       return;
     }
-    Set<Integer> now = new HashSet<>(people.ticked());
+    Set<Integer> now = new HashSet<>(ticked());
     if (id == -1) now.clear();
     else if (!now.remove(id)) now.add(id);
+    ticking = Set.copyOf(now);
     desk.tick(now);
+    repaint();
   }
 
   // ---- the page
@@ -285,7 +323,7 @@ final class ProgressPlayersPage extends ProgressPage {
     if (people.noRecord() > 0) {
       ProgressStyle.lines(
           g,
-          texts.format("people.noRecord", texts.count(people.noRecord())),
+          texts.counted("people.noRecord", people.noRecord()),
           false,
           ProgressStyle.SMALL,
           ProgressStyle.HONEY,
@@ -335,7 +373,12 @@ final class ProgressPlayersPage extends ProgressPage {
           people.sort(),
           x + w - 24,
           y + 38,
-          i -> desk.sort(ProgressPeople.Sort.values()[i]));
+          i -> {
+            order = ProgressPeople.Sort.values()[i];
+            people = people.in(order);
+            desk.sort(order);
+            search();
+          });
       double sorts = tabsWidth(g, orders);
       double cw =
           ProgressStyle.fitted(
@@ -431,7 +474,7 @@ final class ProgressPlayersPage extends ProgressPage {
     }
     if (p.rated() != null) {
       SkillTrack track = people.tracks().get(p.id());
-      if (spark > 100 && track != null && p.games() >= ProgressPlayerPage.FEW) {
+      if (spark > 100 && track != null && p.rated().games().size() >= ProgressPlayerPage.FEW) {
         double[] v = recent(track);
         ProgressGraphsPage.spark(
             g,

@@ -45,6 +45,9 @@ export function handicapPoints(size, stones) {
   return pick.map(([x, y]) => y * size + x);
 }
 
+/** Whether scoring follows Japanese or Korean rules. */
+export const byTerritory = (rules) => /jap|kor|日|韩|韓/i.test(rules);
+
 /** A game record with branches, and the place in it that is shown. */
 export class Kifu {
   constructor({ size = 19, komi = 7.5, rules = 'Chinese', info = {}, setup = null, toMove = BLACK } = {}) {
@@ -68,9 +71,8 @@ export class Kifu {
     });
   }
 
-  /** Whether scoring follows Japanese or Korean rules. */
   get territory() {
-    return /jap|kor|日|韩|韓/i.test(this.rules);
+    return byTerritory(this.rules);
   }
 
   /** Adds a move after a node, or finds it there. Null when it may not be played. */
@@ -198,19 +200,22 @@ export class Kifu {
 
   /* ---- editing; each step can be taken back ---- */
 
-  /** Plays on the board shown; the step can be taken back. */
-  play(point) {
-    const from = this.current;
+  /**
+   * Plays on the board shown, or after another node; the step can be taken back. A move that is in the record
+   * already stays there then. From the move `own` on, the line played goes first among the branches.
+   */
+  play(point, from = this.current, own = Infinity) {
     const known = from.next.length;
     const next = this.add(from, point);
     if (!next) return null;
-    if (from.next.length > known) {
-      this.remember(() => {
-        from.next.splice(from.next.indexOf(next), 1);
-        this.current = from;
-      });
-    }
-    this.current = next;
+    const added = from.next.length > known;
+    const back = this.lead(next, own);
+    this.remember(() => {
+      if (back) back();
+      if (added) from.next = from.next.filter((n) => n !== next);
+      this.current = from;
+    });
+    if (this.current === from) this.current = next;
     return next;
   }
 
@@ -223,6 +228,21 @@ export class Kifu {
     const back = this.undone.pop();
     if (back) back();
     return !!back;
+  }
+
+  /**
+   * Takes the last move of the line away for good, unless it is among the first `from`: for steps made before the
+   * app was opened again, which undo does not know of. A line that was there first when the game began in the middle
+   * of a record, before the move `own`, stays too.
+   */
+  takeBack(from = 0, own = from) {
+    let last = this.current;
+    while (last.main) last = last.main;
+    if (!last.move || last.number <= from) return false;
+    if (own > from && this.path(last).some((n) => n.number === own && n.parent.main === n)) return false;
+    this.current = last.parent;
+    this.current.next = this.current.next.filter((n) => n !== last);
+    return true;
   }
 
   /** Removes a move with everything after it. */
@@ -242,18 +262,31 @@ export class Kifu {
 
   /** Makes the line of a node the main line. */
   promote(node = this.current) {
+    const back = this.lead(node, 0);
+    if (back) this.remember(back);
+    return !!back;
+  }
+
+  /** Puts the line of a node first, from this move number on. Returns what puts the lines back, or null. */
+  lead(node, from) {
     const steps = [];
-    for (let n = node; n.parent; n = n.parent) {
+    for (let n = node; n.parent && n.parent.number >= from; n = n.parent) {
       const list = n.parent.next;
       if (list[0] === n) continue;
       steps.push([n.parent, list.slice()]);
       n.parent.next = [n, ...list.filter((x) => x !== n)];
     }
-    if (!steps.length) return false;
-    this.remember(() => steps.forEach(([p, list]) => {
+    if (!steps.length) return null;
+    return () => steps.forEach(([p, list]) => {
       p.next = list;
-    }));
-    return true;
+    });
+  }
+
+  /** Whether a node is in the record, and not among what was deleted. */
+  has(node) {
+    let n = node;
+    while (n.parent && n.parent.next.includes(n)) n = n.parent;
+    return n === this.root;
   }
 
   /** Leaves only the main line. */

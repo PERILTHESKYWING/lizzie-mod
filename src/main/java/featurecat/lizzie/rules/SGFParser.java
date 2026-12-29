@@ -15,6 +15,7 @@ import featurecat.lizzie.enginegame.MatchRulesSnapshot;
 import featurecat.lizzie.enginegame.MatchRulesTexts;
 import featurecat.lizzie.gui.LizzieFrame;
 import featurecat.lizzie.logging.SgfObservation;
+import featurecat.lizzie.util.AtomicSgfFileWriter;
 import featurecat.lizzie.util.EncodingDetector;
 import featurecat.lizzie.util.Utils;
 import java.io.*;
@@ -74,17 +75,7 @@ public class SGFParser {
         return false;
       }
 
-      String encoding = EncodingDetector.detect(filename);
-      String value;
-      try (FileInputStream fp = new FileInputStream(file);
-          InputStreamReader reader =
-              new InputStreamReader(fp, encoding.equals("WINDOWS-1252") ? "GB18030" : encoding)) {
-        StringBuilder builder = new StringBuilder();
-        while (reader.ready()) {
-          builder.append((char) reader.read());
-        }
-        value = builder.toString();
-      }
+      String value = EncodingDetector.readText(file);
       if (value.isEmpty()) {
         SgfObservation.record("open", "empty", filename, null);
         return false;
@@ -225,7 +216,7 @@ public class SGFParser {
     }
   }
 
-  private static void syncPrimaryEngineAfterSgfLoad() {
+  static void syncPrimaryEngineAfterSgfLoad() {
     if (Lizzie.board == null) {
       return;
     }
@@ -306,7 +297,7 @@ public class SGFParser {
       return Optional.empty();
     }
     try {
-      Double komi = Double.parseDouble(rawKomi.trim());
+      Double komi = Double.parseDouble(SgfGameText.plainNumber(rawKomi));
       return normalizeSgfKomi(komi, rootProperties);
     } catch (NumberFormatException ignored) {
       return Optional.empty();
@@ -379,17 +370,34 @@ public class SGFParser {
       SgfObservation.record("import", "failed", null, null);
       return false;
     }
-    BoardHistoryList.SessionRulesTarget sessionRules =
-        Lizzie.board.getHistory().captureSessionRules();
-    Lizzie.board.clearforedit();
-    Lizzie.board.hasStartStone = false;
-    Lizzie.board.startStonelist = new ArrayList<Movelist>();
-    Lizzie.board.isLoadingFile = true;
+    Board board = Lizzie.board;
+    BoardHistoryList.SessionRulesTarget sessionRules = board.getHistory().captureSessionRules();
+    double komi = board.getHistory().getGameInfo().getKomi();
+    board.clearforedit();
+    board.hasStartStone = false;
+    board.startStonelist = new ArrayList<Movelist>();
+    board.isLoadingFile = true;
     try {
       return parse(sgfString);
     } finally {
-      Lizzie.board.isLoadingFile = false;
-      Lizzie.board.getHistory().restoreSessionRulesTarget(sessionRules);
+      board.isLoadingFile = false;
+      board.getHistory().restoreSessionRulesTarget(sessionRules);
+      board.getHistory().getGameInfo().setKomi(komi);
+    }
+  }
+
+  /** Puts a game back that was off the board for a while; its file and its komi stay with it. */
+  public static boolean putBack(String sgfString) {
+    Board board = Lizzie.board;
+    File file = LizzieFrame.curFile;
+    String title = LizzieFrame.fileNameTitle;
+    double komi = board.getHistory().getGameInfo().getKomi();
+    try {
+      return loadFromString(sgfString, false);
+    } finally {
+      LizzieFrame.curFile = file;
+      LizzieFrame.fileNameTitle = title;
+      board.getHistory().getGameInfo().setKomi(komi);
     }
   }
 
@@ -410,6 +418,8 @@ public class SGFParser {
   public static int[] convertSgfPosToCoord(String pos) {
     if (pos.length() < 2) return null;
     if (isPassPos(pos)) return null;
+    // The way SGF wrote a pass before FF[4], and many programs still do.
+    if ("tt".equals(pos) && Board.boardWidth <= 19 && Board.boardHeight <= 19) return null;
     if (Board.boardHeight >= 52 || Board.boardWidth >= 52) {
       String[] params = pos.trim().split("_");
       if (params.length == 2) {
@@ -434,16 +444,7 @@ public class SGFParser {
   }
 
   public static boolean isSGF(String value) {
-    final Pattern SGF_PATTERN = Pattern.compile("(?s).*?(\\(\\s*;{0,1}.*\\))(?s).*?");
-    Matcher sgfMatcher = SGF_PATTERN.matcher(value);
-    if (!sgfMatcher.matches()) {
-      value = "(;" + value.substring(1);
-      Matcher sgfMatcher2 = SGF_PATTERN.matcher(value);
-      if (!sgfMatcher2.matches()) {
-        return false;
-      }
-    }
-    return true;
+    return SgfGameText.first(value) != null;
   }
 
   /** Accept escaped LF/CRLF only between SGF tokens, never inside property values. */
@@ -533,19 +534,9 @@ public class SGFParser {
   }
 
   private static boolean parseGame(String value) {
-    // Drop anything outside "(;...)"
-    final Pattern SGF_PATTERN = Pattern.compile("(?s).*?(\\(\\s*;{0,1}.*\\))(?s).*?");
-    Matcher sgfMatcher = SGF_PATTERN.matcher(value);
-    if (sgfMatcher.matches()) {
-      value = sgfMatcher.group(1);
-    } else {
-      value = "(;" + value.substring(1);
-      Matcher sgfMatcher2 = SGF_PATTERN.matcher(value);
-      if (sgfMatcher2.matches()) {
-        value = sgfMatcher2.group(1);
-      } else {
-        return false;
-      }
+    value = SgfGameText.first(value);
+    if (value == null) {
+      return false;
     }
 
     int[] boardSize = parseBoardSize(value);
@@ -651,7 +642,7 @@ public class SGFParser {
               // (Mgt is still supported in Debian and Ubuntu.)
               tag = tagTemp.replaceAll("[a-z]", "");
             }
-            tagContentBuilder = new StringBuilder();
+            tagContentBuilder = nextValue(tag, tagContentBuilder, tagTemp.isEmpty());
           } else {
             tagContentBuilder.append(c);
           }
@@ -800,7 +791,7 @@ public class SGFParser {
               || tag.equals("KO")) { // Cyberoro and some site uses komi tag as KO.
             try {
               if (!tagContent.trim().isEmpty()) {
-                komi = Double.parseDouble(tagContent);
+                komi = Double.parseDouble(SgfGameText.plainNumber(tagContent));
                 parsedKomiTag = true;
               }
             } catch (NumberFormatException e) {
@@ -863,8 +854,7 @@ public class SGFParser {
               } else if (rootNodeHasDummy && isLeadingSetupMetadataTag(tag)) {
                 bufferLeadingSetupMetadata(pendingSetupMetadata, tag, tagContent);
               } else if (rootSetupContext) {
-                if ("N".equals(tag) && headComment.isEmpty()) headComment = tagContent;
-                else addProperty(gameProperties, tag, tagContent);
+                addProperty(gameProperties, tag, tagContent);
               } else if ("AE".equals(tag)) {
                 if (addPassForMove) {
                   boolean newBranch =
@@ -951,8 +941,10 @@ public class SGFParser {
     while (Lizzie.board.previousMove(false))
       ;
     // Set AW/AB Comment
+    if (headComment.isEmpty()) headComment = SgfText.unescape(gameProperties.get("N"));
     if (!headComment.isEmpty()) {
-      Lizzie.board.comment(headComment);
+      Lizzie.board.comment(
+          SgfGameText.join(headComment, Lizzie.board.getHistory().getData().comment));
     }
     if (gameProperties.size() > 0) {
       Lizzie.board.addNodeProperties(gameProperties);
@@ -1300,15 +1292,9 @@ public class SGFParser {
   }
 
   public static void save(Board board, String filename, boolean isAutoSave) throws IOException {
-    try {
-      try (Writer writer = new OutputStreamWriter(new FileOutputStream(filename), "utf-8")) {
-        saveToStream(board, writer, false, isAutoSave);
-      }
-      SgfObservation.record("save", "ok", filename, null);
-    } catch (IOException e) {
-      SgfObservation.record("save", "failed", filename, e);
-      throw e;
-    }
+    StringWriter text = new StringWriter();
+    saveToStream(board, text, false, isAutoSave);
+    AtomicSgfFileWriter.write(new File(filename).toPath(), text.toString());
   }
 
   private static void saveToStream(
@@ -1818,7 +1804,7 @@ public class SGFParser {
       if (currentStone == previousStone) {
         continue;
       }
-      if (!previousStone.isEmpty()) {
+      if (currentStone.isEmpty()) {
         addSetupProperty(properties, "AE", asCoord(index));
       }
       if (currentStone.isBlack()) {
@@ -2939,7 +2925,7 @@ public class SGFParser {
           if (!tagTemp.isEmpty()) {
             tag = tagTemp.replaceAll("[a-z]", "");
           }
-          tagContentBuilder = new StringBuilder();
+          tagContentBuilder = nextValue(tag, tagContentBuilder, tagTemp.isEmpty());
           break;
         case ']':
           inTag = false;
@@ -2968,15 +2954,8 @@ public class SGFParser {
     if (!file.exists() || !file.canRead()) {
       return "";
     }
-    String encoding = EncodingDetector.detect(filename);
-    try (FileInputStream fp = new FileInputStream(file);
-        InputStreamReader reader =
-            new InputStreamReader(fp, encoding.equals("WINDOWS-1252") ? "GB18030" : encoding)) {
-      StringBuilder builder = new StringBuilder();
-      while (reader.ready()) {
-        builder.append((char) reader.read());
-      }
-      String value = builder.toString();
+    try {
+      String value = EncodingDetector.readText(file);
       if (value.isEmpty()) {
         Lizzie.board.isLoadingFile = false;
         return "";
@@ -2989,6 +2968,7 @@ public class SGFParser {
   }
 
   private static String parseResult(String value) {
+    if (!value.contains("RE[")) return "";
     int tempIndex = value.indexOf("RE[") + 3;
     String temp = value.substring(tempIndex, Math.min(value.length(), tempIndex + 20));
     return temp.substring(0, temp.indexOf("]"));
@@ -3025,7 +3005,7 @@ public class SGFParser {
     if (SGFParser.isListProperty(key)) {
       // Label and add/remove stones
       sb.append(key);
-      String[] vals = value.split(",");
+      String[] vals = SgfGameText.entries(value);
       for (String val : vals) {
         sb.append("[").append(val).append("]");
       }
@@ -3033,6 +3013,12 @@ public class SGFParser {
       sb.append(key).append("[").append(value).append("]");
     }
     return sb.toString();
+  }
+
+  private static StringBuilder nextValue(String tag, StringBuilder last, boolean sameProperty) {
+    return sameProperty && SgfGameText.keepsSeveralValues(tag)
+        ? last.append("][")
+        : new StringBuilder();
   }
 
   private static void processPendingPros(BoardHistoryList history, Map<String, String> props) {
@@ -3117,7 +3103,9 @@ public class SGFParser {
     }
     BoardHistoryNode current = history.getCurrentHistoryNode();
     if (!Utils.isBlank(pendingSetupMetadata.comment)) {
-      current.getData().comment = pendingSetupMetadata.comment;
+      // A node with nothing but text: Lizzie has no such nodes, so it goes to the one before it.
+      current.getData().comment =
+          SgfGameText.join(current.getData().comment, pendingSetupMetadata.comment);
     }
     pendingSetupMetadata.properties.forEach(history::addNodeProperty);
     applyPendingSetupAnalysisPayloads(current.getData(), pendingSetupMetadata);
@@ -3376,6 +3364,9 @@ public class SGFParser {
 
   private static void addExtraStoneOnNode(
       BoardHistoryList history, BoardHistoryNode target, int x, int y, Stone color) {
+    if (Board.isValid(x, y) && target.getData().stones[Board.getIndex(x, y)] != color) {
+      removeStoneOnNode(history, target, x, y, Stone.EMPTY, false); // put over the other colour
+    }
     runOnNode(history, target, () -> history.addExtraStone(x, y, color));
   }
 
@@ -3655,12 +3646,8 @@ public class SGFParser {
     }
     BoardHistoryList history = null;
 
-    // Drop anything outside "(;...)"
-    final Pattern SGF_PATTERN = Pattern.compile("(?s).*?(\\(\\s*;{0,1}.*\\))(?s).*?");
-    Matcher sgfMatcher = SGF_PATTERN.matcher(value);
-    if (sgfMatcher.matches()) {
-      value = sgfMatcher.group(1);
-    } else {
+    value = SgfGameText.first(value);
+    if (value == null) {
       return history;
     }
 
@@ -3958,7 +3945,7 @@ public class SGFParser {
               // (Mgt is still supported in Debian and Ubuntu.)
               tag = tagTemp.replaceAll("[a-z]", "");
             }
-            tagContentBuilder = new StringBuilder();
+            tagContentBuilder = nextValue(tag, tagContentBuilder, tagTemp.isEmpty());
           } else {
             tagContentBuilder.append(c);
           }
@@ -4076,7 +4063,7 @@ public class SGFParser {
             if (firstTime) {
               try {
                 if (!tagContent.trim().isEmpty()) {
-                  komi = Double.parseDouble(tagContent);
+                  komi = Double.parseDouble(SgfGameText.plainNumber(tagContent));
                   parsedKomiTag = true;
                 }
               } catch (NumberFormatException e) {
@@ -4136,8 +4123,7 @@ public class SGFParser {
               } else if (rootNodeHasDummy && isLeadingSetupMetadataTag(tag)) {
                 bufferLeadingSetupMetadata(pendingSetupMetadata, tag, tagContent);
               } else if (rootSetupContext) {
-                if ("N".equals(tag) && headComment.isEmpty()) headComment = tagContent;
-                else addProperty(gameProperties, tag, tagContent);
+                addProperty(gameProperties, tag, tagContent);
               } else if ("AE".equals(tag)) {
                 if (addPassForMove) {
                   boolean newBranch = history.getCurrentHistoryNode().hasVariations();
@@ -4208,8 +4194,9 @@ public class SGFParser {
         ;
 
       // Set AW/AB Comment
+      if (headComment.isEmpty()) headComment = SgfText.unescape(gameProperties.get("N"));
       if (!headComment.isEmpty()) {
-        history.getData().comment = headComment;
+        history.getData().comment = SgfGameText.join(headComment, history.getData().comment);
       }
       if (gameProperties.size() > 0) {
         history.getData().addProperties(gameProperties);
@@ -4330,7 +4317,7 @@ public class SGFParser {
               // (Mgt is still supported in Debian and Ubuntu.)
               tag = tagTemp.replaceAll("[a-z]", "");
             }
-            tagContentBuilder = new StringBuilder();
+            tagContentBuilder = nextValue(tag, tagContentBuilder, tagTemp.isEmpty());
           } else {
             tagContentBuilder.append(c);
           }
@@ -4437,7 +4424,7 @@ public class SGFParser {
           } else if (tag.equals("KM") && Lizzie.config.readKomi) {
             try {
               if (!tagContent.trim().isEmpty()) {
-                Double komi = Double.parseDouble(tagContent);
+                Double komi = Double.parseDouble(SgfGameText.plainNumber(tagContent));
                 if (komi >= 200) {
                   komi = komi / 100;
                   if (komi <= 4 && komi >= -4) komi = komi * 2;
@@ -4492,8 +4479,7 @@ public class SGFParser {
                 int[] move = convertSgfPosToCoord(tagContent);
                 applyRootSetupProperty(history, tag, tagContent, move, Stone.EMPTY);
               } else if (rootSetupContext) {
-                if ("N".equals(tag) && headComment.isEmpty()) headComment = tagContent;
-                else addProperty(gameProperties, tag, tagContent);
+                addProperty(gameProperties, tag, tagContent);
               } else if ("AE".equals(tag)) {
                 if (addPassForMove) {
                   boolean newBranch = (subTreeStepMap.get(subTreeDepth) <= 1);
@@ -4872,93 +4858,6 @@ public class SGFParser {
       this.bestMoves = bestMoves;
       this.estimateArray = estimateArray;
     }
-  }
-
-  private static List<MoveData> parseInfofromfile(String line, double stdev) {
-    boolean hasOwnership = false;
-    String[] lineInfo = null;
-    if (line.contains("ownership")) {
-      hasOwnership = true;
-      lineInfo = line.split("ownership");
-      line = lineInfo[0];
-    }
-    List<MoveData> bestMoves = new ArrayList<>();
-    String[] variations = line.split(" info ");
-    int k =
-        (Lizzie.config.limitMaxSuggestion > 0 && !Lizzie.config.showNoSuggCircle
-            ? Lizzie.config.limitMaxSuggestion
-            : 361);
-    for (String var : variations) {
-      if (!var.trim().isEmpty()) {
-        bestMoves.add(MoveData.fromInfofromfile(var, bestMoves));
-        k = k - 1;
-        if (k < 1) break;
-      }
-    }
-    if (bestMoves.size() > 0) bestMoves.get(0).scoreStdev = stdev;
-    ArrayList<Double> estimateArray = new ArrayList<Double>();
-    if (hasOwnership && lineInfo != null && lineInfo.length > 1) {
-      String[] params2 = lineInfo[1].trim().split(" ");
-      for (int i = 0; i < params2.length; i++) {
-        try {
-          estimateArray.add(Double.parseDouble(params2[i]));
-        } catch (NumberFormatException e) {
-          break;
-        }
-      }
-    } else estimateArray = null;
-    Lizzie.board
-        .getData()
-        .tryToSetBestMoves(
-            bestMoves,
-            Lizzie.board.getData().engineName,
-            false,
-            MoveData.getPlayouts(bestMoves),
-            estimateArray);
-
-    return bestMoves;
-  }
-
-  private static List<MoveData> parseInfofromfile2(String line, double stdev) {
-    boolean hasOwnership = false;
-    String[] lineInfo = null;
-    if (line.contains("ownership")) {
-      hasOwnership = true;
-      lineInfo = line.split("ownership");
-      line = lineInfo[0];
-    }
-    List<MoveData> bestMoves = new ArrayList<>();
-    String[] variations = line.split(" info ");
-    // int k =
-    // Lizzie.config.config.getJSONObject("leelaz").getInt("max-suggestion-moves");
-    for (String var : variations) {
-      if (!var.trim().isEmpty()) {
-        bestMoves.add(MoveData.fromInfofromfile(var, bestMoves));
-        // k = k - 1;
-        // if (k < 1) break;
-      }
-    }
-    if (bestMoves.size() > 0) bestMoves.get(0).scoreStdev = stdev;
-    ArrayList<Double> estimateArray = new ArrayList<Double>();
-    if (hasOwnership && lineInfo != null && lineInfo.length > 1) {
-      String[] params2 = lineInfo[1].trim().split(" ");
-      for (int i = 0; i < params2.length; i++) {
-        try {
-          estimateArray.add(Double.parseDouble(params2[i]));
-        } catch (NumberFormatException e) {
-          break;
-        }
-      }
-    } else estimateArray = null;
-    Lizzie.board
-        .getData()
-        .tryToSetBestMoves2(
-            bestMoves,
-            Lizzie.board.getData().engineName2,
-            false,
-            MoveData.getPlayouts(bestMoves),
-            estimateArray);
-    return bestMoves;
   }
 
   public static String asCoord(int[] c) {

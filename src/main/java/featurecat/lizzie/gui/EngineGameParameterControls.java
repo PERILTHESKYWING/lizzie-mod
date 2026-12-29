@@ -70,6 +70,25 @@ final class EngineGameParameterControls {
     return item;
   }
 
+  /** Items that stop or change a running engine game: without one they have nothing to do. */
+  static void onlyDuringGame(
+      JMenu menu, Supplier<EngineGameSnapshot> snapshot, JMenuItem... items) {
+    menu.addMenuListener(
+        new MenuListener() {
+          @Override
+          public void menuSelected(MenuEvent event) {
+            boolean running = !(snapshot.get() instanceof EngineGameSnapshot.Idle);
+            for (JMenuItem item : items) item.setEnabled(running);
+          }
+
+          @Override
+          public void menuDeselected(MenuEvent event) {}
+
+          @Override
+          public void menuCanceled(MenuEvent event) {}
+        });
+  }
+
   /**
    * The window a menu item was chosen in: popups are followed back to the menu that opened them.
    */

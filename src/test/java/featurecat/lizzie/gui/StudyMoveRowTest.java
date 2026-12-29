@@ -35,4 +35,14 @@ class StudyMoveRowTest {
           assertFalse(row.isWritten());
         });
   }
+
+  @Test
+  void aScreenReaderHearsWhatTheRowShows() {
+    StudyMoveRow row = new StudyMoveRow("1850", "", () -> {});
+    row.setWord(null, StudyUi.TEXT);
+    assertEquals("1850", row.getAccessibleContext().getAccessibleName());
+    row.setWord("D4", StudyUi.TEXT);
+    row.setPoints("62%");
+    assertEquals("1850 D4 62%", row.getAccessibleContext().getAccessibleName());
+  }
 }

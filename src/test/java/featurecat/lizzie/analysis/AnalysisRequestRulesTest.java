@@ -16,6 +16,16 @@ class AnalysisRequestRulesTest {
   @TempDir Path workDirectory;
 
   @Test
+  void requestsAskForAKomiKataGoTakes() {
+    assertEquals(7.5, AnalysisRequestBuilder.playableKomi(7.5));
+    assertEquals(-0.5, AnalysisRequestBuilder.playableKomi(-0.5));
+    assertEquals(0, AnalysisRequestBuilder.playableKomi(0));
+    assertEquals(7.5, AnalysisRequestBuilder.playableKomi(7.3));
+    assertEquals(6.5, AnalysisRequestBuilder.playableKomi(6.6));
+    assertEquals(150, AnalysisRequestBuilder.playableKomi(200));
+  }
+
+  @Test
   void requestsFollowTheMainEngineAndTellWhetherTheFirstPasserWinsADraw() {
     Config previous = Lizzie.config;
     try {

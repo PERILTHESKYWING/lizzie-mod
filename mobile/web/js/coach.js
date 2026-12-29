@@ -20,19 +20,24 @@ export class Coach {
   /**
    * @param code the desktop's code, see logic.js
    * @param node where the game stands
-   * @param options {black: whether you are, level, style, mode, handicap, komi}
+   * @param options {colour: the AI's, bot: {level, style, mode, ghost}, handicap, komi, from: how many moves there were before}
    * @param kept what keep() gave when the game was put away
    */
-  constructor(code, node, { bot, colour, handicap = 0, komi = 7.5 }, { kept = null, onChange = () => {} } = {}) {
+  constructor(code, node, { bot, colour, handicap = 0, komi = 7.5, from = 0 }, { kept = null, onChange = () => {} } = {}) {
     this.code = code;
     this.mode = bot.mode;
     code.coachBegin({ changed: onChange }, node, JSON.stringify({
-      black: colour !== BLACK, level: bot.level, style: bot.style, ghost: bot.ghost || '', mode: bot.mode, handicap, komi,
+      black: colour !== BLACK, level: bot.level, style: bot.style, ghost: bot.ghost || '', mode: bot.mode, handicap, komi, from,
     }), kept);
   }
 
   turn(node) {
     this.code.coachTurn(node);
+  }
+
+  /** The game goes on with another komi or by other rules: positions looked at before no longer count. */
+  rules(komi) {
+    this.code.coachRules(komi);
   }
 
   played(node) {

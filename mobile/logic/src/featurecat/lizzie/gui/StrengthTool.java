@@ -1,7 +1,8 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.analysis.PlayerStrengthEstimator;
-import featurecat.lizzie.explorer.GameMetadata;
+import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.mygames.MyGame;
 import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.GameRating;
@@ -10,6 +11,7 @@ import featurecat.lizzie.rating.RatingStore;
 import featurecat.lizzie.rating.SkillModel;
 import featurecat.lizzie.rating.SkillTrack;
 import featurecat.lizzie.rules.BoardHistoryNode;
+import featurecat.lizzie.rules.Stone;
 import java.awt.BorderLayout;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -146,7 +148,8 @@ final class StrengthTool implements StudyTool {
     String state = running + " " + System.identityHashCode(root) + Arrays.toString(depth);
     if (state.equals(seen)) return;
     seen = state;
-    boolean enough = depth[0] >= GameRater.MIN_MOVES && depth[1] >= ENOUGH;
+    boolean fits = fits(root);
+    boolean enough = fits && depth[0] >= GameRater.MIN_MOVES && depth[1] >= ENOUGH;
     header.setVisible(depth[0] > 0);
     black.show(enough);
     white.show(enough);
@@ -156,6 +159,8 @@ final class StrengthTool implements StudyTool {
     } else if (enough) {
       notice.hide();
       show(root, depth);
+    } else if (!fits) {
+      notice.show(StudyTexts.get("Strength.even"));
     } else if (depth[0] < GameRater.MIN_MOVES) {
       notice.show(StudyTexts.get("Strength.short", GameRater.MIN_MOVES));
     } else if (running) {
@@ -167,6 +172,13 @@ final class StrengthTool implements StudyTool {
           () -> desk.board().analyseGame(VISITS));
     }
     StudyPanel.refresh(view);
+  }
+
+  /** The model has met full boards that started empty, and knows nothing of other games. */
+  private static boolean fits(BoardHistoryNode root) {
+    Stone[] stones = root.getData().stones;
+    return stones.length == 19 * 19
+        && Arrays.stream(stones).allMatch(stone -> stone == Stone.EMPTY);
   }
 
   /** The main line: its moves, the visits most of its positions have, and how many have enough. */
@@ -256,9 +268,11 @@ final class StrengthTool implements StudyTool {
     for (MyGame game : desk.myGames().games()) {
       GameRating rating = store.get(game.id());
       if (rating == null || rating.totalMoves() < GameRater.MIN_MOVES) continue;
+      PlayedGame played = played(game);
+      if (played == null || !isEmpty(played.start())) continue;
       number++;
       boolean isBlack = game.black();
-      String own = rank(game);
+      String own = isBlack ? played.info().blackRank() : played.info().whiteRank();
       int won =
           game.result() == MyGame.Result.WON ? 1 : game.result() == MyGame.Result.LOST ? -1 : 0;
       LocalDate day = game.date();
@@ -297,13 +311,19 @@ final class StrengthTool implements StudyTool {
     return side.counts() ? side.rank() : Double.NaN;
   }
 
-  private String rank(MyGame game) {
+  private PlayedGame played(MyGame game) {
     try {
-      GameMetadata info = desk.myGames().played(game).info();
-      return game.black() ? info.blackRank() : info.whiteRank();
+      return desk.myGames().played(game);
     } catch (IOException | RuntimeException e) {
-      return "";
+      return null;
     }
+  }
+
+  private static boolean isEmpty(GoPosition board) {
+    for (int i = 0; i < board.width() * board.height(); i++) {
+      if (board.get(i) != GoPosition.EMPTY) return false;
+    }
+    return true;
   }
 
   // Words

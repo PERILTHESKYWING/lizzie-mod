@@ -8,11 +8,9 @@ import featurecat.lizzie.rating.SkillTrack;
 import featurecat.lizzie.study.AnswerLog.Answer;
 import featurecat.lizzie.study.StudyRank;
 import java.time.DayOfWeek;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -97,7 +95,7 @@ final class Bookkeeper {
       }
       if (g.outcome() != 0) last.put(opponent, g.outcome());
     }
-    climb(book, games, track);
+    climb(book, games, track, today);
     for (YearMonth m = YearMonth.from(book.since.minusDays(1)).plusMonths(1);
         m.isBefore(YearMonth.from(today));
         m = m.plusMonths(1)) {
@@ -212,7 +210,8 @@ final class Bookkeeper {
   static boolean half(String result) {
     if (result == null) return false;
     String r = result.trim().toUpperCase(Locale.ROOT);
-    return r.matches("[BW]\\+0?\\.(5|50|25)") || r.contains("半目") || r.contains("1/4子");
+    // "2又1/4子" is four and a half points
+    return r.matches("[BW]\\+0?\\.(5|50|25)") || r.matches("[^0-9又]*(半目|1/4\\s*子).*");
   }
 
   /** Decided by counting the board, not by resigning or the clock. */
@@ -229,13 +228,13 @@ final class Bookkeeper {
   }
 
   /** The ranks climbed above the level of the first day; each has to be held for some games. */
-  private static void climb(Book book, List<MyGame> games, SkillTrack track) {
+  private static void climb(Book book, List<MyGame> games, SkillTrack track, LocalDate today) {
     if (track.points().size() < SETTLED_GAMES) return;
     SkillTrack.Point start = track.on(book.since.toEpochDay() - 1);
     double from = (start != null ? start : track.points().get(SETTLED_GAMES - 1)).hindsight();
     for (int n = SETTLED_GAMES; n <= games.size(); n++) {
       MyGame g = games.get(n - 1);
-      if (g.day() == null || g.day().isBefore(book.since) || g.sd() > SETTLED_SD) continue;
+      if (!counts(g, book.since, today) || g.sd() > SETTLED_SD) continue;
       double held = Double.POSITIVE_INFINITY;
       for (MyGame m : games.subList(n - SETTLED_GAMES, n)) held = Math.min(held, m.after());
       while (held >= from + book.climbs.size() + 1) book.climbs.add(g.day());
@@ -342,7 +341,7 @@ final class Bookkeeper {
     }
 
     void answers(List<Answer> answers, ZoneId zone) {
-      Map<String, Instant> earned = new HashMap<>();
+      Map<String, LocalDate> earned = new HashMap<>();
       Staircase stairs = new Staircase(1, LONGEST_LINE);
       PuzzleRating rating = new PuzzleRating(PuzzleRating.of(StudyRank.dan(1)), 300, 0);
       double from = Double.NaN;
@@ -370,9 +369,9 @@ final class Bookkeeper {
         if (points > 0 && !a.position().isEmpty()) {
           // a fight that was lost has not used up what winning it is worth
           String key = t + "|" + a.position() + (a.ok() ? "" : "|lost");
-          Instant before = earned.get(key);
-          fresh = before == null || ChronoUnit.HOURS.between(before, a.at()) >= 24 * AGAIN_DAYS;
-          if (fresh) earned.put(key, a.at());
+          LocalDate before = earned.get(key);
+          fresh = before == null || !day.isBefore(before.plusDays(AGAIN_DAYS));
+          if (fresh) earned.put(key, day);
           else points = t.again(points);
         }
         boolean question = t.isQuestion();

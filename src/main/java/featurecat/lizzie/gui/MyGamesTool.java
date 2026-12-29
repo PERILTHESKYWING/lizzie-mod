@@ -44,6 +44,11 @@ final class MyGamesTool implements StudyTool {
 
   private String chosen;
 
+  /** The games in the list, by their ids, and what the head says. */
+  private List<String> listed = List.of();
+
+  private String told;
+
   MyGamesTool(MyGames games, Opener opener, String guess) {
     this.games = games;
     this.opener = opener;
@@ -132,33 +137,42 @@ final class MyGamesTool implements StudyTool {
   void show() {
     String account = games.account();
     boolean asks = account.isEmpty() || changing;
-    head.clear();
-    list.clear();
-    grill.setVisible(false);
-    notice.setVisible(false);
+    // Games come in while the name is written, and a field that is put in anew loses the cursor.
+    if (asks && name.getParent() == head) return;
     if (asks) {
+      grill.setVisible(false);
+      list.clear();
+      listed = List.of();
+      told = null;
+      head.clear();
       head.put(about, 4);
       head.put(name, 18);
       head.put(find, 10);
       StudyPanel.refresh(view);
       return;
     }
-    who.setText(account);
-    JPanel line = new JPanel(new BorderLayout(12, 0));
-    line.setOpaque(false);
-    line.add(who, BorderLayout.CENTER);
-    line.add(change, BorderLayout.EAST);
-    head.put(line, 0);
     List<MyGame> known = games.games();
     Throwable problem = games.problem();
-    if (problem != null) say(why(problem, account), true);
+    if (problem != null) head(account, why(problem, account), true);
     else if (known.isEmpty()) {
-      say(StudyTexts.get(games.isLooking() ? "Study.fox.looking" : "Study.fox.none"), false);
+      head(
+          account,
+          StudyTexts.get(games.isLooking() ? "Study.fox.looking" : "Study.fox.none"),
+          false);
+    } else head(account, "", false);
+    grill.setVisible(false);
+    List<String> ids = known.stream().map(MyGame::id).toList();
+    if (!ids.equals(listed)) {
+      listed = ids;
+      list.clear();
+      for (int i = 0; i < ids.size(); i++) list.put(new MyGameRow(opener::open), 2);
     }
     LocalDate today = LocalDate.now();
-    for (MyGame game : known) {
+    List<MyGameRow> rows = rows();
+    for (int i = 0; i < rows.size(); i++) {
+      MyGame game = known.get(i);
       boolean here = game.id().equals(chosen);
-      list.put(new MyGameRow(game, games.progress(game), here, today, () -> opener.open(game)), 2);
+      rows.get(i).show(game, games.progress(game), here, today);
       if (here && !game.biggest().isEmpty()) {
         grill.setText(MyGameRow.replay(game));
         grill.setVisible(true);
@@ -167,9 +181,21 @@ final class MyGamesTool implements StudyTool {
     StudyPanel.refresh(view);
   }
 
-  private void say(String text, boolean retry) {
+  /** The name, and what there is to say about it; the same is not put there again. */
+  private void head(String account, String text, boolean retry) {
+    String all = String.join("\n", account, text, String.valueOf(retry));
+    if (all.equals(told)) return;
+    told = all;
+    head.clear();
+    who.setText(account);
+    JPanel line = new JPanel(new BorderLayout(12, 0));
+    line.setOpaque(false);
+    line.add(who, BorderLayout.CENTER);
+    line.add(change, BorderLayout.EAST);
+    head.put(line, 0);
     notice.setText(text);
-    notice.setVisible(true);
+    notice.setVisible(!text.isEmpty());
+    if (text.isEmpty()) return;
     head.put(notice, 14);
     if (retry) head.put(again, 12);
   }

@@ -17,6 +17,10 @@ import javax.swing.JPanel;
  */
 final class CoachMoveCard extends JPanel {
   private static final int PADDING = 14;
+
+  /** What the result adds to the card where it does not fit beside the headline. */
+  private static final int RESULT_LINE = 24;
+
   private static final int PROMPT_PADDING = 16;
   private static final int LINE = 19;
   private static final int PROMPT_LINE = 21;
@@ -121,13 +125,22 @@ final class CoachMoveCard extends JPanel {
     if (inner <= 0) return 0;
     Font bodyFont = CoachPaint.font(prompt.body(), Font.PLAIN, 13.5f);
     List<String> body = CoachPaint.wrap(prompt.body(), getFontMetrics(bodyFont), inner);
+    // The title says where to look, so it is never cut: too long for the tag's line it goes below.
+    Font tagFont = CoachPaint.font(prompt.tag(), Font.BOLD, 13f);
+    Font titleFont = CoachPaint.font(prompt.title(), prompt.warm() ? Font.PLAIN : Font.BOLD, 15f);
+    FontMetrics title = getFontMetrics(titleFont);
+    int besideTag = inner - CoachPaint.tagWidth(getFontMetrics(tagFont), prompt.tag()) - 10;
+    List<String> titleBelow =
+        title.stringWidth(prompt.title()) <= besideTag
+            ? List.of()
+            : CoachPaint.wrap(prompt.title(), title, inner);
     int y = PROMPT_PADDING;
     if (g != null) {
       g.setColor(prompt.warm() ? WARM_FILL : CoachPanel.SURFACE);
       g.fillRoundRect(0, 0, width, getHeight(), 28, 28);
       g.setColor(prompt.warm() ? WARM_EDGE : HINT_EDGE);
       g.drawRoundRect(0, 0, width - 1, getHeight() - 1, 28, 28);
-      g.setFont(CoachPaint.font(prompt.tag(), Font.BOLD, 13f));
+      g.setFont(tagFont);
       int tagWidth =
           CoachPaint.tag(
               g,
@@ -141,15 +154,20 @@ final class CoachMoveCard extends JPanel {
               prompt.verdict() == null
                   ? new Color(0x0b, 0x26, 0x22)
                   : CoachPaint.verdictSolidText(prompt.verdict()));
-      g.setFont(CoachPaint.font(prompt.title(), prompt.warm() ? Font.PLAIN : Font.BOLD, 15f));
-      FontMetrics title = g.getFontMetrics();
+      g.setFont(titleFont);
       g.setColor(prompt.warm() ? WARM_TITLE : CoachPanel.TEXT);
-      g.drawString(
-          CoachPaint.fit(title, prompt.title(), inner - tagWidth - 10),
-          PROMPT_PADDING + tagWidth + 10,
-          y + (24 - title.getHeight()) / 2 + title.getAscent());
+      if (titleBelow.isEmpty()) {
+        g.drawString(
+            prompt.title(),
+            PROMPT_PADDING + tagWidth + 10,
+            y + (24 - title.getHeight()) / 2 + title.getAscent());
+      }
+      for (int i = 0; i < titleBelow.size(); i++) {
+        g.drawString(
+            titleBelow.get(i), PROMPT_PADDING, y + 24 + 6 + i * PROMPT_LINE + title.getAscent());
+      }
     }
-    y += 24;
+    y += 24 + (titleBelow.isEmpty() ? 0 : 6 + titleBelow.size() * PROMPT_LINE);
     if (prompt.headline() != null || prompt.detail() != null) {
       y = promptHeadline(g, prompt, inner, y + GAP);
     }
@@ -331,6 +349,11 @@ final class CoachMoveCard extends JPanel {
     List<String> stats = CoachPaint.wrap(summary.stats(), getFontMetrics(statsFont), inner);
     Font hintFont = CoachPaint.font(summary.hint(), Font.PLAIN, 12.5f);
     List<String> hint = CoachPaint.wrap(summary.hint(), getFontMetrics(hintFont), inner);
+    Font headlineFont = CoachPaint.font(summary.headline(), Font.BOLD, 26f);
+    Font resultFont = CoachPaint.font(summary.result(), Font.PLAIN, 15f);
+    int besideHeadline = getFontMetrics(headlineFont).stringWidth(summary.headline()) + 12;
+    boolean below =
+        getFontMetrics(resultFont).stringWidth(summary.result()) > inner - besideHeadline;
     int y = PROMPT_PADDING;
     if (g != null) {
       g.setColor(CoachPanel.RAISED);
@@ -343,19 +366,19 @@ final class CoachMoveCard extends JPanel {
     }
     y += 20;
     if (g != null) {
-      g.setFont(CoachPaint.font(summary.headline(), Font.BOLD, 26f));
+      g.setFont(headlineFont);
       FontMetrics headline = g.getFontMetrics();
       g.setColor(summary.won() ? CoachPanel.ACCENT_TEXT : CoachPanel.TEXT);
       g.drawString(summary.headline(), PROMPT_PADDING, y + headline.getAscent());
-      int resultX = PROMPT_PADDING + headline.stringWidth(summary.headline()) + 12;
-      g.setFont(CoachPaint.font(summary.result(), Font.PLAIN, 15f));
+      g.setFont(resultFont);
       g.setColor(CoachPaint.BODY_TEXT);
       g.drawString(
-          CoachPaint.fit(g.getFontMetrics(), summary.result(), width - PROMPT_PADDING - resultX),
-          resultX,
-          y + headline.getAscent());
+          CoachPaint.fit(
+              g.getFontMetrics(), summary.result(), below ? inner : inner - besideHeadline),
+          PROMPT_PADDING + (below ? 0 : besideHeadline),
+          y + headline.getAscent() + (below ? RESULT_LINE : 0));
     }
-    y += 36;
+    y += 36 + (below ? RESULT_LINE : 0);
     if (g != null) {
       g.setFont(statsFont);
       g.setColor(CoachPanel.MUTED);

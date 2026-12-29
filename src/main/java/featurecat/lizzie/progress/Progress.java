@@ -254,7 +254,7 @@ public record Progress(
       for (MyGame g : mine) if (g.day() != null) active.add(g.day());
       Bookkeeper.Result account;
       synchronized (Book.LOCK) {
-        Book book = Book.open(folder, me, today);
+        Book book = Book.open(folder, me, directory.others(me), today);
         Bookkeeper.enter(book, mine, track, today);
         account = Bookkeeper.account(book, training.answers(), trained, training.zone());
         if (keep) book.save();

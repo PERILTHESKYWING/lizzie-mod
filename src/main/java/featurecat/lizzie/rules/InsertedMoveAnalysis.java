@@ -1,110 +1,23 @@
 package featurecat.lizzie.rules;
 
 import featurecat.lizzie.analysis.MoveData;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Keeps the analysis of the moves after an inserted move. Inserting a move replays every later move
- * as a new node, which used to throw their analysis and comments away, so one forgotten exchange
- * meant analysing the whole game again. The replayed nodes get them back: unchanged where the
- * position is the same, and marked stale ({@link BoardData#isChanged}) where the inserted stone
- * changed it. Stale results are shown until they are redone (by Continue analysis, Re-analyse or
- * live analysis) and are never stored in the analysis cache. Candidates on a point the inserted
- * stones now hold are dropped, and lines are cut before such a point. A node whose side to move
- * changed (a stone of the same colour inserted after it) keeps only its comment: its candidates
- * were the other player's.
+ * Keeps the analysis of the moves after a changed one. Putting in, moving, recolouring or deleting
+ * a stone ({@link StoneEdit}) replays every later move as a new node, which used to throw their
+ * analysis and comments away, so one forgotten exchange meant analysing the whole game again. The
+ * replayed nodes get them back: unchanged where the position is the same, and marked stale ({@link
+ * BoardData#isChanged}) where the changed stone changed it. Stale results are shown until they are
+ * redone (by Continue analysis, Re-analyse or live analysis) and are never stored in the analysis
+ * cache. Candidates on a point the inserted stones now hold are dropped, and lines are cut before
+ * such a point. A node whose side to move changed (a stone of the same colour inserted after it)
+ * keeps only its comment: its candidates were the other player's.
  */
 public final class InsertedMoveAnalysis {
-  private final BoardHistoryNode before;
-  private final BoardHistoryNode parent;
-  private final int branchIndex;
-
-  private InsertedMoveAnalysis(BoardHistoryNode before, BoardHistoryNode parent) {
-    this.before = before;
-    this.parent = parent;
-    this.branchIndex = before == null || parent == null ? -1 : parent.indexOfNode(before);
-  }
-
-  /**
-   * Remembers the node that is replayed, before it and the moves after it are: the current node, or
-   * at the start of the game its first move (the inserted move then follows that move).
-   */
-  public static InsertedMoveAnalysis capture(BoardHistoryNode current) {
-    if (current == null) return new InsertedMoveAnalysis(null, null);
-    if (current.previous().isEmpty())
-      return new InsertedMoveAnalysis(current.next().orElse(null), current);
-    return new InsertedMoveAnalysis(current, current.previous().get());
-  }
-
-  /**
-   * Where the replayed node goes among its parent's children: where the old one was, so that the
-   * edited line stays the main line when the parent has variations. -1 when unknown.
-   */
-  public int branchIndex() {
-    return branchIndex;
-  }
-
-  /**
-   * Gives the replayed nodes the old analysis back, once {@code inserted} was played after the
-   * replayed copy of the remembered node. Returns how many nodes got analysis back.
-   */
-  public int restoreAfterInsert(int[] inserted, boolean insertedBlack) {
-    if (before == null || parent == null || inserted == null) return 0;
-    BoardHistoryNode replayed = childWithSameMove(parent, before.getData());
-    if (replayed == null || replayed == before) return 0;
-    int restored = restore(before, replayed) ? 1 : 0;
-    BoardHistoryNode insertedNode = null;
-    for (BoardHistoryNode child : replayed.getVariations()) {
-      BoardData data = child.getData();
-      if (data != null
-          && data.isMoveNode()
-          && data.lastMoveColor.isBlack() == insertedBlack
-          && sameCoords(data.lastMove, inserted)) insertedNode = child;
-    }
-    if (insertedNode == null) return restored;
-    Deque<BoardHistoryNode[]> pairs = new ArrayDeque<>();
-    queueChildren(before, insertedNode, pairs);
-    while (!pairs.isEmpty()) {
-      BoardHistoryNode[] pair = pairs.pop();
-      if (restore(pair[0], pair[1])) restored++;
-      queueChildren(pair[0], pair[1], pairs);
-    }
-    return restored;
-  }
-
-  private static void queueChildren(
-      BoardHistoryNode old, BoardHistoryNode fresh, Deque<BoardHistoryNode[]> pairs) {
-    for (BoardHistoryNode oldChild : old.getVariations()) {
-      BoardHistoryNode freshChild = childWithSameMove(fresh, oldChild.getData());
-      if (freshChild != null) pairs.push(new BoardHistoryNode[] {oldChild, freshChild});
-    }
-  }
-
-  private static BoardHistoryNode childWithSameMove(BoardHistoryNode node, BoardData move) {
-    for (BoardHistoryNode child : node.getVariations()) {
-      if (sameMove(child.getData(), move)) return child;
-    }
-    return null;
-  }
-
-  static boolean sameMove(BoardData a, BoardData b) {
-    if (a == null || b == null || a.lastMoveColor == null || b.lastMoveColor == null) return false;
-    if (a.lastMoveColor.isBlack() != b.lastMoveColor.isBlack()) return false;
-    if (a.isMoveNode() && b.isMoveNode()) return sameCoords(a.lastMove, b.lastMove.orElse(null));
-    return a.isPassNode() && b.isPassNode() && a.dummy == b.dummy;
-  }
-
-  private static boolean sameCoords(Optional<int[]> move, int[] coords) {
-    return move != null
-        && move.isPresent()
-        && coords != null
-        && move.get()[0] == coords[0]
-        && move.get()[1] == coords[1];
-  }
+  private InsertedMoveAnalysis() {}
 
   /** Copies {@code old}'s analysis and comment onto {@code fresh}; true when analysis came over. */
   static boolean restore(BoardHistoryNode old, BoardHistoryNode fresh) {

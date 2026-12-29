@@ -3,12 +3,14 @@ package featurecat.lizzie.analysis;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.EngineStartupStatus;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.gtp.GtpKomi;
 import featurecat.lizzie.analysis.gtp.KataRawNnResponse;
 import featurecat.lizzie.analysis.gtpconfig.GtpConfigurationProbe;
 import featurecat.lizzie.analysis.remote.EngineTransport;
 import featurecat.lizzie.analysis.remote.RemoteComputeConfig;
 import featurecat.lizzie.analysis.remote.ZhiziGtpTransport;
 import featurecat.lizzie.enginegame.EngineGamePlayMode;
+import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.enginegame.EngineGameSide;
 import featurecat.lizzie.enginegame.EngineGameSideLimits;
 import featurecat.lizzie.enginegame.GameOutcome;
@@ -59,6 +61,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
+import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -373,9 +376,6 @@ public class Leelaz {
   private AnalysisSummaryBatch previousAnalysisSummaryBatch;
   private boolean underPonder = false;
   public boolean canGetSummaryInfo = false;
-  // public boolean canGetChatInfo = false;
-  // public boolean canGetGenmoveInfoGen = false;
-  // public boolean getGenmoveInfoPrevious= false;
 
   private boolean isPondering;
   long startPonderTime;
@@ -453,15 +453,11 @@ public class Leelaz {
   public String engineCommand;
   private List<String> commands;
   private boolean directLocalSnapshotFileAccessForTest;
-  //	private String currentWeightFile = "";
-  //	private String currentWeight = "";
-  // public boolean switching = false;
   private int currentEngineN = -1;
   private ScheduledExecutorService executor;
   private ScheduledExecutorService executorErr;
   ArrayList<Double> tempcount = new ArrayList<Double>();
   // dynamic komi and opponent komi as reported by dynamic-komi version of leelaz
-  //	private float dynamicKomi = Float.NaN;
   //	private float dynamicOppKomi = Float.NaN;
 
   public int version = -1;
@@ -6205,14 +6201,12 @@ public class Leelaz {
     if (!EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
       return;
     }
-    if (!opponent.genmoveForPk(nextColor, postMove)) {
+    // The mover rests first: a fast opponent may answer its genmove before a later command is out.
+    if (!Lizzie.config.enginePkPonder && !mover.nameCmdfornoponder(postMove)) {
       return;
     }
-    if (!EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
-      return;
-    }
-    if (!Lizzie.config.enginePkPonder) {
-      mover.nameCmdfornoponder(postMove);
+    if (EngineManager.isCurrentEngineGamePostMoveToken(postMove)) {
+      opponent.genmoveForPk(nextColor, postMove);
     }
   }
 
@@ -6344,7 +6338,6 @@ public class Leelaz {
       long expectedPrimaryGeneration,
       Object expectedEngineIncarnation,
       EngineManager.EngineGameOwnerTransaction engineGameTransaction) {
-    // TODO Auto-generated method stub
     boolean suppressGlobalPresentation =
         suppressesGlobalEnginePresentation(expectedEngineIncarnation);
     StartupCommandAction startupCommandAction = StartupCommandAction.NONE;
@@ -6877,7 +6870,6 @@ public class Leelaz {
   }
 
   private void checkForGomokuFullBoard(boolean isGenmove) {
-    // TODO Auto-generated method stub
     if (!Lizzie.config.noCapture) return;
     Stone[] stones = Lizzie.board.getData().stones;
     for (Stone stone : stones) {
@@ -7543,7 +7535,7 @@ public class Leelaz {
                 stopByPlayouts = true;
                 isPondering = !isPondering;
                 outcome.sendStopCommand = true;
-                outcome.showStopTips = !Lizzie.config.stopAtEmptyBoard && !emptyBoard;
+                outcome.showStopTips = !emptyBoard;
               } else if (Lizzie.config.limitTime
                   && System.currentTimeMillis() - startPonderTime
                       > Lizzie.config.maxAnalyzeTimeMillis) {
@@ -8112,28 +8104,7 @@ public class Leelaz {
           if (Lizzie.frame.isPlayingAgainstLeelaz && isResponseUpToDate()) {
             if (params.length > 1) {
               if (params[1].toLowerCase().startsWith("resign")) {
-                if (Lizzie.frame.playerIsBlack) {
-
-                  if (msg == null || !msg.isVisible()) {
-                    msg = new Message();
-                    msg.setMessage(Lizzie.resourceBundle.getString("Leelaz.blackWinAiResign"));
-                    //     msg.setVisible(true);
-                  }
-                  GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-                  gameInfo.setResult(Lizzie.resourceBundle.getString("Leelaz.blackWin"));
-                  Lizzie.frame.setResult(Lizzie.resourceBundle.getString("Leelaz.blackWin"));
-
-                } else {
-                  if (msg == null || !msg.isVisible()) {
-                    msg = new Message();
-                    msg.setMessage(Lizzie.resourceBundle.getString("Leelaz.whiteWinAiResign"));
-                    //     msg.setVisible(true);
-                  }
-                  GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-                  gameInfo.setResult(Lizzie.resourceBundle.getString("Leelaz.whiteWin"));
-                  Lizzie.frame.setResult(Lizzie.resourceBundle.getString("Leelaz.whiteWin"));
-                }
-                togglePonder();
+                resignAgainstPlayer();
                 return;
               }
 
@@ -8213,26 +8184,7 @@ public class Leelaz {
             }
             if (Lizzie.frame.isPlayingAgainstLeelaz && isResponseUpToPreDate()) {
               if (params[1].startsWith("resign")) {
-                if (Lizzie.frame.playerIsBlack) {
-
-                  if (msg == null || !msg.isVisible()) {
-                    msg = new Message();
-                    msg.setMessage(Lizzie.resourceBundle.getString("Leelaz.blackWinAiResign"));
-                  }
-                  GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-                  gameInfo.setResult(Lizzie.resourceBundle.getString("Leelaz.blackWin"));
-                  Lizzie.frame.setResult(Lizzie.resourceBundle.getString("Leelaz.blackWin"));
-
-                } else {
-                  if (msg == null || !msg.isVisible()) {
-                    msg = new Message();
-                    msg.setMessage(Lizzie.resourceBundle.getString("Leelaz.whiteWinAiResign"));
-                  }
-                  GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-                  gameInfo.setResult(Lizzie.resourceBundle.getString("Leelaz.whiteWin"));
-                  Lizzie.frame.setResult(Lizzie.resourceBundle.getString("Leelaz.whiteWin"));
-                }
-                togglePonder();
+                resignAgainstPlayer();
                 return;
               }
               if (params[1].toLowerCase().startsWith("pass")) {
@@ -13154,7 +13106,8 @@ public class Leelaz {
         queuedCommand.onResponse == null ? NO_OP_RESPONSE_HANDLER : queuedCommand.onResponse;
     PendingResponseHandler pendingHandler =
         buildPendingResponseHandler(command, responseHandler, queuedCommand);
-    String commandLine = buildCommandLine(command, pendingHandler.responseCommandId);
+    String sent = isKatago ? GtpKomi.playable(command) : command;
+    String commandLine = buildCommandLine(sent, pendingHandler.responseCommandId);
     BufferedOutputStream currentOutputStream = outputStream;
     ReaderStreamBinding outputBinding = currentReaderStreamBinding();
     AnalysisStateMutation stateMutation =
@@ -19773,6 +19726,27 @@ public class Leelaz {
     return false;
   }
 
+  /** The engine gives up a game against the player: the game is over, as when a clock runs out. */
+  private void resignAgainstPlayer() {
+    LizzieFrame window = Lizzie.frame;
+    boolean blackWins = window.playerIsBlack;
+    ResourceBundle texts = Lizzie.resourceBundle;
+    if (msg == null || !msg.isVisible()) {
+      msg = new Message();
+      msg.setMessage(
+          texts.getString(blackWins ? "Leelaz.blackWinAiResign" : "Leelaz.whiteWinAiResign"));
+    }
+    GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
+    gameInfo.setResult(texts.getString(blackWins ? "Leelaz.blackWin" : "Leelaz.whiteWin"));
+    if (window.bothSync) togglePonder();
+    else
+      SwingUtilities.invokeLater(
+          () -> {
+            window.stopAiPlayingAndPolicy();
+            LizzieFrame.menu.toggleEngineMenuStatus(false, false); // no longer thinking
+          });
+  }
+
   private boolean isResponseUpToPreDate() {
     // Use >= instead of == for avoiding hang-up, though it cannot happen
     synchronized (commandQueue()) {
@@ -21900,6 +21874,13 @@ public class Leelaz {
           .start();
     }
 
+    /** The engine is well, a newer position just went to it (or is about to) before this one. */
+    public boolean wasOvertaken() {
+      return authority.engine.currentReaderStreamBinding() == authority.binding
+          && !authority.binding.terminated
+          && !authority.isCurrent();
+    }
+
     /** Retires an owner capture that will not dispatch or complete. */
     public void cancel() {
       executed.set(true);
@@ -22827,7 +22808,7 @@ public class Leelaz {
 
   public void undo(boolean addPlayer, boolean blackToPlay) {
     synchronized (this) {
-      boolean continuePonderAfterUndo = isPondering();
+      boolean continuePonderAfterUndo = stopByLimit || isPondering();
       sendCommand("undo");
       if (continuePonderAfterUndo)
         if (Lizzie.config.isAutoAna
@@ -23051,6 +23032,7 @@ public class Leelaz {
   }
 
   public void togglePonder() {
+    if (EngineGamePresentation.current().playing()) return; // the game would wait for ever
     if (!hasGtpCapability()) {
       if (Lizzie.gtpConsole != null) {
         Lizzie.gtpConsole.addLine(
@@ -23063,7 +23045,6 @@ public class Leelaz {
       return;
     }
     isPondering = !isPondering;
-    // if(isPondering)
     if (Lizzie.frame.isShowingHeatmap) {
       Lizzie.frame.isShowingHeatmap = false;
       ponder();
@@ -24085,7 +24066,7 @@ public class Leelaz {
   }
 
   public void toggleHeatmap(boolean bySpace) {
-    // TODO Auto-generated method stub
+    if (EngineGamePresentation.current().playing()) return;
     if (Lizzie.frame.isPlayingAgainstLeelaz) return;
     if (EngineManager.isEmpty) {
       Lizzie.frame.togglePolicy();
@@ -24132,7 +24113,6 @@ public class Leelaz {
   }
 
   public void toggleHeatmapSub(boolean bySpace) {
-    // TODO Auto-generated method stub
     if (isKatago && !bySpace) {
       if (isheatmap) {
         if (iskataHeatmapShowOwner) {

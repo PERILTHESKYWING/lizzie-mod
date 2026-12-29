@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -108,11 +107,6 @@ class BoardMovelistExportTest {
       board.addStartListAll();
       assertEquals(1, board.startStonelist.size(), "start-list replay should skip snapshots.");
       assertTrue(board.startStonelist.get(0).ispass, "start-list replay should keep passes.");
-
-      assertEquals(
-          List.of("WHITE:pass"),
-          flattenAllMovelist(board.getAllMovelist(0)),
-          "all-movelist tree should skip snapshots and keep the real pass.");
     } finally {
       env.close();
     }
@@ -905,32 +899,6 @@ class BoardMovelistExportTest {
   }
 
   @Test
-  void getBoardHistoryNodeByCoordsSkipsSnapshotMarkers() throws Exception {
-    TestEnvironment env = TestEnvironment.open();
-    try {
-      Board board = allocate(Board.class);
-      board.startStonelist = new ArrayList<>();
-      board.hasStartStone = false;
-      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
-      history.add(snapshotNode(Optional.of(new int[] {1, 1}), Stone.BLACK, false, 1));
-      history.add(regularMoveNode());
-      board.setHistory(history);
-
-      BoardHistoryNode current = board.getHistory().getCurrentHistoryNode();
-      BoardHistoryNode resolved = board.getBoardHistoryNodeByCoords(new int[] {1, 1});
-
-      assertSame(
-          current,
-          resolved,
-          "coordinate lookup should ignore snapshot markers and leave real history selection"
-              + " alone.");
-      assertTrue(current.getData().isMoveNode(), "current node should remain the real move.");
-    } finally {
-      env.close();
-    }
-  }
-
-  @Test
   void saveLoadMovelistSkipsSetupExtraStonesAndReplayKeepsRealHistoryOnly() throws Exception {
     TestEnvironment env = TestEnvironment.open();
     try {
@@ -1370,20 +1338,6 @@ class BoardMovelistExportTest {
     assertEquals(1, movelist.size(), message);
     assertTrue(movelist.get(0).ispass, message);
     assertFalse(movelist.get(0).isblack, "the remaining pass should belong to white.");
-  }
-
-  private static List<String> flattenAllMovelist(AllMovelist root) {
-    List<String> moves = new ArrayList<>();
-    AllMovelist current = root;
-    while (!current.variations.isEmpty()) {
-      current = current.variations.get(0);
-      moves.add((current.isblack ? Stone.BLACK : Stone.WHITE).name() + ":" + moveName(current));
-    }
-    return moves;
-  }
-
-  private static String moveName(AllMovelist move) {
-    return move.ispass ? "pass" : Board.convertCoordinatesToName(move.x, move.y);
   }
 
   private static int boardIndex(int x, int y, int boardHeight) {

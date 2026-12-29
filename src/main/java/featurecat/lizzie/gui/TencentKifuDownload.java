@@ -64,7 +64,8 @@ public class TencentKifuDownload extends JFrame {
   private final List<RecentTencentSearch> recentSearches = new ArrayList<RecentTencentSearch>();
   private String currentQuery = "";
   private String currentUid = "";
-  private String lastCode = "";
+  private final FoxKifuDownload.FoxPaginationCursor paginationCursor =
+      new FoxKifuDownload.FoxPaginationCursor();
   private int tabNumber = 1;
   private int curTabNumber = 1;
   private boolean isComplete = false;
@@ -317,18 +318,25 @@ public class TencentKifuDownload extends JFrame {
     advanceToNextPageAfterLoad = false;
     shutdownTencentRequest();
     tencentReq = new GetTencentRequest(this);
-    tencentKifuInfos = new ArrayList<TencentKifuInfo>();
-    rows = null;
-    model = null;
-    tabNumber = 1;
-    curTabNumber = 1;
-    lastCode = "";
+    clearGames();
+    paginationCursor.reset();
     txtUserName.setText(normalizedUser);
     updateCurrentUserLabel(normalizedUser, currentUid);
     Lizzie.config.uiConfig.put("last-tencent-name", normalizedUser);
     saveConfigQuietly();
     showProgressNotice(String.format(text("TencentKifuDownload.searching"), normalizedUser));
     tencentReq.search(normalizedUser);
+  }
+
+  /** A new search starts empty: when it finds nobody, the last player's games must not stay. */
+  void clearGames() {
+    tencentKifuInfos = new ArrayList<TencentKifuInfo>();
+    rows = null;
+    if (model != null) model.setRowCount(0);
+    model = null;
+    tabNumber = 1;
+    curTabNumber = 1;
+    lblTab.setText("1/1");
   }
 
   public void loadTencentKifu(String chessId) {
@@ -341,16 +349,19 @@ public class TencentKifuDownload extends JFrame {
     tencentReq.fetchKifu(chessId.trim());
   }
 
-  public void receiveResult(String string) {
+  /**
+   * {@code source} asked for this: the answer to a request that a new search replaced is dropped.
+   */
+  public void receiveResult(GetTencentRequest source, String string) {
     SwingUtilities.invokeLater(
         new Runnable() {
           public void run() {
-            handleResult(string);
+            if (source == tencentReq) handleResult(string);
           }
         });
   }
 
-  private void handleResult(String string) {
+  void handleResult(String string) {
     try {
       JSONObject jsonObject = new JSONObject(string);
       if (!isSuccess(jsonObject)) {
@@ -364,17 +375,14 @@ public class TencentKifuDownload extends JFrame {
         String kifu = jsonObject.getString("chess");
         showProgressNotice(Lizzie.frame.kifuLoadText("KifuLoad.parsing"));
         Lizzie.frame.loadDownloadedSgfString(
-            kifu, 0, false, false, null, this::completeTencentKifuLoadRequest);
+            kifu, 0, Lizzie.config.readKomi, false, null, this::completeTencentKifuLoadRequest);
+      }
+      if (FoxKifuDownload.isFoxPayloadWithoutContent(jsonObject)) {
+        handleRequestFailure(jsonObject.optString("resultstr", string));
       }
     } catch (Exception e) {
       e.printStackTrace();
-      hideProgressNotice();
-      if (isKifuLoading) {
-        isKifuLoading = false;
-        setTableBusy(false);
-      }
-      isSearching = false;
-      Utils.showMsg(text("TencentKifuDownload.getKifuFailed") + string, this);
+      handleRequestFailure(string);
     }
   }
 
@@ -395,17 +403,24 @@ public class TencentKifuDownload extends JFrame {
   }
 
   private void handleRequestFailure(String message) {
+    paginationCursor.revertPendingRequest(); // or the next page could never be asked for again
+    advanceToNextPageAfterLoad = false;
     isSearching = false;
     if (isKifuLoading) {
       isKifuLoading = false;
       setTableBusy(false);
     }
     hideProgressNotice();
-    Utils.showMsg(text("TencentKifuDownload.getKifuFailed") + message, this);
+    tell(text("TencentKifuDownload.getKifuFailed") + message);
+  }
+
+  void tell(String message) {
+    Utils.showMsg(message, this);
   }
 
   private void handleChessList(JSONArray jsonArray) throws JSONException {
     isSearching = false;
+    paginationCursor.commit();
     hideProgressNotice();
     int oldRows = tencentKifuInfos.size();
     int previousTabNumber = curTabNumber;
@@ -537,11 +552,11 @@ public class TencentKifuDownload extends JFrame {
     if (tencentReq == null || tencentKifuInfos.isEmpty() || currentQuery.trim().isEmpty()) return;
     if (curTabNumber == tabNumber || tabNumber >= 4 && curTabNumber == tabNumber - 1) {
       String last = tencentKifuInfos.get(tencentKifuInfos.size() - 1).chessId;
-      if (!lastCode.equals(last)) {
-        lastCode = last;
+      if (paginationCursor.shouldRequest(last)) {
+        paginationCursor.beginRequest(last);
         advanceToNextPageAfterLoad = curTabNumber == tabNumber;
         showProgressNotice(text("TencentKifuDownload.loadingMore"));
-        tencentReq.fetchNextPage(currentQuery, lastCode);
+        tencentReq.fetchNextPage(currentQuery, last);
       } else if (curTabNumber == tabNumber) {
         if (isSecondTimeReqEmpty) {
           Utils.showMsg(text("TencentKifuDownload.noMoreKifu"), this);

@@ -35,5 +35,8 @@ class TitleTest {
     r.add(List.of("abc", "x"));
     r.remove(List.of("abc"));
     assertEquals(List.of("山下", "x"), Rivals.open(folder).names());
+    // a name out of a kifu
+    r.add(List.of("Lee, Sedol"));
+    assertEquals(List.of("山下", "x", "Lee, Sedol"), Rivals.open(folder).names());
   }
 }

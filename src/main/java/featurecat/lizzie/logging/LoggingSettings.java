@@ -44,8 +44,9 @@ public final class LoggingSettings {
     if (moduleNames == null) {
       modules = EnumSet.allOf(DiagnosticModule.class);
     } else {
-      for (int i = 0; i < moduleNames.length(); i++) {
-        modules.add(DiagnosticModule.fromWireName(moduleNames.getString(i)));
+      // Names of another version of the app are passed over: they must not keep it from starting.
+      for (DiagnosticModule module : DiagnosticModule.values()) {
+        if (moduleNames.toList().contains(module.wireName())) modules.add(module);
       }
     }
     EnumSet<TraceScope> scopes = EnumSet.noneOf(TraceScope.class);
@@ -53,8 +54,8 @@ public final class LoggingSettings {
     if (scopeNames == null) {
       scopes = EnumSet.allOf(TraceScope.class);
     } else {
-      for (int i = 0; i < scopeNames.length(); i++) {
-        scopes.add(TraceScope.fromWireName(scopeNames.getString(i)));
+      for (TraceScope scope : TraceScope.values()) {
+        if (scopeNames.toList().contains(scope.wireName())) scopes.add(scope);
       }
     }
     return new LoggingSettings(json.optBoolean(DIAGNOSTICS_ENABLED_KEY, true), modules, scopes);
