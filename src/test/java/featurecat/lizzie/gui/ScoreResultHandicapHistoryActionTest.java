@@ -30,6 +30,7 @@ class ScoreResultHandicapHistoryActionTest {
             {"ScoreResult.blackWin", "B+"},
             {"ScoreResult.whiteWin", "W+"},
             {"ScoreResult.points", ""},
+            {"ScoreResult.addResultTip", "added "},
             {"ScoreResult.lblUseTerritoryScoring", "territory"},
             {"ScoreResult.lblUseAreaScoring", "area"}
           };
@@ -90,6 +91,40 @@ class ScoreResultHandicapHistoryActionTest {
           "dummy white PASS placeholders should not clear black's handicap-stone count.");
     } finally {
       env.close();
+    }
+  }
+
+  @Test
+  void takingTheResultOverEndsTheCounting() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    LizzieFrame previousFrame = Lizzie.frame;
+    try {
+      Lizzie.board =
+          boardWithHistory(new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE)));
+      CountingFrame frame = allocate(CountingFrame.class);
+      frame.isInScoreMode = true;
+      Lizzie.frame = frame;
+      ScoreResult result = newScoreResult();
+      setScoreSilently(result, 10, 0, 4, 0, 0, 0, 0.0);
+
+      result.takeResultOver();
+
+      assertEquals(
+          labelText(result, "scoreResult"), Lizzie.board.getHistory().getGameInfo().getResult());
+      assertEquals(false, frame.isInScoreMode, "the marks go and the analysis goes on");
+    } finally {
+      Lizzie.frame = previousFrame;
+      env.close();
+    }
+  }
+
+  private static final class CountingFrame extends LizzieFrame {
+    @Override
+    public void setResult(String result) {}
+
+    @Override
+    public void endFinalScore() {
+      isInScoreMode = false;
     }
   }
 
