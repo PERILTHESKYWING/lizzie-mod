@@ -60,4 +60,13 @@ class WindowPlaceTest {
     assertEquals(place, WindowPlace.onScreen(place, List.of(main, right)), "it stays there");
     assertTrue(main.contains(WindowPlace.onScreen(place, List.of(main))));
   }
+
+  @Test
+  void aWindowSpreadOverTwoScreensStaysSoWhileBothAreThere() {
+    Rectangle main = new Rectangle(0, 0, 1920, 1080);
+    Rectangle right = new Rectangle(1920, 0, 1920, 1080);
+    Rectangle wide = new Rectangle(300, 100, 3000, 900);
+    assertEquals(wide, WindowPlace.onScreen(wide, List.of(main, right)));
+    assertTrue(main.contains(WindowPlace.onScreen(wide, List.of(main))));
+  }
 }

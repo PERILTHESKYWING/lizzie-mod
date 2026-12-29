@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.Config;
 import java.awt.Frame;
 import java.awt.Rectangle;
+import java.awt.geom.Area;
 import java.util.List;
 import org.json.JSONArray;
 
@@ -50,6 +51,9 @@ public final class WindowPlace {
   }
 
   static Rectangle onScreen(Rectangle kept, List<Rectangle> screens) {
+    Area unseen = new Area(kept);
+    for (Rectangle screen : screens) unseen.subtract(new Area(screen));
+    if (unseen.isEmpty() && !kept.isEmpty()) return kept; // on one screen or spread over several
     return LizzieFrame.fitWindowBounds(kept, screens);
   }
 }
