@@ -71,7 +71,7 @@ export const WORDS = {
   menuSave: 'Save',
   openGame: 'Click <b>File</b>, then <b>Open</b>. Choose your game',
   space: 'Space',
-  pressSpace: 'Press <b>Space</b>. The AI thinks',
+  pressSpace: 'The AI thinks. <b>Space</b> stops it and starts it',
   blueCircle: 'The <b>blue circle</b> is the best move',
 
   canBestMove: ['See the best move', 'The blue circle is the best move.'],

@@ -168,7 +168,7 @@ For experts: with NVIDIA, CUDA 12 and cuDNN 9, [this file](https://github.com/PE
 
 <p align="center">
   <img src="docs/readme/pictures/first-1.webp" width="250" alt="1. Click File, then Open. Choose your game">
-  <img src="docs/readme/pictures/first-2.webp" width="250" alt="2. Press Space. The AI thinks">
+  <img src="docs/readme/pictures/first-2.webp" width="250" alt="2. The AI thinks. The Space key stops it and starts it">
   <img src="docs/readme/pictures/first-3.webp" width="250" alt="3. The blue circle is the best move">
 </p>
 
