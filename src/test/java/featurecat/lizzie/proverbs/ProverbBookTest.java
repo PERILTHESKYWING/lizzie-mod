@@ -29,5 +29,21 @@ class ProverbBookTest {
     ProverbBook again = new ProverbBook(file);
     assertEquals(counts, again.counts());
     assertEquals(3, again.games());
+    again.note("d", Set.of(Proverb.ATARI));
+    assertEquals(4, new ProverbBook(file).games(), "what was noted after the cut line");
+  }
+
+  @Test
+  void aGameThatWentOnIsStillOne() {
+    Path file = folder.resolve("proverbs.jsonl");
+    ProverbBook book = new ProverbBook(file);
+    book.note("ten moves", Set.of(Proverb.WAIST));
+    book.note("eleven moves", Set.of(Proverb.WAIST), "ten moves");
+    book.note("eleven moves", Set.of(Proverb.WAIST), "eleven moves");
+    List<ProverbBook.Count> counts = List.of(new ProverbBook.Count(Proverb.WAIST, 1));
+    assertEquals(counts, book.counts());
+    ProverbBook again = new ProverbBook(file);
+    assertEquals(1, again.games());
+    assertEquals(counts, again.counts());
   }
 }
