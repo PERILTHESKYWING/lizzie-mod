@@ -2106,8 +2106,14 @@ public class LizzieFrame extends JFrame {
   }
 
   void toggleOpeningExplorer() {
+    if (openingExplorer == null) return;
+    boolean covered = openingExplorer.isVisible() && grillMePanel.isVisible();
+    if (!DockedSidePanels.free(coachPanel.isVisible(), grillMePanel.controller())) {
+      Utils.showMsg(StudyTexts.get("Study.boardTaken"));
+      return;
+    }
     if (study != null) study.makeRoom();
-    if (openingExplorer != null) openingExplorer.toggle();
+    if (!covered) openingExplorer.toggle();
   }
 
   void showPlayerStrength() {
