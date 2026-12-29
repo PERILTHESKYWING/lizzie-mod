@@ -29,6 +29,8 @@ import featurecat.lizzie.util.Utils;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Taskbar;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -240,6 +242,22 @@ final class LiveStudyDesk implements StudyDesk {
   @Override
   public Rectangle window() {
     return frame.mainPanel == null ? null : frame.mainPanel.getBounds();
+  }
+
+  @Override
+  public void onRoom(Runnable moved) {
+    frame.mainPanel.addComponentListener(
+        new ComponentAdapter() {
+          @Override
+          public void componentResized(ComponentEvent event) {
+            moved.run();
+          }
+
+          @Override
+          public void componentMoved(ComponentEvent event) {
+            moved.run();
+          }
+        });
   }
 
   @Override

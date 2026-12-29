@@ -72,9 +72,9 @@ final class StudyHome {
     window.add(desk.drawing(), Integer.valueOf(12));
     window.add(panel, Integer.valueOf(13));
     window.add(caption, Integer.valueOf(14));
-    window.add(myGames.card(), Integer.valueOf(14));
-    window.add(alerts.card(), Integer.valueOf(14));
-    window.add(ghosts.card(), Integer.valueOf(14));
+    List<StudyCard> cards = List.of(myGames.card(), alerts.card(), ghosts.card());
+    for (StudyCard card : cards) window.add(card, Integer.valueOf(14));
+    desk.onRoom(() -> cards.forEach(card -> card.follow(desk.window())));
     phone.begin();
     desk.beginProgress();
   }
@@ -248,9 +248,6 @@ final class StudyHome {
     myGames.look();
     alerts.look();
     ghosts.look();
-    for (StudyCard card : List.of(myGames.card(), alerts.card(), ghosts.card())) {
-      card.follow(desk::window);
-    }
     panel.look();
   }
 

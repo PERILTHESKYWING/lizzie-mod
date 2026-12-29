@@ -6,7 +6,6 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.HierarchyBoundsAdapter;
 import java.awt.event.HierarchyEvent;
-import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 
@@ -27,7 +26,7 @@ final class StudyCard extends JPanel {
   private final StudyMotion motion = new StudyMotion();
   private StudyButton agree;
 
-  /** Where it was put into the corner last. */
+  /** The part of the window in whose corner it stands. */
   private Rectangle window;
 
   /** What was left of the window beside and below the card. */
@@ -82,13 +81,11 @@ final class StudyCard extends JPanel {
         t -> setLocation(rest.x, rest.y + (int) Math.round(RISE * (1 - StudyMotion.settle(t)))));
   }
 
-  /** The window was refreshed: what the card has for itself may have changed. */
-  void follow(Supplier<Rectangle> space) {
-    if (!isVisible()) return;
-    Rectangle now = space.get();
-    if (now == null || now.width <= 0 || now.equals(window)) return;
+  /** The card goes to the corner of {@code window}, the part of the window it has from now on. */
+  void follow(Rectangle window) {
+    if (!isVisible() || window == null || window.width <= 0 || window.equals(this.window)) return;
     motion.stop();
-    place(now);
+    place(window);
   }
 
   private Rectangle place(Rectangle window) {
