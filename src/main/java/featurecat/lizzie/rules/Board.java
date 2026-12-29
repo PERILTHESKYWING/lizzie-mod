@@ -6210,7 +6210,7 @@ public class Board {
 
   private void updateMovelistNext(BoardHistoryNode node) {
     // Back at a fork the line shown goes on with its own next move, not with the branch just left.
-    if (node.numberOfChildren() > 1) updateMovelist(node.next().get());
+    if (node.numberOfChildren() > 1) node.next().ifPresent(this::updateMovelist);
     if (!(node.next().isPresent() && node.next().get().next().isPresent())) {
       updateMovelist(node);
       return;
