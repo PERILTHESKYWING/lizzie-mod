@@ -5,6 +5,73 @@ What LizzieYzy Next changed before is in [its own list](https://github.com/wimi3
 
 ## Unreleased
 
+- New front page on GitHub, in simple words with pictures, and real downloads: one click for Windows, Mac (Apple chip or Intel chip) and Linux.
+  - The download for a PC without a graphics card comes with a network that is about five times faster there.
+- Second part of the bug hunt over the whole app and the phone app: 64 fixes.
+  - Theme: Choosing another theme or stone style now changes the stones on the board right away, not only after the next move.
+  - Board: The small board no longer shows territory with Black and White swapped when a side's candidates are hidden or Think first is on.
+  - Board: "Show all move numbers in branch" and Try mode show the move numbers again; with the standard settings nothing appeared.
+  - Board: The coordinates below the board come back after the heat map, and every board window follows a change of board size.
+  - Board: Win rates and scores on the board stay Black's during engine games when that is asked for, and the next move's score is written like the candidates'.
+  - Board: The separate board window follows a change of coordinate style, and a window with a plain background colour no longer repaints it all the time.
+  - Board: The small board no longer keeps the stones of the last game when another one is opened while the mouse rests on it.
+  - Board: Leaving Thinking or Double engine mode no longer leaves a second board painted over the window, and Thinking mode shows no small board on its big one.
+  - Board: Captured stones in a variation disappear on boards in a plain colour too, and candidates fit on boards with a picture of your own.
+  - Graph: Clicking or dragging to the right end of the win rate graph reaches the last move again.
+  - Graph: The win rate graph can be clicked while a game is being analysed; most clicks did nothing.
+  - Graph: The win rate graph keeps the game's curve when you try another first move or branch off at a move that was not analysed.
+  - Analysis: The share column of the candidate list no longer shrinks because of the row for the move actually played.
+  - Analysis: Where a game forks, the move list and the accuracy count the move of the line shown, not the one from another branch.
+  - Save: The list of quick saves opens again when the picture of one of its games is missing or damaged.
+  - Grill: The suggestion window no longer gives the answer away during Grill Me and Think first.
+  - Grill: A game started in the middle of a Grill Me round can be played, and no longer changes which best moves are shown.
+  - Grill: Grill Me fits in a laptop's window: no button lies below its edge any more.
+  - Grill: Grill Me: no numbers on captured stones, no training credit for a move that was just shown, and no long wait when the engine is off.
+  - Grill: Grill Me: marks of a puzzle no longer show on other positions, and "That's the AI's move!" is only said of the AI's move.
+  - Grill: Closing the app during a Grill Me round no longer saves the tried moves into your game.
+  - Movelist: The Move list sorts by score correctly, and with two engines the second list no longer mixes in the first engine's numbers.
+  - Movelist: Clicks on the Move list's chart and biggest mistakes open the main line's move also while a variation is on the board.
+  - Movelist: The Move list's overview shows an average score loss of more than 10 points, and zeros.
+  - Movelist: The charts of losses in the Move list number the moves correctly.
+  - Coach: After a change of the komi or the rules during a game, the AI Coach no longer calls a good move a blunder.
+  - Study: Guess the next move no longer takes a point that cannot be played for a guess, and never calls it right.
+  - Study: Guess the next move judges and counts every guess, says why when KataGo cannot answer, and goes on past a pass.
+  - Study: "How big is it?" no longer takes a point that cannot be played for an answer.
+  - Study: The study tools ask KataGo for the right colour when one side plays twice in a row, as in records with handicap stones put down as moves.
+  - Study: The areas, sizes and rings of the study tools stay on their points when the window changes its size.
+  - Study: "How hard was it?" offers to analyse a game that was only looked at here and there instead of calling it free of mistakes, and keeps the reason on show when KataGo cannot answer.
+  - Study: Alt+Down and Alt+Up say when the game has not been analysed yet, instead of that it has no critical moment.
+  - Study: A Grill Me round started from an open study tool gets a clean board and its own AI hints.
+  - Study: The open row of "How hard was it?" stays open, with up-to-date numbers, while KataGo thinks on.
+  - Study: While following a live game with Guess the next move open, you can play on in your own variations.
+  - Study: "Try again" in Ask why asks the same move or question again instead of only closing the message.
+  - Study: Proverbs counts every game once, keeps the row you read open while KataGo thinks on, and offers to analyse a game that was only looked at here and there.
+  - Study: The Highlights film no longer starts over while KataGo analyses the moment you picked, and says plainly when it cannot be saved or copied.
+  - Study: Your ghost only compares the moves that are new when KataGo analyses on, and keeps the row you read open.
+  - Study: My Fox games finds the games after the name is changed or written another way, and one lost record no longer stops the others from being analysed.
+  - Study: Ask why starts afresh after the turn is changed and lets go of the board when a Grill Me round begins.
+  - Study: The cards about a finished ghost game or a ready Fox game stand in the window's corner again instead of over the board.
+  - Study: The cards about a finished ghost game or a ready Fox game make way for a tool that opens beside the board.
+  - Explorer: The game library can no longer lose games when two windows of the app are open or the disk is full.
+  - Explorer: Filtering the opening explorer by rank 1k no longer shows games of 11k players.
+  - Explorer: Importing kifus keeps all readable games of a file with a broken one in it, reads Chinese names right, and no longer reports failures for archives made on a Mac.
+  - Explorer: A game that is imported again no longer counts twice when it is short or when the new file names it differently.
+  - Explorer: The opening explorer keeps working while games are downloaded, and shows games added through Progress at once (and the other way round).
+  - Explorer: Adding a game to Progress or the opening explorer once half way and again at its end no longer makes two games of it.
+  - Explorer: The opening explorer's filter no longer shortens events such as "Cup (3)" when it is opened again.
+  - Explorer: The opening explorer's settings and Fox nicknames survive a power cut.
+  - Progress: A kifu with a date in the future no longer counts as your newest game; Progress asks for its day.
+  - Score: Taking a counted score over as the game's result also ends the count: the marks go away and the analysis goes on.
+  - Layout: In a narrow window the menus at the end (Settings, engine, AI Coach, AI Commentary) move to a second row instead of disappearing, and the toolbar's ⚙ button stays in view with Auto wrap off.
+  - Layout: The Opening Explorer opens in place of Grill Me's first page instead of staying hidden behind it, and says why when a round or an AI Coach game keeps the place.
+  - Layout: Black's and White's win rate no longer overlap in a narrow side panel, and a saved window layout opens on a screen that is there.
+  - Settings: Pressing OK in the settings during a Grill Me round no longer switches off the next-move hint and the win rate in the title.
+  - Toolbar: Switching something on under View > Tool bar > Custom items really shows it on the toolbar now, and your choice of toolbar buttons survives a change of language.
+  - Toolbar: Auto analysis and engine games no longer get their 2 second time limit back after a restart when you had switched it off.
+  - Toolbar: In a narrow window the bottom toolbar's More button is no longer covered by the move buttons.
+  - Toolbar: Enter or Escape in a toolbar number field gives the arrow keys back to the board, a komi KataGo cannot take is no longer shown as the game's, and the Sync and move rating menus open at their buttons.
+  - Toolbar: The buttons of the detailed bottom toolbar (Chinese) show their words again instead of "...".
+  - Window: Always on top is kept after opening or saving a file, and windows left on a second screen come back there, or on the main screen when it was unplugged.
 - **Boss fights** (Train menu, or Fights on the toolbar; on the phone too): climb Lanke Mountain past eight guards, each with a fight
   of its own from a real game. Save your group from the Tiger, kill the Dragon, see through the Fox's nine offers, out-count the Tortoise and the
   Monkey, win back a game you lost from the Rival, beat your own habits in the Mirror, and hold your handicap stones against the Immortal. Every guard
