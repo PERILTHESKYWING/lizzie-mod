@@ -49,6 +49,26 @@ class WindowMenuStripTest {
   }
 
   @Test
+  void aNarrowWindowGetsASecondRowInsteadOfLosingMenus() {
+    JMenuBar menuBar = new JMenuBar();
+    for (String name : new String[] {"File", "View", "Game", "Analyze", "Settings"}) {
+      menuBar.add(new JMenu(name));
+    }
+    menuBar.add(new JButton("AI Coach"));
+    WindowMenuStrip strip = new WindowMenuStrip(menuBar);
+
+    int oneRow = strip.heightFor(2000);
+    strip.setSize(200, strip.heightFor(200));
+    strip.doLayout();
+
+    for (Component child : strip.getComponents()) {
+      assertTrue(child.getHeight() > 0 && child.getY() + child.getHeight() <= strip.getHeight());
+    }
+    assertTrue(strip.getHeight() > oneRow);
+    assertEquals(oneRow, strip.heightFor(2000), "one row again in a wide window");
+  }
+
+  @Test
   void engineMenuEndsWithAChevronInRoomOfItsOwn() {
     JMenuBar menuBar = new JMenuBar();
     JMenu plain = new JMenu("[1]: KataGo");

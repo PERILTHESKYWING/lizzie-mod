@@ -13905,11 +13905,7 @@ public class LizzieFrame extends JFrame {
       windowMenuStrip.setVisible(false);
     } else {
       windowMenuStrip.rebuild();
-      int preferredMenuHeight =
-          windowMenuStrip.getPreferredSize().height > 0
-              ? windowMenuStrip.getPreferredSize().height
-              : Config.menuHeight;
-      windowMenuHeight = menuPresentationMode.contentOffset(preferredMenuHeight);
+      windowMenuHeight = menuPresentationMode.contentOffset(windowMenuStrip.heightFor(width));
       windowMenuStrip.setBounds(0, 0, width, windowMenuHeight);
       windowMenuStrip.setPreferredSize(new Dimension(width, windowMenuHeight));
       windowMenuStrip.invalidate();
@@ -13919,25 +13915,10 @@ public class LizzieFrame extends JFrame {
       windowMenuStrip.setVisible(true);
     }
     if (Lizzie.config.showTopToolBar) {
-      if (Lizzie.config.autoWrapToolBar) {
-        // To allow FlowLayout wrapping properly, let it take its preferred height
-        // based on the actual layout, rather than blindly assuming Config.menuHeight.
-        topPanel.setBounds(
-            0, windowMenuHeight, width, 9999); // give it space to calculate preferred size
-        topPanel.invalidate();
-        topPanel.doLayout();
-        int curHeight = topPanel.getPreferredSize().height;
-        topPanelHeight = curHeight > 0 ? curHeight : Config.menuHeight;
-
-        // Adjust bounds with actual wrapped height
-        topPanel.setBounds(
-            0, windowMenuHeight, width, topPanelHeight + (Lizzie.config.useJavaLooks ? 1 : 0));
-        topPanel.revalidate();
-      } else {
-        topPanel.setBounds(
-            0, windowMenuHeight, 9999, Config.menuHeight + (Lizzie.config.useJavaLooks ? 1 : 0));
-        topPanelHeight = Config.menuHeight;
-      }
+      topPanelHeight = topPanel.heightFor(width, Lizzie.config.autoWrapToolBar);
+      topPanel.setBounds(
+          0, windowMenuHeight, width, topPanelHeight + (Lizzie.config.useJavaLooks ? 1 : 0));
+      topPanel.revalidate();
     } else {
       topPanelHeight = 0;
       topPanel.setVisible(false);

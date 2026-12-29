@@ -134,6 +134,18 @@ public class TopHeaderPanel extends JPanel {
     if (customization != null && contentPanel != null) customization.apply(contentPanel);
   }
 
+  /**
+   * The height of the toolbar in a window {@code width} wide: every row it wraps into, or one row
+   * while {@code wrap} is off (what does not fit is then left out; the ⚙ button always shows).
+   */
+  int heightFor(int width, boolean wrap) {
+    setSize(wrap ? width : Short.MAX_VALUE, Short.MAX_VALUE);
+    invalidate();
+    doLayout();
+    int height = getPreferredSize().height;
+    return height > 0 ? height : featurecat.lizzie.Config.menuHeight;
+  }
+
   /** Shows the toolbar item holding {@code target}, even if the user's choice had hidden it. */
   public void reveal(java.awt.Component target) {
     if (customization == null || contentPanel == null || target == null) return;
