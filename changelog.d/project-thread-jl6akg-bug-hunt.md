@@ -1,4 +1,4 @@
-- Bug hunt over the whole app and the phone app: 206 fixes.
+- Bug hunt over the whole app and the phone app: 207 fixes.
   - Progress: After a crash while saving, Progress keeps every earlier training answer and grade, and the next answer is no longer lost.
   - Progress: Joining two of your names no longer resets your points, title and achievements in Progress.
   - Progress: The last seven days in Progress no longer show a rest day as missed when your row of days goes on.
@@ -144,6 +144,7 @@
   - Help: The keyboard sheet (X) names the right keys for the raw network and the GTP console.
   - Game: Continuing a game against the AI in analyze mode works in a new installation: the AI plays its moves.
   - Game: A game continued against the AI in analysis mode (Alt+Enter, Game menu) no longer stands still: the AI plays its move.
+  - Game: When the AI resigns, the game is over at once: you can look through it without pressing Stop game first.
   - Autoplay: Auto play with best moves stops after two passes, and its box in the auto play window shows the real setting.
   - Fox: Searching Fox or Tencent for a name that does not exist no longer leaves the last player's games under it.
   - Engine: Engines start fast again after one was stopped within ten seconds of its start (AI Coach setup closed, quick analysis done early).
