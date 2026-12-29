@@ -80,6 +80,21 @@ class FittedFontTest {
     assertEquals("", blank.toString(), "characters drawn blank");
   }
 
+  /** In the classic layout "B 46.3%" ran into "W 53.7%". */
+  @Test
+  void winRatesSideBySideShrinkInANarrowPanelOnly() {
+    Graphics2D g = canvas().createGraphics();
+    Font font = FittedFont.withKerning(new Font(Font.DIALOG, Font.PLAIN, 28));
+    g.setFont(font);
+    String both = "B 46.3%  W 53.7%";
+    FittedFont.shrink(g, both, 1000);
+    assertEquals(font, g.getFont());
+    FittedFont.shrink(g, both, 120);
+    assertTrue(g.getFontMetrics().stringWidth(both) <= 120);
+    assertTrue(g.getFont().getSize() > 8, "no smaller than it has to be");
+    g.dispose();
+  }
+
   private static BufferedImage canvas() {
     return new BufferedImage(1600, 120, BufferedImage.TYPE_INT_ARGB);
   }

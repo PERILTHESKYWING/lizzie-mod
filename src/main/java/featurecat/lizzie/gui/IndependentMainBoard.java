@@ -286,7 +286,7 @@ public class IndependentMainBoard extends JFrame {
         && Lizzie.config.persistedUi.optJSONArray("independent-main-board") != null
         && Lizzie.config.persistedUi.optJSONArray("independent-main-board").length() == 4) {
       JSONArray pos = Lizzie.config.persistedUi.getJSONArray("independent-main-board");
-      setBounds(pos.getInt(0), pos.getInt(1), pos.getInt(2), pos.getInt(3));
+      setBounds(WindowPlace.onScreen(pos, 0));
     } else {
       Dimension screensize = Toolkit.getDefaultToolkit().getScreenSize();
       setBounds(

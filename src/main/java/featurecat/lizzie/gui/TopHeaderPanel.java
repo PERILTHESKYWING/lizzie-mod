@@ -9,9 +9,12 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
@@ -134,6 +137,18 @@ public class TopHeaderPanel extends JPanel {
     if (customization != null && contentPanel != null) customization.apply(contentPanel);
   }
 
+  /**
+   * The height of the toolbar in a window {@code width} wide: every row it wraps into, or one row
+   * while {@code wrap} is off (what does not fit is then left out; the ⚙ button always shows).
+   */
+  int heightFor(int width, boolean wrap) {
+    setSize(wrap ? width : Short.MAX_VALUE, Short.MAX_VALUE);
+    invalidate();
+    doLayout();
+    int height = getPreferredSize().height;
+    return height > 0 ? height : featurecat.lizzie.Config.menuHeight;
+  }
+
   /** Shows the toolbar item holding {@code target}, even if the user's choice had hidden it. */
   public void reveal(java.awt.Component target) {
     if (customization == null || contentPanel == null || target == null) return;
@@ -153,7 +168,10 @@ public class TopHeaderPanel extends JPanel {
       revalidate();
       repaint();
       java.awt.Window w = SwingUtilities.getWindowAncestor(this);
-      if (w instanceof LizzieFrame frame) frame.reSetLoc();
+      if (w instanceof LizzieFrame frame) {
+        LizzieFrame.menu.parameterToggles.follow(this);
+        frame.reSetLoc();
+      }
     }
   }
 
@@ -168,12 +186,15 @@ public class TopHeaderPanel extends JPanel {
   /** Strings in the language LizzieYzy is set to (not the computer's), like the toolbar items. */
   private static String text(String key) {
     try {
-      java.util.ResourceBundle bundle = featurecat.lizzie.Lizzie.resourceBundle;
-      if (bundle == null) bundle = java.util.ResourceBundle.getBundle("l10n.DisplayStrings");
-      return bundle.getString(key);
+      return strings().getString(key);
     } catch (java.util.MissingResourceException e) {
       return key;
     }
+  }
+
+  static java.util.ResourceBundle strings() {
+    java.util.ResourceBundle bundle = featurecat.lizzie.Lizzie.resourceBundle;
+    return bundle != null ? bundle : java.util.ResourceBundle.getBundle("l10n.DisplayStrings");
   }
 
   public void addSeparator(Dimension dimension) {
@@ -240,6 +261,33 @@ public class TopHeaderPanel extends JPanel {
       ((JPanel) comp).setOpaque(false);
     }
     AccessibilitySupport.applyToTree(comp);
+    fieldsReturnToBoard(comp);
+  }
+
+  /** Gives the keyboard back to the board, so the arrow keys step through the game again. */
+  Runnable keysToBoard =
+      () -> {
+        if (SwingUtilities.getWindowAncestor(this) instanceof LizzieFrame frame
+            && frame.mainPanel != null) frame.mainPanel.requestFocus();
+      };
+
+  /** A number typed into a field takes effect as it is typed; Enter or Escape leaves the field. */
+  private final KeyAdapter leaveField =
+      new KeyAdapter() {
+        @Override
+        public void keyReleased(KeyEvent e) {
+          int key = e.getKeyCode();
+          if (key == KeyEvent.VK_ENTER || key == KeyEvent.VK_ESCAPE) keysToBoard.run();
+        }
+      };
+
+  private void fieldsReturnToBoard(Component comp) {
+    if (comp instanceof JTextField field) {
+      field.removeKeyListener(leaveField); // the toolbar is built anew with the same fields
+      field.addKeyListener(leaveField);
+    } else if (comp instanceof Container container) {
+      for (Component child : container.getComponents()) fieldsReturnToBoard(child);
+    }
   }
 
   private final class GroupPanel extends JPanel {

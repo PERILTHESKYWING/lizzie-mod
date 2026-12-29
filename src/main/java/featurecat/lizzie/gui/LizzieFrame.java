@@ -2106,8 +2106,15 @@ public class LizzieFrame extends JFrame {
   }
 
   void toggleOpeningExplorer() {
+    if (openingExplorer == null) return;
+    boolean covered = openingExplorer.isVisible() && grillMePanel.isVisible();
+    if (!DockedSidePanels.free(coachPanel.isVisible(), grillMePanel.controller())) {
+      Utils.showMsg(StudyTexts.get("Study.boardTaken"));
+      return;
+    }
+    grillMePanel.sync(); // hidden now, so the new layout counts without it
     if (study != null) study.makeRoom();
-    if (openingExplorer != null) openingExplorer.toggle();
+    if (!covered) openingExplorer.toggle();
   }
 
   void showPlayerStrength() {
@@ -3177,13 +3184,12 @@ public class LizzieFrame extends JFrame {
   }
 
   public void toggleAlwaysOntop() {
-    if (this.isAlwaysOnTop()) {
-      this.setAlwaysOnTop(false);
-      Lizzie.config.uiConfig.put("mains-always-ontop", false);
-    } else {
-      this.setAlwaysOnTop(true);
-      Lizzie.config.uiConfig.put("mains-always-ontop", true);
-    }
+    keepOnTop(!this.isAlwaysOnTop());
+  }
+
+  void keepOnTop(boolean onTop) {
+    this.setAlwaysOnTop(onTop);
+    WindowPlace.rememberOnTop(Lizzie.config, onTop);
   }
 
   public void extraMode(ExtraMode currentMode, ExtraMode previousMode) {
@@ -8782,7 +8788,6 @@ public class LizzieFrame extends JFrame {
       setPanelFont(g, (int) (min(maxBarwidth * 0.63, height) * 0.24));
       g.setFont(FittedFont.withKerning(g.getFont()));
 
-      int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
       g.setColor(XianjingStyle.text(Color.WHITE));
       String winStringB =
           Lizzie.resourceBundle.getString("Menu.Black")
@@ -8790,6 +8795,8 @@ public class LizzieFrame extends JFrame {
       String winStringW =
           Lizzie.resourceBundle.getString("Menu.White")
               + String.format(Locale.ENGLISH, " %.1f%%", whiteWR);
+      FittedFont.shrink(g, winStringB + "  " + winStringW, maxBarwidth - 4 * strokeRadius);
+      int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
       g.drawString(
           winStringB, barPosxB + 2 * strokeRadius, posY + barHeight - (barHeight - fontHeigt) / 2);
       int swW = g.getFontMetrics().stringWidth(winStringW);
@@ -13904,11 +13911,7 @@ public class LizzieFrame extends JFrame {
       windowMenuStrip.setVisible(false);
     } else {
       windowMenuStrip.rebuild();
-      int preferredMenuHeight =
-          windowMenuStrip.getPreferredSize().height > 0
-              ? windowMenuStrip.getPreferredSize().height
-              : Config.menuHeight;
-      windowMenuHeight = menuPresentationMode.contentOffset(preferredMenuHeight);
+      windowMenuHeight = menuPresentationMode.contentOffset(windowMenuStrip.heightFor(width));
       windowMenuStrip.setBounds(0, 0, width, windowMenuHeight);
       windowMenuStrip.setPreferredSize(new Dimension(width, windowMenuHeight));
       windowMenuStrip.invalidate();
@@ -13918,25 +13921,10 @@ public class LizzieFrame extends JFrame {
       windowMenuStrip.setVisible(true);
     }
     if (Lizzie.config.showTopToolBar) {
-      if (Lizzie.config.autoWrapToolBar) {
-        // To allow FlowLayout wrapping properly, let it take its preferred height
-        // based on the actual layout, rather than blindly assuming Config.menuHeight.
-        topPanel.setBounds(
-            0, windowMenuHeight, width, 9999); // give it space to calculate preferred size
-        topPanel.invalidate();
-        topPanel.doLayout();
-        int curHeight = topPanel.getPreferredSize().height;
-        topPanelHeight = curHeight > 0 ? curHeight : Config.menuHeight;
-
-        // Adjust bounds with actual wrapped height
-        topPanel.setBounds(
-            0, windowMenuHeight, width, topPanelHeight + (Lizzie.config.useJavaLooks ? 1 : 0));
-        topPanel.revalidate();
-      } else {
-        topPanel.setBounds(
-            0, windowMenuHeight, 9999, Config.menuHeight + (Lizzie.config.useJavaLooks ? 1 : 0));
-        topPanelHeight = Config.menuHeight;
-      }
+      topPanelHeight = topPanel.heightFor(width, Lizzie.config.autoWrapToolBar);
+      topPanel.setBounds(
+          0, windowMenuHeight, width, topPanelHeight + (Lizzie.config.useJavaLooks ? 1 : 0));
+      topPanel.revalidate();
     } else {
       topPanelHeight = 0;
       topPanel.setVisible(false);
@@ -13971,7 +13959,7 @@ public class LizzieFrame extends JFrame {
     if (toolbar.showDetail) toolbar.setDetailIcon();
     toolbar.reSetButtonLocation();
     if (tempGamePanelAll.isVisible()) showTempGamePanel();
-    if (Lizzie.frame.getExtendedState() != Frame.MAXIMIZED_BOTH) {
+    if (!WindowPlace.isMaximized(getExtendedState())) {
       noneMaxX = Lizzie.frame.getX();
       noneMaxY = Lizzie.frame.getY();
       noneMaxWidth = Lizzie.frame.getWidth();

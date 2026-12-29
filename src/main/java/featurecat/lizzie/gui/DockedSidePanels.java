@@ -38,6 +38,16 @@ final class DockedSidePanels {
     return panel.getPreferredSize().width;
   }
 
+  /**
+   * Makes the column free for the Opening Explorer: Grill Me's choice of player or its summary
+   * goes. False when an AI Coach game or a Grill round is on, which has to end first.
+   */
+  static boolean free(boolean coaching, GrillMeController grill) {
+    if (coaching || grill.ownsBoard()) return false;
+    grill.close();
+    return true;
+  }
+
   /** Gives {@code slot} to {@code shown} and no space to the other panels. */
   static void place(Rectangle slot, JComponent shown, JComponent... panels) {
     for (JComponent panel : panels) {

@@ -275,7 +275,7 @@ public class AnalysisFrame extends JFrame {
           table.getColumnModel().getColumn(6).setPreferredWidth(pos.getInt(10));
           table.getColumnModel().getColumn(7).setPreferredWidth(pos.getInt(11));
           table.getColumnModel().getColumn(8).setPreferredWidth(pos.getInt(12));
-          setBounds(pos.getInt(0), pos.getInt(1), pos.getInt(2), pos.getInt(3));
+          setBounds(WindowPlace.onScreen(pos, 0));
         } else {
           setBounds(-9, 550, 650, 320);
         }
@@ -289,11 +289,7 @@ public class AnalysisFrame extends JFrame {
         table.getColumnModel().getColumn(4).setPreferredWidth(pos.getInt(8));
         table.getColumnModel().getColumn(5).setPreferredWidth(pos.getInt(9));
         table.getColumnModel().getColumn(6).setPreferredWidth(pos.getInt(10));
-        setBounds(pos.getInt(0), pos.getInt(1), pos.getInt(2), pos.getInt(3));
-        Dimension screensize = Toolkit.getDefaultToolkit().getScreenSize();
-        int widths = (int) screensize.getWidth();
-        int heights = (int) screensize.getHeight();
-        if (pos.getInt(0) >= widths || pos.getInt(1) >= heights) this.setLocation(0, 0);
+        setBounds(WindowPlace.onScreen(pos, 0));
       } else {
         setBounds(-9, 480, 650, 320);
       }

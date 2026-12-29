@@ -24,6 +24,7 @@ final class SuggestionLimitField {
   final JFontLabel label;
   final JFontTextField field;
   private boolean syncing;
+  private TopHeaderPanel bar;
 
   /**
    * @param relayout rebuilds the toolbar after the field is shown or hidden
@@ -35,7 +36,7 @@ final class SuggestionLimitField {
     toggle = new JFontCheckBoxMenuItem(strings.getString("Menu.showSuggestionLimit"));
     toggle.addActionListener(
         e -> {
-          config.uiConfig.put(SHOWN_KEY, toggle.isSelected());
+          config.uiConfig.put(SHOWN_KEY, TopBarGroup.CANDIDATE_LIMIT.toggled(bar, shown()));
           relayout.run();
         });
     label = new JFontLabel(strings.getString("Menu.lblSuggestionLimit"));
@@ -44,6 +45,8 @@ final class SuggestionLimitField {
     field.setColumns(2);
     field.setMaximumSize(new Dimension(40, Config.menuHeight));
     field.setPreferredSize(new Dimension(40, Config.menuHeight - 2));
+    field.putClientProperty(
+        TopBarCustomization.LABEL, strings.getString("Menu.lblSuggestionLimit"));
     field.setToolTipText(strings.getString("Menu.txtSuggestionLimit.toolTip"));
     field
         .getDocument()
@@ -69,7 +72,7 @@ final class SuggestionLimitField {
 
   /** Shows the current choice and limit, which the settings dialog may have changed. */
   void sync() {
-    toggle.setSelected(shown());
+    toggle.setSelected(TopBarGroup.CANDIDATE_LIMIT.shown(bar, shown()));
     String limit = String.valueOf(config.limitMaxSuggestion);
     if (limit.equals(field.getText())) return;
     syncing = true;
@@ -78,6 +81,12 @@ final class SuggestionLimitField {
     } finally {
       syncing = false;
     }
+  }
+
+  /** Like {@link #sync()}; the tick also follows the ⚙ choice of {@code bar}. */
+  void sync(TopHeaderPanel bar) {
+    this.bar = bar;
+    sync();
   }
 
   void addTo(TopHeaderPanel toolbar) {
