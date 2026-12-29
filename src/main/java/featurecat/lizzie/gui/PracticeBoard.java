@@ -38,6 +38,9 @@ final class PracticeBoard extends StudyPart {
   /** The room for the names of the lines, left of the board and under it, in squares. */
   private static final double NAMES = 0.7;
 
+  /** The narrowest square whose name can still be read; smaller boards go without. */
+  private static final double READABLE = 14;
+
   /** A captured stone on its way off the board. */
   private record Lifted(int point, boolean black) {}
 
@@ -48,10 +51,13 @@ final class PracticeBoard extends StudyPart {
   private final List<Lifted> lifted = new ArrayList<>();
   private GoPosition position = new GoPosition(19, 19);
   private Set<Integer> hidden = Set.of();
+  private Set<Integer> ringed = Set.of();
+  private Color ringColour = PLAIN_WOOD;
   private int landing = -1;
   private int last = -1;
   private double moved = 1;
   private IntConsumer clicked = point -> {};
+  private IntConsumer landed = captured -> {};
   private Boolean ghost;
   private int hover = -1;
   private Timer player;
@@ -96,6 +102,11 @@ final class PracticeBoard extends StudyPart {
     this.clicked = clicked;
   }
 
+  /** Hears of every stone that is set down, with how many it takes. */
+  void onStone(IntConsumer landed) {
+    this.landed = landed;
+  }
+
   GoPosition position() {
     return position;
   }
@@ -107,6 +118,7 @@ final class PracticeBoard extends StudyPart {
     position = next.copy();
     numbers.clear();
     hidden = Set.of();
+    ringed = Set.of();
     last = -1;
     repaint();
   }
@@ -129,6 +141,18 @@ final class PracticeBoard extends StudyPart {
     repaint();
   }
 
+  /** A thin ring stays on these stones, to say which group it is about. */
+  void ring(Set<Integer> points, Color colour) {
+    ringed = Set.copyOf(points);
+    ringColour = colour;
+    repaint();
+  }
+
+  /** The rings that are there take another colour. */
+  void ring(Color colour) {
+    ring(ringed, colour);
+  }
+
   /** Sets a stone down, with {@code number} on it unless that is "", and lifts what it captures. */
   void play(int point, byte colour, String number) {
     motion.finish();
@@ -146,6 +170,7 @@ final class PracticeBoard extends StudyPart {
       }
       numbers.remove(point);
       if (!number.isEmpty()) numbers.put(point, number);
+      landed.accept(lifted.size());
     }
     motion.play(
         lifted.isEmpty() ? LAND_MILLIS : LIFT_MILLIS,
@@ -230,14 +255,22 @@ final class PracticeBoard extends StudyPart {
   StudyBoard.Grid grid() {
     int columns = position.width();
     int rows = position.height();
+    double names = isNamed() ? NAMES : 0;
     double square =
-        Math.min(getWidth() / (columns + 0.4 + NAMES), getHeight() / (rows + 0.4 + NAMES));
+        Math.min(getWidth() / (columns + 0.4 + names), getHeight() / (rows + 0.4 + names));
     return new StudyBoard.Grid(
-        (getWidth() - square * (columns - 1 - NAMES)) / 2,
-        (getHeight() - square * (rows - 1 + NAMES)) / 2,
+        (getWidth() - square * (columns - 1 - names)) / 2,
+        (getHeight() - square * (rows - 1 + names)) / 2,
         square,
         square,
         columns);
+  }
+
+  /** Whether there is room for names of the lines that can be read. */
+  private boolean isNamed() {
+    double across = getWidth() / (position.width() + 0.4 + NAMES);
+    double down = getHeight() / (position.height() + 0.4 + NAMES);
+    return Math.min(across, down) >= READABLE;
   }
 
   int pointAt(Point at) {
@@ -271,6 +304,7 @@ final class PracticeBoard extends StudyPart {
         boolean black = stone == GoPosition.BLACK;
         double down = p == landing ? StudyMotion.part(moved, 0, landMillisShare()) : 1;
         paintStone(g, grid, p, black, Math.min(1, down * 2.4), down);
+        if (ringed.contains(p) && down >= 1) paintRing(g, grid, p, ringColour, 1);
         String number = numbers.get(p);
         if (number != null) paintNumber(g, grid, p, black, number);
         else if (p == last && numbers.isEmpty()) paintLast(g, grid, p, black);
@@ -282,6 +316,16 @@ final class PracticeBoard extends StudyPart {
     } finally {
       g.dispose();
     }
+  }
+
+  /** The ring that says which group it is about. */
+  static void paintRing(Graphics2D g, StudyBoard.Grid grid, int point, Color colour, double alpha) {
+    if (alpha <= 0) return;
+    double square = grid.square();
+    double wide = Math.max(1.6, square * 0.075);
+    g.setColor(StudyUi.alpha(colour, alpha));
+    g.setStroke(new BasicStroke((float) wide));
+    g.draw(grid.circle(point, 0.97 - 1.4 * wide / square));
   }
 
   private double landMillisShare() {
@@ -305,7 +349,7 @@ final class PracticeBoard extends StudyPart {
       f.scale(scale, scale);
       paintWood(f, wood, getWidth(), getHeight());
       paintLines(f, grid);
-      paintNames(f, grid);
+      if (isNamed()) paintNames(f, grid);
       f.dispose();
     }
     g.scale(1 / scale, 1 / scale);
@@ -413,8 +457,20 @@ final class PracticeBoard extends StudyPart {
     s.fill(
         new Ellipse2D.Double(
             grid.x(point) - size / 2 + shadow / 2, grid.y(point) - size / 2 + shadow, size, size));
+    paintDisc(s, black, x, y, size, square * 0.97);
+    s.dispose();
+  }
+
+  /**
+   * Draws the theme's stone with its middle at a point.
+   *
+   * @param asked the size to ask the theme for, so that a stone in motion is always the same
+   *     picture
+   */
+  private void paintDisc(
+      Graphics2D s, boolean black, double x, double y, double size, double asked) {
     double pixels = Math.max(1, s.getTransform().getScaleX());
-    BufferedImage picture = desk.stone(black, (int) Math.round(square * 0.97 * pixels));
+    BufferedImage picture = desk.stone(black, (int) Math.round(asked * pixels));
     if (picture == null) {
       Ellipse2D disc = new Ellipse2D.Double(x - size / 2, y - size / 2, size, size);
       s.setColor(black ? new Color(0x1c, 0x1c, 0x1e) : new Color(0xf4, 0xf2, 0xec));
@@ -429,6 +485,30 @@ final class PracticeBoard extends StudyPart {
       s.scale(size / picture.getWidth(), size / picture.getHeight());
       s.drawImage(picture, 0, 0, null);
     }
+  }
+
+  /** Draws a stone anywhere over the board, for a film. */
+  void paintLoose(Graphics2D g, boolean black, double x, double y, double size, double alpha) {
+    if (alpha <= 0) return;
+    Graphics2D s = (Graphics2D) g.create();
+    s.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha)));
+    paintDisc(s, black, x, y, size, size);
+    s.dispose();
+  }
+
+  /**
+   * Draws a stone on its point as the board itself does, for a film that sets it down.
+   *
+   * @param g where 0, 0 is the corner of what the board stands in
+   * @param down from 0 in the air to 1 on the board
+   */
+  void paintSet(Graphics2D g, int point, boolean black, double alpha, double down) {
+    Graphics2D s = (Graphics2D) g.create();
+    s.translate(getX(), getY());
+    StudyBoard.Grid grid = grid();
+    paintStone(s, grid, point, black, alpha, down);
+    if (ringed.contains(point)) paintRing(s, grid, point, ringColour, Math.max(0, 3 * down - 2));
+    if (point == last && down >= 1) paintLast(s, grid, point, black);
     s.dispose();
   }
 

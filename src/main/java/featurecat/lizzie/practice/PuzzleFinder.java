@@ -51,7 +51,7 @@ public final class PuzzleFinder {
   static final double AS_GOOD = 1;
 
   /** The ranks the human network is asked about; those between follow from their neighbours. */
-  static final List<StudyRank> RANKS =
+  public static final List<StudyRank> RANKS =
       List.of(
           StudyRank.kyu(15),
           StudyRank.kyu(8),
@@ -152,7 +152,7 @@ public final class PuzzleFinder {
   }
 
   /** The position as a puzzle that still lacks its answer. */
-  static Puzzle open(PlayedGame game, int moves) {
+  public static Puzzle open(PlayedGame game, int moves) {
     PlayedGame part =
         new PlayedGame(
             game.id(),
@@ -244,7 +244,7 @@ public final class PuzzleFinder {
    * The rating of a player who finds the move half of the time, from how often each of {@link
    * #RANKS} does; -1 when beginners know it or not even 9 dans find it.
    */
-  static int rating(double[] shares) {
+  public static int rating(double[] shares) {
     int strongest = shares.length - 1;
     if (shares[0] > EASY || shares[strongest] < FAIR) return -1;
     // Each rank by itself says where half of its players would find it, on the rating's own

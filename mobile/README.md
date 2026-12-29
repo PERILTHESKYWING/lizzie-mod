@@ -8,7 +8,7 @@ Screen** (iPhone) or **Install app** (Android), and then works without a connect
 **The rule for changes: this is Lizzie, not an app of its own.** Colours, words, thresholds and
 drawing follow the desktop (`BoardRenderer`, `WinrateGraph`, `VariationTree`, `MoveListFrame`), and the
 training tools are the desktop's own code (see below); where the phone needs something else, it is the
-layout. No intro, no decorative animation.
+layout. No intro, no decorative animation; only the boss fights have films, on the computer and here alike.
 
 ## Layout
 
@@ -20,6 +20,7 @@ layout. No intro, no decorative animation.
 | `web/js/mcts.js`, `analysis.js`, `engine.js` | the search, Analyze and Auto analysis, the workers that run the networks |
 | `web/js/match.js`, `bot.js`, `coach.js` | games against KataGo and the human-like network, the AI Coach beside them |
 | `web/js/tool.js`, `study.js`, `grill.js`, `practice.js`, `ask.js` | the training tools' place on the screen, and what they ask of the engine |
+| `web/js/bosses.js` | the boss fights over the whole screen: the desktop's `BossRoom`, its pictures fetched when it is opened first |
 | `web/js/tsumego.js`, `tsumego-worker.js` | the exact life-and-death solver, in a worker |
 | `web/js/pc.js`, `meeting.js`, `pair.js`, `outbox.js` | the computer that thinks for the phone: the line to it, how it is asked to call, the code, games on their way there |
 | `web/js/store.js`, `settings.js`, `fox.js` | games on the phone, settings, Fox's public game pages |

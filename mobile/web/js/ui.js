@@ -54,21 +54,23 @@ export function closeMenu() {
 }
 
 /**
- * Drops a menu under a button. Items: {label, run, checked, value, off} or null for a line.
- * `checked` true or false gives the item a tick box of its own.
+ * Drops a menu under a button. Items: {label, run, checked, value, off}, null for a line, or an array of two that stand
+ * side by side. `checked` true or false gives the item a tick box of its own.
  */
 export function dropMenu(from, items) {
   const again = menu && menu.from === from;
   closeMenu();
   if (again) return;
-  const list = el('div', { className: 'menu', role: 'menu' }, items.map((item) => (item
-    ? el('button', {
-      role: 'menuitem', disabled: !!item.off, onclick: () => {
-        closeMenu();
-        item.run();
-      },
-    }, el('i', {}, item.checked ? '✓' : ''), el('span', {}, item.label), item.value ? el('b', {}, item.value) : null)
-    : el('hr'))));
+  const row = (item) => el('button', {
+    role: 'menuitem', disabled: !!item.off, onclick: () => {
+      closeMenu();
+      item.run();
+    },
+  }, el('i', {}, item.checked ? '✓' : ''), el('span', {}, item.label), item.value ? el('b', {}, item.value) : null);
+  const list = el('div', { className: 'menu', role: 'menu' }, items.map((item) => {
+    if (!item) return el('hr');
+    return Array.isArray(item) ? el('div', { className: 'pair' }, item.map(row)) : row(item);
+  }));
   /* covers everything but the menu bar, so the tap that closes a menu does nothing else */
   const sheet = el('div', { className: 'menu-back', onclick: (e) => e.target === sheet && closeMenu() }, list);
   document.body.append(sheet);

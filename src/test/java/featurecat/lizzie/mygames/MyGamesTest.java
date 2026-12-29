@@ -203,6 +203,13 @@ class MyGamesTest {
       assertTrue(analysis.endsWith("pv K10 K11"), analysis);
     }
     assertEquals(MOVES + 1, nodes);
+    AnalysedGame analysed = games.analysed(ready.get(0));
+    assertEquals(MOVES, analysed.game().length());
+    assertEquals(4, analysed.at(0).lead(), 1e-9);
+    assertEquals(2, analysed.at(21).bestLead(), 1e-9);
+    assertEquals(0.5, analysed.at(21).bestWinrate(), 1e-9);
+    assertEquals(List.of("K10", "K11"), analysed.at(MOVES).moves().get(0).line());
+    assertNull(analysed.at(MOVES + 1));
   }
 
   @Test

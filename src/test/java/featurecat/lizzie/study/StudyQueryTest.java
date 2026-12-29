@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.explorer.GoPosition;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -73,5 +74,14 @@ class StudyQueryTest {
     assertEquals(GoPosition.PASS, StudyQuery.point("pass", 19, 19));
     assertEquals(GoPosition.PASS, StudyQuery.point("I5", 19, 19));
     assertEquals(GoPosition.PASS, StudyQuery.point("A20", 19, 19));
+  }
+
+  @Test
+  void aMoveIsLeftOutOfTheOnesThatWereAllowed() {
+    JSONObject json = game("Q16").only("D4", "C3", "Q3").without("C3").json();
+    assertFalse(json.has("avoidMoves"), "KataGo refuses both lists at once");
+    assertEquals(
+        List.of("D4", "Q3"),
+        json.getJSONArray("allowMoves").getJSONObject(0).getJSONArray("moves").toList());
   }
 }

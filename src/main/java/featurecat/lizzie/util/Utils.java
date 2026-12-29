@@ -1111,7 +1111,7 @@ public class Utils {
         now.blackCaptures > before.blackCaptures
             ? now.blackCaptures - before.blackCaptures
             : Math.max(0, now.whiteCaptures - before.whiteCaptures);
-    return captured >= 3 ? "deadStoneMore.wav" : captured > 0 ? "deadStone.wav" : "Stone.wav";
+    return StoneSound.file(captured);
   }
 
   /**

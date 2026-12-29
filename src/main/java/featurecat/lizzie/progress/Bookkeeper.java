@@ -363,17 +363,18 @@ final class Bookkeeper {
           rating = rating.answered(a.level(), a.ok());
         }
         if (!in) continue;
-        done(day, t);
+        done(day, t == Training.FOX ? Training.BOSS : t);
         int points = t.points(a);
         boolean fresh = true;
         if (points > 0 && !a.position().isEmpty()) {
-          String key = t + "|" + a.position();
+          // a fight that was lost has not used up what winning it is worth
+          String key = t + "|" + a.position() + (a.ok() ? "" : "|lost");
           LocalDate before = earned.get(key);
           fresh = before == null || !day.isBefore(before.plusDays(AGAIN_DAYS));
           if (fresh) earned.put(key, day);
-          else points = 0;
+          else points = t.again(points);
         }
-        boolean question = t != Training.GHOST;
+        boolean question = t.isQuestion();
         day(day, new Ledger.Day(0, points, 0, 0, question && a.ok() ? 1 : 0, question ? 1 : 0));
         if (t == Training.PUZZLE) {
           row = a.ok() ? row + 1 : 0;
@@ -398,6 +399,7 @@ final class Bookkeeper {
           case BACK -> of(Feat.BACK).add(day);
           case GHOST -> of(Feat.GHOST).add(day);
           case RUSH -> {} // its best run counts
+          case BOSS, FOX -> {} // no achievement of their own yet
         }
       }
     }

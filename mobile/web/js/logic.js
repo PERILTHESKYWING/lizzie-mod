@@ -5,8 +5,9 @@ import '../logic/files.js';
  * ones is found in the code when it is made, so a new tool of the desktop has what it needs here, too.
  */
 
-/** The pictures of Progress are many and large, and wait until it opens. */
+/** The pictures of Progress and of the boss fights are many and large, and wait until they open. */
 const LATER = '/assets/progress/';
+const BOSSES = '/assets/boss/';
 /** The desktop's fonts by the names the pages use, see Font of mobile/logic; another one keeps its own. */
 const FACES = {
   'BarlowSemiCondensed-Medium': ['Lizzie Study', { weight: '500' }],
@@ -60,11 +61,16 @@ function bring(path) {
 
 /** What the tools read from Lizzie's jar. */
 export function files() {
-  return Promise.all(globalThis.lizzieBrought.filter((path) => !path.startsWith(LATER)).map(bring));
+  return Promise.all(globalThis.lizzieBrought.filter((path) => !path.startsWith(LATER) && !path.startsWith(BOSSES)).map(bring));
 }
 
 /** What Progress needs besides that; `arrived` is called once the letters of Chinese names are there. */
 export function pictures(arrived) {
   if (names) names.then(arrived, () => {});
   return Promise.all(globalThis.lizzieBrought.filter((path) => path.startsWith(LATER)).map(bring));
+}
+
+/** The paintings of the boss fights. */
+export function bosses() {
+  return Promise.all(globalThis.lizzieBrought.filter((path) => path.startsWith(BOSSES)).map(bring));
 }

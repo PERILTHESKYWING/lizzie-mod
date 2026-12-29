@@ -286,6 +286,9 @@ public final class PhoneQuestions implements PhoneLink.Questions {
     if (answer.ownership().length > 0) found.put("ownership", numbers(answer.ownership(), 100));
     if (answer.policy().length > 0) found.put("policy", numbers(answer.policy(), 100_000));
     if (answer.human().length > 0) found.put("human", numbers(answer.human(), 100_000));
+    if (!Double.isNaN(answer.humanWinrate())) {
+      found.put("humanWinrate", round(answer.humanWinrate(), 100_000));
+    }
     return found;
   }
 

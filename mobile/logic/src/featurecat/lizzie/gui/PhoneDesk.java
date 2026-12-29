@@ -105,6 +105,8 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
     /** Gives the practice window its place, see {@link PhoneStudy#practice}. */
     void openPractice();
 
+    void openBosses();
+
     void openProgress();
 
     /**
@@ -112,6 +114,9 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
      * game's id, or one "game".
      */
     void fox(String what, String of, String after, Answer answer);
+
+    /** Plays a sound of the app, or one that {@code maker} makes the first time it is asked for. */
+    void sound(String name, PhoneSound.Maker maker);
 
     /** Fetches the human network; hears the share that is there, and what went wrong or null. */
     void humanNetwork(Answer done);
@@ -375,6 +380,11 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
   public BufferedImage wood() {
     HTMLCanvasElement picture = page.wood();
     return picture == null ? null : new BufferedImage(picture);
+  }
+
+  @Override
+  public BossSound sound() {
+    return new PhoneSound(page);
   }
 
   @Override

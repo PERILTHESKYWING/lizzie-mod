@@ -28,6 +28,7 @@ final class TrainingFunctions {
         entry("study.live", TRAIN, "Study.live", ""),
         entry("study.ghost", TRAIN, "Study.ghost", ""),
         entry("study.fox", TRAIN, "Study.fox", ""),
+        entry("study.boss", TRAIN, "Study.boss", ""),
         entry("study.practice", TRAIN, "Study.practice", ""),
         entry("study.nextCritical", TRAIN, "Study.nextCritical", "Alt+Down"),
         entry("study.previousCritical", TRAIN, "Study.previousCritical", "Alt+Up"),
