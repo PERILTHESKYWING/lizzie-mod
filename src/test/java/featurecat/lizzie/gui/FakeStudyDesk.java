@@ -115,9 +115,11 @@ final class FakeStudyDesk implements StudyDesk {
     };
   }
 
+  Rectangle window = new Rectangle(0, 0, 1200, 900);
+
   @Override
   public Rectangle window() {
-    return new Rectangle(0, 0, 1200, 900);
+    return window;
   }
 
   @Override

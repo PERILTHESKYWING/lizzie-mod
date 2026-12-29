@@ -5,9 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.ghost.Ghost;
+import featurecat.lizzie.ghost.PlayerHabits;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.GameMovesTest;
+import featurecat.lizzie.study.StudyRank;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.io.IOException;
 import javax.swing.JPanel;
@@ -95,5 +99,28 @@ class StudyHomeTest {
     home.say("Hello");
     assertFalse(home.caption().contains(5, 5));
     assertTrue(home.caption().getX() > 0 && home.caption().getY() > 600);
+  }
+
+  @Test
+  void aCardGoesToTheCornerWhenThePanelBesideTheBoardLeaves() {
+    Ghost ghost = new Ghost("", StudyRank.dan(3), false, new PlayerHabits());
+    desk.window = new Rectangle(0, 60, 1240, 900); // the AI Coach still has the column
+    desk.ghostGame = new GhostHome.Game(ghost, true, false);
+    home.look();
+    desk.ghostGame = null;
+    home.look();
+    StudyCard card = home.ghosts().card();
+    assertTrue(card.isVisible());
+    assertEquals(1240 - 18, card.getX() + card.getWidth());
+
+    desk.window = new Rectangle(0, 60, 1600, 900);
+    home.look();
+    assertEquals(1600 - 18, card.getX() + card.getWidth());
+    assertEquals(960 - 18, card.getY() + card.getHeight());
+
+    desk.window = new Rectangle(0, 60, 1260, 900); // a tool opens: the card makes way for it
+    home.look();
+    assertEquals(1260 - 18, card.getX() + card.getWidth());
+    card.leave();
   }
 }

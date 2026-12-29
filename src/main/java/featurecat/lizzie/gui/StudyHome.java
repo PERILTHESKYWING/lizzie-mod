@@ -248,6 +248,9 @@ final class StudyHome {
     myGames.look();
     alerts.look();
     ghosts.look();
+    for (StudyCard card : List.of(myGames.card(), alerts.card(), ghosts.card())) {
+      card.follow(desk::window);
+    }
     panel.look();
   }
 

@@ -6,12 +6,14 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.HierarchyBoundsAdapter;
 import java.awt.event.HierarchyEvent;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 
 /**
  * A small card in the corner of the window with one thing to say and two answers. It rises once and
- * then stays until it is answered, in its corner also when the window changes its size.
+ * then stays until it is answered, in its corner also when the window changes its size or a panel
+ * comes or goes beside the board.
  */
 final class StudyCard extends JPanel {
   private static final int WIDTH = 330;
@@ -24,6 +26,9 @@ final class StudyCard extends JPanel {
   private final StudyColumn column = new StudyColumn(StudyUi.PAD);
   private final StudyMotion motion = new StudyMotion();
   private StudyButton agree;
+
+  /** Where it was put into the corner last. */
+  private Rectangle window;
 
   /** What was left of the window beside and below the card. */
   private int right;
@@ -67,6 +72,27 @@ final class StudyCard extends JPanel {
     if (!detail.isEmpty()) column.put(this.detail, 4);
     agree = StudyButton.main(yes, () -> answer(agreed));
     column.put(StudyRow.natural(20, agree, StudyButton.words(no, () -> answer(refused))), 14);
+    Rectangle rest = place(window);
+    boolean there = isVisible();
+    setVisible(true);
+    revalidate();
+    if (there) return;
+    motion.play(
+        RISE_MILLIS,
+        t -> setLocation(rest.x, rest.y + (int) Math.round(RISE * (1 - StudyMotion.settle(t)))));
+  }
+
+  /** The window was refreshed: what the card has for itself may have changed. */
+  void follow(Supplier<Rectangle> space) {
+    if (!isVisible()) return;
+    Rectangle now = space.get();
+    if (now == null || now.width <= 0 || now.equals(window)) return;
+    motion.stop();
+    place(now);
+  }
+
+  private Rectangle place(Rectangle window) {
+    this.window = new Rectangle(window);
     int height = column.heightFor(WIDTH) + 30;
     // a phone is hardly wider than the card
     int edge = Math.min(EDGE, (window.width - WIDTH) / 2);
@@ -80,14 +106,8 @@ final class StudyCard extends JPanel {
       right = getParent().getWidth() - rest.x - rest.width;
       below = getParent().getHeight() - rest.y - rest.height;
     }
-    boolean there = isVisible();
     setBounds(rest);
-    setVisible(true);
-    revalidate();
-    if (there) return;
-    motion.play(
-        RISE_MILLIS,
-        t -> setLocation(rest.x, rest.y + (int) Math.round(RISE * (1 - StudyMotion.settle(t)))));
+    return rest;
   }
 
   private void answer(Runnable then) {
