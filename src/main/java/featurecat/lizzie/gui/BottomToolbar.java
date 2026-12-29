@@ -4487,28 +4487,4 @@ public class BottomToolbar extends JPanel {
     yike.setVisible(true);
     yike.setVisible(false);
   }
-
-  //  public void setFontSize(int fontSize) {
-  //    Font smallFont = new Font(Config.sysDefaultFontName, Font.PLAIN, fontSize);
-  //    deleteMove.setFont(smallFont);
-  //    share.setFont(smallFont);
-  //    badMoves.setFont(smallFont);
-  //    liveButton.setFont(smallFont);
-  //    clearButton.setFont(smallFont);
-  //    gotomove.setFont(smallFont);
-  //    savefile.setFont(smallFont);
-  //    openfile.setFont(smallFont);
-  //    kataEstimate.setFont(smallFont);
-  //    analyse.setFont(smallFont);
-  //    heatMap.setFont(smallFont);
-  //    backMain.setFont(smallFont);
-  //    setMain.setFont(smallFont);
-  //    batchOpen.setFont(smallFont);
-  //    refresh.setFont(smallFont);
-  //    tryPlay.setFont(smallFont);
-  //    analyzeList.setFont(smallFont);
-  //    move.setFont(smallFont);
-  //    coords.setFont(smallFont);
-  //    autoPlay.setFont(smallFont);
-  //  }
 }
