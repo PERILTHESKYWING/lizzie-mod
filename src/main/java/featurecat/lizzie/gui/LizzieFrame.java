@@ -16518,6 +16518,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public java.util.concurrent.CompletableFuture<Void> shutdownHumanSlPreparation() {
+    GrillMePanel.makeWay(grillMePanel); // before the game is saved: a round's tries are not in it
     stopHumanSlPreparation();
     return humanSlStrengthPreparation == null
         ? java.util.concurrent.CompletableFuture.completedFuture(null)
