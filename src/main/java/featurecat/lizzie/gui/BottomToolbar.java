@@ -368,7 +368,10 @@ public class BottomToolbar extends JPanel {
     repaint();
   }
 
-  private int componentWidth(Component component) {
+  /** Navigation controls a narrow window has no room for, see {@link BottomToolbarNavigation}. */
+  private List<Component> leftOutOfNavigation;
+
+  int componentWidth(Component component) {
     if (component == null) {
       return 0;
     }
@@ -4318,6 +4321,7 @@ public class BottomToolbar extends JPanel {
   }
 
   public void reSetButtonLocation() {
+    if (leftOutOfNavigation != null) leftOutOfNavigation.forEach(c -> c.setVisible(true));
     setButtonVisiable();
     int w = Math.max(getWidth(), Lizzie.frame.getWidth());
     if (Lizzie.leelaz == null || !Lizzie.leelaz.isKatago) {
@@ -4355,7 +4359,6 @@ public class BottomToolbar extends JPanel {
     List<JButton> rightOptional = visibleButtons(finalScore, clearButton, deleteMove);
 
     int leftStart = TOOLBAR_SIDE_PADDING + (showDetail ? 32 : 0);
-    int centerWidth = measureComponents(centerComponents, TOOLBAR_BUTTON_GAP);
     int overflowWidth = componentWidth(moreActionsButton) + TOOLBAR_BUTTON_GAP;
     List<JButton> overflowButtons = new ArrayList<>();
 
@@ -4397,6 +4400,16 @@ public class BottomToolbar extends JPanel {
       int rightEdge = w - TOOLBAR_SIDE_PADDING - (reserveOverflow ? overflowWidth : 0);
       int minCenterStart =
           leftStart + measureComponents(leftPrimary, TOOLBAR_BUTTON_GAP) + TOOLBAR_BUTTON_GAP * 2;
+      List<Component> navigation =
+          BottomToolbarNavigation.fitting(
+              this, centerComponents, rightEdge - minCenterStart, TOOLBAR_BUTTON_GAP);
+      leftOutOfNavigation = new ArrayList<>(centerComponents);
+      leftOutOfNavigation.removeAll(navigation);
+      for (Component left : leftOutOfNavigation) {
+        left.setVisible(false);
+        if (left instanceof JButton button && button != gotomove) overflowButtons.add(button);
+      }
+      int centerWidth = measureComponents(navigation, TOOLBAR_BUTTON_GAP);
       int maxCenterStart =
           rightEdge
               - measureComponents(rightPrimary, TOOLBAR_BUTTON_GAP)
@@ -4417,7 +4430,7 @@ public class BottomToolbar extends JPanel {
       int rightLimit = centerStart + centerWidth + TOOLBAR_BUTTON_GAP;
       layoutRightButtonsPrioritized(
           rightPrimary, rightOptional, rightEdge, 0, rightLimit, overflowButtons);
-      layoutCenteredComponents(centerComponents, centerStart, 0);
+      layoutCenteredComponents(navigation, centerStart, 0);
 
       if (!reserveOverflow && overflowButtons.isEmpty()) {
         break;
