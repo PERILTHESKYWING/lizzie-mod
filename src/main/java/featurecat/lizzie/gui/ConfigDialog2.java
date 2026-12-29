@@ -1242,7 +1242,7 @@ public class ConfigDialog2 extends JDialog {
     chkShowTitleWr = new JCheckBox(); // $NON-NLS-1$
     chkShowTitleWr.setBounds(837, 180, 26, 23);
     uiTab.add(chkShowTitleWr);
-    chkShowTitleWr.setSelected(Lizzie.config.showTitleWr);
+    chkShowTitleWr.setSelected(Lizzie.config.uiConfig.optBoolean("show-title-wr", true));
 
     JLabel lblAlwaysLogGtpInfo =
         new JLabel(
@@ -1850,10 +1850,9 @@ public class ConfigDialog2 extends JDialog {
         resourceBundle.getString("LizzieConfig.comboMoveHint.circle")); // ("显示圈");
     comboMoveHint.addItem(
         resourceBundle.getString("LizzieConfig.comboMoveHint.winrate")); // ("显示胜率");
-    if (Lizzie.config.showNextMoves && Lizzie.config.showNextMoveBlunder)
-      comboMoveHint.setSelectedIndex(2);
-    else if (Lizzie.config.showNextMoves) comboMoveHint.setSelectedIndex(1);
-    else comboMoveHint.setSelectedIndex(0);
+    // As chosen: a Grill Me round hides both the hint and the title's win rate for a while.
+    boolean nextMoves = Lizzie.config.uiConfig.optBoolean("show-next-moves", true);
+    comboMoveHint.setSelectedIndex(!nextMoves ? 0 : Lizzie.config.showNextMoveBlunder ? 2 : 1);
 
     if (Lizzie.config.isChinese) {
       chkLimitTime.setBounds(102, 444, 20, 23);
