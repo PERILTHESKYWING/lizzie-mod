@@ -6595,8 +6595,7 @@ public class ConfigDialog2 extends JDialog {
       leelazConfig.putOpt("show-nosugg-circle", chkShowNoSuggCircle.isSelected());
       Lizzie.config.showNoSuggCircle = chkShowNoSuggCircle.isSelected();
 
-      Lizzie.frame.setAlwaysOnTop(chkAlwaysOnTop.isSelected());
-      Lizzie.config.uiConfig.put("mains-always-ontop", chkAlwaysOnTop.isSelected());
+      Lizzie.frame.keepOnTop(chkAlwaysOnTop.isSelected());
 
       Lizzie.config.showQuickLinks = chkShowQuickLinks.isSelected();
       Lizzie.config.uiConfig.put("show-quick-links", chkShowQuickLinks.isSelected());

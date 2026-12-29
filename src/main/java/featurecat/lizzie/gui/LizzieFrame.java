@@ -3183,13 +3183,12 @@ public class LizzieFrame extends JFrame {
   }
 
   public void toggleAlwaysOntop() {
-    if (this.isAlwaysOnTop()) {
-      this.setAlwaysOnTop(false);
-      Lizzie.config.uiConfig.put("mains-always-ontop", false);
-    } else {
-      this.setAlwaysOnTop(true);
-      Lizzie.config.uiConfig.put("mains-always-ontop", true);
-    }
+    keepOnTop(!this.isAlwaysOnTop());
+  }
+
+  void keepOnTop(boolean onTop) {
+    this.setAlwaysOnTop(onTop);
+    WindowPlace.rememberOnTop(Lizzie.config, onTop);
   }
 
   public void extraMode(ExtraMode currentMode, ExtraMode previousMode) {
@@ -13959,7 +13958,7 @@ public class LizzieFrame extends JFrame {
     if (toolbar.showDetail) toolbar.setDetailIcon();
     toolbar.reSetButtonLocation();
     if (tempGamePanelAll.isVisible()) showTempGamePanel();
-    if (Lizzie.frame.getExtendedState() != Frame.MAXIMIZED_BOTH) {
+    if (!WindowPlace.isMaximized(getExtendedState())) {
       noneMaxX = Lizzie.frame.getX();
       noneMaxY = Lizzie.frame.getY();
       noneMaxWidth = Lizzie.frame.getWidth();

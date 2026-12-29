@@ -250,7 +250,7 @@ public class IndependentSubBoard extends JFrame {
         && Lizzie.config.persistedUi.optJSONArray("independent-sub-board") != null
         && Lizzie.config.persistedUi.optJSONArray("independent-sub-board").length() == 4) {
       JSONArray pos = Lizzie.config.persistedUi.getJSONArray("independent-sub-board");
-      setBounds(pos.getInt(0), pos.getInt(1), pos.getInt(2), pos.getInt(3));
+      setBounds(WindowPlace.onScreen(pos, 0));
     } else {
       Dimension screensize = Toolkit.getDefaultToolkit().getScreenSize();
       setBounds(0, (int) screensize.getHeight() / 2 - 150, 300, 300);
