@@ -44,31 +44,36 @@ final class TopBarLabels {
    * them, the current one first. Names that no language knows stay as they are.
    */
   static Set<String> in(ResourceBundle current, Set<String> labels) {
-    Map<String, String> best = keysByLabel(current);
+    Map<String, List<String>> best = keysByLabel(current);
     long most = known(best, labels);
+    if (most == labels.size()) return new LinkedHashSet<>(labels);
     for (AppLocale locale : AppLocale.values()) {
-      Map<String, String> keys = keysByLabel(locale.loadBundle());
+      Map<String, List<String>> keys = keysByLabel(locale.loadBundle());
       long count = known(keys, labels);
       if (count > most) {
         most = count;
         best = keys;
       }
+      if (most == labels.size()) break;
     }
     Set<String> translated = new LinkedHashSet<>();
     for (String label : labels) {
-      String key = best.get(label);
-      translated.add(key == null ? label : name(current, key));
+      List<String> keys = best.get(label);
+      if (keys == null) translated.add(label);
+      else for (String key : keys) translated.add(name(current, key));
     }
     return translated;
   }
 
-  private static long known(Map<String, String> keysByLabel, Set<String> labels) {
+  private static long known(Map<String, List<String>> keysByLabel, Set<String> labels) {
     return labels.stream().filter(keysByLabel::containsKey).count();
   }
 
-  private static Map<String, String> keysByLabel(ResourceBundle bundle) {
-    Map<String, String> keys = new HashMap<>();
-    for (String key : keys()) keys.putIfAbsent(name(bundle, key), key);
+  /** In some languages two items have the same name: such a name is about both. */
+  private static Map<String, List<String>> keysByLabel(ResourceBundle bundle) {
+    Map<String, List<String>> keys = new HashMap<>();
+    for (String key : keys())
+      keys.computeIfAbsent(name(bundle, key), name -> new ArrayList<>()).add(key);
     return keys;
   }
 

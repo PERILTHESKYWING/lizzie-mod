@@ -98,6 +98,20 @@ class TopBarGroupTest {
   }
 
   @Test
+  void aNameTwoButtonsShareIsAboutBoth() {
+    ResourceBundle japanese = AppLocale.JAPANESE.loadBundle();
+    ResourceBundle english = AppLocale.ENGLISH.loadBundle();
+    Set<String> kept = new LinkedHashSet<>();
+    Set<String> wanted = new LinkedHashSet<>();
+    for (String key : List.of("Menu.chkPlayOut", "Menu.visits", "TopBar.theme")) {
+      kept.add(TopBarCustomization.clean(japanese.getString(key)));
+      wanted.add(TopBarCustomization.clean(english.getString(key)));
+    }
+    assertEquals(2, kept.size());
+    assertEquals(wanted, TopBarLabels.in(english, kept));
+  }
+
+  @Test
   void namesNoLanguageKnowsStay() {
     Set<String> labels = Set.of("Something of my own");
     assertEquals(labels, TopBarLabels.in(AppLocale.ENGLISH.loadBundle(), labels));
