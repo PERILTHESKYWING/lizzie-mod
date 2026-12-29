@@ -1,4 +1,4 @@
-- Bug hunt over the whole app and the phone app: 190 fixes.
+- Bug hunt over the whole app and the phone app: 207 fixes.
   - Progress: After a crash while saving, Progress keeps every earlier training answer and grade, and the next answer is no longer lost.
   - Progress: Joining two of your names no longer resets your points, title and achievements in Progress.
   - Progress: The last seven days in Progress no longer show a rest day as missed when your row of days goes on.
@@ -140,9 +140,11 @@
   - Tencent: Games opened from the Tencent list are analysed with their own komi.
   - Tencent: The Tencent game list can go on after a page failed to load, and no longer stays busy for good after an empty answer.
   - Search: Function search: Enter now runs the best match of what you typed.
+  - Search: The function search no longer runs items of a greyed-out menu, such as shutting an engine down during an engine game.
   - Help: The keyboard sheet (X) names the right keys for the raw network and the GTP console.
   - Game: Continuing a game against the AI in analyze mode works in a new installation: the AI plays its moves.
   - Game: A game continued against the AI in analysis mode (Alt+Enter, Game menu) no longer stands still: the AI plays its move.
+  - Game: When the AI resigns, the game is over at once: you can look through it without pressing Stop game first.
   - Autoplay: Auto play with best moves stops after two passes, and its box in the auto play window shows the real setting.
   - Fox: Searching Fox or Tencent for a name that does not exist no longer leaves the last player's games under it.
   - Engine: Engines start fast again after one was stopped within ten seconds of its start (AI Coach setup closed, quick analysis done early).
@@ -150,6 +152,7 @@
   - Engine: End, "go to move" and quick steps over stones set up in the middle of a game no longer leave KataGo with another position or without analysis.
   - Engine: Opening or clearing a game while the engine is still busy with the one before no longer pops up "Failed to start the engine".
   - Engine: With a limit on visits or time, going back to an earlier move analyses it as going forward does.
+  - Engine: Undo right after opening a game no longer pops up "Failed to start the engine".
   - Yike: While following a Yike live game you can go back and try moves without being thrown to the newest move or losing them, and the result shows when the game ends.
   - Comments: A comment stays with the move it was written for when you scroll or click to another move while writing; it used to overwrite that move's comment.
   - Comments: Keyboard shortcuts work again right after writing a comment.
@@ -159,6 +162,15 @@
   - Fox-live: Following a Fox game no longer hangs at "Connecting" when Fox does not answer.
   - Ogs: OGS players are found whatever capitals are typed.
   - Practice: Practice: the same game no longer comes up twice in a row.
+  - Practice: Practice no longer calls a move right that cannot be played at all (into an eye, or taking a ko back at once).
+  - Practice: In Practice, KataGo no longer takes back a ko at once when it judges a move or a position.
+  - Practice: Read ahead asks about life and death and the next move again after KataGo failed once.
+  - Practice: Practice no longer keeps looking for ever when your own library has only a few games.
+  - Practice: In Old mistakes the board goes back to the question when KataGo could not judge a move.
+  - Practice: Three minutes ends with your score when no more puzzles can be found, instead of waiting for ever.
+  - Practice: Guess the move counts every guess exactly once, never as worse when KataGo could not judge it, and finds the winner in Chinese results too.
+  - Practice: The Practice window opens large in the middle of the screen instead of small in the corner.
+  - Practice: An old mistake solved on the phone and the computer on the same day counts once, so it comes back when it should.
   - Sync: Board sync takes over another program's board again when it shows a different game than yours, went back a move or jumped ahead; it used to stay on the old position for good.
   - Sync: When board sync changes to another game, the side to move, the last move and the move number are the new game's, no longer sometimes the old one's.
   - Sync: Board sync tells you when its helper program is missing or was blocked, instead of doing nothing.
@@ -168,6 +180,8 @@
   - Sync: Stopping board sync works without an engine too, and its overlay no longer stays on the screen when the sync tool breaks off.
   - Problems: Clicking a move in the problem list shows it also when a variation is on the board, and no longer leaves a running game against the engine.
   - Engines: Changing an engine's settings or switching engines no longer clears a 9x9 or 13x13 game or a problem from the board.
+  - Engines: Deleting or changing an engine in the settings while it is running now really stops it; two engines with the same command and different names can play each other.
+  - Engines: Closing the engine settings with the close box or Escape asks before unsaved edits are lost, and an engine command pasted in several lines works.
   - Toolbar: The arrow keys step on right after "Go to" a move number.
   - Settings: Cancel in the Settings window now really changes nothing: switching panels there used to stay even after Cancel.
   - Settings: Saving in the Settings window no longer closes the separate candidate list, and no longer turns 'last 5 move numbers' into only the last one.
@@ -186,6 +200,9 @@
   - Engine-game: Engine game window: ticking "openings from SGF" after "continue from this position" now plays the chosen openings.
   - Engine-game: When an engine crashes during an engine game, the game now ends with a message instead of standing still for ever.
   - Engine-game: When an engine game fails to start, the analysis engine is started again by itself.
+  - Engine-game: Engine batches: the results file no longer shows an Elo of -Infinity, swaps the two engines' resign settings or counts games without a winner in the error of the win rate.
+  - Engine-game: After an engine game that could not start, the engine that did start can play the next game (it was refused with "Engine rules commands could not be identified").
   - Theme: A newer version of a bundled theme no longer throws away the colours and fonts you chose for it.
   - Theme: Adding a theme works with any name you type.
   - Explorer: The Opening Explorer's colour window takes the colour code you typed when you press OK.
+  - L10n: The question about unknown game rules is spelled correctly in English.

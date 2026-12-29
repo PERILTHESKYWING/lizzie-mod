@@ -2946,7 +2946,8 @@ public class BottomToolbar extends JPanel {
 
   /** During a game the board stays where the next move goes. */
   private static boolean navigationWaits() {
-    return EngineGamePresentation.current().playing() || GameEditGuard.inEngineGame(Lizzie.frame);
+    return EngineGamePresentation.current().playing()
+        || GameEditGuard.staysAtNextMove(Lizzie.frame);
   }
 
   /** A text field that is done gives the keyboard to the board, so the arrow keys step on. */

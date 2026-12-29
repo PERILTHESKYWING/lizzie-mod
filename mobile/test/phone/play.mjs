@@ -10,21 +10,20 @@ import { TOOLS } from './tools.mjs';
 
 const PHONE = { viewport: { width: 393, height: 760 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 
-/** In the page: networks that like eight points in the same order, and take a moment for it; who leads depends on the komi alone. */
-async function dream() {
-  const { kata, human } = await import('./js/engine.js');
-  kata.has = human.has = async () => true;
-  kata.look = human.look = async (p) => {
-    await new Promise((go) => setTimeout(go, 15));
-    const n = p.size * p.size;
-    const policy = new Float32Array(n + 1);
-    for (let i = 0, k = 0; k < 8; i++) {
-      const q = (p.moves.length * 37 + 41 + 17 * i) % n;
-      if (p.board.legal(q, p.toMove)) policy[q] = 0.5 / 2 ** k++;
-    }
-    return { policy, blackLead: 8.5 - p.komi, blackWin: 0.6, scoreDeviation: 5, ownership: new Float32Array(n).fill(0.9) };
-  };
-}
+/** Goes to the end of engine.js: networks that like eight points in the same order, and take a moment for it; who leads depends on the komi alone. */
+const DREAM = `
+kata.has = human.has = async () => true;
+kata.look = human.look = async (p) => {
+  await new Promise((go) => setTimeout(go, 15));
+  const n = p.size * p.size;
+  const policy = new Float32Array(n + 1);
+  for (let i = 0, k = 0; k < 8; i++) {
+    const q = (p.moves.length * 37 + 41 + 17 * i) % n;
+    if (p.board.legal(q, p.toMove)) policy[q] = 0.5 / 2 ** k++;
+  }
+  return { policy, blackLead: 8.5 - p.komi, blackWin: 0.6, scoreDeviation: 5, ownership: new Float32Array(n).fill(0.9) };
+};
+`;
 
 /** The app on a phone, and what a finger can do with it. */
 class Phone {
@@ -37,7 +36,6 @@ class Phone {
   async start() {
     await this.page.goto(site);
     await this.page.waitForFunction(() => window.lizzie);
-    await this.page.evaluate(dream);
   }
 
   /** Waits until this holds in the page. */
@@ -167,6 +165,7 @@ const CHECKS = {
     await phone.menu('Game', 'New game');
     await phone.choose('HumanSL', 'Start');
     await phone.tap(72);
+    await phone.answered(2);
     await said('Your turn');
     await page.waitForTimeout(400);
     await phone.menu('Game', 'Edit game info');
@@ -493,6 +492,10 @@ export async function play(browser, only = '') {
     if (!name.includes(only)) continue;
     const context = await browser.newContext(PHONE);
     await context.addInitScript(() => { localStorage.lizzie ||= JSON.stringify({ quick: false }); });
+    await context.route('**/js/engine.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: await response.text() + DREAM });
+    });
     const phone = new Phone(await context.newPage());
     try {
       if (process.env.SLOW) await (await context.newCDPSession(phone.page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
@@ -502,6 +505,7 @@ export async function play(browser, only = '') {
     } catch (e) {
       failed++;
       console.log(`${name}:\n  ${e.message.split('\n').slice(0, 8).join('\n  ')}`);
+      console.log(`  on the screen: ${await phone.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 600)).catch((gone) => gone.message)}`);
     }
     done++;
     await context.close();

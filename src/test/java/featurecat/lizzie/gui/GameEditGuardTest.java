@@ -10,7 +10,10 @@ import featurecat.lizzie.enginegame.EngineGameSnapshotFixtures;
 import featurecat.lizzie.rules.Board;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
+import java.util.ResourceBundle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,6 +102,40 @@ class GameEditGuardTest {
     frame.lastMove();
 
     assertEquals(List.of(), done);
+  }
+
+  @Test
+  void anEngineGameThatStartsDuringATrialDoesNotWaitForAMessage() throws Exception {
+    // As it starts it asks to leave the trial; a message that a game is on would hold it up.
+    List<String> said = new ArrayList<>();
+    ResourceBundle previous = Lizzie.resourceBundle;
+    Lizzie.resourceBundle =
+        new ResourceBundle() {
+          @Override
+          public Enumeration<String> getKeys() {
+            return Collections.emptyEnumeration();
+          }
+
+          @Override
+          protected Object handleGetObject(String key) {
+            said.add(key);
+            return key;
+          }
+        };
+    try {
+      LizzieFrame frame = allocate(LizzieFrame.class);
+      frame.isTrying = true;
+      EngineGameSnapshotFixtures.publishStarting();
+      frame.tryPlay(false);
+      assertEquals(List.of(), said);
+
+      EngineGameSnapshotFixtures.publishPlaying();
+      frame.tryPlay(true);
+      assertEquals(List.of("LizzieFrame.engineGameStopFirstHint"), said);
+      assertTrue(frame.isTrying);
+    } finally {
+      Lizzie.resourceBundle = previous;
+    }
   }
 
   private void everyWay() {

@@ -122,6 +122,17 @@ public class BoardHistoryNode {
     return node;
   }
 
+  /** Whether the line from here on ends with both players passing, so that its game is over. */
+  public boolean leadsToTwoPasses() {
+    BoardHistoryNode last = this;
+    while (last.next().isPresent()) last = last.next().get();
+    return last.isRealPass() && last.previous.isPresent() && last.previous.get().isRealPass();
+  }
+
+  private boolean isRealPass() {
+    return data.isPassNode() && !data.dummy;
+  }
+
   /** Web 试下专用：把 child 的 previous 设为 this。 */
   public void setPreviousForChild(BoardHistoryNode child) {
     child.previous = Optional.of(this);

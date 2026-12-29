@@ -61,6 +61,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
+import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -8103,28 +8104,7 @@ public class Leelaz {
           if (Lizzie.frame.isPlayingAgainstLeelaz && isResponseUpToDate()) {
             if (params.length > 1) {
               if (params[1].toLowerCase().startsWith("resign")) {
-                if (Lizzie.frame.playerIsBlack) {
-
-                  if (msg == null || !msg.isVisible()) {
-                    msg = new Message();
-                    msg.setMessage(Lizzie.resourceBundle.getString("Leelaz.blackWinAiResign"));
-                    //     msg.setVisible(true);
-                  }
-                  GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-                  gameInfo.setResult(Lizzie.resourceBundle.getString("Leelaz.blackWin"));
-                  Lizzie.frame.setResult(Lizzie.resourceBundle.getString("Leelaz.blackWin"));
-
-                } else {
-                  if (msg == null || !msg.isVisible()) {
-                    msg = new Message();
-                    msg.setMessage(Lizzie.resourceBundle.getString("Leelaz.whiteWinAiResign"));
-                    //     msg.setVisible(true);
-                  }
-                  GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-                  gameInfo.setResult(Lizzie.resourceBundle.getString("Leelaz.whiteWin"));
-                  Lizzie.frame.setResult(Lizzie.resourceBundle.getString("Leelaz.whiteWin"));
-                }
-                togglePonder();
+                resignAgainstPlayer();
                 return;
               }
 
@@ -8204,26 +8184,7 @@ public class Leelaz {
             }
             if (Lizzie.frame.isPlayingAgainstLeelaz && isResponseUpToPreDate()) {
               if (params[1].startsWith("resign")) {
-                if (Lizzie.frame.playerIsBlack) {
-
-                  if (msg == null || !msg.isVisible()) {
-                    msg = new Message();
-                    msg.setMessage(Lizzie.resourceBundle.getString("Leelaz.blackWinAiResign"));
-                  }
-                  GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-                  gameInfo.setResult(Lizzie.resourceBundle.getString("Leelaz.blackWin"));
-                  Lizzie.frame.setResult(Lizzie.resourceBundle.getString("Leelaz.blackWin"));
-
-                } else {
-                  if (msg == null || !msg.isVisible()) {
-                    msg = new Message();
-                    msg.setMessage(Lizzie.resourceBundle.getString("Leelaz.whiteWinAiResign"));
-                  }
-                  GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
-                  gameInfo.setResult(Lizzie.resourceBundle.getString("Leelaz.whiteWin"));
-                  Lizzie.frame.setResult(Lizzie.resourceBundle.getString("Leelaz.whiteWin"));
-                }
-                togglePonder();
+                resignAgainstPlayer();
                 return;
               }
               if (params[1].toLowerCase().startsWith("pass")) {
@@ -19763,6 +19724,27 @@ public class Leelaz {
       }
     }
     return false;
+  }
+
+  /** The engine gives up a game against the player: the game is over, as when a clock runs out. */
+  private void resignAgainstPlayer() {
+    LizzieFrame window = Lizzie.frame;
+    boolean blackWins = window.playerIsBlack;
+    ResourceBundle texts = Lizzie.resourceBundle;
+    if (msg == null || !msg.isVisible()) {
+      msg = new Message();
+      msg.setMessage(
+          texts.getString(blackWins ? "Leelaz.blackWinAiResign" : "Leelaz.whiteWinAiResign"));
+    }
+    GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
+    gameInfo.setResult(texts.getString(blackWins ? "Leelaz.blackWin" : "Leelaz.whiteWin"));
+    if (window.bothSync) togglePonder();
+    else
+      SwingUtilities.invokeLater(
+          () -> {
+            window.stopAiPlayingAndPolicy();
+            LizzieFrame.menu.toggleEngineMenuStatus(false, false); // no longer thinking
+          });
   }
 
   private boolean isResponseUpToPreDate() {

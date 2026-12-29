@@ -294,7 +294,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
   }
 
   private static boolean playingAgainstEngine() {
-    return GameEditGuard.inEngineGame(Lizzie.frame);
+    return GameEditGuard.staysAtNextMove(Lizzie.frame);
   }
 
   private void moveBranchUp() {
