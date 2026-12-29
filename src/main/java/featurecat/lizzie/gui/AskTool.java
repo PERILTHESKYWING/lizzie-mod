@@ -63,7 +63,12 @@ final class AskTool implements StudyTool {
   private final StudyText connectAbout = StudyText.muted(StudyTexts.get("Study.ask.connect.about"));
   private final StudyButton connect;
 
+  /** The position asked about; null while another mode has the board. */
   private BoardHistoryNode node;
+
+  /** Who plays there; the user can change the turn. */
+  private boolean black;
+
   private WhyNot.Reason reason;
   private AskAi.Reply reply;
   private final List<AskSentence> shown = new ArrayList<>();
@@ -114,9 +119,15 @@ final class AskTool implements StudyTool {
 
   @Override
   public void opened() {
-    node = desk.game().current();
-    clear();
+    at(desk.game().current());
     lookForModel();
+  }
+
+  /** Goes to a position, where nothing was asked yet. */
+  private void at(BoardHistoryNode position) {
+    node = position;
+    black = position == null || position.getData().blackToPlay;
+    clear();
   }
 
   @Override
@@ -128,10 +139,8 @@ final class AskTool implements StudyTool {
 
   @Override
   public void boardChanged() {
-    BoardHistoryNode now = desk.game().current();
-    if (now == node) return;
-    node = now;
-    clear();
+    BoardHistoryNode now = desk.boardTaken() ? null : desk.game().current();
+    if (now != node || now != null && now.getData().blackToPlay != black) at(now);
   }
 
   /** Forgets the last answer: the board shows another position. */

@@ -98,6 +98,31 @@ class AskToolTest {
   }
 
   @Test
+  void anotherTurnOrAnotherModeStartsAnewToo() throws Exception {
+    AskTool tool = open();
+    StudyEdt.run(() -> tool.boardClicked(9, 9));
+    StudyEdt.until(() -> !tool.line().isEmpty());
+    StudyEdt.run(
+        () -> {
+          root.getData().blackToPlay = false; // "change turn"
+          tool.boardChanged();
+          assertEquals(StudyTexts.get("Study.ask.hint"), tool.word(), "it was Black's answer");
+          assertTrue(desk.drawing.isEmpty());
+          root.getData().blackToPlay = true;
+          tool.boardChanged();
+          tool.boardClicked(9, 9);
+          assertTrue(desk.suggestionsHidden);
+          desk.taken = true; // a Grill Me round begins at this position
+          tool.boardChanged();
+          assertFalse(desk.suggestionsHidden, "the round has hints of its own");
+          assertFalse(tool.boardClicked(9, 9), "and takes the clicks");
+          desk.taken = false;
+          tool.boardChanged();
+          assertTrue(tool.boardClicked(9, 9));
+        });
+  }
+
+  @Test
   void aFailureGivesTheBoardBack() throws Exception {
     FakeStudyDesk broken =
         new FakeStudyDesk(
