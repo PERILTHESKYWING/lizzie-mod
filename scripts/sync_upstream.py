@@ -9,6 +9,12 @@ resolved automatically:
 * scripts/architecture_budget.json: each conflicting budget takes the larger value, and the
   budgets are tightened to the merged code afterwards.
 
+The mod has its own front page, documents and pictures, so the original's are not taken over:
+
+* files of the mod's own page (OWN_FILES) stay as the mod wrote them;
+* documents, pictures and release notes (DOCUMENTS) that the mod does not have are left out, also
+  when the original changes one that was removed here.
+
 Anything else (code, workflows, ...) stops the merge so a person can look at it. Merges that
 change .github/workflows are also left to a person: the workflow token may not push them.
 
@@ -25,6 +31,17 @@ import sys
 
 UPSTREAM = "https://github.com/wimi321/lizzieyzy-next.git"
 CONFLICT = re.compile(r"<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", re.S)
+
+# The mod wrote these itself: a merge never changes them.
+OWN_FILES = re.compile(
+    r"README\.md|CONTRIBUTING\.md|SECURITY\.md|packaging/PROJECT_INFO\.txt"
+    r"|\.github/ISSUE_TEMPLATE/.*|docs/DEVELOPMENT\.md"
+)
+# Papers and pictures of the original project: only the ones the mod kept are merged.
+DOCUMENTS = re.compile(
+    r"[^/]+\.(md|png|pdf|svg)|docs/.*|assets/.*|\.github/(CODEOWNERS|release\.yml)"
+    r"|\.github/(ISSUE_TEMPLATE|release-notes|release-requests)/.*"
+)
 
 
 def union_lines(ours, theirs):
@@ -74,6 +91,23 @@ def git(*args, check=True):
     return subprocess.run(["git", *args], check=check, capture_output=True, text=True)
 
 
+def names(*args):
+    """The paths a git command prints with -z, so names with spaces or other letters stay whole."""
+    return [p for p in git(*args, "-z").stdout.split("\0") if p]
+
+
+def keep_own_documents(before):
+    """Puts the mod's own page back as it was in `before` and leaves out the original's papers."""
+    ours = set(names("ls-tree", "-r", "--name-only", before))
+    changed = set(names("diff", "--name-only", "--no-renames", before))
+    conflicted = set(names("diff", "--name-only", "--diff-filter=U"))
+    for path in sorted(changed | conflicted):
+        if path in ours and OWN_FILES.fullmatch(path):
+            git("checkout", before, "--", path)
+        elif path not in ours and DOCUMENTS.fullmatch(path):
+            git("rm", "-qf", "--ignore-unmatch", "--", path)
+
+
 def emit(**values):
     lines = [f"{k}={v}" for k, v in values.items()]
     print("\n".join(lines))
@@ -93,9 +127,12 @@ def merge(upstream, branch):
     before = git("rev-parse", "HEAD").stdout.strip()
     result = git("merge", "--no-edit", "--no-ff", target, check=False)
     if result.returncode != 0:
-        conflicted = git("diff", "--name-only", "--diff-filter=U").stdout.split()
+        started = git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0
+        if started:
+            keep_own_documents(before)
+        conflicted = names("diff", "--name-only", "--diff-filter=U")
         stuck = [p for p in conflicted if not auto_resolvable(p)]
-        if not conflicted or stuck:
+        if not started or stuck:
             git("merge", "--abort", check=False)
             emit(status="conflict", files=",".join(stuck or ["(merge failed)"]), behind=behind)
             return 0
@@ -114,6 +151,10 @@ def merge(upstream, branch):
                 f.write(text)
             git("add", path)
         git("commit", "--no-edit")
+    else:
+        keep_own_documents(before)
+        if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+            git("commit", "--amend", "--no-edit")
     # The workflow token may not push workflow changes; leave those merges to a person.
     workflows = [
         p for p in git("diff", "--name-only", before, "HEAD").stdout.split()
