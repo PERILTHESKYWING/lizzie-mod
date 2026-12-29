@@ -364,6 +364,7 @@ public class BottomToolbar extends JPanel {
       AppleStyleSupport.installPopupStyle(moreActionsPopup);
     }
     AppleStyleSupport.applyToContainer(this);
+    ToolbarSizing.keepLabelsReadable(anaPanel, enginePkPanel);
     revalidate();
     repaint();
   }

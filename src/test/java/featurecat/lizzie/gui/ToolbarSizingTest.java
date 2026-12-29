@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import featurecat.lizzie.Config;
 import java.awt.FontMetrics;
 import java.awt.Insets;
+import javax.swing.JButton;
 import javax.swing.JPanel;
+import javax.swing.border.EmptyBorder;
 import org.junit.jupiter.api.Test;
 
 class ToolbarSizingTest {
@@ -60,5 +62,25 @@ class ToolbarSizingTest {
         "a loaded engine other than KataGo has no such parameters");
     assertFalse(ToolbarSizing.showsKataGoFields(true, true, false, false), "no engine");
     assertFalse(ToolbarSizing.showsKataGoFields(false, false, true, true), "turned off");
+  }
+
+  /** The start and pause buttons of the Chinese detail panel showed "..." only. */
+  @Test
+  void aNarrowButtonGivesItsPaddingToTheLabel() {
+    JButton narrow = new JButton("OK go");
+    narrow.setBorder(new EmptyBorder(3, 8, 3, 8));
+    int text = narrow.getFontMetrics(narrow.getFont()).stringWidth(narrow.getText());
+    narrow.setSize(text + 6, 20);
+    JButton wide = new JButton("OK go");
+    wide.setBorder(new EmptyBorder(3, 8, 3, 8));
+    wide.setSize(text + 40, 20);
+    JPanel panel = new JPanel(null);
+    panel.add(narrow);
+    panel.add(wide);
+
+    ToolbarSizing.keepLabelsReadable(panel, null);
+
+    assertEquals(new Insets(3, 3, 3, 3), narrow.getInsets());
+    assertEquals(new Insets(3, 8, 3, 8), wide.getInsets());
   }
 }
