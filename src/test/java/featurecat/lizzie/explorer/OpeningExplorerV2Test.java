@@ -151,8 +151,12 @@ class OpeningExplorerV2Test {
     for (GameMetadata m : db.gamesAt(empty.key(), OpeningFilter.ALL, 10)) {
       players.add(m.blackPlayer());
     }
-    assertTrue(players.contains("full copy"), players.toString()); // the longer record stays
+    // it is known by what was said of it first, and the longer record stays
+    assertTrue(players.contains("short copy"), players.toString());
     assertTrue(players.contains("different 100th move"));
+    OpeningFilter first = new OpeningFilter(null, "short copy", "", "", 0, 0);
+    String record = db.record(db.games(first).get(0).id());
+    assertEquals(base.size(), record.split(";[BW]\\[", -1).length - 1);
   }
 
   @Test
