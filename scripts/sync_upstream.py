@@ -4,8 +4,8 @@
 Used by .github/workflows/sync-upstream.yml. Only conflicts that are known to be harmless are
 resolved automatically:
 
-* translation bundles, CHANGELOG.md and CLAUDE.md, where both sides added lines next to each
-  other: both sides are kept (ours first);
+* translation bundles and CLAUDE.md, where both sides added lines next to each other: both sides
+  are kept (ours first);
 * scripts/architecture_budget.json: each conflicting budget takes the larger value, and the
   budgets are tightened to the merged code afterwards.
 
@@ -13,7 +13,8 @@ The mod has its own front page, documents and pictures, so the original's are no
 
 * files of the mod's own page (OWN_FILES) stay as the mod wrote them;
 * documents, pictures and release notes (DOCUMENTS) that the mod does not have are left out, also
-  when the original changes one that was removed here.
+  when the original changes one that was removed here; where both sides changed a guide in docs/,
+  the mod's stays.
 
 Anything else (code, workflows, ...) stops the merge so a person can look at it. Merges that
 change .github/workflows are also left to a person: the workflow token may not push them.
@@ -34,12 +35,13 @@ CONFLICT = re.compile(r"<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", re
 
 # The mod wrote these itself: a merge never changes them.
 OWN_FILES = re.compile(
-    r"README\.md|CONTRIBUTING\.md|SECURITY\.md|packaging/PROJECT_INFO\.txt"
+    r"README\.md|CHANGELOG\.md|CONTRIBUTING\.md|SECURITY\.md|packaging/PROJECT_INFO\.txt"
     r"|\.github/ISSUE_TEMPLATE/.*|docs/DEVELOPMENT\.md"
 )
-# Papers and pictures of the original project: only the ones the mod kept are merged.
+# Papers and pictures of the original project: only the ones the mod kept are merged. The pictures of
+# the original's download page belong to a script (scripts/r2_release.py).
 DOCUMENTS = re.compile(
-    r"[^/]+\.(md|png|pdf|svg)|docs/.*|assets/.*|\.github/(CODEOWNERS|release\.yml)"
+    r"[^/]+\.(md|png|pdf|svg)|docs/.*|assets/(?!download-page).*|\.github/(CODEOWNERS|release\.yml)"
     r"|\.github/(ISSUE_TEMPLATE|release-notes|release-requests)/.*"
 )
 
@@ -68,8 +70,7 @@ def conflict_side(text, side):
 
 def auto_resolvable(path):
     return (
-        path == "CHANGELOG.md"
-        or path == "CLAUDE.md"
+        path == "CLAUDE.md"
         or path == "scripts/architecture_budget.json"
         or re.fullmatch(r"src/main/resources/l10n/DisplayStrings[A-Za-z_]*\.properties", path)
         is not None
@@ -106,6 +107,8 @@ def keep_own_documents(before):
             git("checkout", before, "--", path)
         elif path not in ours and DOCUMENTS.fullmatch(path):
             git("rm", "-qf", "--ignore-unmatch", "--", path)
+        elif path in conflicted and path.startswith("docs/"):
+            git("checkout", before, "--", path)
 
 
 def emit(**values):

@@ -1,0 +1,2 @@
+- New front page on GitHub, in simple words with pictures, and real downloads: one click for Windows, Mac (Apple chip or Intel chip) and Linux.
+  - The download for a PC without a graphics card comes with a network that is about five times faster there.

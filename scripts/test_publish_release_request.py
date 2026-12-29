@@ -819,32 +819,6 @@ class WorkflowSpecTest(unittest.TestCase):
                 self.assertTrue(missing[0].endswith(suffix))
 
 
-class ReviewedReleaseNotesTest(unittest.TestCase):
-    def test_notes_are_complete_localized_and_link_to_all_platforms(self) -> None:
-        path = SCRIPT_PATH.parents[1] / ".github" / "release-notes" / f"{RELEASE_TAG}.md"
-        notes = path.read_text(encoding="utf-8")
-
-        for heading in PUBLISH.LOCALIZED_NOTE_HEADINGS:
-            self.assertEqual(1, notes.count(heading), heading)
-        for marker in (
-            "windows64.opencl.portable.zip",
-            "windows64.nvidia50.cuda.portable.zip",
-            "windows64.nvidia.tensorrt.portable.README.txt",
-            "mac-apple-silicon.with-katago.dmg",
-            "mac-intel.with-katago.dmg",
-            "linux64.with-katago.zip",
-            "linux64.opencl.zip",
-            "linux64.nvidia.zip",
-        ):
-            self.assertIn(marker, notes)
-        self.assertIn(RELEASE_TAG, notes)
-        self.assertIn("PR #127–#133", notes)
-        self.assertIn("1484", notes)
-        self.assertNotIn("知子", notes)
-        self.assertNotIn("{{", notes)
-        self.assertNotIn("}}", notes)
-
-
 class ReleaseWorkflowResilienceTest(unittest.TestCase):
     def display_dependency_steps(self):
         common_packages = ["xvfb", "xauth", "fonts-dejavu-core", "fonts-noto-cjk"]

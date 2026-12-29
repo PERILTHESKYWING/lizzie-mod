@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 source "$ROOT_DIR/scripts/release_metadata.sh"
 source "$ROOT_DIR/scripts/katago_windows_pins.sh"
+source "$ROOT_DIR/scripts/cpu_network.sh"
 
 DATE_TAG="${1:-$(date +%F)}"
 APP_VERSION="${2:-1.0.0}"
@@ -797,6 +798,7 @@ build_app_image() {
   copy_common_inputs "$input_dir"
   if [[ "$include_katago" == "true" ]]; then
     copy_bundle_engine_assets "$input_dir" "$engine_source_dir" "$engine_target_dir" "$engine_backend"
+    use_cpu_network "$input_dir" "$engine_backend"
     if [[ "$engine_backend" == nvidia* ]]; then
       copy_bundle_nvidia_runtime_assets "$input_dir" "$engine_target_dir" "$runtime_stage_dir"
     fi
@@ -870,6 +872,7 @@ build_installer() {
   copy_common_inputs "$input_dir"
   if [[ "$include_katago" == "true" ]]; then
     copy_bundle_engine_assets "$input_dir" "$engine_source_dir" "$engine_target_dir" "$engine_backend"
+    use_cpu_network "$input_dir" "$engine_backend"
     if [[ "$engine_backend" == nvidia* ]]; then
       copy_bundle_nvidia_runtime_assets "$input_dir" "$engine_target_dir" "$runtime_stage_dir"
     fi

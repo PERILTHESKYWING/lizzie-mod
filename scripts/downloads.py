@@ -41,9 +41,10 @@ DOWNLOADS = (
     Download("windows64.with-katago.portable.zip", "LizzieYzy-Windows-Any-PC.zip", "Windows", "any PC (slower)"),
     Download("mac-apple-silicon.with-katago.dmg", "LizzieYzy-Mac-Apple-Chip.dmg", "Mac", "Apple chip (M1 or newer)"),
     Download("mac-intel.with-katago.dmg", "LizzieYzy-Mac-Intel-Chip.dmg", "Mac", "Intel chip"),
-    Download("linux64.nvidia.zip", "LizzieYzy-Linux-NVIDIA.zip", "Linux", "NVIDIA graphics card"),
-    Download("linux64.opencl.zip", "LizzieYzy-Linux-AMD-Intel.zip", "Linux", "AMD or Intel graphics"),
+    Download("linux64.opencl.zip", "LizzieYzy-Linux-Graphics-Card.zip", "Linux", "NVIDIA, AMD or Intel graphics"),
     Download("linux64.with-katago.zip", "LizzieYzy-Linux-Any-PC.zip", "Linux", "any PC (slower)"),
+    # The one package that does not bring everything it needs.
+    Download("linux64.nvidia.zip", "LizzieYzy-Linux-CUDA.zip", "Linux", "NVIDIA, with CUDA 12 and cuDNN 9 installed"),
 )
 
 # Changes to these alone do not change the app, so they need no new packages.

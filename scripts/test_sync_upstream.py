@@ -57,7 +57,6 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual({"a.java": 10}, out["max_lines"])
 
     def test_only_known_files_are_resolved_automatically(self):
-        self.assertTrue(sync_upstream.auto_resolvable("CHANGELOG.md"))
         self.assertTrue(sync_upstream.auto_resolvable("CLAUDE.md"))
         self.assertTrue(
             sync_upstream.auto_resolvable("src/main/resources/l10n/DisplayStrings_zh_TW.properties")
@@ -103,7 +102,7 @@ class MergeTest(unittest.TestCase):
     def run_git(self, cwd, *args):
         subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
 
-    def make_repos(self, ours_change, theirs_change, path="CHANGELOG.md"):
+    def make_repos(self, ours_change, theirs_change, path="CLAUDE.md"):
         root = tempfile.mkdtemp()
         up = os.path.join(root, "up")
         os.makedirs(up)
@@ -139,14 +138,20 @@ class MergeTest(unittest.TestCase):
         )
         return dict(line.split("=", 1) for line in out.stdout.split() if "=" in line)
 
-    def test_adjacent_changelog_entries_merge(self):
+    def test_lines_added_next_to_each_other_merge(self):
         up, mod = self.make_repos("- mod entry\n", "- upstream entry\n")
         self.assertEqual("merged", self.merge(up, mod)["status"])
-        with open(os.path.join(mod, "CHANGELOG.md")) as f:
+        with open(os.path.join(mod, "CLAUDE.md")) as f:
             text = f.read()
         self.assertIn("- mod entry", text)
         self.assertIn("- upstream entry", text)
         self.assertEqual("up-to-date", self.merge(up, mod)["status"])
+
+    def test_the_changelog_stays_the_mods(self):
+        up, mod = self.make_repos("- mod entry\n", "- upstream entry\n", path="CHANGELOG.md")
+        self.assertEqual("merged", self.merge(up, mod)["status"])
+        with open(os.path.join(mod, "CHANGELOG.md")) as f:
+            self.assertEqual("# Log\n\n- mod entry\nbase\n", f.read())
 
     def test_workflow_changes_are_left_to_a_person(self):
         up, mod = self.make_repos("- mod entry\n", "- upstream entry\n")
@@ -234,6 +239,14 @@ class MergeTest(unittest.TestCase):
         with open(os.path.join(mod, "docs", "BUILD.md")) as f:
             self.assertIn("and a half", f.read(), "a guide the mod kept is merged as before")
         self.assertEqual("up-to-date", self.merge(up, mod)["status"])
+
+    def test_a_guide_both_sides_changed_stays_as_the_mod_wrote_it(self):
+        up, mod = self.make_repos_with_documents()
+        self.put(mod, {"docs/BUILD.md": "one\ntwo\nthree\nfour\nour five\n"}, "ours")
+        self.put(up, {"docs/BUILD.md": "one\ntwo\nthree\nfour\ntheir five\n"}, "theirs")
+        self.assertEqual("merged", self.merge(up, mod)["status"])
+        with open(os.path.join(mod, "docs", "BUILD.md")) as f:
+            self.assertIn("our five", f.read())
 
     def test_new_papers_are_left_out_of_a_merge_without_conflicts(self):
         up, mod = self.make_repos_with_documents()

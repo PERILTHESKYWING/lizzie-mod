@@ -158,6 +158,7 @@ def tidy_main(root: Path) -> bool:
 def auto_resolvable(path: str) -> bool:
     return (
         sync_upstream.auto_resolvable(path)
+        or path == CHANGELOG
         or path == "docs/MOD_NOTES.md"
         or (path.startswith(FRAGMENTS + "/") and path.endswith(".md"))
     )

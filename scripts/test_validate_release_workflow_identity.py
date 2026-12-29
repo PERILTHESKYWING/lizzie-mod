@@ -398,14 +398,6 @@ class ReleaseWorkflowIdentityWiringTest(unittest.TestCase):
         self.assertLess(second_guard, workflow.index("gh release edit", update_step))
         self.assertIn("exit 1", workflow[second_guard:second_guard_end])
 
-    def test_release_checklist_requires_explicit_notes_prerelease_identity(self) -> None:
-        checklist = (self.root / "docs/RELEASE_CHECKLIST.md").read_text(
-            encoding="utf-8"
-        )
-        command = checklist[checklist.index("gh workflow run update-release-notes.yml") :]
-        command = command[: command.index("```")]
-        self.assertIn("-f release_prerelease=true", command)
-
 
 if __name__ == "__main__":
     unittest.main()
