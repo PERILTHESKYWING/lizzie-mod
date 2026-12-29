@@ -9,8 +9,13 @@ public sealed interface Event {
    *
    * @param open what the boss's last move left open for the player to take, in the measure of the
    *     fight; 0 when it left nothing. The best move takes it, any other gives some of it back.
+   * @param threat in a fight for a group, what is lost even with the best move, so that the player
+   *     must not look away now; 0 when nothing is
    */
-  record Look(Reading reading, double open) implements Event {}
+  record Look(Reading reading, double open, double threat) implements Event {}
+
+  /** What the move did would end the fight: KataGo looks again, and longer. */
+  record Twice() implements Event {}
 
   /** The player's stone is on the board; what it did comes as a {@link Blow}. */
   record Played(int point) implements Event {}

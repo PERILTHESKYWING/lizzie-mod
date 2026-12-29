@@ -23,8 +23,9 @@ import org.json.JSONObject;
 /**
  * Puts the human network of the rank in the player's chair and counts how often it wins. A program,
  * not a test: {@code BossBench IN OUT GAMES VISITS} plays each start of the file IN that is not in
- * OUT yet, and appends it there with its {@link Challenge#chance}; one nobody wins or loses gets
- * the chance 0 or 100 and is of no use.
+ * OUT yet, and appends it there with its {@link Challenge#chance}; a start one
+ * side always wins is of little use, but a few games do not prove that: the chance never says 0 or
+ * 100.
  */
 final class BossBench {
   /** How a fight went. */
@@ -131,7 +132,7 @@ final class BossBench {
               played.why() == Event.Why.REACHED ? "" : played.why().name().substring(0, 1),
               played.bar()));
     }
-    int chance = (int) Math.round(100.0 * won / games);
+    int chance = (int) Math.round(100.0 * (won + 1) / (games + 2));
     System.out.printf(
         "%s %s: %d of %d,%s in %d s%n",
         start.id(),

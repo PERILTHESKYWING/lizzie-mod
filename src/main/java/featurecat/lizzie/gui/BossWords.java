@@ -34,10 +34,15 @@ final class BossWords {
     return points.equals("0") ? StudyTexts.get("Boss.even") : points;
   }
 
-  /** What the number counts; "" where it says all there is to say. */
-  static String about(Boss boss, double measure) {
+  /**
+   * What the number counts; "" where it says all there is to say.
+   *
+   * @param idle whether it says what happens if the player looks away
+   */
+  static String about(Boss boss, double measure, boolean idle) {
     if (boss == Boss.FOX) return StudyTexts.get("Boss.fox.tails");
     if (boss.isLife()) {
+      if (idle) return StudyTexts.get("Boss.life.idle");
       return StudyTexts.get(boss == Boss.DRAGON ? "Boss.life.its" : "Boss.life.yours");
     }
     String points = number(Math.abs(measure));
@@ -88,28 +93,72 @@ final class BossWords {
     return String.valueOf(half);
   }
 
-  /**
-   * What the player's move did, or "" when it is not worth a word.
-   *
-   * @param hold how many more moves the group has to stay as it is, 0 in every other case
-   */
-  static String blow(Boss boss, Event.Blow what, int hold) {
-    Turn turn = what.turn();
-    int taken = taken(turn);
-    String left =
-        hold > 0 ? StudyTexts.get("Boss." + boss.id() + ".hold", String.valueOf(hold)) : "";
-    if (turn.grade() == Grade.ONLY) return (StudyTexts.get("Boss.only") + " " + left).trim();
-    if (!left.isEmpty()) return left;
-    if (taken > 0) return StudyTexts.get("Boss.taken", String.valueOf(taken));
-    double change = what.to() - what.from();
-    if (boss.isLife()) {
-      if (Math.abs(change) < 0.08) return "";
-      return StudyTexts.get(
-          (boss == Boss.DRAGON) == (change > 0) ? "Boss.life.less" : "Boss.life.more",
-          String.valueOf(Math.round(100 * Math.abs(change))));
+  /** Something said about a move, in the colour of good or of bad news. */
+  record Said(String words, Color tone) {
+    private static final Said NOTHING = new Said("", XianjingStyle.PAPER);
+
+    private static Said good(String key, String... values) {
+      return new Said(StudyTexts.get(key, (Object[]) values), XianjingStyle.CELADON);
     }
-    if (Math.abs(change) < 1) return "";
-    return StudyTexts.get(change > 0 ? "Boss.gained" : "Boss.gave", number(Math.abs(change)));
+
+    private static Said bad(String key, String... values) {
+      return new Said(StudyTexts.get(key, (Object[]) values), XianjingStyle.SEAL);
+    }
+  }
+
+  /**
+   * How the group of a fight stands after the player's move.
+   *
+   * @param hold how many more moves it has to stay as it is, or 0 when it does not count yet
+   * @param before whether it counted before the move and does no longer
+   * @param ko whether only a ko keeps it from counting
+   * @param best what the best move would have made of it, in the measure of the fight
+   */
+  record Stand(int hold, boolean before, boolean ko, double best) {
+    static Stand of(BoardFight fight) {
+      boolean counts = fight.held() > 0;
+      return new Stand(
+          fight.toHold(),
+          !counts && fight.heldBefore() > 0,
+          !counts && fight.isKo() && fight.isGoal(),
+          fight.best());
+    }
+  }
+
+  /** What the player's last move did; no words when it is not worth any. */
+  static Said blow(Boss boss, Event.Blow what, Stand stand) {
+    Turn turn = what.turn();
+    double change = what.to() - what.from();
+    if (turn.grade().compareTo(Grade.MISTAKE) >= 0) {
+      // Whatever the boss had given away before: this move was not the way to take it.
+      return boss.isLife()
+          ? Said.bad("Boss.life.best", measure(boss, stand.best()).replace("%", ""))
+          : Said.bad("Boss.turn", number(turn.lost()));
+    }
+    String id = "Boss." + boss.id();
+    String left =
+        boss.isLife() && stand.hold() > 0
+            ? StudyTexts.get(id + ".hold", String.valueOf(stand.hold()))
+            : "";
+    if (turn.grade() == Grade.ONLY) {
+      return new Said((StudyTexts.get("Boss.only") + " " + left).trim(), XianjingStyle.BRASS);
+    }
+    if (!left.isEmpty()) return new Said(left, XianjingStyle.CELADON);
+    if (boss.isLife() && stand.ko()) {
+      return new Said(StudyTexts.get("Boss.ko"), XianjingStyle.PAPER);
+    }
+    if (boss.isLife() && stand.before()) return Said.bad(id + ".unsafe");
+    int taken = taken(turn);
+    if (taken > 0) return Said.good("Boss.taken", String.valueOf(taken));
+    if (boss.isLife()) {
+      if (Math.abs(change) < 0.08) return Said.NOTHING;
+      String percent = String.valueOf(Math.round(100 * Math.abs(change)));
+      String key = (boss == Boss.DRAGON) == (change > 0) ? "Boss.life.less" : "Boss.life.more";
+      return change > 0 ? Said.good(key, percent) : Said.bad(key, percent);
+    }
+    if (change >= 1) return Said.good("Boss.gained", number(change));
+    // The bar may fall without a mistake, when KataGo thought better of it.
+    return turn.lost() < 1 ? Said.NOTHING : Said.bad("Boss.gave", number(turn.lost()));
   }
 
   /** What is said of the move that cost the most. */

@@ -45,11 +45,11 @@ public enum Boss {
   Terms terms() {
     return switch (this) {
       case FOX -> null;
-      case TIGER, DRAGON -> new Terms(true, 0.85, 0.1, 4, 35);
-      case TORTOISE -> new Terms(false, 1, -30, 1, 40);
-      case MONKEY -> new Terms(false, 30, -30, 1, 40);
-      case RIVAL -> new Terms(false, 25, -40, 1, 40);
-      case MIRROR -> new Terms(false, 30, -30, 1, 50);
+      case TIGER, DRAGON -> new Terms(true, 0.85, 0.12, 3, 35);
+      case TORTOISE -> new Terms(false, 3, -20, 1, 40);
+      case MONKEY -> new Terms(false, 12, -12, 1, 40);
+      case RIVAL -> new Terms(false, 20, -25, 1, 40);
+      case MIRROR -> new Terms(false, 20, -25, 1, 50);
       // With their stones the player starts far ahead: only the end of the game wins.
       case IMMORTAL -> new Terms(false, 361, -70, 1, 400);
     };

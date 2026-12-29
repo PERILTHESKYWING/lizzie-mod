@@ -92,7 +92,7 @@ final class BossStage extends JPanel {
     super(null);
     this.host = host;
     board = new PracticeBoard(host.desk());
-    card = new BossCard(new Hands());
+    card = new BossCard(host.desk(), new Hands());
     offers = new BossOffers(board, card, beats, host.sound());
     add(board);
     add(card);
@@ -248,9 +248,11 @@ final class BossStage extends JPanel {
       punishing = false;
       ready();
       host.changed(fight);
+    } else if (event instanceof Event.Twice) {
+      card.say(StudyTexts.get("Boss.twice"), XianjingStyle.PAPER);
     } else if (event instanceof Event.Look look) {
       if (Double.isNaN(measure)) measure = measureOf(look);
-      card.open(fight, look.open());
+      card.open(fight, look);
       repaint();
     } else if (event instanceof Event.Stage stage) {
       beats.then(

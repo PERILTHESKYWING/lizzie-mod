@@ -15,8 +15,8 @@ import java.util.function.DoubleSupplier;
 
 /**
  * The boss's move: drawn from what players of the mountain's rank play, with the boss's own
- * character, and less often the more it loses. The Immortal of the higher mountains plays KataGo's
- * best move.
+ * character, and less often the more it loses. The Tiger and the Dragon have eyes for their group
+ * only. The Immortal of the higher mountains plays KataGo's best move.
  */
 final class Replies {
   /**
@@ -27,6 +27,23 @@ final class Replies {
 
   /** Moves a player of the rank hardly ever plays are left out: there the network only guesses. */
   private static final double RARE = 0.004;
+
+  /** A blunder of so many points is only played where this share of players makes it. */
+  private static final double BLUNDER = 8;
+
+  private static final double COMMON = 0.3;
+
+  /**
+   * In a fight for a group: how often a move is played that nobody of the rank thinks of. A fight
+   * against somebody who never sees the one move that matters is none.
+   */
+  private static final double SEEN = 0.05;
+
+  /** The fight, when it is about a group: null in a fight about points. */
+  private final Challenge hunt;
+
+  /** Whether it stands in for the player, who makes every mistake of the rank. */
+  private final boolean player;
 
   private final OpponentStyle style;
   private final boolean strongest;
@@ -41,8 +58,9 @@ final class Replies {
    */
   Replies(Challenge challenge, Manner manner, DoubleSupplier random) {
     this(
+        challenge.boss().isLife() ? challenge : null,
+        false,
         switch (challenge.boss()) {
-          case TIGER, DRAGON -> new NearStyle(challenge.target());
           case MONKEY -> OpponentStyles.TERRITORY;
           case TORTOISE -> OpponentStyles.SOLID;
           default -> OpponentStyles.NATURAL;
@@ -52,7 +70,15 @@ final class Replies {
         random);
   }
 
-  private Replies(OpponentStyle style, boolean strongest, Manner manner, DoubleSupplier random) {
+  private Replies(
+      Challenge hunt,
+      boolean player,
+      OpponentStyle style,
+      boolean strongest,
+      Manner manner,
+      DoubleSupplier random) {
+    this.hunt = hunt;
+    this.player = player;
     this.style = style;
     this.strongest = strongest;
     this.manner = manner;
@@ -63,14 +89,18 @@ final class Replies {
    * What a player of the rank would do in the player's place, who knows what the fight is about.
    */
   static Replies ofPlayer(Challenge challenge, DoubleSupplier random) {
-    OpponentStyle style =
-        challenge.target().isEmpty() ? OpponentStyles.NATURAL : new NearStyle(challenge.target());
-    return new Replies(style, false, Manner.USUAL, random);
+    return new Replies(
+        challenge.boss().isLife() ? challenge : null,
+        true,
+        OpponentStyles.NATURAL,
+        false,
+        Manner.USUAL,
+        random);
   }
 
   /**
    * @param position the board, with the boss to move
-   * @param answer KataGo's search of it, with what players of the rank do
+   * @param answer KataGo's search of it (see {@link Near}), with what players of the rank do
    * @param number the moves of the game so far
    * @return the point, or {@link GoPosition#PASS}
    */
@@ -85,6 +115,10 @@ final class Replies {
     if (first < 0 || strongest || human.length == 0) return first;
     human = manner.odds(position, human);
     byte colour = position.isBlackToMove() ? GoPosition.BLACK : GoPosition.WHITE;
+    if (hunt != null) {
+      human = near(position, human);
+      if (!player) return attack(answer, human, width, height, first);
+    }
     double most = 0;
     for (int p = 0; p < width * height; p++) most = Math.max(most, human[p]);
     List<MoveOption> options = new ArrayList<>();
@@ -96,6 +130,8 @@ final class Replies {
       String name = StudyQuery.name(p, width, height);
       StudyAnswer.Move seen = answer.move(name).filter(m -> m.visits() > 0).orElse(null);
       double loss = seen == null ? Double.NaN : Math.max(0, best.lead() - seen.lead());
+      // Where the search did not look, nobody knows what the move gives away.
+      if (!player && human[p] < COMMON && !(loss < BLUNDER)) continue;
       points.add(p);
       options.add(
           new MoveOption(
@@ -119,6 +155,41 @@ final class Replies {
                 featurecat.lizzie.opponent.Lookahead.NONE),
             odds.stream().mapToDouble(Double::doubleValue).toArray());
     return points.get(draw(weights));
+  }
+
+  /** What players do when they think of the group only. */
+  private double[] near(GoPosition position, double[] human) {
+    java.util.Set<Integer> group = hunt.group(position);
+    double[] near = human.clone();
+    double all = 0;
+    for (int p = 0; p < position.width() * position.height(); p++) {
+      if (!group.isEmpty() && Near.lines(position.width(), p, group) > Near.LINES) near[p] = 0;
+      all += Math.max(0, near[p]);
+    }
+    if (all <= 0) return human;
+    for (int p = 0; p < near.length; p++) near[p] /= all;
+    return near;
+  }
+
+  /**
+   * A move at the group: the more often the search tried it and the likelier people of the rank see
+   * it, the more often it is played. The search counts twice as much: a guard knows its one trade,
+   * and when it only played like its rank, players of the rank won 72 of 88 such fights.
+   */
+  private int attack(StudyAnswer answer, double[] human, int width, int height, int first) {
+    List<StudyAnswer.Move> tried =
+        answer.moves().stream()
+            .filter(m -> m.visits() > 0 && StudyQuery.point(m.move(), width, height) >= 0)
+            .toList();
+    if (tried.isEmpty()) return first;
+    double[] weights = new double[tried.size()];
+    int[] points = new int[tried.size()];
+    for (int i = 0; i < weights.length; i++) {
+      points[i] = StudyQuery.point(tried.get(i).move(), width, height);
+      double visits = tried.get(i).visits();
+      weights[i] = visits * visits * (Math.max(0, human[points[i]]) + SEEN);
+    }
+    return points[draw(weights)];
   }
 
   /** What a move gives away: half of it the game, half of it points, as KataGo weighs them. */
@@ -163,30 +234,5 @@ final class Replies {
               : stone == GoPosition.BLACK ? Stone.BLACK : Stone.WHITE;
     }
     return new OpponentBoard(width, height, stones, position.isBlackToMove(), number);
-  }
-
-  /** Has eyes for one group only. */
-  private record NearStyle(java.util.Set<Integer> target) implements OpponentStyle {
-    @Override
-    public String id() {
-      return "near";
-    }
-
-    @Override
-    public double[] appeal(featurecat.lizzie.opponent.Turn turn) {
-      int width = turn.board().width();
-      double[] appeal = new double[turn.options().size()];
-      for (int i = 0; i < appeal.length; i++) {
-        int[] point = turn.board().point(turn.options().get(i).move());
-        int near = 99;
-        for (int stone : target) {
-          int across = Math.abs(stone % width - point[0]);
-          int down = Math.abs(stone / width - point[1]);
-          near = Math.min(near, Math.max(across, down));
-        }
-        appeal[i] = near <= 2 ? 6 : near <= 4 ? 2.5 : 1;
-      }
-      return appeal;
-    }
   }
 }

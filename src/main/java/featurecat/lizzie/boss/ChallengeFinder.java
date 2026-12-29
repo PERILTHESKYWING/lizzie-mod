@@ -63,15 +63,18 @@ public final class ChallengeFinder {
   // Points
 
   /** The boss of the quiet game is this far ahead. */
-  static final double AHEAD = 3;
+  static final double AHEAD = 3.5;
 
-  static final double FAR_AHEAD = 5;
+  static final double FAR_AHEAD = 6;
 
   /** An even game. */
   static final double EVEN = 1;
 
   /** The most stones in weak groups in a quiet position. */
   private static final int CALM = 6;
+
+  /** With so many stones in danger it is no endgame yet. */
+  private static final int HANGING = 5;
 
   /** How many points are nobody's yet when 25 to 45 moves are left. */
   private static final int FEWEST_OPEN = 15;
@@ -95,6 +98,9 @@ public final class ChallengeFinder {
    * Where the player's first move decides about a group, they are the favourite until they miss.
    */
   static final double EASY_GROUP = 0.95;
+
+  /** ... but not one that everybody finds: then the fight is over before it began. */
+  static final double FOUND = 0.6;
 
   private final StudyEngine engine;
 
@@ -202,7 +208,7 @@ public final class ChallengeFinder {
           .ask(query(position, komi).ownership().visits(1), job)
           .thenApply(
               answer -> {
-                double second = measure(open.boss(), answer, open.group());
+                double second = measure(open.boss(), answer, false, open.group());
                 Doubt doubt =
                     new Doubt(open.glance(), open.boss(), open.group(), open.first(), second);
                 notes.accept(
@@ -251,20 +257,20 @@ public final class ChallengeFinder {
       GoPosition position = doubt.glance().position();
       GoPosition other = position.copy();
       other.setBlackToMove(!position.isBlackToMove());
-      StudyQuery query = query(position, komi).ownership();
+      StudyQuery query = Near.ask(query(position, komi).ownership(), position, doubt.group());
       return engine
-          .ask(query(other, komi).ownership().visits(LOOK), job)
+          .ask(Near.ask(query(other, komi).ownership(), other, doubt.group()).visits(LOOK), job)
           .thenCompose(
               theirs -> {
-                double lost = measure(boss, theirs, doubt.group());
+                double lost = measure(boss, theirs, false, doubt.group());
                 if (lost > GONE + 0.15) return no(doubt, "is safe anyway %.2f", lost);
                 return engine
                     .compare(query, SURE, job)
                     .thenCompose(
                         yours -> {
                           Set<Integer> group = group(doubt, yours, theirs);
-                          double won = 1 - measure(other(boss), yours, group);
-                          double gone = measure(boss, theirs, group);
+                          double won = measure(boss, yours, true, group);
+                          double gone = measure(boss, theirs, false, group);
                           double worth = yours.bestLead() + theirs.bestLead();
                           double wins = yours.bestWinrate();
                           double loses = 1 - theirs.bestWinrate();
@@ -299,7 +305,9 @@ public final class ChallengeFinder {
                           return lasts(start, yours)
                               .thenCompose(
                                   lasts ->
-                                      lasts ? fair(start, all) : no(doubt, "soon over: " + all));
+                                      lasts
+                                          ? fair(start, yours, all)
+                                          : no(doubt, "soon over: " + all));
                         });
               });
     }
@@ -320,11 +328,13 @@ public final class ChallengeFinder {
       List<String> line = best.line().subList(0, Math.min(LINE, best.line().size() / 2 * 2));
       StudyQuery query = start.query().ownership();
       for (String move : line) query = query.play(move);
+      query = query.play("pass");
+      GoPosition then = query.position();
       return engine
-          .ask(query.play("pass").visits(LOOK), job)
+          .ask(Near.ask(query, then, start.group(then)).visits(LOOK), job)
           .thenApply(
               answer -> {
-                double measure = measure(start.boss(), answer, start.target());
+                double measure = measure(start.boss(), answer, false, start.target());
                 notes.accept(
                     String.format(Locale.ROOT, "   %.2f after %d moves", measure, line.size()));
                 return line.size() >= 2 && measure < start.boss().terms().won();
@@ -359,8 +369,28 @@ public final class ChallengeFinder {
                   notes.accept("no, " + all);
                   return none();
                 }
-                return fair(start(boss, glance.moves(), Set.of(), fair), all);
+                Challenge start = start(boss, glance.moves(), Set.of(), fair);
+                if (boss != Boss.MONKEY) return fair(start, answer, all);
+                if (hanging(glance.position(), answer)) {
+                  notes.accept("no, a group is in danger: " + all);
+                  return none();
+                }
+                GoPosition other = glance.position().copy();
+                other.setBlackToMove(!glance.black());
+                return engine
+                    .ask(query(other, fair).ownership().visits(LOOK), job)
+                    .thenCompose(
+                        theirs -> {
+                          if (!hanging(other, theirs)) return fair(start, answer, all);
+                          notes.accept("no, a group hangs on the next move: " + all);
+                          return none();
+                        });
               });
+    }
+
+    private static boolean hanging(GoPosition position, StudyAnswer answer) {
+      return WeakGroup.groups(position, answer).stream()
+          .anyMatch(group -> group.stones().size() >= HANGING && group.safe() < 0.8);
     }
 
     /** The usual komi that brings the lead closest to the aim, the game's own if that will do. */
@@ -379,8 +409,13 @@ public final class ChallengeFinder {
       return half && Math.abs(lead - aim) < Math.min(off, 1) ? komi : best;
     }
 
-    /** The start, when players of the rank win and lose it. */
-    private CompletableFuture<Optional<Challenge>> fair(Challenge start, String all) {
+    /**
+     * The start, when players of the rank win and lose it.
+     *
+     * @param yours what the player can do there
+     */
+    private CompletableFuture<Optional<Challenge>> fair(
+        Challenge start, StudyAnswer yours, String all) {
       String profile = new StudyRank(level).profile();
       return engine
           .ask(start.query().visits(1).human(profile), job)
@@ -388,19 +423,29 @@ public final class ChallengeFinder {
               answer -> {
                 double odds = answer.humanWinrate();
                 double easy = start.boss().isLife() ? EASY_GROUP : EASY;
-                boolean fair = Double.isNaN(odds) || odds >= HARD && odds <= easy;
+                double found = start.boss().isLife() ? share(answer, yours) : 0;
+                boolean fair =
+                    (Double.isNaN(odds) || odds >= HARD && odds <= easy) && found <= FOUND;
                 notes.accept(
                     String.format(
                         Locale.ROOT,
-                        "%s %s at %d, %s: %s %.0f%%",
+                        "%s %s at %d, %s: %s %.0f%%, found by %.0f%%",
                         fair ? "YES" : "no,",
                         start.boss(),
                         start.game().length(),
                         all,
                         profile,
-                        100 * odds));
+                        100 * odds,
+                        100 * found));
                 return fair ? Optional.of(start) : Optional.empty();
               });
+    }
+
+    /** How many players of the rank find the best move. */
+    private static double share(StudyAnswer people, StudyAnswer yours) {
+      if (people.human().length == 0 || yours.moves().isEmpty()) return 0;
+      int best = StudyQuery.point(yours.moves().get(0).move(), 19, 19);
+      return best < 0 ? 0 : people.human()[best];
     }
 
     private Challenge start(Boss boss, int moves, Set<Integer> group, double komi) {
@@ -458,15 +503,11 @@ public final class ChallengeFinder {
     return boss == Boss.DRAGON ? DRAGON_STONES : TIGER_STONES;
   }
 
-  /** The measure of a fight for a group, from a look at the board with the boss to move. */
-  private static double measure(Boss boss, StudyAnswer answer, Set<Integer> group) {
-    double life = Reading.life(answer, group, boss == Boss.DRAGON);
+  /** The measure of a fight for a group: 1 when the player gets their way. */
+  private static double measure(
+      Boss boss, StudyAnswer answer, boolean playerToMove, Set<Integer> group) {
+    double life = Reading.life(boss, answer, playerToMove, group);
     return boss == Boss.DRAGON ? 1 - life : life;
-  }
-
-  /** The boss of the same fight seen from the other side. */
-  private static Boss other(Boss boss) {
-    return boss == Boss.DRAGON ? Boss.TIGER : Boss.DRAGON;
   }
 
   /** The komi at which the group decides the game: half way between its life and its death. */

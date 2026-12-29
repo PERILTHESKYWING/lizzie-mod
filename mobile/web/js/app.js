@@ -931,9 +931,9 @@ const menus = {
   Train: () => {
     const item = ([id, key]) => ({ label: WORDS[key], run: () => train(id) });
     const turn = ([id, key]) => ({ label: WORDS[key], checked: study.on(id), run: () => study.open(id).catch((error) => note(error.message)) });
-    const [first, ...tools] = ITEMS;
+    const [first, fights, ...tools] = ITEMS;
     return [
-      { label: WORDS[first[1]], run: () => progress.open() }, null,
+      [{ label: WORDS[first[1]], run: () => progress.open() }, item(fights)],
       item(['grill', 'GrillMe.button']), ...tools.filter(([, , turns]) => !turns).map(item), item(['strength', 'Strength.title']), null,
       { label: 'Solve tsumego…', run: solveProblem }, null,
       ...tools.filter(([, , turns]) => turns).map(turn),

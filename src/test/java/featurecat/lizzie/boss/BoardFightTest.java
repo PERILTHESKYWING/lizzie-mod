@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
@@ -181,12 +182,14 @@ class BoardFightTest {
     fight.start();
     play(fight, 1, 0);
     assertEquals(1, fight.held(), "the first move did not kill it");
-    assertEquals(3, fight.toHold());
-    assertEquals(0.25, fight.progress(), 1e-9);
+    assertEquals(2, fight.toHold());
+    assertEquals(1 / 3.0, fight.progress(), 1e-9);
     assertEquals(new Event.Stage(1), last(Event.Stage.class));
-    play(fight, 2, 3);
+    play(fight, 2);
     assertFalse(kataGo.asked.stream().anyMatch(q -> q.getInt("maxVisits") == 40));
-    play(fight, 4);
+    assertFalse(has(Event.Twice.class));
+    play(fight, 3);
+    assertTrue(has(Event.Twice.class), "the player hears that it may be over");
     assertFalse(has(Event.End.class), "the stage shows the last blow first");
     assertTrue(
         kataGo.asked.stream().anyMatch(q -> q.getInt("maxVisits") == 40), "a longer look first");
@@ -210,18 +213,22 @@ class BoardFightTest {
               return new Says(lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
             });
     fight.start();
-    play(fight, 1, 2, 3);
-    assertEquals(3, fight.held());
+    play(fight, 1, 2);
+    assertEquals(2, fight.held());
     BoardFight later =
         new BoardFight(challenge(Boss.TIGER, false), kataGo.engine, kataGo::hands, () -> 0.5, 10);
     later.resume(new JSONObject(fight.json().toString()));
-    assertEquals(2, later.held(), "the last move is played again");
+    assertEquals(1, later.held(), "the last move is played again");
     play(fight, 0);
     assertEquals(0, fight.held());
+    assertEquals(2, fight.heldBefore());
     assertEquals(0.5, fight.bar(), 1e-9);
-    assertEquals(3, fight.marks(), "in danger, but the game did not change hands");
+    assertEquals(0.975, fight.best(), 1e-9, "what another move would have kept");
+    assertEquals(Grade.BLUNDER, last(Event.Blow.class).turn().grade());
+    assertEquals(0, fight.turningPoint().point());
+    assertEquals(2, fight.marks());
     fight.back();
-    assertEquals(3, fight.held());
+    assertEquals(2, fight.held());
     assertEquals(2, fight.marks());
     assertFalse(fight.earned().get(1).got(), "a move was taken back");
     assertEquals(0.975, fight.bar(), 1e-9);
@@ -246,6 +253,62 @@ class BoardFightTest {
     play(fight, 1, 2);
     assertEquals(bar, fight.bar(), 1e-9);
     assertTrue(events.stream().noneMatch(e -> e instanceof Event.Look l && l.open() != 0));
+  }
+
+  @Test
+  void theBossOnlyLooksAtMovesNearTheGroupUnlessAKoIsOn() throws Exception {
+    BoardFight fight = fight(challenge(Boss.TIGER, false), q -> even(q, 1));
+    fight.start();
+    play(fight, 0);
+    // The group is the stone at F5.
+    for (JSONObject asked : kataGo.asked) {
+      JSONArray only = asked.getJSONArray("allowMoves").getJSONObject(0).getJSONArray("moves");
+      List<Object> moves = only.toList();
+      assertTrue(moves.contains("C4") && moves.contains("H8"), moves.toString());
+      assertFalse(moves.contains("A9") || moves.contains("B5"), moves.toString());
+    }
+    assertTrue(kataGo.asked.size() >= 3, "with the player, without them, and after their move");
+
+    GoPosition ko = challenge(Boss.TIGER, false).position();
+    StudyQuery query = challenge(Boss.TIGER, false).query();
+    assertTrue(Near.ask(query, ko, Set.of(41)).json().has("allowMoves"));
+    assertFalse(Near.ask(query, ko, Set.of()).json().has("allowMoves"), "a fight for points");
+  }
+
+  @Test
+  void aThreatThatNoMoveAnswersInFullIsAnnounced() throws Exception {
+    // The group lives after White's first move, and Black's answer to it makes it hang.
+    BoardFight fight =
+        fight(
+            challenge(Boss.TIGER, false),
+            q -> {
+              double white = q.moveCount() < 3 ? 0.9 : 0;
+              double lead = q.blackToMove() ? -10 : 10;
+              return new Says(lead, q.blackToMove() ? -white : white, List.of("C3"), List.of(lead));
+            });
+    fight.start();
+    play(fight, 0);
+    assertEquals(1, fight.held());
+    int before = events.size();
+    fight.go();
+    kataGo.until(() -> events.size() > before + 1);
+    assertEquals(0.45, last(Event.Look.class).threat(), 1e-9);
+    assertEquals(0, last(Event.Look.class).open(), 1e-9);
+  }
+
+  @Test
+  void beingFarAheadIsSaidOnceAndNotAfterABlunder() throws Exception {
+    // Black leads by 4 of the 5 points that count as all the way, and once gives away 8.
+    BoardFight fight =
+        fight(
+            challenge(Boss.MONKEY, true),
+            q -> even(q, q.moveCount() < 1 ? 0 : q.moveCount() == 3 ? 3.5 : 11));
+    fight.start();
+    play(fight, 1);
+    long said = events.stream().filter(Event.Stage.class::isInstance).count();
+    play(fight, 2, 3, 4);
+    assertEquals(1, said);
+    assertEquals(1, events.stream().filter(Event.Stage.class::isInstance).count());
   }
 
   private BoardFight prey(double lead) throws Exception {

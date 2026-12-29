@@ -30,7 +30,7 @@ public final class BoardFight implements Fight {
   /** A move that is this much better than the next one is the only good one. */
   private static final double ALONE = 4;
 
-  /** The same in odds to win, for fights where the group decides the game. */
+  /** The same in odds to win: a move that saves or kills the group decides the game. */
   private static final double ALONE_ODDS = 0.25;
 
   /** So far ahead without the group, the player has got more for it than it was worth. */
@@ -216,7 +216,7 @@ public final class BoardFight implements Fight {
   }
 
   private double cost(Turn turn) {
-    return terms.life() ? turn.then().winrate() - turn.now().winrate() : turn.lost();
+    return terms.life() ? measure(turn.then()) - measure(turn.now()) : turn.lost();
   }
 
   @Override
@@ -282,10 +282,16 @@ public final class BoardFight implements Fight {
         looks -> {
           CompletableFuture<StudyAnswer> answer = engine.compare(position, looks, asked);
           if (!begins) return answer.thenApply(a -> new Seen(a, null));
-          return answer.thenCombine(
-              engine.ask(position.play("pass").visits(looks), asked), Seen::new);
+          return answer.thenCombine(engine.ask(idle(plies).visits(looks), asked), Seen::new);
         },
         seen -> lost(read(seen.answer(), true)));
+  }
+
+  /** The same position when the player does nothing. */
+  private StudyQuery idle(int plies) {
+    GoPosition board = positions.get(plies).copy();
+    board.setBlackToMove(!board.isBlackToMove());
+    return Near.ask(whole(plies).play("pass"), board, challenge.group(board));
   }
 
   private void looked(Seen seen) {
@@ -298,7 +304,8 @@ public final class BoardFight implements Fight {
       began = first;
     }
     double open = begins || measure - bar < terms.slip() ? 0 : measure - bar;
-    listener.accept(new Event.Look(reading, open));
+    double threat = begins || !terms.life() || bar - measure < terms.slip() ? 0 : bar - measure;
+    listener.accept(new Event.Look(reading, open, threat));
     if (lost(reading) && !isKo()) {
       // What the player got for the group may be worth more than the group.
       traded = terms.life() && reading.lead() >= TRADE;
@@ -331,7 +338,7 @@ public final class BoardFight implements Fight {
   }
 
   /** Nobody is dead or safe while a ko can still be taken back. */
-  private boolean isKo() {
+  public boolean isKo() {
     return position().koPoint() >= 0;
   }
 
@@ -353,13 +360,21 @@ public final class BoardFight implements Fight {
             deeper(
                 looks ->
                     engine.ask(position.visits(looks), asked).thenApply(a -> new Seen(a, null)),
-                seen -> last && measure(read(seen.answer(), false)) >= terms.won()),
+                seen -> {
+                  boolean ends = last && measure(read(seen.answer(), false)) >= terms.won();
+                  if (ends) hands.execute(() -> twice(asked));
+                  return ends;
+                }),
         seen -> {
           after = seen.answer();
           afterwards = read(after, false);
           if (opening) go();
           else weigh();
         });
+  }
+
+  private void twice(StudyEngine.Job asked) {
+    if (asked == job && state == State.LOOKING) listener.accept(new Event.Twice());
   }
 
   /** The look at the board before the player's move, asked for again. */
@@ -386,7 +401,7 @@ public final class BoardFight implements Fight {
     turns.add(turn);
     barBefore = bar;
     heldBefore = held;
-    held = held(now);
+    held = turn.grade().compareTo(Grade.MISTAKE) >= 0 ? 0 : held(now);
     bar = measure(now);
     won = held >= terms.hold();
     state = State.THEIRS;
@@ -395,9 +410,9 @@ public final class BoardFight implements Fight {
       if (held > 0 && !won) listener.accept(new Event.Stage(held));
       return;
     }
-    int reached = (int) Math.floor(progress() * 3);
-    if (reached > stage && !won) {
-      stage = Math.min(2, reached);
+    int reached = Math.min(2, (int) Math.floor(progress() * 3));
+    if (reached > stage && !won && turn.grade().compareTo(Grade.MISTAKE) < 0) {
+      stage = reached;
       listener.accept(new Event.Stage(stage));
     }
   }
@@ -408,7 +423,7 @@ public final class BoardFight implements Fight {
     String name = StudyQuery.name(point, before.width(), before.height());
     boolean isBest = best != null && best.move().equalsIgnoreCase(name);
     double lost = isBest ? 0 : Math.max(0, reading.lead() - now.lead());
-    double odds = isBest ? 0 : Math.max(0, reading.winrate() - now.winrate());
+    double life = isBest ? 0 : Math.max(0, measure(reading) - measure(now));
     return new Turn(
         before,
         point,
@@ -418,15 +433,19 @@ public final class BoardFight implements Fight {
         best == null ? name : best.move(),
         best == null ? List.of(name) : best.line(),
         after.best().map(StudyAnswer.Move::line).orElse(List.of()),
-        grade(point, lost, odds));
+        grade(point, lost, life));
   }
 
-  private Grade grade(int point, double lost, double odds) {
-    // Where a group decides the game, points far from it do not matter.
+  /**
+   * @param lost the points the move cost
+   * @param chance how much of what the fight is about it cost, where that is a group
+   */
+  private Grade grade(int point, double lost, double chance) {
+    // In a fight for a group a move is as good as what it does for the group.
     boolean life = terms.life();
-    if (life ? odds >= 0.35 : lost >= 7) return Grade.BLUNDER;
-    if (life ? odds >= 0.15 : lost >= 3) return Grade.MISTAKE;
-    if (life ? odds >= 0.05 : lost >= 1) return Grade.FAIR;
+    if (life ? chance >= 0.35 : lost >= 7) return Grade.BLUNDER;
+    if (life ? chance >= 0.15 : lost >= 3) return Grade.MISTAKE;
+    if (life ? chance >= 0.08 : lost >= 1) return Grade.FAIR;
     boolean found = look.human().length == 0 || point < 0 || look.human()[point] < OBVIOUS;
     return found && alone() ? Grade.ONLY : Grade.GOOD;
   }
@@ -486,6 +505,26 @@ public final class BoardFight implements Fight {
   /** The measure the player has to reach, or to be beyond when the last move is played. */
   public double goal() {
     return terms.life() ? terms.won() : 0;
+  }
+
+  /** How it stood before the player's last move: see {@link #held}. */
+  public int heldBefore() {
+    return heldBefore;
+  }
+
+  /** Whether the group is where the player wants it, but for a ko. */
+  public boolean isGoal() {
+    return bar >= terms.won();
+  }
+
+  /** Whether the bar still says what becomes of the group if the player looks away. */
+  public boolean isIdle() {
+    return terms.life() && moves.isEmpty();
+  }
+
+  /** What the best move would have made of it, instead of the player's last one. */
+  public double best() {
+    return turns.isEmpty() ? Double.NaN : measure(turns.get(turns.size() - 1).then());
   }
 
   /** How many more moves the group has to stay as it is; 0 while it does not stand so. */
@@ -562,7 +601,13 @@ public final class BoardFight implements Fight {
     return asked(moves.size());
   }
 
+  /** The question about the board after {@code plies} moves, at the group if it is about one. */
   private StudyQuery asked(int plies) {
+    GoPosition board = positions.get(plies);
+    return Near.ask(whole(plies), board, challenge.group(board));
+  }
+
+  private StudyQuery whole(int plies) {
     StudyQuery query = challenge.query().ownership().human(profile);
     for (int i = 0; i < plies; i++) {
       query = query.play(StudyQuery.name(moves.get(i), query.width(), query.height()));
@@ -571,8 +616,8 @@ public final class BoardFight implements Fight {
   }
 
   private Reading read(StudyAnswer answer, boolean playerToMove) {
-    boolean theirs = playerToMove == (challenge.boss() == Boss.TIGER);
-    return Reading.of(answer, playerToMove, Reading.life(answer, challenge.target(), theirs));
+    double life = Reading.life(boss(), answer, playerToMove, challenge.target());
+    return Reading.of(answer, playerToMove, life);
   }
 
   private <T> void ask(Function<StudyEngine.Job, CompletableFuture<T>> what, Consumer<T> answered) {
@@ -638,7 +683,8 @@ public final class BoardFight implements Fight {
   }
 
   private boolean good(int turn) {
-    return measure(turns.get(turn).now()) >= terms.won();
+    Turn then = turns.get(turn);
+    return then.grade().compareTo(Grade.MISTAKE) < 0 && measure(then.now()) >= terms.won();
   }
 
   @Override

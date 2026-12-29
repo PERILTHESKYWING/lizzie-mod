@@ -5,14 +5,15 @@ import featurecat.lizzie.boss.Boss;
 import featurecat.lizzie.boss.Earned;
 import featurecat.lizzie.boss.Event;
 import featurecat.lizzie.boss.Fight;
-import featurecat.lizzie.boss.Grade;
 import featurecat.lizzie.boss.TailFight;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.swing.JComponent;
 
@@ -37,6 +38,7 @@ final class BossCard extends JComponent {
   private static final int EARN = 420;
 
   private final Hands hands;
+  private final PracticeDesk desk;
   private final BossKeys keys = new BossKeys(this);
   private final StudyMotion motion = new StudyMotion();
   private Fight fight;
@@ -46,7 +48,10 @@ final class BossCard extends JComponent {
   /** Where the number stands, on its way to where it is. */
   private double shown = Double.NaN;
 
-  /** What the boss left open, in the measure of the fight. */
+  /**
+   * What is at stake now, in the measure of the fight: what the boss left open, or, below 0, what
+   * its last move threatens to take.
+   */
   private double open;
 
   private boolean looking;
@@ -63,7 +68,8 @@ final class BossCard extends JComponent {
 
   private double there;
 
-  BossCard(Hands hands) {
+  BossCard(PracticeDesk desk, Hands hands) {
+    this.desk = desk;
     this.hands = hands;
   }
 
@@ -156,9 +162,9 @@ final class BossCard extends JComponent {
         });
   }
 
-  /** What the boss's last move left for the player to take. */
-  void open(Fight of, double open) {
-    this.open = open;
+  /** What the boss's last move left for the player to take, or threatens to take from them. */
+  void open(Fight of, Event.Look look) {
+    open = look.threat() > 0 ? -look.threat() : look.open();
     if (Double.isNaN(shown) && of instanceof BoardFight b) {
       shown = b.bar();
       if (b.turns().isEmpty()) {
@@ -168,22 +174,16 @@ final class BossCard extends JComponent {
       }
     }
     if (open > 0) say(StudyTexts.get("Boss.open"), XianjingStyle.BRASS);
+    if (open < 0) say(StudyTexts.get("Boss.threat"), XianjingStyle.SEAL);
     repaint();
   }
 
   void blow(Fight of, Event.Blow what, double from) {
     looking = false;
     open = 0;
-    int hold = of instanceof BoardFight b ? b.toHold() : 0;
-    String words = BossWords.blow(of.boss(), what, hold);
-    Grade grade = what.turn().grade();
-    if (!words.isEmpty()) {
-      say(
-          words,
-          grade == Grade.ONLY
-              ? XianjingStyle.BRASS
-              : hold > 0 || what.to() >= what.from() ? XianjingStyle.CELADON : XianjingStyle.SEAL);
-    }
+    // What was said before is no longer true, even when there is nothing new to say.
+    BossWords.Said said = BossWords.blow(of.boss(), what, BossWords.Stand.of((BoardFight) of));
+    say(said.words(), said.tone());
     double start = Double.isNaN(from) ? what.from() : from;
     motion.play(
         460,
@@ -252,7 +252,7 @@ final class BossCard extends JComponent {
       else paintEarned(g, pad, at + (low ? 14 : 26), foot - 12, low ? 32 : 44, low ? 19 : 23);
     } else {
       int at = low ? 86 : 108;
-      paintNumber(g, pad, at, low ? 46 : 58, 20);
+      paintNumber(g, pad, at, low ? 46 : 58, 20, width);
       paintHeld(g, pad + width, first - 8, 18);
       paintBar(g, pad, at + (low ? 14 : 20), width, 14);
       paintLine(g, pad, at + (low ? 56 : 76), width, low ? 20 : 24);
@@ -271,14 +271,56 @@ final class BossCard extends JComponent {
     key(g, StudyTexts.get("Boss.leave"), x, y, 46, hands::leave);
   }
 
-  /** The large number and, next to it, what it counts. */
-  private void paintNumber(Graphics2D g, int x, int y, int size, int small) {
+  /** The large number and, next to it, what it counts, in two lines where there is no room for one. */
+  private void paintNumber(Graphics2D g, int left, int y, int size, int small, int width) {
     String number = number();
+    double x = left;
+    if (fight instanceof BoardFight) {
+      // Whose number it is, or simply: who you are.
+      int stone = (int) Math.round(size * 0.48);
+      stone(g, fight.isBlack(), left, y - size * 0.36 - stone / 2.0, stone);
+      x += stone * 1.35;
+    }
     write(g, number, true, size, XianjingStyle.PAPER, x, y);
-    String about = BossWords.about(fight.boss(), measure());
+    boolean idle = fight instanceof BoardFight b && b.isIdle();
+    String about = BossWords.about(fight.boss(), measure(), idle);
     if (number.isEmpty() || about.isEmpty()) return;
     double after = x + width(g, number, true, size) + small * 0.6;
-    write(g, about, false, small, XianjingStyle.PAPER_SOFT, after, y);
+    g.setFont(StudyUi.font(about, false, small));
+    List<String> lines = evenly(g.getFontMetrics(), about, (int) (left + width - after));
+    double line = y - (lines.size() - 1) * small * 1.1;
+    for (String part : lines) {
+      write(g, part, false, small, XianjingStyle.PAPER_SOFT, after, line);
+      line += small * 1.1;
+    }
+  }
+
+  /** As few lines as fit into the width, and none much shorter than the others. */
+  private static List<String> evenly(FontMetrics metrics, String words, int width) {
+    List<String> lines = StudyUi.wrap(metrics, words, width);
+    for (int less = width - 4; less > 40; less -= 4) {
+      List<String> closer = StudyUi.wrap(metrics, words, less);
+      if (closer.size() > lines.size()) break;
+      lines = closer;
+    }
+    return lines;
+  }
+
+  private void stone(Graphics2D g, boolean black, double x, double y, int size) {
+    // The picture has as many pixels as the screen shows of it.
+    double fine = g.getTransform().getScaleX();
+    BufferedImage picture = desk.stone(black, (int) Math.round(size * fine));
+    if (picture == null) {
+      g.setColor(black ? Color.BLACK : XianjingStyle.PAPER);
+      g.fill(new Ellipse2D.Double(x, y, size, size));
+      return;
+    }
+    g.drawImage(picture, (int) Math.round(x), (int) Math.round(y), size, size, null);
+    if (!black) return;
+    // A black stone would sink into the dark card.
+    g.setColor(XianjingStyle.PAPER_SOFT);
+    g.setStroke(new BasicStroke(1.5f));
+    g.draw(new Ellipse2D.Double(Math.round(x), Math.round(y), size, size));
   }
 
   private void paintSlim(Graphics2D g) {
@@ -295,7 +337,7 @@ final class BossCard extends JComponent {
       else paintEarned(g, pad, at + (low ? 6 : 12), y - 8, 31, 17);
     } else {
       int at = low ? 28 : 36;
-      paintNumber(g, pad, at, low ? 27 : 32, 16);
+      paintNumber(g, pad, at, low ? 27 : 32, 16, width);
       paintHeld(g, pad + width, at - 8, 13);
       paintBar(g, pad, at + (low ? 7 : 10), width, 10);
       paintLine(g, pad, at + (low ? 36 : 44), width, low ? 16 : 18);
@@ -332,7 +374,7 @@ final class BossCard extends JComponent {
 
   /**
    * The bar says what the number says: the life of the Dragon, which goes down, or what the player
-   * has, which goes up. Golden is what the boss has left open.
+   * has, which goes up. Golden is what the boss has left open, red what it threatens to take.
    */
   private void paintBar(Graphics2D g, double x, double y, double width, double height) {
     if (fight instanceof TailFight tails) {
@@ -342,21 +384,21 @@ final class BossCard extends JComponent {
     if (Double.isNaN(shown)) return;
     boolean theirs = fight.boss() == Boss.DRAGON;
     double share = share(shown);
-    double then = share(shown + Math.max(0, open));
+    double then = share(shown + open);
+    Color stake =
+        open > 0
+            ? XianjingStyle.BRASS
+            : theirs
+                ? StudyUi.mix(XianjingStyle.SEAL, XianjingStyle.PAPER, 0.45)
+                : XianjingStyle.SEAL;
     g.setColor(new Color(28, 41, 35));
     fill(g, x, y, width, height);
-    if (open > 0 && then > share) {
-      g.setColor(XianjingStyle.BRASS);
-      fill(g, x, y, width * then, height);
+    if (open != 0) {
+      g.setColor(stake);
+      fill(g, x, y, width * Math.max(share, then), height);
     }
     g.setColor(theirs ? XianjingStyle.SEAL : XianjingStyle.CELADON);
-    fill(g, x, y, width * share, height);
-    if (open > 0 && then < share) {
-      g.setColor(XianjingStyle.BRASS);
-      g.fill(
-          new java.awt.geom.Rectangle2D.Double(
-              x + width * then, y, width * (share - then) - height / 2, height));
-    }
+    fill(g, x, y, width * (open == 0 ? share : Math.min(share, then)), height);
     // Where it is won: ahead, or a group that lives or is dead.
     double goal = x + width * share(((BoardFight) fight).goal());
     g.setColor(XianjingStyle.BRASS);

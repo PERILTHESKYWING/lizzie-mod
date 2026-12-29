@@ -352,12 +352,15 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   theirs), Monkey, Tortoise, Rival (a game you lost, from before the move that lost it: `RivalFinder`), `Mirror` (your ghost's habits),
   Immortal (`ImmortalStones`: 9 stones at 3 dan, one fewer each rank). `TailFight` is the Fox: nine moves people of your rank fall for, a third of
   them honest (`TrickFinder`, first the player's own old mistakes). The bar only moves when the player's stone lands, "open" is what the boss just
-  gave away; a verdict is looked at again with 4 times the visits. Life is the middle ownership of the group's stones with the boss to move, and
-  the group has to stay so for 4 of the player's moves (`Terms.hold`): the first version asked what lives if the player looks away once after
-  KataGo's best move, and the bar jumped between 8% and 85% with every threat. The boss plays like its rank (`Replies`), never like KataGo but
-  on the high summits.
+  gave away; a verdict is looked at again with 4 times the visits. In a fight for a group both sides are only asked about moves within 3 lines of it
+  (`Near`, not while a ko is on): asked about the whole board, KataGo left the group for something bigger and then said it lived, so the boss played
+  in other corners and the bar rose for blunders (a strong player as critic, 2026-12-28). So the bar says what happens if the boss attacks now. The
+  player has to get their way with three quarters of the stones (`Reading.life`), for 3 of their moves (`Terms.hold`). What was tried before: the life
+  that is left if the player looks away once after KataGo's best move jumped between 8% and 85% with every threat. The boss plays like its rank
+  (`Replies`), never like KataGo but on the high summits; Tiger and Dragon draw from the search's moves at the group, and no guard makes a blunder of
+  8+ points that under 30% of the rank make. The card (`BossWords.blow`) never praises a mistake nor scolds the best move.
 - Starts of the boss fights: `ChallengePool` looks for them in the player's own games while the mountain is open (`ChallengeFinder`: a group whose
-  life hangs on who moves first and the game on it; even quiet games for Tortoise and Monkey), next to those in `resources/boss/challenges.jsonl`,
+  life hangs on who moves first and the game on it, and not when over 60% of the rank find the first move; even quiet games for Tortoise and Monkey), next to those in `resources/boss/challenges.jsonl`,
   `rematches.jsonl` and `tricks.jsonl` (from Shusaku's games and games of the human network; `ChallengeFarm`, `BossBench` in the tests make and
   play-test more with a real KataGo).
 - The boss's picture is the bar (`BossFigure.Mood`): the Dragon lies in the river, the Tiger comes nearer on its path, the Fox has as many tails as

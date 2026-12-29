@@ -1,7 +1,6 @@
 package featurecat.lizzie.boss;
 
 import featurecat.lizzie.study.StudyAnswer;
-import java.util.Arrays;
 import java.util.Set;
 
 /**
@@ -20,17 +19,22 @@ public record Reading(double lead, double winrate, double life) {
   }
 
   /**
-   * How sure a group is of its life; stones that were captured count as dead.
+   * How sure the group of a fight is of its life; stones that were captured count as dead. A few
+   * stones may go another way than the rest, but half a group that lives is neither saved nor
+   * killed: the player has to get their way with three quarters of it.
    *
    * @param target the stones the group had at the start of the fight
-   * @param own whether they belong to the side to move
    */
-  static double life(StudyAnswer answer, Set<Integer> target, boolean own) {
+  static double life(Boss boss, StudyAnswer answer, boolean playerToMove, Set<Integer> target) {
     if (target.isEmpty() || answer.ownership().length == 0) return Double.NaN;
-    // The middle one of the stones: a group lives though a few stones of it are given up.
-    double[] each = target.stream().mapToDouble(stone -> answer.ownership()[stone]).toArray();
-    Arrays.sort(each);
-    double owned = (each[(each.length - 1) / 2] + each[each.length / 2]) / 2;
-    return Math.max(0, Math.min(1, ((own ? owned : -owned) + 1) / 2));
+    boolean own = playerToMove == (boss == Boss.TIGER);
+    double[] each =
+        target.stream()
+            .mapToDouble(stone -> own ? answer.ownership()[stone] : -answer.ownership()[stone])
+            .sorted()
+            .toArray();
+    int quarter = (each.length - 1) / 4;
+    double owned = each[boss == Boss.TIGER ? quarter : each.length - 1 - quarter];
+    return Math.max(0, Math.min(1, (owned + 1) / 2));
   }
 }

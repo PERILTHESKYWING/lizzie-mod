@@ -191,6 +191,10 @@ button:disabled { opacity: .4; }
 .menu span { flex: 1; }
 .menu b { margin-left: 18px; font-weight: 400; color: #57606a; }
 .menu hr { margin: 4px 0; border: 0; border-top: 1px solid #e3e6ea; }
+.menu .pair { display: flex; gap: 6px; padding: 3px 8px 5px; }
+.menu .pair button { flex: 1; justify-content: center; width: auto; padding: 0 8px; border-radius: 9px; background: var(--tint); font-weight: 600; text-align: center; white-space: nowrap; }
+.menu .pair button:active { background: var(--tint-edge); }
+.menu .pair i { display: none; }
 .dialog { width: min(440px, calc(100vw - 20px)); max-height: calc(100dvh - 40px); margin: auto; padding: 0; border: 0; border-radius: 12px; background: var(--light); color: var(--ink); overflow: hidden; font-size: 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .4); }
 .dialog[open] { display: flex; flex-direction: column; }
 .dialog::backdrop { background: rgba(0, 0, 0, .5); }
