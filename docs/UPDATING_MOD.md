@@ -1,19 +1,12 @@
-# Installing and updating this fork
+# How updates work
 
-## First install (once)
-
-1. Open the repository's **Actions** tab, choose the newest **Build Windows installer (mod)** run on
-   `main`, and download the **windows-installers** artifact (you must be signed in to GitHub).
-2. Use a **portable** package (`*.portable.zip`): NVIDIA → the `nvidia` one, AMD/Intel → `opencl`,
-   no graphics card → `with-katago`. Unzip it into a folder you own, for example
-   `Documents\LizzieYzy`, and start `LizzieYzy Next*.exe` there.
-   The installers (`*.installer.exe`) work too, but they go to Program Files, where updates need
-   administrator rights.
+How to install it the first time is on the [front page](../README.md#download).
 
 ## Updates (minutes, no reinstall)
 
 Every push to `main` runs **Publish mod update**, which builds only the program file (a few
-minutes) and publishes it on the `mod-latest` release with its SHA-256 and size.
+minutes) and publishes it on the `mod-latest` release with its SHA-256 and size. The full downloads
+of the front page are packed once a day by the **Downloads** workflow, only when the program changed.
 
 In LizzieYzy: **Help → Update LizzieYzy (mod)…**
 
@@ -28,7 +21,7 @@ In LizzieYzy: **Help → Update LizzieYzy (mod)…**
   previous version**. Elsewhere (macOS, Linux) the old file is kept as `.bak`.
 
 Engines, networks, settings, the opening database and your games are not touched by an update.
-A new full installer is only needed when the packaged parts change (Java runtime, bundled KataGo).
+A new download from the front page is only needed when the packaged parts change (Java, KataGo).
 
 The updater trusts this repository's GitHub releases over HTTPS; the checksum protects against
 broken downloads, not against someone who controls the repository.
@@ -39,8 +32,10 @@ This mod is its own repository, started from `wimi321/lizzieyzy-next`. Once a da
 original project** workflow (`.github/workflows/sync-upstream.yml`) merges the original's new
 changes:
 
-- Conflicts that are known to be harmless (translation lines, CHANGELOG entries and line budgets
-  added next to each other) are resolved automatically; anything else stops the sync.
+- The front page, the list of changes and the guides here are the mod's own: the original's papers and
+  pictures are left out.
+- Conflicts that are known to be harmless (translation lines and line budgets added next to each
+  other) are resolved automatically; anything else stops the sync.
 - The merged code runs the same Linux and Windows Java test suites as CI. Only when they pass does
   it reach `main`, and a new mod build is published, ready for **Help → Update LizzieYzy (mod)…**.
 - If the merge conflicts, changes workflow files (the workflow's token may not push those) or the

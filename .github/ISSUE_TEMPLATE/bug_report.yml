@@ -1,85 +1,38 @@
-name: Bug Report
-description: Report a reproducible problem in the app, packaging, or Fox sync flow.
-title: "[Bug] "
+name: Something is broken
+description: The program does not start, or it does something wrong.
 labels:
   - bug
 body:
-  - type: markdown
-    attributes:
-      value: |
-        感谢反馈问题。请尽量填写完整，这会显著提升修复速度。
-
-        Thanks for reporting. The more concrete your report is, the faster we can reproduce and fix it.
-
-        如果你主要是想反馈“某个发布包能不能安装 / 能不能首次启动”，请优先使用 `Installation Report` 模板。
-  - type: input
-    id: package_name
-    attributes:
-      label: Package Name
-      description: 你下载的安装包文件名 / Which release asset did you use?
-      placeholder: 2026-03-16-windows64.with-katago.zip
-    validations:
-      required: true
-  - type: dropdown
-    id: platform
-    attributes:
-      label: Platform
-      options:
-        - Windows x64
-        - Windows x86
-        - macOS Apple Silicon
-        - macOS Intel
-        - Linux x64
-        - Other
-    validations:
-      required: true
-  - type: dropdown
-    id: fox_sync
-    attributes:
-      label: Is this related to Fox sync?
-      options:
-        - "Yes"
-        - "No"
-    validations:
-      required: true
-  - type: input
-    id: fox_nickname
-    attributes:
-      label: Fox Nickname
-      description: 如果和野狐抓谱有关，请填写你输入的野狐昵称。
-      placeholder: Optional
   - type: textarea
-    id: steps
+    id: happened
     attributes:
-      label: Steps To Reproduce
-      description: 请写清楚复现步骤。
+      label: What happened?
+      description: Write what you did, step by step, and what you saw. You can write in any language.
       placeholder: |
-        1. Open the app
-        2. Click ...
-        3. Enter ...
-        4. See error ...
+        1. I opened ...
+        2. I clicked ...
+        3. Then I saw ...
+    validations:
+      required: true
+  - type: dropdown
+    id: computer
+    attributes:
+      label: What do you use?
+      options:
+        - Windows, NVIDIA
+        - Windows, AMD or Intel
+        - Windows, Any PC
+        - Mac, Apple chip
+        - Mac, Intel chip
+        - Linux
+        - Phone
+        - I don't know
     validations:
       required: true
   - type: textarea
-    id: expected
+    id: more
     attributes:
-      label: Expected Result
-    validations:
-      required: true
-  - type: textarea
-    id: actual
-    attributes:
-      label: Actual Result
-    validations:
-      required: true
-  - type: textarea
-    id: logs
-    attributes:
-      label: Logs
-      description: 可填。如果程序能启动，打开 帮助 → 诊断与日志 → 导出诊断包，把 ZIP 附到本 issue（诊断包经过隐私脱敏）。无法启动时附 logs/app.log，以及存在时的 logs/crash.log。 / Optional. If the app can start, open Help → Diagnostics and Logs → Export package and attach the ZIP (privacy-sanitized). If it cannot start, attach logs/app.log and logs/crash.log if present.
-      placeholder: Optional
-  - type: textarea
-    id: evidence
-    attributes:
-      label: Error Message / Screenshot / Extra Context
-      description: 粘贴报错、截图链接或其他你觉得有帮助的信息。
+      label: Pictures and files
+      description: >-
+        Drop pictures here. If the program starts, open Help → Diagnostics and Logs → Export package
+        and drop that file here too. Private things such as passwords are taken out of it.

@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 source "$ROOT_DIR/scripts/release_metadata.sh"
+source "$ROOT_DIR/scripts/cpu_network.sh"
 
 if ! command -v zip >/dev/null 2>&1; then
   echo "zip command not found"
@@ -269,7 +270,7 @@ make_bundle() {
 
   mkdir -p "$app"
   cp "$JAR_PATH" "$app/"
-  cp LICENSE.txt README.md README_EN.md README_JA.md README_KO.md readme_cn.pdf readme_en.pdf packaging/PROJECT_INFO.txt "$app/"
+  cp LICENSE.txt README.md packaging/PROJECT_INFO.txt packaging/manual/*.pdf "$app/"
   copy_desktop_helper_assets "$app"
   copy_bundle_engine_assets "$app" "$engine_platforms"
   copy_bundle_runtime_assets "$app" "$runtime_platform"
@@ -361,6 +362,7 @@ exec \"\$JAVA_CMD\" \"\${JAVA_ARGS[@]}\" -jar \"Lizzieyzy/lizzie-yzy2.5.3-shaded
     "$engine_source_dir" \
     "$LINUX_STANDARD_ENGINE_PLATFORM_DIR" \
     "$engine_backend"
+  use_cpu_network "$app" "$engine_backend"
 
   cat >"$root/Bundled-KataGo.txt" <<EOF
 This package includes bundled KataGo assets.

@@ -63,5 +63,5 @@ jobs:
           gh release create mod-latest \
             target/lizzie-yzy2.5.3-shaded.jar target/mod-update.json \
             --target "$GITHUB_SHA" --prerelease \
-            --title "Latest LizzieYzy mod build" \
-            --notes "Built from ${GITHUB_SHA}. Install from LizzieYzy: Help > Update LizzieYzy (mod)."
+            --title "For the app's own update (not a download for people)" \
+            --notes "LizzieYzy reads these files when you click Help > Update LizzieYzy (mod). Looking for the program? [Download it here](https://github.com/${GITHUB_REPOSITORY}#download). Built from ${GITHUB_SHA}."

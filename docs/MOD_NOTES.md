@@ -6,10 +6,22 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
 
 - `origin` = PERILTHESKYWING/lizzie-mod (this fork). `upstream` = wimi321/lizzieyzy-next: **never push there**.
 - `.github/workflows/sync-upstream.yml` merges upstream daily via `scripts/sync_upstream.py`. Only
-  translation bundles, `CHANGELOG.md`, `CLAUDE.md` and `scripts/architecture_budget.json` conflicts
-  are resolved automatically; anything else (or workflow changes) opens an issue instead.
+  translation bundles, `CLAUDE.md` and `scripts/architecture_budget.json` conflicts are resolved
+  automatically; anything else (or workflow changes) opens an issue instead. The original's papers and
+  pictures stay out: `OWN_FILES` there (README, CHANGELOG, CONTRIBUTING ...) are never touched, and a document or
+  picture the mod does not have is dropped. XIAO (2026-12-29): "remove the meaningless notes from the original one".
 - Help → Update mod installs the jar that `publish-mod-jar.yml` builds from **`main`** on every push.
-  Code that is not on `main` never reaches the user.
+  Code that is not on `main` never reaches the user. The app reads the release `mod-latest` for it: keep that tag and its
+  file names. It is not a download for people.
+- Downloads for people: `downloads.yml` packs Windows, Mac and Linux once a day when the program changed and puts them on
+  the release marked latest under the fixed names in `scripts/downloads.py`, which the buttons of `README.md` link to
+  (`test_downloads.py` compares them). On a pull request it builds and publishes nothing. The Mac app is opened on real
+  Macs there (`try_mac_download.sh`; both chips, macOS 15 or newer because of KataGo's Metal build). It is not notarized
+  (needs a paid Apple account), so the front page shows "Open Anyway". The "Any PC" packages get a b18 network
+  (`cpu_network.sh`): without a graphics card the default transformer manages 2 visits a second, b18 about 10.
+- Front page: words a beginner at English knows, short sentences, a picture for every step, the same facts in the alt text. The
+  pictures are drawn by `node docs/readme/make.mjs` from `words.mjs` and the screens in `docs/readme/source`; it fails
+  when words get smaller than 13 px on a phone. Sizes of the downloads are written there too.
 
 ## Pull requests
 
