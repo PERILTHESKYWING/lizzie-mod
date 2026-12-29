@@ -3,6 +3,8 @@ package featurecat.lizzie.explorer;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -45,6 +47,16 @@ public final class OpeningExplorerService implements AutoCloseable {
   private OpeningDatabase db; // worker thread only
   private IOException openFailure; // worker thread only
 
+  /**
+   * What the board and the user ask. An import, which can wait for Fox for minutes, answers them
+   * between two games, so that the explorer goes on working meanwhile.
+   */
+  private final Queue<Runnable> questions = new ConcurrentLinkedQueue<>();
+
+  private volatile Runnable changed = () -> {};
+  private int toldGeneration; // worker thread only
+  private volatile int changes; // written on the worker thread
+
   public OpeningExplorerService(Path directory, java.util.concurrent.Executor callbacks) {
     this.directory = directory;
     this.callbacks = callbacks;
@@ -62,17 +74,65 @@ public final class OpeningExplorerService implements AutoCloseable {
     return directory;
   }
 
+  /** Hears of every change to the games, whoever made it, on the callbacks' thread. */
+  public void onChange(Runnable listener) {
+    changed = listener;
+  }
+
+  /** How often the games have changed since the start. */
+  public int changes() {
+    return changes;
+  }
+
+  /** Work that may change the library. */
+  private void work(Runnable work) {
+    worker.execute(
+        () -> {
+          work.run();
+          tellChange();
+        });
+  }
+
+  private void tellChange() {
+    if (db == null || db.generation() == toldGeneration) return;
+    toldGeneration = db.generation();
+    changes++;
+    callbacks.execute(changed);
+  }
+
+  private void ask(Runnable question) {
+    questions.add(question);
+    worker.execute(this::answerQuestions);
+  }
+
+  private void answerQuestions() {
+    for (Runnable next = questions.poll(); next != null; next = questions.poll()) next.run();
+  }
+
+  /** Whether an import is to stop; it asks between any two games. */
+  private boolean stops(ImportHandle handle) {
+    answerQuestions();
+    return handle.isCancelled();
+  }
+
   private OpeningDatabase db() throws IOException {
+    if (db != null && db.changedOutside()) {
+      LOGGER.info("Another copy of the app changed the library: reading it again");
+      db = null;
+      toldGeneration = -1;
+    }
     if (db == null) {
       if (openFailure != null) throw openFailure;
       try {
         db = OpeningDatabase.open(directory);
       } catch (IOException | RuntimeException e) {
-        openFailure = e instanceof IOException io ? io : new IOException(e.getMessage(), e);
+        IOException failure = e instanceof IOException io ? io : new IOException(e.getMessage(), e);
+        if (toldGeneration >= 0) openFailure = failure; // read again later: it was fine before
         LOGGER.warn("Opening database at {} could not be opened", directory, e);
-        throw openFailure;
+        throw failure;
       }
     }
+    if (toldGeneration < 0) tellChange();
     return db;
   }
 
@@ -82,7 +142,7 @@ public final class OpeningExplorerService implements AutoCloseable {
       boolean includeVariations,
       Consumer<QueryResult> result) {
     long ticket = latestQuery.incrementAndGet();
-    worker.execute(
+    ask(
         () -> {
           if (ticket != latestQuery.get()) return; // superseded
           QueryResult r;
@@ -125,7 +185,7 @@ public final class OpeningExplorerService implements AutoCloseable {
       Consumer<OpeningImporter.Report> done,
       Consumer<String> failed) {
     ImportHandle handle = new ImportHandle();
-    worker.execute(
+    work(
         () -> {
           try {
             OpeningDatabase d = db();
@@ -137,7 +197,7 @@ public final class OpeningExplorerService implements AutoCloseable {
                     collection,
                     includeVariations,
                     (a, b, c, n) -> callbacks.execute(() -> progress.update(a, b, c, n)),
-                    handle::isCancelled);
+                    () -> stops(handle));
             callbacks.execute(() -> done.accept(report));
           } catch (IOException | RuntimeException e) {
             LOGGER.warn("Opening import failed", e);
@@ -160,7 +220,7 @@ public final class OpeningExplorerService implements AutoCloseable {
       Consumer<OpeningImporter.Report> done,
       Consumer<String> failed) {
     ImportHandle handle = new ImportHandle();
-    worker.execute(
+    work(
         () -> {
           try {
             OpeningDatabase d = db();
@@ -190,7 +250,7 @@ public final class OpeningExplorerService implements AutoCloseable {
       Consumer<OpeningImporter.Report> done,
       Consumer<String> failed) {
     ImportHandle handle = new ImportHandle();
-    worker.execute(
+    work(
         () -> {
           try {
             OpeningImporter.Report report =
@@ -201,7 +261,7 @@ public final class OpeningExplorerService implements AutoCloseable {
                     options,
                     source,
                     (a, b, c, n) -> callbacks.execute(() -> progress.update(a, b, c, n)),
-                    handle::isCancelled);
+                    () -> stops(handle));
             callbacks.execute(() -> done.accept(report));
           } catch (IOException | RuntimeException e) {
             LOGGER.warn("Fox import failed", e);
@@ -222,7 +282,7 @@ public final class OpeningExplorerService implements AutoCloseable {
       java.util.function.IntConsumer done,
       Consumer<String> failed) {
     java.util.Set<Integer> sources = java.util.Set.copyOf(ids);
-    worker.execute(
+    work(
         () -> {
           try {
             int target = db().mergeCollections(sources, name);
@@ -236,7 +296,7 @@ public final class OpeningExplorerService implements AutoCloseable {
   }
 
   public void deleteCollection(int id, Runnable done, Consumer<String> failed) {
-    worker.execute(
+    work(
         () -> {
           try {
             db().deleteCollection(id);
@@ -256,7 +316,7 @@ public final class OpeningExplorerService implements AutoCloseable {
       boolean includeVariations,
       int limit,
       Consumer<List<OpeningDatabase.GameRef>> result) {
-    worker.execute(
+    ask(
         () -> {
           List<OpeningDatabase.GameRef> list;
           try {
@@ -272,7 +332,7 @@ public final class OpeningExplorerService implements AutoCloseable {
 
   /** Players, ranks, events and years found in the given collections. */
   public void facets(java.util.Set<Integer> collections, Consumer<OpeningDatabase.Facets> result) {
-    worker.execute(
+    ask(
         () -> {
           OpeningDatabase.Facets f;
           try {
@@ -293,7 +353,7 @@ public final class OpeningExplorerService implements AutoCloseable {
 
   /** The stored record of a game, or null. */
   public void record(int gameId, Consumer<String> result) {
-    worker.execute(
+    ask(
         () -> {
           String text;
           try {
@@ -345,6 +405,8 @@ public final class OpeningExplorerService implements AutoCloseable {
                   return work.on(db());
                 } catch (IOException e) {
                   throw new java.io.UncheckedIOException(e);
+                } finally {
+                  tellChange();
                 }
               },
               worker)
@@ -368,7 +430,7 @@ public final class OpeningExplorerService implements AutoCloseable {
       OpeningFilter filter,
       boolean includeVariations,
       Consumer<int[]> result) {
-    worker.execute(
+    ask(
         () -> {
           int[] answer = firstMatch(keys, filter, includeVariations);
           callbacks.execute(() -> result.accept(answer));
@@ -420,7 +482,7 @@ public final class OpeningExplorerService implements AutoCloseable {
       OpeningFilter filter,
       boolean includeVariations,
       Consumer<int[]> result) {
-    worker.execute(
+    ask(
         () -> {
           List<PositionKey> keys = new java.util.ArrayList<>(positions.size());
           for (BoardPosition p : positions) keys.add(keyOf(width, height, p));

@@ -2,12 +2,15 @@ package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import javax.imageio.ImageIO;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,6 +56,20 @@ class SaveSlotsTest {
     assertFalse(slots.recover(state(1, -5)));
 
     assertEquals("(;B[aa])", read(slots.file(true, 1, "sgf")));
+  }
+
+  @Test
+  void aGameWhosePictureIsGoneOrBrokenIsStillListed() throws IOException {
+    SaveSlots slots = new SaveSlots(work.toFile());
+    assertNull(slots.picture(false, 1));
+    write(slots.file(false, 1, "bmp"), "");
+    assertNull(slots.picture(false, 1));
+    write(slots.file(false, 1, "bmp"), "BM and then nothing that makes sense");
+    assertNull(slots.picture(false, 1));
+
+    ImageIO.write(
+        new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "bmp", slots.file(false, 1, "bmp"));
+    assertEquals(8, slots.picture(false, 1).getWidth());
   }
 
   @Test

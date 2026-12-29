@@ -289,6 +289,11 @@ final class LiveProgress {
       }
 
       @Override
+      public int changes() {
+        return library.changes();
+      }
+
+      @Override
       public List<OpeningDatabase.Collection> collections() throws IOException {
         CompletableFuture<List<OpeningDatabase.Collection>> list = new CompletableFuture<>();
         library.collections(list::complete);

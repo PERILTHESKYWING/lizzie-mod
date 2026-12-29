@@ -2390,7 +2390,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void jumpToProblemMove(ProblemMoveEntry entry) {
-    if (entry == null || GameEditGuard.inEngineGame(this)) {
+    if (entry == null || GameEditGuard.staysAtNextMove(this)) {
       return;
     }
     try {
@@ -3058,9 +3058,9 @@ public class LizzieFrame extends JFrame {
   }
 
   public void tryPlay(boolean needRefresh) {
+    if (EngineGamePresentation.current().starting()) return; // it asks for this itself as it starts
     if (GameEditGuard.gameFirst()) return;
     if (featurecat.lizzie.fox.FoxLiveSession.rejectOrdinaryMutation()) return;
-    if (EngineGamePresentation.current().startingOrPlaying()) return;
     if (floatBoard != null && floatBoard.isVisible() && floatBoard.editMode)
       floatBoard.changeEetEditMode();
     if (!isTrying) {
@@ -6154,13 +6154,17 @@ public class LizzieFrame extends JFrame {
     return frameBuffers.forFullRedraw(cachedImage, width, height);
   }
 
-  /** The board renderers an incremental frame redraws. */
+  /**
+   * The board renderers an incremental frame redraws: those the layout shows. The others may still
+   * be there from another layout, and know a place that is not theirs any more.
+   */
   private List<Object> dynamicBoardSurfaces() {
     List<Object> surfaces = new ArrayList<>(6);
-    surfaces.add(boardRenderer);
-    if (boardRenderer2 != null) surfaces.add(boardRenderer2);
+    if (!Lizzie.config.isFloatBoardMode()) surfaces.add(boardRenderer);
+    boolean twoBoards = Lizzie.config.isDoubleEngineMode() || Lizzie.config.isThinkingMode();
+    if (twoBoards && boardRenderer2 != null) surfaces.add(boardRenderer2);
     boolean fourSub = Lizzie.config.isFourSubMode();
-    if (Lizzie.config.showSubBoard || fourSub) surfaces.add(subBoardRenderer);
+    if (fourSub || Lizzie.config.showSubBoard && !twoBoards) surfaces.add(subBoardRenderer);
     if (fourSub)
       surfaces.addAll(Arrays.asList(subBoardRenderer2, subBoardRenderer3, subBoardRenderer4));
     return surfaces;
@@ -8021,6 +8025,7 @@ public class LizzieFrame extends JFrame {
   }
 
   private Graphics2D createBackground(int width, int height) {
+    redrawBackgroundAnyway = false;
     cachedBackground = new BufferedImage(width, height, TYPE_INT_RGB);
     cachedBackgroundWidth = cachedBackground.getWidth();
     cachedBackgroundHeight = cachedBackground.getHeight();
@@ -8037,7 +8042,7 @@ public class LizzieFrame extends JFrame {
       g.dispose();
       return g;
     }
-    boardRenderer.drawTextureImage(g, wallpaper, 0, 0, drawWidth, drawHeight, false);
+    boardRenderer.drawTextureImage(g, wallpaper, 0, 0, drawWidth, drawHeight);
 
     if (Lizzie.config.isAppleStyle && !XianjingStyle.showsValley()) {
       g.setColor(new Color(20, 20, 20, 160));
@@ -8051,7 +8056,6 @@ public class LizzieFrame extends JFrame {
       backgroundPaint =
           new TexturePaint(result, new Rectangle(0, 0, result.getWidth(), result.getHeight()));
     }
-    redrawBackgroundAnyway = false;
     return g;
   }
 
@@ -9919,10 +9923,6 @@ public class LizzieFrame extends JFrame {
     isReplayVariation = false;
     Lizzie.frame.isMouseOver = false;
     clearBoardBranchPreview();
-    boardRenderer.notShowingBranch();
-    if (Lizzie.config.isDoubleEngineMode()) {
-      boardRenderer2.notShowingBranch();
-    }
   }
 
   void clearSuggestionTablePreview() {
@@ -12827,6 +12827,7 @@ public class LizzieFrame extends JFrame {
   private boolean deferUntilHumanSlExit(Runnable continuation, Runnable rejectedContinuation) {
     HumanSlGameController active = humanSlGame;
     if (active == null || active.isFinished()) {
+      if (continuation != null) GrillMePanel.makeWay(grillMePanel);
       return false;
     }
     boolean accepted = true;
@@ -12889,6 +12890,7 @@ public class LizzieFrame extends JFrame {
       Utils.showMsg(Lizzie.resourceBundle.getString("LizzieFrame.engineGameStopFirstHint"));
       return;
     }
+    GrillMePanel.makeWay(grillMePanel);
     humanSlTrainingSession = new HumanSlTrainingSession();
     humanSlTrainingSession.addListener(
         state -> SwingUtilities.invokeLater(() -> menu.updateAiCoachState(state)));
@@ -13024,10 +13026,7 @@ public class LizzieFrame extends JFrame {
   }
 
   protected void showAnalyzeGameDialogAfterModeTransition(boolean wasPondering) {
-    // Lizzie.frame.isPlayingAgainstLeelaz = false;
-    // GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
     NewAnaGameDialog newgame = new NewAnaGameDialog(this);
-    // newgame.setGameInfo(gameInfo);
     newgame.setVisible(true);
     newgame.dispose();
     if (newgame.isCancelled()) {
@@ -14152,7 +14151,6 @@ public class LizzieFrame extends JFrame {
 
       public int getRowCount() {
         if (isInPlayMode() || wholeGameAnalysisResultView().isHidden()) return 0;
-        data2 = new ArrayList<MoveData>();
         if (featurecat.lizzie.fox.FoxLiveSession.isActive()) bestMoves = getBestMoves();
         else if (EngineGamePresentation.current().playing()
             && Lizzie.config.showPreviousBestmovesInEngineGame) {
@@ -14167,10 +14165,7 @@ public class LizzieFrame extends JFrame {
                       .getData()
                       .bestMoves;
         } else bestMoves = Lizzie.board.getHistory().getCurrentHistoryNode().getData().bestMoves;
-        if (bestMoves != null)
-          for (int i = 0; i < bestMoves.size(); i++) {
-            data2.add(bestMoves.get(i));
-          }
+        data2 = CandidateTableText.rows(bestMoves);
         try {
           if (Lizzie.board.getHistory().getCurrentHistoryNode().next().isPresent()) {
             BoardHistoryNode next = Lizzie.board.getHistory().getCurrentHistoryNode().next().get();
@@ -14257,8 +14252,6 @@ public class LizzieFrame extends JFrame {
       }
 
       public Object getValueAt(int row, int col) {
-
-        int totalPlayouts = MoveData.getAllocationVisits(data2);
         if (row > data2.size() - 1) return "";
         MoveData data = data2.get(row);
         switch (col) {
@@ -14293,7 +14286,7 @@ public class LizzieFrame extends JFrame {
           case 3:
             return Utils.getPlayoutsString(data.playouts);
           case 4:
-            return String.format(Locale.ENGLISH, "%.1f", data.allocationRatio(totalPlayouts) * 100);
+            return CandidateTableText.share(data, bestMoves);
           case 5:
             double score = data.scoreMean;
             if (EngineGamePresentation.current().playingGenmove()) {
@@ -14755,15 +14748,8 @@ public class LizzieFrame extends JFrame {
       boolean oriShowListPane,
       boolean OriShowVariationGraph) {
     JLabel boardImage = new JLabel();
-    File file = saveSlot(isAutoSave, index, "bmp");
-    try {
-      BufferedImage img = ImageIO.read(file);
-      Image img2 = zoomImage(img, 300, 300);
-      boardImage.setIcon(new ImageIcon(img2));
-    } catch (IOException e1) {
-      // TODO Auto-generated catch block
-      e1.printStackTrace();
-    }
+    BufferedImage img = saveSlots().picture(isAutoSave, index);
+    if (img != null) boardImage.setIcon(new ImageIcon(zoomImage(img, 300, 300)));
     boardImage.setBounds(x, y, 300, 300);
     JLabel lblIndex =
         new JLabel(
@@ -15370,19 +15356,12 @@ public class LizzieFrame extends JFrame {
       bigBoardPanel.setVisible(false);
     }
     bigBoardPanel = new JPopupMenu();
-    Image img2 = null;
-    File file = saveSlot(isAutoSave, index, "bmp");
-    try {
-      BufferedImage img = ImageIO.read(file);
-      img2 = zoomImage(img, 600, 600);
-    } catch (IOException e1) {
-      // TODO Auto-generated catch block
-      return;
-    }
+    BufferedImage img = saveSlots().picture(isAutoSave, index);
+    if (img == null) return;
     bigBoardPanel.setSize(600, 600);
     bigBoardPanel.setLayout(null);
     JLabel label = new JLabel();
-    label.setIcon(new ImageIcon(img2));
+    label.setIcon(new ImageIcon(zoomImage(img, 600, 600)));
     label.setBounds(0, 0, 600, 600);
     bigBoardPanel.add(label);
     if (bigBoardPanelLis != null) bigBoardPanel.removeMouseListener(bigBoardPanelLis);
@@ -16178,11 +16157,15 @@ public class LizzieFrame extends JFrame {
   }
 
   private static File saveSlot(boolean auto, int index, String extension) {
+    return saveSlots().file(auto, index, extension);
+  }
+
+  private static SaveSlots saveSlots() {
     File workDirectory =
         Lizzie.config != null
             ? Lizzie.config.getWorkDirectory()
             : new File(System.getProperty("user.dir", "."));
-    return new SaveSlots(workDirectory).file(auto, index, extension);
+    return new SaveSlots(workDirectory);
   }
 
   private void promptForMissingFlashAnalysisCommand(boolean isAllGame, boolean isAllBranches) {
@@ -16519,6 +16502,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public java.util.concurrent.CompletableFuture<Void> shutdownHumanSlPreparation() {
+    GrillMePanel.makeWay(grillMePanel); // before the game is saved: a round's tries are not in it
     stopHumanSlPreparation();
     return humanSlStrengthPreparation == null
         ? java.util.concurrent.CompletableFuture.completedFuture(null)
@@ -16657,7 +16641,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void moveToMainTrunk() {
-    if (GameEditGuard.inEngineGame(this)) return;
+    if (GameEditGuard.staysAtNextMove(this)) return;
     boolean moved = false;
     while (!Lizzie.board.getHistory().getCurrentHistoryNode().isMainTrunk()) {
       if (!moved) {
@@ -16672,7 +16656,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public void firstMove() {
-    if (GameEditGuard.inEngineGame(this) || EngineGamePresentation.current().playing()) return;
+    if (GameEditGuard.staysAtNextMove(this) || EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.previousMove(false)) {
       moved = true;
@@ -16685,7 +16669,7 @@ public class LizzieFrame extends JFrame {
 
   public void lastMove() {
     // the board sync shows the last move in a game played on another board, too
-    if (GameEditGuard.inEngineGame(this) && !syncBoard
+    if (GameEditGuard.staysAtNextMove(this) && !syncBoard
         || EngineGamePresentation.current().playing()) return;
     boolean moved = false;
     while (Lizzie.board.nextMove(false)) {

@@ -22,12 +22,12 @@ public class InputIndependentMainBoard implements KeyListener {
     // Use cases:
     // [Delete branch] Call this function and then deleteMove.
     // [Go to junction] Call this function twice.
-    if (GameEditGuard.inEngineGame(Lizzie.frame)) return;
+    if (GameEditGuard.staysAtNextMove(Lizzie.frame)) return;
     if (!Lizzie.board.undoToChildOfPreviousWithVariation()) Lizzie.board.previousMove(true);
   }
 
   private void undoToFirstParentWithVariations() {
-    if (GameEditGuard.inEngineGame(Lizzie.frame)) return;
+    if (GameEditGuard.staysAtNextMove(Lizzie.frame)) return;
     if (Lizzie.board.undoToChildOfPreviousWithVariation()) {
       Lizzie.board.previousMove(true);
     }

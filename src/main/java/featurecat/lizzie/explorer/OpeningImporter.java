@@ -1,5 +1,6 @@
 package featurecat.lizzie.explorer;
 
+import featurecat.lizzie.util.EncodingDetector;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.ToIntFunction;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -34,6 +36,9 @@ public final class OpeningImporter {
   static final long MAX_SGF_BYTES = 8L * 1024 * 1024;
   static final int MAX_ZIP_ENTRIES = 200_000;
   private static final int MAX_REPORTED_FAILURES = 50;
+
+  /** Files that begin with a dot, as folders are searched as well; see {@link KifuFiles}. */
+  private static final Pattern HIDDEN = Pattern.compile("(?:^|[/\\\\])\\.(?!\\.?[/\\\\])");
 
   /** Progress callback; called on the importing thread. */
   public interface Progress {
@@ -66,6 +71,13 @@ public final class OpeningImporter {
     /** Whether Fox answered that it knows nobody of a name; else a failure may be the network's. */
     public boolean nobody() {
       return failures.stream().anyMatch(why -> why.endsWith(FoxImport.NO_ACCOUNT));
+    }
+  }
+
+  /** The library could not be written: going on would only try the same again with every game. */
+  static final class NotSaved extends IOException {
+    NotSaved(IOException cause) {
+      super(cause.getMessage(), cause);
     }
   }
 
@@ -127,11 +139,13 @@ public final class OpeningImporter {
           } else {
             if (Files.size(file) > MAX_SGF_BYTES) throw new IOException("file too large");
             importer.importText(
-                SgfReader.decode(Files.readAllBytes(file)),
+                EncodingDetector.decode(Files.readAllBytes(file)),
                 file.getFileName().toString(),
                 named.get(file),
                 day(Files.getLastModifiedTime(file)));
           }
+        } catch (NotSaved e) {
+          throw e;
         } catch (IOException | RuntimeException e) {
           importer.fail(file.getFileName().toString(), e);
         }
@@ -336,11 +350,17 @@ public final class OpeningImporter {
         if (++entries > MAX_ZIP_ENTRIES) throw new IOException("too many ZIP entries");
         String entryName = entry.getName();
         if (entry.isDirectory() || !entryName.toLowerCase(Locale.ROOT).endsWith(".sgf")) continue;
+        if (HIDDEN.matcher(entryName).find()) continue; // "__MACOSX/._game.sgf" is no kifu
         String label = zip.getFileName() + "!" + entryName;
         try {
           FileTime time = entry.getLastModifiedTime();
           importText(
-              SgfReader.decode(readLimited(in)), label, entryName, time == null ? null : day(time));
+              EncodingDetector.decode(readLimited(in)),
+              label,
+              entryName,
+              time == null ? null : day(time));
+        } catch (NotSaved e) {
+          throw e;
         } catch (IOException | RuntimeException e) {
           fail(label, e);
         }
@@ -391,8 +411,11 @@ public final class OpeningImporter {
       UnaryOperator<GameMetadata> better,
       ToIntFunction<GameMetadata> collection)
       throws IOException {
-    List<SgfReader.Node> roots = SgfReader.parse(text);
-    if (roots.isEmpty()) throw new IllegalArgumentException("no SGF game found");
+    int unread = failed;
+    List<SgfReader.Node> roots = SgfReader.parseEach(text, e -> fail(label, e));
+    if (roots.isEmpty() && failed == unread) {
+      throw new IllegalArgumentException("no SGF game found");
+    }
     for (int i = 0; i < roots.size(); i++) {
       String source = roots.size() == 1 ? label : label + "#" + (i + 1);
       try {
@@ -404,7 +427,11 @@ public final class OpeningImporter {
             added++;
             addedIds.add(db.lastAddedId());
             if (++sinceCommit >= BATCH_GAMES) {
-              db.commit();
+              try {
+                db.commit();
+              } catch (IOException e) {
+                throw new NotSaved(e);
+              }
               sinceCommit = 0;
             }
             break;

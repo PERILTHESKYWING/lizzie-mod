@@ -53,6 +53,9 @@ final class GrillMeController {
   /** In a fight, the engine replies this long after a good answer, so its verdict can be seen. */
   static final long FIGHT_PAUSE_MILLIS = 1400;
 
+  /** Without an engine the round says so after this long; one may be about to be switched. */
+  static final long ENGINE_OFF_MILLIS = 2_000;
+
   private final GrillMeHost host;
   private final LongSupplier clock;
   private final GrillBoardMarks marks = new GrillBoardMarks();
@@ -79,6 +82,7 @@ final class GrillMeController {
   private long answeredAt;
   private long gainedAt;
   private int marksVersion;
+  private boolean marksShown;
   private boolean revealed;
   private boolean hints;
   private List<int[]> followLine = List.of();
@@ -253,7 +257,7 @@ final class GrillMeController {
 
   /** Opens the panel on the choice of player. */
   boolean open() {
-    if (host.coachActive()) {
+    if (host.gameOnBoard()) {
       return false;
     }
     if (phase == Phase.CLOSED) {
@@ -284,19 +288,28 @@ final class GrillMeController {
     if (session == null) {
       return false;
     }
-    return start(session.side(), session.notSolvedFirstTry());
+    if (start(session.side(), session.notSolvedFirstTry())) {
+      return true;
+    }
+    session = null; // another game was opened since: its own blunders are up for choice
+    phase = Phase.SETUP;
+    return false;
   }
 
   private boolean start(GrillPicker.Side side, List<GrillPuzzle> puzzles) {
-    if (puzzles.isEmpty() || host.coachActive()) {
+    BoardHistoryNode game = host.root();
+    List<GrillPuzzle> there =
+        puzzles.stream().filter(puzzle -> positionBefore(game, puzzle) != null).toList();
+    if (there.isEmpty() || host.gameOnBoard()) {
       return false;
     }
     boolean wasOpen = isOpen();
-    session = new GrillSession(side, puzzles);
-    root = host.root();
+    session = new GrillSession(side, there);
+    root = game;
     host.hideAnalysis();
     host.showHints(hints);
     host.setMarks(marks);
+    marksShown = true;
     phase = Phase.ANSWERING;
     if (!wasOpen) {
       host.relayout();
@@ -370,12 +383,14 @@ final class GrillMeController {
 
   /** Called on a timer: follows the engine's search and notices when the board was changed. */
   void tick() {
+    if (isOpen() && host.gameOnBoard()) {
+      close();
+      return;
+    }
     if (!ownsBoard()) {
       return;
     }
-    if (host.coachActive()
-        || host.root() != root
-        || !GameTreePosition.isAttached(puzzleNode, root)) {
+    if (host.root() != root || !GameTreePosition.isAttached(puzzleNode, root)) {
       close();
       return;
     }
@@ -386,13 +401,7 @@ final class GrillMeController {
       reply();
     }
     if (phase == Phase.REPLYING && host.current() == replyNode) {
-      int now = replyNode.getData().getPlayouts();
-      long time = clock.getAsLong();
-      if (now > visits) {
-        visits = now;
-        gainedAt = time;
-      }
-      GrillCheck.State state = GrillCheck.state(visits, target, time - answeredAt, time - gainedAt);
+      GrillCheck.State state = searched(replyNode);
       if (state == GrillCheck.State.READY) {
         afterReply();
       } else if (state == GrillCheck.State.NO_ENGINE) {
@@ -400,13 +409,7 @@ final class GrillMeController {
       }
     }
     if (phase == Phase.CHECKING && host.current() == answerNode) {
-      int now = answerNode.getData().getPlayouts();
-      long time = clock.getAsLong();
-      if (now > visits) {
-        visits = now;
-        gainedAt = time;
-      }
-      GrillCheck.State state = GrillCheck.state(visits, target, time - answeredAt, time - gainedAt);
+      GrillCheck.State state = searched(answerNode);
       if (state == GrillCheck.State.READY) {
         GrillJudge.Position after = position(answerNode.getData());
         judged(GrillJudge.fromSearchAfter(before, puzzle(), answerMove, after));
@@ -414,10 +417,32 @@ final class GrillMeController {
         phase = Phase.NO_ENGINE;
       }
     }
+    boolean elsewhere = away() && host.current() != followNode;
+    if (elsewhere == marksShown) {
+      marksShown = !elsewhere; // they belong to the round's position, not to others of the game
+      host.setMarks(marksShown ? marks : null);
+      marksVersion = -1;
+    }
     if (marks.version() != marksVersion) {
       marksVersion = marks.version();
       host.refreshBoard();
     }
+  }
+
+  /** How far the search of {@code node} is, which the round waits for. */
+  private GrillCheck.State searched(BoardHistoryNode node) {
+    int now = node.getData().getPlayouts();
+    long time = clock.getAsLong();
+    if (now > visits) {
+      visits = now;
+      gainedAt = time;
+    }
+    GrillCheck.State state = GrillCheck.state(visits, target, time - answeredAt, time - gainedAt);
+    boolean hopeless =
+        state == GrillCheck.State.WAITING
+            && time - answeredAt >= ENGINE_OFF_MILLIS
+            && host.engineOff();
+    return hopeless ? GrillCheck.State.NO_ENGINE : state;
   }
 
   private void judged(GrillGrade value) {
@@ -499,7 +524,14 @@ final class GrillMeController {
       node.getData().lastMove.ifPresent(point -> moves.add(0, point));
     }
     marks.clear();
-    marks.showSequence(moves, session.current().puzzle().black());
+    marks.showSequence(moves, session.current().puzzle().black(), point -> stands(last, point));
+  }
+
+  /** Whether a stone is on {@code point} in {@code node}'s position: a line may take stones. */
+  private boolean stands(BoardHistoryNode node, int[] point) {
+    featurecat.lizzie.rules.Stone[] stones = node.getData().stones;
+    int index = point[0] * host.boardHeight() + point[1];
+    return index < stones.length && stones[index] != null && !stones[index].isEmpty();
   }
 
   /**
@@ -769,6 +801,7 @@ final class GrillMeController {
     }
     session.reveal();
     revealed = true;
+    firstAnswer = false; // an answer given after this was read off the board
     pendingReply = null;
     if (phase == Phase.ANSWERING || phase == Phase.NO_ENGINE) {
       phase = Phase.JUDGED;
@@ -923,7 +956,8 @@ final class GrillMeController {
     followNode = after;
     followShown++;
     followAt = time;
-    marks.showSequence(followLine.subList(0, followShown), puzzle().black());
+    marks.showSequence(
+        followLine.subList(0, followShown), puzzle().black(), stone -> stands(after, stone));
     if (followShown >= followLine.size()) {
       following = false;
     }
@@ -998,11 +1032,15 @@ final class GrillMeController {
   private void cleanUp() {
     stopFollowUp();
     boolean ran = ownsBoard();
-    if (ran && puzzleNode != null && GameTreePosition.isAttached(puzzleNode, host.root())) {
+    boolean played = host.gameOnBoard(); // a game goes on from the position on the board
+    if (ran
+        && !played
+        && puzzleNode != null
+        && GameTreePosition.isAttached(puzzleNode, host.root())) {
       host.show(puzzleNode);
     }
     for (BoardHistoryNode variation : added) {
-      if (GameTreePosition.isAttached(variation, host.root())) {
+      if (!played && GameTreePosition.isAttached(variation, host.root())) {
         host.remove(variation);
       }
     }

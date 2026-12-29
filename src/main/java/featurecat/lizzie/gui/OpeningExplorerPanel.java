@@ -143,6 +143,7 @@ final class OpeningExplorerPanel extends JPanel {
     // Reopen where the user left it; the frame's first refresh runs the first query.
     setVisible(settings.visible);
     applyColors();
+    service.onChange(this::refreshCollections); // Progress takes games in and out as well
     refreshCollections();
   }
 

@@ -199,6 +199,27 @@ class EngineGameKeysTest {
   }
 
   @Test
+  void onceBothHavePassedTheGameCanBeLookedThrough() {
+    moves(3);
+    board.game.pass(Stone.WHITE);
+    press(KeyEvent.VK_HOME, 0);
+    assertEquals(List.of(), board.calls);
+
+    board.game.pass(Stone.BLACK);
+    press(KeyEvent.VK_HOME, 0);
+    assertEquals(0, board.game.getMoveNumber());
+    press(KeyEvent.VK_END, 0);
+    assertEquals(5, board.game.getMoveNumber());
+
+    // The game itself is still on: its record stays, and taking back the passes goes on with it.
+    board.calls.clear();
+    press(KeyEvent.VK_DELETE, 0);
+    assertEquals(List.of(), board.calls);
+    frame.undoForRightClick();
+    assertEquals(4, board.game.getMoveNumber());
+  }
+
+  @Test
   void onlyThePlayerPassesAndPlaysOnTheirTurn() {
     moves(3); // White, the engine, is to move
     press(KeyEvent.VK_P, 0);
