@@ -78,8 +78,12 @@ class TurnsTest {
       assertFalse(here.takePhone());
       assertTrue(here.openWindow(), "several windows may be open");
       other.destroyForcibly().waitFor(20, TimeUnit.SECONDS);
-      assertTrue(here.takePhone());
-      assertTrue(here.beHelper());
+      // Windows gives the locks of a killed process back a moment after its end
+      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+      while (!here.takePhone() || !here.beHelper()) {
+        assertTrue(System.nanoTime() < end, "the locks of a process that is gone stay");
+        Thread.sleep(5);
+      }
     } finally {
       other.destroyForcibly();
     }

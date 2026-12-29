@@ -13,7 +13,7 @@ import java.nio.file.StandardOpenOption;
  * open, otherwise its helper's, which has no window. The phone's code, its port and everything it
  * reads and writes are there once, so it is never both. Each says what it is with a lock on a file
  * in one folder. The system lets go of a lock when a process ends, however it ends, so nobody waits
- * for one that crashed.
+ * for one that crashed; Windows may take a moment for it, so whoever needs a turn asks again.
  */
 public final class Turns implements AutoCloseable {
   /** The folder in Lizzie's working directory; the helper keeps its log there, too. */
