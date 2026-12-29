@@ -108,9 +108,20 @@ public final class OpeningExplorerSettings {
       s.foxNicknames = o.optString("foxNicknames", "");
     } catch (IOException | RuntimeException e) {
       LOGGER.warn("Ignoring unreadable opening explorer settings {}", file, e);
+      keepAside(file);
       return new OpeningExplorerSettings();
     }
     return s;
+  }
+
+  /** The next save writes over the file, and the list of nicknames in it was typed by hand. */
+  private static void keepAside(Path file) {
+    try {
+      Files.copy(
+          file, file.resolveSibling(FILE + ".unreadable"), StandardCopyOption.REPLACE_EXISTING);
+    } catch (IOException e) {
+      LOGGER.warn("Could not keep a copy of {}", file, e);
+    }
   }
 
   public void save(Path dir) {
@@ -142,6 +153,7 @@ public final class OpeningExplorerSettings {
       Files.createDirectories(dir);
       Path tmp = dir.resolve(FILE + ".tmp");
       Files.writeString(tmp, o.toString(2), StandardCharsets.UTF_8);
+      OpeningDatabase.sync(tmp);
       Files.move(tmp, dir.resolve(FILE), StandardCopyOption.REPLACE_EXISTING);
     } catch (IOException e) {
       LOGGER.warn("Could not save opening explorer settings", e);

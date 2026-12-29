@@ -102,6 +102,35 @@ public record GameMetadata(
         from);
   }
 
+  /** The same with what only another record of the game says. */
+  GameMetadata filledFrom(GameMetadata other) {
+    return new GameMetadata(
+        name(blackPlayer, other.blackPlayer, whitePlayer),
+        name(whitePlayer, other.whitePlayer, blackPlayer),
+        or(blackRank, other.blackRank),
+        or(whiteRank, other.whiteRank),
+        or(date, other.date),
+        or(event, other.event),
+        or(round, other.round),
+        or(place, other.place),
+        or(result, other.result),
+        width,
+        height,
+        or(rules, other.rules),
+        Double.isNaN(komi) ? other.komi : komi,
+        handicap == 0 ? other.handicap : handicap,
+        source);
+  }
+
+  /** Nobody plays both sides: when the records disagree on them, a side stays without a name. */
+  private static String name(String own, String other, String opponent) {
+    return own.isEmpty() && !other.equalsIgnoreCase(opponent) ? other : own;
+  }
+
+  private static String or(String own, String other) {
+    return own.isEmpty() ? other : own;
+  }
+
   private static String clean(String s) {
     if (s == null) return "";
     String t = s.trim().replace('\n', ' ').replace('\r', ' ');
