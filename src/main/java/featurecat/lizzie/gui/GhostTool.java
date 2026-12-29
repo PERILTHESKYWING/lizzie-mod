@@ -11,8 +11,10 @@ import featurecat.lizzie.study.StudyQuery;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -69,6 +71,10 @@ final class GhostTool implements StudyTool {
   private BoardHistoryNode root;
   private String seen = "";
   private final Map<Integer, Item> items = new TreeMap<>();
+
+  /** The moves held against the ghost so far. */
+  private Set<String> held = Set.of();
+
   private int compared;
   private int expected;
   private GhostStudy.Kind only;
@@ -249,13 +255,10 @@ final class GhostTool implements StudyTool {
   private void restart() {
     job.cancel();
     job = new StudyEngine.Job();
-    choose(null);
-    items.clear();
+    forget();
     list.clear();
     seen = "";
     only = null;
-    compared = 0;
-    expected = 0;
     notice.hide();
     blackStone.setChosen(black());
     whiteStone.setChosen(!black());
@@ -267,6 +270,15 @@ final class GhostTool implements StudyTool {
     count();
     look();
     StudyPanel.refresh(view);
+  }
+
+  private void forget() {
+    choose(null);
+    items.clear();
+    held = Set.of();
+    compared = 0;
+    counted = 0;
+    expected = 0;
   }
 
   /** Reads the game's analysis; once it is complete every move is held against the ghost. */
@@ -282,14 +294,16 @@ final class GhostTool implements StudyTool {
     List<GameMoves.Played> moves = GameMoves.of(root, black(), desk::query);
     ProblemListSnapshot problems = desk.game().problems();
     boolean running = problems != null && problems.analysisRunning;
-    String state = running + " " + moves.size();
-    if (state.equals(seen)) return;
+    Set<String> now = new LinkedHashSet<>();
+    for (GameMoves.Played p : moves) now.add(name(p));
+    String state = running + " " + now;
+    if (state.equals(seen) || job.isCancelled()) return; // cancelled: the notice says what failed
     seen = state;
     if (running) {
       notice.show(StudyTexts.get("Study.analysing"));
       return;
     }
-    if (moves.isEmpty()) {
+    if (moves.isEmpty() || GameMoves.isPartial(root, black(), moves)) {
       notice.show(
           StudyTexts.get("Study.noAnalysis"),
           StudyTexts.get("Study.analyse"),
@@ -300,23 +314,31 @@ final class GhostTool implements StudyTool {
       return;
     }
     notice.hide();
-    job.cancel();
-    job = new StudyEngine.Job();
-    items.clear();
-    compared = 0;
+    Set<String> before = held;
+    if (!now.containsAll(before)) { // moves were taken back or changed
+      job.cancel();
+      job = new StudyEngine.Job();
+      forget();
+      layOut();
+      before = Set.of();
+    }
+    held = now;
     expected = moves.size();
-    same.setText("");
-    counted = 0;
     count();
-    StudyEngine.Job now = job;
+    StudyEngine.Job own = job;
     for (GameMoves.Played played : moves) {
+      if (before.contains(name(played))) continue;
       later(
-          study.compare(ghost, played.move(), now),
+          study.compare(ghost, played.move(), own),
           answer -> {
-            if (now != job || !open) return;
+            if (own != job || !open) return;
             add(played, answer);
           });
     }
+  }
+
+  private static String name(GameMoves.Played played) {
+    return played.move().number() + played.move().played();
   }
 
   /** How many moves so far were the ghost's. */
