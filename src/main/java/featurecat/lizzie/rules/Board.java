@@ -4542,7 +4542,8 @@ public class Board {
     if (featurecat.lizzie.fox.FoxLiveSession.rejectHistoryNavigation()) return false;
     if (engineGamePlaying()) return false;
     LizzieFrame window = Lizzie.frame;
-    if (window.isPlayingAgainstLeelaz || window.isAnaPlayingAgainstLeelaz) return false;
+    if ((window.isPlayingAgainstLeelaz || window.isAnaPlayingAgainstLeelaz)
+        && !history.getCurrentHistoryNode().leadsToTwoPasses()) return false;
     if (Lizzie.config.noRefreshOnMouseMove) {
       LizzieFrame.boardRenderer.clearBranch();
       if (Lizzie.config.isDoubleEngineMode()) LizzieFrame.boardRenderer2.clearBranch();
