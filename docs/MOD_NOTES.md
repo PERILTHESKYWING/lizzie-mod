@@ -362,7 +362,8 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
 - Starts of the boss fights: `ChallengePool` looks for them in the player's own games while the mountain is open (`ChallengeFinder`: a group whose
   life hangs on who moves first and the game on it, and not when over 60% of the rank find the first move; even quiet games for Tortoise and Monkey), next to those in `resources/boss/challenges.jsonl`,
   `rematches.jsonl` and `tricks.jsonl` (from Shusaku's games and games of the human network; `ChallengeFarm`, `BossBench` in the tests make and
-  play-test more with a real KataGo).
+  play-test more with a real KataGo): a start's `chance` is how many of 100 players of the rank win it, by four games of the human network; over 72 of them
+  it won 74% of the fights for a group and 44% of those for points. The pool hands out the most even ones first.
 - The boss's picture is the bar (`BossFigure.Mood`): the Dragon lies in the river, the Tiger comes nearer on its path, the Fox has as many tails as
   offers are left, the Tortoise is ahead on its bridge until you caught up, the Monkey steps back, and round Rival, Mirror and Immortal rises the
   mist that takes them at the end (`GuardFigure.Shows`; each has an act of its own at the first meeting, `GuardFilms.Entrance`). `BossFilm` is a cutscene as a pure function of its moment (skipped by a click that never plays a stone);

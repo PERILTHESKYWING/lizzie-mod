@@ -271,7 +271,9 @@ final class BossCard extends JComponent {
     key(g, StudyTexts.get("Boss.leave"), x, y, 46, hands::leave);
   }
 
-  /** The large number and, next to it, what it counts, in two lines where there is no room for one. */
+  /**
+   * The large number and, next to it, what it counts, in two lines where there is no room for one.
+   */
   private void paintNumber(Graphics2D g, int left, int y, int size, int small, int width) {
     String number = number();
     double x = left;
