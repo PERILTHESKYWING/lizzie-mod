@@ -77,8 +77,11 @@ class MyGamesTest {
     @Override
     public String findUid(String accountName) throws IOException {
       later("uid");
-      return accountName.equals("me") || accountName.equals("7") ? "7" : "";
+      return Set.of("me", "ME", "7", "rival").contains(accountName) ? "7" : "";
     }
+
+    /** What happens while a record is on its way. */
+    Runnable downloading = () -> {};
 
     /** The questions that were answered already; null while Fox answers at once. */
     Set<String> known;
@@ -96,7 +99,7 @@ class MyGamesTest {
 
     @Override
     public String nick(String wanted, String uid) {
-      return "me";
+      return wanted.equals("rival") ? wanted : "me";
     }
 
     @Override
@@ -114,6 +117,7 @@ class MyGamesTest {
     public String download(String gameId) throws IOException {
       later(gameId);
       downloads.add(gameId);
+      downloading.run();
       return records.get(gameId);
     }
 
@@ -252,6 +256,59 @@ class MyGamesTest {
     assertFalse(ready.get(0).black());
     assertEquals("7", ready.get(0).account());
     assertEquals("Rival", ready.get(0).opponent());
+  }
+
+  @Test
+  void aGameOfTwoPlayersWhoAreFollowedIsShownToBoth() throws Exception {
+    fox.records.put("g1", record("me", "Rival", "B+R"));
+    start("me");
+    until(() -> ready.size() == 1);
+    games.follow("rival");
+    until(() -> ready.size() == 2);
+    assertFalse(ready.get(1).black());
+    assertEquals(MyGame.Result.LOST, ready.get(1).result());
+    assertEquals(List.of("g1"), fox.downloads, "its record is there");
+    games.follow("ME"); // the first one again, written another way
+    until(() -> !games.isLooking());
+    assertEquals(1, games.games().size());
+    assertEquals(MyGame.State.READY, games.games().get(0).state());
+    assertEquals(1, games.games().get(0).mistakes().size());
+    assertEquals(2, ready.size(), "nothing to analyse anew");
+  }
+
+  @Test
+  void noGameOfTheNameBeforeEndsUpUnderTheNewOne() throws Exception {
+    for (int i = 0; i < 9; i++) fox.records.put("g" + i, record("me", "Rival", "W+R"));
+    fox.downloading = () -> games.follow("nobody"); // the name was wrong and is changed at once
+    start("me");
+    until(() -> games.problem() != null);
+    assertInstanceOf(MyGames.NoSuchPlayer.class, games.problem());
+    assertEquals(List.of(), games.all());
+    assertEquals(1, fox.downloads.size());
+  }
+
+  @Test
+  void aRecordThatIsGoneIsFetchedAgain() throws Exception {
+    for (int i = 0; i < 2; i++) fox.records.put("g" + i, record("me", "Rival", "W+R"));
+    games = make();
+    games.hold(true);
+    games.follow("me");
+    until(() -> games.games().size() == 2 && !games.isLooking());
+    games.close();
+    Files.delete(folder.resolve("g1.sgf"));
+    Files.writeString(
+        folder.resolve("games.jsonl"), "{\"cut o", java.nio.file.StandardOpenOption.APPEND);
+    start("me");
+    until(() -> ready.size() == 1);
+    games.look();
+    until(() -> ready.size() == 2);
+    assertEquals(3, fox.downloads.size());
+    assertNull(games.problem());
+    games.close();
+    MyGames later = make();
+    later.follow("me");
+    assertEquals(2, later.games().stream().filter(g -> g.state() == MyGame.State.READY).count());
+    later.close();
   }
 
   @Test

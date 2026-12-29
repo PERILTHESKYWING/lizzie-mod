@@ -22,6 +22,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -88,7 +89,9 @@ public final class MyGames implements AutoCloseable {
           });
 
   // guarded by this
+  /** By account and id: two players who are followed may have met. */
   private final Map<String, MyGame> games = new LinkedHashMap<>();
+
   private Listener listener;
   private String account = "";
   private Throwable problem;
@@ -117,6 +120,9 @@ public final class MyGames implements AutoCloseable {
   private StudyEngine.Job job = new StudyEngine.Job();
 
   private volatile boolean held;
+
+  /** The list ends in the middle of a line: the app was stopped while it wrote. */
+  private boolean cutOff;
 
   public MyGames(Path folder, OpeningImporter.FoxSource source, StudyEngine engine) {
     this(
@@ -148,11 +154,13 @@ public final class MyGames implements AutoCloseable {
   private void load() {
     if (!Files.exists(list)) return;
     try {
-      for (String line : Files.readAllLines(list, StandardCharsets.UTF_8)) {
+      String text = Files.readString(list, StandardCharsets.UTF_8);
+      cutOff = !text.isEmpty() && !text.endsWith("\n");
+      for (String line : text.lines().toList()) {
         if (line.isBlank()) continue;
         try {
           MyGame game = MyGame.read(new JSONObject(line));
-          games.put(game.id(), game);
+          games.put(key(game.account(), game.id()), game);
         } catch (JSONException | IllegalArgumentException e) {
           LOG.warn("Skipped a game that cannot be read", e);
         } catch (java.time.DateTimeException e) {
@@ -162,6 +170,10 @@ public final class MyGames implements AutoCloseable {
     } catch (IOException e) {
       LOG.warn("The games in {} could not be read", list, e);
     }
+  }
+
+  private static String key(String account, String id) {
+    return account.toLowerCase(Locale.ROOT) + "\n" + id;
   }
 
   public synchronized void listen(Listener listener) {
@@ -230,7 +242,7 @@ public final class MyGames implements AutoCloseable {
   /** {@link #games} and the older ones that are only there to learn habits from, newest first. */
   public synchronized List<MyGame> all() {
     return games.values().stream()
-        .filter(g -> g.account().equals(account) && g.state() != MyGame.State.SKIPPED)
+        .filter(g -> g.account().equalsIgnoreCase(account) && g.state() != MyGame.State.SKIPPED)
         .sorted(newest())
         .toList();
   }
@@ -305,7 +317,9 @@ public final class MyGames implements AutoCloseable {
       for (OpeningImporter.FoxGame game : newest.subList(0, Math.min(NEWEST, newest.size()))) {
         boolean known;
         synchronized (this) {
-          known = games.containsKey(game.id());
+          if (!name.equals(account))
+            return; // another player is followed now, with a look of theirs
+          known = games.containsKey(key(name, game.id()));
         }
         if (!known) fetch(name, game, false);
       }
@@ -317,6 +331,7 @@ public final class MyGames implements AutoCloseable {
       failure = e;
     }
     synchronized (this) {
+      if (!name.equals(account)) return;
       looking = false;
       problem = failure;
     }
@@ -332,7 +347,8 @@ public final class MyGames implements AutoCloseable {
     synchronized (this) {
       name = account;
       if (uid.isEmpty() || all().size() >= REMEMBERED) return;
-      if (games.values().stream().filter(g -> g.account().equals(name)).count() >= LOOKED_AT) {
+      if (games.values().stream().filter(g -> g.account().equalsIgnoreCase(name)).count()
+          >= LOOKED_AT) {
         return;
       }
     }
@@ -358,7 +374,7 @@ public final class MyGames implements AutoCloseable {
       while (!older.isEmpty()) {
         OpeningImporter.FoxGame game = older.poll();
         synchronized (this) {
-          if (!games.containsKey(game.id())) return game;
+          if (!games.containsKey(key(account, game.id()))) return game;
         }
       }
       if (after == null) return null;
@@ -372,13 +388,25 @@ public final class MyGames implements AutoCloseable {
 
   private void fetch(String name, OpeningImporter.FoxGame listed, boolean old) throws IOException {
     if (!listed.id().matches("[0-9A-Za-z_-]{1,64}")) return; // it becomes a file name
-    String sgf = source.toSgf(source.download(listed.id()));
+    String sgf = there(listed.id()); // fetched for another account
+    if (sgf == null) sgf = source.toSgf(source.download(listed.id()));
     MyGame game = read(name, nick, listed, sgf);
     if (game == null) return; // not over yet: it is asked for again
     if (old) game = game.older();
     if (game.state() != MyGame.State.SKIPPED) write(file(game), sgf);
     keep(game);
     if (!old) tellChanged();
+  }
+
+  /** The record of a game that was fetched before, or null when there is none that can be read. */
+  private String there(String id) {
+    try {
+      String sgf = Files.readString(folder.resolve(id + ".sgf"), StandardCharsets.UTF_8);
+      GameMetadata info = metadata(sgf);
+      return info == null || PlayedGame.read(id, info, sgf) == null ? null : sgf;
+    } catch (IOException e) {
+      return null;
+    }
   }
 
   /** The game as that of the account, called {@code nick} there; null while it has no result. */
@@ -437,14 +465,24 @@ public final class MyGames implements AutoCloseable {
       progress = 0;
     }
     StudyEngine.Job own = job;
+    String sgf = there(next.id());
+    if (sgf == null) {
+      LOG.info("The record of game {} is gone", next.id());
+      synchronized (this) {
+        games.remove(key(next.account(), next.id())); // the next look fetches it again
+        analysing = null;
+      }
+      tellChanged();
+      analyseNext();
+      return;
+    }
     try {
-      String sgf = Files.readString(file(next), StandardCharsets.UTF_8);
       PlayedGame played = PlayedGame.read(next.id(), metadata(sgf), sgf);
       GameAnalysis analysis = new GameAnalysis(played);
       analysis
           .run(engine, own, () -> held, this::progressed)
           .whenComplete((done, failure) -> onThread(() -> over(next, own, analysis, sgf, failure)));
-    } catch (IOException | RuntimeException e) {
+    } catch (RuntimeException e) {
       LOG.warn("Game {} could not be read back", next.id(), e);
       over(next, own, null, null, e);
     }
@@ -499,16 +537,17 @@ public final class MyGames implements AutoCloseable {
 
   private void keep(MyGame game) {
     synchronized (this) {
-      games.put(game.id(), game);
+      games.put(key(game.account(), game.id()), game);
     }
     try {
       Files.createDirectories(folder);
       Files.writeString(
           list,
-          game.json() + "\n",
+          (cutOff ? "\n" : "") + game.json() + "\n",
           StandardCharsets.UTF_8,
           StandardOpenOption.CREATE,
           StandardOpenOption.APPEND);
+      cutOff = false;
     } catch (IOException e) {
       LOG.warn("Game {} could not be noted", game.id(), e);
     }
