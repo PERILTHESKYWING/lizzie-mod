@@ -46,4 +46,12 @@ final class FittedFont {
     font = font.deriveFont((float) Math.min(maxHeight, font.getSize()));
     return font.getSize() > maxSize ? font.deriveFont((float) maxSize) : font;
   }
+
+  /** Makes the font of {@code g} smaller where {@code text} would be wider than {@code width}. */
+  static void shrink(Graphics2D g, String text, double width) {
+    double needed = g.getFontMetrics().stringWidth(text);
+    if (needed <= width || width <= 0) return;
+    Font font = g.getFont();
+    g.setFont(font.deriveFont((float) Math.max(1, Math.floor(font.getSize2D() * width / needed))));
+  }
 }

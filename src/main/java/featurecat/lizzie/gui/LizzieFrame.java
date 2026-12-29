@@ -2112,6 +2112,7 @@ public class LizzieFrame extends JFrame {
       Utils.showMsg(StudyTexts.get("Study.boardTaken"));
       return;
     }
+    grillMePanel.sync(); // hidden now, so the new layout counts without it
     if (study != null) study.makeRoom();
     if (!covered) openingExplorer.toggle();
   }
@@ -8787,7 +8788,6 @@ public class LizzieFrame extends JFrame {
       setPanelFont(g, (int) (min(maxBarwidth * 0.63, height) * 0.24));
       g.setFont(FittedFont.withKerning(g.getFont()));
 
-      int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
       g.setColor(XianjingStyle.text(Color.WHITE));
       String winStringB =
           Lizzie.resourceBundle.getString("Menu.Black")
@@ -8795,6 +8795,8 @@ public class LizzieFrame extends JFrame {
       String winStringW =
           Lizzie.resourceBundle.getString("Menu.White")
               + String.format(Locale.ENGLISH, " %.1f%%", whiteWR);
+      FittedFont.shrink(g, winStringB + "  " + winStringW, maxBarwidth - 4 * strokeRadius);
+      int fontHeigt = g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent();
       g.drawString(
           winStringB, barPosxB + 2 * strokeRadius, posY + barHeight - (barHeight - fontHeigt) / 2);
       int swW = g.getFontMetrics().stringWidth(winStringW);

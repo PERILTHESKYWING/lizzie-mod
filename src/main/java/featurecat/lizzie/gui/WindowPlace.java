@@ -41,7 +41,7 @@ public final class WindowPlace {
   }
 
   /** The kept place, moved onto a screen that is there when its own was unplugged. */
-  static Rectangle onScreen(JSONArray numbers, int first) {
+  public static Rectangle onScreen(JSONArray numbers, int first) {
     return onScreen(saved(numbers, first));
   }
 

@@ -3719,10 +3719,7 @@ public class Config {
           || !Lizzie.frame.independentMainBoard.isVisible())
         Lizzie.frame.toggleIndependentMainBoard();
       Lizzie.frame.independentMainBoard.setBounds(
-          jsonLayout.getJSONArray("independent-main-board-position").getInt(0),
-          jsonLayout.getJSONArray("independent-main-board-position").getInt(1),
-          jsonLayout.getJSONArray("independent-main-board-position").getInt(2),
-          jsonLayout.getJSONArray("independent-main-board-position").getInt(3));
+          WindowPlace.onScreen(jsonLayout.getJSONArray("independent-main-board-position"), 0));
     } else {
       EngineManager.publishExtraMode(this, ExtraMode.Normal);
     }
@@ -3730,20 +3727,14 @@ public class Config {
       if (Lizzie.frame.independentSubBoard == null || !Lizzie.frame.independentSubBoard.isVisible())
         Lizzie.frame.toggleIndependentSubBoard();
       Lizzie.frame.independentSubBoard.setBounds(
-          jsonLayout.getJSONArray("independent-sub-board-position").getInt(0),
-          jsonLayout.getJSONArray("independent-sub-board-position").getInt(1),
-          jsonLayout.getJSONArray("independent-sub-board-position").getInt(2),
-          jsonLayout.getJSONArray("independent-sub-board-position").getInt(3));
+          WindowPlace.onScreen(jsonLayout.getJSONArray("independent-sub-board-position"), 0));
     }
     if (jsonLayout.getBoolean("main-frame-maxsize")) {
       Lizzie.frame.setExtendedState(Frame.MAXIMIZED_BOTH);
     } else {
       Lizzie.frame.setExtendedState(Frame.NORMAL);
       Lizzie.frame.setBounds(
-          jsonLayout.getJSONArray("main-frame-position").getInt(0),
-          jsonLayout.getJSONArray("main-frame-position").getInt(1),
-          jsonLayout.getJSONArray("main-frame-position").getInt(2),
-          jsonLayout.getJSONArray("main-frame-position").getInt(3));
+          WindowPlace.onScreen(jsonLayout.getJSONArray("main-frame-position"), 0));
     }
     Lizzie.frame.refreshContainer();
     Lizzie.frame.repaint();
