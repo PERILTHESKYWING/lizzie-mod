@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -55,6 +56,23 @@ class StudyBoardTest {
         });
     Color stone = new Color(at(picture, EMPTY, 4, 0));
     assertEquals(stone.getRed(), stone.getGreen(), 4, "no red on the white stone");
+  }
+
+  @Test
+  void theDrawingFollowsABoardThatMovedWithTheWindow() throws Exception {
+    Rectangle[] below = {new Rectangle(0, 0, 400, 400)};
+    StudyBoard board =
+        new StudyBoard(() -> new StudyBoard.Grid(20, 20, 20, 20, 19), (black, size) -> null)
+            .at(() -> below[0]);
+    BufferedImage picture = new BufferedImage(400, 400, BufferedImage.TYPE_INT_RGB);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          board.ring(EMPTY, Color.RED, 0).play(below[0]);
+          board.settle();
+          below[0] = new Rectangle(30, 10, 300, 300);
+          board.paint(picture.createGraphics());
+        });
+    SwingUtilities.invokeAndWait(() -> assertEquals(below[0], board.getBounds()));
   }
 
   /** Plates with a year on them at these points, beside the stone at STONE. */

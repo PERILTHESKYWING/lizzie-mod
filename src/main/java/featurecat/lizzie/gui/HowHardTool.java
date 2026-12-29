@@ -51,8 +51,8 @@ final class HowHardTool implements StudyTool {
 
   /** A row of the list and the move it stands for. */
   private static final class Item {
-    final GameMoves.Played played;
     final StudyMoveRow row;
+    GameMoves.Played played;
     GameStudy.Label label;
     GameStudy.Find find;
     GameStudy.Step step;
@@ -243,68 +243,98 @@ final class HowHardTool implements StudyTool {
       restart();
       return;
     }
+    if (job.isCancelled()) return; // KataGo failed: the notice says so until its button is pressed
     moves = root == null ? List.of() : GameMoves.of(root, black(), desk::query);
     ProblemListSnapshot problems = desk.game().problems();
     boolean running = problems != null && problems.analysisRunning;
-    if (moves.isEmpty()) {
+    List<GameMoves.Played> mistakes = GameMoves.mistakes(moves);
+    boolean partial = !running && root != null && GameMoves.isPartial(root, black(), moves);
+    if (moves.isEmpty() || partial && (mistakes.isEmpty() || page == Page.NEXT_RANK)) {
       if (running) notice.show(StudyTexts.get("Study.analysing"));
-      else {
-        notice.show(
-            StudyTexts.get("Study.noAnalysis"),
-            StudyTexts.get("Study.analyse"),
-            () -> {
-              desk.game().analyseGame();
-              boardChanged();
-            });
-      }
+      else offerAnalysis();
       count();
       return;
     }
-    List<GameMoves.Played> mistakes = GameMoves.mistakes(moves);
-    StringBuilder state = new StringBuilder().append(running);
+    StringBuilder state = new StringBuilder().append(running).append(partial);
     for (GameMoves.Played p : mistakes) {
       state.append(' ').append(p.move().number()).append(p.move().played());
       state.append(Math.round(p.move().pointsLost() * 2));
     }
     if (state.toString().equals(seen)) return;
     seen = state.toString();
-    if (page == Page.MISTAKES) readMistakes(mistakes, running);
+    if (page == Page.MISTAKES) readMistakes(mistakes, running, partial);
     else readSteps(running);
+    if (partial) offerAnalysis(); // the mistakes found so far are not all
   }
 
-  private void readMistakes(List<GameMoves.Played> mistakes, boolean running) {
-    items.values().removeIf(item -> item.find == null && !contains(mistakes, item));
+  private void offerAnalysis() {
+    notice.show(
+        StudyTexts.get("Study.noAnalysis"),
+        StudyTexts.get("Study.analyse"),
+        () -> {
+          desk.game().analyseGame();
+          boardChanged();
+        });
+  }
+
+  private void readMistakes(List<GameMoves.Played> mistakes, boolean running, boolean partial) {
+    // The open row stays while it is read, also when a deeper search forgives the move.
+    items
+        .values()
+        .removeIf(
+            item -> item.find == null && item != chosen && same(mistakes, item.played) == null);
+    for (Item item : items.values()) if (item.find == null) update(item);
     for (GameMoves.Played played : mistakes) {
       if (items.containsKey(played.move().number())) continue;
-      Item item = add(played, points(-played.move().pointsLost()));
-      ask(
-          study.label(played.move(), rank.rank(), job),
-          label -> {
-            item.label = label;
-            item.row.setWord(word(label.difficulty()), color(label.difficulty()));
-            item.row.setToolTipText(share(label));
-            item.row.setDetail(why(item));
-            if (item == chosen) explain(item);
-            writeNext();
-          });
+      label(add(played, points(-played.move().pointsLost())));
     }
-    if (mistakes.isEmpty()) {
+    boolean reading = chosen != null && chosen.find == null;
+    if (mistakes.isEmpty() && !reading) {
       notice.show(StudyTexts.get(running ? "Study.analysing" : "Study.clean"));
     } else notice.hide();
-    if (!running && !findsAsked) {
+    if (!running && !partial && !findsAsked) {
       findsAsked = true;
       askFinds();
     }
     layOut();
   }
 
-  private static boolean contains(List<GameMoves.Played> mistakes, Item item) {
-    return mistakes.stream()
-        .anyMatch(
-            p ->
-                p.move().number() == item.played.move().number()
-                    && p.move().played().equals(item.played.move().played())
-                    && Math.abs(p.move().pointsLost() - item.played.move().pointsLost()) < 0.75);
+  /** Takes over what a deeper search says about the move of a row. */
+  private void update(Item item) {
+    GameMoves.Played now = same(moves, item.played);
+    if (now == null) return;
+    double more = now.move().pointsLost() - item.played.move().pointsLost();
+    if (Math.abs(more) < 0.75) return;
+    item.played = now;
+    item.row.setPoints(points(-now.move().pointsLost()));
+    item.finderAsked = false;
+    item.areas = null;
+    if (item == chosen && marks.isShown()) mark(item);
+    label(item);
+  }
+
+  private void label(Item item) {
+    GameMoves.Played played = item.played;
+    ask(
+        study.label(played.move(), rank.rank(), job),
+        label -> {
+          if (item.played != played) return; // the search went on and the row was asked for anew
+          item.label = label;
+          item.row.setWord(word(label.difficulty()), color(label.difficulty()));
+          item.row.setToolTipText(share(label));
+          item.row.setDetail(why(item));
+          if (item == chosen) explain(item);
+          writeNext();
+        });
+  }
+
+  /** The same move of the game in {@code moves}, or null. */
+  private static GameMoves.Played same(List<GameMoves.Played> moves, GameMoves.Played played) {
+    StudyMove move = played.move();
+    for (GameMoves.Played p : moves) {
+      if (p.move().number() == move.number() && p.move().played().equals(move.played())) return p;
+    }
+    return null;
   }
 
   private void askFinds() {
@@ -342,6 +372,7 @@ final class HowHardTool implements StudyTool {
         study.steps(compared.stream().map(GameMoves.Played::move).toList(), next, job),
         steps -> {
           stepsDone = true;
+          int open = chosen == null ? 0 : chosen.played.move().number();
           items.clear();
           for (GameStudy.Step step : steps) {
             GameMoves.Played played = played(compared, step.move());
@@ -352,6 +383,7 @@ final class HowHardTool implements StudyTool {
                 StudyTexts.get(
                     "Study.step.why", next.label(), step.better(), step.move().played()));
           }
+          if (open > 0) reopen(items.get(open));
           if (steps.isEmpty()) notice.show(StudyTexts.get("Study.noSteps", next.label()));
           else notice.hide();
           layOut();
@@ -497,8 +529,21 @@ final class HowHardTool implements StudyTool {
     choose(items.get(number));
   }
 
+  /** Puts {@code item} in the place of the open row, which was made anew; null closes it. */
+  private void reopen(Item item) {
+    if (item == null) {
+      choose(null);
+      return;
+    }
+    chosen = item;
+    item.row.setOpen(true);
+    if (marks.isShown()) mark(item);
+  }
+
   private void choose(Item item) {
     if (chosen != null) chosen.row.setOpen(false);
+    // The row that closes may be no mistake any more.
+    if (chosen != null && page == Page.MISTAKES) seen = "";
     chosen = item;
     desk.drawing().clear();
     if (item == null) {
@@ -507,6 +552,11 @@ final class HowHardTool implements StudyTool {
     }
     item.row.setOpen(true);
     if (item.label != null) explain(item);
+    mark(item);
+  }
+
+  /** Goes to the position of the row and marks the game's move there and the better one. */
+  private void mark(Item item) {
     StudyMove move = item.played.move();
     String better = item.step != null ? item.step.better() : move.best();
     marks.show(
@@ -521,9 +571,11 @@ final class HowHardTool implements StudyTool {
   /** Where the points went, drawn on the board once it is known. */
   private void askAreas(Item item) {
     if (item.areas != null) return;
+    GameMoves.Played played = item.played;
     ask(
-        losses.areas(item.played.move(), job),
+        losses.areas(played.move(), job),
         areas -> {
+          if (item.played != played) return;
           item.areas = areas;
           if (item == chosen && marks.isShown()) showAreas();
         });
@@ -553,9 +605,11 @@ final class HowHardTool implements StudyTool {
     if (item.finderAsked || item.label.difficulty() == Difficulty.SLIP) return;
     if (item.label.difficulty() == Difficulty.UNCLEAR) return;
     item.finderAsked = true;
+    GameMoves.Played played = item.played;
     ask(
-        study.finder(item.played.move(), job),
+        study.finder(played.move(), job),
         finder -> {
+          if (item.played != played) return;
           if (finder != null && finder.index() <= rank.rank().index()) return;
           item.row.setDetail(
               StudyTexts.join(

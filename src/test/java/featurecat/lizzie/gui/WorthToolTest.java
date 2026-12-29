@@ -109,6 +109,32 @@ class WorthToolTest {
   }
 
   @Test
+  void aPointThatCannotBePlayedIsNoAnswer() throws Exception {
+    desk.game.current =
+        root.add(GameMovesTest.move(15, 14, true, 1)) // Q5
+            .add(GameMovesTest.move(9, 9, false, 2))
+            .add(GameMovesTest.move(14, 15, true, 3)) // P4
+            .add(GameMovesTest.move(9, 10, false, 4))
+            .add(GameMovesTest.move(16, 15, true, 5)) // R4
+            .add(GameMovesTest.move(9, 11, false, 6))
+            .add(GameMovesTest.move(15, 16, true, 7)); // Q3
+    StudyEdt.run(tool::boardChanged);
+    StudyEdt.run(() -> assertTrue(tool.boardClicked(15, 15), "inside Black's ponnuki"));
+    StudyEdt.run(() -> assertTrue(tool.boardClicked(15, 14), "on a stone"));
+    StudyEdt.run(() -> assertTrue(desk.drawing.isEmpty()));
+    StudyEdt.run(() -> assertTrue(tool.boardClicked(3, 3)));
+    StudyEdt.run(() -> assertFalse(desk.drawing.isEmpty()));
+  }
+
+  @Test
+  void theQuestionTurnsWithTheTurn() throws Exception {
+    assertEquals(StudyTexts.get("Study.worth.askBlack"), edt(tool::line));
+    root.getData().blackToPlay = false; // "change turn" in the main window
+    StudyEdt.run(tool::boardChanged);
+    assertEquals(StudyTexts.get("Study.worth.askWhite"), edt(tool::line));
+  }
+
+  @Test
   void anotherPositionIsANewQuestion() throws Exception {
     edt(
         () -> {
