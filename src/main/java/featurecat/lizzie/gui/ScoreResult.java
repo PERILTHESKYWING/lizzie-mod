@@ -235,10 +235,7 @@ public class ScoreResult extends JDialog {
     confirmResult.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            String result = scoreResult.getText();
-            Lizzie.board.getHistory().getGameInfo().setResult(result);
-            Utils.showMsg(Lizzie.resourceBundle.getString("ScoreResult.addResultTip") + result);
-            setVisible(false);
+            takeResultOver();
           }
         });
 
@@ -257,6 +254,14 @@ public class ScoreResult extends JDialog {
             Lizzie.frame.endFinalScore();
           }
         });
+  }
+
+  /** Writes the result into the game; with that the counting is over and this window closes. */
+  void takeResultOver() {
+    String result = scoreResult.getText();
+    Lizzie.board.getHistory().getGameInfo().setResult(result);
+    Lizzie.frame.endFinalScore();
+    Utils.showMsg(Lizzie.resourceBundle.getString("ScoreResult.addResultTip") + result);
   }
 
   public void setScore(

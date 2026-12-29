@@ -12827,6 +12827,7 @@ public class LizzieFrame extends JFrame {
   private boolean deferUntilHumanSlExit(Runnable continuation, Runnable rejectedContinuation) {
     HumanSlGameController active = humanSlGame;
     if (active == null || active.isFinished()) {
+      if (continuation != null) GrillMePanel.makeWay(grillMePanel);
       return false;
     }
     boolean accepted = true;
@@ -12889,6 +12890,7 @@ public class LizzieFrame extends JFrame {
       Utils.showMsg(Lizzie.resourceBundle.getString("LizzieFrame.engineGameStopFirstHint"));
       return;
     }
+    GrillMePanel.makeWay(grillMePanel);
     humanSlTrainingSession = new HumanSlTrainingSession();
     humanSlTrainingSession.addListener(
         state -> SwingUtilities.invokeLater(() -> menu.updateAiCoachState(state)));
@@ -13024,10 +13026,7 @@ public class LizzieFrame extends JFrame {
   }
 
   protected void showAnalyzeGameDialogAfterModeTransition(boolean wasPondering) {
-    // Lizzie.frame.isPlayingAgainstLeelaz = false;
-    // GameInfo gameInfo = Lizzie.board.getHistory().getGameInfo();
     NewAnaGameDialog newgame = new NewAnaGameDialog(this);
-    // newgame.setGameInfo(gameInfo);
     newgame.setVisible(true);
     newgame.dispose();
     if (newgame.isCancelled()) {
@@ -14152,7 +14151,6 @@ public class LizzieFrame extends JFrame {
 
       public int getRowCount() {
         if (isInPlayMode() || wholeGameAnalysisResultView().isHidden()) return 0;
-        data2 = new ArrayList<MoveData>();
         if (featurecat.lizzie.fox.FoxLiveSession.isActive()) bestMoves = getBestMoves();
         else if (EngineGamePresentation.current().playing()
             && Lizzie.config.showPreviousBestmovesInEngineGame) {
@@ -14167,10 +14165,7 @@ public class LizzieFrame extends JFrame {
                       .getData()
                       .bestMoves;
         } else bestMoves = Lizzie.board.getHistory().getCurrentHistoryNode().getData().bestMoves;
-        if (bestMoves != null)
-          for (int i = 0; i < bestMoves.size(); i++) {
-            data2.add(bestMoves.get(i));
-          }
+        data2 = CandidateTableText.rows(bestMoves);
         try {
           if (Lizzie.board.getHistory().getCurrentHistoryNode().next().isPresent()) {
             BoardHistoryNode next = Lizzie.board.getHistory().getCurrentHistoryNode().next().get();
@@ -14257,8 +14252,6 @@ public class LizzieFrame extends JFrame {
       }
 
       public Object getValueAt(int row, int col) {
-
-        int totalPlayouts = MoveData.getAllocationVisits(data2);
         if (row > data2.size() - 1) return "";
         MoveData data = data2.get(row);
         switch (col) {
@@ -14293,7 +14286,7 @@ public class LizzieFrame extends JFrame {
           case 3:
             return Utils.getPlayoutsString(data.playouts);
           case 4:
-            return String.format(Locale.ENGLISH, "%.1f", data.allocationRatio(totalPlayouts) * 100);
+            return CandidateTableText.share(data, bestMoves);
           case 5:
             double score = data.scoreMean;
             if (EngineGamePresentation.current().playingGenmove()) {
@@ -16509,6 +16502,7 @@ public class LizzieFrame extends JFrame {
   }
 
   public java.util.concurrent.CompletableFuture<Void> shutdownHumanSlPreparation() {
+    GrillMePanel.makeWay(grillMePanel); // before the game is saved: a round's tries are not in it
     stopHumanSlPreparation();
     return humanSlStrengthPreparation == null
         ? java.util.concurrent.CompletableFuture.completedFuture(null)

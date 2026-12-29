@@ -77,7 +77,9 @@ final class LiveStudyDesk implements StudyDesk {
     this.config = config;
     this.game = new LiveGrillMeHost(frame, board, boardEngine, config);
     this.settings = new StudySettings(config);
-    drawing.over(p -> game.occupied(p % game.boardWidth(), p / game.boardWidth()));
+    drawing
+        .over(p -> game.occupied(p % game.boardWidth(), p / game.boardWidth()))
+        .at(this::boardArea);
     this.engine = new StudyEngine(() -> start(config.get()));
     this.lens = new HumanLens(engine, folder().resolve("human-views.jsonl"));
     this.myGames = new MyGames(folder().resolve("fox"), new FoxImportSource(), engine);
@@ -379,7 +381,7 @@ final class LiveStudyDesk implements StudyDesk {
 
   @Override
   public boolean grill(List<StudyMove> mistakes) {
-    if (mistakes.isEmpty() || frame.grillMePanel == null) return false;
+    if (mistakes.isEmpty() || frame.grillMePanel == null || GameEditGuard.gameFirst()) return false;
     List<GrillPuzzle> puzzles =
         mistakes.stream()
             .map(

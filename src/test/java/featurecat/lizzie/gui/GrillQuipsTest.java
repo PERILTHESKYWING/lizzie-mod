@@ -18,8 +18,20 @@ import org.junit.jupiter.api.Test;
 class GrillQuipsTest {
   private static GrillSession.Award award(
       GrillVerdict verdict, boolean gameMove, boolean firstTry, int streak) {
-    GrillGrade grade = new GrillGrade("Q4", verdict, 1, 0.5, "Q4", false, gameMove, 800, false);
+    GrillGrade grade =
+        new GrillGrade(
+            "Q4", verdict, 0, 0, "Q4", verdict == GrillVerdict.PERFECT, gameMove, 800, false);
     return new GrillSession.Award(grade, 100, 0, streak, firstTry);
+  }
+
+  @Test
+  void onlyTheAisOwnMoveIsCalledThat() {
+    GrillGrade grade =
+        new GrillGrade("R4", GrillVerdict.PERFECT, 0.4, 0.1, "Q4", false, false, 800, false);
+    assertEquals(
+        GrillQuips.Kind.GOOD,
+        GrillQuips.kind(new GrillSession.Award(grade, 100, 0, 1, true), true),
+        "\"That's the AI's move!\" next to a card that names another one");
   }
 
   @Test

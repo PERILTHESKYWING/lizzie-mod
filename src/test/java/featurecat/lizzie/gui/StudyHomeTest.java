@@ -69,6 +69,19 @@ class StudyHomeTest {
   }
 
   @Test
+  void aGameWithoutAnalysisIsNotCalledFreeOfCriticalMoments() {
+    BoardHistoryNode start = new BoardHistoryNode(BoardData.empty(19, 19));
+    BoardHistoryNode last = start.add(GameMovesTest.move(15, 3, true, 1));
+    desk.game.root = start;
+    desk.game.current = start;
+    home.critical(true);
+    assertEquals(StudyTexts.get("Study.noAnalysis"), home.caption().text());
+    desk.game.current = last;
+    home.critical(true);
+    assertEquals(StudyTexts.get("Study.critical.none"), home.caption().text(), "nothing follows");
+  }
+
+  @Test
   void otherKeysAndModesAreLeftAlone() {
     assertFalse(home.keyPressed(key(KeyEvent.VK_DOWN, 0)));
     assertFalse(home.keyPressed(key(KeyEvent.VK_LEFT, KeyEvent.ALT_DOWN_MASK)));
