@@ -1239,7 +1239,7 @@ public final class OpeningDatabase {
    * Has the file on the disk before anything names it: after a power cut the new name can be there
    * with nothing behind it.
    */
-  private static void sync(Path file) {
+  static void sync(Path file) {
     try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
       channel.force(true);
     } catch (IOException e) {

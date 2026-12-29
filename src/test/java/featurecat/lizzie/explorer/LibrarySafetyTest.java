@@ -123,6 +123,15 @@ class LibrarySafetyTest {
   }
 
   @Test
+  void settingsThatCannotBeReadAreKeptBeforeTheyAreWrittenOver() throws IOException {
+    String broken = "{\"foxNicknames\": \"me = other\", \"visible\": tr";
+    Files.writeString(folder.resolve(OpeningExplorerSettings.FILE), broken);
+    OpeningExplorerSettings.load(folder).save(folder);
+    assertEquals(
+        broken, Files.readString(folder.resolve(OpeningExplorerSettings.FILE + ".unreadable")));
+  }
+
+  @Test
   void openingLeavesFilesAloneThatAnotherCopyIsJustWriting() throws IOException {
     add(OpeningDatabase.open(folder), sgf("first", 1));
     Path fresh = Files.createFile(folder.resolve("seg-77.bin"));
