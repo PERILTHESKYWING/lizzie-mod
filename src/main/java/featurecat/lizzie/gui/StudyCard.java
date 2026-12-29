@@ -89,7 +89,7 @@ final class StudyCard extends JPanel {
   }
 
   private Rectangle place(Rectangle window) {
-    this.window = new Rectangle(window);
+    this.window = window;
     int height = column.heightFor(WIDTH) + 30;
     // a phone is hardly wider than the card
     int edge = Math.min(EDGE, (window.width - WIDTH) / 2);
