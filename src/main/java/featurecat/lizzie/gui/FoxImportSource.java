@@ -21,6 +21,16 @@ final class FoxImportSource implements OpeningImporter.FoxSource {
   private FoxRecordFetcher records;
   private final Map<String, FoxPlayerLookup.Account> accounts = new ConcurrentHashMap<>();
 
+  /** What Fox calls the accounts, by their UIDs. */
+  private final Map<String, String> names = new ConcurrentHashMap<>();
+
+  FoxImportSource() {}
+
+  /** For tests: asks {@code client} about accounts and lists. */
+  FoxImportSource(GetFoxRequest client) {
+    this.client = client;
+  }
+
   private synchronized GetFoxRequest client() throws IOException {
     if (client == null) client = records().accountClient();
     return client;
@@ -36,6 +46,12 @@ final class FoxImportSource implements OpeningImporter.FoxSource {
   public String findUid(String accountName) throws IOException {
     FoxPlayerLookup.Account account = account(accountName);
     return account == null ? "" : account.uid();
+  }
+
+  /** Fox may have found the account under the name in simplified characters. */
+  @Override
+  public String nick(String wanted, String uid) {
+    return names.getOrDefault(uid, wanted);
   }
 
   @Override
@@ -57,6 +73,9 @@ final class FoxImportSource implements OpeningImporter.FoxSource {
   private FoxPlayerLookup.Account lookUp(String name) throws IOException {
     try {
       GetFoxRequest.FoxUser user = client().findUser(name);
+      if (user != null && user.uid() != null && !user.username().isBlank()) {
+        names.put(user.uid(), user.username().trim());
+      }
       return user == null
           ? null
           : new FoxPlayerLookup.Account(

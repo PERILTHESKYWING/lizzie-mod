@@ -32,7 +32,7 @@ class ToolbarParameterTogglesTest {
             refreshes::incrementAndGet);
     JMenu menu = new JMenu();
     toggles.addTo(menu);
-    toggles.sync();
+    toggles.sync(null);
 
     assertEquals("激进度", menu.getItem(0).getText());
     assertEquals("广度", menu.getItem(1).getText());
@@ -52,7 +52,7 @@ class ToolbarParameterTogglesTest {
     assertEquals(2, refreshes.get());
 
     config.showPDAInMenu = true; // as the engine parameter dialog may set it
-    toggles.sync();
+    toggles.sync(null);
     assertTrue(toggles.pda.isSelected());
     assertFalse(toggles.wrn.isSelected());
   }

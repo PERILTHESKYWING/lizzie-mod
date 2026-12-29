@@ -143,7 +143,7 @@ public class Controller extends JDialog {
     if (persisted && Lizzie.config.persistedUi.optJSONArray("ctrl-position") != null) {
       JSONArray pos = Lizzie.config.persistedUi.getJSONArray("ctrl-position");
       if (pos.length() == 4) {
-        setBounds(pos.getInt(0), pos.getInt(1), pos.getInt(2), pos.getInt(3));
+        setBounds(WindowPlace.onScreen(pos, 0));
         formPersis = true;
       }
     }

@@ -364,11 +364,15 @@ public class BottomToolbar extends JPanel {
       AppleStyleSupport.installPopupStyle(moreActionsPopup);
     }
     AppleStyleSupport.applyToContainer(this);
+    ToolbarSizing.keepLabelsReadable(anaPanel, enginePkPanel);
     revalidate();
     repaint();
   }
 
-  private int componentWidth(Component component) {
+  /** Navigation controls a narrow window has no room for, see {@link BottomToolbarNavigation}. */
+  private List<Component> leftOutOfNavigation;
+
+  int componentWidth(Component component) {
     if (component == null) {
       return 0;
     }
@@ -1339,7 +1343,8 @@ public class BottomToolbar extends JPanel {
     liveButton.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            yike.show(buttonPane, yike.getX(), yike.getY() - yike.getHeight());
+            JButton from = liveButton.isShowing() ? liveButton : moreActionsButton;
+            yike.show(from, 0, -yike.getPreferredSize().height);
           }
         });
 
@@ -2255,16 +2260,14 @@ public class BottomToolbar extends JPanel {
       JSONArray pos = Lizzie.config.persistedUi.getJSONArray("toolbar-parameter");
       if (pos.getInt(0) >= 0) {
         this.txtFirstAnaMove.setText(String.valueOf(pos.getInt(0)));
-      }
+      } else this.txtFirstAnaMove.setText("");
       if (pos.getInt(1) > 0) {
         this.txtLastAnaMove.setText(String.valueOf(pos.getInt(1)));
       }
-      if (pos.getInt(2) > 0) {
-        this.chkAnaTime.setSelected(true);
-      }
+      this.chkAnaTime.setSelected(pos.getInt(2) > 0);
       if (pos.getInt(3) > 0) {
         this.txtAnaTime.setText(String.valueOf(pos.getInt(3)));
-      }
+      } else this.txtAnaTime.setText("");
       if (pos.getInt(4) > 0) {
         this.chkAnaAutoSave.setSelected(true);
       } else this.chkAnaAutoSave.setSelected(false);
@@ -2280,15 +2283,9 @@ public class BottomToolbar extends JPanel {
       if (pos.getInt(8) > 0) {
         this.txtAnaFirstPlayouts.setText(String.valueOf(pos.getInt(8)));
       }
-      if (pos.getInt(9) > 0) {
-        this.chkAutoPlayBlack.setSelected(true);
-      }
-      if (pos.getInt(10) > 0) {
-        this.chkAutoPlayWhite.setSelected(true);
-      }
-      if (pos.getInt(11) > 0) {
-        this.chkAutoPlayTime.setSelected(true);
-      }
+      this.chkAutoPlayBlack.setSelected(pos.getInt(9) > 0);
+      this.chkAutoPlayWhite.setSelected(pos.getInt(10) > 0);
+      this.chkAutoPlayTime.setSelected(pos.getInt(11) > 0);
       if (pos.getInt(12) > 0) {
         this.txtAutoPlayTime.setText(String.valueOf(pos.getInt(12)));
       }
@@ -2355,6 +2352,7 @@ public class BottomToolbar extends JPanel {
         txtenginePkTime.setEnabled(true);
         txtenginePkTimeWhite.setEnabled(true);
       } else {
+        this.chkenginePkTime.setSelected(false);
         txtenginePkTime.setEnabled(false);
         txtenginePkTimeWhite.setEnabled(false);
       }
@@ -4325,6 +4323,7 @@ public class BottomToolbar extends JPanel {
   }
 
   public void reSetButtonLocation() {
+    if (leftOutOfNavigation != null) leftOutOfNavigation.forEach(c -> c.setVisible(true));
     setButtonVisiable();
     int w = Math.max(getWidth(), Lizzie.frame.getWidth());
     if (Lizzie.leelaz == null || !Lizzie.leelaz.isKatago) {
@@ -4362,7 +4361,6 @@ public class BottomToolbar extends JPanel {
     List<JButton> rightOptional = visibleButtons(finalScore, clearButton, deleteMove);
 
     int leftStart = TOOLBAR_SIDE_PADDING + (showDetail ? 32 : 0);
-    int centerWidth = measureComponents(centerComponents, TOOLBAR_BUTTON_GAP);
     int overflowWidth = componentWidth(moreActionsButton) + TOOLBAR_BUTTON_GAP;
     List<JButton> overflowButtons = new ArrayList<>();
 
@@ -4404,6 +4402,16 @@ public class BottomToolbar extends JPanel {
       int rightEdge = w - TOOLBAR_SIDE_PADDING - (reserveOverflow ? overflowWidth : 0);
       int minCenterStart =
           leftStart + measureComponents(leftPrimary, TOOLBAR_BUTTON_GAP) + TOOLBAR_BUTTON_GAP * 2;
+      List<Component> navigation =
+          BottomToolbarNavigation.fitting(
+              this, centerComponents, rightEdge - minCenterStart, TOOLBAR_BUTTON_GAP);
+      leftOutOfNavigation = new ArrayList<>(centerComponents);
+      leftOutOfNavigation.removeAll(navigation);
+      for (Component left : leftOutOfNavigation) {
+        left.setVisible(false);
+        if (left instanceof JButton button && button != gotomove) overflowButtons.add(button);
+      }
+      int centerWidth = measureComponents(navigation, TOOLBAR_BUTTON_GAP);
       int maxCenterStart =
           rightEdge
               - measureComponents(rightPrimary, TOOLBAR_BUTTON_GAP)
@@ -4424,7 +4432,7 @@ public class BottomToolbar extends JPanel {
       int rightLimit = centerStart + centerWidth + TOOLBAR_BUTTON_GAP;
       layoutRightButtonsPrioritized(
           rightPrimary, rightOptional, rightEdge, 0, rightLimit, overflowButtons);
-      layoutCenteredComponents(centerComponents, centerStart, 0);
+      layoutCenteredComponents(navigation, centerStart, 0);
 
       if (!reserveOverflow && overflowButtons.isEmpty()) {
         break;
@@ -4480,28 +4488,4 @@ public class BottomToolbar extends JPanel {
     yike.setVisible(true);
     yike.setVisible(false);
   }
-
-  //  public void setFontSize(int fontSize) {
-  //    Font smallFont = new Font(Config.sysDefaultFontName, Font.PLAIN, fontSize);
-  //    deleteMove.setFont(smallFont);
-  //    share.setFont(smallFont);
-  //    badMoves.setFont(smallFont);
-  //    liveButton.setFont(smallFont);
-  //    clearButton.setFont(smallFont);
-  //    gotomove.setFont(smallFont);
-  //    savefile.setFont(smallFont);
-  //    openfile.setFont(smallFont);
-  //    kataEstimate.setFont(smallFont);
-  //    analyse.setFont(smallFont);
-  //    heatMap.setFont(smallFont);
-  //    backMain.setFont(smallFont);
-  //    setMain.setFont(smallFont);
-  //    batchOpen.setFont(smallFont);
-  //    refresh.setFont(smallFont);
-  //    tryPlay.setFont(smallFont);
-  //    analyzeList.setFont(smallFont);
-  //    move.setFont(smallFont);
-  //    coords.setFont(smallFont);
-  //    autoPlay.setFont(smallFont);
-  //  }
 }

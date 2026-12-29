@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.fox.FoxLiveSession;
 import featurecat.lizzie.util.Utils;
 import java.util.ResourceBundle;
 
@@ -23,13 +24,14 @@ final class TopBarActions {
     bar.add(button(bundle, "TopBar.theme", () -> frame.openConfigDialog2(1)));
   }
 
-  /** Opens Grill Me, or says why not while an AI Coach game runs. */
+  /** Opens Grill Me, or says why not while a game runs. */
   static void openGrillMe(LizzieFrame frame) {
     if (frame.grillMePanel == null) return;
     if (frame.hasActiveHumanSlGame()) {
       Utils.showMsg(GrillMePanel.text("GrillMe.coachActive", "Finish the AI Coach game first."));
       return;
     }
+    if (FoxLiveSession.rejectOrdinaryMutation() || GameEditGuard.gameFirst()) return;
     frame.grillMePanel.open();
   }
 

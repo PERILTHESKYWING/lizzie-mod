@@ -189,6 +189,8 @@ PY_COMPILE_FILES = (
     "scripts/test_build_katago_source.py",
     "scripts/katago_asset_catalog.py",
     "scripts/test_katago_asset_catalog.py",
+    "scripts/downloads.py",
+    "scripts/test_downloads.py",
     "scripts/sync_upstream.py",
     "scripts/test_sync_upstream.py",
     "scripts/keep_prs_mergeable.py",
@@ -289,6 +291,7 @@ DIRECT_PYTHON_TESTS = (
 )
 
 UNITTEST_MODULES = (
+    "scripts.test_downloads",
     "scripts.test_sync_upstream",
     "scripts.test_keep_prs_mergeable",
     "scripts.test_prefer_ubuntu_apt_mirror",
@@ -315,6 +318,8 @@ BASH_SYNTAX_FILES = (
     "scripts/package_macos_dmg.sh",
     "scripts/validate_macos_dmg_layout.sh",
     "scripts/package_release.sh",
+    "scripts/cpu_network.sh",
+    "scripts/try_mac_download.sh",
     "scripts/package_windows_exe.sh",
     "scripts/run_jfr_benchmark.sh",
     "scripts/run_local_ci.sh",

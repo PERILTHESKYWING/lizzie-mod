@@ -1,10 +1,12 @@
 package featurecat.lizzie.gui;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +31,18 @@ public final class SaveSlots {
   /** A quick save, or with {@code auto} the game kept at exit (1) and while the app runs (2). */
   File file(boolean auto, int index, String extension) {
     return new File(folder, (auto ? "autoGame" : "game") + index + "." + extension);
+  }
+
+  /** The board of a saved game, or null when its picture is gone or cannot be read. */
+  BufferedImage picture(boolean auto, int index) {
+    File file = file(auto, index, "bmp");
+    if (!file.isFile()) return null;
+    try {
+      return ImageIO.read(file);
+    } catch (IOException | RuntimeException e) {
+      LOG.info("the picture {} cannot be read", file, e);
+      return null;
+    }
   }
 
   /** Takes over the quick saves an older version left in the folder it was started from. */

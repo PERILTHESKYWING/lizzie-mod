@@ -36,9 +36,11 @@ class MoveReviewerTest {
   private final ScriptedEngine engine = new ScriptedEngine();
   private final List<String> changes = new ArrayList<>();
   private boolean inGame = true;
+  private String terms = "7.5 chinese";
   private final DirectExecutor worker = new DirectExecutor();
   private final MoveReviewer reviewer =
-      new MoveReviewer(engine, node -> inGame, () -> changes.add("changed"), Runnable::run, worker);
+      new MoveReviewer(
+          engine, node -> inGame, () -> terms, () -> changes.add("changed"), Runnable::run, worker);
 
   private static BoardHistoryNode node(int moveNumber) {
     BoardData data = BoardData.empty(19, 19);
@@ -92,6 +94,25 @@ class MoveReviewerTest {
     assertEquals(List.of("10@400", "11@200"), engine.calls);
     assertEquals(Duration.ofMillis(800), engine.lastTime);
     assertEquals(MoveVerdict.BLUNDER, feedback.verdict());
+  }
+
+  @Test
+  void anotherKomiInTheMiddleOfTheGameIsNotAMistakeOfTheNextMove() throws Exception {
+    BoardHistoryNode turn = node(10);
+    BoardHistoryNode after = node(11);
+    engine.reviews.put(turn, TURN);
+    reviewer.playerToMove(turn);
+
+    terms = "27.5 chinese"; // Black, to move, is now 20 points worse off in every position
+    engine.reviews.put(
+        turn,
+        new PositionReview(
+            -19.6, 12.0, List.of(new PositionReview.Candidate("Q16", 300, -19.5)), Map.of()));
+    engine.reviews.put(after, new PositionReview(19.5, 11.0, List.of(), Map.of()));
+    MoveFeedback feedback = reviewer.judge(turn, after, "R16").get().orElseThrow();
+
+    assertEquals(List.of("10@400", "10@400", "11@200"), engine.calls);
+    assertFalse(feedback.verdict().isMistake(), "both positions are seen with the new komi");
   }
 
   @Test
@@ -203,7 +224,12 @@ class MoveReviewerTest {
     List<Runnable> queued = new ArrayList<>();
     MoveReviewer delayed =
         new MoveReviewer(
-            engine, ignored -> true, () -> changes.add("changed"), queued::add, worker);
+            engine,
+            ignored -> true,
+            () -> terms,
+            () -> changes.add("changed"),
+            queued::add,
+            worker);
     delayed.playerToMove(turn);
     assertEquals(1, queued.size());
     assertNull(delayed.currentReview(turn), "the event owner has not accepted the result yet");
@@ -223,7 +249,12 @@ class MoveReviewerTest {
     List<Runnable> queued = new ArrayList<>();
     MoveReviewer delayed =
         new MoveReviewer(
-            engine, ignored -> true, () -> changes.add("changed"), queued::add, worker);
+            engine,
+            ignored -> true,
+            () -> terms,
+            () -> changes.add("changed"),
+            queued::add,
+            worker);
     var completed = delayed.judge(turn, node(11), "D4");
     assertTrue(completed.get().isPresent(), "the worker result still completes independently");
     assertEquals(1, queued.size());
@@ -244,7 +275,12 @@ class MoveReviewerTest {
     List<Runnable> queued = new ArrayList<>();
     MoveReviewer delayed =
         new MoveReviewer(
-            engine, ignored -> true, () -> changes.add("changed"), queued::add, worker);
+            engine,
+            ignored -> true,
+            () -> terms,
+            () -> changes.add("changed"),
+            queued::add,
+            worker);
     try {
       delayed.playerToMove(turn);
       assertTrue(changes.isEmpty());

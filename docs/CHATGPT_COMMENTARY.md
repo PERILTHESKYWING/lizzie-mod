@@ -21,8 +21,6 @@ ChatGPT 登录通过系统浏览器完成，软件不收集密码；登录并授
 最大 `max`、极限 `ultra`；本地化名称旁保留标准标识，不会为模型补上不支持的档位。
 思考越深入，通常等待越久，也可能消耗更多套餐额度；每个账号与模型分别记住选择。
 
-![模型与默认思考深度（测试账号）](qa/chatgpt-windows-20261001/default-effort-zh-CN.png)
-
 两种方式分别保留配置，切换不会清除另一种方式的凭据，也不会自动切换计费方式。
 KataGo 仍负责棋局计算，ChatGPT 只根据分析证据讲解；套餐资格和共享额度以 OpenAI 为准。
 额度不足时点击 **管理用量**。安全存储不可用时只保持本次会话，关闭后需要重新登录。
@@ -42,8 +40,6 @@ KataGo 仍负责棋局计算，ChatGPT 只根据分析证据讲解；套餐资�
 左侧 **讲解偏好** 单独设置棋力水平、风格、术语密度、讲解节奏和变化细节，
 同时适用于两种连接方式。无需先登录，即可点击 **保存偏好**；这不会保存或改动
 连接页尚未提交的服务地址和密钥，窗口继续保留，方便返回连接页。
-
-![独立讲解偏好页](qa/chatgpt-settings/zh-CN-preferences.png)
 
 ## Choosing a connection
 
@@ -194,11 +190,6 @@ The legacy CLI compatibility test is separately opt-in (`-Dlizzie.test.legacyKey
 because authorizing a legacy writer's entry may legitimately require macOS interaction.
 Do not mark real authorization/inference or Windows acceptance passed without corresponding
 evidence. This feature does not submit an app to OpenAI's directory or publish a release.
-
-See the [October 1 user-flow regression report](qa/chatgpt-ux-20261001.md) for current screenshots,
-reproduced failures, recovery checks and platform limits.
-See the [commentary-flow audit](qa/commentary-flow-20261001.md) for generation, follow-up,
-cancellation, SGF write-back and novice-user improvements.
 
 ## Official references
 

@@ -68,6 +68,10 @@ final class HighlightsTool implements StudyTool {
   private final Timer lookLater;
 
   private BoardHistoryNode root;
+
+  /** The game the film is of. */
+  private BoardHistoryNode filmed;
+
   private List<BoardHistoryNode> nodes = List.of();
   private final Map<Moment, StudyMoveRow> rows = new IdentityHashMap<>();
   private Reel reel;
@@ -140,12 +144,14 @@ final class HighlightsTool implements StudyTool {
     List<Moment> moments = Moment.of(scenes);
     ProblemListSnapshot problems = desk.game().problems();
     boolean running = problems != null && problems.analysisRunning;
-    boolean analysed = scenes.stream().anyMatch(s -> !Double.isNaN(s.lead()));
-    String state = running + " " + analysed + " " + scenes.size() + " " + moments;
-    if (state.equals(seen)) return;
+    long known = scenes.stream().filter(s -> !Double.isNaN(s.lead())).count();
+    // Looked at here and there: that says nothing about the whole game.
+    boolean partial = 2 * known < scenes.size();
+    String state = running + " " + partial + " " + scenes.size() + " " + moments;
+    if (state.equals(seen) && root == filmed) return;
     seen = state;
-    said.setText("");
-    boolean ready = analysed && !running && !moments.isEmpty();
+    boolean ready = known > 0 && !running && !moments.isEmpty();
+    if (!ready || root != filmed) said.setText("");
     preview.setVisible(ready);
     buttons.setVisible(ready);
     list.clear();
@@ -156,18 +162,21 @@ final class HighlightsTool implements StudyTool {
       preview.stop();
       reel = null;
       if (running) notice.show(StudyTexts.get("Study.analysing"));
-      else if (analysed) notice.show(StudyTexts.get("Study.reel.none"));
-      else {
-        notice.show(
-            StudyTexts.get("Study.noAnalysis"),
-            StudyTexts.get("Study.analyse"),
-            () -> {
-              desk.game().analyseGame();
-              boardChanged();
-            });
-      }
+      else if (!partial) notice.show(StudyTexts.get("Study.reel.none"));
     }
+    if (partial && !running) offerAnalysis();
+    filmed = root;
     StudyPanel.refresh(list);
+  }
+
+  private void offerAnalysis() {
+    notice.show(
+        StudyTexts.get("Study.noAnalysis"),
+        StudyTexts.get("Study.analyse"),
+        () -> {
+          desk.game().analyseGame();
+          boardChanged();
+        });
   }
 
   private void show(List<Scene> scenes, List<Moment> moments) {
@@ -190,7 +199,9 @@ final class HighlightsTool implements StudyTool {
       list.put(row, 2);
       rows.put(moment, row);
     }
-    preview.show(reel, painter);
+    // While KataGo thinks on, the same film goes on with new numbers.
+    if (root == filmed) preview.change(reel, painter);
+    else preview.show(reel, painter);
   }
 
   /** Lights up the row of the moment that is running. */
@@ -227,6 +238,8 @@ final class HighlightsTool implements StudyTool {
 
   private void copy() {
     make(
+        reel,
+        painter,
         folder.resolve(fileName()),
         file -> {
           outlet.copy(file);
@@ -235,11 +248,15 @@ final class HighlightsTool implements StudyTool {
   }
 
   private void save() {
+    Reel film = reel; // the board may show another game once the place is chosen
+    ReelPainter own = painter;
     outlet
         .saveAs(fileName())
         .ifPresent(
             to ->
                 make(
+                    film,
+                    own,
                     to,
                     file ->
                         said.setText(
@@ -251,9 +268,7 @@ final class HighlightsTool implements StudyTool {
     return names.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim() + ".gif";
   }
 
-  private void make(Path target, Consumer<Path> done) {
-    Reel film = reel;
-    ReelPainter own = painter;
+  private void make(Reel film, ReelPainter own, Path target, Consumer<Path> done) {
     own.prepare(film, WIDTH);
     said.setText(StudyTexts.get("Study.reel.making"));
     copy.setEnabled(false);
@@ -272,12 +287,20 @@ final class HighlightsTool implements StudyTool {
                     () -> {
                       copy.setEnabled(true);
                       save.setEnabled(true);
-                      if (failure == null) done.accept(target);
-                      else {
-                        Throwable cause = failure.getCause() == null ? failure : failure.getCause();
-                        said.setText(StudyTexts.get("Study.failed", cause.getLocalizedMessage()));
+                      try {
+                        if (failure != null) said.setText(why(failure, target));
+                        else done.accept(target);
+                      } catch (IllegalStateException e) { // another program holds the clipboard
+                        said.setText(StudyTexts.get("Study.fox.failed", e.getLocalizedMessage()));
                       }
                     }));
+  }
+
+  private static String why(Throwable failure, Path target) {
+    Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+    return cause instanceof IOException
+        ? StudyTexts.get("Study.reel.failed", target.toAbsolutePath().getParent())
+        : StudyTexts.get("Study.fox.failed", cause);
   }
 
   /** Paints the film into {@code target}; the file is there only once it is complete. */

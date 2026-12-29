@@ -75,9 +75,9 @@ final class StudyHome {
     window.add(desk.drawing(), Integer.valueOf(12));
     window.add(panel, Integer.valueOf(13));
     window.add(caption, Integer.valueOf(14));
-    window.add(myGames.card(), Integer.valueOf(14));
-    window.add(alerts.card(), Integer.valueOf(14));
-    window.add(ghosts.card(), Integer.valueOf(14));
+    List<StudyCard> cards = List.of(myGames.card(), alerts.card(), ghosts.card());
+    for (StudyCard card : cards) window.add(card, Integer.valueOf(14));
+    desk.onRoom(() -> cards.forEach(card -> card.follow(desk.window())));
     phone.begin();
     desk.beginProgress();
   }
@@ -213,7 +213,9 @@ final class StudyHome {
     if (desk.boardTaken() || game.current() == null) return;
     Optional<CriticalMoments.Moment> moment = CriticalMoments.next(game.current(), forward);
     if (moment.isEmpty()) {
-      say(StudyTexts.get(forward ? "Study.critical.none" : "Study.critical.noneBefore"));
+      boolean unknown = CriticalMoments.isUnknown(game.current(), forward);
+      String none = forward ? "Study.critical.none" : "Study.critical.noneBefore";
+      say(StudyTexts.get(unknown ? "Study.noAnalysis" : none));
       return;
     }
     thinkFirst.reveal();

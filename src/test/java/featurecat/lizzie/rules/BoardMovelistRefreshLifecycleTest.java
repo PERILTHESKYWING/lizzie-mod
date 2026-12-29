@@ -1,12 +1,18 @@
 package featurecat.lizzie.rules;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.MoveData;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -100,6 +106,67 @@ class BoardMovelistRefreshLifecycleTest {
       board.releaseFirstUpdate.countDown();
       Lizzie.board = previousBoard;
     }
+  }
+
+  @Test
+  void aForkTellsAboutTheNextMoveOfTheLineShown() throws Exception {
+    Board previousBoard = Lizzie.board;
+    Config previousConfig = Lizzie.config;
+    CountDownLatch completed = new CountDownLatch(1);
+    try {
+      Lizzie.config = allocate(Config.class);
+      Board board = allocate(Board.class);
+      BoardHistoryList history = singleNodeHistory();
+      Lizzie.board = board;
+      history.add(analysedMove(3, 3, Stone.BLACK, 1, 50));
+      BoardHistoryNode fork = history.getCurrentHistoryNode();
+      BoardHistoryNode played = fork.addAtLast(analysedMove(15, 3, Stone.WHITE, 2, 55));
+      BoardHistoryNode tried = fork.addAtLast(analysedMove(9, 9, Stone.WHITE, 2, 90));
+      board.setHistory(history);
+
+      // Every position has the same number of visits, as after a quick analysis of all branches.
+      board.setMovelistAll(completed::countDown);
+      assertTrue(completed.await(2, TimeUnit.SECONDS));
+      assertArrayEquals(new int[] {15, 3}, fork.nodeInfo.coords, "from the fork: the game's move");
+      assertEquals(-5, fork.nodeInfo.diffWinrate, 1e-9);
+
+      board.updateMovelist(tried);
+      assertArrayEquals(new int[] {9, 9}, fork.nodeInfo.coords, "in the branch: the move tried");
+      assertEquals(-40, fork.nodeInfo.diffWinrate, 1e-9);
+
+      board.updateMovelist(played);
+      assertArrayEquals(new int[] {15, 3}, fork.nodeInfo.coords, "back in the game: its move");
+      assertEquals(-5, fork.nodeInfo.diffWinrate, 1e-9);
+      assertEquals(-5, fork.nodeInfoMain.diffWinrate, 1e-9);
+    } finally {
+      Lizzie.board = previousBoard;
+      Lizzie.config = previousConfig;
+    }
+  }
+
+  /** A move after which {@code winrate} is what the side to move has. */
+  private static BoardData analysedMove(int x, int y, Stone color, int number, double winrate) {
+    Stone[] stones = new Stone[Board.boardWidth * Board.boardHeight];
+    Arrays.fill(stones, Stone.EMPTY);
+    int[] moves = new int[stones.length];
+    BoardData data =
+        BoardData.move(
+            stones,
+            new int[] {x, y},
+            color,
+            color == Stone.WHITE,
+            new Zobrist(),
+            number,
+            moves,
+            0,
+            0,
+            winrate,
+            32);
+    MoveData best = new MoveData();
+    best.coordinate = "K10";
+    best.playouts = 32;
+    data.bestMoves = new ArrayList<>(List.of(best));
+    return data;
   }
 
   private static TrackingBoard trackingBoard(BoardHistoryList history) throws Exception {

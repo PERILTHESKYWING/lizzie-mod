@@ -6,6 +6,7 @@ import featurecat.lizzie.analysis.gtp.GtpKomi;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONObject;
 
 public class AnalysisRequestBuilder {
@@ -39,6 +40,7 @@ public class AnalysisRequestBuilder {
     request.put("boardYSize", Board.boardHeight);
     ArrayList<String[]> moveList =
         AnalysisEngine.collectHistoryActions(analyzeNode, snapshotAnchor);
+    giveTurn(moveList, analyzeNode.getData().blackToPlay);
     ArrayList<Integer> moveTurns = new ArrayList<Integer>();
     moveTurns.add(moveList.size());
     request.put("moves", moveList);
@@ -47,6 +49,19 @@ public class AnalysisRequestBuilder {
     overrideSettings.put("reportAnalysisWinratesAs", "SIDETOMOVE");
     request.put("overrideSettings", overrideSettings);
     return request;
+  }
+
+  /**
+   * KataGo takes the side after the last move for the one to play. Where the board says otherwise
+   * (one side played twice in a row, as with handicap stones put down as moves, or the user changed
+   * the turn) the other side has passed.
+   */
+  private static void giveTurn(List<String[]> moves, boolean black) {
+    if (moves.isEmpty()) return; // the request names the first player then
+    String side = black ? "B" : "W";
+    if (moves.get(moves.size() - 1)[0].equals(side)) {
+      moves.add(new String[] {black ? "W" : "B", "pass"});
+    }
   }
 
   /**

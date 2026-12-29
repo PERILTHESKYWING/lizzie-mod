@@ -1,17 +1,12 @@
 package featurecat.lizzie.explorer;
 
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.Charset;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.mozilla.universalchardet.UniversalDetector;
 
 /**
  * A minimal, side-effect free SGF reader used only for building the opening index.
@@ -77,45 +72,19 @@ public final class SgfReader {
     }
   }
 
-  private static final Pattern CHARSET = Pattern.compile("CA\\[([^\\]]{1,40})\\]");
+  /** The start of a game: its root node says the size of the board, or what kind of file it is. */
+  private static final Pattern ROOT =
+      Pattern.compile(
+          "\\(\\s*;[^();\\[]*(?:\\[[^\\]]*\\][^();\\[]*)*?(?<![A-Z])(?:GM|FF|SZ)\\s*\\[");
 
   private final String text;
   private int pos;
 
+  /** The text may end anywhere. */
+  private boolean breaksOff;
+
   private SgfReader(String text) {
     this.text = text;
-  }
-
-  /** Decodes SGF bytes: the CA property first, then strict UTF-8, then charset detection. */
-  public static String decode(byte[] data) {
-    String head = new String(data, 0, Math.min(data.length, 4096), StandardCharsets.ISO_8859_1);
-    Matcher m = CHARSET.matcher(head);
-    if (m.find()) {
-      try {
-        return new String(data, Charset.forName(m.group(1).trim()));
-      } catch (RuntimeException ignored) {
-        // unknown charset name: fall through to detection
-      }
-    }
-    try {
-      return StandardCharsets.UTF_8
-          .newDecoder()
-          .onMalformedInput(CodingErrorAction.REPORT)
-          .onUnmappableCharacter(CodingErrorAction.REPORT)
-          .decode(ByteBuffer.wrap(data))
-          .toString();
-    } catch (CharacterCodingException notUtf8) {
-      UniversalDetector detector = new UniversalDetector(null);
-      detector.handleData(data, 0, data.length);
-      detector.dataEnd();
-      String detected = detector.getDetectedCharset();
-      try {
-        if (detected != null) return new String(data, Charset.forName(detected));
-      } catch (RuntimeException ignored) {
-        // fall back below
-      }
-      return new String(data, StandardCharsets.ISO_8859_1);
-    }
   }
 
   /**
@@ -137,6 +106,51 @@ public final class SgfReader {
     return games;
   }
 
+  /**
+   * Like {@link #parse(String)}, but a game that cannot be read does not cost the others, and one
+   * that breaks off, such as the last one of a file that was cut short, is kept as far as it goes.
+   *
+   * @param broken hears of each game that could not be read
+   */
+  static List<Node> parseEach(String text, Consumer<IllegalArgumentException> broken) {
+    SgfReader reader = new SgfReader(text);
+    List<Node> games = new ArrayList<>();
+    while (true) {
+      int start = text.indexOf('(', reader.pos);
+      if (start < 0) return games;
+      reader.pos = start + 1;
+      reader.skipWhitespace();
+      if (!text.startsWith(";", reader.pos) && !text.startsWith("(", reader.pos)) continue;
+      reader.pos = start;
+      Node root;
+      try {
+        root = reader.readTree(0);
+      } catch (IllegalArgumentException e) {
+        Matcher next = ROOT.matcher(text);
+        int end = next.find(start + 1) ? next.start() : text.length();
+        root = beginning(text.substring(start, end));
+        if (root == null) broken.accept(e);
+        reader.pos = end;
+      }
+      if (root != null) games.add(root);
+    }
+  }
+
+  /** A game that breaks off, as far as it goes; null without a move or when more is wrong. */
+  private static Node beginning(String text) {
+    SgfReader reader = new SgfReader(text);
+    reader.breaksOff = true;
+    try {
+      Node root = reader.readTree(0);
+      for (Node n = root; n != null; n = n.children.isEmpty() ? null : n.children.get(0)) {
+        if (n.has("B") || n.has("W")) return root;
+      }
+      return null;
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
+  }
+
   /** Reads "( sequence subtrees )" and returns the first node of the sequence. */
   private Node readTree(int depth) {
     if (depth > 1_000) throw new IllegalArgumentException("SGF nesting too deep");
@@ -145,6 +159,7 @@ public final class SgfReader {
     Node last = null;
     while (true) {
       skipWhitespace();
+      if (pos >= text.length() && breaksOff) return first;
       if (pos >= text.length()) throw new IllegalArgumentException("Unterminated SGF tree");
       char c = text.charAt(pos);
       if (c == ';') {
@@ -191,14 +206,17 @@ public final class SgfReader {
       skipWhitespace();
       boolean any = false;
       while (pos < text.length() && text.charAt(pos) == '[') {
-        node.add(id.toString(), readValue());
+        String value = readValue();
+        if (value != null) node.add(id.toString(), value);
         any = true;
         skipWhitespace();
       }
+      if (!any && pos >= text.length() && breaksOff) return node;
       if (!any) throw new IllegalArgumentException("Property without value at " + idStart);
     }
   }
 
+  /** A value, or null when the text breaks off in it. */
   private String readValue() {
     expect('[');
     StringBuilder value = new StringBuilder();
@@ -219,6 +237,7 @@ public final class SgfReader {
         value.append(c);
       }
     }
+    if (breaksOff) return null;
     throw new IllegalArgumentException("Unterminated property value");
   }
 

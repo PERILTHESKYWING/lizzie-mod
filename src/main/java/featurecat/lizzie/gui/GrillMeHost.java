@@ -38,6 +38,11 @@ interface GrillMeHost {
   /** Whether the analysis engine is loaded. */
   boolean engineReady();
 
+  /** Whether no engine runs at all, so that waiting for a search is no use. */
+  default boolean engineOff() {
+    return false;
+  }
+
   /** Makes sure the engine analyses the position shown; remembers whether it had to start it. */
   void keepAnalysing();
 
@@ -63,6 +68,11 @@ interface GrillMeHost {
 
   /** Whether an AI Coach game owns the board. */
   boolean coachActive();
+
+  /** Whether any game is being played on the board, so that a round has to wait for its end. */
+  default boolean gameOnBoard() {
+    return coachActive();
+  }
 
   /**
    * The first answer to a puzzle was judged.

@@ -57,7 +57,6 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual({"a.java": 10}, out["max_lines"])
 
     def test_only_known_files_are_resolved_automatically(self):
-        self.assertTrue(sync_upstream.auto_resolvable("CHANGELOG.md"))
         self.assertTrue(sync_upstream.auto_resolvable("CLAUDE.md"))
         self.assertTrue(
             sync_upstream.auto_resolvable("src/main/resources/l10n/DisplayStrings_zh_TW.properties")
@@ -103,7 +102,7 @@ class MergeTest(unittest.TestCase):
     def run_git(self, cwd, *args):
         subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
 
-    def make_repos(self, ours_change, theirs_change, path="CHANGELOG.md"):
+    def make_repos(self, ours_change, theirs_change, path="CLAUDE.md"):
         root = tempfile.mkdtemp()
         up = os.path.join(root, "up")
         os.makedirs(up)
@@ -139,14 +138,20 @@ class MergeTest(unittest.TestCase):
         )
         return dict(line.split("=", 1) for line in out.stdout.split() if "=" in line)
 
-    def test_adjacent_changelog_entries_merge(self):
+    def test_lines_added_next_to_each_other_merge(self):
         up, mod = self.make_repos("- mod entry\n", "- upstream entry\n")
         self.assertEqual("merged", self.merge(up, mod)["status"])
-        with open(os.path.join(mod, "CHANGELOG.md")) as f:
+        with open(os.path.join(mod, "CLAUDE.md")) as f:
             text = f.read()
         self.assertIn("- mod entry", text)
         self.assertIn("- upstream entry", text)
         self.assertEqual("up-to-date", self.merge(up, mod)["status"])
+
+    def test_the_changelog_stays_the_mods(self):
+        up, mod = self.make_repos("- mod entry\n", "- upstream entry\n", path="CHANGELOG.md")
+        self.assertEqual("merged", self.merge(up, mod)["status"])
+        with open(os.path.join(mod, "CHANGELOG.md")) as f:
+            self.assertEqual("# Log\n\n- mod entry\nbase\n", f.read())
 
     def test_workflow_changes_are_left_to_a_person(self):
         up, mod = self.make_repos("- mod entry\n", "- upstream entry\n")
@@ -172,6 +177,93 @@ class MergeTest(unittest.TestCase):
             ["git", "status", "--porcelain"], cwd=mod, capture_output=True, text=True
         ).stdout
         self.assertEqual("", status.strip(), "an aborted sync leaves the checkout clean")
+
+    def put(self, repo, files, message):
+        """Commits files (path to text; None removes the file)."""
+        for path, text in files.items():
+            full = os.path.join(repo, path)
+            if text is None:
+                os.remove(full)
+                continue
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w") as f:
+                f.write(text)
+        self.run_git(repo, "add", "-A")
+        self.run_git(repo, "commit", "-qm", message)
+
+    def make_repos_with_documents(self):
+        """An original whose page and guides the mod replaced or removed."""
+        up, mod = self.make_repos("- mod entry\n", "- upstream entry\n")
+        self.put(
+            up,
+            {
+                "README.md": "The original's page\n",
+                "docs/INSTALL GUIDE.md": "Get it from the original\n",
+                "docs/BUILD.md": "one\ntwo\nthree\nfour\nfive\n",
+                "scripts/build.sh": "echo build\n",
+            },
+            "papers",
+        )
+        self.assertEqual("merged", self.merge(up, mod)["status"])
+        self.put(mod, {"README.md": "The original's page\n", "docs/INSTALL GUIDE.md": "x\n",
+                       "docs/BUILD.md": "one\ntwo\nthree\nfour\nfive\n"}, "as it was taken over")
+        self.put(mod, {"README.md": "The mod's page\n", "docs/INSTALL GUIDE.md": None}, "cleaned")
+        return up, mod
+
+    def files(self, repo):
+        out = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True)
+        return out.stdout.splitlines()
+
+    def test_the_originals_papers_do_not_come_back(self):
+        up, mod = self.make_repos_with_documents()
+        self.put(
+            up,
+            {
+                "README.md": "The original's new page\n",
+                "docs/INSTALL GUIDE.md": "Get it from somewhere else\n",
+                "docs/qa/new.md": "checked today\n",
+                "docs/BUILD.md": "one\ntwo\nthree\nfour\nfive and a half\n",
+                ".github/release-notes/next-1.md": "notes\n",
+                "scripts/build.sh": "echo better\n",
+            },
+            "more papers",
+        )
+        self.assertEqual("merged", self.merge(up, mod)["status"])
+        files = self.files(mod)
+        for gone in ("INSTALL GUIDE", "docs/qa", "release-notes"):
+            self.assertFalse([f for f in files if gone in f], files)
+        with open(os.path.join(mod, "README.md")) as f:
+            self.assertEqual("The mod's page\n", f.read())
+        with open(os.path.join(mod, "scripts", "build.sh")) as f:
+            self.assertEqual("echo better\n", f.read(), "the program itself is still merged")
+        with open(os.path.join(mod, "docs", "BUILD.md")) as f:
+            self.assertIn("and a half", f.read(), "a guide the mod kept is merged as before")
+        self.assertEqual("up-to-date", self.merge(up, mod)["status"])
+
+    def test_a_guide_both_sides_changed_stays_as_the_mod_wrote_it(self):
+        up, mod = self.make_repos_with_documents()
+        self.put(mod, {"docs/BUILD.md": "one\ntwo\nthree\nfour\nour five\n"}, "ours")
+        self.put(up, {"docs/BUILD.md": "one\ntwo\nthree\nfour\ntheir five\n"}, "theirs")
+        self.assertEqual("merged", self.merge(up, mod)["status"])
+        with open(os.path.join(mod, "docs", "BUILD.md")) as f:
+            self.assertIn("our five", f.read())
+
+    def test_new_papers_are_left_out_of_a_merge_without_conflicts(self):
+        up, mod = self.make_repos_with_documents()
+        self.put(up, {"docs/ROADMAP.md": "later\n", "Main.java": "class Main {}\n"}, "news")
+        self.assertEqual("merged", self.merge(up, mod)["status"])
+        files = self.files(mod)
+        self.assertIn("Main.java", files)
+        self.assertNotIn("docs/ROADMAP.md", files)
+        self.assertEqual("up-to-date", self.merge(up, mod)["status"])
+
+    def test_code_removed_here_and_changed_there_still_stops_the_sync(self):
+        up, mod = self.make_repos_with_documents()
+        self.put(mod, {"scripts/build.sh": None}, "no build script")
+        self.put(up, {"scripts/build.sh": "echo better\n", "README.md": "newer\n"}, "script")
+        result = self.merge(up, mod)
+        self.assertEqual("conflict", result["status"])
+        self.assertEqual("scripts/build.sh", result["files"])
 
     def test_code_conflicts_stop_the_sync(self):
         up, mod = self.make_repos("mod()\n", "upstream()\n", path="Main.java")

@@ -11,7 +11,8 @@ import javax.swing.JPanel;
 
 /**
  * A small card in the corner of the window with one thing to say and two answers. It rises once and
- * then stays until it is answered, in its corner also when the window changes its size.
+ * then stays until it is answered, in its corner also when the window changes its size or a panel
+ * comes or goes beside the board.
  */
 final class StudyCard extends JPanel {
   private static final int WIDTH = 330;
@@ -24,6 +25,9 @@ final class StudyCard extends JPanel {
   private final StudyColumn column = new StudyColumn(StudyUi.PAD);
   private final StudyMotion motion = new StudyMotion();
   private StudyButton agree;
+
+  /** The part of the window in whose corner it stands. */
+  private Rectangle window;
 
   /** What was left of the window beside and below the card. */
   private int right;
@@ -67,6 +71,25 @@ final class StudyCard extends JPanel {
     if (!detail.isEmpty()) column.put(this.detail, 4);
     agree = StudyButton.main(yes, () -> answer(agreed));
     column.put(StudyRow.natural(20, agree, StudyButton.words(no, () -> answer(refused))), 14);
+    Rectangle rest = place(window);
+    boolean there = isVisible();
+    setVisible(true);
+    revalidate();
+    if (there) return;
+    motion.play(
+        RISE_MILLIS,
+        t -> setLocation(rest.x, rest.y + (int) Math.round(RISE * (1 - StudyMotion.settle(t)))));
+  }
+
+  /** The card goes to the corner of {@code window}, the part of the window it has from now on. */
+  void follow(Rectangle window) {
+    if (!isVisible() || window == null || window.width <= 0 || window.equals(this.window)) return;
+    motion.stop();
+    place(window);
+  }
+
+  private Rectangle place(Rectangle window) {
+    this.window = window;
     int height = column.heightFor(WIDTH) + 30;
     // a phone is hardly wider than the card
     int edge = Math.min(EDGE, (window.width - WIDTH) / 2);
@@ -80,14 +103,8 @@ final class StudyCard extends JPanel {
       right = getParent().getWidth() - rest.x - rest.width;
       below = getParent().getHeight() - rest.y - rest.height;
     }
-    boolean there = isVisible();
     setBounds(rest);
-    setVisible(true);
-    revalidate();
-    if (there) return;
-    motion.play(
-        RISE_MILLIS,
-        t -> setLocation(rest.x, rest.y + (int) Math.round(RISE * (1 - StudyMotion.settle(t)))));
+    return rest;
   }
 
   private void answer(Runnable then) {

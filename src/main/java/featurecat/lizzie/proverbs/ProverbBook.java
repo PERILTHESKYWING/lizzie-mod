@@ -32,13 +32,16 @@ public final class ProverbBook {
   private final Path file;
   private final Map<String, Set<Proverb>> games = new LinkedHashMap<>();
 
+  /** The file ends in the middle of a line: the app was stopped while it wrote. */
+  private boolean cutOff;
+
   public ProverbBook(Path file) {
     this.file = file;
     if (!Files.exists(file)) return;
     try {
-      for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-        if (!line.isBlank()) read(line);
-      }
+      String text = Files.readString(file, StandardCharsets.UTF_8);
+      cutOff = !text.isEmpty() && !text.endsWith("\n");
+      for (String line : text.lines().toList()) if (!line.isBlank()) read(line);
     } catch (IOException e) {
       LOG.warn("The proverbs in {} could not be read", file, e);
     }
@@ -47,6 +50,7 @@ public final class ProverbBook {
   private void read(String line) {
     try {
       JSONObject json = new JSONObject(line);
+      if (json.has("instead")) games.remove(json.getString("instead"));
       Set<Proverb> found = new LinkedHashSet<>();
       JSONArray names = json.getJSONArray("proverbs");
       for (int i = 0; i < names.length(); i++) {
@@ -65,22 +69,34 @@ public final class ProverbBook {
    *
    * @param game names the game and the player, always the same for the same two
    */
-  public synchronized void note(String game, Set<Proverb> proverbs) {
-    if (proverbs.equals(games.get(game))) return;
+  public void note(String game, Set<Proverb> proverbs) {
+    note(game, proverbs, null);
+  }
+
+  /**
+   * As {@link #note(String, Set)}, for a game that went on or was changed.
+   *
+   * @param instead what it was called before, or null
+   */
+  public synchronized void note(String game, Set<Proverb> proverbs, String instead) {
+    boolean renamed = instead != null && !instead.equals(game) && games.remove(instead) != null;
+    if (!renamed && proverbs.equals(games.get(game))) return;
     games.put(game, Set.copyOf(proverbs));
     JSONObject line =
         new JSONObject()
             .put("at", Instant.now().toString())
             .put("game", game)
             .put("proverbs", new JSONArray(proverbs.stream().map(Proverb::name).toList()));
+    if (renamed) line.put("instead", instead);
     try {
       Files.createDirectories(file.toAbsolutePath().getParent());
       Files.writeString(
           file,
-          line + "\n",
+          (cutOff ? "\n" : "") + line + "\n",
           StandardCharsets.UTF_8,
           StandardOpenOption.CREATE,
           StandardOpenOption.APPEND);
+      cutOff = false;
     } catch (IOException e) {
       LOG.warn("The proverbs of a game could not be saved", e);
     }

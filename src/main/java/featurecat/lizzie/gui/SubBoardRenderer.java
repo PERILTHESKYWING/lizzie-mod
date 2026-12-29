@@ -12,6 +12,7 @@ import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.MoveData;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
+import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.rules.Zobrist;
@@ -56,7 +57,7 @@ public class SubBoardRenderer {
   private BufferedImage cachedBackgroundImage = emptyImage;
   private boolean cachedBackgroundImageHasCoordinatesEnabled = false;
   private String cachedBoardStyle = "";
-  private int cachedBoardWidth = 0, cachedBoardHeight = 0;
+  private int cachedBoardWidth = 0, cachedBoardHeight = 0, cachedSquareWidth = 0;
   private BufferedImage cachedStonesImage = emptyImage;
   // private BufferedImage cachedStonesImagedraged = emptyImage;
   private MoveBlock moveBlock;
@@ -131,6 +132,7 @@ public class SubBoardRenderer {
 
   private int subOrder = 0;
   public boolean isMouseOver = false;
+  private BoardHistoryList shownGame;
   //  public int stopRefresh = 0;//0=未点击 1=暂停 2=继续
   public boolean statChanged = false;
 
@@ -185,6 +187,8 @@ public class SubBoardRenderer {
     featurecat.lizzie.theme.Theme theme = Lizzie.config.theme;
     if (theme != cachedTheme || themedStones == null) {
       if (theme != cachedTheme) cachedBoardImage = emptyImage;
+      cachedDisplayedBranchLength = Integer.MIN_VALUE; // the stones are drawn again
+      invalidateBranchCache();
       cachedTheme = theme;
       themedStones = ThemedStones.of(theme);
     }
@@ -212,10 +216,12 @@ public class SubBoardRenderer {
         && !clip.intersects(x, y, boardWidth, boardHeight)) {
       return;
     }
+    releaseForAnotherGame();
     Shape oldClip = g.getClip();
     g.clipRect(x, y, boardWidth, boardHeight);
     try {
       drawGoban(g);
+      readEstimate();
       if ((!showHeat && !Lizzie.config.subBoardRaw)
           || (Lizzie.config.isFourSubMode()
               && !showHeat
@@ -258,6 +264,8 @@ public class SubBoardRenderer {
   }
 
   private boolean isShowingEstimate = false;
+  // the position estimateArray and preEstimateArray are for
+  private BoardData estimateData;
 
   private BoardData getDisplayedBoardData(Board board) {
     return branchOpt.map(b -> b.data).orElse(board.getData());
@@ -278,6 +286,31 @@ public class SubBoardRenderer {
     return coordsOpt.map(coords -> coords.clone());
   }
 
+  /** The mouse holds the variation of one game: another one on the board is shown at once. */
+  private void releaseForAnotherGame() {
+    BoardHistoryList game = Lizzie.board.getHistory();
+    if (isMouseOver && shownGame != null && shownGame != game) {
+      isMouseOver = false;
+      invalidateBranchCache();
+    }
+    shownGame = game;
+  }
+
+  /**
+   * The territory of the position whose stones are shown, also while no variation is drawn on them
+   * (candidates hidden for this side, think first). Paused by the mouse, both stay as they are.
+   */
+  private void readEstimate() {
+    if (isMouseOver && estimateData != null) return;
+    BoardHistoryNode node = Lizzie.board.getHistory().getCurrentHistoryNode();
+    estimateData = node.getData();
+    estimateArray = estimateData.estimateArray;
+    preEstimateArray =
+        estimateArray == null && node.previous().isPresent()
+            ? node.previous().get().getData().estimateArray
+            : null;
+  }
+
   private void drawEstimate() {
     boolean hasDraw = false;
     if (!Lizzie.frame.isInScoreMode
@@ -286,16 +319,16 @@ public class SubBoardRenderer {
         && Lizzie.config.showKataGoEstimateOnSubbord) {
       if (estimateArray != null) {
         if (Lizzie.config.showKataGoEstimateBySize) {
-          drawKataEstimateBySize(estimateArray, false);
+          drawKataEstimateBySize(estimateArray, false, estimateData);
         } else {
-          drawKataEstimateByTransparent(estimateArray, false, false);
+          drawKataEstimateByTransparent(estimateArray, false, false, estimateData);
         }
         hasDraw = true;
       } else if (preEstimateArray != null) {
         if (Lizzie.config.showKataGoEstimateBySize) {
-          drawKataEstimateBySize(preEstimateArray, true);
+          drawKataEstimateBySize(preEstimateArray, true, estimateData);
         } else {
-          drawKataEstimateByTransparent(preEstimateArray, true, false);
+          drawKataEstimateByTransparent(preEstimateArray, true, false, estimateData);
         }
         hasDraw = true;
       }
@@ -435,8 +468,7 @@ public class SubBoardRenderer {
         || cachedBackgroundImage.getHeight() != height
         || cachedBoardWidth != boardWidth
         || cachedBoardHeight != boardHeight
-        //        || cachedX != x
-        //        || cachedY != y
+        || cachedSquareWidth != squareWidth
         || cachedBackgroundImageHasCoordinatesEnabled != showCoordinates()
         || !cachedBoardStyle.equals(Lizzie.config.boardStyle)
         || cachedTheme != Lizzie.config.theme
@@ -444,6 +476,7 @@ public class SubBoardRenderer {
 
       cachedBoardWidth = boardWidth;
       cachedBoardHeight = boardHeight;
+      cachedSquareWidth = squareWidth;
       cachedBoardStyle = Lizzie.config.boardStyle;
       followTheme();
       Lizzie.board.setForceRefresh2(false);
@@ -454,6 +487,7 @@ public class SubBoardRenderer {
 
       // Draw the wooden background
       drawWoodenBoard(g);
+      paint = ImageBuffers.pieces(cachedBackgroundImage);
 
       // Draw the lines
       g.setColor(Color.BLACK);
@@ -612,9 +646,14 @@ public class SubBoardRenderer {
 
   public void drawKataEstimateByTransparent(
       List<Double> estimateList, boolean reverse, boolean fromRawNet) {
+    drawKataEstimateByTransparent(estimateList, reverse, fromRawNet, Lizzie.board.getData());
+  }
+
+  private void drawKataEstimateByTransparent(
+      List<Double> estimateList, boolean reverse, boolean fromRawNet, BoardData data) {
     BufferedImage newEstimateImage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
     Graphics2D g = newEstimateImage.createGraphics();
-    boolean blackToPlay = Lizzie.board.getHistory().isBlacksTurn();
+    boolean blackToPlay = data.blackToPlay;
     boolean showBigSize = shouldShowCountBlockBig();
     if (reverse) blackToPlay = !blackToPlay;
     for (int i = 0; i < estimateList.size(); i++) {
@@ -625,8 +664,7 @@ public class SubBoardRenderer {
         if (!showBigSize)
           if ((!fromRawNet && Lizzie.config.showKataGoEstimateNotOnlive)
               || (fromRawNet && Lizzie.config.showPureEstimateNotOnlive)) {
-            if (Lizzie.board.getHistory().getData().stones[Board.getIndex(c[0], c[1])]
-                == Stone.BLACK) continue;
+            if (data.stones[Board.getIndex(c[0], c[1])] == Stone.BLACK) continue;
           }
         int stoneX = scaledMarginWidth + squareWidth * x;
         int stoneY = scaledMarginHeight + squareHeight * y;
@@ -635,8 +673,7 @@ public class SubBoardRenderer {
         int alpha =
             showBigSize ? (int) (estimateList.get(i) * 105) : (int) (estimateList.get(i) * 255);
         Color cl = new Color(0, 0, 0, Math.abs(alpha));
-        if (!shouldShowCountBlockBig()
-            && Lizzie.board.getHistory().getStones()[Board.getIndex(x, y)].isBlack()) {
+        if (!shouldShowCountBlockBig() && data.stones[Board.getIndex(x, y)].isBlack()) {
           Color cl2 =
               new Color(
                   127 - (Math.abs(alpha) - 1) / 2,
@@ -659,8 +696,7 @@ public class SubBoardRenderer {
         if (!showBigSize)
           if ((!fromRawNet && Lizzie.config.showKataGoEstimateNotOnlive)
               || (fromRawNet && Lizzie.config.showPureEstimateNotOnlive)) {
-            if (Lizzie.board.getHistory().getData().stones[Board.getIndex(c[0], c[1])]
-                == Stone.WHITE) continue;
+            if (data.stones[Board.getIndex(c[0], c[1])] == Stone.WHITE) continue;
           }
         int stoneX = scaledMarginWidth + squareWidth * x;
         int stoneY = scaledMarginHeight + squareHeight * y;
@@ -694,9 +730,13 @@ public class SubBoardRenderer {
   }
 
   public void drawKataEstimateBySize(List<Double> estimateList, boolean reverse) {
+    drawKataEstimateBySize(estimateList, reverse, Lizzie.board.getData());
+  }
+
+  private void drawKataEstimateBySize(List<Double> estimateList, boolean reverse, BoardData data) {
     BufferedImage newEstimateImage = new BufferedImage(boardWidth, boardHeight, TYPE_INT_ARGB);
     Graphics2D g = newEstimateImage.createGraphics();
-    boolean blackToPlay = Lizzie.board.getHistory().isBlacksTurn();
+    boolean blackToPlay = data.blackToPlay;
     if (reverse) blackToPlay = !blackToPlay;
     for (int i = 0; i < estimateList.size(); i++) {
       int[] c = Lizzie.board.getCoordKataGo(i);
@@ -899,20 +939,7 @@ public class SubBoardRenderer {
       }
       synchronized (capture.analysisData) {
         bestMoves = new ArrayList<>(capture.analysisData.bestMoves);
-        estimateArray = capture.analysisData.estimateArray;
       }
-      if (Lizzie.config.showKataGoEstimate
-          && estimateArray == null
-          && Lizzie.board.getHistory().getCurrentHistoryNode().previous().isPresent()) {
-        preEstimateArray =
-            Lizzie.board
-                .getHistory()
-                .getCurrentHistoryNode()
-                .previous()
-                .get()
-                .getData()
-                .estimateArray;
-      } else preEstimateArray = null;
     }
 
     Optional<MoveData> suggestedMove = getBestMove();
@@ -1503,8 +1530,7 @@ public class SubBoardRenderer {
   /** Draw texture image */
   public void drawTextureImage(
       Graphics2D g, BufferedImage img, int x, int y, int width, int height) {
-    paint = new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight()));
-    g.setPaint(paint);
+    g.setPaint(new TexturePaint(img, new Rectangle(0, 0, img.getWidth(), img.getHeight())));
     g.fill(new Rectangle(x, y, width, height));
   }
 

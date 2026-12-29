@@ -115,9 +115,22 @@ final class FakeStudyDesk implements StudyDesk {
     };
   }
 
+  private Rectangle window = new Rectangle(0, 0, 1200, 900);
+  private Runnable moved = () -> {};
+
   @Override
   public Rectangle window() {
-    return new Rectangle(0, 0, 1200, 900);
+    return window;
+  }
+
+  void setWindow(int x, int y, int width, int height) {
+    window = new Rectangle(x, y, width, height);
+    moved.run();
+  }
+
+  @Override
+  public void onRoom(Runnable moved) {
+    this.moved = moved;
   }
 
   @Override

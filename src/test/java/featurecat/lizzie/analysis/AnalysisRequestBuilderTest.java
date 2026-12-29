@@ -172,6 +172,25 @@ class AnalysisRequestBuilderTest {
   }
 
   @Test
+  void sideThatPlaysTwiceInARowIsAskedForByAPassOfTheOther() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      history.add(
+          moveNode(stones(placement(0, 0, Stone.BLACK)), new int[] {0, 0}, Stone.BLACK, true, 1));
+      boardWithHistory(history);
+
+      JSONObject request =
+          payload(
+              AnalysisRequestBuilder.buildRequest(
+                  "twice", history.getCurrentHistoryNode(), 16, false, false, false));
+
+      assertEquals(
+          List.of(List.of("B", "A3"), List.of("W", "pass")), pairs(request.getJSONArray("moves")));
+      assertEquals(List.of(2), request.getJSONArray("analyzeTurns").toList());
+    }
+  }
+
+  @Test
   void laterPositionMovesDoNotLeakIntoAnEarlierNodeRequest() throws Exception {
     try (TestEnvironment env = TestEnvironment.open()) {
       BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));

@@ -8,6 +8,16 @@ import javax.swing.text.PlainDocument;
 public class KomiDocument extends PlainDocument {
   private boolean limitHalfInteger;
 
+  /** The largest komi KataGo takes; it answers a larger one with an error and keeps the old one. */
+  static final double MAX_KOMI = 150;
+
+  /** The komi typed as {@code text}; a number no engine takes counts as none. */
+  static double parse(String text) throws NumberFormatException {
+    double komi = Double.parseDouble(text);
+    if (Math.abs(komi) > MAX_KOMI) throw new NumberFormatException("komi " + text);
+    return komi;
+  }
+
   public KomiDocument(boolean limitHalfInteger) {
     super();
     this.limitHalfInteger = limitHalfInteger;

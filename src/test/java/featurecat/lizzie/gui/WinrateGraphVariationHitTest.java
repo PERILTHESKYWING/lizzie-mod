@@ -164,7 +164,8 @@ class WinrateGraphVariationHitTest {
       assertEquals(
           1,
           frame.quickAnalysisContinuationScheduleCount,
-          "clicking the graph during fast curve generation should keep a continuation guard armed.");
+          "clicking the graph during fast curve generation should keep a continuation guard"
+              + " armed.");
     } finally {
       env.close();
     }
@@ -366,7 +367,8 @@ class WinrateGraphVariationHitTest {
       assertSame(
           fixture.mainFuture,
           fixture.board.getHistory().getCurrentHistoryNode(),
-          "click should follow the real target node even when snapshot numbering inflates branch length.");
+          "click should follow the real target node even when snapshot numbering inflates branch"
+              + " length.");
     } finally {
       env.close();
     }
@@ -389,7 +391,8 @@ class WinrateGraphVariationHitTest {
       assertSame(
           fixture.variationCurrent,
           fixture.board.getHistory().getCurrentHistoryNode(),
-          "drag should stay inside the numbered variation instead of jumping to visible main trunk.");
+          "drag should stay inside the numbered variation instead of jumping to visible main"
+              + " trunk.");
     } finally {
       env.close();
     }
@@ -438,7 +441,8 @@ class WinrateGraphVariationHitTest {
       renderGraph(graph);
       assertTrue(
           currentGraphPoints(graph).isEmpty(),
-          "hiding the winrate line should leave shared move-number columns without winrate anchors.");
+          "hiding the winrate line should leave shared move-number columns without winrate"
+              + " anchors.");
 
       assertSharedMoveNumberColumnSelectsCurrentVariation(fixture, graph, frame, "hidden winrate");
     } finally {
@@ -560,7 +564,8 @@ class WinrateGraphVariationHitTest {
       assertSame(
           fixture.variationCurrent,
           fixture.board.getHistory().getCurrentHistoryNode(),
-          "direct rendered-anchor drag should stay on the current variation at the shared move number.");
+          "direct rendered-anchor drag should stay on the current variation at the shared move"
+              + " number.");
     } finally {
       env.close();
     }
@@ -769,6 +774,111 @@ class WinrateGraphVariationHitTest {
     } finally {
       env.close();
     }
+  }
+
+  @Test
+  void theMouseStillFindsMovesWhileResultsComeIn() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      Lizzie.config.showWinrateOverview = true;
+      LinearFixture fixture = boardWithUnanalyzedInteriorMove();
+      WinrateGraph graph = new WinrateGraph();
+      Lizzie.board = fixture.board;
+      Lizzie.frame = allocate(TrackingFrame.class);
+      LizzieFrame.winrateGraph = graph;
+      renderGraph(graph, 400, 200);
+      int[] point = renderedGraphPoint(graph, fixture.current);
+      int[] overview = renderedQuickOverviewPoint(graph, fixture.current);
+
+      // Results the graph has not drawn yet: one more analysed move, and other numbers.
+      fixture.unanalyzed.getData().setPlayouts(10);
+      fixture.unanalyzed.getData().winrate = 80;
+      fixture.current.getData().setPlayouts(10);
+      fixture.current.getData().winrate = 5;
+
+      assertSame(fixture.current, graph.resolveMoveTargetNode(point[0], 10));
+      assertSame(fixture.current, graph.resolveMoveTargetNode(point[0], point[1]));
+      assertSame(fixture.current, graph.resolveMoveTargetNode(overview[0], overview[1]));
+    } finally {
+      env.close();
+    }
+  }
+
+  @Test
+  void rightEdgeOfALongGameReachesTheLastMove() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      TrackingBoard board = allocate(TrackingBoard.class);
+      board.startStonelist = new ArrayList<>();
+      BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+      for (int move = 1; move <= 60; move++) {
+        boolean black = move % 2 == 1;
+        Stone color = black ? Stone.BLACK : Stone.WHITE;
+        history.add(moveNode(move % 3, move / 3 % 3, color, !black, move, 50, 1));
+      }
+      BoardHistoryNode last = history.getCurrentHistoryNode();
+      board.setHistory(history);
+      WinrateGraph graph = new WinrateGraph();
+      Lizzie.board = board;
+      Lizzie.frame = allocate(TrackingFrame.class);
+      LizzieFrame.winrateGraph = graph;
+      renderGraph(graph, 400, 200);
+
+      int[] point = renderedGraphPoint(graph, last);
+      assertSame(last, graph.resolveMoveTargetNode(point[0], 10), "over the last move's point");
+      assertSame(last, graph.resolveMoveTargetNode(399, 190), "at the right edge");
+      assertEquals(
+          59,
+          graph.resolveMoveTargetNode(point[0] - 7, 10).getData().moveNumber,
+          "the move before the last keeps its own column");
+    } finally {
+      env.close();
+    }
+  }
+
+  @Test
+  void theMainLineStaysInTheGraphWhenNothingMarksTheFork() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      assertMainLineIsDrawnBesideAVariation(0, "another first move");
+      assertMainLineIsDrawnBesideAVariation(2, "a fork without a result");
+    } finally {
+      env.close();
+    }
+  }
+
+  private static void assertMainLineIsDrawnBesideAVariation(int forkMove, String when)
+      throws Exception {
+    TrackingBoard board = allocate(TrackingBoard.class);
+    board.startStonelist = new ArrayList<>();
+    BoardHistoryList history = new BoardHistoryList(BoardData.empty(BOARD_SIZE, BOARD_SIZE));
+    BoardHistoryNode fork = history.getCurrentHistoryNode();
+    for (int move = 1; move <= 40; move++) {
+      boolean black = move % 2 == 1;
+      Stone color = black ? Stone.BLACK : Stone.WHITE;
+      int visits = move == forkMove ? 0 : 10;
+      history.add(moveNode(move % 3, move / 3 % 3, color, !black, move, black ? 30 : 70, visits));
+      if (move == forkMove) fork = history.getCurrentHistoryNode();
+    }
+    BoardHistoryNode mainEnd = history.getCurrentHistoryNode();
+    boolean black = forkMove % 2 == 0;
+    history.setHead(
+        fork.addAtLast(
+            moveNode(2, 2, black ? Stone.BLACK : Stone.WHITE, !black, forkMove + 1, 40, 10)));
+    board.setHistory(history);
+    WinrateGraph graph = new WinrateGraph();
+    Lizzie.board = board;
+    Lizzie.frame = allocate(TrackingFrame.class);
+    LizzieFrame.winrateGraph = graph;
+
+    BufferedImage curves = renderGraph(graph, 400, 200);
+
+    int painted = 0;
+    for (int x = 100; x < 300; x++)
+      for (int y = 0; y < 200; y++) if (curves.getRGB(x, y) >>> 24 > 128) painted++;
+    assertTrue(painted > 60, when + ": the curve of the game is drawn, pixels " + painted);
+    int[] point = renderedGraphPoint(graph, mainEnd);
+    assertSame(mainEnd, graph.resolveMoveTargetNode(point[0], point[1]), when);
   }
 
   private static VariationFixture boardWithVisibleMainContinuation() throws Exception {

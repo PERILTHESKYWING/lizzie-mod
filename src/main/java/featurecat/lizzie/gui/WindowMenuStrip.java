@@ -108,6 +108,21 @@ public class WindowMenuStrip extends JPanel {
     return new Dimension(size.width, Math.max(Config.menuHeight + 6, size.height));
   }
 
+  /**
+   * The height that shows every menu and button in a strip {@code width} wide: a second row where a
+   * narrow window has no room for all of them in one.
+   */
+  int heightFor(int width) {
+    setSize(width, getHeight());
+    doLayout();
+    int bottom = 0;
+    for (java.awt.Component child : getComponents()) {
+      bottom = Math.max(bottom, child.getY() + child.getHeight());
+    }
+    int gap = ((FlowLayout) getLayout()).getVgap();
+    return Math.max(Config.menuHeight + 6, bottom + gap + getInsets().bottom);
+  }
+
   @Override
   public void doLayout() {
     FlowLayout layout = (FlowLayout) getLayout();

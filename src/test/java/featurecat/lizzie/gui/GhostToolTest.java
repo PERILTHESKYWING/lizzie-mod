@@ -22,6 +22,7 @@ import featurecat.lizzie.study.FakeEngine;
 import featurecat.lizzie.study.StudyRank;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlTrainingConfig;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import javax.swing.SwingUtilities;
@@ -183,6 +184,55 @@ class GhostToolTest {
           return null;
         });
     assertEquals("Ko Yose", desk.ghostPlayed.name());
+  }
+
+  @Test
+  void aMoveAnalysedLaterJoinsTheOthers() throws Exception {
+    kifus();
+    game();
+    List<BoardHistoryNode> nodes = new java.util.ArrayList<>();
+    for (BoardHistoryNode at = desk.game.root; at != null; at = at.next().orElse(null)) {
+      nodes.add(at);
+    }
+    for (int i : new int[] {2, 4, 6}) nodes.get(i).getData().setPlayouts(0);
+    open();
+    edt(
+        () -> {
+          tool.choosePlayer(desk.ghosts().players().join().get(0));
+          return null;
+        });
+    String wanted = StudyTexts.get("Study.noAnalysis");
+    until(() -> tool.ghost() != null && tool.notice().text().equals(wanted));
+    assertEquals("", edt(() -> tool.same()), "one move says nothing");
+    nodes.get(2).getData().setPlayouts(500);
+    nodes.get(4).getData().setPlayouts(500);
+    edt(
+        () -> {
+          tool.look();
+          return null;
+        });
+    until(() -> tool.rows().size() == 2 && tool.same().equals("The ghost plays 1 of 3 moves too."));
+    assertFalse(edt(() -> tool.notice().isShown()));
+    StudyMoveRow row = edt(() -> tool.rows().get(1));
+    edt(
+        () -> {
+          tool.open(5);
+          nodes.get(6).getData().setPlayouts(500);
+          tool.look();
+          return null;
+        });
+    until(() -> tool.rows().size() == 3 && tool.same().equals("The ghost plays 2 of 4 moves too."));
+    assertSame(row, edt(() -> tool.rows().get(1)));
+    assertTrue(row.isOpen(), "it is being read");
+    BoardHistoryNode sixth = nodes.get(5);
+    edt(
+        () -> {
+          sixth.deleteChild(0);
+          tool.look();
+          return null;
+        });
+    until(() -> tool.rows().size() == 2 && tool.same().equals("The ghost plays 1 of 3 moves too."));
+    assertFalse(desk.suggestionsHidden, "the row went with the old list");
   }
 
   @Test
