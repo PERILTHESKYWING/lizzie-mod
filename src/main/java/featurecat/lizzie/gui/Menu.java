@@ -4181,7 +4181,10 @@ public class Menu extends JMenuBar {
         new MenuListener() {
 
           public void menuSelected(MenuEvent e) {
-            if (Lizzie.config.showTopToolBar) {
+            // The strip that stands in for the menu bar has no room for the toolbar's controls.
+            boolean merges = !Lizzie.frame.windowMenuStrip.isVisible();
+            topToolBarCombined.setVisible(merges);
+            if (Lizzie.config.showTopToolBar && (merges || Lizzie.config.showDoubleMenu)) {
               if (Lizzie.config.showDoubleMenu) {
                 topToolBarCombined.setState(false);
                 topToolBarInVisible.setState(false);
@@ -5582,7 +5585,7 @@ public class Menu extends JMenuBar {
               if (txtKomi.getText().trim().equals("-") || txtKomi.getText().trim().equals(""))
                 return;
               double oriKomi = Lizzie.board.getHistory().getGameInfo().getKomi();
-              double newKomi = Double.parseDouble(txtKomi.getText());
+              double newKomi = KomiDocument.parse(txtKomi.getText());
               if (submitEngineGameKomi(newKomi)) return;
               if (newKomi == oriKomi) return;
               applyOrdinaryKomi(newKomi, false);
@@ -5613,7 +5616,7 @@ public class Menu extends JMenuBar {
             // TODO Auto-generated method stub
             try {
               double oriKomi = Lizzie.board.getHistory().getGameInfo().getKomi();
-              double newKomi = Double.parseDouble(txtKomi.getText());
+              double newKomi = KomiDocument.parse(txtKomi.getText());
               if (submitEngineGameKomi(newKomi)) return;
               if (newKomi == oriKomi) return;
               applyOrdinaryKomi(newKomi, false);
@@ -7890,10 +7893,7 @@ public class Menu extends JMenuBar {
           new ActionListener() {
             public void actionPerformed(ActionEvent e) {
               // aaa+地步工具栏
-              rankMarkPopup.show(
-                  Lizzie.frame.topPanel,
-                  btnRankMark.getX(),
-                  btnRankMark.getY() + btnRankMark.getHeight());
+              rankMarkPopup.show(btnRankMark, 0, btnRankMark.getHeight());
             }
           });
       setBtnRankMark();

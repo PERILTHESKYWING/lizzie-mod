@@ -9,9 +9,12 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
@@ -258,6 +261,33 @@ public class TopHeaderPanel extends JPanel {
       ((JPanel) comp).setOpaque(false);
     }
     AccessibilitySupport.applyToTree(comp);
+    fieldsReturnToBoard(comp);
+  }
+
+  /** Gives the keyboard back to the board, so the arrow keys step through the game again. */
+  Runnable keysToBoard =
+      () -> {
+        if (SwingUtilities.getWindowAncestor(this) instanceof LizzieFrame frame
+            && frame.mainPanel != null) frame.mainPanel.requestFocus();
+      };
+
+  /** A number typed into a field takes effect as it is typed; Enter or Escape leaves the field. */
+  private final KeyAdapter leaveField =
+      new KeyAdapter() {
+        @Override
+        public void keyReleased(KeyEvent e) {
+          int key = e.getKeyCode();
+          if (key == KeyEvent.VK_ENTER || key == KeyEvent.VK_ESCAPE) keysToBoard.run();
+        }
+      };
+
+  private void fieldsReturnToBoard(Component comp) {
+    if (comp instanceof JTextField field) {
+      field.removeKeyListener(leaveField); // the toolbar is built anew with the same fields
+      field.addKeyListener(leaveField);
+    } else if (comp instanceof Container container) {
+      for (Component child : container.getComponents()) fieldsReturnToBoard(child);
+    }
   }
 
   private final class GroupPanel extends JPanel {

@@ -1342,7 +1342,8 @@ public class BottomToolbar extends JPanel {
     liveButton.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            yike.show(buttonPane, yike.getX(), yike.getY() - yike.getHeight());
+            JButton from = liveButton.isShowing() ? liveButton : moreActionsButton;
+            yike.show(from, 0, -yike.getPreferredSize().height);
           }
         });
 
