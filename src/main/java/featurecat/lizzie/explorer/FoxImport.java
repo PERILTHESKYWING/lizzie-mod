@@ -121,10 +121,12 @@ final class FoxImport {
     return importer.report(accountsDone, stopped);
   }
 
-  private void importAccount(String name) {
+  private void importAccount(String name) throws OpeningImporter.NotSaved {
     int taken = 0;
     try {
       taken = queueAccount(name);
+    } catch (OpeningImporter.NotSaved e) {
+      throw e;
     } catch (IOException | RuntimeException e) {
       importer.fail("fox:" + name, e);
     }
@@ -241,6 +243,8 @@ final class FoxImport {
             source.toSgf(record),
             next.label(),
             metadata -> collectionOf(next.year() > 0 ? next.year() : metadata.year()));
+      } catch (OpeningImporter.NotSaved e) {
+        throw e;
       } catch (IOException | RuntimeException e) {
         importer.fail(next.label(), e);
       }

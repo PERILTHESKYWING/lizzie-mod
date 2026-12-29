@@ -381,7 +381,7 @@ final class LiveStudyDesk implements StudyDesk {
 
   @Override
   public boolean grill(List<StudyMove> mistakes) {
-    if (mistakes.isEmpty() || frame.grillMePanel == null) return false;
+    if (mistakes.isEmpty() || frame.grillMePanel == null || GameEditGuard.gameFirst()) return false;
     List<GrillPuzzle> puzzles =
         mistakes.stream()
             .map(

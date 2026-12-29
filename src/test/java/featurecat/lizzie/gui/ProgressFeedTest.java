@@ -136,10 +136,16 @@ class ProgressFeedTest {
     boolean cut;
 
     final List<String> collections = new ArrayList<>();
+    int changes;
 
     @Override
     public Path folder() {
       return dir;
+    }
+
+    @Override
+    public int changes() {
+      return changes;
     }
 
     @Override
@@ -636,6 +642,33 @@ class ProgressFeedTest {
     featurecat.lizzie.progress.PlayDays.open(dir.resolve(Progress.FOLDER)).add(today);
     feed.returned();
     assertTrue(view.progress.streak().today());
+  }
+
+  @Test
+  void gamesThatCameInThroughTheExplorerShowOnReturn() {
+    in(1, 1, "me", "Lee");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    int before = view.games.rows().size();
+    in(2, 2, "me", "Kim");
+    library.changes++;
+    feed.returned();
+    assertEquals(before + 1, view.games.rows().size());
+  }
+
+  @Test
+  void aGameDatedYearsAheadIsNotTheNewestButHasNoDay() {
+    in(1, 1, "me", "Lee");
+    add(2, "2035-03-04", "me", "Kim", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    assertEquals(2, view.games.rows().size());
+    assertNull(view.games.rows().get(1).day(), "the page asks for it");
+    assertEquals(2, view.progress.games().size());
+    List<LocalDate> days =
+        view.progress.games().stream().map(g -> g.day()).filter(d -> d != null).toList();
+    assertEquals(List.of(LocalDate.of(2026, 12, 2)), days);
   }
 
   // ---- games come in

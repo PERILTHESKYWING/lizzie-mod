@@ -133,6 +133,11 @@ final class GameEditGuard {
     return EngineGamePresentation.current().startingOrPlaying();
   }
 
+  /** Whether any game with an engine is on the board. */
+  static boolean gameOnBoard(LizzieFrame frame) {
+    return coachGame(frame) != null || inEngineGame(frame) || engineGame();
+  }
+
   /** True during any game with an engine on the board, which has to end first; says so. */
   static boolean gameFirst() {
     return coachFirst() || engineGameFirst() || playersGameFirst(Lizzie.frame);

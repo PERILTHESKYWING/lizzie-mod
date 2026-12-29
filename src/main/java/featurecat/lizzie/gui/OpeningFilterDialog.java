@@ -22,7 +22,7 @@ final class OpeningFilterDialog {
   /** The chosen filter values; empty strings and zero years mean "any". */
   record Choice(String player, String rank, String event, int minYear, int maxYear) {}
 
-  private static final Pattern COUNT_SUFFIX = Pattern.compile("^(.*?)\\s+\\(\\d+\\)$");
+  private static final Pattern COUNT_SUFFIX = Pattern.compile("^(.*?) {2}\\(\\d+\\)$");
 
   final JComboBox<String> player;
   final JComboBox<String> rank;

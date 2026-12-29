@@ -40,6 +40,7 @@ public final class SettingsWindowSaveTest {
                 "cancel-changes-nothing",
                 "save-applies-panels",
                 "save-keeps-the-rest",
+                "save-in-a-round",
                 "odd-numbers",
                 "system-font",
                 "engine-section-replaced",
@@ -72,6 +73,7 @@ public final class SettingsWindowSaveTest {
       report(result, "cancel-changes-nothing", SettingsWindowSaveTest::cancelChangesNothing);
       report(result, "save-applies-panels", SettingsWindowSaveTest::saveAppliesPanels);
       report(result, "save-keeps-the-rest", SettingsWindowSaveTest::saveKeepsWhatWasChosenInMenus);
+      report(result, "save-in-a-round", SettingsWindowSaveTest::whatARoundHidesIsNotSaved);
       report(result, "odd-numbers", SettingsWindowSaveTest::oddNumbersDoNotStopTheSave);
       report(result, "system-font", SettingsWindowSaveTest::systemFontStaysChosen);
       report(result, "engine-section-replaced", SettingsWindowSaveTest::newEngineSectionIsKept);
@@ -130,6 +132,23 @@ public final class SettingsWindowSaveTest {
     concentration.setSelectedIndex(1);
     click(again, "OK");
     return changed && shown.equals(panels()) ? true : shown + " then " + panels();
+  }
+
+  /** What a Grill Me round hides on the board for a while is still switched on. */
+  private static Object whatARoundHidesIsNotSaved() throws Exception {
+    Lizzie.config.setShowNextMoves(true, true);
+    LiveGrillMeHost round =
+        new LiveGrillMeHost(
+            Lizzie.frame, () -> Lizzie.board, () -> Lizzie.leelaz, () -> Lizzie.config);
+    round.hideAnalysis();
+    try {
+      click(new ConfigDialog2(), "OK");
+    } finally {
+      round.restoreAnalysis();
+    }
+    return Lizzie.config.uiConfig.optBoolean("show-next-moves", true)
+        && Lizzie.config.uiConfig.optBoolean("show-next-move-blunder", true)
+        && Lizzie.config.uiConfig.optBoolean("show-title-wr", true);
   }
 
   /** Things the menus decide and the window does not show stay as they are when it saves. */
