@@ -67,7 +67,8 @@ class BossRoomTest {
   @AfterEach
   void close() throws Exception {
     onEvents(() -> room.rest());
-    desk.engine.close();
+    // The last answer may still be on its way to the folder that JUnit deletes next.
+    desk.close();
   }
 
   private static Challenge start(Boss boss, String id) {
