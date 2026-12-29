@@ -2255,16 +2255,14 @@ public class BottomToolbar extends JPanel {
       JSONArray pos = Lizzie.config.persistedUi.getJSONArray("toolbar-parameter");
       if (pos.getInt(0) >= 0) {
         this.txtFirstAnaMove.setText(String.valueOf(pos.getInt(0)));
-      }
+      } else this.txtFirstAnaMove.setText("");
       if (pos.getInt(1) > 0) {
         this.txtLastAnaMove.setText(String.valueOf(pos.getInt(1)));
       }
-      if (pos.getInt(2) > 0) {
-        this.chkAnaTime.setSelected(true);
-      }
+      this.chkAnaTime.setSelected(pos.getInt(2) > 0);
       if (pos.getInt(3) > 0) {
         this.txtAnaTime.setText(String.valueOf(pos.getInt(3)));
-      }
+      } else this.txtAnaTime.setText("");
       if (pos.getInt(4) > 0) {
         this.chkAnaAutoSave.setSelected(true);
       } else this.chkAnaAutoSave.setSelected(false);
@@ -2280,15 +2278,9 @@ public class BottomToolbar extends JPanel {
       if (pos.getInt(8) > 0) {
         this.txtAnaFirstPlayouts.setText(String.valueOf(pos.getInt(8)));
       }
-      if (pos.getInt(9) > 0) {
-        this.chkAutoPlayBlack.setSelected(true);
-      }
-      if (pos.getInt(10) > 0) {
-        this.chkAutoPlayWhite.setSelected(true);
-      }
-      if (pos.getInt(11) > 0) {
-        this.chkAutoPlayTime.setSelected(true);
-      }
+      this.chkAutoPlayBlack.setSelected(pos.getInt(9) > 0);
+      this.chkAutoPlayWhite.setSelected(pos.getInt(10) > 0);
+      this.chkAutoPlayTime.setSelected(pos.getInt(11) > 0);
       if (pos.getInt(12) > 0) {
         this.txtAutoPlayTime.setText(String.valueOf(pos.getInt(12)));
       }
@@ -2355,6 +2347,7 @@ public class BottomToolbar extends JPanel {
         txtenginePkTime.setEnabled(true);
         txtenginePkTimeWhite.setEnabled(true);
       } else {
+        this.chkenginePkTime.setSelected(false);
         txtenginePkTime.setEnabled(false);
         txtenginePkTimeWhite.setEnabled(false);
       }
