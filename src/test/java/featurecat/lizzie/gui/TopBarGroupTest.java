@@ -82,6 +82,22 @@ class TopBarGroupTest {
   }
 
   @Test
+  void theButtonsShownFromTheStartAreReadInEveryLanguage() {
+    ResourceBundle english = AppLocale.ENGLISH.loadBundle();
+    for (List<String> keys :
+        List.of(TopHeaderPanel.DEFAULT_SHOWN_KEYS, TopHeaderPanel.LATER_DEFAULT_KEYS)) {
+      Set<String> wanted = new LinkedHashSet<>();
+      for (String key : keys) wanted.add(TopBarCustomization.clean(english.getString(key)));
+      for (AppLocale locale : AppLocale.values()) {
+        Set<String> kept = new LinkedHashSet<>();
+        for (String key : keys)
+          kept.add(TopBarCustomization.clean(locale.loadBundle().getString(key)));
+        assertEquals(wanted, TopBarLabels.in(english, kept), locale.toString());
+      }
+    }
+  }
+
+  @Test
   void namesNoLanguageKnowsStay() {
     Set<String> labels = Set.of("Something of my own");
     assertEquals(labels, TopBarLabels.in(AppLocale.ENGLISH.loadBundle(), labels));

@@ -16,7 +16,7 @@ import java.util.Set;
 final class TopBarLabels {
   private TopBarLabels() {}
 
-  /** The strings that name the items that belong to no {@link TopBarGroup}. */
+  /** The names of items in no {@link TopBarGroup} that the toolbar does not show by itself. */
   private static final List<String> OTHER_KEYS =
       List.of(
           "Accessibility.toolbarDetailsDescription",
@@ -27,22 +27,15 @@ final class TopBarLabels {
           "Accessibility.markupTriangle",
           "Accessibility.markupEraser",
           "Menu.btnMarkupClear.toolTipText",
-          "Menu.drawPainting.toolTipText",
-          "Menu.komi",
-          "Menu.reanalyzeBtn",
-          "TopBar.continueAnalysis",
-          "GrillMe.button",
-          "TopBar.progress",
-          "TopBar.undoDelete",
-          "TopBar.updateMod",
-          "TopBar.updateModel",
-          "TopBar.theme");
+          "Menu.drawPainting.toolTipText");
 
   /** The strings that name the items (see {@link TopBarCustomization#labelOf}). */
   static List<String> keys() {
     List<String> keys = new ArrayList<>();
     for (TopBarGroup group : TopBarGroup.values()) keys.addAll(group.keys);
     keys.addAll(OTHER_KEYS);
+    keys.addAll(TopHeaderPanel.DEFAULT_SHOWN_KEYS);
+    keys.addAll(TopHeaderPanel.LATER_DEFAULT_KEYS);
     return keys;
   }
 
