@@ -142,6 +142,11 @@ public final class PuzzlePool {
         : failure;
   }
 
+  /** All that wait; they go on waiting. */
+  public synchronized List<Puzzle> all() {
+    return List.copyOf(waiting);
+  }
+
   public synchronized int waiting(Predicate<Puzzle> wanted) {
     return (int) waiting.stream().filter(wanted).count();
   }

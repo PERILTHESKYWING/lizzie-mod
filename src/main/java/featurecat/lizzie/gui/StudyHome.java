@@ -1,11 +1,13 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.analysis.remote.PhoneVault;
+import featurecat.lizzie.boss.BossBook;
 import featurecat.lizzie.practice.Questions;
 import featurecat.lizzie.study.CriticalMoments;
 import featurecat.lizzie.util.Utils;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +33,7 @@ final class StudyHome {
   private GuessTool guess;
   private GhostTool ghost;
   private PracticeWindow practice;
+  private BossWindow bosses;
   private final MyGamesHome myGames;
   private final LiveAlerts alerts;
   private final GhostHome ghosts;
@@ -159,6 +162,18 @@ final class StudyHome {
   void practice() {
     if (practice == null) practice = practiceWindow(desk.practice());
     practice.show(SwingUtilities.getWindowAncestor(panel));
+  }
+
+  /** Lanke Mountain with its boss fights. */
+  void bosses() {
+    if (bosses == null) bosses = new BossWindow(bossRoom(desk.practice()));
+    bosses.show(SwingUtilities.getWindowAncestor(panel));
+  }
+
+  static BossRoom bossRoom(PracticeDesk desk) {
+    Path folder = LiveStudyDesk.folder().resolve("bosses");
+    BossBook book = new BossBook(folder.resolve("fights.json"));
+    return new BossRoom(desk, book, new BossArena(desk, book, folder), desk.sound());
   }
 
   static PracticeWindow practiceWindow(PracticeDesk desk) {

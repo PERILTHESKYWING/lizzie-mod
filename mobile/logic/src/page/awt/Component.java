@@ -228,6 +228,10 @@ public abstract class Component {
   }
 
   /** Only a part changed. */
+  public void repaint(Rectangle part) {
+    repaint(part.x, part.y, part.width, part.height);
+  }
+
   public void repaint(int x, int y, int width, int height) {
     if (tiles == null) {
       repaint();

@@ -32,6 +32,7 @@ final class StudyItems {
   static final List<Item> ALL =
       List.of(
           new Item("study.progress", "Progress.title", "", StudyHome::progress),
+          new Item("study.boss", "Study.boss", "", StudyHome::bosses),
           new Item("study.howHard", "Study.howHard", "", StudyHome::howHard),
           new Item("study.worth", "Study.worth", "", StudyHome::worth),
           new Item("study.ask", "Study.ask", "", StudyHome::ask),

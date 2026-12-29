@@ -1,9 +1,9 @@
 package featurecat.lizzie.util;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.SourceDataLine;
@@ -19,6 +19,9 @@ import javax.sound.sampled.SourceDataLine;
  * heard the same time after its move. Requests that come within {@link #SETTLE_NANOS} of each other
  * (a jump through many moves) play once, for the last one.
  *
+ * <p>Sounds the app makes itself ({@link #keep}) ring among the stones and neither count as one of
+ * their voices nor are cut off by them.
+ *
  * <p>Between sounds the line keeps playing a hum too low to hear ({@link #KEEP_AWAKE_DBFS}), from
  * start-up and for {@link #KEEP_AWAKE_NANOS} after the last sound. Many speakers and sound systems
  * go quiet after about a second without sound and swallow the start of the next one while they come
@@ -30,6 +33,10 @@ import javax.sound.sampled.SourceDataLine;
 final class SoundMixer {
   static final long SETTLE_NANOS = 8_000_000L;
   static final int MAX_VOICES = 4;
+
+  /** The names of kept sounds begin with this; all others are files. */
+  static final String MADE = "made:";
+
   static final int CHUNK_MS = 10;
   static final int TARGET_MS = 40;
   static final int FADE_MS = 4;
@@ -81,8 +88,9 @@ final class SoundMixer {
 
   private Thread thread; // guarded by lock
 
+  private final Map<String, Pcm> cache = new ConcurrentHashMap<>();
+
   // Audio thread only.
-  private final Map<String, Pcm> cache = new HashMap<>();
   private final List<Voice> voices = new ArrayList<>();
   private SourceDataLine line;
   private AudioFormat lineFormat;
@@ -170,6 +178,15 @@ final class SoundMixer {
       }
       lock.notifyAll();
     }
+  }
+
+  /** Takes a sound that was made in memory; {@code name} begins with {@link #MADE}. */
+  void keep(String name, Pcm pcm) {
+    cache.put(name, pcm);
+  }
+
+  boolean has(String name) {
+    return cache.containsKey(name);
   }
 
   /** A request nothing newer of its kind followed for {@link #SETTLE_NANOS}. Holds the lock. */
@@ -317,6 +334,7 @@ final class SoundMixer {
   }
 
   private void startVoice(String wav) {
+    boolean made = wav.startsWith(MADE);
     Pcm pcm;
     try {
       pcm = cache.get(wav);
@@ -334,6 +352,7 @@ final class SoundMixer {
     }
     if (line == null || !sameFormat(lineFormat, pcm.format())) {
       if (!voices.isEmpty()) {
+        if (made) return;
         fallback.accept(wav); // another format while sounds play: play this one on its own
         return;
       }
@@ -342,14 +361,14 @@ final class SoundMixer {
     startStreaming();
     int fade = frames(FADE_MS);
     int playing = 0;
-    for (Voice v : voices) if (!v.fading()) playing++;
+    for (Voice v : voices) if (v.made == made && !v.fading()) playing++;
     for (int i = 0; playing >= MAX_VOICES && i < voices.size(); i++) {
-      if (!voices.get(i).fading()) {
+      if (voices.get(i).made == made && !voices.get(i).fading()) {
         voices.get(i).fadeOut(fade); // the oldest stops, softly, without a click
         playing--;
       }
     }
-    voices.add(new Voice(pcm.samples(), lineFormat.getChannels()));
+    voices.add(new Voice(pcm.samples(), lineFormat.getChannels(), made));
   }
 
   /** Starts the line at the steady-state fill, so the first sound is as late as the next ones. */
@@ -539,13 +558,19 @@ final class SoundMixer {
   static final class Voice {
     private final short[] samples;
     private final int channels;
+    private final boolean made;
     private int position;
     private int fadeTotal;
     private int fadeLeft = -1;
 
     Voice(short[] samples, int channels) {
+      this(samples, channels, false);
+    }
+
+    Voice(short[] samples, int channels, boolean made) {
       this.samples = samples;
       this.channels = channels;
+      this.made = made;
     }
 
     boolean fading() {

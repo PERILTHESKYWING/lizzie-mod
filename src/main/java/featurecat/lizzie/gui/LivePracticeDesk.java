@@ -125,6 +125,11 @@ final class LivePracticeDesk implements PracticeDesk {
   }
 
   @Override
+  public BossSound sound() {
+    return new BossChimes(() -> config.get() != null && config.get().playSound);
+  }
+
+  @Override
   public void downloadHumanNetwork(DoubleConsumer progress, Consumer<String> done) {
     desk.downloadHumanNetwork(progress, done);
   }
