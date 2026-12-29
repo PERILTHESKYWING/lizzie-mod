@@ -463,4 +463,14 @@ public final class OpeningExplorerService implements AutoCloseable {
   public void close() {
     worker.shutdown();
   }
+
+  /**
+   * Closes and waits until everything asked for is written. Not for the thread of the callbacks.
+   *
+   * @return whether it was in time
+   */
+  public boolean finish(long millis) throws InterruptedException {
+    worker.shutdown();
+    return worker.awaitTermination(millis, java.util.concurrent.TimeUnit.MILLISECONDS);
+  }
 }

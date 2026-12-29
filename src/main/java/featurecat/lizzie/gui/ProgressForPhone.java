@@ -452,7 +452,12 @@ final class ProgressForPhone implements PhoneQuestions.More {
     return new JSONObject();
   }
 
+  /** Ends what is going on for the phone. */
   void close() {
-    own.shutdownNow();
+    own.execute(
+        () -> {
+          if (heard != null) heard.feed.close();
+          own.shutdownNow();
+        });
   }
 }

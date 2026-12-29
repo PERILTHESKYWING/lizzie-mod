@@ -109,7 +109,8 @@ final class LiveStudyDesk implements StudyDesk {
     return new StudyHome(
         desk,
         new PhoneHome(
-            desk.settings(), desk::engine, LiveStudyDesk::phoneGames, new PhoneVault(), more));
+                desk.settings(), desk::engine, LiveStudyDesk::phoneGames, new PhoneVault(), more)
+            .with(PhoneTurn.live()));
   }
 
   /** Where the study tools keep their data. */

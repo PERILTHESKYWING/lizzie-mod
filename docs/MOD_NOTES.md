@@ -283,8 +283,8 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   games come back 7, 30 and 90 days later, five a day, turned and with the colours swapped (`StudyQuery.turned`) so the
   position has to be read again; after a right answer the board cuts to the old game. A miss starts the waiting over.
 - The phone app (`mobile/`, its own README; published to GitHub Pages by every merge to `main` that touches it) can use
-  this computer: Settings → Phone (`gui/PhoneHome`, `gui/PhoneDialog`; `phone-link` and `phone-link-away` in the ui
-  config) shows a code, and then the phone's analysis, its bots and its saved games come here. `phone/` has no `Lizzie.*`: a
+  this computer: Settings → Phone (`gui/PhoneHome`, `gui/PhoneDialog`; `phone-link`, `phone-link-away`, `phone-link-always` in
+  the ui config) shows a code, and then the phone's analysis, its bots and its saved games come here. `phone/` has no `Lizzie.*`: a
   web page on https may open nothing but a WebRTC data channel to a computer without a certificate, so `PhoneLink` is the
   computer's end of one in plain Java on one UDP port with one owner thread: `Stun` (answers only who knows the code's
   password), `Dtls` (the JDK's, with the certificate of `PhoneIdentity`, whose fingerprint is in the code), `Sctp` (one
@@ -299,6 +299,25 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   Without the computer the phone's own chip runs the networks (`mobile/web/engine/gpu.js`, WebGPU), or its processor; what
   it is at when the computer comes goes over (`Analysis.arrived`). What the phone does here is in `logs/app.log`: `phone/`
   logs under `LogCategories.REMOTE`, as INFO of a class's own name is not written there.
+- The phone works whenever the computer is on (XIAO, 2026-12-29: "it only works when pc is open and lizzie on pc is open
+  too, which is very troublesome. make it so all updates, progress, ai can run as long as pc is on"). `gui/PhoneHelper` is
+  Lizzie without a window (`--phone-helper <workdir>`): Windows starts it at sign-in (`update/AtSignIn`, the user's own Run
+  key, no administrator), Lizzie starts it when it is missing (`gui/PhoneTurn`). It is the same exe on purpose: Windows'
+  firewall has its rule for it already, another program would bring up the question again. Who answers is settled by file
+  locks in `<workdir>/phone-helper` (`phone/Turns`), which the system lets go of however a process ends: the helper waits
+  while a window is open and gives way within half a second (the phone is back after about 3). It lives for one turn and
+  then starts the next one, so settings and version are always those of the day, and it reads the config only while no
+  window is open. `gui/PhoneService` holds what it does; whatever new thing the phone may ask of `LiveStudyDesk.home` goes
+  in there, too, and must not need `Lizzie.frame`.
+- The helper's Java is small (`update/BackgroundLizzie`: serial collector, about 100 MB) through `_JAVA_OPTIONS`, as the
+  launcher takes its options from the window's config. The process Windows starts has no such environment, so it starts a
+  small one and is ended hard by it: a normal exit would write `lizzie-classes.jsa` with the helper's few classes, and the
+  window would start slower. New builds: `gui/QuietModUpdate` looks once an hour and when a phone comes, and restarts the
+  helper when the phone was quiet for 2 minutes; a build that does not start is taken back, one the user went back from
+  (`mod-update-skip.txt`) stays away. Looking into opponents waits until nobody touched the computer for 5 minutes and no
+  game or film fills the screen (`util/ThisPc`). Before Lizzie becomes a version that may not know the helper (Restore, the
+  full installer) the Run entry goes, or that version would open a window at every sign-in. Its log is
+  `<workdir>/phone-helper/logs/app.log`. To try it without the packaged app: `-Dlizzie.background=true`.
 - The phone gets in without any click on the computer (XIAO, 2026-12-27: "the phone cant connect ... i closed a popup for
   the first time on the pc, can u make it NEVER happen again", "i dont want to have to click anything on pc"). Closing
   Windows' question about the network leaves a rule that blocks everything coming in to the exe (for UDP and TCP, by its

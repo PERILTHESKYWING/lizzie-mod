@@ -34,6 +34,7 @@ if not defined TARGET (
 tasklist /FI "IMAGENAME eq LizzieYzy Next.exe" 2>nul | find /I "LizzieYzy" >nul
 if not errorlevel 1 (
   echo Please close LizzieYzy Next first, then run this script again.
+  echo If it is closed, its helper for your phone still runs: turn off "Also while Lizzie is closed" under Settings - Phone.
   pause
   exit /b 1
 )

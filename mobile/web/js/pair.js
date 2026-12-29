@@ -104,7 +104,7 @@ export async function pairing(pc, outbox) {
         more.textContent = '';
       } else {
         what.textContent = `${pc.name} is not there.`;
-        more.textContent = `${pc.missing === 'alone' ? 'Is your phone online?' : 'Is it on, with Lizzie open? If it is, Lizzie there may be older than this app: press Help → Update mod.'} Until it is there, the phone thinks for itself and keeps your games for it.`;
+        more.textContent = `${pc.missing === 'alone' ? 'Is your phone online?' : 'Is it on, and not asleep? If it is, open Lizzie there once and press Help → Update mod.'} Until it is there, the phone thinks for itself and keeps your games for it.`;
       }
     };
     look();

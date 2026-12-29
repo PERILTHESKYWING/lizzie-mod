@@ -105,7 +105,7 @@ export class ProgressView {
       if (!(await pc.call())) {
         if (!this.shown) return;
         this.tell(this.code.progressReady() ? `${pc.name} is not there` : null);
-        this.says(`${pc.name} did not answer. Turn it on and open Lizzie there.`, ['Try again', () => this.follow(update)]);
+        this.says(`${pc.name} did not answer. Check that it is on, and not asleep.`, ['Try again', () => this.follow(update)]);
         return;
       }
     }
@@ -118,7 +118,7 @@ export class ProgressView {
       this.busy = false;
       this.update.disabled = false;
       const words = /not know that question/.test(error.message)
-        ? `Lizzie on ${pc.name} is older than this app. Press Help → Update mod there.` : error.message;
+        ? `Lizzie on ${pc.name} is older than this app. It updates by itself while it is closed. To have it now, press Help → Update mod there.` : error.message;
       if (this.code.progressReady()) note(words);
       else this.says(words, ['Try again', () => this.follow(update)]);
     }

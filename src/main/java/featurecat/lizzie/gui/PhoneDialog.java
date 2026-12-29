@@ -47,6 +47,8 @@ final class PhoneDialog extends JDialog {
   private final JFontLabel note = new JFontLabel(" ");
   private final JFontCheckBox away = new JFontCheckBox(StudyTexts.get("Phone.away"));
   private final JFontLabel road = new JFontLabel(" ");
+  private final JFontCheckBox always = new JFontCheckBox(StudyTexts.get("Phone.always"));
+  private final JFontLabel works = new JFontLabel(" ");
   private final JFontButton power = new JFontButton(StudyTexts.get("Phone.turnOff"));
 
   PhoneDialog(Window over, PhoneHome home) {
@@ -83,6 +85,8 @@ final class PhoneDialog extends JDialog {
     page.add(Box.createVerticalStrut(12));
     page.add(left(words(StudyTexts.get("Phone.offText"), CODE + WORDS)));
     page.add(Box.createVerticalStrut(12));
+    page.add(left(works));
+    page.add(Box.createVerticalStrut(12));
     page.add(left(words(StudyTexts.get("Phone.firewall"), CODE + WORDS)));
     page.add(Box.createVerticalStrut(20));
     JFontButton start = new JFontButton(StudyTexts.get("Phone.turnOn"));
@@ -97,6 +101,7 @@ final class PhoneDialog extends JDialog {
     copy.addActionListener(event -> copy());
     renew.addActionListener(event -> renew());
     away.addActionListener(event -> home.setAway(away.isSelected()));
+    always.addActionListener(event -> home.setAlways(always.isSelected()));
     JPanel under = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     under.add(copy);
     under.add(Box.createHorizontalStrut(8));
@@ -119,6 +124,14 @@ final class PhoneDialog extends JDialog {
     text.add(Box.createVerticalStrut(2));
     road.setBorder(BorderFactory.createEmptyBorder(0, INDENT, 0, 0));
     text.add(left(road));
+    if (home.mayAlways()) {
+      text.add(Box.createVerticalStrut(16));
+      text.add(left(always));
+      text.add(Box.createVerticalStrut(2));
+      JFontLabel helper = words(StudyTexts.get("Phone.always.note"), WORDS - INDENT);
+      helper.setBorder(BorderFactory.createEmptyBorder(0, INDENT, 0, 0));
+      text.add(left(helper));
+    }
     text.add(Box.createVerticalGlue());
     JPanel page = new JPanel(new BorderLayout());
     page.add(picture, BorderLayout.WEST);
@@ -139,6 +152,10 @@ final class PhoneDialog extends JDialog {
     note.setText(html(note(state), WORDS));
     away.setSelected(home.isAway());
     road.setText(html(road(state.away()), WORDS - INDENT));
+    always.setSelected(home.isAlways());
+    boolean closed = home.mayAlways() && home.isAlways();
+    String when = StudyTexts.get(closed ? "Phone.works.always" : "Phone.works.open");
+    works.setText(html(when, CODE + WORDS));
     show(on ? this.on : off);
   }
 
