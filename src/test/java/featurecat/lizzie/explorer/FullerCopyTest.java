@@ -24,10 +24,16 @@ class FullerCopyTest {
   }
 
   private static String sgf(String head, int moves) {
+    return sgf(head, moves, moves);
+  }
+
+  /** Goes another way after its first {@code same} moves. */
+  private static String sgf(String head, int same, int moves) {
     StringBuilder s = new StringBuilder("(;GM[1]SZ[19]" + head);
     for (int i = 0; i < moves; i++) {
+      int point = i < same ? i : i + 40;
       s.append(i % 2 == 0 ? ";B[" : ";W[");
-      s.append((char) ('a' + i % 19)).append((char) ('a' + i / 19)).append(']');
+      s.append((char) ('a' + point % 19)).append((char) ('a' + point / 19)).append(']');
     }
     return s.append(')').toString();
   }
@@ -98,6 +104,14 @@ class FullerCopyTest {
     assertEquals("1k", game.metadata().whiteRank());
     assertEquals("W+R", game.metadata().result());
     assertEquals(90, KifuMoves.in(db.record(game.id())));
+  }
+
+  @Test
+  void twoGamesThatGoOnFromTheSameUnfinishedOneStayTwo() throws IOException {
+    add(sgf("PB[me]PW[Bob]DT[2025-03-04]RE[B+R]", 150));
+    add(sgf("PB[me]PW[Bob]DT[2025-03-04]RE[W+R]", 40, 160));
+    add(sgf("PB[me]PW[Bob]DT[2025-03-04]", 40));
+    assertEquals(2, db.gameCount());
   }
 
   @Test

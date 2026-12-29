@@ -601,11 +601,15 @@ public final class OpeningDatabase {
       union(parent, g.id, byLine.putIfAbsent(line, g.id));
     }
     for (Map.Entry<Integer, PositionKey> end : ends.entrySet()) {
-      for (GameEntry full : goingOn(games.get(end.getKey()), end.getValue())) {
-        parent.putIfAbsent(end.getKey(), end.getKey());
-        parent.putIfAbsent(full.id, full.id);
-        union(parent, end.getKey(), full.id);
+      // only one of them: two games that both go on from here are two games
+      GameEntry full = null;
+      for (GameEntry e : goingOn(games.get(end.getKey()), end.getValue())) {
+        if (full == null || better(e, full)) full = e;
       }
+      if (full == null) continue;
+      parent.putIfAbsent(end.getKey(), end.getKey());
+      parent.putIfAbsent(full.id, full.id);
+      union(parent, end.getKey(), full.id);
     }
     Map<Integer, Integer> keepOfGroup = new HashMap<>();
     for (Integer id : parent.keySet()) {
