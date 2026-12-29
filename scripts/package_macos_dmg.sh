@@ -216,8 +216,7 @@ prepare_custom_runtime() {
 prepare_bundled_jcef_assets
 
 cp "$JAR_PATH" "$INPUT_DIR/"
-cp README.md README_EN.md README_JA.md README_KO.md LICENSE.txt packaging/PROJECT_INFO.txt "$INPUT_DIR/"
-cp readme_cn.pdf readme_en.pdf "$INPUT_DIR/"
+cp README.md LICENSE.txt packaging/PROJECT_INFO.txt packaging/manual/*.pdf "$INPUT_DIR/"
 copy_bundle_engine_assets
 copy_bundled_jcef_assets
 

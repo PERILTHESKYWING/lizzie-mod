@@ -427,8 +427,7 @@ copy_common_inputs() {
 
   mkdir -p "$input_dir"
   cp "$JAR_PATH" "$input_dir/"
-  cp README.md README_EN.md README_JA.md README_KO.md LICENSE.txt packaging/PROJECT_INFO.txt "$input_dir/"
-  cp readme_cn.pdf readme_en.pdf "$input_dir/"
+  cp README.md LICENSE.txt packaging/PROJECT_INFO.txt packaging/manual/*.pdf "$input_dir/"
   copy_bundled_readboard_assets "$input_dir"
   copy_bundled_jcef_assets "$input_dir"
 }
@@ -1459,7 +1458,7 @@ build_release_variant() {
     "$runtime_stage_dir")"
   create_portable_zip "$release_basename" "$app_root"
   artifacts+=("$RELEASE_DIR/${DATE_TAG}-${release_basename}.portable.zip")
-  if [[ "$build_installer_asset" == "true" ]]; then
+  if [[ "$build_installer_asset" == "true" && "${WINDOWS_BUILD_INSTALLERS:-true}" == "true" ]]; then
     installer_path="$(build_installer \
       "$flavor" \
       "$include_katago" \

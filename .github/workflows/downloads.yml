@@ -1,0 +1,248 @@
+name: Downloads
+
+# Packs the app for Windows, Mac and Linux and puts the packages on the release that GitHub shows as
+# "Latest": the download buttons of README.md point there. Runs once a day when the program changed
+# (scripts/downloads.py decides), and when this file or the packaging changes. In a pull request
+# everything is built and tried, and nothing is published.
+# Installed copies do not need this: they update from the mod-latest release (publish-mod-jar.yml).
+
+on:
+  schedule:
+    - cron: '23 18 * * *'
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/downloads.yml'
+      - 'packaging/**'
+      - 'scripts/downloads.py'
+      - 'scripts/package_*'
+      - 'scripts/prepare_*'
+      - 'src/main/resources/katago-assets.json'
+  pull_request:
+    paths:
+      - '.github/workflows/downloads.yml'
+      - 'packaging/**'
+      - 'scripts/downloads.py'
+      - 'scripts/package_*'
+      - 'scripts/prepare_*'
+      - 'src/main/resources/katago-assets.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downloads-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      day: ${{ steps.plan.outputs.day }}
+      tag: ${{ steps.plan.outputs.tag }}
+      title: ${{ steps.plan.outputs.title }}
+      number: ${{ steps.plan.outputs.number }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Is there anything new to pack?
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name != 'schedule' && '--force' || '' }}
+        run: python3 scripts/downloads.py plan --repo "$GITHUB_REPOSITORY" $FORCE
+      - uses: actions/setup-java@v5
+        if: steps.plan.outputs.build == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build the program
+        if: steps.plan.outputs.build == 'true'
+        run: |
+          printf 'repository=%s\ncommit=%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" \
+            > src/main/resources/mod-build.properties
+          mvn -B -q -DskipTests package
+      - uses: actions/upload-artifact@v6
+        if: steps.plan.outputs.build == 'true'
+        with:
+          name: program
+          path: target/lizzie-yzy2.5.3-shaded.jar
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      DAY: ${{ needs.plan.outputs.day }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      WINDOWS_BUILD_SERIAL: ${{ needs.plan.outputs.number }}
+      WINDOWS_BUILD_INSTALLERS: 'false'
+      WINDOWS_BUILD_EXPERIMENTAL_PORTABLES: 'false'
+      WINDOWS_BUILD_TENSORRT_SPLIT: 'false'
+      LIZZIE_RELEASE_PRERELEASE: 'false'
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      - uses: actions/download-artifact@v6
+        with:
+          name: program
+          path: target
+      - name: Make the icons
+        run: |
+          python -m pip install pillow
+          python scripts/generate_app_icons.py
+      - name: Fetch KataGo and its network
+        shell: bash
+        run: ./scripts/prepare_bundled_katago.sh
+      - name: Pack
+        shell: bash
+        run: ./scripts/package_windows_exe.sh "$DAY" 1.0.0 target/lizzie-yzy2.5.3-shaded.jar "$VERSION"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: download-windows
+          path: |
+            dist/release/*.nvidia.portable.zip
+            dist/release/*.opencl.portable.zip
+            dist/release/*.with-katago.portable.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  mac:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      matrix:
+        include:
+          - chip: apple
+            runner: macos-15
+          - chip: intel
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      DAY: ${{ needs.plan.outputs.day }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      - uses: actions/download-artifact@v6
+        with:
+          name: program
+          path: target
+      - name: Make the icons
+        run: |
+          python3 -m pip install pillow
+          python3 scripts/generate_app_icons.py
+      - name: Fetch KataGo and its network
+        run: ./scripts/prepare_bundled_katago.sh
+      - name: Pack
+        run: ./scripts/package_macos_dmg.sh "$DAY" 1.0.0 target/lizzie-yzy2.5.3-shaded.jar "$VERSION"
+      - name: Open the app the way a person does
+        run: ./scripts/try_mac_download.sh dist/release/*.dmg target/tried
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tried-mac-${{ matrix.chip }}
+          path: target/tried
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v6
+        with:
+          name: download-mac-${{ matrix.chip }}
+          path: dist/release/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  linux:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DAY: ${{ needs.plan.outputs.day }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v6
+        with:
+          name: program
+          path: target
+      - name: Fetch KataGo and its network
+        run: ./scripts/prepare_bundled_katago.sh
+      - name: Pack
+        run: ./scripts/package_release.sh "$DAY" target/lizzie-yzy2.5.3-shaded.jar "$VERSION"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: download-linux
+          path: dist/release/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    needs: [plan, windows, mac, linux]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      TITLE: ${{ needs.plan.outputs.title }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Make room for the packages
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: download-*
+          path: packed
+      - name: Give the packages their names
+        run: python3 scripts/downloads.py collect packed ready
+      - name: Publish
+        # A draft first: the download buttons keep working on the last release until all is there.
+        run: |
+          python3 scripts/downloads.py notes --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" > notes.md
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md
+          gh release upload "$TAG" ready/*
+          gh release edit "$TAG" --draft=false --latest
+      - name: Remove the downloads this one replaces
+        run: |
+          python3 scripts/downloads.py old --repo "$GITHUB_REPOSITORY" | while read -r tag; do
+            gh release delete "$tag" --yes --cleanup-tag
+          done
