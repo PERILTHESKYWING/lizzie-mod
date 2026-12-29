@@ -15,11 +15,4 @@ class LibraryLevelsTest {
     assertNull(LibraryLevels.day("2025-13-40"));
     assertNull(LibraryLevels.day(""));
   }
-
-  @Test
-  void aDayStillToComeIsATypingMistakeAndNotTheNewestGame() {
-    assertNull(LibraryLevels.day(LocalDate.now().plusYears(9).toString()));
-    LocalDate tomorrow = LocalDate.now().plusDays(1); // it is that day already in the east
-    assertEquals(tomorrow, LibraryLevels.day(tomorrow.toString()));
-  }
 }

@@ -234,7 +234,7 @@ final class OpponentScout implements Runnable {
     }
     String me = desk.player().get();
     try {
-      shelf.put(desk.source().games(Set.of()));
+      shelf.put(desk.source().games(Set.of()), today.get());
       List<Opponents.Meeting> meetings = new ArrayList<>();
       String id = shelf.id(me);
       for (OpeningDatabase.GameRef g : shelf.of(me)) {

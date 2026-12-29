@@ -1024,7 +1024,7 @@ final class ProgressFeed {
     if (shelf == null) shelf = new ProgressShelf(source, grading.store().get(), people);
     try {
       changesRead = source.changes();
-      shelf.put(source.games(Set.of()));
+      shelf.put(source.games(Set.of()), today.get());
       kifus = source.collections();
       int done = 0;
       Set<OpeningDatabase.GameRef> order = new LinkedHashSet<>(mine());

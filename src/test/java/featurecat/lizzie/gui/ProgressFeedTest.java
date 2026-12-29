@@ -656,6 +656,21 @@ class ProgressFeedTest {
     assertEquals(before + 1, view.games.rows().size());
   }
 
+  @Test
+  void aGameDatedYearsAheadIsNotTheNewestButHasNoDay() {
+    in(1, 1, "me", "Lee");
+    add(2, "2035-03-04", "me", "Kim", "a.sgf", "");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    assertEquals(2, view.games.rows().size());
+    assertNull(view.games.rows().get(1).day(), "the page asks for it");
+    assertEquals(2, view.progress.games().size());
+    List<LocalDate> days =
+        view.progress.games().stream().map(g -> g.day()).filter(d -> d != null).toList();
+    assertEquals(List.of(LocalDate.of(2026, 12, 2)), days);
+  }
+
   // ---- games come in
 
   @Test

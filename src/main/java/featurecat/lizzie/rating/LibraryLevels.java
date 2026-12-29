@@ -50,20 +50,15 @@ public final class LibraryLevels {
     return side.counts() ? side.rank() : Double.NaN;
   }
 
-  /**
-   * The day an SGF date names, or null when it names no single day. One that is still to come was
-   * typed wrong: it is no day either, or the game would count as the newest for years.
-   */
+  /** The day an SGF date names, or null when it names no single day. */
   public static LocalDate day(String date) {
     String key = PlayerRatings.dateKey(date);
     if (key.length() != 8) return null;
     try {
-      LocalDate day =
-          LocalDate.of(
-              Integer.parseInt(key.substring(0, 4)),
-              Integer.parseInt(key.substring(4, 6)),
-              Integer.parseInt(key.substring(6)));
-      return day.isAfter(LocalDate.now().plusDays(1)) ? null : day; // it may be tomorrow elsewhere
+      return LocalDate.of(
+          Integer.parseInt(key.substring(0, 4)),
+          Integer.parseInt(key.substring(4, 6)),
+          Integer.parseInt(key.substring(6)));
     } catch (DateTimeException | NumberFormatException e) {
       return null;
     }

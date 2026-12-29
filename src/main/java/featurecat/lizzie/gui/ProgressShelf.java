@@ -64,9 +64,20 @@ final class ProgressShelf {
 
   // ---- filling it
 
-  /** Puts the library's games here, newest first, and asks anew who is who. */
-  void put(List<OpeningDatabase.GameRef> all) {
-    games = List.copyOf(all);
+  /**
+   * Puts the library's games here, newest first, and asks anew who is who. A game with a date that
+   * is still to come was typed wrong: it has no day here, or it would be the newest for years.
+   */
+  void put(List<OpeningDatabase.GameRef> all, LocalDate today) {
+    LocalDate tomorrow = today.plusDays(1); // it is that day already in the east
+    List<OpeningDatabase.GameRef> now = new ArrayList<>(all);
+    now.replaceAll(
+        g -> {
+          LocalDate day = day(g.metadata());
+          if (day == null || !day.isAfter(tomorrow)) return g;
+          return new OpeningDatabase.GameRef(g.id(), g.metadata().withDate(""), g.hasRecord());
+        });
+    games = List.copyOf(now);
     named();
   }
 
