@@ -5,8 +5,10 @@ import * as fox from './fox.js';
 import { ITEMS } from '../logic/items.js';
 import { WORDS } from '../logic/words.js';
 import { files, logic } from './logic.js';
+import { Bosses } from './bosses.js';
 import { Practice } from './practice.js';
 import * as sgf from './sgf.js';
+import { play } from './sound.js';
 import * as store from './store.js';
 import { round } from './tool.js';
 import { dialog, el, note } from './ui.js';
@@ -56,6 +58,7 @@ export class Study {
     this.kept = {};
     this.refused = new Set();
     this.practice = new Practice(desk, this);
+    this.bosses = new Bosses(this);
     /** Something was answered in a drill, see Exchange. */
     this.onAnswers = () => {};
   }
@@ -192,11 +195,13 @@ export class Study {
       playGhost: () => desk.playGhost(),
       openMyGames: () => this.open('study.fox'),
       openPractice: () => this.practice.open(),
+      openBosses: () => this.bosses.open(),
       openProgress: () => desk.openProgress(),
       fox: (what, of, after, answer) => fox.forTools(what, of, after, desk.pc).then(
         (found) => answer(found, null),
         (error) => answer(null, error.message || String(error)),
       ),
+      sound: (name, make) => play(name, make),
       humanNetwork: (done) => {
         human.start().then(() => done(null, null), (error) => done(null, error.message));
       },

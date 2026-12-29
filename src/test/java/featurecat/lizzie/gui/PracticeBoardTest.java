@@ -42,6 +42,20 @@ class PracticeBoardTest {
     assertTrue(grid.left() >= square * 1.3 && SIZE - grid.x(18) >= square * 0.6);
   }
 
+  @Test
+  void aSmallBoardUsesAllItsRoomForTheBoard() throws Exception {
+    PracticeBoard board =
+        StudyEdt.get(() -> new PracticeBoard(new FakePracticeDesk(folder, () -> null)));
+    StudyEdt.run(
+        () -> {
+          board.setSize(160, 160);
+          board.show(new GoPosition(19, 19));
+        });
+    StudyBoard.Grid grid = board.grid();
+    assertEquals(grid.left(), 160 - grid.x(18), 0.01);
+    assertEquals(160 / 19.4, grid.square(), 0.01);
+  }
+
   private static boolean isInked(BufferedImage image, int left, int top, int right, int bottom) {
     for (int y = Math.max(0, top); y < Math.min(SIZE, bottom); y++) {
       for (int x = Math.max(0, left); x < Math.min(SIZE, right); x++) {

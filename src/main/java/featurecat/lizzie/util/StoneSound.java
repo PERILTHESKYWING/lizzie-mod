@@ -7,6 +7,19 @@ public final class StoneSound {
   private StoneSound() {}
 
   public static void play() {
-    SoundMixer.shared().play("stone", File.separator + "sound" + File.separator + "Stone.wav");
+    play(0);
+  }
+
+  /** The sound of a move that takes so many stones. */
+  public static void play(int captured) {
+    SoundMixer.shared().play("stone", path(captured));
+  }
+
+  static String path(int captured) {
+    return File.separator + "sound" + File.separator + file(captured);
+  }
+
+  static String file(int captured) {
+    return captured >= 3 ? "deadStoneMore.wav" : captured > 0 ? "deadStone.wav" : "Stone.wav";
   }
 }

@@ -37,6 +37,11 @@ interface PracticeDesk extends HumanNetworkSource, AutoCloseable {
   /** The theme's picture of a stone at a size in pixels, or null for a plain one. */
   BufferedImage stone(boolean black, int size);
 
+  /** What the boss fights sound like. */
+  default BossSound sound() {
+    return BossSound.NONE;
+  }
+
   @Override
   void close();
 }

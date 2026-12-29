@@ -87,6 +87,7 @@ public class TopHeaderPanel extends JPanel {
           "TopBar.continueAnalysis",
           "GrillMe.button",
           "TopBar.progress",
+          "TopBar.fights",
           "TopBar.undoDelete",
           "Menu.newGameBtn",
           "Menu.gobanBtn",
@@ -101,7 +102,8 @@ public class TopHeaderPanel extends JPanel {
    * shows each of them once (see {@link TopBarCustomization}).
    */
   static final java.util.List<String> LATER_DEFAULT_KEYS =
-      java.util.List.of("TopBar.undoDelete", "TopBar.continueAnalysis", "TopBar.progress");
+      java.util.List.of(
+          "TopBar.undoDelete", "TopBar.continueAnalysis", "TopBar.progress", "TopBar.fights");
 
   /** The later default buttons, key to label in the current language. */
   static java.util.Map<String, String> laterDefaults() {

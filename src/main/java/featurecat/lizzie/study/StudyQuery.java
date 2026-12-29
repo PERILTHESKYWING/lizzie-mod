@@ -2,6 +2,7 @@ package featurecat.lizzie.study;
 
 import featurecat.lizzie.explorer.BoardSymmetry;
 import featurecat.lizzie.explorer.GoPosition;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import org.json.JSONArray;
@@ -229,8 +230,17 @@ public final class StudyQuery {
     return only(List.of(moves));
   }
 
-  /** Every first move but {@code move} is searched. */
+  /** Every first move but {@code move} is searched, of those that {@link #only} left. */
   public StudyQuery without(String move) {
+    JSONArray only = json.optJSONArray("allowMoves");
+    if (only != null) {
+      // KataGo takes one of the two lists.
+      List<String> rest = new ArrayList<>();
+      for (Object other : only.getJSONObject(0).getJSONArray("moves")) {
+        if (!move.equalsIgnoreCase(other.toString())) rest.add(other.toString());
+      }
+      return only(rest);
+    }
     return with(
         "avoidMoves",
         new JSONArray()
