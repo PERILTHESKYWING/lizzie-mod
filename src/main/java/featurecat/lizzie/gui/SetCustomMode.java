@@ -6,10 +6,12 @@ import featurecat.lizzie.analysis.EngineManager;
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Frame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -90,6 +92,8 @@ public class SetCustomMode extends JDialog {
   private boolean showFloatMainBoard;
   private boolean showFloatSubBoard;
   private ExtraMode originalExtraMode;
+  private int windowState;
+  private Rectangle windowBounds;
 
   private void saveTempConfig() {
     showSubBoard = Lizzie.config.showSubBoard;
@@ -108,12 +112,13 @@ public class SetCustomMode extends JDialog {
     showFloatSubBoard =
         Lizzie.frame.independentSubBoard != null && Lizzie.frame.independentSubBoard.isVisible();
     originalExtraMode = Lizzie.config.extraMode;
+    windowState = Lizzie.frame.getExtendedState();
+    windowBounds = Lizzie.frame.getBounds();
   }
 
   private void restoreTempConfig() {
     Lizzie.config.showSubBoard = showSubBoard;
     Lizzie.config.showWinrateGraph = showWinratePanel;
-    Lizzie.config.showComment = showCommentPanel;
     Lizzie.config.showVariationGraph = showVariationPanel;
     Lizzie.config.showCaptured = showInformationPanel;
     Lizzie.config.showStatus = showStatus;
@@ -123,6 +128,13 @@ public class SetCustomMode extends JDialog {
     Lizzie.frame.leftoverLeftShare = leftoverLeftShare;
     Lizzie.frame.setVarTreeVisible(Lizzie.config.showVariationGraph);
     EngineManager.publishExtraMode(Lizzie.config, originalExtraMode);
+    // The tick box went this way too: it shows the panel again and writes the setting back.
+    Lizzie.config.setShowComment(showCommentPanel);
+    // Editing a layout started by loading it, with the place it keeps for the window.
+    if (isSetCustom) {
+      Lizzie.frame.setExtendedState(windowState);
+      if (windowState == Frame.NORMAL) Lizzie.frame.setBounds(windowBounds);
+    }
     if (showFloatMainBoard) {
       if (Lizzie.frame.independentMainBoard == null
           || !Lizzie.frame.independentMainBoard.isVisible())

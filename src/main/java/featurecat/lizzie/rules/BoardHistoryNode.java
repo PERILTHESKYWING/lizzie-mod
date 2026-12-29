@@ -122,6 +122,17 @@ public class BoardHistoryNode {
     return node;
   }
 
+  /** Whether the line from here on ends with both players passing, so that its game is over. */
+  public boolean leadsToTwoPasses() {
+    BoardHistoryNode last = this;
+    while (last.next().isPresent()) last = last.next().get();
+    return last.isRealPass() && last.previous.isPresent() && last.previous.get().isRealPass();
+  }
+
+  private boolean isRealPass() {
+    return data.isPassNode() && !data.dummy;
+  }
+
   /** Web 试下专用：把 child 的 previous 设为 this。 */
   public void setPreviousForChild(BoardHistoryNode child) {
     child.previous = Optional.of(this);
@@ -495,7 +506,7 @@ public class BoardHistoryNode {
     BoardHistoryNode node = this;
     while (node.next().isPresent()) {
       node = node.next().get();
-      start++;
+      if (!node.getData().isSnapshotNode()) start++;
       node.resetMoveNumberList(start);
     }
   }
@@ -504,20 +515,20 @@ public class BoardHistoryNode {
     BoardData data = this.getData();
     int[] moveNumberList = data.moveNumberList;
     data.moveMNNumber = start;
-    if (data.isMoveNode() && !data.dummy) {
-      int[] move = data.lastMove.get();
-      moveNumberList[Board.getIndex(move[0], move[1])] = start;
-    }
-    Optional<BoardHistoryNode> node = this.previous();
+    // Walking back, the first move met on a point is the one whose stone is there now (a ko).
+    boolean[] numbered = new boolean[moveNumberList.length];
     int moveNumber = start;
-    while (node.isPresent()) {
-      BoardData nodeData = node.get().getData();
-      if (nodeData.isMoveNode()) {
+    for (BoardHistoryNode node = this; node != null; node = node.previous().orElse(null)) {
+      BoardData nodeData = node.getData();
+      if (nodeData.isMoveNode() && !(node == this && data.dummy)) {
         int[] move = nodeData.lastMove.get();
-        moveNumber = (moveNumber > 1) ? moveNumber - 1 : 0;
-        moveNumberList[Board.getIndex(move[0], move[1])] = moveNumber;
+        int index = Board.getIndex(move[0], move[1]);
+        if (node != this) moveNumber = (moveNumber > 1) ? moveNumber - 1 : 0;
+        if (!numbered[index]) {
+          moveNumberList[index] = data.stones[index].isEmpty() ? 0 : moveNumber;
+          numbered[index] = true;
+        }
       }
-      node = node.get().previous();
     }
   }
 
@@ -824,27 +835,35 @@ public class BoardHistoryNode {
         && this.numberOfChildren() == node.numberOfChildren();
   }
 
+  /** Numbers this node and the line it leads after it became, or stopped being, a side branch. */
   public void resetMoveNumberList() {
-    // TODO Auto-generated method stub
-    if (!this.previous.isPresent()) return;
-    boolean isNewBranch =
-        this.previous.get().variations.get(0) != this && Lizzie.config.newMoveNumberInBranch;
-    BoardHistoryNode preNode = this.previous().get();
-    this.getData().moveNumber = preNode.getData().moveNumber + 1;
-    this.getData().moveMNNumber =
-        preNode.getData().moveMNNumber > -1 && !isNewBranch
-            ? preNode.getData().moveMNNumber + 1
-            : 1;
-    this.getData().moveNumberList =
+    for (BoardHistoryNode node = this; node != null; node = node.next(true).orElse(null)) {
+      if (node.previous().isPresent()) node.numberAfter(node.previous().get());
+    }
+  }
+
+  private void numberAfter(BoardHistoryNode before) {
+    BoardData data = this.getData();
+    boolean isNewBranch = before.variations.get(0) != this && Lizzie.config.newMoveNumberInBranch;
+    int numberBefore = isNewBranch ? 0 : Math.max(0, before.getData().moveMNNumber);
+    if (data.isSnapshotNode()) {
+      data.moveMNNumber = numberBefore; // set-up stones are no move and keep their moveNumber
+    } else {
+      data.moveNumber = before.getData().moveNumber + 1;
+      data.moveMNNumber = numberBefore + 1;
+    }
+    int[] numbers =
         isNewBranch
             ? new int[Board.boardWidth * Board.boardHeight]
-            : this.previous.get().getData().moveNumberList.clone();
-    if (getData().isMoveNode())
-      this.getData()
-              .moveNumberList[
-              Board.getIndex(this.getData().lastMove.get()[0], this.getData().lastMove.get()[1])] =
-          isNewBranch ? 1 : this.getData().moveMNNumber;
-    if (this.numberOfChildren() >= 1) this.variations.get(0).resetMoveNumberList();
+            : before.getData().moveNumberList.clone();
+    for (int index = 0; index < numbers.length; index++) {
+      if (data.stones[index] != before.getData().stones[index]) numbers[index] = 0;
+    }
+    if (data.isMoveNode()) {
+      int[] move = data.lastMove.get();
+      numbers[Board.getIndex(move[0], move[1])] = data.moveMNNumber;
+    }
+    data.moveNumberList = numbers;
   }
 
   public void setRemovedStone() {

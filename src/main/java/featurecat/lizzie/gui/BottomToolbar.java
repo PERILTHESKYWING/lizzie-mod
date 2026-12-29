@@ -997,8 +997,7 @@ public class BottomToolbar extends JPanel {
             int key = arg0.getKeyCode();
             if (key == '\n') {
               checkMove();
-              txtMoveNumber.setFocusable(false);
-              txtMoveNumber.setFocusable(true);
+              keysToBoard();
               txtMoveNumber.setBackground(
                   Lizzie.config.useMorandiColors ? MorandiPalette.TOOLBAR_TEXT : Color.WHITE);
               txtMoveNumber.setText("");
@@ -1194,7 +1193,7 @@ public class BottomToolbar extends JPanel {
     deleteMove.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.board.deleteMoveNoHint();
+            GameEditGuard.delete(board -> board.deleteMoveNoHint());
           }
         });
 
@@ -1256,7 +1255,7 @@ public class BottomToolbar extends JPanel {
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
             Leelaz activeEngine = Lizzie.leelaz;
-            if (activeEngine != null) {
+            if (activeEngine != null && !GameEditGuard.analysisHidden()) {
               activeEngine.toggleHeatmap(false);
             }
           }
@@ -1282,7 +1281,7 @@ public class BottomToolbar extends JPanel {
     forward10.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (EngineGamePresentation.current().playing()) return;
+            if (navigationWaits()) return;
             for (int i = 0; i < 10; i++) Lizzie.board.nextMove(false);
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
             Lizzie.board.clearAfterMove();
@@ -1293,7 +1292,7 @@ public class BottomToolbar extends JPanel {
     backward10.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (EngineGamePresentation.current().playing()) return;
+            if (navigationWaits()) return;
             for (int i = 0; i < 10; i++) Lizzie.board.previousMove(false);
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
             Lizzie.board.clearAfterMove();
@@ -1304,7 +1303,7 @@ public class BottomToolbar extends JPanel {
     forward1.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (EngineGamePresentation.current().playing()) return;
+            if (navigationWaits()) return;
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
             Lizzie.board.nextMove(true);
             setTxtUnfocuse();
@@ -1315,17 +1314,15 @@ public class BottomToolbar extends JPanel {
           public void actionPerformed(ActionEvent e) {
             if (EngineGamePresentation.current().playing()) return;
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
-            if (Lizzie.frame.isPlayingAgainstLeelaz || Lizzie.frame.isAnaPlayingAgainstLeelaz) {
-              Lizzie.board.previousMove(false);
-              Lizzie.board.previousMove(true);
-            } else Lizzie.board.previousMove(true);
+            if (GameEditGuard.inEngineGame(Lizzie.frame)) Lizzie.frame.undoForRightClick();
+            else Lizzie.board.previousMove(true);
             setTxtUnfocuse();
           }
         });
     gotomove.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (EngineGamePresentation.current().playing()) return;
+            if (navigationWaits()) return;
             checkMove();
             if (Lizzie.frame.commentEditPane.isVisible()) Lizzie.frame.setCommentEditable(false);
             txtMoveNumber.setBackground(
@@ -2770,28 +2767,8 @@ public class BottomToolbar extends JPanel {
         finishBatchAutoAnalysis(completed);
         return;
       }
-      String name = Lizzie.frame.Batchfiles.get(Lizzie.frame.BatchAnaNum).getName();
-      String path = Lizzie.frame.Batchfiles.get(Lizzie.frame.BatchAnaNum).getParent();
-      String df = new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
-      String prefix = name.substring(name.lastIndexOf("."));
-      int num = prefix.length();
-      String fileOtherName = name.substring(0, name.length() - num);
-      String filename =
-          path
-              + File.separator
-              + fileOtherName
-              + "_"
-              + resourceBundle.getString("Leelaz.analyzed")
-              + "_"
-              + df
-              + ".sgf";
-      File autoSaveFile = new File(filename);
-      try {
-        SGFParser.save(Lizzie.board, autoSaveFile.getPath());
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
+      File kifu = Lizzie.frame.Batchfiles.get(Lizzie.frame.BatchAnaNum);
+      BatchKifus.save(Lizzie.board, kifu, Lizzie.config.getWorkDirectory(), resourceBundle);
       if (shouldContinueBatchAutoAnalysis(
           completed, Lizzie.frame.Batchfiles.size(), Lizzie.frame.BatchAnaNum)) {
         LizzieFrame.BatchAutoAnalysis batch = autoAnalysisBatch;
@@ -2873,18 +2850,15 @@ public class BottomToolbar extends JPanel {
     }
   }
 
-  public void loadAutoBatchFile() {
-    if (Lizzie.frame.deferKifuOpenUntilAutomaticQuickAnalysisRestored(this::loadAutoBatchFile)) {
-      return;
-    }
-    Lizzie.frame.BatchAnaNum = Lizzie.frame.BatchAnaNum + 1;
+  /** Opens the next file of a lightning batch; false when none is left. */
+  boolean loadAutoBatchFile() {
+    if (!Lizzie.frame.openBatchKifu(Lizzie.frame.BatchAnaNum + 1)) return false;
     try {
       if (Lizzie.frame.analysisTable != null && Lizzie.frame.analysisTable.frame.isVisible()) {
         Lizzie.frame.analysisTable.refreshTable();
       }
     } catch (Exception ex) {
     }
-    Lizzie.frame.loadFile(Lizzie.frame.Batchfiles.get(Lizzie.frame.BatchAnaNum), false, true);
     try {
       LizzieFrame.toolbar.firstMove =
           Integer.parseInt(LizzieFrame.toolbar.txtFirstAnaMove.getText());
@@ -2894,7 +2868,7 @@ public class BottomToolbar extends JPanel {
       LizzieFrame.toolbar.lastMove = Integer.parseInt(LizzieFrame.toolbar.txtLastAnaMove.getText());
     } catch (Exception ex) {
     }
-    // startAutoAna = true;
+    return true;
   }
 
   public void setGenmove() {
@@ -2970,708 +2944,20 @@ public class BottomToolbar extends JPanel {
     }
   }
 
+  /** During a game the board stays where the next move goes. */
+  private static boolean navigationWaits() {
+    return EngineGamePresentation.current().playing()
+        || GameEditGuard.staysAtNextMove(Lizzie.frame);
+  }
+
+  /** A text field that is done gives the keyboard to the board, so the arrow keys step on. */
+  private static void keysToBoard() {
+    if (Lizzie.frame != null && Lizzie.frame.mainPanel != null)
+      Lizzie.frame.mainPanel.requestFocus();
+  }
+
   public void setTxtUnfocuse() {
-    if (txtMoveNumber.isFocusOwner()) {
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtAnaTime.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-    }
-    if (txtAnaTime.isFocusOwner()) {
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-    }
-    if (txtAnaPlayouts.isFocusOwner()) {
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtAnaTime.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-    }
-    if (txtAnaFirstPlayouts.isFocusOwner()) {
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtAnaTime.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-    }
-    if (txtLastAnaMove.isFocusOwner()) {
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtAnaTime.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-    }
-    if (txtFirstAnaMove.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-    }
-
-    if (txtAutoPlayTime.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-    }
-
-    if (txtAutoPlayPlayouts.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-    }
-
-    if (txtAutoPlayFirstPlayouts.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-
-    if (txtenginePkTime.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-
-    if (txtenginePkPlayputs.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-
-    if (txtenginePkFirstPlayputs.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-
-    if (txtenginePkPlayputsWhite.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-
-    if (txtenginePkFirstPlayputsWhite.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-
-    if (txtenginePkBatch.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkBatch.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-    if (txtenginePkTimeWhite.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-      txtAutoSub.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-    if (txtAutoMain.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-
-      txtAutoSub.setFocusable(false);
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-      txtAutoMain.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-
-      txtAutoSub.setFocusable(true);
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
-    if (txtAutoSub.isFocusOwner()) {
-      txtAnaTime.setFocusable(false);
-      txtAutoPlayTime.setFocusable(false);
-      txtAutoPlayPlayouts.setFocusable(false);
-      txtenginePkPlayputs.setFocusable(false);
-      txtenginePkPlayputsWhite.setFocusable(false);
-      txtenginePkFirstPlayputsWhite.setFocusable(false);
-      txtAutoMain.setFocusable(false);
-
-      txtLastAnaMove.setFocusable(false);
-      txtAnaPlayouts.setFocusable(false);
-      txtMoveNumber.setFocusable(false);
-      txtAnaFirstPlayouts.setFocusable(false);
-      txtFirstAnaMove.setFocusable(false);
-      txtAutoPlayFirstPlayouts.setFocusable(false);
-      txtenginePkTime.setFocusable(false);
-      txtenginePkFirstPlayputs.setFocusable(false);
-      txtenginePkBatch.setFocusable(false);
-      txtenginePkTimeWhite.setFocusable(false);
-      txtAutoSub.setFocusable(false);
-      txtAutoSub.setFocusable(true);
-      txtenginePkTimeWhite.setFocusable(true);
-      txtenginePkBatch.setFocusable(true);
-      txtenginePkFirstPlayputs.setFocusable(true);
-      txtenginePkTime.setFocusable(true);
-      txtAnaTime.setFocusable(true);
-      txtLastAnaMove.setFocusable(true);
-      txtAutoPlayTime.setFocusable(true);
-      txtAutoPlayPlayouts.setFocusable(true);
-      txtenginePkPlayputs.setFocusable(true);
-      txtenginePkPlayputsWhite.setFocusable(true);
-      txtenginePkFirstPlayputsWhite.setFocusable(true);
-      txtAutoMain.setFocusable(true);
-
-      txtAnaPlayouts.setFocusable(true);
-      txtMoveNumber.setFocusable(true);
-      txtAnaFirstPlayouts.setFocusable(true);
-      txtFirstAnaMove.setFocusable(true);
-      txtAutoPlayFirstPlayouts.setFocusable(true);
-    }
+    if (txtMoveNumber.isFocusOwner()) keysToBoard();
   }
 
   void toggleAnalysisFromToolbar() {
@@ -4587,6 +3873,7 @@ public class BottomToolbar extends JPanel {
               try {
                 if (curNode == Lizzie.board.getHistory().getCurrentHistoryNode()) {
                   if (Lizzie.config.directlyWithBestMove) {
+                    if (isConsecutivePass(curNode)) break;
                     Lizzie.frame.playBestMove();
                   } else if (!Lizzie.board.nextMove(true)) {
                     if (Lizzie.config.continueWithBestMove) {

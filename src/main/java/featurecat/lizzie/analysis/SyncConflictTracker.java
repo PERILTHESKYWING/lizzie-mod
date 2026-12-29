@@ -19,6 +19,10 @@ final class SyncConflictTracker {
     return Decision.REBUILD;
   }
 
+  boolean isPending() {
+    return pendingConflict;
+  }
+
   void clear() {
     pendingConflictKey = "";
     pendingConflict = false;

@@ -74,6 +74,7 @@ class SGFParserSemanticRoundTripTest {
   @Test
   void deletingWhiteFirstActionReplaysBlackPassWithoutChangingInitialTurn() throws Exception {
     try (RulesLayerTestHarness ignored = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];AB[aa]AW[ee];W[cc];B[])"));
       Board board = Lizzie.board;
       board.nextMove(false);

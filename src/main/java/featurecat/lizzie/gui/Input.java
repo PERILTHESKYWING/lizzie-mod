@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import static java.awt.event.KeyEvent.*;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.enginegame.EngineGamePresentation;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.util.Utils;
@@ -174,11 +175,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
     }
     if (!SwingUtilities.isMiddleMouseButton(e)
         && Draggedmode
-        && !Lizzie.frame.isTrying
-        && !LizzieFrame.urlSgf
-        && !Lizzie.frame.isPlayingAgainstLeelaz
-        && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-        && Lizzie.config.allowDrag) {
+        && GameEditGuard.stonesMove(Lizzie.frame)) {
       Lizzie.frame.DraggedReleased(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
       return;
     }
@@ -206,12 +203,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
       Lizzie.frame.selectDragged(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
       return;
     }
-    if (Draggedmode
-        && !Lizzie.frame.isTrying
-        && !LizzieFrame.urlSgf
-        && !Lizzie.frame.isPlayingAgainstLeelaz
-        && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-        && Lizzie.config.allowDrag) {
+    if (Draggedmode && GameEditGuard.stonesMove(Lizzie.frame)) {
       Lizzie.frame.DraggedDragged(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
       return;
     }
@@ -225,12 +217,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
       if (selectMode || e.isAltDown()) {
         return;
       }
-      if (Draggedmode
-          && !Lizzie.frame.isTrying
-          && !LizzieFrame.urlSgf
-          && !Lizzie.frame.isPlayingAgainstLeelaz
-          && !Lizzie.frame.isAnaPlayingAgainstLeelaz
-          && Lizzie.config.allowDrag) {
+      if (Draggedmode && GameEditGuard.stonesMove(Lizzie.frame)) {
         Lizzie.frame.DraggedMoved(Utils.zoomOut(e.getX()), Utils.zoomOut(e.getY()));
         return;
       }
@@ -254,10 +241,12 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
     // Use cases:
     // [Delete branch] Call this function and then deleteMove.
     // [Go to junction] Call this function twice.
+    if (playingAgainstEngine()) return;
     if (!Lizzie.board.undoToChildOfPreviousWithVariation()) Lizzie.board.previousMove(true);
   }
 
   private void undoToFirstParentWithVariations() {
+    if (playingAgainstEngine()) return;
     if (Lizzie.board.undoToChildOfPreviousWithVariation()) {
       Lizzie.board.previousMove(true);
     }
@@ -305,8 +294,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
   }
 
   private static boolean playingAgainstEngine() {
-    LizzieFrame frame = Lizzie.frame;
-    return frame.isPlayingAgainstLeelaz || frame.isAnaPlayingAgainstLeelaz;
+    return GameEditGuard.staysAtNextMove(Lizzie.frame);
   }
 
   private void moveBranchUp() {
@@ -320,7 +308,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
   }
 
   private void deleteMove() {
-    Lizzie.board.deleteMove();
+    GameEditGuard.delete(Board::deleteMove);
   }
 
   private void deleteBranch() {
@@ -334,8 +322,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
 
   /** The AI Coach game in progress, or null. */
   private static HumanSlGameController activeCoachGame() {
-    HumanSlGameController game = Lizzie.frame.humanSlGame;
-    return game == null || game.isFinished() ? null : game;
+    return GameEditGuard.coachGame();
   }
 
   private boolean controlIsPressed(KeyEvent e) {
@@ -356,7 +343,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         if (controlIsPressed(e)) {
           // Ctrl+E shared to the retired lizzieyzy.cn service; it stays unbound.
         } else if (e.isAltDown()) {
-          frame.startEngineGameDialog();
+          if (!GameEditGuard.coachPlays()) frame.startEngineGameDialog();
         } else if (e.isShiftDown()) {
           frame.openTsumego();
         } else frame.toggleGtpConsole();
@@ -367,12 +354,11 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         // }
         if (e.isShiftDown()) {
           if (controlIsPressed(e) && e.isAltDown()) {
-            Lizzie.board.exchangeBlackWhite();
-          }
-          moveBranchDown();
+            GameEditGuard.edit(Board::exchangeBlackWhite);
+          } else moveBranchDown();
         } else {
           if (controlIsPressed(e) && e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(1);
+            GameEditGuard.edit(board -> board.SpinAndMirror(1));
           } else nextBranch();
         }
         break;
@@ -386,7 +372,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
           moveBranchUp();
         } else if (controlIsPressed(e)) {
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(2);
+            GameEditGuard.edit(board -> board.SpinAndMirror(2));
           } else undoToFirstParentWithVariations();
         } else {
 
@@ -406,7 +392,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
           undoToChildOfPreviousWithVariation();
         } else if (controlIsPressed(e)) {
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(3);
+            GameEditGuard.edit(board -> board.SpinAndMirror(3));
           } else LizzieFrame.undoNoRefresh(10);
         } else {
           if (LizzieFrame.boardRenderer.hasSelectedVariation()
@@ -439,7 +425,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         } else if (controlIsPressed(e)) {
           // Lizzie.frame.noautocounting();
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(4);
+            GameEditGuard.edit(board -> board.SpinAndMirror(4));
           } else LizzieFrame.redoNoRefresh(10);
         } else {
           if (LizzieFrame.boardRenderer.hasSelectedVariation()
@@ -454,6 +440,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         break;
 
       case VK_N:
+        if (GameEditGuard.coachPlays()) break;
         if (e.isAltDown() && !Lizzie.leelaz.noAnalyze) {
           Lizzie.frame.startAnalyzeGameDialog();
         } else {
@@ -463,11 +450,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
       case VK_SPACE:
         // Alt+Space belongs to the window system (or AltGr input), not analysis/game controls.
         if (e.isAltDown() || e.isAltGraphDown()) return;
-        if (activeCoachGame() != null && !activeCoachGame().isLiveAnalysisMode()) {
-          activeCoachGame().showAnalysisHiddenHint();
-        } else {
-          Lizzie.frame.togglePonderMannul();
-        }
+        Lizzie.frame.togglePonderMannul();
         break;
 
       case VK_L:
@@ -479,11 +462,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         break;
 
       case VK_P:
-        if (activeCoachGame() != null) {
-          activeCoachGame().humanPass();
-        } else {
-          Lizzie.board.pass();
-        }
+        GameEditGuard.pass();
         break;
 
       case VK_COMMA:
@@ -609,10 +588,9 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         // return;
         // }
         if (controlIsPressed(e)) {
-          Lizzie.board.clear(false);
-          if (Lizzie.leelaz.isPondering()) {
-            Lizzie.leelaz.ponder();
-          }
+          GameEditGuard.edit(Board::clearByHand);
+          Leelaz engine = Lizzie.leelaz;
+          if (engine != null && engine.isPondering()) engine.ponder();
         } else {
           Lizzie.frame.firstMove();
         }
@@ -702,6 +680,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         break;
 
       case VK_ENTER:
+        if (GameEditGuard.coachFirst()) break;
         if (e.isAltDown()) {
           Lizzie.frame.continueAiPlaying(false, true, true, true);
         } else {
@@ -760,7 +739,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
         if (controlIsPressed(e)) {
           Lizzie.frame.toggleScoreMode();
         } else if (e.isAltDown()) {
-          Lizzie.frame.toggleIndependentMainBoard();
+          Lizzie.frame.toggleShowIndependMainBoard();
         } else Lizzie.frame.openOnlineDialog();
         break;
 
@@ -916,6 +895,7 @@ public class Input implements MouseListener, KeyListener, MouseWheelListener, Mo
     }
     if (e.getWhen() - wheelWhen > 0) {
       wheelWhen = e.getWhen();
+      if (e.getWheelRotation() != 0) Lizzie.frame.finishComment();
       if (e.getWheelRotation() > 0) {
         if (LizzieFrame.boardRenderer.hasSelectedVariation()
             || (Lizzie.config.isDoubleEngineMode()

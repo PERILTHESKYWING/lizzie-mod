@@ -8,6 +8,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -179,12 +181,11 @@ public class RightClickMenu extends JPopupMenu {
                     }
                   }
                 }
-                if (LizzieFrame.avoidcoords != "") {
-                  cancelavoid.setVisible(true);
-                }
               } else {
                 allow2.setVisible(false);
               }
+              cancelavoid.setVisible(
+                  !LizzieFrame.allowcoords.isEmpty() || !LizzieFrame.avoidcoords.isEmpty());
               boolean canTrack = Lizzie.frame.canStartTrackingAnalysis();
               Leelaz engine = Lizzie.leelaz;
               boolean paused = !engine.isPondering();
@@ -501,19 +502,16 @@ public class RightClickMenu extends JPopupMenu {
     Lizzie.frame.refresh();
   }
 
+  /** The points of a list without this one. */
+  static String without(String points, String point) {
+    List<String> left = new ArrayList<>(List.of(points.trim().split(",")));
+    left.remove(point);
+    return String.join(",", left);
+  }
+
   private void allow3() {
-    String newCoords = "";
-    String[] params = LizzieFrame.allowcoords.trim().split(",");
-    String coordsHere =
-        Board.convertCoordinatesToName(RightClickMenu.coords[0], RightClickMenu.coords[1]);
-    boolean first = true;
-    for (String coords : params) {
-      if (!coordsHere.equals(coords)) {
-        if (first) newCoords = coords;
-        else newCoords += "," + coords;
-      }
-    }
-    LizzieFrame.allowcoords = newCoords;
+    LizzieFrame.allowcoords =
+        without(LizzieFrame.allowcoords, Board.convertCoordinatesToName(coords[0], coords[1]));
     LizzieFrame.isforcing = true;
     LizzieFrame.isallow = true;
     LizzieFrame.avoidcoords = "";
@@ -528,6 +526,8 @@ public class RightClickMenu extends JPopupMenu {
     LizzieFrame.isTempForcing = true;
     LizzieFrame.isforcing = true;
     LizzieFrame.isallow = false;
+    // One or the other: with both set, "keep" went on analysing the allowed points only.
+    LizzieFrame.allowcoords = "";
     if (Lizzie.board.iscoordsempty(coords[0], coords[1])) {
       if (LizzieFrame.avoidcoords != "") {
         LizzieFrame.avoidcoords += "," + Board.convertCoordinatesToName(coords[0], coords[1]);

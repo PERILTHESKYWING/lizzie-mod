@@ -563,6 +563,33 @@ public final class EngineGameModule implements EngineGameControl, EngineGameStat
     publishChrome(EngineGameChromeTransition.Kind.PLAYING);
   }
 
+  /**
+   * The owner gave a game up: an engine ended, or refused a command. Without this a game that was
+   * already being played would stay "playing" for ever, with nobody left to make a move.
+   */
+  public void onOwnerBrokeOff(Object ownerToken, Throwable cause) {
+    boolean brokeOff;
+    synchronized (lock) {
+      brokeOff =
+          snapshot instanceof EngineGameSnapshot.BatchActive active
+              && active.activity() instanceof GameActivity.Playing
+              && ownerToken != null
+              && ownerOf(transaction) == ownerToken;
+      if (brokeOff) {
+        komiState = null;
+        pendingSuccessor = false;
+        plan = null;
+        transaction = null;
+        publishLocked(new EngineGameSnapshot.Idle());
+      }
+    }
+    if (brokeOff) {
+      publishChrome(EngineGameChromeTransition.Kind.LATER_GAME_FAILED);
+    } else {
+      onOwnerStartFailed(cause);
+    }
+  }
+
   public void onOwnerStartFailed(Throwable cause) {
     StartObserver pending = null;
     synchronized (lock) {

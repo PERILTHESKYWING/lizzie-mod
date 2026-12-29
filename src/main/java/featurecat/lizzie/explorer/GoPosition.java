@@ -94,6 +94,11 @@ public final class GoPosition {
     return next.cells[index] == color;
   }
 
+  /** Whether the side to move may play at {@code index}. */
+  public boolean isLegal(int index) {
+    return isLegal(index, blackToMove ? BLACK : WHITE);
+  }
+
   /**
    * Plays a move for {@code color} (or a pass when {@code index == PASS}), resolving captures and
    * suicide, and hands the turn to the other colour. Moves onto an occupied point are recorded

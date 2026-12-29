@@ -42,9 +42,11 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.awt.image.ColorModel;
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -119,10 +121,36 @@ class LizzieFrameRegressionTest {
 
   @Test
   void autoSaveFilesUseConfiguredWorkDirectoryInsteadOfProcessCwd(@TempDir Path workDir) {
-    File autoSave = LizzieFrame.autoSaveFile(workDir.toFile(), 2, "sgf");
+    File autoSave = new SaveSlots(workDir.toFile()).file(true, 2, "sgf");
 
     assertEquals(workDir.resolve("save").resolve("autoGame2.sgf").toFile(), autoSave);
     assertTrue(autoSave.getParentFile().isDirectory());
+  }
+
+  @Test
+  void anEngineMatchDoesNotStartFromAnOpeningThatDidNotOpen() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      Lizzie.config = allocate(Config.class);
+      Lizzie.board = boardWith(historyWithUnanalyzedMove());
+      AnalysisResumeTrackingFrame frame = allocate(AnalysisResumeTrackingFrame.class);
+      frame.interceptFileLoads = true;
+      frame.enginePkSgfWinLoss = new ArrayList<>();
+      frame.refuseFileLoads = true;
+
+      frame.loadEngineGameStarts(new File[] {new File("broken.sgf")});
+      assertFalse(frame.isEnginePKSgfStart);
+      assertTrue(frame.enginePKSgfString.isEmpty());
+
+      frame.refuseFileLoads = false;
+      frame.loadEngineGameStarts(new File[] {new File("a.sgf"), new File("b.sgf")});
+      assertTrue(frame.isEnginePKSgfStart);
+      assertEquals(2, frame.enginePKSgfString.size());
+      assertEquals(1, frame.enginePkSgfWinLoss.get(1).SgfNumber);
+      assertEquals(3, frame.openingsLoaded, "or each one gets its own quick analysis");
+    } finally {
+      env.close();
+    }
   }
 
   @Test
@@ -914,6 +942,157 @@ class LizzieFrameRegressionTest {
       assertEquals(1, starts.get());
       assertNull(failure.get());
       frame.endBatchAutoAnalysis(batch);
+    }
+  }
+
+  @Test
+  void ordinaryBatchGoesOnWithTheNextFileAfterABrokenOne() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      prepareOrdinaryBatchFrame();
+      FlashBatchFrame frame = allocate(FlashBatchFrame.class);
+      Lizzie.frame = frame;
+      LizzieFrame.toolbar = batchToolbar();
+      File good = new File("good.sgf");
+      var batch =
+          frame.beginBatchAutoAnalysis(List.of(new File("first.sgf"), new File("bad.sgf"), good));
+      SwingUtilities.invokeAndWait(() -> frame.loadNextBatchAutoAnalysis(batch, () -> {}));
+      drainEdt();
+      assertTrue(frame.ownsBatchAutoAnalysis(batch));
+      assertEquals(2, frame.BatchAnaNum);
+      assertEquals(good, LizzieFrame.curFile);
+      frame.endBatchAutoAnalysis(batch);
+    }
+  }
+
+  @Test
+  void flashBatchSkipsABrokenFileAndLeavesEachGameItsKomi(@TempDir Path folder) throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      prepareOrdinaryBatchFrame();
+      FlashBatchFrame frame = startFlashBatch(folder, "a.sgf", "bad.sgf", "c");
+
+      // Without an engine too: it is released when the board's engine starts to ponder again.
+      SwingUtilities.invokeAndWait(frame::flashAutoAnaSaveAndLoad);
+      assertEquals(2, frame.BatchAnaNum);
+      // The rules in use are the last game's until the board's engine has taken the new one over.
+      Thread.sleep(120);
+      drainEdt();
+      assertEquals(0, frame.flashStarts);
+      setField(frame, "pendingKifuEngineSyncRoot", null);
+      for (int i = 0; i < 200 && frame.flashStarts == 0; i++) {
+        Thread.sleep(10);
+        drainEdt();
+      }
+      assertEquals(1, frame.flashStarts);
+      assertEquals(0.5, Lizzie.board.getHistory().getGameInfo().getKomi());
+      assertEquals(List.of("a"), analyzedGames(folder));
+
+      SwingUtilities.invokeAndWait(frame::flashAutoAnaSaveAndLoad);
+      drainEdt();
+      assertEquals(1, frame.flashStarts);
+      assertFalse(frame.isBatchAna);
+      assertFalse(frame.isBatchAnalysisMode);
+      assertEquals(List.of("a", "c"), analyzedGames(folder));
+    }
+  }
+
+  @Test
+  void flashBatchKeepsItsEngineBetweenFilesAndFreesTheOtherAnalysesWhenStopped(@TempDir Path folder)
+      throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      prepareOrdinaryBatchFrame();
+      FlashBatchFrame frame = startFlashBatch(folder, "a.sgf", "c.sgf");
+      ResourceTrackingAnalysisEngine engine = allocate(ResourceTrackingAnalysisEngine.class);
+      engine.localDedicated = true;
+      frame.analysisEngine = engine;
+
+      frame.releaseSecondaryAnalysisResourcesForForeground();
+      assertSame(engine, frame.analysisEngine);
+      assertEquals(0, engine.normalQuitCount);
+      assertTrue(frame.rejectCompetingBatchAnalysis());
+
+      frame.stopFlashBatch();
+      drainEdt();
+      assertEquals(2, frame.Batchfiles.size());
+      assertFalse(frame.rejectCompetingBatchAnalysis());
+      assertNotNull(frame.beginBatchAutoAnalysis(List.of(new File("other.sgf"))));
+    }
+  }
+
+  @Test
+  void askingAgainBringsBackTheHiddenProgressInsteadOfAnalysingEverythingTwice() throws Exception {
+    try (TestEnvironment env = TestEnvironment.open()) {
+      LizzieFrame frame = prepareOrdinaryBatchFrame();
+      ResourceTrackingAnalysisEngine engine = allocate(ResourceTrackingAnalysisEngine.class);
+      engine.reusable = true;
+      engine.analysisInProgress = true;
+      ReopenedWindow window = allocate(ReopenedWindow.class);
+      engine.waitFrame = window;
+      window.runningGame = Lizzie.board.getHistory().getStart();
+      frame.analysisEngine = engine;
+
+      SwingUtilities.invokeAndWait(() -> frame.flashAnalyzeGame(true, false));
+      assertTrue(window.shown);
+      assertFalse((boolean) getField(frame, "flashAnalysisStarting"));
+
+      window.shown = false;
+      Lizzie.board = boardWith(historyWithUnanalyzedMove());
+      SwingUtilities.invokeAndWait(() -> frame.flashAnalyzeGame(true, false));
+      assertFalse(window.shown);
+      assertTrue(engine.awaitManualRequestStarted());
+    }
+  }
+
+  private static final class ReopenedWindow extends WaitForAnalysis {
+    private boolean shown;
+
+    @Override
+    public void setVisible(boolean visible) {
+      shown = visible;
+    }
+  }
+
+  private static FlashBatchFrame startFlashBatch(Path folder, String... names) throws Exception {
+    FlashBatchFrame frame = allocate(FlashBatchFrame.class);
+    Lizzie.frame = frame;
+    LizzieFrame.toolbar = batchToolbar();
+    frame.Batchfiles = new ArrayList<>();
+    for (String name : names) frame.Batchfiles.add(folder.resolve(name).toFile());
+    frame.isBatchAna = true;
+    frame.isBatchAnalysisMode = true;
+    return frame;
+  }
+
+  private static BottomToolbar batchToolbar() throws Exception {
+    BatchFailureToolbar toolbar = allocate(BatchFailureToolbar.class);
+    toolbar.chkAnaAutoSave = new javax.swing.JCheckBox();
+    return toolbar;
+  }
+
+  private static List<String> analyzedGames(Path folder) throws Exception {
+    try (var files = Files.list(folder)) {
+      return files.map(file -> file.getFileName().toString().split("_")[0]).sorted().toList();
+    }
+  }
+
+  private static final class FlashBatchFrame extends LizzieFrame {
+    private int flashStarts;
+
+    @Override
+    public boolean loadFile(File file, boolean fromTemp, boolean showHint) {
+      if (file.getName().startsWith("bad")) return false;
+      try {
+        Lizzie.board = boardWith(historyWithUnanalyzedMove());
+        setField(this, "pendingKifuEngineSyncRoot", Lizzie.board.getHistory().getStart());
+      } catch (Exception e) {
+        throw new AssertionError(e);
+      }
+      Lizzie.board.getHistory().getGameInfo().setKomiNoMenu(0.5);
+      return true;
+    }
+
+    @Override
+    public void flashAnalyzeGame(boolean isAllGame, boolean isAllBranches) {
+      flashStarts++;
     }
   }
 
@@ -1728,7 +1907,7 @@ class LizzieFrameRegressionTest {
   }
 
   @Test
-  void openBoardSyncDoesNothingWhenNativeReadBoardMissing() throws Exception {
+  void openBoardSyncSaysSoWhenNativeReadBoardIsMissing() throws Exception {
     TestEnvironment env = TestEnvironment.open();
     try {
       TrackingFrame frame = newTrackingFrame();
@@ -1740,6 +1919,28 @@ class LizzieFrameRegressionTest {
 
       assertEquals(0, frame.nativeCreateCount.get());
       assertEquals(0, frame.createCount.get());
+      assertEquals(1, frame.syncFailures.size());
+      assertTrue(frame.syncFailures.get(0).endsWith("readboard.exe"));
+    } finally {
+      drainEdt();
+      env.close();
+    }
+  }
+
+  @Test
+  void openBoardSyncSaysWhyTheToolDidNotStart() throws Exception {
+    TestEnvironment env = TestEnvironment.open();
+    try {
+      TrackingFrame frame = newTrackingFrame();
+      frame.nativeBoardSyncSupported = true;
+      frame.nativeReadBoardAvailable = true;
+      frame.nativeCreateFailure = new Exception("start", new IOException("contains a virus"));
+      Lizzie.frame = frame;
+
+      SwingUtilities.invokeAndWait(frame::openBoardSync);
+      drainEdt();
+
+      assertEquals(List.of("contains a virus"), frame.syncFailures);
     } finally {
       drainEdt();
       env.close();
@@ -1797,7 +1998,8 @@ class LizzieFrameRegressionTest {
           () ->
               assertTrue(
                   frame.ensureAnalysisResumedAfterDownloadedKifuLoad(),
-                  "downloaded Fox/Tencent records should build the fast graph when SGF has placeholders."));
+                  "downloaded Fox/Tencent records should build the fast graph when SGF has"
+                      + " placeholders."));
       assertAutomaticRequestRunning(frame);
 
       assertEquals(0, frame.refreshCount);
@@ -3143,6 +3345,31 @@ class LizzieFrameRegressionTest {
       assertEquals(1, frame.loadFileCount);
       assertSame(droppedFile, frame.loadedFile);
       assertSame(droppedFile, frame.curFile);
+
+      // A file that could not be read must not become the one that Save replaces.
+      frame.refuseFileLoads = true;
+      File unreadable = tempDir.resolve("unreadable.sgf").toFile();
+      SwingUtilities.invokeAndWait(
+          () ->
+              frame.importDroppedKifuFiles(
+                  new Transferable() {
+                    @Override
+                    public DataFlavor[] getTransferDataFlavors() {
+                      return new DataFlavor[] {DataFlavor.javaFileListFlavor};
+                    }
+
+                    @Override
+                    public boolean isDataFlavorSupported(DataFlavor flavor) {
+                      return true;
+                    }
+
+                    @Override
+                    public Object getTransferData(DataFlavor flavor) {
+                      return Collections.singletonList(unreadable);
+                    }
+                  }));
+      assertSame(unreadable, frame.loadedFile);
+      assertSame(droppedFile, frame.curFile);
     } finally {
       env.close();
     }
@@ -3977,6 +4204,8 @@ class LizzieFrameRegressionTest {
     private ReadBoard replacementReadBoard;
     private boolean nativeBoardSyncSupported;
     private boolean nativeReadBoardAvailable;
+    private Exception nativeCreateFailure;
+    private List<String> syncFailures;
     private volatile boolean shutdownCompleted;
     private volatile boolean startedBeforeShutdownCompleted;
 
@@ -3993,8 +4222,9 @@ class LizzieFrameRegressionTest {
     }
 
     @Override
-    protected ReadBoard createNativeReadBoard() {
+    protected ReadBoard createNativeReadBoard() throws Exception {
       nativeCreateCount.incrementAndGet();
+      if (nativeCreateFailure != null) throw nativeCreateFailure;
       return recordCreate();
     }
 
@@ -4006,6 +4236,12 @@ class LizzieFrameRegressionTest {
     @Override
     protected boolean isNativeReadBoardAvailable() {
       return nativeReadBoardAvailable;
+    }
+
+    @Override
+    protected void showBoardSyncFailure(String detail) {
+      if (syncFailures == null) syncFailures = new ArrayList<>();
+      syncFailures.add(detail);
     }
 
     private ReadBoard recordCreate() {
@@ -4193,6 +4429,8 @@ class LizzieFrameRegressionTest {
     private boolean interceptFileLoads;
     private int loadFileCount;
     private File loadedFile;
+    private boolean refuseFileLoads;
+    private int openingsLoaded;
 
     @Override
     public boolean loadFile(File file, boolean fromTemp, boolean showHint) {
@@ -4201,7 +4439,8 @@ class LizzieFrameRegressionTest {
       }
       loadFileCount++;
       loadedFile = file;
-      return true;
+      if (isEnginePKSgfStart) openingsLoaded++;
+      return !refuseFileLoads;
     }
 
     @Override

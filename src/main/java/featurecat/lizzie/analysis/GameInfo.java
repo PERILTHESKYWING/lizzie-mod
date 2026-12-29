@@ -57,10 +57,17 @@ public class GameInfo {
     return playerWhite;
   }
 
+  /** The players' names as a file name, without what Windows does not allow in one. */
   public String getSaveFileName() {
     if (playerBlack.equals("") && playerWhite.equals(""))
       return Lizzie.resourceBundle.getString("GameInfo.untitled");
-    else return playerBlack + "_Vs_" + playerWhite;
+    else return forFile(playerBlack) + "_Vs_" + forFile(playerWhite);
+  }
+
+  private static String forFile(String name) {
+    String clean = name.replaceAll("[/\\\\:*?|]", ".").replaceAll("[\"<>]", "'");
+    clean = clean.replaceAll("[\\x00-\\x1f]+", " ").trim();
+    return clean.length() > 60 ? clean.substring(0, 60).trim() : clean;
   }
 
   public void setPlayerWhite(String playerWhite) {

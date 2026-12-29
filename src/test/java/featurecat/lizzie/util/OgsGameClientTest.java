@@ -28,6 +28,21 @@ class OgsGameClientTest {
   }
 
   @Test
+  void aNameTypedWithOtherCapitalsIsFound() throws Exception {
+    // as OGS answers: the plain filter minds capitals
+    OgsGameClient client =
+        new OgsGameClient(
+            uri ->
+                uri.getRawQuery().startsWith("username=")
+                    ? "{\"count\":0,\"results\":[]}"
+                    : "{\"results\":[{\"id\":1,\"username\":\"anoek\"},"
+                        + "{\"id\":2,\"username\":\"anoek1\"}]}");
+
+    assertEquals(1, client.findPlayer("Anoek").id());
+    assertNull(client.findPlayer("Anoe"));
+  }
+
+  @Test
   void noMatchAndInvalidJsonNeverSelectAnotherPlayer() throws Exception {
     OgsGameClient unrelated =
         new OgsGameClient(uri -> "{\"results\":[{\"id\":1,\"username\":\"other\"}]}");
@@ -49,11 +64,11 @@ class OgsGameClientTest {
             uri -> {
               requests.add(uri);
               return """
-          {"count":41,"next":"https://untrusted.test/page","results":[
-          {"id":99,"ended":"2026-01-01T12:00:00Z","players":{
-          "black":{"username":"黒"},"white":{"username":"白"}},
-          "black_lost":false,"white_lost":true,"outcome":"Resignation","width":19,"height":19}]}
-          """;
+              {"count":41,"next":"https://untrusted.test/page","results":[
+              {"id":99,"ended":"2026-01-01T12:00:00Z","players":{
+              "black":{"username":"黒"},"white":{"username":"白"}},
+              "black_lost":false,"white_lost":true,"outcome":"Resignation","width":19,"height":19}]}
+              """;
             });
     var player = new OgsGameClient.Player(12, "alice");
     var page = client.games(player, 2);

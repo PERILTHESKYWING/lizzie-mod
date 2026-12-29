@@ -1,6 +1,8 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.AnalysisEngine;
+import featurecat.lizzie.rules.BoardHistoryNode;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -12,6 +14,7 @@ import javax.swing.SwingConstants;
 public class WaitForAnalysis extends JDialog {
   private JLabel lblAnalsisProgress;
   private boolean disabledOwnerFrame;
+  BoardHistoryNode runningGame;
 
   public WaitForAnalysis() {
     this.setModal(false);
@@ -67,8 +70,7 @@ public class WaitForAnalysis extends JDialog {
     btnCancel.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.frame.isBatchAnalysisMode = false;
-            Lizzie.frame.destroyAnalysisEngine();
+            Lizzie.frame.cancelFlashAnalysis();
             setVisible(false);
           }
         });
@@ -107,6 +109,19 @@ public class WaitForAnalysis extends JDialog {
     }
   }
 
+  /**
+   * Brings a hidden window back when its analysis still runs for the game on the board: started
+   * once more, KataGo would work through every move twice. False when there is no such analysis.
+   */
+  static boolean showRunning(AnalysisEngine engine) {
+    WaitForAnalysis window = engine.waitFrame;
+    if (window == null
+        || !engine.isAnalysisInProgress()
+        || window.runningGame != Lizzie.frame.currentHistoryRoot()) return false;
+    window.setVisible(true);
+    return true;
+  }
+
   public void setLoadingProgress() {
     if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
       javax.swing.SwingUtilities.invokeLater(this::setLoadingProgress);
@@ -121,7 +136,9 @@ public class WaitForAnalysis extends JDialog {
       javax.swing.SwingUtilities.invokeLater(() -> setProgress(curMove, allMove));
       return;
     }
+    if (curMove == 0) runningGame = Lizzie.frame.currentHistoryRoot();
     if (curMove == allMove) {
+      runningGame = null;
       setDefaultCloseOperation(JDialog.HIDE_ON_CLOSE);
       lblAnalsisProgress.setText(
           Lizzie.resourceBundle.getString("AnalysisEngine.analyzeComplete") + "!");

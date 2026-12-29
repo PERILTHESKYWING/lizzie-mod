@@ -3,6 +3,7 @@ package featurecat.lizzie.progress;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import featurecat.lizzie.rating.GameStory;
 import featurecat.lizzie.rating.SkillTrack;
@@ -193,6 +194,13 @@ class BookkeeperTest {
         11,
         ledger.tally(Feat.PUZZLE_ROW).have(),
         "the first 20 only find out how strong the player is");
+    // a little earlier in the evening than a week ago
+    answers = new ArrayList<>(List.of(Games.answer(FIRST, 600, "grill", "g", true, 0)));
+    answers.add(Games.answer(FIRST.plusDays(6), 900, "grill", "g", true, 0));
+    answers.add(Games.answer(FIRST.plusDays(7), 0, "grill", "g", true, 0));
+    ledger = ledger(Book.open(folder, "other", FIRST), List.of(), answers, FIRST);
+    assertEquals(0, ledger.on(FIRST.plusDays(6)).training());
+    assertEquals(120, ledger.on(FIRST.plusDays(7)).training());
   }
 
   @Test
@@ -246,6 +254,8 @@ class BookkeeperTest {
               Games.rating(3, 3, null)));
     }
     Book book = Book.open(folder, "me", FIRST);
+    // games with a day that is still to come earn nothing
+    assertEquals(0, ledger(book, games, List.of(), FIRST).tally(Feat.CLIMB).have());
     Ledger ledger = ledger(book, games, List.of(), FIRST.plusDays(29));
     assertEquals(2, ledger.tally(Feat.CLIMB).have());
     assertEquals(1, ledger.tally(Feat.CLIMB).stars());
@@ -297,11 +307,12 @@ class BookkeeperTest {
 
   @Test
   void resultsAreRead() {
-    for (String half : List.of("B+0.5", "W+0.50", "b+.5", "W+0.25", "黑胜半目")) {
+    for (String half : List.of("B+0.5", "W+0.50", "b+.5", "W+0.25", "黑胜半目", "白胜1/4子")) {
       assertTrue(Bookkeeper.half(half), half);
       assertTrue(Bookkeeper.counted(half), half);
     }
-    for (String no : List.of("B+10.5", "B+R", "B+T", "")) assertFalse(Bookkeeper.half(no), no);
+    for (String no : List.of("B+10.5", "B+R", "B+T", "", "黑胜2又1/4子", "白胜3目半"))
+      assertFalse(Bookkeeper.half(no), no);
     assertTrue(Bookkeeper.counted("W+12.5"));
     for (String no : List.of("B+R", "B+T", "W+Resign", "", "?")) {
       assertFalse(Bookkeeper.counted(no), no);
@@ -338,6 +349,21 @@ class BookkeeperTest {
     Book.open(folder, "me", FIRST.plusDays(1)).save();
     assertTrue(
         Files.readString(file.resolveSibling(file.getFileName() + ".broken")).endsWith("\"key\""));
+  }
+
+  @Test
+  void aBookThatCannotBeReadJustNowIsLeftAlone() throws Exception {
+    // as when a virus scanner holds the file on Windows; reading this one is an error of the disk
+    Path locked = Path.of("/proc/self/mem");
+    assumeTrue(Files.exists(locked));
+    Book book = Book.open(folder, "me", FIRST);
+    book.save();
+    Files.delete(book.file());
+    Files.createSymbolicLink(book.file(), locked);
+    Book held = Book.open(folder, "me", FIRST);
+    ledger(held, List.of(), List.of(), FIRST);
+    held.save();
+    assertTrue(Files.isSymbolicLink(book.file()), "it was not written over with an empty one");
   }
 
   @Test

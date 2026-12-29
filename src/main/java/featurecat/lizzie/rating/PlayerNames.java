@@ -1,6 +1,9 @@
 package featurecat.lizzie.rating;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,14 +26,28 @@ public final class PlayerNames {
 
   /** The list as it is written, "" when there is none. */
   public static String read(Path folder) {
-    Path file = folder.resolve(FILE);
-    if (!Files.isRegularFile(file)) return "";
     try {
-      return Files.readString(file, StandardCharsets.UTF_8);
+      return written(folder);
     } catch (IOException e) {
-      LOG.warn("Could not read {}", file, e);
+      LOG.warn("Could not read {}", folder.resolve(FILE), e);
       return "";
     }
+  }
+
+  /**
+   * The list as an editor may have left it: Notepad saves in the system's charset or with a mark.
+   */
+  private static String written(Path folder) throws IOException {
+    Path file = folder.resolve(FILE);
+    if (!Files.isRegularFile(file)) return "";
+    byte[] bytes = Files.readAllBytes(file);
+    String text;
+    try {
+      text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+    } catch (CharacterCodingException e) {
+      text = new String(bytes, Charset.forName("GB18030"));
+    }
+    return text.startsWith("\uFEFF") ? text.substring(1) : text;
   }
 
   public static void write(Path folder, String names) throws IOException {
@@ -44,10 +61,14 @@ public final class PlayerNames {
   /** Makes several names one person, shown under the first of them. */
   public static void join(Path folder, List<String> names) throws IOException {
     if (names.size() < 2) return;
-    String before = read(folder);
+    String before = written(folder);
     if (!before.isEmpty() && !before.endsWith("\n")) before += "\n";
-    write(
-        folder, before + names.get(0) + " = " + String.join(", ", names.subList(1, names.size())));
+    write(folder, before + line(names));
+  }
+
+  private static String line(List<String> names) {
+    List<String> all = names.stream().map(PlayerDirectory::written).toList();
+    return all.get(0) + " = " + String.join(", ", all.subList(1, all.size()));
   }
 
   /** Whether a list says that a name is somebody's who has others, too. */
@@ -57,7 +78,7 @@ public final class PlayerNames {
 
   /** Takes a name out of the list: whoever it was put to is somebody else again. */
   public static void leave(Path folder, String name) throws IOException {
-    String before = read(folder);
+    String before = written(folder);
     String after = without(before, name);
     if (!after.equals(before)) write(folder, after);
   }
@@ -78,8 +99,7 @@ public final class PlayerNames {
       all.addAll(person.getValue());
       if (!all.removeIf(n -> PlayerDirectory.key(n).equals(key))) text.append(line);
       else if (all.size() > 1) {
-        text.append(all.get(0)).append(" = ").append(String.join(", ", all.subList(1, all.size())));
-        text.append('\n');
+        text.append(line(all)).append('\n');
       }
     }
     return text.toString();

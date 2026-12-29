@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLACK, PASS, WHITE } from '../web/js/board.js';
 import { Kifu } from '../web/js/kifu.js';
-import { Match, inWords } from '../web/js/match.js';
+import { Match, inWords, takeBack } from '../web/js/match.js';
 
 /** A coach that plays `point` and thinks nothing of your moves, unless it is told to. */
 const coach = (more = {}) => {
@@ -71,6 +71,54 @@ test('taking back a move stops its thinking', async () => {
   await going;
   assert.equal(k.root.next.length, 0);
   assert.equal(m.thinking, false);
+});
+
+test('your move and the answer are taken back, also after the app was opened again', () => {
+  const moves = (k) => k.mainLine().filter((n) => n.move).map((n) => n.move.point);
+  const k = new Kifu({ size: 9 });
+  [10, 11, 20, 40, 21, 41].forEach((p) => k.play(p));
+  const m = new Match({ bot: human, colour: WHITE, from: 2 }, { onState: () => {} });
+  /* nothing is remembered of the time before */
+  k.undone = [];
+  k.play(22);
+  k.play(42);
+  assert.equal(takeBack(k, m), true);
+  assert.deepEqual(moves(k), [10, 11, 20, 40, 21, 41]);
+  k.current = k.root;
+  assert.equal(takeBack(k, m), true);
+  assert.deepEqual(moves(k), [10, 11, 20, 40]);
+  /* the AI had not answered yet */
+  k.play(30);
+  assert.equal(takeBack(k, m), true);
+  assert.deepEqual([moves(k), k.current.toMove], [[10, 11, 20, 40], BLACK]);
+  assert.equal(takeBack(k, m), true);
+  assert.equal(takeBack(k, m), false, 'what was there before the game stays');
+  assert.deepEqual(moves(k), [10, 11]);
+  assert.equal(takeBack(k), false, 'and without a game only what was done is undone');
+});
+
+test('a game that began in the middle of a record never takes the record away', () => {
+  const moves = (k) => k.mainLine().filter((n) => n.move).map((n) => n.move.point);
+  const k = new Kifu({ size: 9 });
+  [10, 11, 20, 40].forEach((p) => k.play(p));
+  k.undone = [];
+  k.current = k.root.main;
+  const m = new Match({ bot: human, colour: BLACK, from: 1, own: 2 }, { onState: () => {} });
+  /* you play what the record has, and the AI something else: one step back is both */
+  k.play(11, k.current, m.own);
+  k.play(30, k.current, m.own);
+  assert.deepEqual(moves(k), [10, 11, 30]);
+  assert.equal(takeBack(k, m), true);
+  assert.deepEqual([k.current, moves(k)], [k.root.main, [10, 11, 20, 40]]);
+  assert.equal(takeBack(k, m), false);
+  assert.deepEqual([k.current, moves(k)], [k.root.main, [10, 11, 20, 40]]);
+  /* also after the app was opened again */
+  k.play(12, k.current, m.own);
+  k.play(31, k.current, m.own);
+  k.undone = [];
+  assert.equal(takeBack(k, m), true);
+  assert.equal(takeBack(k, m), false);
+  assert.deepEqual([[...k.all()].length, moves(k)], [5, [10, 11, 20, 40]]);
 });
 
 test('two passes end it with a count', async () => {

@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import static java.awt.event.KeyEvent.*;
 
 import featurecat.lizzie.Lizzie;
+import featurecat.lizzie.analysis.Leelaz;
 import java.awt.event.*;
 
 public class InputIndependentMainBoard implements KeyListener {
@@ -21,10 +22,12 @@ public class InputIndependentMainBoard implements KeyListener {
     // Use cases:
     // [Delete branch] Call this function and then deleteMove.
     // [Go to junction] Call this function twice.
+    if (GameEditGuard.staysAtNextMove(Lizzie.frame)) return;
     if (!Lizzie.board.undoToChildOfPreviousWithVariation()) Lizzie.board.previousMove(true);
   }
 
   private void undoToFirstParentWithVariations() {
+    if (GameEditGuard.staysAtNextMove(Lizzie.frame)) return;
     if (Lizzie.board.undoToChildOfPreviousWithVariation()) {
       Lizzie.board.previousMove(true);
     }
@@ -95,7 +98,7 @@ public class InputIndependentMainBoard implements KeyListener {
   }
 
   private void deleteMove() {
-    Lizzie.board.deleteMove();
+    GameEditGuard.delete(board -> board.deleteMove());
   }
 
   private void deleteBranch() {
@@ -113,6 +116,8 @@ public class InputIndependentMainBoard implements KeyListener {
 
   @Override
   public void keyPressed(KeyEvent e) {
+    StudyHome study = Lizzie.frame.study;
+    if (study != null && study.keyPressed(e)) return;
     // If any controls key is pressed, let's disable analysis mode.
     // This is probably the user attempting to exit analysis mode.
     //  int a = e.getKeyCode();
@@ -121,7 +126,7 @@ public class InputIndependentMainBoard implements KeyListener {
         if (controlIsPressed(e)) {
           // Ctrl+E shared to the retired lizzieyzy.cn service; it stays unbound.
         } else if (e.isAltDown()) {
-          Lizzie.frame.startEngineGameDialog();
+          if (!GameEditGuard.coachPlays()) Lizzie.frame.startEngineGameDialog();
         } else if (e.isShiftDown()) {
           Lizzie.frame.openTsumego();
         } else Lizzie.frame.toggleGtpConsole();
@@ -132,12 +137,11 @@ public class InputIndependentMainBoard implements KeyListener {
         // }
         if (e.isShiftDown()) {
           if (controlIsPressed(e) && e.isAltDown()) {
-            Lizzie.board.exchangeBlackWhite();
-          }
-          moveBranchDown();
+            GameEditGuard.edit(board -> board.exchangeBlackWhite());
+          } else moveBranchDown();
         } else {
           if (controlIsPressed(e) && e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(1);
+            GameEditGuard.edit(board -> board.SpinAndMirror(1));
           } else nextBranch();
         }
         break;
@@ -151,7 +155,7 @@ public class InputIndependentMainBoard implements KeyListener {
           moveBranchUp();
         } else if (controlIsPressed(e)) {
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(2);
+            GameEditGuard.edit(board -> board.SpinAndMirror(2));
           } else undoToFirstParentWithVariations();
         } else {
 
@@ -171,7 +175,7 @@ public class InputIndependentMainBoard implements KeyListener {
           undoToChildOfPreviousWithVariation();
         } else if (controlIsPressed(e)) {
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(3);
+            GameEditGuard.edit(board -> board.SpinAndMirror(3));
           } else LizzieFrame.undoNoRefresh(10);
         } else {
           if (Lizzie.frame.independentMainBoard.boardRenderer.hasSelectedVariation()) {
@@ -201,7 +205,7 @@ public class InputIndependentMainBoard implements KeyListener {
         } else if (controlIsPressed(e)) {
           // Lizzie.frame.noautocounting();
           if (e.isAltDown()) {
-            Lizzie.board.SpinAndMirror(4);
+            GameEditGuard.edit(board -> board.SpinAndMirror(4));
           } else LizzieFrame.redoNoRefresh(10);
         } else {
           if (Lizzie.frame.independentMainBoard.boardRenderer.hasSelectedVariation()) {
@@ -212,6 +216,7 @@ public class InputIndependentMainBoard implements KeyListener {
         }
         break;
       case VK_N:
+        if (GameEditGuard.coachPlays()) break;
         if (e.isAltDown() && !Lizzie.leelaz.noAnalyze) {
           Lizzie.frame.startAnalyzeGameDialog();
         } else {
@@ -219,6 +224,7 @@ public class InputIndependentMainBoard implements KeyListener {
         }
         break;
       case VK_SPACE:
+        if (e.isAltDown() || e.isAltGraphDown()) return; // the window's own menu
         Lizzie.frame.togglePonderMannul();
         break;
 
@@ -230,7 +236,7 @@ public class InputIndependentMainBoard implements KeyListener {
         break;
 
       case VK_P:
-        Lizzie.board.pass();
+        GameEditGuard.pass();
         break;
 
       case VK_COMMA:
@@ -276,7 +282,7 @@ public class InputIndependentMainBoard implements KeyListener {
         //          Lizzie.frame.subBoardRenderer.clearBranch();
         //          Lizzie.frame.subBoardRenderer.removeHeat();
         //        } else
-        Lizzie.leelaz.toggleHeatmap(false);
+        if (!GameEditGuard.analysisHidden()) Lizzie.leelaz.toggleHeatmap(false);
         break;
 
       case VK_PAGE_UP:
@@ -357,10 +363,9 @@ public class InputIndependentMainBoard implements KeyListener {
         // return;
         // }
         if (controlIsPressed(e)) {
-          Lizzie.board.clear(false);
-          if (Lizzie.leelaz.isPondering()) {
-            Lizzie.leelaz.ponder();
-          }
+          GameEditGuard.edit(board -> board.clearByHand());
+          Leelaz engine = Lizzie.leelaz;
+          if (engine != null && engine.isPondering()) engine.ponder();
         } else {
           Lizzie.frame.firstMove();
         }
@@ -450,6 +455,7 @@ public class InputIndependentMainBoard implements KeyListener {
         break;
 
       case VK_ENTER:
+        if (GameEditGuard.coachFirst()) break;
         if (e.isAltDown()) {
           Lizzie.frame.continueAiPlaying(false, true, true, true);
         } else {
@@ -506,7 +512,7 @@ public class InputIndependentMainBoard implements KeyListener {
         if (controlIsPressed(e)) {
           Lizzie.frame.toggleScoreMode();
         } else if (e.isAltDown()) {
-          Lizzie.frame.toggleIndependentMainBoard();
+          Lizzie.frame.toggleShowIndependMainBoard();
         } else Lizzie.frame.openOnlineDialog();
         break;
 

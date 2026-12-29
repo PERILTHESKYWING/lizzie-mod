@@ -3,10 +3,12 @@ package featurecat.lizzie.study;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,6 +31,26 @@ class AnswerLogTest {
       assertEquals(List.of(read, count), log.all());
       assertTrue(log.of("daily").isEmpty());
     }
+  }
+
+  @Test
+  void anAnswerAfterACrashIsNotGluedToTheLineThatWasCutOff() throws Exception {
+    Path file = folder.resolve("answers.jsonl");
+    AnswerLog.Answer before = answer("read", true, 5);
+    AnswerLog.Answer after = answer("count", true, 6);
+    AnswerLog.Answer last = answer("sente", true, 7);
+    try (AnswerLog log = new AnswerLog(file)) {
+      log.add(before);
+    }
+    // the app went down in the middle of a Chinese character
+    byte[] cut = "{\"at\":\"2026-12-24T10:00:00Z\",\"game\":\"柯".getBytes(StandardCharsets.UTF_8);
+    Files.write(file, Arrays.copyOf(cut, cut.length - 1), StandardOpenOption.APPEND);
+    try (AnswerLog log = new AnswerLog(file)) {
+      assertEquals(List.of(before), log.all());
+      log.add(after);
+      log.add(last);
+    }
+    assertEquals(List.of(before, after, last), AnswerLog.read(file));
   }
 
   @Test

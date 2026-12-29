@@ -157,7 +157,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   /** Comes to the front, at a page. */
   void toFront(ProgressNav.Place at) {
     if (at != null) {
-      wanted = at;
+      wanted = data == null ? at : null;
       go(at);
     }
     if (dialog != null) dialog.toFront();
@@ -179,6 +179,11 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
     dialog.addWindowListener(
         new java.awt.event.WindowAdapter() {
+          @Override
+          public void windowActivated(java.awt.event.WindowEvent e) {
+            if (feed != null) feed.returned();
+          }
+
           @Override
           public void windowClosed(java.awt.event.WindowEvent e) {
             page().leave();
@@ -231,8 +236,10 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   void go(ProgressNav.Place to) {
     if (film != null) film.finish();
     if (data == null && !opens(to)) {
-      if (player == null) ask();
-      else ungraded();
+      if (player == null) {
+        ask();
+        wanted = to; // once they have said it
+      } else ungraded();
       return;
     }
     turn(to, pages.get(to));
@@ -588,7 +595,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     nav.show(progress);
     for (ProgressPage p : pages.values()) p.show(progress);
     one.show(progress);
-    nav.fresh(feats.news() > 0);
+    nav.fresh(feats.news() > 0 && page() != feats); // there they are pinned on at once
     if (!first) {
       side.setVisible(film == null);
       return;
@@ -779,7 +786,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
       busy = s.busy();
       String words = words(texts, s);
       said = words.isEmpty() ? texts.get("noneGraded") : words;
-      button.setText(busy ? texts.get("stop") : texts.format("grade", waiting));
+      String grade = waiting == 1 ? texts.get("people.gradeOne") : texts.format("grade", waiting);
+      button.setText(busy ? texts.get("stop") : grade);
       button.setVisible(busy || waiting > 0);
       Dimension size = button.getPreferredSize();
       button.setBounds(ProgressStyle.PAD, 162, size.width + 16, size.height + 4);

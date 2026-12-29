@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -56,6 +58,22 @@ class AtomicSgfFileWriterTest {
                 }));
     assertEquals("original", Files.readString(target));
     assertOnlyDestinationExists(target);
+  }
+
+  @Test
+  void aLinkStaysALinkAndTheFileKeepsWhoMayReadIt() throws Exception {
+    Path folder = Files.createDirectories(directory.resolve("shared"));
+    Path game = Files.writeString(folder.resolve("game.sgf"), "old");
+    Assumptions.assumeTrue(
+        Files.getFileStore(game).supportsFileAttributeView("posix"), "Windows has no such rights");
+    Files.setPosixFilePermissions(game, PosixFilePermissions.fromString("rw-rw-r--"));
+    Path link = Files.createSymbolicLink(directory.resolve("link.sgf"), game);
+
+    AtomicSgfFileWriter.write(link, "new");
+
+    assertTrue(Files.isSymbolicLink(link));
+    assertEquals("new", Files.readString(game));
+    assertEquals("rw-rw-r--", PosixFilePermissions.toString(Files.getPosixFilePermissions(game)));
   }
 
   @Test

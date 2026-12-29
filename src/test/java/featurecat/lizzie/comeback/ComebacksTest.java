@@ -88,6 +88,16 @@ public class ComebacksTest {
   }
 
   @Test
+  void solvedOnTwoDevicesTheSameDayIsOneTime() {
+    LocalDate week = DAY.plusDays(7);
+    Comebacks.Standing twice = standing(answer("a", week, true), answer("a", week, true));
+    assertEquals(1, twice.passed());
+    assertEquals(week.plusDays(30), twice.due());
+    Comebacks.Standing missed = standing(answer("a", week, false), answer("a", week, true));
+    assertEquals(week.plusDays(7), missed.due(), "the miss counts");
+  }
+
+  @Test
   void aMistakeFromLongAgoHasDoneItsWaiting() {
     assertEquals(2, standing(answer("a", DAY.plusDays(40), true)).passed());
     assertTrue(standing(answer("a", DAY.plusDays(400), true)).isGone());

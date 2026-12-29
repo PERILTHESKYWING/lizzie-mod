@@ -90,6 +90,26 @@ class AnalysisCacheControllerTest {
   }
 
   @Test
+  void resultsOfTheAnalysisEngineAreKeptWhenItRunsTheSameNetwork() {
+    Function<BoardHistoryList, AnalysisDiskCache.Scope> scopeOf =
+        history -> new AnalysisDiskCache.Scope(scope(history).namespace(), ENGINE, "b18-network");
+    BoardHistoryList game = game();
+    List<BoardHistoryNode> nodes = AnalysisCacheController.nodes(game.getStart());
+    for (BoardHistoryNode node : nodes) {
+      BoardData data = node.getData();
+      AnalysisPayloads.applyPrimary(data, analysis(1).replace(ENGINE + " ", "Flash_Analyze "));
+      data.foundBy(data.bestMoves, "b18-network");
+    }
+    nodes.get(1).getData().foundBy(nodes.get(1).getData().bestMoves, "b10-network");
+    nodes.get(2).getData().bestMoves = new java.util.ArrayList<>(nodes.get(2).getData().bestMoves);
+    AnalysisCacheController first = controllerWith(scopeOf);
+    first.gameOpened(game);
+    first.saveAndFlush(5000);
+
+    assertEquals(nodes.size() - 2, controllerWith(scopeOf).gameOpened(game()));
+  }
+
+  @Test
   void aGameOpenedAgainGetsItsAnalysisBackWithoutTheEngine() {
     AnalysisCacheController first = controller();
     BoardHistoryList game = game();

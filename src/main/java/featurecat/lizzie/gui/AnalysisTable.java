@@ -90,12 +90,15 @@ public class AnalysisTable {
     stopStartAnalysisMode.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            if (Lizzie.frame.isBatchAnalysisMode && Lizzie.frame.analysisEngine != null) {
-              Lizzie.frame.analysisEngine.waitFrame.setVisible(false);
-              Lizzie.frame.destroyAnalysisEngine();
-              Lizzie.frame.isBatchAnalysisMode = false;
+            if (Lizzie.frame.isBatchAnalysisMode) {
+              if (Lizzie.frame.analysisEngine != null
+                  && Lizzie.frame.analysisEngine.waitFrame != null) {
+                Lizzie.frame.analysisEngine.waitFrame.setVisible(false);
+              }
+              Lizzie.frame.cancelFlashAnalysis();
             } else {
               if (Lizzie.frame.rejectCompetingBatchAnalysis()) return;
+              if (Lizzie.frame.Batchfiles.isEmpty()) return;
               verifyCurrentKifu();
               Lizzie.frame.isBatchAna = true;
               StartAnaDialog newgame = new StartAnaDialog(true, Lizzie.frame);
@@ -148,6 +151,7 @@ public class AnalysisTable {
             if (Lizzie.config.isAutoAna || Lizzie.frame.isManualAutoAnalysisStarting()) {
               LizzieFrame.toolbar.stopAutoAna(false, true);
             }
+            Lizzie.frame.stopFlashBatch();
             Lizzie.frame.isBatchAna = false;
             Lizzie.frame.BatchAnaNum = 0;
             Lizzie.frame.Batchfiles = new ArrayList<File>();

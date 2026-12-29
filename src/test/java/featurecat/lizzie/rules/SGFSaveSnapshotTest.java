@@ -196,6 +196,35 @@ class SGFSaveSnapshotTest {
   }
 
   @Test
+  void clearingTheMarkupKeepsSetupStonesAndGameDetails() throws Exception {
+    try (var ignored = RulesLayerTestHarness.open()) {
+      String game =
+          "(;SZ[5]EV[Cup]AB[aa]AW[bb]PL[W]TR[aa]LB[bb:A];W[];AE[aa]AB[cc]SQ[cc];B[dd]CR[dd])";
+      var history = SGFParser.parseSgf(game, true);
+      Lizzie.board.setHistory(history);
+      var last = history.getEnd();
+      for (var node = java.util.Optional.of(history.getStart()); node.isPresent(); )
+        node = clearedMarkup(node.get());
+      history.setHead(last);
+
+      String saved = capture(true, false, true);
+
+      for (String mark : new String[] {"TR[", "LB[", "SQ[", "CR["})
+        assertFalse(saved.contains(mark));
+      assertTrue(saved.contains("EV[Cup]"), saved);
+      var replayed = SGFParser.parseSgf(saved, true);
+      assertArrayEquals(
+          history.getStart().getData().stones, replayed.getStart().getData().stones, saved);
+      assertArrayEquals(last.getData().stones, replayed.getEnd().getData().stones, saved);
+    }
+  }
+
+  private static java.util.Optional<BoardHistoryNode> clearedMarkup(BoardHistoryNode node) {
+    node.getData().clearMarkup();
+    return node.next();
+  }
+
+  @Test
   void exportModesKeepCommentsAndRestoreFlagsAfterSnapshotAndFailure() throws Exception {
     try (var ignored = RulesLayerTestHarness.open()) {
       Lizzie.board.setHistory(SGFParser.parseSgf("(;SZ[5];B[aa]C[中文注释](;W[bb])(;W[dd]))", true));

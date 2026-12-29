@@ -41,6 +41,8 @@ the desktop is one here and both always say the same. Nothing is listed by hand:
   menu down from the desktop's `StudyItems`.
 - `logic/why.mjs` says in a few lines what of a new class does not work on a phone, and who asked for it.
 - `logic/touched.mjs` tells the workflow whether a pull request has anything to do with the phone.
+- `test/phone/play.mjs` uses the board, the menus and the dialogs the way a finger does, with a made-up KataGo; `open.mjs`
+  runs it too, and `node mobile/test/phone/play.mjs undo` runs only the checks with that in their name.
 - `test/phone/open.mjs` opens every tool, drill and page at the size of two iPhones and rolls through them. It fails when
   one breaks or stays empty, or when words are cut off, lie on each other or are too small; with a folder behind it, it
   leaves pictures there. `test/pages.test.mjs` names what a desktop page of Progress paints and the phone's does not.

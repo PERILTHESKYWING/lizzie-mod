@@ -11,6 +11,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.time.YearMonth;
 import java.util.List;
 
@@ -26,6 +27,9 @@ final class ProgressMonthPage extends ProgressPage {
   interface Projector {
     void play(Month month, ProgressBoard best);
   }
+
+  /** A picture to measure words on. */
+  private static final BufferedImage MEASURE = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
 
   private final Projector projector;
   private YearMonth month;
@@ -79,11 +83,31 @@ final class ProgressMonthPage extends ProgressPage {
     if (at < 0 || at >= months.size()) return;
     month = months.get(at);
     look();
+    revalidate();
   }
 
   @Override
   int heightFor(int width) {
-    return HERO + 40 + BOARD + 120;
+    return (int) Math.ceil(HERO + 18 + card(width) + 20);
+  }
+
+  /** The height of the card: that of the board, or more in a month of many games. */
+  private double card(int width) {
+    double least = BOARD + 122;
+    if (report.games().isEmpty()) return least;
+    Graphics2D g = MEASURE.createGraphics();
+    StudyUi.smooth(g);
+    double end = facts(g, factsAt(), 0, factsRoom(width), false);
+    g.dispose();
+    return Math.max(least, end + 40);
+  }
+
+  private static double factsAt() {
+    return ProgressStyle.PAD + 22 + BOARD + 36;
+  }
+
+  private static double factsRoom(int width) {
+    return width - 2.0 * ProgressStyle.PAD - BOARD - 36 - 44;
   }
 
   /** The month in one sentence. */
@@ -121,10 +145,9 @@ final class ProgressMonthPage extends ProgressPage {
     if (!report.games().isEmpty()) playButton(g, width - pad - 92.0, HERO - 128.0);
     double y = HERO + 40;
     if (report.games().isEmpty()) return;
-    ProgressStyle.card(g, pad, y - 22, width - 2.0 * pad, BOARD + 122, ProgressStyle.CARD);
-    double x = pad + 22;
-    best(g, x, y);
-    facts(g, x + BOARD + 36, y, width - 2.0 * pad - BOARD - 36 - 44);
+    ProgressStyle.card(g, pad, y - 22, width - 2.0 * pad, card(width), ProgressStyle.CARD);
+    best(g, pad + 22, y);
+    facts(g, factsAt(), y, factsRoom(width), true);
   }
 
   /** The painting of a month. */
@@ -193,7 +216,12 @@ final class ProgressMonthPage extends ProgressPage {
     zone(x, y, BOARD, BOARD + 76, () -> host.openGame(m.id()));
   }
 
-  private void facts(Graphics2D g, double x, double y, double w) {
+  /**
+   * What there is to say about the month; returns where it ends.
+   *
+   * @param seen whether it is on the page, and not only measured
+   */
+  private double facts(Graphics2D g, double x, double y, double w, boolean seen) {
     double at = y + 26;
     ProgressStyle.text(
         g,
@@ -214,7 +242,7 @@ final class ProgressMonthPage extends ProgressPage {
     at = stones(g, 1, won, ProgressStyle.UP, x, at, names, w);
     at = stones(g, -1, lost, ProgressStyle.DOWN, x, at, names, w);
     at += 14;
-    at = fact(g, texts.format("month.days", report.days()), x, at, w);
+    at = fact(g, texts.counted("month.days", report.days()), x, at, w);
     at = fact(g, texts.format("points.sum", texts.count(report.points())), x, at, w);
     if (report.scalp() != null) {
       at =
@@ -228,7 +256,7 @@ final class ProgressMonthPage extends ProgressPage {
               at,
               w);
     }
-    if (report.earned().isEmpty()) return;
+    if (report.earned().isEmpty()) return at;
     at += 6;
     double size = 92;
     double cx = x;
@@ -236,13 +264,14 @@ final class ProgressMonthPage extends ProgressPage {
       if (cx + size > x + w) {
         cx = x;
         at += size + 34;
-        if (at + size > y + BOARD + 90) break;
       }
       ProgressPins.badge(g, n.feat(), true, cx, at, size);
       if (n.step() > 0) ProgressArt.stars(g, n.step(), cx + size / 2, at + size + 14, 7.5);
-      zone(new Ellipse2D.Double(cx, at, size, size), null, ProgressFeatsPage.name(texts, n.feat()));
+      String name = ProgressFeatsPage.name(texts, n.feat());
+      if (seen) zone(new Ellipse2D.Double(cx, at, size, size), null, name);
       cx += size + 14;
     }
+    return at + size + 20;
   }
 
   /** The games that ended one way, each as a stone of the colour the player had. */

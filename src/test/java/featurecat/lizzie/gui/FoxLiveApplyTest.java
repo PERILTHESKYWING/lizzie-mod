@@ -23,9 +23,13 @@ class FoxLiveApplyTest {
   private int savedWidth;
   private int savedHeight;
 
+  private static final String TWO = "(;SZ[19]PB[a];B[dd];W[pp])";
+  private static final String THREE = "(;SZ[19]PB[a];B[dd];W[pp];B[pd])";
+
   /** Live game positions by SGF text, standing in for the parser. */
   private final Map<String, int[][]> games = new HashMap<>();
 
+  private String result = "";
   private BoardHistoryList board;
   private RecordingFrame frame;
   private FoxLiveApply apply;
@@ -42,8 +46,8 @@ class FoxLiveApplyTest {
         (RecordingFrame) ((sun.misc.Unsafe) field.get(null)).allocateInstance(RecordingFrame.class);
     frame.test = this;
     apply = new FoxLiveApply(frame, () -> board, sgf -> history(games.get(sgf)));
-    games.put("two", new int[][] {{3, 3}, {15, 15}});
-    games.put("three", new int[][] {{3, 3}, {15, 15}, {15, 3}});
+    games.put(TWO, new int[][] {{3, 3}, {15, 15}});
+    games.put(THREE, new int[][] {{3, 3}, {15, 15}, {15, 3}});
   }
 
   @AfterEach
@@ -54,7 +58,7 @@ class FoxLiveApplyTest {
 
   @Test
   void newMovesKeepTheViewersVariationsAndAnalysis() {
-    assertTrue(apply.apply("two", 2, SIZE));
+    assertTrue(apply.apply(TWO, 2, SIZE));
     assertEquals(1, frame.loads);
     frame.followed = 0; // the load showed its last move
     BoardHistoryNode first = board.getStart().next().orElseThrow();
@@ -64,7 +68,7 @@ class FoxLiveApplyTest {
     tried.reparentAsLastVariationOf(first); // and the viewer tried another reply
     board.setHead(tried);
 
-    assertTrue(apply.apply("three", 3, SIZE));
+    assertTrue(apply.apply(THREE, 3, SIZE));
 
     assertEquals(2, first.numberOfChildren(), "the tried variation stays");
     assertSame(last, first.next().orElseThrow(), "the live move stays the main line");
@@ -77,22 +81,23 @@ class FoxLiveApplyTest {
 
   @Test
   void followsWhenAtTheLatestMove() {
-    apply.apply("two", 2, SIZE);
+    apply.apply(TWO, 2, SIZE);
     frame.followed = 0;
     board.setHead(board.getStart().next().orElseThrow().next().orElseThrow());
 
-    apply.apply("three", 3, SIZE);
+    apply.apply(THREE, 3, SIZE);
 
     assertEquals(1, frame.followed);
   }
 
   @Test
   void anotherGameOnTheBoardIsLeftAlone() {
-    apply.apply("two", 2, SIZE);
+    apply.apply(TWO, 2, SIZE);
     BoardHistoryList opened = history(new int[][] {{16, 16}});
     board = opened; // the viewer opened a file
 
-    assertFalse(apply.apply("three", 3, SIZE));
+    assertTrue(apply.showsOtherGame());
+    assertFalse(apply.apply(THREE, 3, SIZE));
 
     assertSame(opened, board);
     assertEquals(1, board.getStart().numberOfChildren());
@@ -102,20 +107,81 @@ class FoxLiveApplyTest {
 
   @Test
   void aTriedMoveAtTheEndBecomesAVariation() {
-    apply.apply("two", 2, SIZE);
+    apply.apply(TWO, 2, SIZE);
     BoardHistoryNode last = board.getStart().next().orElseThrow().next().orElseThrow();
     BoardHistoryNode tried = node(last, 9, 9, Stone.BLACK, 3);
     tried.reparentAsLastVariationOf(last); // played at the end: it is the main line for now
 
-    apply.apply("three", 3, SIZE);
+    apply.apply(THREE, 3, SIZE);
 
     assertEquals(2, last.numberOfChildren());
     assertEquals(15, last.next().orElseThrow().getData().lastMove.get()[0]);
     assertSame(tried, last.getVariations().get(1));
   }
 
+  @Test
+  void movesTakenBackLeaveAViewerWhoStudiesAlone() {
+    apply.apply(THREE, 3, SIZE);
+    BoardHistoryNode first = board.getStart().next().orElseThrow();
+    BoardHistoryNode second = first.next().orElseThrow();
+    BoardHistoryNode tried = node(first, 9, 9, Stone.WHITE, 2);
+    tried.reparentAsLastVariationOf(first);
+    board.setHead(tried);
+
+    apply.apply(TWO, 2, SIZE);
+
+    assertEquals(1, frame.loads, "the game is not loaded anew over the variation");
+    assertSame(tried, board.getCurrentHistoryNode());
+
+    String other = "(;SZ[19]PB[a];B[dd];W[pp];B[dp])";
+    games.put(other, new int[][] {{3, 3}, {15, 15}, {3, 15}});
+    apply.apply(other, 3, SIZE);
+
+    assertEquals(3, second.next().orElseThrow().getData().lastMove.get()[0], "played instead");
+    assertEquals(2, second.numberOfChildren(), "the move taken back is a variation now");
+  }
+
+  @Test
+  void movesTakenBackDisappearForAViewerAtTheLatestMove() {
+    apply.apply(THREE, 3, SIZE);
+    board.setHead(board.getMainEnd());
+
+    apply.apply(TWO, 2, SIZE);
+
+    assertEquals(2, frame.loads);
+    assertEquals(2, board.getMainEnd().getData().moveNumber);
+  }
+
+  @Test
+  void aGameThatBeginsAfterTheRoomWasEnteredIsLoaded() {
+    String empty = "(;SZ[19]KM[6.5])";
+    String started = "(;SZ[19]KM[0]HA[2]PB[a]PW[b]AB[dp][pd])";
+    games.put(empty, new int[0][]);
+    games.put(started, new int[0][]);
+    apply.apply(empty, 0, SIZE);
+
+    apply.apply(started, 0, SIZE);
+
+    assertEquals(2, frame.loads, "names, komi and handicap stones come with the start");
+  }
+
+  @Test
+  void theResultIsShownWhenTheGameEnds() {
+    apply.apply(TWO, 2, SIZE);
+    String over = TWO.replace("PB[a]", "PB[a]RE[W+]");
+    games.put(over, games.get(TWO));
+    result = "W+";
+
+    apply.apply(over, 2, SIZE);
+
+    assertEquals("W+", board.getGameInfo().getResult());
+    assertEquals("W+", frame.result);
+    assertEquals(1, frame.loads);
+  }
+
   private BoardHistoryList history(int[][] moves) {
     BoardHistoryList h = new BoardHistoryList(BoardData.empty(SIZE, SIZE));
+    h.getGameInfo().setResultNoUI(result);
     BoardHistoryNode node = h.getStart();
     for (int i = 0; i < moves.length; i++) {
       BoardHistoryNode next =
@@ -149,6 +215,12 @@ class FoxLiveApplyTest {
     FoxLiveApplyTest test;
     int loads;
     int followed;
+    String result;
+
+    @Override
+    public void setResult(String result) {
+      this.result = result;
+    }
 
     @Override
     public boolean loadSgfString(

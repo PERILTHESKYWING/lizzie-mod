@@ -207,6 +207,9 @@ public class EngineManager {
   private InitialManagerStartupAuthority initialManagerStartup;
   private EngineGameParameterSession engineGameParameterSession;
 
+  /** Stopped for an engine game that then never began. */
+  private volatile Leelaz enginePutAway;
+
   enum EngineGamePhase {
     PREPARING,
     DISPATCHED,
@@ -280,6 +283,7 @@ public class EngineManager {
     private volatile boolean gameWasActiveBeforeTerminal;
     private volatile boolean gameWasStartingBeforeTerminal;
     private volatile boolean gameHadUnfinishedWork;
+    private volatile boolean previousPrimaryStopped;
     private volatile Throwable terminalFailure;
     private volatile boolean externalTerminalOwner;
     private volatile long inactiveEpoch = -1L;
@@ -682,12 +686,12 @@ public class EngineManager {
     }
     engineList = new ArrayList<Leelaz>();
     InitialEngineStartupCandidate initialStartupCandidate = null;
-    // engineList.add(lz);
     for (int i = 0; i < engineData.size(); i++) {
       EngineData engineDt = engineData.get(i);
       Leelaz e;
       e = engineFactory.create(engineDt.commands);
       e.savedEntryId = engineDt.id;
+      e.oriEnginename = Leelaz.friendlyEngineName(engineDt.name, engineDt.commands);
       e.preload = engineDt.preload;
       e.width = engineDt.width;
       e.height = engineDt.height;
@@ -1377,8 +1381,8 @@ public class EngineManager {
       if (commandMatch < 0) {
         commandMatch = i;
       }
-      String name = engine.oriEnginename == null ? "" : engine.oriEnginename;
-      if (identity.name().equals(name)) {
+      if (identity.name().equals(engine.oriEnginename)
+          || Leelaz.friendlyEngineName(identity.name(), command).equals(engine.oriEnginename)) {
         return i;
       }
     }
@@ -1449,11 +1453,10 @@ public class EngineManager {
     if (plan.genmove()) {
       transaction.settingFirst = resourceBundle.getString("EngineGameInfo.settingFirst");
       transaction.settingSecond = resourceBundle.getString("EngineGameInfo.settingSecond");
-      if (EngineGameTimeModes.sideMode(plan.blackLimits().timeMode())
+      if (EngineGameTimeModes.sideMode(firstLimits.timeMode())
           == DesktopTimeControl.SideMode.RAW_ADVANCED) {
         transaction.settingFirst +=
-            resourceBundle.getString("EngineGameInfo.time")
-                + plan.blackLimits().advancedTimeCommand();
+            resourceBundle.getString("EngineGameInfo.time") + firstLimits.advancedTimeCommand();
       } else if (firstLimits.timeSeconds() > 0) {
         transaction.settingFirst +=
             resourceBundle.getString("EngineGameInfo.time")
@@ -1464,11 +1467,10 @@ public class EngineManager {
           "\r\n"
               + resourceBundle.getString("EngineGameInfo.command")
               + engineList.get(plan.firstIndex()).getEngineCommand();
-      if (EngineGameTimeModes.sideMode(plan.whiteLimits().timeMode())
+      if (EngineGameTimeModes.sideMode(secondLimits.timeMode())
           == DesktopTimeControl.SideMode.RAW_ADVANCED) {
         transaction.settingSecond +=
-            resourceBundle.getString("EngineGameInfo.time")
-                + plan.whiteLimits().advancedTimeCommand();
+            resourceBundle.getString("EngineGameInfo.time") + secondLimits.advancedTimeCommand();
       } else if (secondLimits.timeSeconds() > 0) {
         transaction.settingSecond +=
             resourceBundle.getString("EngineGameInfo.time")
@@ -1499,11 +1501,11 @@ public class EngineManager {
     transaction.settingFirst +=
         "\r\n"
             + resourceBundle.getString("EngineGameInfo.resignThreshold")
-            + plan.blackLimits().resign().minMove()
+            + firstLimits.resign().minMove()
             + resourceBundle.getString("EngineGameInfo.resignThreshold2")
-            + plan.blackLimits().resign().consecutiveMoves()
+            + firstLimits.resign().consecutiveMoves()
             + resourceBundle.getString("EngineGameInfo.resignThreshold3")
-            + plan.blackLimits().resign().winrate();
+            + firstLimits.resign().winrate();
     transaction.settingFirst +=
         "\r\n"
             + resourceBundle.getString("EngineGameInfo.command")
@@ -1526,11 +1528,11 @@ public class EngineManager {
     transaction.settingSecond +=
         "\r\n"
             + resourceBundle.getString("EngineGameInfo.resignThreshold")
-            + plan.whiteLimits().resign().minMove()
+            + secondLimits.resign().minMove()
             + resourceBundle.getString("EngineGameInfo.resignThreshold2")
-            + plan.whiteLimits().resign().consecutiveMoves()
+            + secondLimits.resign().consecutiveMoves()
             + resourceBundle.getString("EngineGameInfo.resignThreshold3")
-            + plan.whiteLimits().resign().winrate();
+            + secondLimits.resign().winrate();
     transaction.settingSecond +=
         "\r\n"
             + resourceBundle.getString("EngineGameInfo.command")
@@ -1655,7 +1657,7 @@ public class EngineManager {
     }
     String batchGameName = saveTxn.batchGameName == null ? "" : saveTxn.batchGameName;
     String timestamp = saveTxn.timestamp == null ? "" : saveTxn.timestamp;
-    File file = new File("");
+    File file = new File(System.getProperty("user.dir", ""));
     String courseFile = "";
     try {
       courseFile = file.getCanonicalPath();
@@ -1681,7 +1683,7 @@ public class EngineManager {
         df
             + resourceBundle.getString("Leelaz.black")
             + "("
-            + Lizzie.engineManager.engineList.get(plan.blackIndex()).currentEnginename
+            + engineList.get(plan.blackIndex()).currentEnginename
             + ")"
             + "_vs_"
             + resourceBundle.getString("Leelaz.white")
@@ -1691,7 +1693,8 @@ public class EngineManager {
     // 添加结果
     if (engineList.get(resignIndex).doublePass) {
       df += resourceBundle.getString("EngineManager.doublePassFileName"); // "_双pass对局";
-    } else if (Lizzie.board.getHistory().getMoveNumber() > plan.resolvedMaxMoves()) {
+    } else if (engineList.get(resignIndex).outOfMoveNum
+        || Lizzie.board.getHistory().getMoveNumber() > plan.resolvedMaxMoves()) {
       df += resourceBundle.getString("EngineManager.outOfMoveFileName"); // "_超手数对局";
     } else {
       if (resignIndex == plan.whiteIndex()) {
@@ -1782,7 +1785,6 @@ public class EngineManager {
             autoSavePng);
       }
     } catch (IOException e) {
-      // TODO Auto-generated catch block
       if (plan.batch()) {
         try {
           File fileParent2 = autoSaveFile2.getParentFile();
@@ -1816,7 +1818,6 @@ public class EngineManager {
                 autoSavePng2);
           }
         } catch (IOException e1) {
-          // TODO Auto-generated catch block
           e1.printStackTrace();
         }
       }
@@ -1847,29 +1848,7 @@ public class EngineManager {
     int secondWins = summary == null ? 0 : summary.secondWins();
     try (FileOutputStream writerStream = new FileOutputStream(file);
         BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(writerStream, "UTF-8"))) {
-      double wr =
-          (firstWins + secondWins) == 0
-              ? 0.0
-              : (double) firstWins / (double) (firstWins + secondWins);
-
-      double elo = Math.log10(1.0 / wr - 1.0) * 400;
-      double zxwr = (wr + 1.0 / (2.0 * games)) / (1.0 + 1.0 / games);
-      double zxwrc =
-          1.0
-              * Math.sqrt(wr * (1.0 - wr) / games + 1.0 / ((2.0 * games) * (2.0 * games)))
-              / (1.0 + 1.0 / games);
-      double zxwr2 = (wr + 4.0 / (2.0 * games)) / (1.0 + 4.0 / games);
-      double zxwrc2 =
-          2.0
-              * Math.sqrt(wr * (1.0 - wr) / games + 4.0 / ((2.0 * games) * (2.0 * games)))
-              / (1.0 + 4.0 / games);
-      double zxwr3 = (wr + 9.0 / (2.0 * games)) / (1.0 + 9.0 / games);
-      double zxwrc3 =
-          3.0
-              * Math.sqrt(wr * (1.0 - wr) / games + 9.0 / ((2.0 * games) * (2.0 * games)))
-              / (1.0 + 9.0 / games);
-      double elo2 = Math.log10(1.0 / ((zxwr2 > 0.5 ? zxwr2 + zxwrc2 : zxwr2 - zxwrc2)) - 1.0) * 400;
-
+      EngineGameScore score = new EngineGameScore(firstWins, secondWins);
       writer.write(
           settingAll
               + resourceBundle.getString("EngineGameInfo.backgroundPonder")
@@ -1892,7 +1871,7 @@ public class EngineManager {
               + ":"
               + secondWins
               + resourceBundle.getString("EngineGameInfo.gameWinrate")
-              + String.format(Locale.ENGLISH, "%.2f", wr * 100)
+              + score.winrate()
               + "%");
       writer.write("\r\n");
       writer.write("\r\n");
@@ -1907,44 +1886,7 @@ public class EngineManager {
       writer.write(resultOther);
       writer.write("\r\n");
       writer.write("\r\n");
-      if (firstWins == 0)
-        writer.write(
-            resourceBundle.getString("EngineGameInfo.secondEngineElo")
-                + resourceBundle.getString("EngineGameInfo.elo100Wr"));
-      else {
-        writer.write(
-            resourceBundle.getString("EngineGameInfo.secondEngineElo")
-                + (elo > 0 ? "+" : "")
-                + String.format(Locale.ENGLISH, "%.2f", elo)
-                + " ± "
-                + (zxwr2 + zxwrc2 < 1 && zxwr2 + zxwrc2 > 0
-                    ? String.format(Locale.ENGLISH, "%.2f", Math.abs(elo2 - elo))
-                    : ""));
-        if (games < 50)
-          writer.write("?(" + resourceBundle.getString("EngineGameInfo.notEnoughGames") + ")");
-      }
-      writer.write("\r\n");
-      writer.write(
-          resourceBundle.getString("EngineGameInfo.oneStdev")
-              + String.format(Locale.ENGLISH, "%.2f", zxwr * 100)
-              + "% ± "
-              + String.format(Locale.ENGLISH, "%.2f", zxwrc * 100)
-              + "%");
-      writer.write("\r\n");
-      writer.write(
-          resourceBundle.getString("EngineGameInfo.twoStdev")
-              + String.format(Locale.ENGLISH, "%.2f", zxwr2 * 100)
-              + "% ± "
-              + String.format(Locale.ENGLISH, "%.2f", zxwrc2 * 100)
-              + "%");
-      writer.write("\r\n");
-      writer.write(
-          resourceBundle.getString("EngineGameInfo.threeStdev")
-              + String.format(Locale.ENGLISH, "%.2f", zxwr3 * 100)
-              + "% ± "
-              + String.format(Locale.ENGLISH, "%.2f", zxwrc3 * 100)
-              + "%");
-      writer.write("\r\n");
+      writer.write(score.statistics(resourceBundle));
 
       Lizzie.frame.hasEnginePkTitile = true;
       Lizzie.frame.enginePkTitile =
@@ -1955,14 +1897,13 @@ public class EngineManager {
               + engineList.get(plan == null ? 0 : plan.firstIndex()).oriEnginename
               + " VS "
               + engineList.get(plan == null ? 1 : plan.secondIndex()).oriEnginename
-              + resourceBundle.getString("EngineGameInfo.titleWinRate")
-              + String.format(Locale.ENGLISH, "%.1f", wr * 100)
+              + " "
+              + resourceBundle.getString("EngineGameInfo.titleWinRate").trim()
+              + " "
+              + score.winrate()
               + "%"
               + " 2σ "
-              + String.format(Locale.ENGLISH, "%.2f", zxwr2 * 100)
-              + "%±"
-              + String.format(Locale.ENGLISH, "%.2f", zxwrc2 * 100)
-              + "%";
+              + score.interval(2);
 
       if (Lizzie.config.chkEngineSgfStart) {
         writer.write("\r\n");
@@ -2017,7 +1958,7 @@ public class EngineManager {
     String batchGameName =
         saveTxn == null || saveTxn.batchGameName == null ? "" : saveTxn.batchGameName;
     String timestamp = saveTxn == null || saveTxn.timestamp == null ? "" : saveTxn.timestamp;
-    File file = new File("");
+    File file = new File(System.getProperty("user.dir", ""));
     String courseFile = "";
     try {
       courseFile = file.getCanonicalPath();
@@ -2056,7 +1997,6 @@ public class EngineManager {
     try {
       writeToFile(autoSaveFile, settingAll, settingB, settingW, resultB, resultW, resultOther);
     } catch (IOException e) {
-      // TODO Auto-generated catch block
 
       try {
         File fileParent2 = autoSaveFile2.getParentFile();
@@ -2066,7 +2006,6 @@ public class EngineManager {
         writeToFile(autoSaveFile2, settingAll, settingB, settingW, resultB, resultW, resultOther);
 
       } catch (IOException e1) {
-        // TODO Auto-generated catch block
         e1.printStackTrace();
       }
       e.printStackTrace();
@@ -2159,38 +2098,7 @@ public class EngineManager {
         LizzieFrame.toolbar.enableDisabelForEngineGame(true);
         Lizzie.frame.addInput(true);
         if (plan != null && plan.batch() && plan.gameOrdinal() > 1) {
-          File file = new File("");
-          String courseFile = "";
-          try {
-            courseFile = file.getCanonicalPath();
-          } catch (IOException e) {
-            e.printStackTrace();
-          }
-          String passandMove = "";
-          if (doublePassGames > 0)
-            passandMove =
-                resourceBundle.getString("EngineGameInfo.doublePassGame") + doublePassGames;
-          if (maxMoveGames > 0)
-            passandMove +=
-                (passandMove.equals("") ? "" : " ")
-                    + resourceBundle.getString("EngineGameInfo.outOfMoveGame")
-                    + maxMoveGames;
-          Utils.showMsgNoModal(
-              (resourceBundle.getString("EngineGameInfo.batchGameEndAndScore")
-                  + engineList.get(plan.firstIndex()).oriEnginename
-                  + "   "
-                  + firstWins
-                  + ":"
-                  + secondWins
-                  + "   "
-                  + engineList.get(plan.secondIndex()).oriEnginename
-                  + (passandMove.equals("") ? "" : " ")
-                  + passandMove
-                  + ","
-                  + resourceBundle.getString("EngineGameInfo.engineGameEndHintKifuPos")
-                  + courseFile
-                  + File.separator
-                  + "EngineGames"));
+          Utils.showMsgNoModal(batchEndText(plan, summary));
         }
         return;
       }
@@ -2267,44 +2175,8 @@ public class EngineManager {
       }
       LizzieFrame.toolbar.enableDisabelForEngineGame(true);
       Lizzie.board.clearBestMovesAfter(Lizzie.board.getHistory().getStart());
-      File file = new File("");
-      String courseFile = "";
-      try {
-        courseFile = file.getCanonicalPath();
-      } catch (IOException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
-      }
-      // showmsg 多局
       if (plan != null && plan.batch()) {
-        String passandMove = "";
-        if (doublePassGames > 0)
-          passandMove =
-              passandMove
-                  + resourceBundle.getString("EngineGameInfo.doublePassGame")
-                  + doublePassGames;
-        if (maxMoveGames > 0)
-          passandMove =
-              passandMove
-                  + (passandMove.equals("") ? "" : " ")
-                  + resourceBundle.getString("EngineGameInfo.outOfMoveGame")
-                  + maxMoveGames;
-        Utils.showMsgNoModal(
-            (resourceBundle.getString("EngineGameInfo.batchGameEndAndScore")
-                + engineList.get(plan.firstIndex()).oriEnginename
-                + "   "
-                + firstWins
-                + ":"
-                + secondWins
-                + "   "
-                + engineList.get(plan.secondIndex()).oriEnginename
-                + (passandMove.equals("") ? "" : " ")
-                + passandMove
-                + ","
-                + resourceBundle.getString("EngineGameInfo.engineGameEndHintKifuPos")
-                + courseFile
-                + File.separator
-                + "EngineGames"));
+        Utils.showMsgNoModal(batchEndText(plan, summary));
       } else if (plan != null) {
         String jg = resourceBundle.getString("EngineGameInfo.gameFinished");
         if (engineList.get(resgnEngineIndex).outOfMoveNum)
@@ -2331,13 +2203,7 @@ public class EngineManager {
           }
         }
         if (LizzieFrame.toolbar.AutosavePk) {
-          jg =
-              jg
-                  + ","
-                  + resourceBundle.getString("EngineGameInfo.engineGameEndHintKifuPos")
-                  + courseFile
-                  + File.separator
-                  + "EngineGames";
+          jg = jg + "," + EngineGameEndText.savedIn(resourceBundle);
         }
         Utils.showMsgNoModal(jg);
       }
@@ -2375,6 +2241,14 @@ public class EngineManager {
         finishEngineGameTransactionRetirement(stoppedTransaction, restoreOnFailure);
       }
     }
+  }
+
+  private String batchEndText(EngineGamePlan plan, BatchSummary summary) {
+    return EngineGameEndText.batch(
+        resourceBundle,
+        engineList.get(plan.firstIndex()).oriEnginename,
+        engineList.get(plan.secondIndex()).oriEnginename,
+        summary);
   }
 
   /** Test seam for verifying that PK comment routing is frozen before transaction retirement. */
@@ -3607,7 +3481,6 @@ public class EngineManager {
           try {
             restartEngineAutomatically(Lizzie.leelaz, currentEngineNo);
           } catch (IOException e) {
-            // TODO Auto-generated catch block
             e.printStackTrace();
           }
       }
@@ -3695,18 +3568,20 @@ public class EngineManager {
     Leelaz preparedTarget = null;
     Leelaz preparedMirror = null;
     InitialEngineStartupSynchronization lifecycleSynchronization = null;
+    // A game on the board keeps its size, as in a switch; only an empty board takes the engine's.
+    boolean keepGame = restoreBoard != null && BoardFrame.capture(restoreBoard).hasGame();
     if (selectedEngineData != null) {
-      preparedTarget = createUnstartedEngine(selectedEngineData);
+      preparedTarget = atBoardSize(createUnstartedEngine(selectedEngineData), keepGame);
       if (selectedSecondaryData != null && previousSecondaryEngine != null) {
-        preparedMirror = createUnstartedEngine(selectedSecondaryData);
+        preparedMirror = atBoardSize(createUnstartedEngine(selectedSecondaryData), keepGame);
       }
       boolean exactEligible =
           restoreBoard != null
-              && preparedTarget.oriWidth == Board.boardWidth
-              && preparedTarget.oriHeight == Board.boardHeight
+              && preparedTarget.width == Board.boardWidth
+              && preparedTarget.height == Board.boardHeight
               && (preparedMirror == null
-                  || (preparedMirror.oriWidth == Board.boardWidth
-                      && preparedMirror.oriHeight == Board.boardHeight));
+                  || (preparedMirror.width == Board.boardWidth
+                      && preparedMirror.height == Board.boardHeight));
       try {
         lifecycleSynchronization =
             InitialEngineStartupSynchronization.capture(
@@ -3760,7 +3635,6 @@ public class EngineManager {
             return null;
           });
       Thread replacementStart = null;
-      // engineList.add(lz);
       boolean loadLeelaz = false;
       for (int i = 0; i < engineData.size(); i++) {
         EngineData engineDt = engineData.get(i);
@@ -3779,7 +3653,7 @@ public class EngineManager {
         }
         if (!loadLeelaz && engineDt.name.equals(currentEngineName)) {
           loadLeelaz = true;
-          if (e.oriWidth != Board.boardWidth || e.oriHeight != Board.boardHeight) {
+          if (e.width != Board.boardWidth || e.height != Board.boardHeight) {
             Board.boardWidth = e.oriWidth;
             Board.boardHeight = e.oriHeight;
             Zobrist.init();
@@ -3925,7 +3799,6 @@ public class EngineManager {
               try {
                 e.startEngine(engineDt.index);
               } catch (IOException e) {
-                // TODO Auto-generated catch block
                 e.printStackTrace();
               }
             }
@@ -3965,6 +3838,14 @@ public class EngineManager {
         closeUpdateLifecycleSynchronization(frozenLifecycleSynchronization, updateFailure);
       }
     }
+  }
+
+  private static Leelaz atBoardSize(Leelaz engine, boolean keepGame) {
+    if (keepGame) {
+      engine.width = Board.boardWidth;
+      engine.height = Board.boardHeight;
+    }
+    return engine;
   }
 
   private static boolean closeUpdateLifecycleSynchronization(
@@ -4206,6 +4087,7 @@ public class EngineManager {
             return null;
           });
     }
+    retireEnginesLeftOut(previousEngines, matched, currentSecondaryEngine);
     runEngineSwitchUiUpdate(
         () -> {
           refreshEngineSelectionControls(engineData);
@@ -4224,6 +4106,26 @@ public class EngineManager {
                     + displayedEngines.get(currentEngineNo).oriEnginename);
           }
         });
+  }
+
+  /** An engine deleted or given another command may not run on where nobody can stop it. */
+  private void retireEnginesLeftOut(List<Leelaz> previous, boolean[] matched, Leelaz secondary) {
+    for (int i = 0; i < previous.size(); i++) {
+      Leelaz engine = previous.get(i);
+      if (matched[i] || engine == null || engine == Lizzie.leelaz || !engine.isStarted()) continue;
+      engine.normalQuit();
+      if (engine != secondary) continue;
+      engine.notPondering();
+      engine.clearBestMoves();
+      if (Lizzie.config == null || !Lizzie.config.isDoubleEngineMode()) continue;
+      for (int j = 0; j < engineList.size(); j++) {
+        if (!engine.savedEntryId.isBlank()
+            && engine.savedEntryId.equals(engineList.get(j).savedEntryId)) {
+          switchEngineIfAvailable(j, false);
+          break;
+        }
+      }
+    }
   }
 
   /** Catalog I/O seam; callers may run this off the Swing event thread. */
@@ -4277,12 +4179,15 @@ public class EngineManager {
   private void applySavedEngineMetadata(Leelaz engine, EngineData engineDt, int index) {
     if (engine.savedEntryId.isBlank()) engine.savedEntryId = engineDt.id;
     engine.preload = engineDt.preload;
-    engine.width = engineDt.width;
-    engine.height = engineDt.height;
     engine.oriWidth = engineDt.width;
     engine.oriHeight = engineDt.height;
-    engine.komi = RulePreset.newGameKomi(Lizzie.config, engineDt.komi);
-    engine.orikomi = engine.komi;
+    engine.orikomi = RulePreset.newGameKomi(Lizzie.config, engineDt.komi);
+    // A running engine keeps the size and komi it was told; they say what its process has.
+    if (!engine.isStarted()) {
+      engine.width = engineDt.width;
+      engine.height = engineDt.height;
+      engine.komi = engine.orikomi;
+    }
     engine.useJavaSSH = engineDt.useJavaSSH;
     engine.ip = engineDt.ip;
     engine.port = engineDt.port;
@@ -4401,7 +4306,6 @@ public class EngineManager {
 
   private void killAllEnginesUnderReservation() {
     cancelBenchmarks();
-    // currentEngineNo = -1;
     for (int i = 0; i < engineList.size(); i++) {
       if (engineList.get(i).isStarted() || engineList.get(i).isBenchmark()) {
         try {
@@ -4429,7 +4333,6 @@ public class EngineManager {
 
   public void forceKillAllEngines() {
     cancelBenchmarks();
-    // currentEngineNo = -1;
     for (int i = 0; i < engineList.size(); i++) {
       if (engineList.get(i).isStarted() || engineList.get(i).isBenchmark()) {
         try {
@@ -4491,7 +4394,6 @@ public class EngineManager {
   }
 
   public void reStartEngine() {
-    // currentEngineNo = -1;
     if (rejectForegroundEngineStartDuringSetup(true)) return;
     if (isEmpty || Lizzie.leelaz == null) return;
     if (Lizzie.leelaz.isBenchmark()) {
@@ -4566,7 +4468,6 @@ public class EngineManager {
   }
 
   public void reStartEngine(int index) {
-    // currentEngineNo = -1;
     if (rejectForegroundEngineStartDuringSetup(true)) return;
     if (isEmpty || Lizzie.leelaz == null) return;
     if (isBenchmarkParticipant(index)) {
@@ -4640,7 +4541,6 @@ public class EngineManager {
   }
 
   public void reStartEngine2() {
-    // currentEngineNo = -1;
     if (Lizzie.leelaz2 == null || currentEngineNo2 < 0 || currentEngineNo2 >= engineList.size())
       return;
     if (Lizzie.leelaz2.isBenchmark()) {
@@ -4732,7 +4632,6 @@ public class EngineManager {
       if (engineList.get(i).isStarted() || engineList.get(i).isBenchmark()) {
         if (engineList.get(i) != Lizzie.leelaz)
           try {
-            // engineList.get(i).normalQuit();
             engineList.get(i).forceQuit();
           } catch (Exception e) {
           }
@@ -4749,7 +4648,7 @@ public class EngineManager {
     }
   }
 
-  private boolean killOtherEnginesForTransaction(EngineGameOwnerTransaction transaction) {
+  boolean killOtherEnginesForTransaction(EngineGameOwnerTransaction transaction) {
     List<Leelaz> catalog = new ArrayList<>(transaction.manager.engineList);
     for (Leelaz engine : catalog) {
       if (engine == null
@@ -4758,6 +4657,7 @@ public class EngineManager {
           || !engine.isStarted()) {
         continue;
       }
+      if (engine == transaction.previousPrimary) transaction.previousPrimaryStopped = true;
       engine.normalQuit();
       if (!isCurrentEngineGameTransaction(transaction)) {
         return false;
@@ -4768,6 +4668,7 @@ public class EngineManager {
 
   public void killThisEngines() {
     if (cancelPendingBenchmarkSelection(true)) return;
+    if (currentEngineNo < 0 || Lizzie.leelaz == null) return; // none is running
     Leelaz currentForegroundEngine = Lizzie.leelaz;
     Leelaz.ExclusiveGtpLifecycleReservation reservation =
         currentForegroundEngine == null
@@ -4800,14 +4701,16 @@ public class EngineManager {
 
   public void killThisEngines2() {
     if (cancelPendingBenchmarkSelection(false)) return;
-    if (Lizzie.leelaz2 != null && Lizzie.leelaz2.isBenchmark()) {
-      Lizzie.leelaz2.cancelBenchmark();
+    Leelaz second = Lizzie.leelaz2;
+    if (second == null || currentEngineNo2 < 0 && !second.isBenchmark()) return; // none is running
+    if (second.isBenchmark()) {
+      second.cancelBenchmark();
       return;
     }
     engineList.get(currentEngineNo2).normalQuit();
     currentEngineNo2 = -1;
-    Lizzie.leelaz2.notPondering();
-    Lizzie.leelaz2.clearBestMoves();
+    second.notPondering();
+    second.clearBestMoves();
   }
 
   protected void showForegroundEngineLeaseInUse() {
@@ -5067,7 +4970,21 @@ public class EngineManager {
     if (failure != null) {
       throw failure;
     }
-    recordEngineGameStartupIncarnation(transaction, engine, engine.captureEngineIncarnationFence());
+    Object incarnation = engine.captureEngineIncarnationFence();
+    if (!recordEngineGameStartupIncarnation(transaction, engine, incarnation)
+        && !isCurrentEngineGameTransaction(transaction)) {
+      stopHalfStartedEngine(engine, incarnation);
+    }
+  }
+
+  /**
+   * An engine whose game ended while it was starting never hears its own name and commands: its
+   * answers belong to that game. Left running, it could not play the next game either.
+   */
+  private static void stopHalfStartedEngine(Leelaz engine, Object incarnation) {
+    if (engine.isStarted() && !engine.isLoaded()) {
+      engine.normalQuitIfCurrentIncarnation(incarnation);
+    }
   }
 
   /**
@@ -9280,7 +9197,10 @@ public class EngineManager {
     EngineGameParameterSession.refreshPresentation();
     EngineGameRetirementContinuation continuation =
         transaction.retirementContinuation.getAndSet(null);
-    if (continuation == null) return;
+    if (continuation == null) {
+      bringBackPreviousPrimary(transaction);
+      return;
+    }
     EngineManager manager = transaction.manager;
     AtomicInteger owner = new AtomicInteger();
     Runnable guarded =
@@ -9313,6 +9233,32 @@ public class EngineManager {
         }
         schedulingFailure.printStackTrace();
       }
+    }
+  }
+
+  /** A game that never began must not cost the player the engine that made room for it. */
+  private static void bringBackPreviousPrimary(EngineGameOwnerTransaction transaction) {
+    if (!transaction.gameWasActiveBeforeTerminal) {
+      stopHalfStartedEngine(transaction.blackEngine, transaction.blackStartupIncarnation);
+      stopHalfStartedEngine(transaction.whiteEngine, transaction.whiteStartupIncarnation);
+    }
+    if (transaction.previousPrimaryStopped && !transaction.gameWasActiveBeforeTerminal) {
+      transaction.previousPrimaryStopped = false;
+      transaction.manager.enginePutAway = transaction.previousPrimary;
+    }
+    transaction.manager.bringBackEnginePutAway();
+  }
+
+  /** Waits while the engine game window holds the engine; that window calls again as it closes. */
+  public void bringBackEnginePutAway() {
+    Leelaz engine = enginePutAway;
+    if (engine == null || engine.hasExclusiveGtpWorkInProgress()) return;
+    enginePutAway = null;
+    if (!isEmpty
+        && Lizzie.leelaz == engine
+        && Lizzie.engineManager == this
+        && !engine.isStarted()) {
+      switchEngineIfAvailable(engineList.indexOf(engine), true);
     }
   }
 
@@ -9471,13 +9417,12 @@ public class EngineManager {
   }
 
   private void notifyEngineGameStartFailed(String message) {
-    Throwable cause = null;
+    EngineGameOwnerTransaction broken;
     synchronized (ENGINE_SELECTION_STATE_LOCK) {
-      if (retiringEngineGameTransaction != null) {
-        cause = retiringEngineGameTransaction.terminalFailure();
-      }
+      broken = retiringEngineGameTransaction;
     }
-    Lizzie.engineGame.onOwnerStartFailed(cause);
+    Throwable cause = broken == null ? null : broken.terminalFailure();
+    Lizzie.engineGame.onOwnerBrokeOff(broken, cause);
   }
 
   /** The pair-wide deadline must cover each participant's normal startup and observed tuning. */
@@ -12135,7 +12080,6 @@ public class EngineManager {
       }
       InitialEngineStartupSynchronization lifecycleSynchronization =
           preparedSwitch.initialStartupSynchronization;
-      // newEng.isReadyForGenmoveGame = false;
       boolean changeBoard = preparedSwitch.targetBoardSizeChanges;
       boolean changeOriBoard = preparedSwitch.targetOriginalBoardSizeChanges;
       boolean isEmptyBoard = preparedSwitch.boardEmpty;
@@ -12145,7 +12089,6 @@ public class EngineManager {
         Lizzie.board.reopenOnlyBoard(newEng.oriWidth, newEng.oriHeight);
       if (preparedSwitch.previousEngine != null) {
         Leelaz curEng = preparedSwitch.previousEngine;
-        // curEng.switching = true;
         try {
           if (curEng.isBenchmark()) {
             cancelAndReapBenchmark(curEng);
@@ -12224,7 +12167,6 @@ public class EngineManager {
           newEng.startEngine(index);
         }
       } else {
-        // newEng.getEngineName(index);
         newEng.canRestoreDymPda = false;
         if (!(isEmptyBoard && changeBoard) || !isMain) {
           newEng.width = preparedSwitch.boardWidth;
@@ -12523,7 +12465,7 @@ public class EngineManager {
         lifecycleSynchronization,
         boardWidth,
         boardHeight,
-        frame.boardEmpty,
+        !frame.hasGame(),
         targetBoardSizeChanges,
         targetOriginalBoardSizeChanges,
         targetKomi,
@@ -15564,6 +15506,14 @@ public class EngineManager {
           Board.boardHeight,
           history != null && history.getStart() == history.getEnd(),
           history != null && history.getGameInfo() != null && history.getGameInfo().changedKomi);
+    }
+
+    /** Whether there is something to keep: moves, or a problem made of set-up stones only. */
+    boolean hasGame() {
+      Stone[] stones = current == null ? null : current.getData().stones;
+      return !boardEmpty
+          || (stones != null
+              && java.util.Arrays.stream(stones).anyMatch(s -> s != null && !s.isEmpty()));
     }
 
     int boardWidth() {

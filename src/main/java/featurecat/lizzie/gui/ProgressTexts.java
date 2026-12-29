@@ -101,6 +101,11 @@ final class ProgressTexts {
     return count == 1 ? get("wall.game") : format("wall.games", count);
   }
 
+  /** Words with a number in them; for one there are words of their own under the key and "One". */
+  String counted(String key, long n) {
+    return n == 1 ? get(key + "One") : format(key, count(n));
+  }
+
   /** A whole number as the language groups it: 12,480. */
   String count(long n) {
     return java.text.NumberFormat.getIntegerInstance(locale()).format(n);

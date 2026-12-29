@@ -4,6 +4,7 @@ import featurecat.lizzie.explorer.CanonicalPosition;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.practice.Questions;
+import featurecat.lizzie.rating.PlayerRatings;
 import featurecat.lizzie.study.AnswerLog;
 import featurecat.lizzie.study.MoveCheck;
 import featurecat.lizzie.study.StudyQuery;
@@ -39,9 +40,14 @@ final class GuessDrill implements Drill {
     OVER
   }
 
+  /**
+   * @param at the moves played before it
+   */
+  private record Guess(int at, int point, long millis) {}
+
   private final PracticeDesk desk;
   private final PracticeBoard board;
-  private final StudyAsk asking = new StudyAsk(failure -> judged(null, null));
+  private final StudyAsk asking = new StudyAsk(this::failed);
   private final StudyColumn view = new StudyColumn(StudyUi.PAD);
   private final PracticeAsk ask = new PracticeAsk();
   private final StudyText detail = StudyText.body("");
@@ -52,6 +58,7 @@ final class GuessDrill implements Drill {
   private final StudyButton next;
   private final StudyButton another;
   private final StudyButton why;
+  private final StudyNotice notice;
   private final Timer reply;
 
   private Stage stage = Stage.WAITING;
@@ -59,7 +66,11 @@ final class GuessDrill implements Drill {
   private boolean black;
   private int moves;
   private boolean open;
-  private int guess = -1;
+  private Guess guess;
+
+  /** The guess on show has been counted. */
+  private boolean counted;
+
   private List<String> line = List.of();
   private long askedAt;
   private int same;
@@ -72,6 +83,7 @@ final class GuessDrill implements Drill {
   GuessDrill(PracticeDesk desk, PracticeBoard board) {
     this.desk = desk;
     this.board = board;
+    this.notice = new StudyNotice(desk);
     next = StudyButton.main(StudyTexts.get("Study.next"), this::goOn);
     why = StudyButton.words(StudyTexts.get("Study.guess.why"), this::showWhy);
     another = StudyButton.words(StudyTexts.get("Study.guess.another"), this::newGame);
@@ -82,6 +94,7 @@ final class GuessDrill implements Drill {
     view.put(detail, 14);
     view.put(next, 14);
     view.put(StudyRow.natural(18, why), 10);
+    view.put(notice.view(), 14);
     view.put(tally, 26);
     view.put(losses, 12);
     view.put(players, 30);
@@ -113,8 +126,15 @@ final class GuessDrill implements Drill {
   @Override
   public void opened() {
     open = true;
-    if (game == null || stage == Stage.WAITING) newGame();
-    else question();
+    if (game == null || stage == Stage.WAITING) {
+      newGame();
+    } else if (stage == Stage.SHOWING && counted) {
+      reply(); // the move is known by now
+    } else {
+      Guess made = stage == Stage.SHOWING ? guess : null;
+      question();
+      if (made != null) clicked(made.point()); // KataGo had not said yet what it is worth
+    }
   }
 
   @Override
@@ -130,11 +150,12 @@ final class GuessDrill implements Drill {
   private void newGame() {
     reply.stop();
     asking.drop();
+    notice.hide();
     game = null;
     ask.ask(StudyTexts.get("Study.practice.waiting"), null);
     show(Stage.WAITING);
     desk.games()
-        .next(info -> !info.result().isEmpty() && info.handicap() == 0, 80)
+        .next(info -> PlayerRatings.outcome(info.result()) != 0 && info.handicap() == 0, 80)
         .whenComplete(
             (found, failure) ->
                 SwingUtilities.invokeLater(
@@ -146,7 +167,7 @@ final class GuessDrill implements Drill {
   /** Plays {@code found} through from the winner's side. */
   void start(PlayedGame found) {
     game = found;
-    black = !found.info().result().toUpperCase(Locale.ROOT).startsWith("W");
+    black = PlayerRatings.outcome(found.info().result()) >= 0;
     moves = FIRST;
     while (moves < game.length() && game.black()[moves] != black) moves++;
     same = 0;
@@ -167,8 +188,10 @@ final class GuessDrill implements Drill {
   }
 
   private void question() {
-    guess = -1;
+    guess = null;
+    counted = false;
     line = List.of();
+    notice.hide();
     board.show(game.after(moves));
     if (moves >= game.length()) {
       over();
@@ -209,43 +232,71 @@ final class GuessDrill implements Drill {
 
   @Override
   public void clicked(int point) {
-    if (stage != Stage.ASKING || board.position().get(point) != GoPosition.EMPTY) return;
-    guess = point;
+    if (stage != Stage.ASKING || !game.after(moves).isLegal(point)) return;
+    guess = new Guess(moves, point, System.currentTimeMillis() - askedAt);
     int played = game.moves()[moves];
     board.ghost(null);
     board.overlay().clear();
     board.play(played, game.colour(moves), "");
     show(Stage.SHOWING);
-    if (guess == played) {
+    if (isSame(guess)) {
       ask.right(StudyTexts.get("Study.guess.same"));
     } else {
-      board.overlay().ring(guess, StudyUi.MARK, 0);
+      board.overlay().ring(point, StudyUi.MARK, 0);
       board.draw();
       ask.ask(StudyTexts.get("Study.guess.played", name(played)), black);
     }
+    look();
+  }
+
+  private boolean isSame(Guess guess) {
+    return guess.point() == game.moves()[guess.at()];
+  }
+
+  /** Asks KataGo what the guess and the game's move are worth. */
+  private void look() {
+    Guess made = guess;
+    String played = name(game.moves()[made.at()]);
     StudyQuery position = query();
     asking.ask(
         job -> {
           CompletableFuture<MoveCheck> theirs =
-              MoveCheck.of(desk.engine(), position, name(played), VISITS, job);
+              MoveCheck.of(desk.engine(), position, played, VISITS, job);
           CompletableFuture<MoveCheck> own =
-              guess == played
+              isSame(made)
                   ? theirs
-                  : MoveCheck.of(desk.engine(), position, name(guess), VISITS, job);
+                  : MoveCheck.of(desk.engine(), position, name(made.point()), VISITS, job);
           return own.thenCombine(theirs, (a, b) -> new MoveCheck[] {a, b});
         },
-        both -> judged(both[0], both[1]));
+        both -> judged(made, both[0], both[1]));
+  }
+
+  /** KataGo cannot say: the game's own move counts all the same, another one can be asked again. */
+  private void failed(Throwable failure) {
+    if (stage != Stage.SHOWING || counted) return;
+    if (isSame(guess)) {
+      judged(guess, null, null);
+      return;
+    }
+    notice.failed(
+        failure,
+        () -> {
+          notice.hide();
+          look();
+        });
   }
 
   private String name(int point) {
     return StudyQuery.name(point, game.start().width(), game.start().height());
   }
 
-  /** KataGo's word on both moves; null when it cannot say. */
-  private void judged(MoveCheck own, MoveCheck played) {
-    if (stage != Stage.SHOWING) return;
-    boolean isSame = guess == game.moves()[moves];
-    boolean good = isSame || own != null && isAsGood(own, played);
+  /**
+   * KataGo's word on both moves, null when it cannot say. The game may be a move further by then;
+   * the guess counts all the same.
+   */
+  private void judged(Guess made, MoveCheck own, MoveCheck played) {
+    boolean isSame = isSame(made);
+    boolean good = isSame || isAsGood(own, played);
     if (isSame) same++;
     else if (good) asGood++;
     else others++;
@@ -254,20 +305,26 @@ final class GuessDrill implements Drill {
       mine += own.lost();
       theirs += played.lost();
     }
-    keep(good, own == null ? 0 : own.lost());
-    if (!isSame && own != null) {
-      int point = game.moves()[moves];
+    keep(made, good, own == null ? 0 : own.lost());
+    count();
+    if (stage != Stage.SHOWING || made != guess) {
+      show(stage);
+      return;
+    }
+    counted = true;
+    if (!isSame) {
+      String said = name(made.point());
+      String theirs = name(game.moves()[made.at()]);
       String by = decimal(Math.abs(own.lost() - played.lost()));
       if (own.lost() < played.lost() - 0.3) {
-        ask.right(StudyTexts.get("Study.guess.better", name(guess), by, name(point)));
+        ask.right(StudyTexts.get("Study.guess.better", said, by, theirs));
       } else if (good) {
-        ask.right(StudyTexts.get("Study.guess.asGood", name(guess)));
+        ask.right(StudyTexts.get("Study.guess.asGood", said));
       } else {
         line = own.line();
-        ask.wrong(StudyTexts.get("Study.guess.worse", name(guess), by, name(point)));
+        ask.wrong(StudyTexts.get("Study.guess.worse", said, by, theirs));
       }
     }
-    count();
     if (isSame && open) reply.restart();
     else show(Stage.SHOWING);
   }
@@ -277,23 +334,23 @@ final class GuessDrill implements Drill {
     return own.lost() <= Math.max(AS_GOOD, played.lost());
   }
 
-  private void keep(boolean ok, double lost) {
-    GoPosition before = game.after(moves);
+  private void keep(Guess made, boolean ok, double lost) {
+    GoPosition before = game.after(made.at());
     desk.answers()
         .add(
             new AnswerLog.Answer(
                 Instant.now(),
                 KIND,
                 CanonicalPosition.of(before).key().toString(),
-                name(guess),
-                name(game.moves()[moves]),
+                name(made.point()),
+                name(game.moves()[made.at()]),
                 ok,
-                moves,
+                made.at(),
                 lost,
                 "katago",
                 VISITS,
                 game.id(),
-                System.currentTimeMillis() - askedAt));
+                made.millis()));
   }
 
   private void count() {
@@ -325,7 +382,6 @@ final class GuessDrill implements Drill {
   private void reply() {
     reply.stop();
     if (stage != Stage.SHOWING) return;
-    asking.drop();
     moves++;
     while (moves < game.length() && game.black()[moves] != black) moves++;
     question();
@@ -333,7 +389,7 @@ final class GuessDrill implements Drill {
 
   private void show(Stage now) {
     stage = now;
-    next.setVisible(now == Stage.OVER || now == Stage.SHOWING && guess != game.moves()[moves]);
+    next.setVisible(now == Stage.OVER || now == Stage.SHOWING && !isSame(guess));
     why.setVisible(now == Stage.SHOWING && !line.isEmpty());
     boolean playing = game != null;
     tally.setVisible(playing);
@@ -358,6 +414,10 @@ final class GuessDrill implements Drill {
 
   StudyButton why() {
     return why;
+  }
+
+  StudyNotice notice() {
+    return notice;
   }
 
   Stage stage() {

@@ -743,7 +743,7 @@ public class FloatBoard extends JDialog {
       if (Lizzie.board.isSetupMode()) {
         Lizzie.frame.handleSetupBoardClick(coords, false);
       } else if (Lizzie.frame.bothSync || editMode) {
-        Lizzie.board.place(coords[0], coords[1]);
+        GameEditGuard.play(coords);
       }
     }
     Lizzie.frame.refresh();

@@ -3,6 +3,7 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.rules.Board;
+import featurecat.lizzie.util.DigitOnlyFilter;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -22,8 +23,6 @@ import javax.swing.JFormattedTextField;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
-import javax.swing.text.AttributeSet;
-import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.InternationalFormatter;
 
@@ -243,17 +242,6 @@ public class SetBoardSize extends JDialog {
     setLocationRelativeTo(getOwner());
   }
 
-  private class DigitOnlyFilter extends DocumentFilter {
-    @Override
-    public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
-        throws BadLocationException {
-      String newStr = string != null ? string.replaceAll("\\D++", "") : "";
-      if (!newStr.isEmpty()) {
-        fb.insertString(offset, newStr, attr);
-      }
-    }
-  }
-
   private void applyChange() {
     if (rdo19.isSelected()) Lizzie.board.reopen(19, 19);
     else if (rdo15.isSelected()) Lizzie.board.reopen(15, 15);
@@ -274,6 +262,11 @@ public class SetBoardSize extends JDialog {
     }
   }
 
+  /** A game record has letters for 52 lines, and a mistyped 1919 would never be drawn. */
+  static boolean allowed(int width, int height) {
+    return Math.min(width, height) >= 2 && Math.max(width, height) <= 52;
+  }
+
   private boolean checkMove() {
     boolean error = false;
     try {
@@ -285,7 +278,7 @@ public class SetBoardSize extends JDialog {
     }
     // changePosition = getChangeToType();
     // Color c = defaultText.getBackground();
-    if (widthNumber < 2 || heightNumber < 2 || error) {
+    if (error || !allowed(widthNumber, heightNumber)) {
       width.setToolTipText(resourceBundle.getString("LizzieChangeMove.txtMoveNumber.error"));
       height.setToolTipText(resourceBundle.getString("LizzieChangeMove.txtMoveNumber.error"));
       Action action = width.getActionMap().get("postTip");

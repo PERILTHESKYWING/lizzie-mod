@@ -127,6 +127,26 @@ class EarnedCardTest {
     assertFalse(card.isVisible());
   }
 
+  @Test
+  void aCardWhoseWindowClosedUnderTheMouseDoesNotHoldUpTheNextOnes() throws Exception {
+    onEvents(
+        () -> {
+          window.setSize(1000, 700);
+          card.show(List.of(feat(Feat.PUZZLES, 0)));
+          MouseEvent e = new MouseEvent(card, MouseEvent.MOUSE_ENTERED, 0, 0, 5, 5, 0, false);
+          for (var l : card.getMouseListeners()) l.mouseEntered(e);
+          after(4900);
+          assertFalse(motion.isRunning(), "it stays while the mouse is on it");
+          // the window closes: nobody tells the card that the mouse is gone
+          card.show(List.of(title(Title.PIG)));
+          assertEquals(Title.PIG, card.news().title());
+          after(4900);
+          assertTrue(motion.isRunning(), "the mouse is not on this one");
+          after(400);
+          assertNull(card.news());
+        });
+  }
+
   private void press() {
     MouseEvent e = new MouseEvent(card, MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false);
     for (var l : card.getMouseListeners()) l.mousePressed(e);

@@ -123,19 +123,22 @@ export class Analysis {
 
   async ponder(kifu, node) {
     const run = { stopped: false };
+    const { epoch } = this;
     this.running = run;
     const s = this.search(kifu, node);
+    /* a look that was under way when the numbers were cleared must not bring them back */
+    const note = (now) => epoch === this.epoch && this.note(node, s, now);
     try {
       await s.run(this.limit, {
         lanes: this.lanes(),
         stop: () => run.stopped,
-        onVisit: () => this.note(node, s),
+        onVisit: () => note(false),
       });
     } catch (error) {
       if (!run.stopped) this.fail(error);
     }
     if (this.running === run) this.running = null;
-    this.note(node, s, true);
+    note(true);
     this.onState();
   }
 
@@ -193,6 +196,7 @@ export class Analysis {
         const node = todo.shift();
         const s = this.search(kifu, node);
         await s.run(near, { stop });
+        if (epoch !== this.epoch) return;
         if (keep(node, s)) this.onChange(node);
         finished();
       }

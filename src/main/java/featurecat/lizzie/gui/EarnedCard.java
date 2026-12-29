@@ -104,7 +104,8 @@ final class EarnedCard extends JComponent {
                     .thenComparing(Ledger.News::bonus))
             .toList();
     waiting.addAll(best.subList(Math.max(0, best.size() - MOST), best.size()));
-    if (news == null) next();
+    // the window may have closed under a card the mouse held
+    if (news == null || !motion.isRunning() && !isShowing()) next();
   }
 
   /** What is on the card, or null. */
@@ -113,6 +114,7 @@ final class EarnedCard extends JComponent {
   }
 
   private void next() {
+    if (!isShowing()) held = false;
     news = waiting.poll();
     if (news == null) {
       leave();

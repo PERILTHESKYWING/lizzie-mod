@@ -3,7 +3,9 @@ package featurecat.lizzie.progress;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -39,12 +41,13 @@ public record Streak(int days, int best, boolean today, List<Day> week) {
     int best = 0;
     LocalDate last = null;
     LocalDate rest = null;
+    Set<LocalDate> rests = new HashSet<>();
     for (LocalDate d : days) {
       if (last == null || !joins(last, d, rest)) {
         run = 1;
         rest = null;
       } else {
-        if (d.isAfter(last.plusDays(1))) rest = last.plusDays(1);
+        if (d.isAfter(last.plusDays(1))) rests.add(rest = last.plusDays(1));
         run++;
       }
       best = Math.max(best, run);
@@ -52,14 +55,14 @@ public record Streak(int days, int best, boolean today, List<Day> week) {
     }
     // the row is alive while today, or a rest day before it, can still be joined
     boolean alive = last != null && (last.equals(today) || joins(last, today, rest));
+    if (alive && last.plusDays(1).isBefore(today)) rests.add(last.plusDays(1));
     boolean doneToday = today.equals(last);
     List<Day> week = new ArrayList<>();
     for (int back = 6; back >= 0; back--) {
       LocalDate d = today.minusDays(back);
       if (days.contains(d)) week.add(Day.PLAYED);
       else if (back == 0) week.add(Day.OPEN);
-      else
-        week.add(days.contains(d.minusDays(1)) && bridged(days, d, today) ? Day.REST : Day.MISSED);
+      else week.add(rests.contains(d) ? Day.REST : Day.MISSED);
     }
     return new Streak(alive ? run : 0, best, doneToday, week);
   }
@@ -91,14 +94,5 @@ public record Streak(int days, int best, boolean today, List<Day> week) {
     if (!next.isAfter(last.plusDays(1))) return true;
     if (next.isAfter(last.plusDays(2))) return false;
     return rest == null || !last.plusDays(1).isBefore(rest.plusDays(REST_EVERY));
-  }
-
-  private static boolean bridged(TreeSet<LocalDate> days, LocalDate gap, LocalDate today) {
-    if (!days.contains(gap.plusDays(1)) && !gap.plusDays(1).equals(today)) return false;
-    for (int back = 1; back < REST_EVERY; back++) {
-      LocalDate d = gap.minusDays(back);
-      if (!days.contains(d) && days.contains(d.minusDays(1))) return false;
-    }
-    return true;
   }
 }

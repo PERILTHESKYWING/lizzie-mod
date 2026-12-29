@@ -2,8 +2,8 @@ package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.CanonicalPosition;
 import featurecat.lizzie.explorer.GoPosition;
-import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.practice.Chain;
+import featurecat.lizzie.practice.Questions;
 import featurecat.lizzie.practice.Reading;
 import featurecat.lizzie.practice.ReadingFinder;
 import featurecat.lizzie.practice.Staircase;
@@ -170,6 +170,7 @@ final class ReadAheadDrill implements Drill {
   /** The next question, or a wait for it. */
   private void next() {
     asking.drop();
+    engineFailed = false; // it gets another chance with every question
     int length = stairs().level();
     if (judged != null && judged.length() != length) judged = null;
     if (ready != null && ready.length() != length) ready = null;
@@ -308,6 +309,7 @@ final class ReadAheadDrill implements Drill {
         ask.ask(StudyTexts.get("Study.read.taken"), blackNext());
         return;
       }
+      if (!reading.after().isLegal(point)) return;
       if (reading.isRight(point)) answer(point);
       else judge(point);
     }
@@ -317,10 +319,8 @@ final class ReadAheadDrill implements Drill {
   private void judge(int point) {
     given = point;
     show(Stage.JUDGING);
-    GoPosition after = reading.after();
-    PlayedGame game = reading.game();
-    StudyQuery now = StudyQuery.of(after, "chinese", game.komi(6.5));
-    String name = StudyQuery.name(point, after.width(), after.height());
+    StudyQuery now = Questions.query(reading.game(), reading.from() + reading.length());
+    String name = StudyQuery.name(point, now.width(), now.height());
     asking.ask(
         job -> MoveCheck.of(desk.engine(), now, name, 60, job),
         check -> answered(point, check.lost() <= 1.0));

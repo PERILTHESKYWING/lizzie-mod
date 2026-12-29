@@ -21,6 +21,7 @@ class InsertedMoveAnalysisTest {
   @Test
   void insertedMoveKeepsLaterAnalysisAndMarksChangedPositionsStale() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit(GAME));
       Board board = Lizzie.board;
       List<BoardHistoryNode> before = mainLine(board);
@@ -66,6 +67,7 @@ class InsertedMoveAnalysisTest {
   @Test
   void positionWhoseOnlyCandidateIsTakenLosesItsAnalysis() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb];B[cc])"));
       Board board = Lizzie.board;
       List<BoardHistoryNode> before = mainLine(board);
@@ -84,6 +86,7 @@ class InsertedMoveAnalysisTest {
   @Test
   void stoneOfTheSameColourDropsTheOtherPlayersCandidatesButKeepsTheComment() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb];B[cc])"));
       Board board = Lizzie.board;
       List<BoardHistoryNode> before = mainLine(board);
@@ -109,6 +112,7 @@ class InsertedMoveAnalysisTest {
   @Test
   void editedLineStaysTheMainLineWhenItsParentHasVariations() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa](;W[bb];B[cc])(;W[ae]))"));
       Board board = Lizzie.board;
       List<BoardHistoryNode> before = mainLine(board);
@@ -131,6 +135,7 @@ class InsertedMoveAnalysisTest {
   @Test
   void insertingAtTheStartKeepsTheAnalysisToo() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb];B[cc])"));
       Board board = Lizzie.board;
       List<BoardHistoryNode> before = mainLine(board);
@@ -157,6 +162,7 @@ class InsertedMoveAnalysisTest {
   @Test
   void differentPrisonerCountsMakeTheCopiedAnalysisStale() throws Exception {
     try (RulesLayerTestHarness harness = RulesLayerTestHarness.open(SIZE)) {
+      Lizzie.leelaz = null; // the harness engine cannot take the changed position
       assertTrue(SGFParser.loadFromStringforedit("(;SZ[5];B[aa];W[bb])"));
       BoardHistoryNode played = mainLine(Lizzie.board).get(2);
       analyse(played, 800, "E5");

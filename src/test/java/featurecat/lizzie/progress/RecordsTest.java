@@ -52,6 +52,17 @@ class RecordsTest {
   }
 
   @Test
+  void aDayWithNothingButABonusIsNoRecord() {
+    TreeMap<LocalDate, Ledger.Day> days = new TreeMap<>();
+    days.put(MONDAY.minusDays(9), new Ledger.Day(1500, 0, 500, 1, 0, 0));
+    days.put(MONDAY.minusDays(7), new Ledger.Day(0, 0, 1000, 0, 0, 0)); // a month that went up
+    Ledger l = new Ledger(MONDAY.minusDays(9), days, Ledger.empty(MONDAY).tallies(), List.of());
+    List<Records.Line> lines = Records.of(l, Records.Span.DAY, MONDAY);
+    assertEquals(
+        List.of(MONDAY.minusDays(9), MONDAY), lines.stream().map(Records.Line::from).toList());
+  }
+
+  @Test
   void theWeekRacesTheLastAndTheBest() {
     Ledger l =
         ledger(
