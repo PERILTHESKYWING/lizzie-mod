@@ -86,6 +86,30 @@ class FullerCopyTest {
     assertEquals(4, db.gameCount(), "other people, or too few moves to be sure");
   }
 
+  @Test
+  void aGameSavedWhileItWasPlayedIsTheOneSavedAtItsEnd() throws IOException {
+    add(sgf("PB[me]DT[2025-03-04]", 60)); // from the board, with only one name to it
+    OpeningImporter.Report end =
+        add(sgf("PB[me]PW[Bob]BR[2k]WR[1k]DT[2025-03-04]RE[W+R]KM[7.5]", 90));
+    assertEquals(0, end.gamesAdded());
+    assertEquals(1, db.gameCount());
+    OpeningDatabase.GameRef game = db.games(OpeningFilter.ALL).get(0);
+    assertEquals("Bob", game.metadata().whitePlayer());
+    assertEquals("1k", game.metadata().whiteRank());
+    assertEquals("W+R", game.metadata().result());
+    assertEquals(90, KifuMoves.in(db.record(game.id())));
+  }
+
+  @Test
+  void gamesThatOnlyBeginAlikeStayApart() throws IOException {
+    add(sgf("PB[me]PW[Bob]DT[2025-03-04]RE[B+R]", 60));
+    add(sgf("PB[me]PW[Bob]DT[2025-03-04]RE[W+R]", 90)); // the first one had an end of its own
+    add(sgf("PB[me]PW[Eve]DT[2025-03-04]", 70));
+    add(sgf("PB[me]PW[Bob]DT[2025-03-05]", 80));
+    add(sgf("", 40)); // a line somebody studied
+    assertEquals(5, db.gameCount());
+  }
+
   private static final class KifuMoves {
     static int in(String record) {
       return record.split(";[BW]\\[", -1).length - 1;

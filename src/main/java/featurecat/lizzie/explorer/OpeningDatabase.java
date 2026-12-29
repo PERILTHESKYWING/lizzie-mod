@@ -69,9 +69,10 @@ public final class OpeningDatabase {
   public static final int MIN_DUPLICATE_MOVES = SgfGameIndexer.PREFIX_MOVES;
 
   /**
-   * Two games of the same two players are one when all their moves are the same, so many or more.
+   * Moves that tell a game from every other when the players are the same as well; see {@link
+   * #MIN_DUPLICATE_MOVES}.
    */
-  private static final int MIN_SAME_PLAYERS_MOVES = 30;
+  private static final int MIN_SURE_MOVES = 30;
 
   private static final int DEDUP_VERSION = 2;
 
@@ -426,11 +427,7 @@ public final class OpeningDatabase {
 
   /** The same game came again: what only the other copy says of it stays known. */
   private void knownFrom(GameEntry e, GameMetadata other) {
-    GameMetadata m = e.metadata;
-    boolean nameless = m.blackPlayer().isEmpty() && m.whitePlayer().isEmpty();
-    GameMetadata named = nameless ? other : m;
-    String result = m.result().isEmpty() ? other.result() : m.result();
-    m = m.withPlayers(named.blackPlayer(), named.whitePlayer(), result);
+    GameMetadata m = e.metadata.filledFrom(other);
     LocalDate today = LocalDate.now();
     if (GameDates.day(m.date(), GameDates.Order.YMD, today) == null
         && GameDates.day(other.date(), GameDates.Order.YMD, today) != null) {
@@ -570,6 +567,7 @@ public final class OpeningDatabase {
     long[] h1 = new long[nextGameId];
     long[] h2 = new long[nextGameId];
     int[] count = new int[nextGameId];
+    Map<Integer, PositionKey> ends = new HashMap<>(); // of the shorter games
     for (Segment s : segments) {
       for (int i = 0; i < s.size(); i++) {
         int g = s.game[i];
@@ -578,6 +576,11 @@ public final class OpeningDatabase {
         h1[g] += mix(v);
         h2[g] += mix(v ^ 0xD1B54A32D192ED03L);
         count[g]++;
+        if (s.move[i] != CanonicalPosition.END) continue;
+        GameEntry e = games.get(g);
+        if (e != null && e.moves >= MIN_SURE_MOVES && e.moves < minMoves) {
+          ends.put(g, new PositionKey(s.hi[i], s.lo[i]));
+        }
       }
     }
     // Group games that share their first 100 moves, or (for games indexed before that digest
@@ -590,12 +593,19 @@ public final class OpeningDatabase {
       String line = h1[g.id] + ":" + h2[g.id] + ":" + count[g.id];
       if (g.moves < minMoves) {
         String names = players(g.metadata);
-        if (g.moves < MIN_SAME_PLAYERS_MOVES || names.isEmpty()) continue;
+        if (g.moves < MIN_SURE_MOVES || names.isEmpty()) continue;
         line += ":" + names;
       }
       parent.put(g.id, g.id);
       if (!g.prefix.isEmpty()) union(parent, g.id, byPrefix.putIfAbsent(g.prefix, g.id));
       union(parent, g.id, byLine.putIfAbsent(line, g.id));
+    }
+    for (Map.Entry<Integer, PositionKey> end : ends.entrySet()) {
+      for (GameEntry full : goingOn(games.get(end.getKey()), end.getValue())) {
+        parent.putIfAbsent(end.getKey(), end.getKey());
+        parent.putIfAbsent(full.id, full.id);
+        union(parent, end.getKey(), full.id);
+      }
     }
     Map<Integer, Integer> keepOfGroup = new HashMap<>();
     for (Integer id : parent.keySet()) {
@@ -637,6 +647,41 @@ public final class OpeningDatabase {
       commit();
     }
     return removed;
+  }
+
+  /**
+   * The games that go on from the end of {@code begun}: a game that was saved while it was played
+   * and again when it was over came in twice, for the first time without its end.
+   */
+  private List<GameEntry> goingOn(GameEntry begun, PositionKey end) {
+    List<GameEntry> full = new ArrayList<>();
+    for (Segment s : segments) {
+      for (int i = s.lowerBound(end.hi(), end.lo()); i < s.size(); i++) {
+        if (s.hi[i] != end.hi() || s.lo[i] != end.lo()) break;
+        if ((s.flags[i] & SgfGameIndexer.FLAG_VARIATION) != 0) continue;
+        GameEntry e = games.get(s.game[i]);
+        if (e != null && e.moves > begun.moves && goesOn(begun.metadata, e.metadata)) full.add(e);
+      }
+    }
+    return full;
+  }
+
+  /** Whether nothing said of a game that broke off speaks against another being the whole of it. */
+  private static boolean goesOn(GameMetadata begun, GameMetadata full) {
+    LocalDate today = LocalDate.now();
+    LocalDate day = GameDates.day(begun.date(), GameDates.Order.YMD, today);
+    LocalDate then = GameDates.day(full.date(), GameDates.Order.YMD, today);
+    boolean sameBlack = begun.blackPlayer().equalsIgnoreCase(full.blackPlayer());
+    boolean sameWhite = begun.whitePlayer().equalsIgnoreCase(full.whitePlayer());
+    boolean known =
+        sameBlack && !begun.blackPlayer().isEmpty()
+            || sameWhite && !begun.whitePlayer().isEmpty()
+            || day != null && day.equals(then);
+    return known
+        && (sameBlack || begun.blackPlayer().isEmpty() || full.blackPlayer().isEmpty())
+        && (sameWhite || begun.whitePlayer().isEmpty() || full.whitePlayer().isEmpty())
+        && (day == null || then == null || day.equals(then))
+        && (begun.result().isEmpty() || begun.result().equalsIgnoreCase(full.result()));
   }
 
   /** The two names, "" unless there are both. */
