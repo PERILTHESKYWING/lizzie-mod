@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import featurecat.lizzie.Config;
 import featurecat.lizzie.ConfigTestHelper;
 import featurecat.lizzie.Lizzie;
-import featurecat.lizzie.logging.WorkDirectoryEnvironment;
 import featurecat.lizzie.phone.PhoneHost;
 import featurecat.lizzie.phone.PhoneLink;
 import java.nio.file.Files;
@@ -26,7 +25,6 @@ import org.junit.jupiter.api.io.TempDir;
 class PhoneServiceTest {
   @TempDir Path folder;
 
-  private final String before = System.getProperty(WorkDirectoryEnvironment.WORK_DIR_PROPERTY);
   private final ResourceBundle bundle = Lizzie.resourceBundle;
   private PhoneLink.Questions questions;
 
@@ -47,14 +45,11 @@ class PhoneServiceTest {
 
   @BeforeEach
   void computer() {
-    System.setProperty(WorkDirectoryEnvironment.WORK_DIR_PROPERTY, folder.toString());
     Lizzie.resourceBundle = ResourceBundle.getBundle("l10n.DisplayStrings", Locale.US);
   }
 
   @AfterEach
   void restore() {
-    if (before == null) System.clearProperty(WorkDirectoryEnvironment.WORK_DIR_PROPERTY);
-    else System.setProperty(WorkDirectoryEnvironment.WORK_DIR_PROPERTY, before);
     Lizzie.resourceBundle = bundle;
   }
 
@@ -78,6 +73,7 @@ class PhoneServiceTest {
 
   @Test
   void savedGamesAndProgressNeedNoWindow() throws Exception {
+    Files.createDirectories(folder.resolve("save"));
     Config config = ConfigTestHelper.createBootstrapped(folder);
     config.uiConfig.put(PhoneHome.ON, true).put(PhoneHome.AWAY, false);
     PhoneService[] made = {null};
@@ -85,6 +81,7 @@ class PhoneServiceTest {
         () -> {
           made[0] =
               new PhoneService(
+                  folder,
                   () -> config,
                   vault,
                   (vault, port, about, changed) -> {

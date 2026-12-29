@@ -363,7 +363,7 @@ public final class PhoneHelper {
           () -> {
             made[0] =
                 new PhoneService(
-                    () -> config, new PhoneVault(), PhoneHost::new, Live::isSomebodyHere);
+                    work, () -> config, new PhoneVault(), PhoneHost::new, Live::isSomebodyHere);
             made[0].begin();
           });
       PhoneService service = made[0];

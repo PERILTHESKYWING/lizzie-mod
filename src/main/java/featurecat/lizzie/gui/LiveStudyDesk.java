@@ -115,12 +115,20 @@ final class LiveStudyDesk implements StudyDesk {
 
   /** Where the study tools keep their data. */
   static Path folder() {
-    return Config.resolvedWorkDirPath().resolve("study");
+    return folder(Config.resolvedWorkDirPath());
+  }
+
+  static Path folder(Path work) {
+    return work.resolve("study");
   }
 
   /** Where the games of the user's phone are saved. */
   static Path phoneGames() {
-    return Config.resolvedWorkDirPath().resolve("phone-games");
+    return phoneGames(Config.resolvedWorkDirPath());
+  }
+
+  static Path phoneGames(Path work) {
+    return work.resolve("phone-games");
   }
 
   /**

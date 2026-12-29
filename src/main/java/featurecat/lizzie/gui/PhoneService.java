@@ -18,6 +18,7 @@ import javax.swing.SwingUtilities;
  * window has the same parts for itself, see {@link LiveStudyDesk#home}. Event thread only.
  */
 final class PhoneService {
+  private final Path work;
   private final StudyEngine engine;
   private final OpeningExplorerService library;
   private final ProgressHome progress;
@@ -32,17 +33,20 @@ final class PhoneService {
   private volatile long asked;
 
   /**
+   * @param work Lizzie's working directory
    * @param taken whether somebody at this computer needs its engine or its graphics card
    */
   PhoneService(
+      Path work,
       Supplier<Config> config,
       PhoneHost.Vault vault,
       PhoneHost.Maker maker,
       BooleanSupplier taken) {
+    this.work = work;
     this.config = config;
     this.taken = taken;
     this.engine = new StudyEngine(() -> LiveStudyDesk.start(config.get()));
-    Path folder = Config.resolvedWorkDirPath().resolve("opening-explorer");
+    Path folder = work.resolve("opening-explorer");
     this.library = new OpeningExplorerService(folder, SwingUtilities::invokeLater);
     OpeningExplorerSettings settings = OpeningExplorerSettings.load(folder);
     this.progress =
@@ -66,7 +70,7 @@ final class PhoneService {
         new PhoneHome(
                 new StudySettings(config),
                 () -> engine,
-                LiveStudyDesk::phoneGames,
+                () -> LiveStudyDesk.phoneGames(work),
                 vault,
                 questions)
             .with(noting(maker));
@@ -74,7 +78,7 @@ final class PhoneService {
 
   private synchronized AnswerLog answers() {
     if (opened == null) {
-      opened = new AnswerLog(LiveStudyDesk.folder().resolve(LiveProgress.ANSWERS));
+      opened = new AnswerLog(LiveStudyDesk.folder(work).resolve(LiveProgress.ANSWERS));
     }
     return opened;
   }
