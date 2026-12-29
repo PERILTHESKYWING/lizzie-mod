@@ -81,6 +81,8 @@ public class VariationPreviewVisibilityTest {
     MoveData second = move("Q4", 500, 1, "K10");
     MoveData minor = move("Q10", 1, 2, "K4");
     Lizzie.board.getData().bestMoves = new ArrayList<>(List.of(first, second, minor));
+    // As with every real analysis: the hint of an untouched board would lie on K10.
+    Lizzie.board.getData().setPlayouts(1501);
     var node = Lizzie.board.getHistory().getCurrentHistoryNode();
     var stones = Lizzie.board.getStones().clone();
     BoardRenderer renderer = LizzieFrame.boardRenderer;
