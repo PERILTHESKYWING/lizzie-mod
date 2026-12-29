@@ -188,6 +188,7 @@ public class Menu extends JMenuBar {
   JFontCheckBox chkShowScore;
   JToolBar toolPanel;
   private SuggestionLimitField suggestionLimit;
+  ToolbarParameterToggles parameterToggles;
 
   private JFontButton doubleMenuNewGame;
   private JFontButton doubleMenuPauseGame;
@@ -1714,7 +1715,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             if (LizzieFrame.subBoardRenderer == null) return;
             Lizzie.config.showHeat = true;
             Lizzie.config.showHeatAfterCalc = false;
@@ -1744,7 +1744,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             if (LizzieFrame.subBoardRenderer == null) return;
             Lizzie.config.showHeat = true;
             Lizzie.config.showHeatAfterCalc = true;
@@ -1774,7 +1773,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             if (LizzieFrame.subBoardRenderer == null) return;
             Lizzie.config.showHeat = false;
             Lizzie.config.subBoardRaw = false;
@@ -1844,7 +1842,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.toggleExtraMode(3);
           }
         });
@@ -1857,7 +1854,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.toggleExtraMode(1);
           }
         });
@@ -1870,7 +1866,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.config.toggleExtraMode(2);
           }
         });
@@ -1887,7 +1882,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.frame.independentBoardMode(false);
           }
         });
@@ -1900,7 +1894,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.frame.independentBoardMode(true);
             if (Lizzie.config.isShowingIndependentSub) Lizzie.frame.toggleIndependentSubBoard();
           }
@@ -1914,7 +1907,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.frame.defaultMode();
             Lizzie.config.toggleShowSubBoard();
             if (!Lizzie.config.isShowingIndependentSub) Lizzie.frame.toggleIndependentSubBoard();
@@ -1930,7 +1922,6 @@ public class Menu extends JMenuBar {
         new ActionListener() {
           @Override
           public void actionPerformed(ActionEvent e) {
-            // TODO Auto-generated method stub
             Lizzie.frame.defaultMode();
             if (!Lizzie.config.isShowingIndependentSub) Lizzie.frame.toggleIndependentSubBoard();
             if (!Lizzie.config.isShowingIndependentMain) Lizzie.frame.toggleIndependentMainBoard();
@@ -2904,15 +2895,10 @@ public class Menu extends JMenuBar {
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     final JFontMenu gameMenu = new JFontMenu(resourceBundle.getString("Menu.game"));
@@ -3550,15 +3536,10 @@ public class Menu extends JMenuBar {
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     final JFontMenu editMenu = new JFontMenu(resourceBundle.getString("Menu.edit"));
@@ -3885,15 +3866,10 @@ public class Menu extends JMenuBar {
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     final JFontMenu live = new JFontMenu(resourceBundle.getString("Menu.sync"));
@@ -4129,15 +4105,10 @@ public class Menu extends JMenuBar {
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     final JMenu topToolBar = new JFontMenu(resourceBundle.getString("Menu.topToolBar"));
@@ -4230,15 +4201,10 @@ public class Menu extends JMenuBar {
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     final JMenu bottomToolBar =
@@ -4391,7 +4357,7 @@ public class Menu extends JMenuBar {
     showBasicBtn.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showBasicBtn = !Lizzie.config.showBasicBtn;
+            Lizzie.config.showBasicBtn = toggled(TopBarGroup.BASIC, Lizzie.config.showBasicBtn);
             Lizzie.config.uiConfig.put("show-basic-btn", Lizzie.config.showBasicBtn);
             doubleMenu(false);
           }
@@ -4404,7 +4370,7 @@ public class Menu extends JMenuBar {
     playMoveTools.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showEditbar = !Lizzie.config.showEditbar;
+            Lizzie.config.showEditbar = toggled(TopBarGroup.PLAY, Lizzie.config.showEditbar);
             Lizzie.config.uiConfig.put("show-edit-bar", Lizzie.config.showEditbar);
             toggleShowEditbar(Lizzie.config.showEditbar);
           }
@@ -4417,7 +4383,7 @@ public class Menu extends JMenuBar {
     allowAvoidTools.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showForceMenu = !Lizzie.config.showForceMenu;
+            Lizzie.config.showForceMenu = toggled(TopBarGroup.FORCE, Lizzie.config.showForceMenu);
             Lizzie.config.uiConfig.put("show-force-menu", Lizzie.config.showForceMenu);
             toggleShowForce(Lizzie.config.showForceMenu);
           }
@@ -4430,7 +4396,8 @@ public class Menu extends JMenuBar {
     showGameController.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showDoubleMenuGameControl = !Lizzie.config.showDoubleMenuGameControl;
+            Lizzie.config.showDoubleMenuGameControl =
+                toggled(TopBarGroup.GAME, Lizzie.config.showDoubleMenuGameControl);
             Lizzie.config.uiConfig.put(
                 "show-double-menu-game-control", Lizzie.config.showDoubleMenuGameControl);
             // updateMenuAfterEngine(false);
@@ -4438,7 +4405,7 @@ public class Menu extends JMenuBar {
           }
         });
 
-    ToolbarParameterToggles parameterToggles =
+    parameterToggles =
         new ToolbarParameterToggles(Lizzie.config, resourceBundle, this::updateMenuStatusForEngine);
     parameterToggles.addTo(customTopToolBar);
 
@@ -4449,7 +4416,8 @@ public class Menu extends JMenuBar {
     showTimeLimitController.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showTimeControlInMenu = !Lizzie.config.showTimeControlInMenu;
+            Lizzie.config.showTimeControlInMenu =
+                toggled(TopBarGroup.TIME_LIMIT, Lizzie.config.showTimeControlInMenu);
             Lizzie.config.uiConfig.put(
                 "show-time-control-in-menu", Lizzie.config.showTimeControlInMenu);
             setKomiPanelExtra();
@@ -4463,7 +4431,8 @@ public class Menu extends JMenuBar {
     showPlayoutLimitController.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showPlayoutControlInMenu = !Lizzie.config.showPlayoutControlInMenu;
+            Lizzie.config.showPlayoutControlInMenu =
+                toggled(TopBarGroup.VISIT_LIMIT, Lizzie.config.showPlayoutControlInMenu);
             Lizzie.config.uiConfig.put(
                 "show-playout-control-in-menu", Lizzie.config.showPlayoutControlInMenu);
             setKomiPanelExtra();
@@ -4483,7 +4452,8 @@ public class Menu extends JMenuBar {
     showAnalyzeController.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showAnalyzeController = !Lizzie.config.showAnalyzeController;
+            Lizzie.config.showAnalyzeController =
+                toggled(TopBarGroup.ANALYZED_SIDES, Lizzie.config.showAnalyzeController);
             Lizzie.config.uiConfig.put(
                 "show-analyze-controller", Lizzie.config.showAnalyzeController);
             setKomiPanelExtra();
@@ -4498,7 +4468,8 @@ public class Menu extends JMenuBar {
     showCandidateController.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showDoubleMenuVar = !Lizzie.config.showDoubleMenuVar;
+            Lizzie.config.showDoubleMenuVar =
+                toggled(TopBarGroup.CANDIDATE_SIDES, Lizzie.config.showDoubleMenuVar);
             Lizzie.config.uiConfig.put("show-double-menu-var", Lizzie.config.showDoubleMenuVar);
             setKomiPanelExtra();
           }
@@ -4512,7 +4483,8 @@ public class Menu extends JMenuBar {
     showCandidateInfoController.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showDoubleMenuMoveInfo = !Lizzie.config.showDoubleMenuMoveInfo;
+            Lizzie.config.showDoubleMenuMoveInfo =
+                toggled(TopBarGroup.CANDIDATE_INFO, Lizzie.config.showDoubleMenuMoveInfo);
             Lizzie.config.uiConfig.put(
                 "show-double-menu-moveinfo", Lizzie.config.showDoubleMenuMoveInfo);
             setKomiPanelExtra();
@@ -4526,7 +4498,7 @@ public class Menu extends JMenuBar {
     showRuleMenu.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showRuleMenu = !Lizzie.config.showRuleMenu;
+            Lizzie.config.showRuleMenu = toggled(TopBarGroup.RULES, Lizzie.config.showRuleMenu);
             Lizzie.config.uiConfig.put("show-rule-menu", Lizzie.config.showRuleMenu);
             setKomiPanelExtra();
           }
@@ -4539,7 +4511,8 @@ public class Menu extends JMenuBar {
     showTsumeGoMenu.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showTsumeGoMenu = !Lizzie.config.showTsumeGoMenu;
+            Lizzie.config.showTsumeGoMenu =
+                toggled(TopBarGroup.TSUMEGO, Lizzie.config.showTsumeGoMenu);
             Lizzie.config.uiConfig.put("show-tsume-go-menu", Lizzie.config.showTsumeGoMenu);
             setKomiPanelExtra();
           }
@@ -4552,7 +4525,8 @@ public class Menu extends JMenuBar {
     showParamMenu.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showParamMenu = !Lizzie.config.showParamMenu;
+            Lizzie.config.showParamMenu =
+                toggled(TopBarGroup.PARAMETERS, Lizzie.config.showParamMenu);
             Lizzie.config.uiConfig.put("show-param-menu", Lizzie.config.showParamMenu);
             setKomiPanelExtra();
           }
@@ -4565,7 +4539,7 @@ public class Menu extends JMenuBar {
     showGobanMenu.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showGobanMenu = !Lizzie.config.showGobanMenu;
+            Lizzie.config.showGobanMenu = toggled(TopBarGroup.GOBAN, Lizzie.config.showGobanMenu);
             Lizzie.config.uiConfig.put("show-goban-menu", Lizzie.config.showGobanMenu);
             setKomiPanelExtra();
           }
@@ -4578,7 +4552,8 @@ public class Menu extends JMenuBar {
     showSaveLoadMenu.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            Lizzie.config.showSaveLoadMenu = !Lizzie.config.showSaveLoadMenu;
+            Lizzie.config.showSaveLoadMenu =
+                toggled(TopBarGroup.SAVE, Lizzie.config.showSaveLoadMenu);
             Lizzie.config.uiConfig.put("show-saveload-menu", Lizzie.config.showSaveLoadMenu);
             setKomiPanelExtra();
           }
@@ -4588,23 +4563,30 @@ public class Menu extends JMenuBar {
         new MenuListener() {
           public void menuSelected(MenuEvent e) {
             Config config = Lizzie.config;
-            playMoveTools.setSelected(config.showEditbar);
-            allowAvoidTools.setSelected(config.showForceMenu);
-            showRuleMenu.setSelected(config.showRuleMenu);
-            showTsumeGoMenu.setSelected(config.showTsumeGoMenu);
-            showParamMenu.setSelected(config.showParamMenu);
-            showGobanMenu.setSelected(config.showGobanMenu);
-            showSaveLoadMenu.setSelected(config.showSaveLoadMenu);
+            TopHeaderPanel bar = Lizzie.frame.topPanel;
+            playMoveTools.setSelected(TopBarGroup.PLAY.shown(bar, config.showEditbar));
+            allowAvoidTools.setSelected(TopBarGroup.FORCE.shown(bar, config.showForceMenu));
+            showRuleMenu.setSelected(TopBarGroup.RULES.shown(bar, config.showRuleMenu));
+            showTsumeGoMenu.setSelected(TopBarGroup.TSUMEGO.shown(bar, config.showTsumeGoMenu));
+            showParamMenu.setSelected(TopBarGroup.PARAMETERS.shown(bar, config.showParamMenu));
+            showGobanMenu.setSelected(TopBarGroup.GOBAN.shown(bar, config.showGobanMenu));
+            showSaveLoadMenu.setSelected(TopBarGroup.SAVE.shown(bar, config.showSaveLoadMenu));
             showDoubleMenuBtn.setSelected(config.showDoubleMenuBtn);
-            showGameController.setSelected(config.showDoubleMenuGameControl);
-            showCandidateController.setSelected(config.showDoubleMenuVar);
-            parameterToggles.sync();
-            showTimeLimitController.setState(config.showTimeControlInMenu);
-            showPlayoutLimitController.setState(config.showPlayoutControlInMenu);
-            suggestionLimit.sync();
-            showCandidateInfoController.setSelected(config.showDoubleMenuMoveInfo);
-            showBasicBtn.setSelected(config.showBasicBtn);
-            showAnalyzeController.setState(config.showAnalyzeController);
+            showGameController.setSelected(
+                TopBarGroup.GAME.shown(bar, config.showDoubleMenuGameControl));
+            showCandidateController.setSelected(
+                TopBarGroup.CANDIDATE_SIDES.shown(bar, config.showDoubleMenuVar));
+            parameterToggles.sync(bar);
+            showTimeLimitController.setSelected(
+                TopBarGroup.TIME_LIMIT.shown(bar, config.showTimeControlInMenu));
+            showPlayoutLimitController.setSelected(
+                TopBarGroup.VISIT_LIMIT.shown(bar, config.showPlayoutControlInMenu));
+            suggestionLimit.sync(bar);
+            showCandidateInfoController.setSelected(
+                TopBarGroup.CANDIDATE_INFO.shown(bar, config.showDoubleMenuMoveInfo));
+            showBasicBtn.setSelected(TopBarGroup.BASIC.shown(bar, config.showBasicBtn));
+            showAnalyzeController.setSelected(
+                TopBarGroup.ANALYZED_SIDES.shown(bar, config.showAnalyzeController));
           }
 
           @Override
@@ -4910,15 +4892,10 @@ public class Menu extends JMenuBar {
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     final JFontMenu helpMenu = new JFontMenu(resourceBundle.getString("Menu.help"));
@@ -5339,15 +5316,10 @@ public class Menu extends JMenuBar {
           }
 
           @Override
-          public void menuDeselected(MenuEvent e) {
-            // TODO Auto-generated method stub
-          }
+          public void menuDeselected(MenuEvent e) {}
 
           @Override
-          public void menuCanceled(MenuEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void menuCanceled(MenuEvent e) {}
         });
 
     contributeMenu = new JFontMenu(resourceBundle.getString("Menu.contributeMenu")); // ("跑谱贡献");
@@ -5626,14 +5598,10 @@ public class Menu extends JMenuBar {
     txtKomi.addFocusListener(
         new FocusListener() {
           @Override
-          public void focusGained(FocusEvent e) {
-            // TODO Auto-generated method stub
-
-          }
+          public void focusGained(FocusEvent e) {}
 
           @Override
           public void focusLost(FocusEvent e) {
-            // TODO Auto-generated method stub
             refreshEngineGameKomi();
           }
         });
@@ -5660,6 +5628,7 @@ public class Menu extends JMenuBar {
 
     lblPDASpinner = new JFontLabel(resourceBundle.getString("Menu.lblPDA"));
     txtPDA = new JFontTextField();
+    txtPDA.setVisible(false); // shown while the engine has a PDA setting of its own
     txtPDA.setDocument(new DoubleDocument());
     txtPDA.setHorizontalAlignment(JFontTextField.RIGHT);
     txtPDA.setFocusable(true);
@@ -6019,6 +5988,8 @@ public class Menu extends JMenuBar {
     komiPanel.add(txtKomi);
 
     txtTimeLimit = new JFontTextField();
+    txtTimeLimit.putClientProperty(
+        TopBarCustomization.LABEL, resourceBundle.getString("Menu.chkTime"));
     txtTimeLimit.setDocument(new IntDocument());
     chkTime = new JFontCheckBox(resourceBundle.getString("Menu.chkTime"));
     if (!chkTime.isPreferredSizeSet())
@@ -6063,6 +6034,8 @@ public class Menu extends JMenuBar {
         });
 
     txtPlayOutsLimit = new JFontTextField();
+    txtPlayOutsLimit.putClientProperty(
+        TopBarCustomization.LABEL, resourceBundle.getString("Menu.chkPlayOut"));
     txtPlayOutsLimit.setDocument(new IntDocument());
     chkPlayOut = new JFontCheckBox(resourceBundle.getString("Menu.chkPlayOut"));
     if (!chkPlayOut.isPreferredSizeSet())
@@ -10589,6 +10562,10 @@ public class Menu extends JMenuBar {
       return false;
     }
     return engineGame ? engine == primary || engine == secondary : engine == primary;
+  }
+
+  private static boolean toggled(TopBarGroup group, boolean on) {
+    return group.toggled(Lizzie.frame.topPanel, on);
   }
 
   private void doAfterChangeToolarPos() {

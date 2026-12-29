@@ -165,7 +165,10 @@ public class TopHeaderPanel extends JPanel {
       revalidate();
       repaint();
       java.awt.Window w = SwingUtilities.getWindowAncestor(this);
-      if (w instanceof LizzieFrame frame) frame.reSetLoc();
+      if (w instanceof LizzieFrame frame) {
+        LizzieFrame.menu.parameterToggles.follow(this);
+        frame.reSetLoc();
+      }
     }
   }
 
@@ -180,12 +183,15 @@ public class TopHeaderPanel extends JPanel {
   /** Strings in the language LizzieYzy is set to (not the computer's), like the toolbar items. */
   private static String text(String key) {
     try {
-      java.util.ResourceBundle bundle = featurecat.lizzie.Lizzie.resourceBundle;
-      if (bundle == null) bundle = java.util.ResourceBundle.getBundle("l10n.DisplayStrings");
-      return bundle.getString(key);
+      return strings().getString(key);
     } catch (java.util.MissingResourceException e) {
       return key;
     }
+  }
+
+  static java.util.ResourceBundle strings() {
+    java.util.ResourceBundle bundle = featurecat.lizzie.Lizzie.resourceBundle;
+    return bundle != null ? bundle : java.util.ResourceBundle.getBundle("l10n.DisplayStrings");
   }
 
   public void addSeparator(Dimension dimension) {

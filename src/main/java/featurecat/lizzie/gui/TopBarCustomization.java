@@ -151,15 +151,30 @@ final class TopBarCustomization {
     return clean(t);
   }
 
-  private static String clean(String s) {
+  static String clean(String s) {
     if (s == null) return "";
     String t = s.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim();
     t = t.replaceAll("[:：]$", "").trim();
     return t.length() > 40 ? t.substring(0, 40) : t;
   }
 
+  /** Whether the choice shows the items named {@code labels}: every one of them, or any. */
+  boolean shows(Set<String> labels, boolean all) {
+    return all
+        ? labels.stream().noneMatch(this::isHidden)
+        : !labels.stream().allMatch(this::isHidden);
+  }
+
+  /** Adds the items named {@code labels} to the ones shown. */
+  void show(Set<String> labels) {
+    if (shown != null) shown.addAll(labels);
+    else hidden.removeAll(labels);
+    save();
+  }
+
   static boolean isSeparator(Component c) {
-    return c.getClass().getSimpleName().equals("ToolbarSeparator");
+    return c instanceof javax.swing.JToolBar.Separator
+        || c.getClass().getSimpleName().equals("ToolbarSeparator");
   }
 
   /** The toolbar items in order, flattening group panels. */
@@ -304,6 +319,7 @@ final class TopBarCustomization {
       if (s != null) {
         shown = new LinkedHashSet<>();
         for (int i = 0; i < s.length(); i++) shown.add(s.optString(i));
+        shown = TopBarLabels.in(TopHeaderPanel.strings(), shown);
         JSONArray o = json.optJSONArray("offered");
         if (o != null) for (int i = 0; i < o.length(); i++) offered.add(o.optString(i));
         return true;
