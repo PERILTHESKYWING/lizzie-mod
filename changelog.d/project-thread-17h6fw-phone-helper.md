@@ -1,1 +1,0 @@
-- Your phone can use this computer whenever it is on, also while Lizzie is closed: analysis, bots, Progress and saved games. A small helper without a window starts with Windows, gives way while Lizzie is open, and installs new builds of Lizzie by itself while it is closed. Settings → Phone → "Also while Lizzie is closed" turns it off. (Windows)

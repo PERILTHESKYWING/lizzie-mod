@@ -5,6 +5,7 @@ What LizzieYzy Next changed before is in [its own list](https://github.com/wimi3
 
 ## Unreleased
 
+- Your phone can use this computer whenever it is on, also while Lizzie is closed: analysis, bots, Progress and saved games. A small helper without a window starts with Windows, gives way while Lizzie is open, and installs new builds of Lizzie by itself while it is closed. Settings → Phone → "Also while Lizzie is closed" turns it off. (Windows)
 - New front page on GitHub, in simple words with pictures, and real downloads: one click for Windows, Mac (Apple chip or Intel chip) and Linux.
   - The download for a PC without a graphics card comes with a network that is about five times faster there.
 - Second part of the bug hunt over the whole app and the phone app: 64 fixes.
