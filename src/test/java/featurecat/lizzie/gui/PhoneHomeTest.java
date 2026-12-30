@@ -18,6 +18,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.concurrent.TimeUnit;
@@ -72,6 +74,41 @@ class PhoneHomeTest {
     next.begin();
     assertEquals(code, open(next).code(), "the phone scanned it once and that is enough");
     next.close();
+  }
+
+  @Test
+  void whoAnswersWhileLizzieIsClosedHearsWhatTheUserWants() throws Exception {
+    List<String> heard = new ArrayList<>();
+    PhoneHome.Relief relief =
+        new PhoneHome.Relief() {
+          @Override
+          public boolean isPossible() {
+            return true;
+          }
+
+          @Override
+          public void take(Runnable then) {
+            heard.add("take");
+            then.run();
+          }
+
+          @Override
+          public void keep(boolean wanted) {
+            heard.add(wanted ? "keep" : "end");
+          }
+        };
+    assertFalse(home().mayAlways());
+    PhoneHome home = home().with(relief);
+    assertTrue(home.mayAlways());
+    home.begin();
+    assertEquals(List.of(), heard, "whoever has no phone gets no helper");
+    home.turn(true);
+    open(home);
+    home.setAlways(false);
+    home.setAlways(true);
+    home.turn(false);
+    assertEquals(List.of("take", "keep", "take", "end", "take", "keep", "end"), heard);
+    home.close();
   }
 
   @Test

@@ -19,6 +19,7 @@ import featurecat.lizzie.gui.GtpConsolePane;
 import featurecat.lizzie.gui.LizzieFrame;
 import featurecat.lizzie.gui.LoadEngine;
 import featurecat.lizzie.gui.Menu;
+import featurecat.lizzie.gui.PhoneHelper;
 import featurecat.lizzie.gui.SaveSlots;
 import featurecat.lizzie.gui.web.WebBoardManager;
 import featurecat.lizzie.logging.CrashHandlers;
@@ -355,6 +356,10 @@ public class Lizzie {
   /** Launches the game window, and runs the game. */
   public static void main(String[] args) throws IOException {
     mainArgs = args;
+    if (PhoneHelper.isAsked(args)) {
+      PhoneHelper.main(args);
+      return;
+    }
     // Must be set before any AWT/Swing class initializes. macOS always antialiases
     // text; on Windows/Linux these flags are what keep Swing text from rendering
     // jagged under the cross-platform look and feel.
@@ -366,6 +371,7 @@ public class Lizzie {
     }
     bootstrapLogging();
     StandardErrorCapture.install();
+    PhoneHelper.giveWay();
     featurecat.lizzie.theme.BundledThemes.install(java.nio.file.Path.of("theme"));
     config = new Config();
     LoggingRuntime.current().ifPresent(runtime -> runtime.applySettings(config.loggingSettings));
@@ -488,6 +494,15 @@ public class Lizzie {
     scheduleAutoSetupSmokeProbe();
     scheduleYikeWebSmokeProbe();
     scheduleRemoteComputeSmokeProbe();
+  }
+
+  /** Reads the settings and the words for work without a window. */
+  public static Config loadSettings() throws IOException {
+    config = new Config();
+    resourceBundle = AppLocale.loadBundle(config.useLanguage);
+    NetworkProxy.installSystemProxyPropertyFromSavedConfig();
+    Locale.setDefault(Locale.ENGLISH);
+    return config;
   }
 
   /** One-time move of SSH engine passwords from the configuration file into the OS store. */

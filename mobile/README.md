@@ -128,7 +128,7 @@ switched on (Settings > Pages > Source: GitHub Actions). Service workers need ht
 
 ## The computer
 
-With Lizzie open on a computer, its KataGo does the work: Settings → Phone there shows a code, Settings → Use my PC here
+While a computer with Lizzie is on, its KataGo does the work: Settings → Phone there shows a code, Settings → Use my PC here
 scans it (`lib/jsqr.js`). `pc.js` opens a WebRTC data channel straight to the address in the code; the other end is
 `featurecat.lizzie.phone` (see docs/MOD_NOTES.md). One JSON text per question, `{id, do, ...}`:
 
@@ -156,8 +156,8 @@ An answer with `error` says what went wrong. Without the computer the phone uses
 an analysis that is still on moves over to it, of the board as of a whole game, and looks deeper there. Whoever presses
 Analyze or Auto analysis has the computer looked for at once. Games wait in `outbox.js` until they were taken.
 
-How the two find each other. Nothing is pressed or set up for it on the computer, which only has to be on and awake, with
-Lizzie open:
+How the two find each other. Nothing is pressed or set up for it on the computer, which only has to be on and awake (on
+Windows a helper without a window answers while Lizzie is closed, `gui/PhoneHelper`):
 
 1. The phone knocks at the addresses in the code. At home, or where the router opened the port (UPnP) or Tailscale runs,
    that is all.

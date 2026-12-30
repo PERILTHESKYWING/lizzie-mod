@@ -113,17 +113,26 @@ final class LiveStudyDesk implements StudyDesk {
     return new StudyHome(
         desk,
         new PhoneHome(
-            desk.settings(), desk::engine, LiveStudyDesk::phoneGames, new PhoneVault(), more));
+                desk.settings(), desk::engine, LiveStudyDesk::phoneGames, new PhoneVault(), more)
+            .with(PhoneTurn.live()));
   }
 
   /** Where the study tools keep their data. */
   static Path folder() {
-    return Config.resolvedWorkDirPath().resolve("study");
+    return folder(Config.resolvedWorkDirPath());
+  }
+
+  static Path folder(Path work) {
+    return work.resolve("study");
   }
 
   /** Where the games of the user's phone are saved. */
   static Path phoneGames() {
-    return Config.resolvedWorkDirPath().resolve("phone-games");
+    return phoneGames(Config.resolvedWorkDirPath());
+  }
+
+  static Path phoneGames(Path work) {
+    return work.resolve("phone-games");
   }
 
   /**

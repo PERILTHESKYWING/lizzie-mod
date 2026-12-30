@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.Config;
 import featurecat.lizzie.Lizzie;
 import featurecat.lizzie.util.ModUpdateManifest;
 import featurecat.lizzie.util.NetworkProxy;
@@ -59,10 +60,7 @@ final class ModUpdater {
     ModUpdateManifest.Build build = ModUpdateManifest.currentBuild();
     background(
         () -> {
-          String json =
-              new String(
-                  fetch(ModUpdateManifest.manifestUrl(build), MANIFEST_LIMIT),
-                  StandardCharsets.UTF_8);
+          String json = new String(fetchManifest(build), StandardCharsets.UTF_8);
           ModUpdateManifest.Offer offer = ModUpdateManifest.parse(json);
           SwingUtilities.invokeLater(() -> offer(build, offer));
         });
@@ -335,6 +333,9 @@ final class ModUpdater {
       try {
         repointLauncher(cfg, jar, previous);
         ModUpdateNotice.clear();
+        PhoneTurn.leave();
+        QuietModUpdate.skip(
+            Config.resolvedWorkDirPath(), ModUpdateManifest.currentBuild().commit());
       } catch (IOException e) {
         message(format("failed", e.getMessage()), JOptionPane.WARNING_MESSAGE);
         return;
@@ -353,6 +354,7 @@ final class ModUpdater {
 
   /** Swaps {@code .new} in (now, or after exit on Windows) and offers a restart. */
   private void applyWhenReady(Path jar) {
+    PhoneTurn.leave(); // it runs from the same file
     boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
     if (!windows) {
       try {
@@ -465,6 +467,10 @@ final class ModUpdater {
 
   private static Path sibling(Path jar, String suffix) {
     return jar.resolveSibling(jar.getFileName() + suffix);
+  }
+
+  static byte[] fetchManifest(ModUpdateManifest.Build build) throws IOException {
+    return fetch(ModUpdateManifest.manifestUrl(build), MANIFEST_LIMIT);
   }
 
   private static byte[] fetch(String url, int limit) throws IOException {

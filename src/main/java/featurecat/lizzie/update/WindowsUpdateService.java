@@ -1,5 +1,6 @@
 package featurecat.lizzie.update;
 
+import featurecat.lizzie.phone.Turns;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -89,6 +90,8 @@ public final class WindowsUpdateService {
     }
 
     JSONObject request = new JSONObject();
+    new AtSignIn(AtSignIn.PHONE_HELPER).stop();
+    new Turns(paths.workDir.resolve(Turns.FOLDER)).endHelper(); // it runs from the same files
     request.put("schemaVersion", UpdateManifest.SUPPORTED_SCHEMA_VERSION);
     request.put("releaseTag", plan.manifest.releaseTag);
     request.put("appDir", paths.appDir.toString());

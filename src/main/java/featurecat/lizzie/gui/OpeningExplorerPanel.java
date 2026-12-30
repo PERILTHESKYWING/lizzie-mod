@@ -24,7 +24,6 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.io.File;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -583,37 +582,14 @@ final class OpeningExplorerPanel extends JPanel {
   }
 
   /** The library for Progress on the user's phone. */
-  ProgressForPhone.Library forPhone(java.util.function.Supplier<featurecat.lizzie.Config> config) {
-    java.util.concurrent.Executor worker = LiveProgress.worker("phone-progress-feed");
-    return new ProgressForPhone.Library() {
-      @Override
-      public Path folder() {
-        return service.directory();
-      }
-
-      @Override
-      public ProgressFeed feed(ProgressFeed.View view, java.util.function.Consumer<Runnable> post) {
-        return LiveProgress.feed(
-            service,
-            () -> settings.foxNicknames,
-            () -> foxSource.get(),
-            progressHome.grades(),
-            config,
-            worker,
-            post,
-            view);
-      }
-
-      @Override
-      public String record(int gameId) throws IOException {
-        return service.recordNow(gameId);
-      }
-
-      @Override
-      public GamesForPhone.Scout scout() {
-        return progressHome.forPhone();
-      }
-    };
+  ProgressForPhone.Library forPhone(Supplier<featurecat.lizzie.Config> config) {
+    return new PhoneLibrary(
+        service,
+        () -> settings.foxNicknames,
+        () -> foxSource.get(),
+        progressHome,
+        config,
+        LiveProgress.worker("phone-progress-feed"));
   }
 
   private void train() {

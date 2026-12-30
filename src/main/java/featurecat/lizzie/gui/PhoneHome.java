@@ -20,6 +20,7 @@ import javax.swing.SwingUtilities;
 final class PhoneHome {
   static final String ON = "phone-link";
   static final String AWAY = "phone-link-away";
+  static final String ALWAYS = "phone-link-always";
   static final String PORT = "phone-link-port";
 
   /** Ports without a well-known use, below those systems hand out by themselves. */
@@ -27,12 +28,40 @@ final class PhoneHome {
 
   private static final int PORTS = 7_000;
 
+  /** Who answers the phone while Lizzie is closed; both never do at once. */
+  interface Relief {
+    Relief NONE =
+        new Relief() {
+          @Override
+          public boolean isPossible() {
+            return false;
+          }
+
+          @Override
+          public void take(Runnable then) {
+            then.run();
+          }
+
+          @Override
+          public void keep(boolean wanted) {}
+        };
+
+    boolean isPossible();
+
+    /** Has the other one give way, then calls {@code then} on the event thread. */
+    void take(Runnable then);
+
+    /** Whether it is wanted once Lizzie closes, and whenever this computer starts. */
+    void keep(boolean wanted);
+  }
+
   private final StudySettings settings;
   private final Supplier<StudyEngine> engine;
   private final Supplier<Path> folder;
   private final PhoneHost.Vault vault;
   private final PhoneQuestions.More more;
   private PhoneHost.Maker maker = PhoneHost::new;
+  private Relief relief = Relief.NONE;
   private PhoneGames games;
   private PhonePlayers players;
   private PhoneHost host;
@@ -70,6 +99,12 @@ final class PhoneHome {
     return this;
   }
 
+  /** Somebody who answers while Lizzie is closed, before the first use. */
+  PhoneHome with(Relief relief) {
+    this.relief = relief;
+    return this;
+  }
+
   /** The item in the Settings menu. */
   static JMenuItem menuItem(ResourceBundle bundle, Supplier<LizzieFrame> frame) {
     JMenuItem item = new JFontMenuItem(bundle.getString("Phone.menu"));
@@ -80,7 +115,14 @@ final class PhoneHome {
 
   /** Opens the line again when it was open before. */
   void begin() {
-    if (isOn()) host().turn(true, isAway());
+    if (isOn()) follow();
+  }
+
+  /** Does what the settings say. */
+  private void follow() {
+    if (isOn()) relief.take(() -> host().turn(isOn(), isAway()));
+    else host().turn(false, isAway());
+    relief.keep(isOn() && isAlways());
   }
 
   boolean isOn() {
@@ -94,12 +136,26 @@ final class PhoneHome {
 
   void turn(boolean on) {
     settings.put(ON, on);
-    host().turn(on, isAway());
+    follow();
   }
 
   void setAway(boolean away) {
     settings.put(AWAY, away);
-    host().turn(isOn(), away);
+    follow();
+  }
+
+  /** Whether the phone can be answered while Lizzie is closed. */
+  boolean mayAlways() {
+    return relief.isPossible();
+  }
+
+  boolean isAlways() {
+    return settings.on(ALWAYS, true);
+  }
+
+  void setAlways(boolean always) {
+    settings.put(ALWAYS, always);
+    follow();
   }
 
   void renew() {
