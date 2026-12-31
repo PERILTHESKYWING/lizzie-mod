@@ -186,7 +186,7 @@ final class GhostSheet {
     GhostMatch match = ghost.match();
     guesses.setVisible(match.isKnown());
     guesses.show(
-        ghost.professional() ? StudyTexts.get("Study.ghost.pro") : ghost.rank().label(),
+        ghost.professional() ? StudyTexts.get("Study.ghost.pro") : ghost.level().label(),
         new double[] {match.usual()},
         new double[] {match.guessed()});
     StudyPanel.refresh(view);
@@ -204,7 +204,7 @@ final class GhostSheet {
     }
     return like.professional()
         ? StudyTexts.get("Study.ghost.about.pro")
-        : StudyTexts.get("Study.ghost.about", like.rank().label());
+        : StudyTexts.get("Study.ghost.about", like.level().label());
   }
 
   /** What was found out about that strength, in a sentence. */

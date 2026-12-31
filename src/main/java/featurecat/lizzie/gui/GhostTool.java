@@ -26,6 +26,7 @@ import javax.swing.event.DocumentListener;
  * kifus have ghosts too.
  */
 final class GhostTool implements StudyTool {
+  private static final long HEED_NANOS = 1_000_000_000L;
   private static final int LOOK_MILLIS = 700;
 
   /** Which of the two pages is shown. */
@@ -65,6 +66,14 @@ final class GhostTool implements StudyTool {
 
   /** There were too few games of the player's when the ghost was asked for. */
   private boolean lacking;
+
+  /** Why the last counting ended before its time, or null. */
+  private Throwable failure;
+
+  /** A game against the AI, a live game or an analysis has the engine for now. */
+  private volatile boolean held;
+
+  private long heeded;
 
   private boolean open;
   private BoardHistoryNode root;
@@ -161,6 +170,7 @@ final class GhostTool implements StudyTool {
 
   /** Makes the ghost anew; it must not know the game on the board. */
   private void summon() {
+    stopMeasuring();
     picking = false;
     ghost = null;
     root = desk.game().root();
@@ -212,6 +222,7 @@ final class GhostTool implements StudyTool {
       summon();
       return;
     }
+    stopMeasuring();
     picking = true;
     lacking = false;
     ghost = null;
@@ -270,6 +281,7 @@ final class GhostTool implements StudyTool {
     int tab = desk.settings().number(TAB_KEY, 0) == THIS_GAME ? THIS_GAME : 0;
     boolean there = ghost != null;
     notice.hide();
+    if (there && failure != null) notice.failed(failure, this::measure);
     tabs.show(tab);
     tabs.view().setVisible(there);
     if (!picking) search.setText("");
@@ -288,9 +300,10 @@ final class GhostTool implements StudyTool {
 
   /** Goes on finding out how strong the one is that the ghost should be as strong as. */
   private void measure() {
-    job.cancel();
-    job = new StudyEngine.Job();
-    if (ghost == null || desk.ghosts().meter() == null) return;
+    if (failure != null) notice.hide();
+    stopMeasuring();
+    if (ghost == null) return;
+    heedOthers();
     int number = asked;
     if (sheet.isAsStrongAsMe() && desk.ghosts().ownGames() >= Ghost.ENOUGH) {
       StudyEngine.Job now = job;
@@ -313,30 +326,52 @@ final class GhostTool implements StudyTool {
   }
 
   private void measure(Ghost who, StudyEngine.Job now, Consumer<Ghost> found, Runnable afterwards) {
-    desk.ghosts()
-        .meter()
+    GhostMeter meter = desk.ghosts().meter();
+    if (meter == null) return;
+    meter
         .measure(
             who,
             now,
-            desk::boardTaken,
+            this::isHeld,
             value ->
                 SwingUtilities.invokeLater(
                     () -> {
                       if (now == job && !now.isCancelled()) found.accept(value);
                     }))
         .whenComplete(
-            (done, failure) ->
+            (done, problem) ->
                 SwingUtilities.invokeLater(
                     () -> {
                       if (now != job || now.isCancelled()) return;
-                      if (failure == null) afterwards.run();
-                      else notice.failed(failure, this::measureAgain);
+                      if (problem == null) {
+                        afterwards.run();
+                        return;
+                      }
+                      failure = problem;
+                      notice.failed(problem, this::measure);
                     }));
   }
 
-  private void measureAgain() {
-    notice.hide();
-    measure();
+  private void stopMeasuring() {
+    job.cancel();
+    job = new StudyEngine.Job();
+    failure = null;
+  }
+
+  /** Whether the engine is wanted elsewhere; asked on its threads, so the last look answers. */
+  private boolean isHeld() {
+    SwingUtilities.invokeLater(
+        () -> {
+          if (System.nanoTime() - heeded > HEED_NANOS) heedOthers();
+        });
+    return held;
+  }
+
+  private void heedOthers() {
+    ProblemListSnapshot problems = desk.game().problems();
+    boolean analysed = problems != null && problems.analysisRunning;
+    held = analysed || desk.boardTaken() || desk.live();
+    heeded = System.nanoTime();
   }
 
   private <T> void later(CompletableFuture<T> question, int number, Consumer<T> answered) {
@@ -354,6 +389,10 @@ final class GhostTool implements StudyTool {
 
   Ghost ghost() {
     return ghost;
+  }
+
+  StudyEngine.Job job() {
+    return job;
   }
 
   GhostGame game() {

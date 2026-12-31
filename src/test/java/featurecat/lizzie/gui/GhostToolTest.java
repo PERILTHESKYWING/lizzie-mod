@@ -16,13 +16,16 @@ import featurecat.lizzie.ghost.Ghost;
 import featurecat.lizzie.ghost.GhostMeter;
 import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.ghost.PlayerHabits;
+import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import featurecat.lizzie.study.FakeEngine;
+import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.study.StudyRank;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlTrainingConfig;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -383,6 +386,100 @@ class GhostToolTest {
         edt(tool.sheet()::style).strength().reading().usual(),
         1e-9,
         "its rank is all there is");
+  }
+
+  @Test
+  void countingMakesWayAndEndsWithItsGhost(@TempDir Path folder) throws Exception {
+    kifus();
+    measured(folder, 40);
+    int[] asked = {0};
+    StudyEngine counted =
+        new StudyEngine(
+            () ->
+                new FakeEngine(
+                    query -> {
+                      asked[0]++;
+                      return answer(query);
+                    }));
+    try {
+      desk.meter = new GhostMeter(folder, counted);
+      desk.live = true;
+      openGhost();
+      StudyEngine.Job counting = edt(tool::job);
+      assertFalse(counting.isCancelled());
+      assertEquals(0, asked[0], "a live game has the engine");
+      edt(
+          () -> {
+            tool.pick();
+            return null;
+          });
+      assertTrue(counting.isCancelled(), "nobody looks at this player any more");
+    } finally {
+      counted.close();
+    }
+  }
+
+  @Test
+  void whatWentWrongIsStillThereAfterALookAtTheGame(@TempDir Path folder) throws Exception {
+    kifus();
+    measured(folder, 40);
+    StudyEngine broken =
+        new StudyEngine(
+            () -> {
+              throw new IOException("no KataGo");
+            });
+    try {
+      desk.meter = new GhostMeter(folder, broken);
+      openGhost();
+      until(() -> tool.notice().isShown());
+      edt(
+          () -> {
+            tool.turnTo(1);
+            tool.turnTo(0);
+            return null;
+          });
+      assertTrue(edt(() -> tool.notice().isShown()));
+    } finally {
+      broken.close();
+    }
+  }
+
+  @Test
+  void withoutAnyCountingAGhostCanStillBeAsStrongAsTheUsersOwn(@TempDir Path folder)
+      throws Exception {
+    kifus();
+    StringBuilder list = new StringBuilder();
+    for (int i = 0; i < 6; i++) {
+      Files.writeString(
+          folder.resolve(i + ".sgf"),
+          "(;GM[1]SZ[19]KM[7.5]PB[me]PW[you]BR[5d]WR[5d];B[pd];W[dp];B[pp];W[dd])");
+      list.append(
+              new JSONObject()
+                  .put("id", String.valueOf(i))
+                  .put("account", "me")
+                  .put("date", "2026-12-0" + (i + 1))
+                  .put("black", true)
+                  .put("opponent", "you")
+                  .put("result", "WON")
+                  .put("moves", 4)
+                  .put("rank", "5d")
+                  .put("state", "OLDER")
+                  .put("mistakes", new JSONArray())
+                  .put("opened", false))
+          .append('\n');
+    }
+    Files.writeString(folder.resolve("games.jsonl"), list);
+    desk.myGames.close();
+    desk.myGames = new MyGames(folder, new NoFox(), desk.engine);
+    desk.myGames.follow("me");
+    openGhost();
+    edt(
+        () -> {
+          tool.sheet().whoseChoice().pick(1);
+          return null;
+        });
+    until(() -> tool.sheet().headline().equals("About as strong as 5d"));
+    desk.myGames.close();
   }
 
   @Test

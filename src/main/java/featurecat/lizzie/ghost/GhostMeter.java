@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,7 +43,17 @@ public final class GhostMeter {
   private static final int FIRST_MOVE = 5;
   private static final int LAST_MOVE = 230;
   private static final long HELD_MILLIS = 3000;
+
+  /** Players get stronger: whether one is weaker than their rank is asked again after this. */
+  private static final int WEAKER_DAYS = 180;
+
   private static final Logger LOG = LoggerFactory.getLogger(GhostMeter.class);
+
+  /** In the file: a move that said nothing, as the game was decided there. */
+  private static final String NOTHING = "nothing";
+
+  /** In the file: the day a ghost with this profile was found to be stronger than its player. */
+  private static final String TOO_STRONG = "tooStrong";
 
   private final Path folder;
   private final StudyEngine engine;
@@ -56,11 +67,21 @@ public final class GhostMeter {
   Ghost known(Ghost ghost) {
     Ghost known = ghost;
     while (true) {
-      known = known.measured(new GhostMatch(read(known)));
-      if (!known.match().isTooStrong() || known.weaker() == null) return known;
+      Page page = read(known);
+      known = known.measured(new GhostMatch(page.samples()));
+      boolean lower = page.tooStrong() || known.match().isTooStrong();
+      if (!lower || known.weaker() == null) return known;
       known = known.weaker();
     }
   }
+
+  /**
+   * What the file says about a ghost with one profile.
+   *
+   * @param asked the moves that were looked at, also those that said nothing, as "game move"
+   * @param tooStrong whether it lost fewer points than its player when it was tried
+   */
+  private record Page(List<GhostSample> samples, Set<String> asked, boolean tooStrong) {}
 
   /**
    * Looks at more moves until {@link GhostMatch#PLENTY} are known.
@@ -95,14 +116,15 @@ public final class GhostMeter {
       this.held = held;
       this.found = found;
       this.random = new Random(ghost.name().hashCode());
-      begin(ghost);
+      begin(known(ghost));
     }
 
     private void begin(Ghost value) {
-      ghost = value;
-      samples = new ArrayList<>(read(value));
+      Page page = read(value);
+      ghost = value.measured(new GhostMatch(page.samples()));
+      samples = page.samples();
       asked.clear();
-      for (GhostSample each : samples) asked.add(each.game() + " " + each.move());
+      asked.addAll(page.asked());
     }
 
     private CompletableFuture<Void> next() {
@@ -112,25 +134,30 @@ public final class GhostMeter {
         return CompletableFuture.runAsync(() -> {}, later).thenCompose(waited -> next());
       }
       Ghost own;
-      Ghost.Learnt game;
+      PlayedGame game;
       int move;
       StudyQuery whole;
       synchronized (this) {
         if (samples.size() >= GhostMatch.PLENTY) return CompletableFuture.completedFuture(null);
         own = ghost;
+        Ghost.Learnt learnt;
         do {
-          game = pick();
-          if (game == null) return CompletableFuture.completedFuture(null);
-          move = move(game);
+          learnt = pick();
+          if (learnt == null) return CompletableFuture.completedFuture(null);
+          move = move(learnt);
         } while (move < 0);
-        whole = questions.computeIfAbsent(game.game(), StudyQuery::of);
+        game = learnt.game();
+        whole = questions.computeIfAbsent(game, StudyQuery::of);
       }
+      JSONObject nothing =
+          new JSONObject().put("game", game.id()).put("move", move).put(NOTHING, true);
       return new GhostTrial(engine, job, own)
-          .run(game.game(), whole, move)
+          .run(game, whole, move)
           .exceptionally(this::refused)
           .thenCompose(
               sample -> {
-                if (sample != null) add(own, sample);
+                if (sample == null) write(own, nothing);
+                else add(own, sample);
                 return next();
               });
     }
@@ -175,11 +202,12 @@ public final class GhostMeter {
       synchronized (this) {
         if (!asked.profile().equals(ghost.profile())) return; // it turned out too strong meanwhile
         samples.add(sample);
-        write(ghost, sample);
+        write(ghost, sample.json());
         now = ghost.measured(new GhostMatch(samples));
         if (now.match().isTooStrong() && now.weaker() != null) {
+          write(now, new JSONObject().put(TOO_STRONG, LocalDate.now().toEpochDay()));
           begin(now.weaker());
-          now = ghost.measured(new GhostMatch(samples));
+          now = ghost;
         }
         ghost = now;
       }
@@ -187,7 +215,8 @@ public final class GhostMeter {
     }
   }
 
-  // The file: a line for each move, whatever ghost of the player it was asked about
+  // The file: a line for each move that was looked at, with the profile of the ghost it was asked
+  // about
 
   private Path file(Ghost ghost) {
     String name = ghost.name().strip().toLowerCase(Locale.ROOT);
@@ -200,20 +229,29 @@ public final class GhostMeter {
   }
 
   /** What was found out about the moves of {@code ghost} in its newest games. */
-  private List<GhostSample> read(Ghost ghost) {
+  private Page read(Ghost ghost) {
     List<GhostSample> samples = new ArrayList<>();
+    Set<String> asked = new HashSet<>();
+    boolean tooStrong = false;
     Path file = file(ghost);
-    if (!Files.exists(file)) return samples;
+    if (!Files.exists(file)) return new Page(samples, asked, false);
     Set<String> games = new HashSet<>();
     ghost.games().stream().limit(GAMES).forEach(each -> games.add(each.game().id()));
+    long today = LocalDate.now().toEpochDay();
     try {
       for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
         if (line.isBlank()) continue;
         try {
           JSONObject json = new JSONObject(line);
           if (!ghost.profile().equals(json.optString("profile"))) continue;
-          GhostSample sample = GhostSample.read(json);
-          if (games.contains(sample.game())) samples.add(sample);
+          if (json.has(TOO_STRONG)) {
+            tooStrong |= today - json.getLong(TOO_STRONG) < WEAKER_DAYS;
+            continue;
+          }
+          String game = json.getString("game");
+          if (!games.contains(game)) continue;
+          if (!json.has(NOTHING)) samples.add(GhostSample.read(json));
+          asked.add(game + " " + json.getInt("move"));
         } catch (JSONException e) {
           LOG.warn("Skipped a line about a ghost's strength that cannot be read", e);
         }
@@ -221,15 +259,15 @@ public final class GhostMeter {
     } catch (IOException e) {
       LOG.warn("The strength of a ghost in {} could not be read", file, e);
     }
-    return samples;
+    return new Page(samples, asked, tooStrong);
   }
 
-  private void write(Ghost ghost, GhostSample sample) {
+  private synchronized void write(Ghost ghost, JSONObject line) {
     try {
       Files.createDirectories(folder);
       Files.writeString(
           file(ghost),
-          sample.json().put("profile", ghost.profile()) + "\n",
+          line.put("profile", ghost.profile()) + "\n",
           StandardCharsets.UTF_8,
           StandardOpenOption.CREATE,
           StandardOpenOption.APPEND);

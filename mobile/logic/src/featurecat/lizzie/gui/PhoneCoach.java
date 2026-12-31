@@ -60,6 +60,10 @@ public final class PhoneCoach implements CoachGame {
   /** The ghost's own strength at the start of the game; null for one of the coach's levels. */
   private final PlayStrength strength;
 
+  /** The same as the page keeps it, with the ghost's other settings; null as well. */
+  private final JSONObject begun;
+
+
   private final TrainingMode mode;
   private final boolean humanBlack;
   private final int handicap;
@@ -106,8 +110,8 @@ public final class PhoneCoach implements CoachGame {
             ? new PhoneReviewer(this::review, this::inGame, this::reviewChanged)
             : null;
     if (reviewer != null && kept != null) CoachRecord.read(kept.optJSONArray("moves"), reviewer);
-    JSONObject own = options.optJSONObject("strength");
-    strength = own == null ? null : PlayStrength.read(own);
+    begun = options.optJSONObject("strength");
+    strength = begun == null ? null : PlayStrength.read(begun);
     style = style(options.optString("style"), options.optString("ghost"));
   }
 
@@ -131,9 +135,10 @@ public final class PhoneCoach implements CoachGame {
     }
     /* the app was closed since: the ghost learns its games again */
     GhostMaker maker = desk.ghosts();
+    CompletableFuture<Ghost> mine = maker.own(List.of(), desk.settings().rank());
     CompletableFuture<Ghost> again =
         name.isEmpty()
-            ? maker.own(List.of(), desk.settings().rank())
+            ? mine
             : maker
                 .players()
                 .thenCompose(
@@ -144,8 +149,14 @@ public final class PhoneCoach implements CoachGame {
                                 .findFirst()
                                 .orElseThrow(),
                             List.of()));
-    return again.handle(
-        (ghost, failure) -> failure == null ? keeping(new GhostStyle(ghost)) : OpponentStyles.NATURAL);
+    JSONObject was = begun == null ? new JSONObject() : begun;
+    int above = was.optInt("above");
+    boolean openings = was.optBoolean("openings", true);
+    return again
+        .thenCombine(
+            was.optBoolean("mine") ? mine : again,
+            (ghost, like) -> (OpponentStyle) keeping(new GhostStyle(ghost, like, above, openings)))
+        .exceptionally(failure -> OpponentStyles.NATURAL);
   }
 
   /** A game goes on as it began; one from before ghosts had a strength of their own has none. */
@@ -214,9 +225,19 @@ public final class PhoneCoach implements CoachGame {
         .put("usual", CoachLevel.DEFAULT.name())
         .putOpt("ghost", ghost == null ? null : ghost.ghost().name())
         .putOpt("ghostLevel", ghost == null ? null : ghost.strength().level().name())
-        .putOpt("ghostStrength", ghost == null ? null : ghost.strength().json())
+        .putOpt("ghostStrength", ghost == null ? null : settings(ghost))
         .putOpt("ghostPlays", ghost == null ? null : GhostSheet.headline(ghost))
         .toString();
+  }
+
+  /** What a game against the ghost has to keep, so that it goes on as it began. */
+  private static JSONObject settings(GhostStyle ghost) {
+    return ghost
+        .strength()
+        .json()
+        .put("above", ghost.above())
+        .put("openings", ghost.playsOpenings())
+        .put("mine", ghost.like().own());
   }
 
   /** The game stands at {@code node}, where the player is to move. */

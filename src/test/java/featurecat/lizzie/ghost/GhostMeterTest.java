@@ -140,6 +140,9 @@ class GhostMeterTest {
     assertEquals("rank_7d", found.profile());
     assertEquals(found.match().player(), found.match().ghost(found.strength().reading()), 0.05);
     assertEquals("rank_7d", meter.known(ghost).profile(), "the next time, too");
+    Ghost later = ghost(12, StudyRank.dan(9));
+    later = new Ghost("Ko", StudyRank.dan(9), false, later.habits(), later.games().subList(0, 3));
+    assertEquals("rank_7d", meter.known(later).profile(), "also when those games are gone");
   }
 
   @Test
@@ -170,6 +173,24 @@ class GhostMeterTest {
     Ghost found = measured(meter, ghost(12, StudyRank.dan(9)));
     assertTrue(found.match().isKnown());
     assertTrue(found.match().moves() <= 6 * 28, "half of the games begin with that move");
+  }
+
+  @Test
+  void aMoveThatSaysNothingIsNotAskedAgain() throws Exception {
+    int[] asked = {0};
+    GhostMeter meter =
+        meter(
+            query -> {
+              asked[0]++;
+              JSONObject answer = answer(query, 1);
+              answer.getJSONObject("rootInfo").put("winrate", 0.001);
+              return answer;
+            });
+    assertFalse(measured(meter, ghost(6, StudyRank.dan(9))).match().isKnown());
+    assertTrue(asked[0] > 100, "every one of their moves was looked at");
+    asked[0] = 0;
+    measured(meter, ghost(6, StudyRank.dan(9)));
+    assertEquals(0, asked[0]);
   }
 
   private Path file() throws Exception {

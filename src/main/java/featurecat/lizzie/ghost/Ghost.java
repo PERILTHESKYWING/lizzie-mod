@@ -66,6 +66,12 @@ public record Ghost(
     return new Ghost(name, rank, professional, habits, games, lower, new GhostMatch(List.of()));
   }
 
+  /** The rank whose moves it thinks of; for a professional the highest there is. */
+  public StudyRank level() {
+    int dan = plays.rank();
+    return dan > 0 ? StudyRank.dan(dan) : StudyRank.kyu(1 - dan);
+  }
+
   /** The human network's profile whose moves it thinks of. */
   public String profile() {
     return plays.profile();
