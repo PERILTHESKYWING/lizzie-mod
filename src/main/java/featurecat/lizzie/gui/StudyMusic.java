@@ -5,34 +5,28 @@ import featurecat.lizzie.music.Tension;
 import featurecat.lizzie.rules.BoardHistoryNode;
 import java.awt.KeyboardFocusManager;
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 /**
  * The switch for the music, and what it follows: the position on the board. While the player is
  * thinking about a position whose answer is hidden, the music keeps its mood, or it would give away
- * that something is there.
+ * that something is there. With all sounds switched off there is no music either; whoever then
+ * switches the music on wants to hear it, so that brings the sounds back.
  */
 final class StudyMusic {
   static final String KEY = "study-music";
 
-  private final StudySettings settings;
-  private final Supplier<BoardHistoryNode> current;
+  private final StudyDesk desk;
   private final BooleanSupplier thinking;
   private final Music music;
   private BoardHistoryNode node;
   private int visits;
 
-  StudyMusic(StudySettings settings, Supplier<BoardHistoryNode> current, BooleanSupplier thinking) {
-    this(settings, current, thinking, new Music(StudyMusic::isInFront));
+  StudyMusic(StudyDesk desk, BooleanSupplier thinking) {
+    this(desk, thinking, new Music(StudyMusic::isInFront));
   }
 
-  StudyMusic(
-      StudySettings settings,
-      Supplier<BoardHistoryNode> current,
-      BooleanSupplier thinking,
-      Music music) {
-    this.settings = settings;
-    this.current = current;
+  StudyMusic(StudyDesk desk, BooleanSupplier thinking, Music music) {
+    this.desk = desk;
     this.thinking = thinking;
     this.music = music;
   }
@@ -41,22 +35,24 @@ final class StudyMusic {
     return KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow() != null;
   }
 
+  /** Whether it is to be heard. */
   boolean isOn() {
-    return settings.on(KEY, false);
+    return desk.soundOn() && desk.settings().on(KEY, false);
   }
 
   void setOn(boolean on) {
-    settings.put(KEY, on);
+    desk.settings().put(KEY, on);
+    if (on && !desk.soundOn()) desk.turnSoundOn();
     node = null;
     look();
-    if (!on) music.setOn(false);
   }
 
-  /** The window was refreshed. */
+  /** The window was refreshed, or a switch turned. */
   void look() {
-    if (!isOn()) return;
-    if (!music.isOn()) music.setOn(true);
-    BoardHistoryNode now = current.get();
+    boolean on = isOn();
+    if (music.isOn() != on) music.setOn(on);
+    if (!on) return;
+    BoardHistoryNode now = desk.game().current();
     if (now == null || thinking.getAsBoolean()) return;
     if (now == node && now.getData().getPlayouts() == visits) return;
     node = now;

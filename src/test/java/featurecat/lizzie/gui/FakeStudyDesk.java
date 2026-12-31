@@ -28,6 +28,11 @@ final class FakeStudyDesk implements StudyDesk {
       new StudyBoard(() -> new StudyBoard.Grid(40, 40, 40, 40, 19), (black, size) -> null);
   PracticeDesk practice;
   boolean taken;
+  boolean sound = true;
+
+  /** The settings that say whether there is sound, in place of {@link #sound}. */
+  featurecat.lizzie.Config config;
+
   boolean live;
   int calls;
   boolean suggestionsHidden;
@@ -68,6 +73,16 @@ final class FakeStudyDesk implements StudyDesk {
   @Override
   public StudySettings settings() {
     return settings;
+  }
+
+  @Override
+  public boolean soundOn() {
+    return config == null ? sound : SoundSwitch.isOn(config);
+  }
+
+  @Override
+  public void turnSoundOn() {
+    sound = true;
   }
 
   @Override
