@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -97,25 +98,42 @@ public final class GhostMeter {
     return CompletableFuture.allOf(lanes.toArray(new CompletableFuture<?>[0]));
   }
 
+  /** One of the player's moves. */
+  private record Place(PlayedGame game, int move) {}
+
+  /** The player's moves in their newest games, in the order in which they are looked at. */
+  private static List<Place> places(Ghost ghost) {
+    List<Place> places = new ArrayList<>();
+    for (Ghost.Learnt learnt : ghost.games().subList(0, Math.min(GAMES, ghost.games().size()))) {
+      PlayedGame game = learnt.game();
+      for (int move = FIRST_MOVE; move <= Math.min(LAST_MOVE, game.length()); move++) {
+        boolean theirs = game.black()[move - 1] == learnt.black();
+        if (theirs && game.moves()[move - 1] >= 0) places.add(new Place(game, move));
+      }
+    }
+    Collections.shuffle(places, new Random(ghost.name().hashCode()));
+    return places;
+  }
+
   /** One player's games, and the moves in them that were not looked at yet. */
   private final class Run {
     private final StudyEngine.Job job;
     private final BooleanSupplier held;
     private final Consumer<Ghost> found;
     private final Map<PlayedGame, StudyQuery> questions = new HashMap<>();
-    private final Random random;
+    private final List<Place> places;
 
     // guarded by this
     private Ghost ghost;
     private List<GhostSample> samples;
     private final Set<String> asked = new HashSet<>();
-    private int misses;
+    private int looked;
 
     private Run(Ghost ghost, StudyEngine.Job job, BooleanSupplier held, Consumer<Ghost> found) {
       this.job = job;
       this.held = held;
       this.found = found;
-      this.random = new Random(ghost.name().hashCode());
+      this.places = places(ghost);
       begin(known(ghost));
     }
 
@@ -125,6 +143,7 @@ public final class GhostMeter {
       samples = page.samples();
       asked.clear();
       asked.addAll(page.asked());
+      looked = 0;
     }
 
     private CompletableFuture<Void> next() {
@@ -134,25 +153,24 @@ public final class GhostMeter {
         return CompletableFuture.runAsync(() -> {}, later).thenCompose(waited -> next());
       }
       Ghost own;
-      PlayedGame game;
-      int move;
+      Place place;
       StudyQuery whole;
       synchronized (this) {
         if (samples.size() >= GhostMatch.PLENTY) return CompletableFuture.completedFuture(null);
         own = ghost;
-        Ghost.Learnt learnt;
         do {
-          learnt = pick();
-          if (learnt == null) return CompletableFuture.completedFuture(null);
-          move = move(learnt);
-        } while (move < 0);
-        game = learnt.game();
-        whole = questions.computeIfAbsent(game, StudyQuery::of);
+          if (looked == places.size()) return CompletableFuture.completedFuture(null);
+          place = places.get(looked++);
+        } while (!asked.add(place.game().id() + " " + place.move()));
+        whole = questions.computeIfAbsent(place.game(), StudyQuery::of);
       }
       JSONObject nothing =
-          new JSONObject().put("game", game.id()).put("move", move).put(NOTHING, true);
+          new JSONObject()
+              .put("game", place.game().id())
+              .put("move", place.move())
+              .put(NOTHING, true);
       return new GhostTrial(engine, job, own)
-          .run(game, whole, move)
+          .run(place.game(), whole, place.move())
           .exceptionally(this::refused)
           .thenCompose(
               sample -> {
@@ -166,35 +184,7 @@ public final class GhostMeter {
     private GhostSample refused(Throwable failure) {
       Throwable cause = failure instanceof CompletionException ? failure.getCause() : failure;
       if (!(cause instanceof StudyEngine.Refused)) throw new CompletionException(cause);
-      synchronized (this) {
-        misses++;
-      }
       return null;
-    }
-
-    private Ghost.Learnt pick() {
-      List<Ghost.Learnt> games = ghost.games();
-      int count = Math.min(GAMES, games.size());
-      // A player with a few short games runs out of moves.
-      if (count == 0 || misses > 200) return null;
-      return games.get(random.nextInt(count));
-    }
-
-    /** One of the player's moves in {@code game} that was not taken before, or -1. */
-    private int move(Ghost.Learnt learnt) {
-      PlayedGame game = learnt.game();
-      int last = Math.min(LAST_MOVE, game.length());
-      if (last < FIRST_MOVE) {
-        misses++;
-        return -1;
-      }
-      int move = FIRST_MOVE + random.nextInt(last - FIRST_MOVE + 1);
-      boolean good =
-          game.black()[move - 1] == learnt.black()
-              && game.moves()[move - 1] >= 0
-              && asked.add(game.id() + " " + move);
-      misses = good ? 0 : misses + 1;
-      return good ? move : -1;
     }
 
     private void add(Ghost asked, GhostSample sample) {

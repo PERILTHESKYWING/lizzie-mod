@@ -102,7 +102,7 @@ class GhostMeterTest {
     assertFalse(meter.known(ghost).match().isKnown());
     Ghost found = measured(meter, ghost);
     GhostMatch match = found.match();
-    assertTrue(match.moves() > 320, "nearly all of their 336 moves from the fifth on");
+    assertEquals(336, match.moves(), "all of their moves from the fifth on");
     assertEquals(1, match.player(), 1e-9, "each of them costs a point");
     assertEquals(1.5, match.ghost(Reading.even(20)), 0.1, "as its rank does");
     assertEquals(1, match.ghost(found.strength().reading()), 0.01, "exactly as strong");
@@ -114,6 +114,30 @@ class GhostMeterTest {
     int lines = Files.readAllLines(file()).size();
     measured(meter, known);
     assertEquals(lines, Files.readAllLines(file()).size(), "there is nothing left to look at");
+  }
+
+  @Test
+  void itGoesOnWhereItWasStopped() throws Exception {
+    GhostMeter meter = meter(query -> answer(query, 1));
+    Ghost ghost = ghost(12, StudyRank.dan(9));
+    int before = 0;
+    for (int stop = 120; stop <= 300; stop += 60) {
+      StudyEngine.Job job = new StudyEngine.Job();
+      int enough = stop;
+      meter
+          .measure(
+              ghost,
+              job,
+              () -> false,
+              now -> {
+                if (now.match().moves() >= enough) job.cancel();
+              })
+          .handle((done, stopped) -> done)
+          .get(30, TimeUnit.SECONDS);
+      int moves = meter.known(ghost).match().moves();
+      assertTrue(moves >= stop, moves + " after going on from " + before);
+      before = moves;
+    }
   }
 
   @Test
