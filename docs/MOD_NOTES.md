@@ -19,6 +19,10 @@ Facts about this fork that are not obvious from the code. Read with [AGENTS.md](
   Macs there (`try_mac_download.sh`; both chips, macOS 15 or newer because of KataGo's Metal build). It is not notarized
   (needs a paid Apple account), so the front page shows "Open Anyway". The "Any PC" packages get a b18 network
   (`cpu_network.sh`): without a graphics card the default transformer manages 2 visits a second, b18 about 10.
+  Some nights GitHub has no free Mac and gives the job up after 15 minutes ("not acquired by Runner", 2026-12-29 and
+  30); that held back every download. So a missing part is taken over from the last release, whose text says what each
+  file was made from (`<!-- made ... -->`, read by `plan`), and the later runs of the day (four in all) pack only what is
+  missing. A scheduled run is red only when a download has waited for more than 3 days.
 - Front page: words a beginner at English knows, short sentences, a picture for every step, the same facts in the alt text. The
   pictures are drawn by `node docs/readme/make.mjs` from `words.mjs` and the screens in `docs/readme/source`; it fails
   when words get smaller than 13 px on a phone. Sizes of the downloads are written there too.

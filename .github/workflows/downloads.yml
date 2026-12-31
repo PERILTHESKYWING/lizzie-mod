@@ -1,14 +1,17 @@
 name: Downloads
 
 # Packs the app for Windows, Mac and Linux and puts the packages on the release that GitHub shows as
-# "Latest": the download buttons of README.md point there. Runs once a day when the program changed
+# "Latest": the download buttons of README.md point there. Packs once a day when the program changed
 # (scripts/downloads.py decides), and when this file or the packaging changes. In a pull request
 # everything is built and tried, and nothing is published.
+# Some nights GitHub has no free Mac: after 15 minutes it gives the job up ("not acquired by Runner").
+# The other packages come out all the same, next to the last file for that Mac, and the later runs of
+# the day pack only what is still missing.
 # Installed copies do not need this: they update from the mod-latest release (publish-mod-jar.yml).
 
 on:
   schedule:
-    - cron: '23 18 * * *'
+    - cron: '23 1,7,13,19 * * *'
   push:
     branches:
       - main
@@ -36,7 +39,8 @@ permissions:
 
 concurrency:
   group: downloads-${{ github.ref }}
-  cancel-in-progress: true
+  # On main the next run waits: one stopped while it publishes would leave half a release behind.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
@@ -44,6 +48,8 @@ jobs:
     timeout-minutes: 20
     outputs:
       build: ${{ steps.plan.outputs.build }}
+      parts: ${{ steps.plan.outputs.parts }}
+      macs: ${{ steps.plan.outputs.macs }}
       day: ${{ steps.plan.outputs.day }}
       tag: ${{ steps.plan.outputs.tag }}
       title: ${{ steps.plan.outputs.title }}
@@ -81,7 +87,7 @@ jobs:
 
   windows:
     needs: plan
-    if: needs.plan.outputs.build == 'true'
+    if: contains(fromJSON(needs.plan.outputs.parts), 'windows')
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -133,15 +139,14 @@ jobs:
 
   mac:
     needs: plan
-    if: needs.plan.outputs.build == 'true'
+    if: needs.plan.outputs.build == 'true' && needs.plan.outputs.macs != '[]'
+    # A night without a free Mac is no reason for a red run; "late" at the end speaks up after days.
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     strategy:
+      fail-fast: false
       matrix:
-        include:
-          - chip: apple
-            runner: macos-15
-          - chip: intel
-            runner: macos-15-intel
-    runs-on: ${{ matrix.runner }}
+        chip: ${{ fromJSON(needs.plan.outputs.macs) }}
+    runs-on: ${{ matrix.chip == 'intel' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 90
     env:
       DAY: ${{ needs.plan.outputs.day }}
@@ -188,7 +193,7 @@ jobs:
 
   linux:
     needs: plan
-    if: needs.plan.outputs.build == 'true'
+    if: contains(fromJSON(needs.plan.outputs.parts), 'linux')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -222,29 +227,39 @@ jobs:
 
   publish:
     needs: [plan, windows, mac, linux]
-    if: github.event_name != 'pull_request'
+    if: ${{ !cancelled() && needs.plan.outputs.build == 'true' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      DAY: ${{ needs.plan.outputs.day }}
       TAG: ${{ needs.plan.outputs.tag }}
       TITLE: ${{ needs.plan.outputs.title }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Make room for the packages
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
       - uses: actions/download-artifact@v6
         with:
           pattern: download-*
           path: packed
-      - name: Give the packages their names
-        run: python3 scripts/downloads.py collect packed ready
-      - name: Publish
-        # A draft first: the download buttons keep working on the last release until all is there.
+      - name: Give the packages their names, and take over the last ones for those that are missing
+        id: collect
         run: |
-          python3 scripts/downloads.py notes --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" > notes.md
+          python3 scripts/downloads.py collect packed ready notes.md \
+            --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --day "$DAY"
+      - name: Publish
+        if: steps.collect.outputs.new == 'true'
+        # A draft first: the download buttons keep working on the last release until all is there.
+        # A draft that is there already is what a run that broke off left behind.
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft and (.tag_name | startswith("lizzie-"))) | .id' |
+            while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md
           gh release upload "$TAG" ready/*
           gh release edit "$TAG" --draft=false --latest
@@ -253,3 +268,5 @@ jobs:
           python3 scripts/downloads.py old --repo "$GITHUB_REPOSITORY" | while read -r tag; do
             gh release delete "$tag" --yes --cleanup-tag
           done
+      - name: Is a download waiting for days?
+        run: python3 scripts/downloads.py late --repo "$GITHUB_REPOSITORY"
