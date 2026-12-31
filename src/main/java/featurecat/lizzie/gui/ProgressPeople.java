@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.OpeningDatabase;
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.rating.PlayerRatings;
 import featurecat.lizzie.rating.SkillTrack;
 import java.text.Normalizer;
@@ -27,6 +28,7 @@ import java.util.Set;
  * @param me who the player is, "" when they have not said
  * @param hung the ids of those the player hung on the wall themself
  * @param tracks the level over time of everybody with a graded game
+ * @param houses everybody with a house, whichever collections count
  */
 record ProgressPeople(
     List<Person> all,
@@ -41,7 +43,8 @@ record ProgressPeople(
     int joined,
     String me,
     Set<String> hung,
-    Map<String, SkillTrack> tracks) {
+    Map<String, SkillTrack> tracks,
+    Houses houses) {
 
   /** The orders of the list. */
   enum Sort {
@@ -77,7 +80,8 @@ record ProgressPeople(
         joined,
         me,
         hung,
-        tracks);
+        tracks,
+        houses);
   }
 
   Person person(String id) {

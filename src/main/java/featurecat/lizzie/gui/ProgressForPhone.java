@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.house.House;
 import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.phone.PhoneQuestions;
 import featurecat.lizzie.progress.PlayDays;
@@ -125,6 +126,7 @@ final class ProgressForPhone implements PhoneQuestions.More {
       case "takeDown" -> tell(feed -> feed.takeDown(question.getString("who")));
       case "grade" -> work(feed -> feed.gradePlayer(question.getString("who")));
       case "stop" -> tell(ProgressFeed::stop);
+      case "house" -> tell(feed -> feed.join(House.valueOf(question.getString("house"))));
       case "me" -> on(() -> me(question.getString("name")));
       case "games" -> on(() -> games(question));
       default -> null;
@@ -202,7 +204,12 @@ final class ProgressForPhone implements PhoneQuestions.More {
 
     @Override
     public void people(ProgressPeople now) {
-      hear(() -> people = now);
+      hear(
+          () -> {
+            // the houses go to the phone with everything else
+            if (people == null || !people.houses().equals(now.houses())) packed = null;
+            people = now;
+          });
     }
 
     @Override
@@ -338,6 +345,7 @@ final class ProgressForPhone implements PhoneQuestions.More {
     if (busy && !none && clock.getAsLong() - sentAt < PAUSE_MILLIS) return answer;
     if (packed == null) {
       packed = Pocket.pack(progress, LiveProgress.folder(open.folder()));
+      if (people != null) packed.put("houses", people.houses().pack());
       mark = RatingStore.digest(packed.toString()).substring(0, 16);
     }
     if (mark.equals(question.optString("have"))) return answer;

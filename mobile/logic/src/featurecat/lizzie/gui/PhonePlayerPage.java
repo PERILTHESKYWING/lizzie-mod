@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.progress.PocketPlayer;
 import featurecat.lizzie.rating.PlayerRatings;
 import java.awt.BasicStroke;
@@ -28,8 +29,14 @@ final class PhonePlayerPage extends ProgressPlayerPage {
   /** What is said while the computer has not answered. */
   private String said = "";
 
+  private Houses houses = Houses.EMPTY;
+
   PhonePlayerPage(Host host, ProgressPlayersPage.Desk desk, Runnable back) {
     super(host, desk, back);
+  }
+
+  void houses(Houses now) {
+    houses = now;
   }
 
   /** The computer's answer about the player this page is on. */
@@ -45,7 +52,7 @@ final class PhonePlayerPage extends ProgressPlayerPage {
         new ProgressPeople.Person(
             o.getString("who"), o.getString("name"), o.getInt("games"), o.getInt("waiting"), rated);
     Set<String> hung = o.optBoolean("hung") ? Set.of(person.id()) : Set.of();
-    people(new ProgressPeople(person, o.optString("me"), hung, tracks));
+    people(new ProgressPeople(person, o.optString("me"), hung, tracks, houses));
     changed();
   }
 
@@ -138,6 +145,7 @@ final class PhonePlayerPage extends ProgressPlayerPage {
       plate(g, right - 42);
       right -= 54;
     }
+    left += crest(g, left, 22, 40) * 0.92;
     String under = under();
     ProgressStyle.fitted(
         g,

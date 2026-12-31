@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.house.Houses;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -34,6 +35,8 @@ final class ProgressPlayersPage extends ProgressPage {
     void alsoIs(ProgressPeople.Person person);
 
     void wall();
+
+    void houses();
   }
 
   /** Asks the computer; an answer or what went wrong. */
@@ -47,6 +50,7 @@ final class ProgressPlayersPage extends ProgressPage {
   private static final int HEAD = 60;
   private static final int ROW = 70;
   private static final int SIDE = 16;
+  private static final int CREST = 36;
 
   /** Somebody in the list; {@code level} is NaN while none of their games is graded. */
   private record Row(
@@ -60,6 +64,7 @@ final class ProgressPlayersPage extends ProgressPage {
   private int count = -1;
   private int sort;
   private String me = "";
+  private Houses houses = Houses.EMPTY;
   private String said = "";
   private boolean failed;
 
@@ -95,6 +100,11 @@ final class ProgressPlayersPage extends ProgressPage {
   @Override
   public void doLayout() {
     search.setBounds(PAD, 15, getWidth() - 2 * PAD, 44);
+  }
+
+  void houses(Houses now) {
+    houses = now;
+    repaint();
   }
 
   /** The figures changed over there. */
@@ -246,6 +256,7 @@ final class ProgressPlayersPage extends ProgressPage {
     double x = PAD + SIDE;
     double right = PAD + w - SIDE;
     boolean mine = r.id.equals(me);
+    Houses.Member member = houses.member(r.id);
     if (mine) {
       g.setColor(ProgressStyle.RAISED);
       g.fill(new RoundRectangle2D.Double(PAD + 6, y + 2, w - 12, ROW - 4, 20, 20));
@@ -272,6 +283,10 @@ final class ProgressPlayersPage extends ProgressPage {
       Color c = mine ? ProgressStyle.UP : ProgressStyle.BLUE;
       ProgressGraphsPage.spark(g, r.way, end - 58, y + 18, 54, ROW - 36, 1.2, c);
       end -= 72;
+    }
+    if (member != null) {
+      HouseCrest.beside(g, houses, member, x, y + (ROW - CREST * HouseCrest.TALL) / 2, CREST);
+      x += CREST + 10;
     }
     Color name = mine ? ProgressStyle.UP : ProgressStyle.TEXT;
     ProgressStyle.fitted(g, r.name, true, 20, name, x, y + 30, end - x);

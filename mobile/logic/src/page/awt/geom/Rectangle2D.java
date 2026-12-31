@@ -18,6 +18,13 @@ public abstract class Rectangle2D extends RectangularShape {
         && y + height > getY();
   }
 
+  public boolean contains(Rectangle2D other) {
+    return other.getX() >= getX()
+        && other.getY() >= getY()
+        && other.getMaxX() <= getMaxX()
+        && other.getMaxY() <= getMaxY();
+  }
+
   public static class Double extends Rectangle2D {
     public double x;
     public double y;

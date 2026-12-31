@@ -12,6 +12,8 @@ import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningImporter;
 import featurecat.lizzie.gui.ProgressFeed.End;
 import featurecat.lizzie.gui.ProgressFeed.Work;
+import featurecat.lizzie.house.House;
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.progress.Games;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
@@ -43,6 +45,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ProgressFeedTest {
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 23);
+
+  /** How often {@link #wandering} goes anywhere on the board. */
+  private static final double FAR = 0.19;
 
   @TempDir Path dir;
 
@@ -514,6 +519,120 @@ class ProgressFeedTest {
     assertEquals(End.ADDED, view.last().end());
     assertEquals(2, view.last().done());
     assertEquals(4, view.people.all().size());
+  }
+
+  @Test
+  void everybodyWithGamesEnoughHasAHouseWhicheverKifusCount() {
+    for (int i = 1; i <= 24; i++) in(1, i, "me", i <= 21 ? "Lee" : "Park");
+    in(2, 25, "Kim", "Park");
+    ProgressFeed feed = feed();
+    feed.open("me");
+    assertTrue(view.people.houses().members().isEmpty(), "nobody's level is known yet");
+    assertEquals(24, view.people.houses().games());
+
+    feed.update();
+    assertEquals(
+        List.of("Lee", "me"),
+        view.people.houses().members().stream().map(m -> m.name()).sorted().toList());
+    House mine = view.people.houses().member("me").house();
+
+    feed.tick(Set.of(2));
+    assertEquals(mine, view.people.houses().member("me").house());
+  }
+
+  @Test
+  void aHouseThePlayerChoseIsKept() {
+    for (int i = 1; i <= 24; i++) {
+      in(1, i, "me", "Lee");
+      records.put(i, wandering(i));
+    }
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    Houses.Member me = view.people.houses().member("me");
+    House other = me.other();
+    assertNotNull(other, me.sorting() + " leaves no room for doubt");
+
+    feed.join(other);
+    assertEquals(other, view.people.houses().member("me").house());
+    feed().open("me");
+    assertEquals(other, view.people.houses().member("me").house());
+  }
+
+  @Test
+  void theHouseStaysWhenAnotherNameIsJoined() {
+    for (int i = 1; i <= 24; i++) {
+      in(1, i, "me", "Lee");
+      records.put(i, wandering(i));
+    }
+    in(1, 25, "Real Name", "Lee");
+    records.put(25, wandering(25));
+    ProgressFeed feed = feed();
+    feed.open("me");
+    feed.update();
+    House other = view.people.houses().member("me").other();
+    feed.join(other);
+
+    feed.join("Real Name", "me");
+    Houses all = view.people.houses();
+    assertEquals("Real Name", all.member(all.me()).name());
+    assertEquals(other, all.member(all.me()).house());
+  }
+
+  @Test
+  void aRankInTheRecordsIsLevelEnoughForAHouse() {
+    for (int i = 1; i <= 20; i++) {
+      in(1, i, "me", "Lee");
+      games.set(0, ranked(games.get(0), i < 20 ? "" : "3段", "3段"));
+    }
+    feed().open("me");
+    Houses all = view.people.houses();
+    assertEquals(2, all.members().size(), "though nothing is graded");
+    assertEquals(20, all.member("me").sorting().games(), "a rank counts for games without one");
+  }
+
+  private static OpeningDatabase.GameRef ranked(
+      OpeningDatabase.GameRef g, String black, String white) {
+    GameMetadata m = g.metadata();
+    return new OpeningDatabase.GameRef(
+        g.id(),
+        new GameMetadata(
+            m.blackPlayer(),
+            m.whitePlayer(),
+            black,
+            white,
+            m.date(),
+            "",
+            "",
+            "",
+            m.result(),
+            19,
+            19,
+            m.rules(),
+            7.5,
+            0,
+            m.source()),
+        true);
+  }
+
+  /** A game that goes far now and then, between those who always do and those who never do. */
+  private static String wandering(int seed) {
+    java.util.Random random = new java.util.Random(seed);
+    StringBuilder sgf = new StringBuilder("(;GM[1]SZ[19]KM[7.5]RU[Chinese]PB[me]PW[Lee]RE[B+R]");
+    Set<Integer> taken = new java.util.HashSet<>();
+    int x = 9;
+    int y = 9;
+    while (taken.size() < 120) {
+      boolean far = random.nextDouble() < FAR;
+      int nx = far ? random.nextInt(19) : x + random.nextInt(5) - 2;
+      int ny = far ? random.nextInt(19) : y + random.nextInt(5) - 2;
+      if (nx < 0 || ny < 0 || nx > 18 || ny > 18 || !taken.add(19 * ny + nx)) continue;
+      x = nx;
+      y = ny;
+      sgf.append(taken.size() % 2 == 1 ? ";B[" : ";W[");
+      sgf.append((char) ('a' + x)).append((char) ('a' + y)).append(']');
+    }
+    return sgf.append(')').toString();
   }
 
   @Test

@@ -69,8 +69,10 @@ function listen() {
       const across = this.measureText(text);
       const [a, b] = [[x - across.actualBoundingBoxLeft, y - across.actualBoundingBoxAscent], [x + across.actualBoundingBoxRight, y + across.actualBoundingBoxDescent]]
         .map(([px, py]) => m.transformPoint({ x: px, y: py }));
+      /* a long page is a row of canvases, and each is painted with all of it: words above and below are on another one */
+      const here = b.y >= 0 && a.y <= this.canvas.height;
       /* words that are turned have a place of their own */
-      if (Math.abs(m.b) < 1e-6) {
+      if (here && Math.abs(m.b) < 1e-6) {
         (this.canvas.said ||= []).push({
           text: String(text), left: a.x, top: a.y, right: b.x, bottom: b.y, size: parseFloat(/([\d.]+)px/.exec(this.font)[1]) * m.d,
         });
@@ -188,13 +190,15 @@ await Promise.all(Object.entries(PHONES).map(async ([phone, [width, height]]) =>
   };
 
   await start();
-  const { items, drills, places } = await page.evaluate(async () => {
+  const { items, drills, places } = await page.evaluate(async (text) => {
     const { ITEMS } = await import('./logic/items.js');
     await lizzie.study.load();
     await lizzie.progress.load();
     const { code } = lizzie.study;
+    /* some pages are only there once the computer has sent what they show */
+    code.progressTake(text);
     return { items: ITEMS, drills: code.practiceDrills(), places: JSON.parse(code.progressPlaces()) };
-  });
+  }, sample);
   const tool = (id) => lizzie.train(id);
   for (const [id, , turns] of items) {
     /* these have a place of their own, below */

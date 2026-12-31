@@ -2,6 +2,7 @@ package featurecat.lizzie.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningImporter;
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.progress.PlayDays;
 import featurecat.lizzie.progress.Pocket;
 import featurecat.lizzie.progress.PocketPlayer;
@@ -337,6 +339,19 @@ class ProgressForPhoneTest {
     CompletableFuture<JSONObject> gone =
         progress.answer(new JSONObject().put("do", "person").put("who", "nobody"));
     assertThrows(ExecutionException.class, () -> gone.get(20, TimeUnit.SECONDS));
+  }
+
+  @Test
+  void theHousesGoToThePhone() throws Exception {
+    for (int i = 1; i <= 20; i++) add(i, "me", "Lee");
+    iAm("me");
+    settled("");
+    ask("progress", "update", true);
+    Houses there = Houses.open(settled("").getJSONObject("packed").getJSONObject("houses"));
+    assertEquals("me", there.me());
+    assertEquals(20, there.member("me").sorting().games());
+    assertFalse(there.member("me").sorting().walk().isEmpty(), "with how it was found");
+    assertNotNull(there.member("lee"));
   }
 
   @Test

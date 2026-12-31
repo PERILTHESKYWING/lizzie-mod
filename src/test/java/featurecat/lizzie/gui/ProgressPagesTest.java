@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import featurecat.lizzie.explorer.OpeningDatabase;
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.progress.Games;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.progress.Records;
@@ -245,7 +246,8 @@ class ProgressPagesTest {
         p.joined(),
         p.me(),
         p.hung(),
-        p.tracks());
+        p.tracks(),
+        p.houses());
   }
 
   private static List<String> said(ProgressPage page) {
@@ -347,7 +349,8 @@ class ProgressPagesTest {
         0,
         "me",
         hung,
-        library.tracks());
+        library.tracks(),
+        Houses.EMPTY);
   }
 
   private List<PlayerRatings.Game> some() {

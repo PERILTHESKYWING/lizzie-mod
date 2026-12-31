@@ -133,7 +133,13 @@ class ProgressWindowTest {
         1,
         "me",
         hung,
-        library.tracks());
+        library.tracks(),
+        SampleHouses.of(
+            "me",
+            -0.6,
+            0.5,
+            0.3,
+            all.stream().map(ProgressPeople.Person::id).filter(id -> !id.equals("me")).toList()));
   }
 
   /** Games of every kind, with something left to ask when {@code nameless} says so. */

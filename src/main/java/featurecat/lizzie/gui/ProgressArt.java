@@ -324,6 +324,22 @@ final class ProgressArt {
         g.setColor(paper);
         g.fill(star(cx, cy - 0.6, 6.6));
       }
+      case HOUSES -> {
+        // a shield in the colours of the four
+        g.setColor(gold);
+        g.fill(shield(cx, y + 0.5, 26, 29));
+        Shape clip = g.getClip();
+        g.clip(shield(cx, y + 3, 21, 23.6));
+        g.setColor(new Color(0xD9, 0x4B, 0x34));
+        g.fill(new Rectangle2D.Double(x, y, 15, 15));
+        g.setColor(new Color(0x7F, 0xC8, 0xE0));
+        g.fill(new Rectangle2D.Double(cx, y, 15, 15));
+        g.setColor(paper);
+        g.fill(new Rectangle2D.Double(x, cy, 15, 15));
+        g.setColor(new Color(0x4D, 0xAE, 0x74));
+        g.fill(new Rectangle2D.Double(cx, cy, 15, 15));
+        g.setClip(clip);
+      }
       case WALL -> {
         g.setColor(gold);
         g.fill(new RoundRectangle2D.Double(x, y + 2, 30, 3.4, 3, 3));
