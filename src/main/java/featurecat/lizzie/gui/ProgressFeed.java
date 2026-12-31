@@ -4,6 +4,9 @@ import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.KifuFiles;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.OpeningImporter;
+import featurecat.lizzie.house.House;
+import featurecat.lizzie.house.HouseRegister;
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.PlayDays;
 import featurecat.lizzie.progress.Progress;
@@ -252,6 +255,7 @@ final class ProgressFeed {
 
   private PlayerRatings.Table table;
   private Map<String, SkillTrack> tracks = Map.of();
+  private Houses houses = Houses.EMPTY;
   private long shownAt;
   private long showTook;
 
@@ -836,6 +840,17 @@ final class ProgressFeed {
     status(new Status(Work.IDLE, count, 0, End.HUNG, ""));
   }
 
+  /** The player, who is between two houses, chooses one of them. */
+  void join(House house) {
+    first(
+        () -> {
+          String me = shelf.id(player);
+          register().join(me, house);
+          houses = register().settle(houses, shelf.others(me));
+          people();
+        });
+  }
+
   /** Takes a player's plate down again; one that hangs there by itself stays. */
   void takeDown(String id) {
     first(
@@ -982,6 +997,10 @@ final class ProgressFeed {
 
   private Rivals rivals() {
     return Rivals.open(kept());
+  }
+
+  private HouseRegister register() {
+    return HouseRegister.open(kept());
   }
 
   private WatchedFolders folders() {
@@ -1302,6 +1321,8 @@ final class ProgressFeed {
     Progress.Library of = ticked.isEmpty() ? all : shelf.library(inTicked::contains);
     table = of.table();
     tracks = of.tracks();
+    String me = shelf.id(player);
+    houses = register().settle(shelf.houses(all.tracks(), me), shelf.others(me));
     people();
   }
 
@@ -1345,7 +1366,8 @@ final class ProgressFeed {
             table.samePlayerGames().size(),
             shelf.id(player),
             hung,
-            tracks);
+            tracks,
+            houses);
     tell(() -> view.people(told));
   }
 }

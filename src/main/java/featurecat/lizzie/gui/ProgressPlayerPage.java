@@ -1,5 +1,7 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.house.House;
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.rating.PlayerRatings;
@@ -262,6 +264,7 @@ final class ProgressPlayerPage extends ProgressPage {
       plate(g, x + 66);
       left = x + 124;
     }
+    left += crest(g, left, 33, 50);
     double right = x + w;
     if (person.rated() != null) {
       String doubt = "\u00B1 " + ProgressTexts.one(person.rated().margin());
@@ -288,6 +291,32 @@ final class ProgressPlayerPage extends ProgressPage {
       ProgressStyle.fitted(
           g, under, false, ProgressStyle.BODY, ProgressStyle.TEXT, left, 84, right - left);
     }
+  }
+
+  /** The crest of their house, which leads to the page of the houses; returns the room it takes. */
+  double crest(Graphics2D g, double x, double y, double w) {
+    Houses.Member member = member();
+    if (member == null) return 0;
+    HouseCrest.beside(g, people.houses(), member, x, y, w);
+    zone(x - 4, y - 4, w + 8, w * HouseCrest.TALL + 8, desk::houses);
+    return w + 18;
+  }
+
+  Houses.Member member() {
+    return people.houses().member(id);
+  }
+
+  /** The house as far as it is known, "" when it is not. */
+  private String house() {
+    Houses.Member member = member();
+    if (member == null) return "";
+    if (!HouseCrest.isPale(people.houses(), member))
+      return texts.get(HouseCrest.key(member.house()));
+    return texts.format("houses.between", shortly(member.house()), shortly(member.other()));
+  }
+
+  private String shortly(House house) {
+    return texts.get(HouseCrest.key(house) + ".short");
   }
 
   private void plate(Graphics2D g, double x) {
@@ -317,11 +346,12 @@ final class ProgressPlayerPage extends ProgressPage {
     zone(x - 4, 0, 42, PAINTING, desk::wall);
   }
 
-  /** Their rank in the records and the other names they go by. */
+  /** Their house, their rank in the records and the other names they go by. */
   private String under() {
     PlayerRatings.Player rated = person.rated();
-    if (rated == null) return "";
     List<String> all = new ArrayList<>();
+    if (!house().isEmpty()) all.add(house());
+    if (rated == null) return String.join(", ", all);
     if (!rated.declared().isEmpty()) all.add(texts.format("people.declared", rated.declared()));
     for (String n : rated.names()) if (!n.equals(person.name())) all.add(n);
     return String.join(", ", all);

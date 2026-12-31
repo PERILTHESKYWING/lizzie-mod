@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.house.House;
 import featurecat.lizzie.progress.Month;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.rating.KifuGame;
@@ -82,6 +83,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
   private final ProgressPlayersPage players;
   private final ProgressPlayerPage one;
   private final ProgressGamesPage games;
+  private final ProgressHousesPage houses;
   private final ProgressDrop drop;
   private ProgressFeatsPage feats;
   private ProgressPeople people;
@@ -108,6 +110,25 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     players = new ProgressPlayersPage(this, desk);
     one = new ProgressPlayerPage(this, desk, () -> go(ProgressNav.Place.PLAYERS));
     games = new ProgressGamesPage(this, new Gate());
+    houses =
+        new ProgressHousesPage(
+            this,
+            new ProgressHousesPage.Desk() {
+              @Override
+              public void join(House house) {
+                feed.join(house);
+              }
+
+              @Override
+              public void found() {
+                nav.house(houses.known());
+              }
+
+              @Override
+              public boolean knows(String id) {
+                return people != null && people.person(id) != null;
+              }
+            });
     drop =
         new ProgressDrop(
             texts,
@@ -216,6 +237,7 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     pages.put(ProgressNav.Place.GRAPHS, new ProgressGraphsPage(this));
     pages.put(ProgressNav.Place.MONTH, new ProgressMonthPage(this, this::play));
     pages.put(ProgressNav.Place.PLAYERS, players);
+    pages.put(ProgressNav.Place.HOUSES, houses);
     pages.put(ProgressNav.Place.WALL, new ProgressWallPage(this));
   }
 
@@ -229,7 +251,9 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
 
   /** Whether a page needs no figures of the player: that of the games, and of everybody. */
   private boolean opens(ProgressNav.Place to) {
-    return to == ProgressNav.Place.PLAYERS || to == ProgressNav.Place.GAMES && player != null;
+    return to == ProgressNav.Place.PLAYERS
+        || to == ProgressNav.Place.HOUSES
+        || to == ProgressNav.Place.GAMES && player != null;
   }
 
   /** Turns to a page; most need to know who the player is. */
@@ -372,6 +396,11 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     @Override
     public void wall() {
       go(ProgressNav.Place.WALL);
+    }
+
+    @Override
+    public void houses() {
+      go(ProgressNav.Place.HOUSES);
     }
   }
 
@@ -569,6 +598,8 @@ final class ProgressWindow implements ProgressFeed.View, ProgressPage.Host {
     people = now;
     nav.people(now.all().size());
     players.people(now);
+    houses.houses(now.houses());
+    nav.house(houses.known());
     one.people(now);
     if (single && now.person(one.id()) == null) go(ProgressNav.Place.PLAYERS);
   }

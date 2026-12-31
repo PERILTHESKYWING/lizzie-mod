@@ -156,6 +156,12 @@ final class ProgressTexts {
     return month.format(DateTimeFormatter.ofPattern(get("monthPattern"), locale()));
   }
 
+  /** A month and its year with no more letters than it takes: Mar 2025. */
+  String yearAndMonth(LocalDate day) {
+    String pattern = get("monthPattern").replace("MMMM", "MMM");
+    return day.format(DateTimeFormatter.ofPattern(pattern, locale()));
+  }
+
   /** A month in a few letters. */
   String monthShort(YearMonth month) {
     return month.getMonth().getDisplayName(TextStyle.SHORT_STANDALONE, locale());

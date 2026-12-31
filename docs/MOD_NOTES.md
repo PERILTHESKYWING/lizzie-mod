@@ -456,6 +456,23 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   dont work"): a player's taste between equally good moves by named shapes, and by what the network sees (+0.0007 ±
   0.0005); the points a player pays for what they like (3,000 moves of ten professionals: -0.008 ± 0.003; what a move
   costs matters, +0.021 ± 0.005, but to all of them alike, and the lambda has that already).
+- Houses (Progress → Houses; `house/`, `gui/ProgressHousesPage`, `HouseMap`, `HouseScale`, `HouseCrest`; XIAO, 2026-12-31: "like in fiction,
+  harry potter type, so different players belong to different houses by measuring their playing style"): Wind goes far
+  from the last stones, Fire stays close, Forest builds high, Mountain low (Sun Tzu's banner; tiger, dragon and tortoise
+  are Titles already). `Manner` reads both numbers from the first 100 moves of a record, without KataGo (100 for
+  everybody, as Fox records may be cut there). Of the habits tried these two came back most surely in other games of the
+  same player (reliability with 100 games: 0.74 and 0.84 for professionals, 0.97 both for kyu players); a taste between
+  equally good moves did not. Reach follows the rank (10 kyu -0.94, professionals -0.45) and fashion changes every year, so a player
+  is measured against `Usual` for their level and against the others in the library in the same years. The level is the
+  rank written in that very record (`Usual` was measured by those), not today's estimate: with one level for all their
+  games, somebody who got stronger changed houses for it, and professionals taken for 9 dan amateurs all went to Wind.
+  Only a 9 dan outside of Fox can be either, so there the estimate decides and its doubt widens the house's. The next 100 games
+  give the same house in 70% when `Sorting.isSure`, in 45% when not (chance: 25%). A style lasts about a year: the newest
+  200 games decide, older blocks are the "houses over time". `HouseRegister` (`progress/houses.txt`) keeps the player in
+  their house until the games speak against it, and lets them choose while two fit. Everybody else between two houses gets a
+  pale crest, a ring for a dot and "Between Wind and Forest": never show such a house as a fact. The four crests lie in one sheet
+  (`crests.jpg`, `crests-mask.png`, the order of `House`); prompts and scripts are in the project files
+  (`progress-window/art/crests/`).
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko
@@ -627,7 +644,8 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   `Rivals` are the plates the user hung with "Add players" (Fox names or a folder of kifus). `Averages`: a difference under
   1.8 standard errors is called luck, in words and in the picture. A tool without answers calls `StudyDesk.trained()`.
 - What an update must keep (XIAO: "i already waited lone for the kifus to upload"): the library, `ratings/`,
-  `player-names.txt`, `player-strength.json`, `progress/` (`books/`, `mine.json`, `folders.json`, `opponents.json`),
+  `player-names.txt`, `player-strength.json`, `progress/` (`books/`, `mine.json`, `folders.json`, `opponents.json`,
+  `houses.txt`),
   `study/answers.jsonl`. `leagues.json` and `seals.json` of the first version are no longer read and are left where they are.
 - Games come in on Progress's Games page (`gui/ProgressGamesPage`; XIAO, 2026-12-25: "make adding new games from either sgf
   or fox or files a lot more easier"): kifus, ZIPs and folders dropped anywhere on the window (`ProgressDrop`,

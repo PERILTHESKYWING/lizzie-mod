@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.house.House;
 import featurecat.lizzie.progress.Progress;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -23,6 +24,7 @@ final class ProgressNav extends JComponent {
     GRAPHS,
     MONTH,
     PLAYERS,
+    HOUSES,
     WALL
   }
 
@@ -44,6 +46,10 @@ final class ProgressNav extends JComponent {
   private int hover = -1;
   private boolean fresh;
   private int people = -1;
+
+  /** The player's house, or null. */
+  private House house;
+
   private int games = -1;
 
   /** The player's name while there are no figures, "" when nobody is picked. */
@@ -114,6 +120,11 @@ final class ProgressNav extends JComponent {
     repaint();
   }
 
+  void house(House its) {
+    house = its;
+    repaint();
+  }
+
   /** How many games the player has here. */
   void games(int count) {
     games = count;
@@ -140,6 +151,9 @@ final class ProgressNav extends JComponent {
   private String value(Place place) {
     if (place == Place.PLAYERS) return people < 0 ? "" : texts.count(people);
     if (place == Place.GAMES) return games < 0 ? "" : texts.count(games);
+    if (place == Place.HOUSES) {
+      return house == null ? "" : texts.get(HouseCrest.key(house) + ".short");
+    }
     if (data == null) return "";
     return switch (place) {
       case OVERVIEW -> ProgressTexts.number(data.level());
@@ -149,7 +163,7 @@ final class ProgressNav extends JComponent {
       case MONTH ->
           texts.monthName(
               data.months().isEmpty() ? YearMonth.from(data.today()) : data.months().get(0));
-      case GAMES, PLAYERS -> "";
+      case GAMES, PLAYERS, HOUSES -> "";
       case WALL -> texts.place(ProgressWallPage.place(data.wall()));
     };
   }

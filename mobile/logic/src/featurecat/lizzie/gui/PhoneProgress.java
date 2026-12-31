@@ -1,5 +1,7 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.house.House;
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.progress.Month;
 import featurecat.lizzie.progress.MyGame;
 import featurecat.lizzie.progress.PlayDays;
@@ -93,6 +95,7 @@ public final class PhoneProgress {
   private static final Map<ProgressNav.Place, ProgressPage> PAGES =
       new EnumMap<>(ProgressNav.Place.class);
   private static PhonePlayerPage player;
+  private static Houses houses = Houses.EMPTY;
   private static PhoneGames games;
 
   /** The page of a player is on show, opened from the page {@link #place} says. */
@@ -240,9 +243,19 @@ public final class PhoneProgress {
 
     @Override
     public void wall() {
+      leave(ProgressNav.Place.WALL);
+    }
+
+    @Override
+    public void houses() {
+      leave(ProgressNav.Place.HOUSES);
+    }
+
+    /** From the page of the player to another one. */
+    private void leave(ProgressNav.Place to) {
       onPlayer = false;
-      if (place == ProgressNav.Place.WALL) put();
-      else go(ProgressNav.Place.WALL.name());
+      if (place == to) put();
+      else go(to.name());
     }
   }
 
@@ -275,7 +288,9 @@ public final class PhoneProgress {
       player = new PhonePlayerPage(desk, new Players(), PhoneProgress::back);
       if (Files.exists(PACKED)) {
         try {
-          pocket = Pocket.open(new JSONObject(Files.readString(PACKED)), FOLDER);
+          JSONObject packed = new JSONObject(Files.readString(PACKED));
+          pocket = Pocket.open(packed, FOLDER);
+          houses(packed);
         } catch (IOException | JSONException e) {
           LOG.warn("Could not read {}", PACKED, e);
         }
@@ -300,6 +315,17 @@ public final class PhoneProgress {
       case GRAPHS -> new PhoneGraphsPage(desk);
       case MONTH -> new PhoneMonthPage(desk, PhoneProgress::film);
       case PLAYERS -> new ProgressPlayersPage(desk, PhoneProgress::ask);
+      case HOUSES -> new ProgressHousesPage(
+              desk,
+              new ProgressHousesPage.Desk() {
+                @Override
+                public void join(House house) {
+                  PhoneProgress.join(house);
+                }
+
+                @Override
+                public void found() {}
+              });
       case WALL -> new PhoneWallPage(desk);
     };
   }
@@ -347,13 +373,41 @@ public final class PhoneProgress {
 
   /** What the computer packed; it is kept for the next time. */
   public static void take(String packed) {
-    pocket = Pocket.receive(new JSONObject(packed), FOLDER, LocalDate.now());
+    JSONObject all = new JSONObject(packed);
+    pocket = Pocket.receive(all, FOLDER, LocalDate.now());
+    houses(all);
     try {
       Files.createDirectories(FOLDER);
       Files.write(PACKED, packed.getBytes(StandardCharsets.UTF_8));
     } catch (IOException e) {
       LOG.warn("Could not keep {}", PACKED, e);
     }
+  }
+
+  /** The player chooses a house: the page shows it at once, and the computer keeps it. */
+  private static void join(House house) {
+    Houses before = houses;
+    houses(before.with(house));
+    ask(
+        new JSONObject().put("do", "house").put("house", house.name()),
+        answer -> {},
+        problem -> {
+          houses(before);
+          page.problem(problem);
+        });
+  }
+
+  /** Everybody's house, which a computer with an older Lizzie does not send. */
+  private static void houses(JSONObject packed) {
+    JSONObject all = packed.optJSONObject("houses");
+    if (all != null) houses(Houses.open(all));
+  }
+
+  private static void houses(Houses now) {
+    houses = now;
+    ((ProgressHousesPage) PAGES.get(ProgressNav.Place.HOUSES)).houses(houses);
+    ((ProgressPlayersPage) PAGES.get(ProgressNav.Place.PLAYERS)).houses(houses);
+    player.houses(houses);
   }
 
   /** Works everything out again, with what was trained since, and puts it on show. */
@@ -460,6 +514,7 @@ public final class PhoneProgress {
   public static String places() {
     JSONArray all = new JSONArray();
     for (ProgressNav.Place each : PAGES.keySet()) {
+      if (each == ProgressNav.Place.HOUSES && !PAGES.get(each).ready()) continue;
       all.put(
           new JSONArray()
               .put(each.name())

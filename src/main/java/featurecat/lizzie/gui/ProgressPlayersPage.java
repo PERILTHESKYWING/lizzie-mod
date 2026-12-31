@@ -1,6 +1,7 @@
 package featurecat.lizzie.gui;
 
 import featurecat.lizzie.explorer.OpeningDatabase;
+import featurecat.lizzie.house.Houses;
 import featurecat.lizzie.rating.SkillTrack;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -56,10 +57,17 @@ final class ProgressPlayersPage extends ProgressPage {
 
     /** Goes to the wall of name plates. */
     void wall();
+
+    /** Goes to the page of the houses. */
+    void houses();
   }
 
   static final int PAINTING = 92;
   static final int ROW = 62;
+
+  /** How wide the crest before a name is. */
+  static final int CREST = 34;
+
   private static final int GAP = 18;
   private static final int CHIP = 38;
   private static final int LIST_HEAD = 62;
@@ -446,7 +454,13 @@ final class ProgressPlayersPage extends ProgressPage {
     double right = x + w - 24;
     double sx = right - games - level - spark;
     String rank = p.rated() == null ? "" : p.rated().declared();
-    double nameRoom = sx - 30 - (x + 24);
+    double nx = x + 24 + CREST + 12;
+    Houses.Member member = people.houses().member(p.id());
+    if (member != null) {
+      double top = y + (ROW - CREST * HouseCrest.TALL) / 2;
+      HouseCrest.beside(g, people.houses(), member, x + 22, top, CREST);
+    }
+    double nameRoom = sx - 30 - nx;
     double rankRoom =
         rank.isEmpty()
             ? 0
@@ -458,19 +472,12 @@ final class ProgressPlayersPage extends ProgressPage {
             true,
             20,
             me ? ProgressStyle.UP : ProgressStyle.TEXT,
-            x + 24,
+            nx,
             base,
             nameRoom - rankRoom);
     if (rankRoom > 0) {
       ProgressStyle.fitted(
-          g,
-          rank,
-          false,
-          ProgressStyle.BODY,
-          ProgressStyle.MUTED,
-          x + 24 + nw + 12,
-          base,
-          rankRoom);
+          g, rank, false, ProgressStyle.BODY, ProgressStyle.MUTED, nx + nw + 12, base, rankRoom);
     }
     if (p.rated() != null) {
       SkillTrack track = people.tracks().get(p.id());

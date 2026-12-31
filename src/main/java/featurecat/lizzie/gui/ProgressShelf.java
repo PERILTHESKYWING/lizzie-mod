@@ -3,6 +3,10 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.SgfGameIndexer;
+import featurecat.lizzie.house.HouseSorter;
+import featurecat.lizzie.house.Houses;
+import featurecat.lizzie.house.Manner;
+import featurecat.lizzie.house.Sorting;
 import featurecat.lizzie.progress.Progress;
 import featurecat.lizzie.rating.GameRater;
 import featurecat.lizzie.rating.GameRating;
@@ -12,6 +16,8 @@ import featurecat.lizzie.rating.PlayerDirectory;
 import featurecat.lizzie.rating.PlayerRatings;
 import featurecat.lizzie.rating.RatingRun;
 import featurecat.lizzie.rating.RatingStore;
+import featurecat.lizzie.rating.SkillModel;
+import featurecat.lizzie.rating.SkillTrack;
 import featurecat.lizzie.rating.Unrated;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -45,11 +51,17 @@ final class ProgressShelf {
   private final RatingStore store;
   private final Supplier<PlayerDirectory> people;
 
+  /** A 9 dan on the scale of {@link SkillModel}. */
+  private static final double NINE_DAN = 9.5;
+
   private List<OpeningDatabase.GameRef> games = List.of();
   private final Map<Integer, GameRating> ratings = new HashMap<>();
 
   /** What the grades are filed under, for every record read once. */
   private final Map<Integer, String> digests = new HashMap<>();
+
+  /** How both sides played, for every record read once that says something about it. */
+  private final Map<Integer, List<Manner>> manners = new HashMap<>();
 
   private final Map<Integer, Unrated> ungradable = new HashMap<>();
   private final Set<Integer> gradable = new HashSet<>();
@@ -101,10 +113,20 @@ final class ProgressShelf {
       if (record == null) return false;
       digest = RatingStore.digest(record);
       digests.put(g.id(), digest);
+      List<Manner> both = manners(record);
+      if (both != null) manners.put(g.id(), both);
     }
     GameRating r = store.get(digest);
     if (r != null) ratings.put(g.id(), r);
     return read;
+  }
+
+  private static List<Manner> manners(String record) {
+    try {
+      return Manner.of(KifuGame.parse(record));
+    } catch (IllegalArgumentException e) {
+      return null; // no game at all: why() says so where it matters
+    }
   }
 
   void rated(int id, GameRating rating) {
@@ -200,6 +222,11 @@ final class ProgressShelf {
   /** Whether a game came from Fox. */
   static boolean fox(OpeningDatabase.GameRef g) {
     return g.metadata().source().startsWith(ProgressGames.FOX);
+  }
+
+  /** The ids of the names joined to a player's. */
+  List<String> others(String id) {
+    return directory.others(id);
   }
 
   /** The Fox names a player's own games were fetched for. */
@@ -307,6 +334,80 @@ final class ProgressShelf {
       if (r != null && counts.test(ref.id())) graded.add(graded(ref, r));
     }
     return new Progress.Library(graded, directory);
+  }
+
+  /**
+   * The house of everybody with games enough to tell, whichever collections count.
+   *
+   * @param tracks the level of everybody with a graded game
+   * @param me the player's id
+   */
+  Houses houses(Map<String, SkillTrack> tracks, String me) {
+    List<HouseSorter.Game> played = new ArrayList<>();
+    int own = 0;
+    Map<String, Double> newest = new HashMap<>();
+    for (OpeningDatabase.GameRef g : games) {
+      declared(newest, id(g.metadata().blackPlayer()), g.metadata().blackRank());
+      declared(newest, id(g.metadata().whitePlayer()), g.metadata().whiteRank());
+    }
+    for (OpeningDatabase.GameRef g : games) {
+      List<Manner> both = manners.get(g.id());
+      if (both == null) continue;
+      GameMetadata m = g.metadata();
+      String black = id(m.blackPlayer());
+      String white = id(m.whitePlayer());
+      if (!me.isEmpty() && (me.equals(black) || me.equals(white))) own++;
+      LocalDate date = day(m);
+      long day = date == null ? HouseSorter.NO_DAY : date.toEpochDay();
+      played.add(
+          new HouseSorter.Game(
+              g.id(),
+              day,
+              side(black, both.get(0), m.blackRank(), fox(g), day, tracks, newest),
+              side(white, both.get(1), m.whiteRank(), fox(g), day, tracks, newest)));
+    }
+    Map<String, Sorting> sorted = HouseSorter.sort(played);
+    List<Houses.Member> members = new ArrayList<>();
+    for (ProgressFeed.Name n : names()) {
+      Sorting s = sorted.get(n.id());
+      if (s != null) members.add(new Houses.Member(n.id(), n.name(), s));
+    }
+    members.sort(Comparator.comparingInt((Houses.Member m) -> -m.sorting().games()));
+    return new Houses(me, own, members);
+  }
+
+  private static void declared(Map<String, Double> levels, String id, String rank) {
+    if (id.isEmpty() || levels.containsKey(id)) return;
+    double level = SkillModel.declared(rank);
+    if (!Double.isNaN(level)) levels.put(id, level);
+  }
+
+  /**
+   * One side of a game with how strong it was then. The rank in the record says that best, as it is
+   * what the usual ways of playing were measured by; only a 9 dan outside of Fox can be an amateur
+   * as well as a professional.
+   *
+   * @param newest the rank in everybody's newest record that has one
+   */
+  private static HouseSorter.Side side(
+      String id,
+      Manner manner,
+      String rank,
+      boolean fox,
+      long day,
+      Map<String, SkillTrack> tracks,
+      Map<String, Double> newest) {
+    double declared = SkillModel.declared(rank);
+    boolean either = declared == NINE_DAN && !fox;
+    if (!Double.isNaN(declared) && !either) return new HouseSorter.Side(id, manner, declared, 0);
+    SkillTrack track = tracks.get(id);
+    if (track != null) {
+      SkillTrack.Point then = day == HouseSorter.NO_DAY ? track.last() : track.on(day);
+      if (then == null) then = track.points().get(0);
+      return new HouseSorter.Side(id, manner, then.hindsight(), track.unsure());
+    }
+    if (either) return new HouseSorter.Side(id, manner, NINE_DAN + 0.5, 0.5);
+    return new HouseSorter.Side(id, manner, newest.getOrDefault(id, Double.NaN), 0);
   }
 
   /** A library game with its grade. */
