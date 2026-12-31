@@ -37,13 +37,12 @@ public class Music implements AutoCloseable {
   private static final double LOUDNESS = 0.4;
 
   /**
-   * Between two phrases a hum too low and too quiet to hear goes on, or some speakers fall asleep
-   * and swallow the start of the next note: the values that {@code SoundMixer} found out (-48
-   * dBFS).
+   * Under the notes a hum too low and too quiet to hear goes on, or some speakers fall asleep and
+   * swallow the start of the next note: the values that {@code SoundMixer} found out (-48 dBFS).
    */
   static final double HUM = 0.004;
 
-  private static final double HUM_HZ = 25;
+  static final double HUM_HZ = 25;
 
   private static final double FADE_SECONDS = 1.6;
 
@@ -198,8 +197,8 @@ public class Music implements AutoCloseable {
         // The mood changes over a few phrases, never from one note to the next.
         mood = mood < 0 ? tension : mood + 0.45 * (tension - mood);
         Composer.Phrase phrase = composer.next(mood);
-        phraseAt = now;
-        phraseEnds = now + phrase.seconds();
+        phraseAt = phraseEnds; // not now, which is a little later: the beat goes on
+        phraseEnds += phrase.seconds();
         waiting.addAll(phrase.notes());
       }
       java.util.Arrays.fill(left, 0);

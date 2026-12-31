@@ -29,8 +29,7 @@ class StudyMusicTest {
       };
   private final BoardHistoryNode root = new BoardHistoryNode(BoardData.empty(19, 19));
   private boolean thinking;
-  private final StudyMusic switched =
-      new StudyMusic(desk.settings(), () -> desk.game.current, () -> thinking, music);
+  private final StudyMusic switched = new StudyMusic(desk, () -> thinking, music);
 
   @Test
   void itIsOffUntilSwitchedOnAndThenFollowsTheBoard() {
@@ -55,6 +54,46 @@ class StudyMusicTest {
     assertEquals(2, moods.size());
     assertTrue(moods.get(1) > moods.get(0));
     switched.setOn(false);
+    assertFalse(music.isOn());
+  }
+
+  @Test
+  void switchingAllSoundsOffEndsTheMusicTooAndItStaysOff() {
+    desk.game.current = root;
+    switched.setOn(true);
+    desk.sound = false;
+    switched.look();
+    assertFalse(music.isOn(), "it does not go on without the other sounds");
+    assertFalse(switched.isOn(), "and is not ticked");
+
+    Music afterTheRestart = new Music(() -> false);
+    StudyMusic again = new StudyMusic(desk, () -> false, afterTheRestart);
+    again.look();
+    assertFalse(afterTheRestart.isOn());
+
+    desk.sound = true;
+    switched.look();
+    assertTrue(music.isOn(), "it comes back with the sounds");
+    switched.setOn(false);
+  }
+
+  @Test
+  void whoeverSwitchesTheMusicOnHearsIt() {
+    desk.game.current = root;
+    desk.sound = false;
+    switched.setOn(true);
+    assertTrue(desk.sound);
+    assertTrue(music.isOn());
+    switched.setOn(false);
+    assertTrue(desk.sound, "the stones keep their sound");
+  }
+
+  @Test
+  void itAlsoEndsWhenItsSwitchWasTurnedElsewhere() {
+    desk.game.current = root;
+    switched.setOn(true);
+    desk.settings().put(StudyMusic.KEY, false);
+    switched.look();
     assertFalse(music.isOn());
   }
 }

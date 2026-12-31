@@ -402,11 +402,17 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   something on the board has to happen: the dead group turns into the dragon and swims home, the last stones come down as they were played.
   Paintings and cut-out figures (`assets/boss/`) come from an open image model on a CPU; prompts and
   scripts are in the project files (`boss-fights/art/`: `cut3.py` for pale figures, `mist.py` for the mist; `put.sh` says how each was made).
-- Quiet music (Train menu, off by default; `music/`, `gui/StudyMusic`): plucked strings made as they play (`Composer` picks
-  notes from the game's tension, `Pluck` a Karplus-Strong string, `Room` a small echo); it keeps its mood while an
-  answer is hidden. It is silent while the app is not in front. It has its own audio line, not `SoundMixer`'s, so the stone
-  clicks keep their timing, with the same 25 Hz hum under the rests so XIAO's speakers do not cut off the next note.
+- Quiet music (Train menu and Settings, off by default; `music/`, `gui/StudyMusic`): plucked strings made as they play
+  (`Composer` picks notes from the game's tension, `Pluck` a Karplus-Strong string, `Room` a small echo); it keeps its mood
+  while an answer is hidden. It is silent while the app is not in front. XIAO (2026-12-31): "the silent gaps in the sound are
+  too much and long" (it was silent 61% of the time, up to 7 s in a row), so low strings go on under the melody and through
+  its breath; `MusicTest` allows no second without a note. It has its own audio line, not `SoundMixer`'s, so the stone
+  clicks keep their timing, with the same 25 Hz hum under it so XIAO's speakers do not cut off the next note.
   Without a sound device it asks again once a minute.
+- Settings → Play sound (`gui/SoundSwitch`, `play-sound`) is the switch for everything that can be heard; whatever new thing
+  makes a sound asks it. XIAO (2026-12-31): "the sound still lays when i deselect it and even after restart": it silenced the
+  stones only and the music went on. `gui/SoundMenu` has the music's own switch right under it; ticking the music while all
+  sounds are off brings them back.
 - Puzzles, Three minutes, Guess the move (practice window; `practice/Puzzle*`, `gui/PuzzleDrill`, `RushDrill`,
   `GuessDrill`): a puzzle is a position of a real game with one good move (the next one 3+ points worse, or 2+ when 10%+
   of the win hangs on it) that KataGo's instinct and the human network at some rank miss; its rating is the rank where

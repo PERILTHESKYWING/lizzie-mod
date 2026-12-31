@@ -55,11 +55,7 @@ final class StudyHome {
             desk::boardTaken,
             hidden -> desk.hideSuggestions("think first", hidden),
             System::currentTimeMillis);
-    this.music =
-        new StudyMusic(
-            desk.settings(),
-            desk.game()::current,
-            () -> thinkFirst.isHolding() || desk.boardTaken());
+    this.music = new StudyMusic(desk, () -> thinkFirst.isHolding() || desk.boardTaken());
     this.myGames = new MyGamesHome(desk, panel, this::myGames);
     this.alerts = new LiveAlerts(desk, this::guess);
     this.ghosts = new GhostHome(desk, this::ghost);
