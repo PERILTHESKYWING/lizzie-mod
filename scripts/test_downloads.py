@@ -1,6 +1,7 @@
 import datetime
 import importlib.util
 import io
+import json
 import os
 import re
 import shutil
@@ -22,13 +23,19 @@ REPO = "PERILTHESKYWING/lizzie-mod"
 NAMES = [d.name for d in downloads.DOWNLOADS]
 
 
-def release(tag, published, names=NAMES, draft=False, commit="abc"):
+NEW = downloads.Made("new", "2026-12-31")
+OLD = downloads.Made("old", "2026-12-29")
+MACS = ["LizzieYzy-Mac-Apple-Chip.dmg", "LizzieYzy-Mac-Intel-Chip.dmg"]
+
+
+def release(tag, published, names=NAMES, draft=False, commit="abc", body=""):
     return {
+        "body": body,
         "tag_name": tag,
         "published_at": published,
         "draft": draft,
         "target_commitish": commit,
-        "assets": [{"name": n} for n in names],
+        "assets": [{"id": i, "name": n} for i, n in enumerate(names)],
     }
 
 
@@ -52,6 +59,12 @@ class FrontPageTest(unittest.TestCase):
             for url in re.findall(r"https://[^\s\"')>]*/releases/[^\s\"')>]*download/[^\s\"')>]*", text):
                 with self.subTest(page=page.name):
                     self.assertIn(url, known)
+
+
+def app_changed_since(*commits):
+    return mock.patch.object(
+        downloads, "changed_since", lambda c: ["src/main/java/A.java"] if c in commits else ["README.md"]
+    )
 
 
 class PlanTest(unittest.TestCase):
@@ -78,6 +91,59 @@ class PlanTest(unittest.TestCase):
         published = [release("lizzie-2026-12-28", "2026-12-28T00:00:00Z", NAMES[1:])]
         self.assertEqual("true", self.plan(published, [])["build"])
 
+    def test_a_first_run_packs_everything(self):
+        planned = self.plan([], None)
+        self.assertEqual(["windows", "mac-apple", "mac-intel", "linux"], json.loads(planned["parts"]))
+        self.assertEqual(["apple", "intel"], json.loads(planned["macs"]))
+
+    def test_later_runs_pack_only_what_is_still_missing(self):
+        files = {n: OLD if n in MACS else NEW for n in NAMES}
+        with app_changed_since("old"):
+            self.assertEqual(["mac-apple", "mac-intel"], downloads.parts_to_pack(files, "2026-12-31"))
+            self.assertEqual([], downloads.parts_to_pack({**files, **dict.fromkeys(MACS, NEW)}, "2026-12-31"))
+
+    def test_a_part_is_packed_once_a_day(self):
+        files = dict.fromkeys(NAMES, NEW)
+        with app_changed_since("new"):
+            self.assertEqual([], downloads.parts_to_pack(files, "2026-12-31"))
+            self.assertEqual(4, len(downloads.parts_to_pack(files, "2027-01-01")))
+
+    def test_nothing_to_pack_is_nothing_for_the_jobs(self):
+        planned = self.plan([release("lizzie-2026-12-28", "2026-12-28T00:00:00Z")], [])
+        self.assertEqual(("false", "[]", "[]"), (planned["build"], planned["parts"], planned["macs"]))
+
+    def test_a_download_that_waits_for_days_is_late(self):
+        files = {n: OLD if n in MACS else NEW for n in NAMES}
+        day = datetime.date(2027, 1, 4)
+        with app_changed_since("old"), mock.patch.object(downloads, "waiting_since") as since:
+            since.return_value = "2027-01-01"
+            self.assertEqual([], downloads.late(files, day))
+            since.return_value = "2026-12-31"
+            self.assertEqual(MACS, downloads.late(files, day))
+        with app_changed_since():
+            self.assertEqual([], downloads.late(files, day), "the app did not change")
+
+    def test_the_wait_starts_with_the_first_change_on_main(self):
+        with tempfile.TemporaryDirectory() as d:
+            def git(*args, day="2026-12-01"):
+                date = f"{day}T12:00:00Z"
+                who = {f"GIT_{w}_{k}": v for w in ("AUTHOR", "COMMITTER")
+                       for k, v in (("NAME", "a"), ("EMAIL", "a@b"), ("DATE", date))}
+                env = {**os.environ, **who}
+                return subprocess.check_output(["git", *args], cwd=d, env=env, text=True).strip()
+
+            git("init", "-q", "-b", "main")
+            git("commit", "-q", "--allow-empty", "-m", "packed")
+            packed = git("rev-parse", "HEAD")
+            git("checkout", "-q", "-b", "work")
+            git("commit", "-q", "--allow-empty", "-m", "written early", day="2026-12-02")
+            git("checkout", "-q", "main")
+            git("merge", "-q", "--no-ff", "-m", "merged late", "work", day="2026-12-20")
+            git("commit", "-q", "--allow-empty", "-m", "next", day="2026-12-22")
+            real = subprocess.run
+            with mock.patch.object(downloads.subprocess, "run", lambda *a, **k: real(*a, **k, cwd=d)):
+                self.assertEqual("2026-12-20", downloads.waiting_since(packed))
+
     def test_a_second_download_of_a_day_gets_a_number(self):
         day = datetime.date(2026, 12, 29)
         self.assertEqual(("lizzie-2026-12-29", 1), downloads.next_tag(day, []))
@@ -101,22 +167,80 @@ class PlanTest(unittest.TestCase):
 
 
 class CollectTest(unittest.TestCase):
-    def test_packages_get_their_public_names(self):
-        with tempfile.TemporaryDirectory() as d:
-            packed, ready = Path(d, "packed"), Path(d, "ready")
-            for i, download in enumerate(downloads.DOWNLOADS):
-                folder = packed / f"part-{i % 3}"
-                folder.mkdir(parents=True, exist_ok=True)
-                (folder / f"2026-12-29-{download.built}").write_text(download.name)
-            downloads.collect(packed, ready)
-            self.assertEqual(sorted(NAMES), sorted(p.name for p in ready.iterdir()))
-            for name in NAMES:
-                self.assertEqual(name, (ready / name).read_text())
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.packed, self.ready = Path(folder.name, "packed"), Path(folder.name, "ready")
 
-    def test_a_missing_package_stops_it(self):
-        with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(SystemExit):
-                downloads.collect(Path(d), Path(d, "ready"))
+    def pack(self, *parts):
+        for download in downloads.DOWNLOADS:
+            if download.part in parts:
+                folder = self.packed / f"download-{download.part}"
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / f"2026-12-29-{download.built}").write_text("new " + download.name)
+
+    def prepare(self, *published):
+        """The text of the release that is made next to the published ones."""
+        def gh(command, stdout, **_):
+            stdout.write(f"file {command[2].rsplit('/', 1)[1]}".encode())
+
+        with (
+            mock.patch.object(downloads, "gh_json", return_value=list(published)),
+            mock.patch.object(downloads.subprocess, "run", side_effect=gh),
+            app_changed_since("old"),
+        ):
+            return downloads.prepare(REPO, self.packed, self.ready, NEW)
+
+    def test_packages_get_their_public_names(self):
+        self.pack("windows", "mac-apple", "mac-intel", "linux")
+        text = self.prepare()
+        self.assertEqual(sorted(NAMES), sorted(p.name for p in self.ready.iterdir()))
+        for name in NAMES:
+            self.assertEqual("new " + name, (self.ready / name).read_text())
+        self.assertNotIn("Not new", text)
+
+    def test_without_a_mac_the_others_come_out_next_to_the_last_mac_file(self):
+        """2026-12-29: GitHub had no Mac for the job, and nobody got a new download."""
+        self.pack("windows", "mac-intel", "linux")
+        before = release("lizzie-2026-12-29", "2026-12-29T13:30:00Z", commit="old")
+        text = self.prepare(before)
+        mac = MACS[0]
+        for name in NAMES:
+            expected = f"file {NAMES.index(name)}" if name == mac else "new " + name
+            self.assertEqual(expected, (self.ready / name).read_text())
+        self.assertIn(f"Not new today: {mac}. ", text)
+        with app_changed_since("old"):
+            after = release("lizzie-2026-12-31", "2026-12-31T02:00:00Z", commit="new", body=text)
+            files = downloads.made(after)
+            self.assertEqual({**dict.fromkeys(NAMES, NEW), mac: OLD}, files)
+            self.assertEqual(["mac-apple"], downloads.parts_to_pack(files, "2026-12-31"))
+
+    def test_a_file_that_is_taken_over_twice_keeps_its_day(self):
+        self.pack("windows")
+        files = {n: OLD if n in MACS else NEW for n in NAMES}
+        with app_changed_since("old"):
+            body = downloads.notes(REPO, files).replace("\n", "\r\n")
+        text = self.prepare(release("lizzie-2026-12-30", "2026-12-30T00:00:00Z", commit="x", body=body))
+        self.assertIn(f"Not new today: {', '.join(MACS)}. ", text)
+
+    def test_without_a_new_package_there_is_no_release(self):
+        self.assertIsNone(self.prepare(release("lizzie-2026-12-29", "2026-12-29T13:30:00Z")))
+
+    def test_a_missing_package_without_an_earlier_one_stops_it(self):
+        self.pack("windows")
+        with self.assertRaises(SystemExit):
+            self.prepare()
+
+    def test_a_package_that_its_job_forgot_stops_it(self):
+        self.pack("windows", "linux", "mac-apple", "mac-intel")
+        next(self.packed.glob("download-windows/*opencl*")).unlink()
+        with self.assertRaises(SystemExit):
+            self.prepare(release("lizzie-2026-12-29", "2026-12-29T13:30:00Z"))
+
+    def test_the_jobs_pack_the_parts_that_are_planned(self):
+        jobs = (ROOT / ".github/workflows/downloads.yml").read_text(encoding="utf-8")
+        for part in downloads.PARTS.values():
+            self.assertTrue(f"parts), '{part}')" in jobs or part.startswith("mac-"), part)
 
     def test_the_packaging_scripts_still_give_these_names(self):
         scripts = "".join(
@@ -171,7 +295,8 @@ class CpuNetworkTest(unittest.TestCase):
 
 class NotesTest(unittest.TestCase):
     def test_the_release_says_which_file_is_for_whom(self):
-        text = downloads.notes(REPO, "abc")
+        with app_changed_since():
+            text = downloads.notes(REPO, dict.fromkeys(NAMES, NEW))
         for download in downloads.DOWNLOADS:
             self.assertIn(downloads.link(REPO, download), text)
 
