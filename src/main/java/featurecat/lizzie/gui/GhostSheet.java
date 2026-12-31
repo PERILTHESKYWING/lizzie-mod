@@ -17,6 +17,9 @@ import javax.swing.JScrollPane;
  * learns from, and whose openings it plays.
  */
 final class GhostSheet {
+  /** Of fewer moves than this, who guessed more of them is luck. */
+  private static final int GUESSES = 400;
+
   private static final String ABOVE_KEY = "ghost-above";
   private static final String MINE_KEY = "ghost-as-me";
   private static final String GAMES_KEY = "ghost-games";
@@ -184,7 +187,7 @@ final class GhostSheet {
     showMatch(style);
     learnt.setText(learnt(ghost));
     GhostMatch match = ghost.match();
-    guesses.setVisible(match.isKnown());
+    guesses.setVisible(match.moves() >= GUESSES);
     guesses.show(
         ghost.professional() ? StudyTexts.get("Study.ghost.pro") : ghost.level().label(),
         new double[] {match.usual()},

@@ -339,14 +339,24 @@ class GhostToolTest {
   }
 
   @Test
-  void theGhostIsShownNextToThePlayersOwnNumbers(@TempDir Path folder) throws Exception {
+  void whoGuessesMoreIsOnlySaidWhenItIsNotLuck(@TempDir Path folder) throws Exception {
     kifus();
     measured(folder, 240);
+    openGhost();
+    String said = edt(tool.sheet()::said);
+    assertTrue(said.contains("Counted on 240 of their moves."), said);
+    assertFalse(said.contains("Moves guessed"), said);
+  }
+
+  @Test
+  void theGhostIsShownNextToThePlayersOwnNumbers(@TempDir Path folder) throws Exception {
+    kifus();
+    measured(folder, 480);
     openGhost();
     GhostSheet sheet = tool.sheet();
     assertEquals("Exactly as strong as Ko Yose", edt(sheet::headline));
     String said = edt(sheet::said);
-    assertTrue(said.contains("Counted on 240 of their moves."), said);
+    assertTrue(said.contains("Counted on 480 of their moves."), said);
     assertTrue(said.contains("12 games"), said);
     assertTrue(said.contains("Moves guessed: 3d 50%, Ghost 60%"), said);
     assertTrue(said.contains("Ko Yose 1.20, Ghost 1.20"), said);
