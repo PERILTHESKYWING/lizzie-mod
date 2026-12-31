@@ -29,7 +29,7 @@ test('a page of games; games without a number are left out', async () => {
     return { ok: true, json: async () => ({ chesslist: [{ chessid: '17', blacknick: 'a', whitenick: 'b', blackdan: 20, whitedan: 17, movenum: 174, winner: 1, point: -1, starttime: '2026-11-12 10:26:24' }, {}] }) };
   };
   assert.deepEqual(await games('1 2'), [{ id: '17', date: '2026-11-12 10:26', black: 'a', white: 'b', blackRank: '3d', whiteRank: '1k', moves: 174, result: 'B+R' }]);
-  assert.match(asked[0], /dstuid=1%202&type=1&lastcode=0/);
+  assert.match(asked[0], /dstuid=1%202&type=1&lastCode=0/);
   assert.equal(read({ chessid: 5 }).black, '?');
 });
 

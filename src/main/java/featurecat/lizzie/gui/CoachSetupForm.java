@@ -1,5 +1,6 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.opponent.OpponentStyle;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlTrainingConfig;
@@ -69,7 +70,7 @@ final class CoachSetupForm extends JPanel {
   private final double evenKomi;
   private final double currentKomi;
   private final List<OpponentStyle> styles;
-  private final CoachLevel ghostWanted;
+  private final boolean ghostWanted;
   private TrainingMode mode = TrainingMode.LIVE_FEEDBACK;
   private int handicap;
   private int evenGameColor = -1; // the colour chosen before a handicap made it Black
@@ -129,7 +130,7 @@ final class CoachSetupForm extends JPanel {
             t("HumanSlTraining.style", "Playing style"),
             styles.stream().map(choice -> OpponentStyleText.name(text, choice)).toList(),
             styles.stream().map(choice -> CoachSetupWidgets.Segmented.Dot.NONE).toList(),
-            index -> repaint());
+            index -> styleChanged());
     for (TrainingMode choice : TrainingMode.CHOICES) {
       String[] label = choice.label();
       String[] description = description(choice);
@@ -216,10 +217,7 @@ final class CoachSetupForm extends JPanel {
     pace.select(config.pace.ordinal(), false);
     handicap = Math.max(0, Math.min(maxHandicap, config.handicap));
     more = moreVisible;
-    if (ghostWanted != null) {
-      style.select(styles.size() - 1, false);
-      slider.setValue(ghostWanted.ordinal(), false);
-    }
+    if (ghostWanted) style.select(styles.size() - 1, false);
     updateMoreControls();
     repaint();
   }
@@ -290,6 +288,26 @@ final class CoachSetupForm extends JPanel {
     clawdSetting.setOn(clawd.isOn());
   }
 
+  private void styleChanged() {
+    showRanks();
+    repaint();
+  }
+
+  /** The chosen opponent's own strength, or null when it is as strong as the slider says. */
+  private GhostStyle ghost() {
+    return style.selected() >= 0 && styles.get(style.selected()) instanceof GhostStyle ghost
+        ? ghost
+        : null;
+  }
+
+  private void showRanks() {
+    boolean ranks = ghost() == null;
+    rankTable.setVisible(ranks);
+    weaker.setVisible(ranks);
+    slider.setVisible(ranks);
+    stronger.setVisible(ranks);
+  }
+
   private void rankChanged() {
     weaker.setEnabled(isEnabled() && slider.value() > 0);
     stronger.setEnabled(isEnabled() && slider.value() < CoachLevel.values().length - 1);
@@ -338,6 +356,7 @@ final class CoachSetupForm extends JPanel {
       evenGameColor = -1;
     }
     slider.setEnabled(enabled);
+    showRanks();
     rankChanged();
   }
 
@@ -376,9 +395,10 @@ final class CoachSetupForm extends JPanel {
     }
   }
 
-  /** The opponent the slider points at. */
+  /** The opponent the slider points at, or the one nearest to the ghost. */
   CoachLevel level() {
-    return CoachLevel.at(slider.value());
+    GhostStyle ghost = ghost();
+    return ghost == null ? CoachLevel.at(slider.value()) : ghost.strength().level();
   }
 
   private String styleHint() {
@@ -486,25 +506,8 @@ final class CoachSetupForm extends JPanel {
       CoachSetupWidgets.Palette p = CoachSetupWidgets.Palette.current();
       int width = getWidth();
       sectionLabel(g, t("HumanSlTraining.strength", "Opponent strength"), 0, strengthTop);
-      String rank = CoachLevelText.fox(text, level());
-      g.setFont(CoachSetupWidgets.font(rank, Font.BOLD, 34f));
-      FontMetrics big = g.getFontMetrics();
-      int baseline = strengthTop + LABEL + 10 + big.getAscent() - 2;
-      g.setColor(p.text());
-      g.drawString(rank, 0, baseline);
-      String detail = CoachLevelText.detail(text, level());
-      g.setFont(CoachSetupWidgets.font(detail, Font.PLAIN, 14f));
-      g.setColor(p.muted());
-      g.drawString(detail, big.stringWidth(rank) + 12, baseline);
-      int ticksTop = strengthTop + LABEL + 10 + RANK_TEXT + 10 + 44 - 4;
-      for (int tick : slider.ticks()) {
-        String label = CoachLevel.at(tick).fox();
-        g.setFont(CoachSetupWidgets.font(label, Font.PLAIN, 12f));
-        FontMetrics small = g.getFontMetrics();
-        int x = slider.getX() + slider.xOf(tick) - small.stringWidth(label) / 2;
-        g.setColor(p.faint());
-        g.drawString(label, x, ticksTop + small.getAscent());
-      }
+      if (ghost() == null) paintRank(g, p);
+      else paintGhost(g, p, ghost());
       sectionLabel(g, t("HumanSlTraining.style", "Playing style"), 0, styleTop);
       String styleHint = styleHint();
       g.setFont(CoachSetupWidgets.font(styleHint, Font.PLAIN, 12.5f));
@@ -580,6 +583,50 @@ final class CoachSetupForm extends JPanel {
       }
     } finally {
       g.dispose();
+    }
+  }
+
+  private void paintRank(Graphics2D g, CoachSetupWidgets.Palette p) {
+    String rank = CoachLevelText.fox(text, level());
+    g.setFont(CoachSetupWidgets.font(rank, Font.BOLD, 34f));
+    FontMetrics big = g.getFontMetrics();
+    int baseline = strengthTop + LABEL + 10 + big.getAscent() - 2;
+    g.setColor(p.text());
+    g.drawString(rank, 0, baseline);
+    String detail = CoachLevelText.detail(text, level());
+    g.setFont(CoachSetupWidgets.font(detail, Font.PLAIN, 14f));
+    g.setColor(p.muted());
+    g.drawString(detail, big.stringWidth(rank) + 12, baseline);
+    int ticksTop = strengthTop + LABEL + 10 + RANK_TEXT + 10 + 44 - 4;
+    for (int tick : slider.ticks()) {
+      String label = CoachLevel.at(tick).fox();
+      g.setFont(CoachSetupWidgets.font(label, Font.PLAIN, 12f));
+      FontMetrics small = g.getFontMetrics();
+      int x = slider.getX() + slider.xOf(tick) - small.stringWidth(label) / 2;
+      g.setColor(p.faint());
+      g.drawString(label, x, ticksTop + small.getAscent());
+    }
+  }
+
+  /** In the place of the ranks: a ghost is as strong as its player, whatever their rank is. */
+  private void paintGhost(Graphics2D g, CoachSetupWidgets.Palette p, GhostStyle ghost) {
+    String strength = GhostSheet.headline(ghost);
+    float size = 30f;
+    g.setFont(CoachSetupWidgets.font(strength, Font.BOLD, size));
+    while (size > 20f && g.getFontMetrics().stringWidth(strength) > getWidth()) {
+      g.setFont(CoachSetupWidgets.font(strength, Font.BOLD, --size));
+    }
+    int top = strengthTop + LABEL + 10;
+    g.setColor(p.text());
+    g.drawString(strength, 0, top + g.getFontMetrics().getAscent());
+    String found = GhostSheet.found(ghost);
+    g.setFont(CoachSetupWidgets.font(found, Font.PLAIN, 16f));
+    FontMetrics metrics = g.getFontMetrics();
+    top += RANK_TEXT + 10;
+    g.setColor(p.muted());
+    for (String line : CoachPaint.wrap(found, metrics, getWidth())) {
+      g.drawString(line, 0, top + metrics.getAscent());
+      top += metrics.getHeight() + 2;
     }
   }
 

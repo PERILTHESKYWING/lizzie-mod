@@ -179,6 +179,7 @@ class HumanSlChosenMoveTest {
         "rank_3d",
         60,
         lambda,
+        null,
         0.5,
         2.0,
         temperature,

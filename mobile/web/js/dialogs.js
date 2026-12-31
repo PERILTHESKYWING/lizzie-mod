@@ -16,7 +16,7 @@ export function howLong(ms) {
 
 /**
  * Opponent, colour, board, handicap, komi and rules.
- * @param coach what the AI Coach offers: {levels, styles, modes, usual}
+ * @param coach what the AI Coach offers: {levels, styles, modes, usual, ghostPlays: how strong the ghost is, in words}
  * @param going leaves out what a running game has
  * @param wish what is chosen at first instead of the last game's
  */
@@ -32,7 +32,10 @@ export function newGame(coach, { going = false, wish = {} } = {}) {
   }));
   const style = field('Style', select(coach.styles.map((s) => [s.id, s.name]), o.style, (v) => {
     o.style = v;
+    fit();
   }));
+  /* a ghost is as strong as its player, not as a level */
+  const strength = row('Level', el('b', {}, coach.ghostPlays || ''));
   const mode = field('Mode', select(coach.modes.map((m) => [m.id, m.name]), o.mode, (v) => {
     o.mode = v;
   }));
@@ -43,7 +46,10 @@ export function newGame(coach, { going = false, wish = {} } = {}) {
     o.colour = v;
   }));
   const fit = () => {
-    level.hidden = style.hidden = mode.hidden = o.kind !== 'human';
+    const ghost = o.style === 'ghost' && !!coach.ghostPlays;
+    style.hidden = mode.hidden = o.kind !== 'human';
+    level.hidden = style.hidden || ghost;
+    strength.hidden = style.hidden || !ghost;
     visits.hidden = o.kind !== 'katago';
     colour.hidden = o.kind === 'none';
   };
@@ -54,7 +60,7 @@ export function newGame(coach, { going = false, wish = {} } = {}) {
     row('Opponent', segments(kinds, o.kind, (v) => {
       o.kind = v;
       fit();
-    })), level, style, mode, visits, colour,
+    })), level, strength, style, mode, visits, colour,
   ];
   if (!going) {
     body.push(

@@ -65,10 +65,7 @@ public final class MyGames implements AutoCloseable {
   static final int NEWEST = 5;
 
   /** So many games in all are kept to learn the player's habits from; the older ones unanalysed. */
-  static final int REMEMBERED = 60;
-
-  /** With this many games known, usable or not, it stops looking for older ones. */
-  private static final int LOOKED_AT = 3 * REMEMBERED;
+  static final int REMEMBERED = 2000;
 
   private static final int SHORTEST = 30;
   private static final Logger LOG = LoggerFactory.getLogger(MyGames.class);
@@ -80,6 +77,7 @@ public final class MyGames implements AutoCloseable {
   private final Duration first;
   private final Duration every;
   private final Duration pause;
+  private final int remembered;
   private final ScheduledExecutorService thread =
       Executors.newSingleThreadScheduledExecutor(
           r -> {
@@ -125,13 +123,22 @@ public final class MyGames implements AutoCloseable {
   private boolean cutOff;
 
   public MyGames(Path folder, OpeningImporter.FoxSource source, StudyEngine engine) {
+    this(folder, source, engine, REMEMBERED);
+  }
+
+  /**
+   * @param remembered so many games in all are kept, where there is little room
+   */
+  public MyGames(
+      Path folder, OpeningImporter.FoxSource source, StudyEngine engine, int remembered) {
     this(
         folder,
         source,
         engine,
         Duration.ofSeconds(20),
         Duration.ofMinutes(4),
-        Duration.ofSeconds(1));
+        Duration.ofSeconds(1),
+        remembered);
   }
 
   MyGames(
@@ -140,7 +147,8 @@ public final class MyGames implements AutoCloseable {
       StudyEngine engine,
       Duration first,
       Duration every,
-      Duration pause) {
+      Duration pause,
+      int remembered) {
     this.folder = folder;
     this.list = folder.resolve("games.jsonl");
     this.source = source;
@@ -148,6 +156,7 @@ public final class MyGames implements AutoCloseable {
     this.first = first;
     this.every = every;
     this.pause = pause;
+    this.remembered = remembered;
     load();
   }
 
@@ -351,9 +360,10 @@ public final class MyGames implements AutoCloseable {
     String name;
     synchronized (this) {
       name = account;
-      if (uid.isEmpty() || all().size() >= REMEMBERED) return;
+      if (uid.isEmpty() || all().size() >= remembered) return;
+      // Usable or not, so many are known: the rest is no better.
       if (games.values().stream().filter(g -> g.account().equalsIgnoreCase(name)).count()
-          >= LOOKED_AT) {
+          >= 3L * remembered) {
         return;
       }
     }

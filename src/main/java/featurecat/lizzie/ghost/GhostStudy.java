@@ -45,7 +45,7 @@ public final class GhostStudy {
   }
 
   public CompletableFuture<Compared> compare(Ghost ghost, StudyMove move, StudyEngine.Job job) {
-    return lens.view(move.before(), ghost.rank().profile(), job)
+    return lens.view(move.before(), ghost.profile(), job)
         .thenCompose(
             view -> {
               Ghost.Guess guess =

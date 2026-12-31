@@ -80,7 +80,7 @@ class CoachSetupFormTest {
         new CoachSetupForm(
             (key, fallback) -> fallback,
             new CoachSetupContext(
-                true, 7.5, 6.5, 9, new ClawdSetting(() -> null), OpponentStyles.ALL, null),
+                true, 7.5, 6.5, 9, new ClawdSetting(() -> null), OpponentStyles.ALL, false),
             resizes::incrementAndGet);
     assertEquals(7.5, form.config().komi);
 

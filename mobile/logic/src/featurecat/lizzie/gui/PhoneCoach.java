@@ -22,6 +22,8 @@ import featurecat.lizzie.training.HumanSlPlaySettings;
 import featurecat.lizzie.training.HumanThinkTime;
 import featurecat.lizzie.training.MoveFeedback;
 import featurecat.lizzie.training.MoveVerdict;
+import featurecat.lizzie.training.OwnStrength;
+import featurecat.lizzie.training.PlayStrength;
 import featurecat.lizzie.training.PositionReview;
 import featurecat.lizzie.training.TrainingMode;
 import featurecat.lizzie.util.Utils;
@@ -54,6 +56,14 @@ public final class PhoneCoach implements CoachGame {
   private final PhoneDesk desk;
   private final Page page;
   private final CoachLevel level;
+
+  /** The ghost's own strength at the start of the game; null for one of the coach's levels. */
+  private final PlayStrength strength;
+
+  /** The same as the page keeps it, with the ghost's other settings; null as well. */
+  private final JSONObject begun;
+
+
   private final TrainingMode mode;
   private final boolean humanBlack;
   private final int handicap;
@@ -100,6 +110,8 @@ public final class PhoneCoach implements CoachGame {
             ? new PhoneReviewer(this::review, this::inGame, this::reviewChanged)
             : null;
     if (reviewer != null && kept != null) CoachRecord.read(kept.optJSONArray("moves"), reviewer);
+    begun = options.optJSONObject("strength");
+    strength = begun == null ? null : PlayStrength.read(begun);
     style = style(options.optString("style"), options.optString("ghost"));
   }
 
@@ -119,13 +131,14 @@ public final class PhoneCoach implements CoachGame {
     }
     GhostStyle made = PhoneStudy.ghost();
     if (made != null && made.ghost().name().equals(name)) {
-      return CompletableFuture.completedFuture(made);
+      return CompletableFuture.completedFuture(keeping(made));
     }
     /* the app was closed since: the ghost learns its games again */
     GhostMaker maker = desk.ghosts();
+    CompletableFuture<Ghost> mine = maker.own(List.of(), desk.settings().rank());
     CompletableFuture<Ghost> again =
         name.isEmpty()
-            ? maker.own(List.of(), desk.settings().rank())
+            ? mine
             : maker
                 .players()
                 .thenCompose(
@@ -136,8 +149,19 @@ public final class PhoneCoach implements CoachGame {
                                 .findFirst()
                                 .orElseThrow(),
                             List.of()));
-    return again.handle(
-        (ghost, failure) -> failure == null ? new GhostStyle(ghost) : OpponentStyles.NATURAL);
+    JSONObject was = begun == null ? new JSONObject() : begun;
+    int above = was.optInt("above");
+    boolean openings = was.optBoolean("openings", true);
+    return again
+        .thenCombine(
+            was.optBoolean("mine") ? mine : again,
+            (ghost, like) -> (OpponentStyle) keeping(new GhostStyle(ghost, like, above, openings)))
+        .exceptionally(failure -> OpponentStyles.NATURAL);
+  }
+
+  /** A game goes on as it began; one from before ghosts had a strength of their own has none. */
+  private GhostStyle keeping(GhostStyle ghost) {
+    return strength == null ? ghost : ghost.keeping(strength);
   }
 
   // The page's side
@@ -200,8 +224,20 @@ public final class PhoneCoach implements CoachGame {
         .put("modes", modes)
         .put("usual", CoachLevel.DEFAULT.name())
         .putOpt("ghost", ghost == null ? null : ghost.ghost().name())
-        .putOpt("ghostLevel", ghost == null ? null : GhostHome.level(ghost.ghost()).name())
+        .putOpt("ghostLevel", ghost == null ? null : ghost.strength().level().name())
+        .putOpt("ghostStrength", ghost == null ? null : settings(ghost))
+        .putOpt("ghostPlays", ghost == null ? null : GhostSheet.headline(ghost))
         .toString();
+  }
+
+  /** What a game against the ghost has to keep, so that it goes on as it began. */
+  private static JSONObject settings(GhostStyle ghost) {
+    return ghost
+        .strength()
+        .json()
+        .put("above", ghost.above())
+        .put("openings", ghost.playsOpenings())
+        .put("mine", ghost.like().own());
   }
 
   /** The game stands at {@code node}, where the player is to move. */
@@ -243,8 +279,9 @@ public final class PhoneCoach implements CoachGame {
     g.style
         .thenCompose(
             style -> {
-              HumanSlPlaySettings play = g.level.play().inStyle(style).givingHandicap(g.handicap);
-              return new PhoneOpponent(g.asker(play), play).choose(position);
+              HumanSlPlaySettings play =
+                  OwnStrength.play(g.level, style).givingHandicap(g.handicap);
+              return new PhoneOpponent(g.asker(play, style), play).choose(position);
             })
         .whenComplete(
             (choice, failure) -> {
@@ -410,7 +447,7 @@ public final class PhoneCoach implements CoachGame {
 
   // The engine
 
-  private PhoneOpponent.Engine asker(HumanSlPlaySettings play) {
+  private PhoneOpponent.Engine asker(HumanSlPlaySettings play, OpponentStyle style) {
     return new PhoneOpponent.Engine() {
       @Override
       public CompletableFuture<JSONObject> search(BoardHistoryNode position) {
@@ -419,6 +456,8 @@ public final class PhoneCoach implements CoachGame {
             new JSONObject()
                 .put("do", "turn")
                 .put("level", level.name())
+                .putOpt(
+                    "strength", style instanceof OwnStrength own ? own.strength().json() : null)
                 .put("handicap", handicap));
       }
 
@@ -475,19 +514,14 @@ public final class PhoneCoach implements CoachGame {
         .orElse("pass");
   }
 
-  OpponentStyle opponent() {
+  @Override
+  public OpponentStyle opponent() {
     return style.getNow(OpponentStyles.NATURAL);
   }
 
   @Override
   public String opponentLabel() {
     return CoachLevelText.fox(PhoneCoach::text, level);
-  }
-
-  @Override
-  public String opponentStyle() {
-    OpponentStyle now = opponent();
-    return now == OpponentStyles.NATURAL ? null : OpponentStyleText.name(PhoneCoach::text, now);
   }
 
   @Override

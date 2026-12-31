@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.explorer.PlayedGame;
 import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -54,6 +56,22 @@ class StudyQueryTest {
     assertFalse(start.json().getJSONObject("overrideSettings").has("humanSLProfile"));
     assertEquals(0, start.before(1).moveCount());
     assertEquals(0, start.before(9).moveCount());
+  }
+
+  @Test
+  void aWholeGameKeepsItsRulesAndWhoPlayedEachMove() {
+    PlayedGame game =
+        PlayedGame.read(
+            "g",
+            new GameMetadata("", "", "", "", "", "", "", "", "", 19, 19, "Japanese", 6.5, 0, ""),
+            "(;SZ[19]KM[6.5]RU[Japanese];B[pd];W[dp];W[pp];B[])");
+    JSONObject json = StudyQuery.of(game).json();
+    assertEquals("japanese", json.getString("rules"));
+    assertEquals(6.5, json.getDouble("komi"));
+    assertEquals(
+        "[[\"B\",\"Q16\"],[\"W\",\"D4\"],[\"W\",\"Q4\"],[\"B\",\"pass\"]]",
+        json.getJSONArray("moves").toString());
+    assertEquals(2, StudyQuery.of(game).upTo(2).moveCount());
   }
 
   @Test

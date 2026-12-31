@@ -11,7 +11,6 @@ import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryList;
 import featurecat.lizzie.rules.HandicapPoints;
 import featurecat.lizzie.rules.Stone;
-import featurecat.lizzie.training.CoachLevel;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,7 +20,7 @@ import java.util.List;
  * What the AI Coach setup takes from the main window: whether its board has a position to start
  * from, the komi of a new even game and of the game on it, the most handicap stones its size takes,
  * whether Clawd shows in the panel, and the playing styles to choose from. With {@code ghostWanted}
- * the sheet opens on the last style, a ghost, at that strength.
+ * the sheet opens on the last style, a ghost.
  */
 record CoachSetupContext(
     boolean fromCurrentAvailable,
@@ -30,14 +29,14 @@ record CoachSetupContext(
     int maxHandicap,
     ClawdSetting clawd,
     List<OpponentStyle> styles,
-    CoachLevel ghostWanted) {
+    boolean ghostWanted) {
   CoachSetupContext(boolean fromCurrentAvailable, double evenKomi) {
     this(fromCurrentAvailable, evenKomi, 9, new ClawdSetting(() -> null));
   }
 
   CoachSetupContext(
       boolean fromCurrentAvailable, double evenKomi, int maxHandicap, ClawdSetting clawd) {
-    this(fromCurrentAvailable, evenKomi, maxHandicap, clawd, OpponentStyles.ALL, null);
+    this(fromCurrentAvailable, evenKomi, maxHandicap, clawd, OpponentStyles.ALL, false);
   }
 
   CoachSetupContext(
@@ -46,7 +45,7 @@ record CoachSetupContext(
       int maxHandicap,
       ClawdSetting clawd,
       List<OpponentStyle> styles,
-      CoachLevel ghostWanted) {
+      boolean ghostWanted) {
     this(fromCurrentAvailable, evenKomi, evenKomi, maxHandicap, clawd, styles, ghostWanted);
   }
 
@@ -66,7 +65,7 @@ record CoachSetupContext(
         HandicapPoints.most(Board.boardWidth, Board.boardHeight),
         new ClawdSetting(() -> config),
         withGhost(ghost),
-        wanted ? GhostHome.level(ghost.ghost()) : null);
+        wanted);
   }
 
   /** Moves, or stones that were set up: a problem or a handicap game can be played from too. */

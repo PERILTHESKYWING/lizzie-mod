@@ -55,6 +55,13 @@ final class HumanSlChosenMove {
       int boardWidth,
       int boardHeight,
       double randomValue) {
+    int index = sampleIndex(odds(weights, play, moveNumber, boardWidth, boardHeight), randomValue);
+    return index < 0 ? null : moves.get(index);
+  }
+
+  /** The odds of {@link #draw}: the weights at the temperature of the move number, adding to 1. */
+  static double[] odds(
+      double[] weights, HumanSlPlaySettings play, int moveNumber, int boardWidth, int boardHeight) {
     double temperature =
         interpolateEarly(
             moveNumber,
@@ -63,10 +70,15 @@ final class HumanSlChosenMove {
             HumanSlPlaySettings.TEMPERATURE_HALFLIFE,
             play.temperatureEarly(),
             play.temperature());
-    int index =
-        sampleIndex(
-            temperatureWeights(weights, temperature, play.temperatureOnlyBelowProb()), randomValue);
-    return index < 0 ? null : moves.get(index);
+    double[] odds = temperatureWeights(weights, temperature, play.temperatureOnlyBelowProb());
+    double sum = 0.0;
+    for (double each : odds) {
+      sum += each;
+    }
+    for (int i = 0; i < odds.length && sum > 0.0; i++) {
+      odds[i] /= sum;
+    }
+    return odds;
   }
 
   /**

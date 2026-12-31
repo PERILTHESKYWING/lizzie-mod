@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
  *     player of 3 dan who gives a handicap to a 1 kyu
  * @param maxVisits KataGo's visits per move
  * @param piklLambda utility a move may lose before its human odds are cut to a third
+ * @param reading the lambda of each part of the game, or null when it is the same in all of them
  * @param rootExploreWeightless share of root visits spent on human moves, {@code
  *     humanSLRootExploreProbWeightless}
  * @param cpuctPermanent how far human moves are explored whatever they lose, {@code
@@ -40,6 +41,7 @@ public record HumanSlPlaySettings(
     String profile,
     int maxVisits,
     double piklLambda,
+    Reading reading,
     double rootExploreWeightless,
     double cpuctPermanent,
     double temperatureEarly,
@@ -71,21 +73,41 @@ public record HumanSlPlaySettings(
    */
   static HumanSlPlaySettings person(String profile) {
     return new HumanSlPlaySettings(
-        profile, 80, 2.0, 0.5, 2.0, 0.85, 0.70, 0.01, 0.1, 0.3, 1, OpponentStyles.NATURAL);
+        profile, 80, 2.0, null, 0.5, 2.0, 0.85, 0.70, 0.01, 0.1, 0.3, 1, OpponentStyles.NATURAL);
   }
 
   /** A level above 9 dan, with the values of gtp_human9d_search_example.cfg's family. */
   static HumanSlPlaySettings beyond(String profile) {
     return new HumanSlPlaySettings(
-        profile, 100, 0.95, 0.8, 5.0, 0.70, 0.40, 1.0, 0.5, 0.5, 1, OpponentStyles.NATURAL);
+        profile, 100, 0.95, null, 0.8, 5.0, 0.70, 0.40, 1.0, 0.5, 0.5, 1, OpponentStyles.NATURAL);
   }
 
   HumanSlPlaySettings visits(int value) {
     return changed(draft -> draft.maxVisits = value);
   }
 
-  HumanSlPlaySettings pikl(double value) {
-    return changed(draft -> draft.piklLambda = value);
+  /** The same with another lambda. */
+  public HumanSlPlaySettings pikl(double value) {
+    return changed(
+        draft -> {
+          draft.piklLambda = value;
+          draft.reading = null;
+        });
+  }
+
+  /** The same with a lambda for each part of the game. */
+  HumanSlPlaySettings reading(Reading value) {
+    if (value.isEven()) return pikl(value.usual());
+    return changed(
+        draft -> {
+          draft.piklLambda = value.usual();
+          draft.reading = value;
+        });
+  }
+
+  /** The settings for the move with this number, counted from 1. */
+  public HumanSlPlaySettings at(int move) {
+    return reading == null ? this : pikl(reading.at(move));
   }
 
   HumanSlPlaySettings explore(double rootWeightless, double permanent) {
@@ -176,6 +198,7 @@ public record HumanSlPlaySettings(
         draft.profile,
         draft.maxVisits,
         draft.piklLambda,
+        draft.reading,
         draft.rootExploreWeightless,
         draft.cpuctPermanent,
         temperatureEarly,
@@ -192,6 +215,7 @@ public record HumanSlPlaySettings(
     private String profile;
     private int maxVisits;
     private double piklLambda;
+    private Reading reading;
     private double rootExploreWeightless;
     private double cpuctPermanent;
     private int moveTimeFactor;
@@ -201,6 +225,7 @@ public record HumanSlPlaySettings(
       profile = from.profile;
       maxVisits = from.maxVisits;
       piklLambda = from.piklLambda;
+      reading = from.reading;
       rootExploreWeightless = from.rootExploreWeightless;
       cpuctPermanent = from.cpuctPermanent;
       moveTimeFactor = from.moveTimeFactor;

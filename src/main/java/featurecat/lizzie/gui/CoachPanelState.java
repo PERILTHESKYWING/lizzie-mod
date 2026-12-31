@@ -1,5 +1,8 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.ghost.GhostStyle;
+import featurecat.lizzie.opponent.OpponentStyle;
+import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.training.GameResult;
 import featurecat.lizzie.training.MoveFeedback;
 import featurecat.lizzie.training.MoveVerdict;
@@ -173,7 +176,9 @@ record CoachPanelState(
     boolean over = game.isGameOver();
     JudgedMoves reviewer = game.judgedMoves();
     return new CoachPanelState(
-        MessageFormat.format(text.apply("CoachPanel.opponent", "{0} AI"), opponent),
+        game.opponent() instanceof GhostStyle ghost
+            ? GhostTool.name(ghost.ghost())
+            : MessageFormat.format(text.apply("CoachPanel.opponent", "{0} AI"), opponent),
         (humanBlack
                 ? text.apply("CoachPanel.aiWhite", "Plays White")
                 : text.apply("CoachPanel.aiBlack", "Plays Black"))
@@ -200,11 +205,12 @@ record CoachPanelState(
         reviewer == null ? null : history(reviewer, over, text));
   }
 
-  /** How it plays: its style, or when that is natural, like a player of the rank. */
+  /** How it plays: its style, or when that is natural, like a player of the rank or its own. */
   private static String character(CoachGame game, String opponent, BinaryOperator<String> text) {
-    String style = game.opponentStyle();
-    return style != null
-        ? style
+    OpponentStyle style = game.opponent();
+    if (style instanceof GhostStyle ghost) return GhostSheet.headline(ghost);
+    return style != OpponentStyles.NATURAL
+        ? OpponentStyleText.name(text, style)
         : MessageFormat.format(
             text.apply("CoachPanel.imitates", "Plays like a {0} player"), opponent);
   }

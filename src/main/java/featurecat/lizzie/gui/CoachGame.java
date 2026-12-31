@@ -1,15 +1,16 @@
 package featurecat.lizzie.gui;
 
+import featurecat.lizzie.opponent.OpponentStyle;
 import featurecat.lizzie.training.GameResult;
 import featurecat.lizzie.training.TrainingMode;
 
 /** A coaching game as {@link CoachPanelState} reads it, on the event thread. */
 interface CoachGame {
-  /** What the opponent is called, such as "Fox 3D". */
+  /** The opponent's rank, such as "Fox 3D"; the nearest one for a ghost. */
   String opponentLabel();
 
-  /** The name of the opponent's style, or null when it plays like its rank. */
-  String opponentStyle();
+  /** The character the opponent plays with. */
+  OpponentStyle opponent();
 
   boolean humanPlaysBlack();
 

@@ -109,8 +109,12 @@ takes moves that lose up to 3.5 points if they leave such a position. The questi
 and only when the first search was quick; a slow computer plays on without them.
 
 **分身** (Ghost) appears once a ghost was made in Train → Your ghost. It plays like one player: the
-odds of each move are weighed by that player's openings, corners and shapes (`ghost/PlayerHabits`),
-at the level nearest to their rank.
+odds of each move are weighed by that player's openings, corners and shapes (`ghost/PlayerHabits`).
+It has no level: its lambda is the one at which it loses as many points a move as the player does in
+their own games, for opening, middle game and endgame each (`ghost/GhostMatch`, `PlayStrength`). On
+127 positions of five professionals the player lost 0.69 ± 0.20 points a move and the ghost 1.05 when
+it played blindly, 0.98 at the lambda of a rank (2), 0.73 at 0.35 and 0.21 at 0.01, so whatever a
+player's strength is, some lambda has it.
 
 A new style is a class of its own and one line in `OpponentStyles`, plus its two texts.
 

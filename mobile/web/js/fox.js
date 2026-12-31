@@ -54,7 +54,7 @@ export function read(game) {
 /** One page of an account's games; pass the last game's id for the next page. */
 export async function games(uid, after = '0') {
   const id = encodeURIComponent(uid);
-  const json = await ask(`YHWQFetchChessList?srcuid=0&dstuid=${id}&type=1&lastcode=${encodeURIComponent(after)}&searchkey=&uin=${id}`);
+  const json = await ask(`YHWQFetchChessList?srcuid=0&dstuid=${id}&type=1&lastCode=${encodeURIComponent(after)}&searchkey=&uin=${id}`);
   return (json.chesslist || []).filter((g) => g && g.chessid).map(read);
 }
 

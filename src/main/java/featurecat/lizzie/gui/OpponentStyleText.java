@@ -26,7 +26,7 @@ final class OpponentStyleText {
 
   static String hint(BinaryOperator<String> text, OpponentStyle style) {
     if (style instanceof GhostStyle ghost) {
-      return GhostTool.name(ghost.ghost()) + " \u00b7 " + GhostTool.learnt(ghost.ghost());
+      return GhostTool.name(ghost.ghost()) + " \u00b7 " + GhostSheet.learnt(ghost.ghost());
     }
     return text.apply("HumanSlTraining.style." + style.id() + ".hint", english(style)[1]);
   }

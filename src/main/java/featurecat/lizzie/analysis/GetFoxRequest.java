@@ -192,7 +192,12 @@ public class GetFoxRequest {
     return ids;
   }
 
-  /** Like {@link #gameIds}, with each game's start time. Blocking. */
+  /**
+   * Like {@link #gameIds}, with each game's start time. Blocking.
+   *
+   * <p>Fox only goes past the newest 100 games for {@code lastCode}: spelt {@code lastcode}, which
+   * its own page once used, every page is the first one again.
+   */
   public java.util.List<ListedGame> gameList(String uid, String lastCode) {
     JSONObject json = new JSONObject(fetchChessList(uid, lastCode));
     int result = json.has("result") ? json.optInt("result", -1) : json.optInt("errcode", 0);
@@ -229,7 +234,7 @@ public class GetFoxRequest {
         BASE_URL
             + "/YHWQFetchChessList?srcuid=0&dstuid="
             + url(uid)
-            + "&type=1&lastcode="
+            + "&type=1&lastCode="
             + url(lastCode)
             + "&searchkey=&uin="
             + url(uid));

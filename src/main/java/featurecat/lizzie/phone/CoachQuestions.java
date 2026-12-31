@@ -3,6 +3,7 @@ package featurecat.lizzie.phone;
 import featurecat.lizzie.study.StudyQuery;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlPlaySettings;
+import featurecat.lizzie.training.PlayStrength;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONArray;
@@ -31,11 +32,16 @@ final class CoachQuestions {
 
   private CoachQuestions() {}
 
-  /** The search of a turn of {@code level}, which gives {@code handicap} stones. */
+  /**
+   * The search of a turn of {@code level}, which gives {@code handicap} stones. A ghost says its
+   * own {@code strength}, and its level for computers that know nothing of that.
+   */
   static StudyQuery turn(StudyQuery position, JSONObject question) {
     CoachLevel level = CoachLevel.named(question.getString("level"), null);
     if (level == null) throw new IllegalArgumentException("level");
-    HumanSlPlaySettings play = level.play().givingHandicap(question.optInt("handicap"));
+    JSONObject own = question.optJSONObject("strength");
+    HumanSlPlaySettings play = own == null ? level.play() : PlayStrength.read(own).play();
+    play = play.givingHandicap(question.optInt("handicap"));
     return with(position.visits(play.maxVisits()).policy(), play.searchOverrides());
   }
 
