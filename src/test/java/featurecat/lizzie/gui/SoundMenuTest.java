@@ -62,6 +62,17 @@ class SoundMenuTest {
     open(settings);
     assertFalse(all.getState());
     assertFalse(song.getState());
+
+    all.doClick();
+    switched.look();
+    open(settings);
+    assertTrue(all.getState());
+    assertFalse(song.getState(), "the sounds come back without the music");
+    assertFalse(music.isOn());
+    config.playSound = false; // as after a replay of moves that broke off
+    open(settings);
+    assertTrue(config.playSound);
+    SoundSwitch.turn(config, false);
     assertEquals(2, settings.getItemCount());
   }
 

@@ -70,11 +70,6 @@ class StudyMusicTest {
     StudyMusic again = new StudyMusic(desk, () -> false, afterTheRestart);
     again.look();
     assertFalse(afterTheRestart.isOn());
-
-    desk.sound = true;
-    switched.look();
-    assertTrue(music.isOn(), "it comes back with the sounds");
-    switched.setOn(false);
   }
 
   @Test

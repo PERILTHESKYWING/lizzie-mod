@@ -22,7 +22,8 @@ final class SoundMenu {
     all.addActionListener(
         event -> {
           SoundSwitch.turn(config.get(), !SoundSwitch.isOn(config.get()));
-          music.get().look();
+          // Off ends the music for good: whoever wants only the stones back is not surprised by it.
+          music.get().setOn(false);
         });
     JCheckBoxMenuItem song = new JFontCheckBoxMenuItem(words.getString("Study.music"));
     song.addActionListener(event -> music.get().setOn(!music.get().isOn()));
@@ -32,6 +33,7 @@ final class SoundMenu {
         new MenuListener() {
           @Override
           public void menuSelected(MenuEvent event) {
+            SoundSwitch.settle(config.get());
             all.setState(SoundSwitch.isOn(config.get()));
             song.setState(music.get().isOn());
           }

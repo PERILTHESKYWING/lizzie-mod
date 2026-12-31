@@ -36,7 +36,7 @@ final class Composer {
   private static final int[] TENSE = {0, 1, 5, 7, 8};
 
   /** Steps of the scale the melody stays between; 0 is {@link #HOME}. */
-  private static final int LOWEST = -2;
+  private static final int LOWEST = 0;
 
   private static final int HIGHEST = 9;
 
@@ -45,17 +45,35 @@ final class Composer {
 
   private static final double[] QUICK = {0.5, 0.5, 0.5, 1, 1, 1.5};
 
-  /** Beats in a bar; the low strings play one note on each. */
+  /** Beats in a bar; the low strings play on most of them. */
   private static final int BAR = 4;
 
   /** The last note of the melody comes so many beats before the end and rings in the breath. */
   private static final int BREATH = 2;
 
-  /** The low strings of a bar, in semitones from {@link #HOME}. */
-  private static final int[] AT_HOME = {-12, -5, 0, -5};
+  /** A beat on which the low strings only ring, if the melody has a note there. */
+  private static final int REST = Integer.MIN_VALUE;
+
+  /** The low strings of a bar at home, in semitones from {@link #HOME}. */
+  private static final int[][] AT_HOME = {
+    {-12, -5, 0, -5}, {-12, 0, -5, 0}, {-12, -5, 0, REST}, {-12, REST, -5, 0}, {-5, 0, -12, -5}
+  };
+
+  /** Bars away from home, on tones of the scale and under the melody. */
+  private static final int[][] CALM_AWAY = {
+    {-10, -3, 2, -3}, {-3, -8, -3, 4}, {-5, 2, 7, 2}, {-10, 2, REST, -3}
+  };
+
+  private static final int[][] WATCHFUL_AWAY = {
+    {-14, -7, -2, -7}, {-7, 0, 5, 0}, {-5, 2, REST, 2}, {-14, -2, -7, REST}
+  };
+
+  private static final int[][] TENSE_AWAY = {
+    {-11, -4, 1, -4}, {-7, 0, 5, 0}, {-11, 1, -4, 1}, {-7, 5, 0, REST}
+  };
 
   /** The steps a question ends on, the fifths, and those that are home. */
-  private static final int[] FIFTHS = {-2, 3, 8};
+  private static final int[] FIFTHS = {3, 8};
 
   private static final int[] HOMES = {0, 5};
 
@@ -67,6 +85,9 @@ final class Composer {
 
   private List<Integer> askedMoves;
 
+  /** The last bar of the low strings, which never comes twice in a row. */
+  private int[] lastBar;
+
   Composer(Random random) {
     this.random = random;
   }
@@ -75,10 +96,14 @@ final class Composer {
     return tension < 0.34 ? CALM : tension < 0.67 ? WATCHFUL : TENSE;
   }
 
-  /** The low strings of a bar away from home, on tones of the scale. */
-  private static int[] away(int[] scale) {
-    int low = scale == CALM ? -3 : scale == WATCHFUL ? -2 : -11;
-    return new int[] {low, low + 7, low + 12, low + 7};
+  private int[] bar(boolean home, int[] scale) {
+    int[][] away = scale == CALM ? CALM_AWAY : scale == WATCHFUL ? WATCHFUL_AWAY : TENSE_AWAY;
+    int[][] bars = home ? AT_HOME : away;
+    int[] bar;
+    do bar = bars[random.nextInt(bars.length)];
+    while (bar == lastBar);
+    lastBar = bar;
+    return bar;
   }
 
   /** The next phrase for a tension from 0 to 1. */
@@ -110,13 +135,15 @@ final class Composer {
     askedMoves = moves;
     for (int bar = 0; bar < bars; bar++) {
       boolean home = bar == bars - 1 || bar == 0 && (bars > 2 || random.nextBoolean());
-      int[] low = home ? AT_HOME : away(scale);
+      int[] low = bar(home, scale);
       for (int i = 0; i < BAR; i++) {
         double when = bar * BAR + i;
+        boolean sung = times.stream().anyMatch(at -> at >= when && at < when + 1);
+        if (low[i] == REST && sung) continue;
         // Now and then the melody has a beat for itself.
         if (i > 0 && times.contains(when) && random.nextInt(3) == 0) continue;
-        double strength = (i == 0 ? 0.4 : 0.24) + 0.12 * t + 0.06 * random.nextDouble();
-        double frequency = HOME * Math.pow(2, low[i] / 12.0);
+        double strength = (i == 0 ? 0.36 : 0.22) + 0.06 * t + 0.06 * random.nextDouble();
+        double frequency = HOME * Math.pow(2, (low[i] == REST ? low[i - 1] : low[i]) / 12.0);
         notes.add(new Note(when * beat + late(), frequency, strength, i == 0 ? -0.2 : -0.35));
       }
     }

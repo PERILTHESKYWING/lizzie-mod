@@ -23,6 +23,11 @@ final class SoundSwitch {
     return config == null || config.uiConfig == null || config.uiConfig.optBoolean(KEY, true);
   }
 
+  /** Moves redone in silence that broke off halfway leave the sounds off: back to the choice. */
+  static void settle(Config config) {
+    config.playSound = isOn(config);
+  }
+
   static void turn(Config config, boolean on) {
     config.playSound = on;
     config.uiConfig.put(KEY, on);

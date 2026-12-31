@@ -412,7 +412,7 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
 - Settings → Play sound (`gui/SoundSwitch`, `play-sound`) is the switch for everything that can be heard; whatever new thing
   makes a sound asks it. XIAO (2026-12-31): "the sound still lays when i deselect it and even after restart": it silenced the
   stones only and the music went on. `gui/SoundMenu` has the music's own switch right under it; ticking the music while all
-  sounds are off brings them back.
+  sounds are off brings them back, and switching all sounds off unticks the music, so no row ever hides what will be heard.
 - Puzzles, Three minutes, Guess the move (practice window; `practice/Puzzle*`, `gui/PuzzleDrill`, `RushDrill`,
   `GuessDrill`): a puzzle is a position of a real game with one good move (the next one 3+ points worse, or 2+ when 10%+
   of the win hangs on it) that KataGo's instinct and the human network at some rank miss; its rating is the rank where

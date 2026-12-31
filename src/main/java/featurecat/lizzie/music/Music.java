@@ -34,7 +34,7 @@ public class Music implements AutoCloseable {
   static final int CHUNK = RATE / 50;
 
   /** Well under the stones, so that it stays behind the game. */
-  private static final double LOUDNESS = 0.4;
+  private static final double LOUDNESS = 0.36;
 
   /**
    * Under the notes a hum too low and too quiet to hear goes on, or some speakers fall asleep and

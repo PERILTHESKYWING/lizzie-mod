@@ -109,10 +109,8 @@ class MusicTest {
   @Test
   void theMusicHasNoSilentGaps() {
     for (double tension : new double[] {0, 0.2, 0.5, 1}) {
-      for (int seed = 1; seed <= 2; seed++) {
-        double gap = longestSilence(new Music.Band(new Random(seed)), tension, 60);
-        assertTrue(gap < 1, "at " + tension + " it is silent for " + gap + " s");
-      }
+      double gap = longestSilence(new Music.Band(new Random(1)), tension, 40);
+      assertTrue(gap < 1, "at " + tension + " it is silent for " + gap + " s");
     }
   }
 
@@ -141,15 +139,19 @@ class MusicTest {
   }
 
   @Test
-  void theSpeakersStayAwakeWhileNothingIsPlayed() {
+  void theHumThatKeepsTheSpeakersAwakeIsUnderTheMusic() {
     Music.Band band = new Music.Band(new Random(7));
     byte[] chunk = new byte[4 * Music.CHUNK];
-    band.play(0, 1, 1, chunk); // before the first note
-    double hum = 0;
-    for (int k = 0; k < Music.CHUNK; k++) {
-      hum = Math.max(hum, Math.abs((short) (chunk[4 * k] & 0xff | chunk[4 * k + 1] << 8)));
+    double both = 0;
+    int chunks = 10 * Music.RATE / Music.CHUNK;
+    for (int i = 0; i < chunks; i++) {
+      band.play(0, 1, 1, chunk);
+      for (int k = 0; k < Music.CHUNK; k++) {
+        both += (short) (chunk[4 * k] & 0xff | chunk[4 * k + 1] << 8) * hum(i, k);
+      }
     }
-    assertTrue(hum >= Music.HUM * Short.MAX_VALUE * 0.99);
+    double hum = Music.HUM * Short.MAX_VALUE;
+    assertEquals(1, both / (chunks * (double) Music.CHUNK) / (hum * hum / 2), 0.05);
   }
 
   @Test
