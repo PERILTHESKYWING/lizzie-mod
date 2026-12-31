@@ -5,6 +5,11 @@ What LizzieYzy Next changed before is in [its own list](https://github.com/wimi3
 
 ## Unreleased
 
+- **Four houses** in Progress: Wind goes far, Fire stays close, Forest builds high and Mountain builds low. Lizzie
+  finds your house from the first 100 moves of your newest games, measured against what is usual at your level and
+  among the others of the same years. The new page shows why it is your house, everybody of your library on a map, the
+  houses you were in before, and lets you choose when two fit equally well. Crests stand beside the names in Players,
+  and all of it is on the phone, too.
 - The downloads on the GitHub page come out every day again when the program changed. Before, all of them waited when GitHub had no free Mac to make the Mac files; now only the Mac files wait, and they are tried again the same day.
 - Your ghost can play exactly as strong as the player it copies. It looks at hundreds of moves from the player's own
   games and makes the ghost lose as many points a move, in the opening, the middle game and the endgame. The page shows
