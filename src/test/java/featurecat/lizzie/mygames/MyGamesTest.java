@@ -42,9 +42,12 @@ class MyGamesTest {
   private final List<MyGame> ready = Collections.synchronizedList(new ArrayList<>());
   private MyGames games;
 
+  /** So many games are kept here, or a test would have to make thousands. */
+  private static final int KEPT = 60;
+
   private MyGames make() {
     return new MyGames(
-        folder, fox, engine, Duration.ZERO, Duration.ofHours(1), Duration.ofMillis(1));
+        folder, fox, engine, Duration.ZERO, Duration.ofHours(1), Duration.ofMillis(1), KEPT);
   }
 
   private MyGames start(String name) {
@@ -243,10 +246,10 @@ class MyGamesTest {
     for (int i = 99; i >= 10; i--) fox.records.put("g" + i, record("me", "Rival", "B+R"));
     fox.records.put("g97", record("Someone", "Else", "B+R"));
     start("me");
-    until(() -> ready.size() == 3 && games.all().size() == MyGames.REMEMBERED);
+    until(() -> ready.size() == 3 && games.all().size() == KEPT);
     assertEquals(List.of("g99", "g98", "g96"), games.games().stream().map(MyGame::id).toList());
     assertEquals("g99", games.all().get(0).id(), "newest first");
-    assertEquals("g39", games.all().get(MyGames.REMEMBERED - 1).id());
+    assertEquals("g39", games.all().get(KEPT - 1).id());
     assertEquals(MOVES, games.played(games.all().get(30)).length());
     assertEquals(3 * (MOVES + 1), link.asked.size(), "the older ones are not analysed");
     int asked = fox.downloads.size();

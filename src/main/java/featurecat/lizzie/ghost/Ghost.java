@@ -1,23 +1,85 @@
 package featurecat.lizzie.ghost;
 
 import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.study.HumanView;
 import featurecat.lizzie.study.StudyQuery;
 import featurecat.lizzie.study.StudyRank;
+import featurecat.lizzie.training.PlayStrength;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * A player's ghost: it plays what players of their rank play, leaning to what this one does.
+ * A player's ghost: it plays what players of their rank play, leaning to what this one does, and
+ * reads as far as it takes to lose as many points as they do.
  *
  * @param name whose it is, or "" for the user's own
- * @param rank how strong they are
+ * @param rank what the records call them
  * @param professional whether they are stronger than any amateur rank
+ * @param games what it learnt from, newest first
+ * @param plays whose moves it thinks of; a rank lower than {@code rank} when the player is weaker
+ *     than that
+ * @param match how strong the player was found to be
  */
-public record Ghost(String name, StudyRank rank, boolean professional, PlayerHabits habits) {
+public record Ghost(
+    String name,
+    StudyRank rank,
+    boolean professional,
+    PlayerHabits habits,
+    List<Learnt> games,
+    PlayStrength plays,
+    GhostMatch match) {
   /** With fewer games than this there is nothing to know. */
   public static final int ENOUGH = 5;
+
+  /** A game of the player's, who had Black or White. */
+  public record Learnt(PlayedGame game, boolean black) {}
+
+  public Ghost(String name, StudyRank rank, boolean professional, PlayerHabits habits) {
+    this(name, rank, professional, habits, List.of());
+  }
+
+  Ghost(
+      String name, StudyRank rank, boolean professional, PlayerHabits habits, List<Learnt> games) {
+    this(
+        name,
+        rank,
+        professional,
+        habits,
+        List.copyOf(games),
+        professional
+            ? PlayStrength.ofProfessional()
+            : PlayStrength.ofRank(rank.isDan() ? rank.number() : 1 - rank.number()),
+        new GhostMatch(List.of()));
+  }
+
+  /** The same ghost after more of its player's moves were looked at. */
+  Ghost measured(GhostMatch value) {
+    return new Ghost(name, rank, professional, habits, games, plays, value);
+  }
+
+  /** The ghost that thinks of the moves of the next lower rank, or null when there is none. */
+  Ghost weaker() {
+    PlayStrength lower = plays.lower();
+    if (lower.profile().equals(plays.profile())) return null;
+    return new Ghost(name, rank, professional, habits, games, lower, new GhostMatch(List.of()));
+  }
+
+  /** The human network's profile whose moves it thinks of. */
+  public String profile() {
+    return plays.profile();
+  }
+
+  /** As strong as the player, or as their rank while that is not known. */
+  public PlayStrength strength() {
+    return strength(0);
+  }
+
+  /** So many ranks stronger than the player. */
+  public PlayStrength strength(int above) {
+    return plays.reading(match.reading(above));
+  }
 
   public boolean own() {
     return name.isEmpty();

@@ -1,6 +1,5 @@
 package featurecat.lizzie.gui;
 
-import featurecat.lizzie.ghost.Ghost;
 import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardHistoryNode;
@@ -63,7 +62,7 @@ public final class PhoneStudy {
     return home.ghosts().style();
   }
 
-  static void offer(Ghost ghost) {
+  static void offer(GhostStyle ghost) {
     home.ghosts().offer(ghost);
   }
 

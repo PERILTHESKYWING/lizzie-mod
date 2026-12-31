@@ -1,6 +1,5 @@
 package featurecat.lizzie.mygames;
 
-import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.explorer.SgfReader;
@@ -38,26 +37,8 @@ final class GameAnalysis {
 
   GameAnalysis(PlayedGame game) {
     this.game = game;
-    this.whole = whole(game);
+    this.whole = StudyQuery.of(game);
     this.answers = new StudyAnswer[game.length() + 1];
-  }
-
-  /** All moves of the game as a question; {@link StudyQuery#upTo} gives each position. */
-  private static StudyQuery whole(PlayedGame game) {
-    GameMetadata info = game.info();
-    boolean japanese = info.rules().toLowerCase(Locale.ROOT).startsWith("j");
-    org.json.JSONObject request =
-        StudyQuery.of(game.start(), japanese ? "japanese" : "chinese", game.komi(7.5)).json();
-    org.json.JSONArray moves = new org.json.JSONArray();
-    int width = game.start().width();
-    int height = game.start().height();
-    for (int i = 0; i < game.length(); i++) {
-      moves.put(
-          new org.json.JSONArray()
-              .put(game.black()[i] ? "B" : "W")
-              .put(StudyQuery.name(game.moves()[i], width, height)));
-    }
-    return StudyQuery.of(request.put("moves", moves));
   }
 
   /**

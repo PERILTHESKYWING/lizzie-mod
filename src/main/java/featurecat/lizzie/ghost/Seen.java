@@ -9,6 +9,7 @@ import featurecat.lizzie.explorer.GoPosition;
  */
 final class Seen {
   private static final int SIZE = 19;
+  static final int POINTS = SIZE * SIZE;
 
   /** A corner reaches to the line before the middle one. */
   private static final int CORNER = 9;
@@ -17,9 +18,27 @@ final class Seen {
   private static final int[][] AROUND = {
     {-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}
   };
-  private static final long[] TABLE = new long[2 * SIZE * SIZE];
+  private static final long[] TABLE = new long[2 * POINTS];
+  private static final short[] LOOKS = new short[1 << 16];
+  private static final byte[] EDGES = new byte[POINTS];
+
+  /** How many different numbers {@link #shape} gives. */
+  static final int SHAPES;
 
   static {
+    int[] numbers = new int[LOOKS.length];
+    int looks = 0;
+    for (int around = 0; around < LOOKS.length; around++) {
+      LOOKS[around] = (short) look(around, numbers, looks);
+      looks = Math.max(looks, LOOKS[around] + 1);
+    }
+    SHAPES = looks * 16;
+    for (int point = 0; point < POINTS; point++) {
+      int column = Math.min(point % SIZE, SIZE - 1 - point % SIZE);
+      int row = Math.min(point / SIZE, SIZE - 1 - point / SIZE);
+      EDGES[point] =
+          (byte) (Math.min(3, Math.min(column, row)) * 4 + Math.min(3, Math.max(column, row)));
+    }
     java.util.SplittableRandom random = new java.util.SplittableRandom(0x67686F7374L);
     for (int i = 0; i < TABLE.length; i++) TABLE[i] = random.nextLong();
   }
@@ -38,31 +57,71 @@ final class Seen {
     return cells;
   }
 
-  /** The eight points around {@code point} and how near the edge it is, up to the fourth line. */
+  /** The number of the eight points around {@code point} and how near the edge it is. */
   static int shape(byte[] cells, int point) {
     int x = point % SIZE;
     int y = point / SIZE;
-    int smallest = Integer.MAX_VALUE;
-    int[] around = new int[8];
+    int around = 0;
     for (int i = 0; i < 8; i++) {
       int nx = x + AROUND[i][0];
       int ny = y + AROUND[i][1];
-      around[i] = nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE ? EDGE : cells[ny * SIZE + nx];
+      boolean off = nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE;
+      around |= (off ? EDGE : cells[ny * SIZE + nx]) << 2 * i;
     }
+    return shape(around, point);
+  }
+
+  /**
+   * The same from what is around {@code point}: two bits for each neighbour in the order of {@link
+   * #AROUND}. Turned and mirrored ways to look are one, up to the fourth line from the edge.
+   */
+  static int shape(int around, int point) {
+    return LOOKS[around] * 16 + EDGES[point];
+  }
+
+  /** What is around every point of an empty board. */
+  static int[] emptyAround() {
+    int[] around = new int[POINTS];
+    for (int point = 0; point < POINTS; point++) {
+      for (int i = 0; i < 8; i++) {
+        int x = point % SIZE + AROUND[i][0];
+        int y = point / SIZE + AROUND[i][1];
+        if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) around[point] |= EDGE << 2 * i;
+      }
+    }
+    return around;
+  }
+
+  /** Puts {@code stone}, or nothing, on {@code point} for all its neighbours. */
+  static void put(int[] around, int point, byte stone) {
+    for (int i = 0; i < 8; i++) {
+      int x = point % SIZE - AROUND[i][0];
+      int y = point / SIZE - AROUND[i][1];
+      if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) continue;
+      int neighbour = y * SIZE + x;
+      around[neighbour] = around[neighbour] & ~(3 << 2 * i) | stone << 2 * i;
+    }
+  }
+
+  /** The same with the colours of the stones exchanged. */
+  static int swapped(int around) {
+    return (around & 0x5555) << 1 | (around & 0xAAAA) >> 1;
+  }
+
+  /** Numbers the ways eight points can look that are different when turned and mirrored. */
+  private static int look(int around, int[] numbers, int next) {
+    int smallest = Integer.MAX_VALUE;
     for (int turn = 0; turn < 8; turn += 2) {
       int one = 0;
       int mirrored = 0;
       for (int i = 0; i < 8; i++) {
-        one = one * 4 + around[(turn + i) % 8];
-        mirrored = mirrored * 4 + around[(turn + 8 - i) % 8];
+        one = one * 4 + (around >> 2 * ((turn + i) % 8) & 3);
+        mirrored = mirrored * 4 + (around >> 2 * ((turn + 8 - i) % 8) & 3);
       }
       smallest = Math.min(smallest, Math.min(one, mirrored));
     }
-    int column = Math.min(x, SIZE - 1 - x);
-    int row = Math.min(y, SIZE - 1 - y);
-    return smallest * 16
-        + Math.min(3, Math.min(column, row)) * 4
-        + Math.min(3, Math.max(column, row));
+    if (numbers[smallest] == 0) numbers[smallest] = next + 1;
+    return numbers[smallest] - 1;
   }
 
   /** Which corner a point is in, 0 to 3; -1 on the two middle lines. */

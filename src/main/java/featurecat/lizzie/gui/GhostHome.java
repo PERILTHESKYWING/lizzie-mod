@@ -3,9 +3,6 @@ package featurecat.lizzie.gui;
 import featurecat.lizzie.ghost.Ghost;
 import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.study.AnswerLog;
-import featurecat.lizzie.study.StudyRank;
-import featurecat.lizzie.training.CoachLevel;
-import featurecat.lizzie.training.CoachLevel.Kind;
 import java.awt.Rectangle;
 import java.time.Instant;
 
@@ -28,7 +25,7 @@ final class GhostHome {
   private final StudyDesk desk;
   private final Runnable openTool;
   private final StudyCard card = new StudyCard();
-  private Ghost offered;
+  private GhostStyle offered;
   private boolean wanted;
   private Game playing;
 
@@ -45,14 +42,14 @@ final class GhostHome {
   }
 
   /** Puts {@code ghost} among the AI Coach's styles, chosen the next time its sheet opens. */
-  void offer(Ghost ghost) {
+  void offer(GhostStyle ghost) {
     offered = ghost;
     wanted = true;
   }
 
   /** The style for the setup sheet, or null when no ghost was made yet. */
   GhostStyle style() {
-    return offered == null ? null : new GhostStyle(offered);
+    return offered;
   }
 
   /** Whether the sheet opens to play the ghost; asked once. */
@@ -60,25 +57,6 @@ final class GhostHome {
     boolean wish = wanted;
     wanted = false;
     return wish;
-  }
-
-  /** The AI Coach's level that is as strong as the ghost. */
-  static CoachLevel level(Ghost ghost) {
-    if (ghost.professional()) return CoachLevel.DAN_10;
-    CoachLevel nearest = CoachLevel.DEFAULT;
-    int least = Integer.MAX_VALUE;
-    for (CoachLevel level : CoachLevel.values()) {
-      if (level.kind() == Kind.STRONG_DAN || level.compareTo(CoachLevel.DAN_9) > 0) continue;
-      String profile = level.play().profile();
-      StudyRank rank = StudyRank.parse(profile.substring(profile.indexOf('_') + 1), null);
-      if (rank == null) continue;
-      int off = Math.abs(rank.index() - ghost.rank().index());
-      if (off < least) {
-        least = off;
-        nearest = level;
-      }
-    }
-    return nearest;
   }
 
   /** The window was refreshed: a game against the ghost may have begun or ended. */
@@ -94,6 +72,7 @@ final class GhostHome {
     playing = null;
     if (ended.won() == null) return;
     desk.settings().put(HowHardTool.SIDE_KEY, ended.black() ? "black" : "white");
+    desk.settings().put(GhostTool.TAB_KEY, GhostTool.THIS_GAME);
     log(ended);
     Rectangle window = desk.window();
     if (window == null || window.width <= 0) return;

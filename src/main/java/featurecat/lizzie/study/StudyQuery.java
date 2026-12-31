@@ -2,9 +2,11 @@ package featurecat.lizzie.study;
 
 import featurecat.lizzie.explorer.BoardSymmetry;
 import featurecat.lizzie.explorer.GoPosition;
+import featurecat.lizzie.explorer.PlayedGame;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -64,6 +66,22 @@ public final class StudyQuery {
             .put("komi", komi)
             .put("boardXSize", position.width())
             .put("boardYSize", position.height()));
+  }
+
+  /** All moves of a game; {@link #upTo} gives each of its positions. */
+  public static StudyQuery of(PlayedGame game) {
+    boolean japanese = game.info().rules().toLowerCase(Locale.ROOT).startsWith("j");
+    JSONObject request = of(game.start(), japanese ? "japanese" : "chinese", game.komi(7.5)).json();
+    JSONArray moves = new JSONArray();
+    int width = game.start().width();
+    int height = game.start().height();
+    for (int i = 0; i < game.length(); i++) {
+      moves.put(
+          new JSONArray()
+              .put(game.black()[i] ? "B" : "W")
+              .put(name(game.moves()[i], width, height)));
+    }
+    return of(request.put("moves", moves));
   }
 
   /** The name of a point, such as "Q16"; {@link GoPosition#PASS} is "pass". */

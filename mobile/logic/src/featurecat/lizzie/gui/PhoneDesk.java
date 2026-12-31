@@ -4,8 +4,8 @@ import featurecat.lizzie.Config;
 import featurecat.lizzie.explorer.GameMetadata;
 import featurecat.lizzie.explorer.OpeningDatabase;
 import featurecat.lizzie.explorer.PlayedGame;
-import featurecat.lizzie.ghost.Ghost;
 import featurecat.lizzie.ghost.GhostMaker;
+import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.phoneapp.JsNode;
 import featurecat.lizzie.practice.Classics;
@@ -135,6 +135,10 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
   private final GameShelf games;
   private final MyGames myGames;
   private final GhostMaker ghosts;
+
+  /** A page keeps its files in memory; the computer keeps more. */
+  private static final int GAMES_KEPT = 600;
+
   private AnswerLog answers;
   private PuzzlePool puzzles;
   private ProverbBook proverbs;
@@ -147,7 +151,9 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
     this.engine = new StudyEngine(this::ask);
     this.lens = new HumanLens(engine, LiveStudyDesk.folder().resolve("human-views.jsonl"));
     this.games = new GameShelf(new NoLibrary(), new Random());
-    this.myGames = new MyGames(LiveStudyDesk.folder().resolve("fox"), new PhoneFox(page), engine);
+    this.myGames =
+        new MyGames(
+            LiveStudyDesk.folder().resolve("fox"), new PhoneFox(page), engine, GAMES_KEPT);
     this.ghosts = new GhostMaker(myGames, new OldGames());
     drawing.over(p -> board.occupied(p % board.boardWidth(), p / board.boardWidth()));
   }
@@ -409,7 +415,7 @@ public final class PhoneDesk implements StudyDesk, PracticeDesk {
   }
 
   @Override
-  public void playGhost(Ghost ghost) {
+  public void playGhost(GhostStyle ghost) {
     PhoneStudy.offer(ghost);
     page.playGhost();
   }

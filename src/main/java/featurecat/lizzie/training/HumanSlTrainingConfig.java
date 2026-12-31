@@ -57,7 +57,7 @@ public final class HumanSlTrainingConfig {
   /** How the AI plays its moves; empty for the retired presets, which still pick by profile. */
   public Optional<HumanSlPlaySettings> play() {
     return opponentPreset == OpponentPreset.RANK
-        ? Optional.of(level.play().inStyle(style).givingHandicap(handicap))
+        ? Optional.of(OwnStrength.play(level, style).givingHandicap(handicap))
         : Optional.empty();
   }
 

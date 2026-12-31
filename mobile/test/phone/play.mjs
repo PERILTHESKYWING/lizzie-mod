@@ -395,7 +395,7 @@ const CHECKS = {
       const slow = /dstuid=111/.test(route.request().url());
       if (slow) await new Promise((go) => setTimeout(go, 900));
       const game = { chessid: slow ? '1' : '2', blacknick: slow ? 'slow' : 'quick', whitenick: 'other', blackdan: 18, whitedan: 18, movenum: 9 };
-      const chesslist = /dstuid=333/.test(route.request().url()) ? (/lastcode=0/.test(route.request().url()) ? Array(20).fill(game) : []) : [game];
+      const chesslist = /dstuid=333/.test(route.request().url()) ? (/lastCode=0/.test(route.request().url()) ? Array(20).fill(game) : []) : [game];
       await route.fulfill({ body: JSON.stringify({ chesslist }), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
     });
     await phone.menu('File', 'Fox Kifu');

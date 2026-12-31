@@ -530,9 +530,9 @@ async function setUp(options) {
 
 function bot(o) {
   if (o.kind !== 'human') return { kind: 'katago', visits: o.visits };
-  const { levels, ghost: whose } = JSON.parse(study.code.coachChoices());
+  const { levels, ghost: whose, ghostStrength: strength } = JSON.parse(study.code.coachChoices());
   const against = { kind: 'human', level: o.level, style: o.style, mode: o.mode, name: opponentName(levels.find((l) => l.id === o.level)) };
-  return o.style === 'ghost' ? { ...against, ghost: whose, name: whose ? words('Study.ghost.of', whose) : words('Study.ghost') } : against;
+  return o.style === 'ghost' ? { ...against, ghost: whose, strength, name: whose ? words('Study.ghost.of', whose) : words('Study.ghost') } : against;
 }
 
 async function newGame(options) {

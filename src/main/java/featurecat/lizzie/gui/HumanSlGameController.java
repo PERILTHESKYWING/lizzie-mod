@@ -10,9 +10,9 @@ import featurecat.lizzie.analysis.GameInfo;
 import featurecat.lizzie.analysis.HumanMoveChoice;
 import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
+import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.logging.LogCategories;
 import featurecat.lizzie.opponent.OpponentStyle;
-import featurecat.lizzie.opponent.OpponentStyles;
 import featurecat.lizzie.rules.Board;
 import featurecat.lizzie.rules.BoardData;
 import featurecat.lizzie.rules.BoardHistoryList;
@@ -276,17 +276,9 @@ public final class HumanSlGameController implements CoachGame {
     }
   }
 
-  /** The character the AI plays with. */
-  OpponentStyle opponent() {
-    return config.style;
-  }
-
-  /** The opponent's style, or null when it plays naturally. */
   @Override
-  public String opponentStyle() {
-    return config.style == OpponentStyles.NATURAL
-        ? null
-        : OpponentStyleText.name(this::text, config.style);
+  public OpponentStyle opponent() {
+    return config.style;
   }
 
   /** Compatibility accessor retained after resign became identical to a normal finish. */
@@ -498,6 +490,7 @@ public final class HumanSlGameController implements CoachGame {
         config.opponentPreset == OpponentPreset.RANK
             ? opponentLabel() + ", KataGo " + CoachLevelText.kataGo(this::text, config.level)
             : opponentLabel();
+    if (config.style instanceof GhostStyle ghost) opponent = GhostTool.name(ghost.ghost());
     String ai = text("HumanSlGame.aiPlayer", "HumanSL AI") + " (" + opponent + ")";
     GameInfo info = Lizzie.board.getHistory().getGameInfo();
     info.setPlayerBlack(humanIsBlack ? me : ai);

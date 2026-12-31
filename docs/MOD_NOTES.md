@@ -424,13 +424,26 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
 - Your ghost (Train menu, `gui/GhostTool`, `gui/GhostHome`, `ghost/`): no network is trained. `PlayerHabits` learns the
   player's openings (position by position), corner patterns and shapes from their games, with their opponents as the
   measure of what is usual, and changes the odds the human network gives each move at their rank (`Ghost.guess`).
-  Measured on two Fox amateurs (games left out): the ghost's first choice is the player's move for 53% of the first 20
-  moves against 43% for the bare rank at 2k, 44% against 38% at 8k; later in the game the habits add 3 points or
-  nothing, so do not promise more than "openings and shapes". A move is a Habit when the ghost plays the same 2+ point
-  mistake, Better or Worse when it differs from the ghost's choice by 2+ points (`GhostStudy`). In the AI Coach it is
-  one more `OpponentStyle` (`GhostStyle`), offered once a ghost was made. The game on the board is never learnt from.
-  The player's own ghost learns from `MyGames.all`: 60 games, the older ones fetched one a second and kept unanalysed
-  (`MyGame.State.OLDER`). A finished game against it goes into the answer log (kind "ghost").
+  Always judged on games it never saw (log-loss of the player's moves; 2026-12-31): from 9 dan up only the positions
+  help (16 professionals +0.0072 ± 0.0025, a Fox 9 dan +0.0055 ± 0.0023; shapes nothing, corners -0.0032), so such a
+  ghost keeps to its openings (`GhostMaker`); from 8 kyu to 4 dan all three help, together +0.068 ± 0.031. Later in the
+  game habits add little, so do not promise more than "openings and shapes". A move is a Habit when the ghost plays the
+  same 2+ point mistake, Better or Worse when it differs from the ghost's choice by 2+ points (`GhostStudy`). In the AI
+  Coach it is one more `OpponentStyle` (`GhostStyle`), offered once a ghost was made. The game on the board is never
+  learnt from. The player's own ghost learns from `MyGames.all`: up to 2,000 games, the older ones fetched one a second
+  and kept unanalysed (`MyGame.State.OLDER`). A finished game against it goes into the answer log (kind "ghost").
+- The ghost is as strong as its player (XIAO, 2026-12-31: "exactly at the same strength as the copied player", "able to
+  learn from more than 500 games"). `GhostTrial` takes one move of a real game: what the player's move lost, and what the
+  ghost would lose on average at 15 lambdas, thought with one search and judged by another (judged by its own search
+  every choice looks good). `GhostMatch` finds the lambda with equal losses, for opening, middle game and endgame each,
+  since at one lambda for all a professional's ghost lost twice as much in the opening and less in the endgame
+  (`training/Reading`); a player who loses more than their rank played blindly gets the next lower rank. `GhostMeter` does
+  that with the study engine while the tool is open (100 moves for a first number, up to 1,000 of the newest 100 games)
+  and keeps each move in `<workdir>/study/ghosts/<name>.jsonl`. Until 100 are known the ghost is its rank and the
+  settings say "about". "+1" is 11% fewer points lost (2,542 Fox players in `data/strength_calibration`). The phone has
+  no meter (too many searches for a battery): there a ghost keeps the strength of its rank.
+- Tried for the ghost and left out: named shapes as a player's taste between equally good moves, and the same with what
+  the network sees (+0.0007 ± 0.0005).
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

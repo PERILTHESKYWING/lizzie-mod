@@ -19,6 +19,15 @@ import org.json.JSONObject;
  * so it does not hold the graphics card. The engine on the board is never touched.
  */
 public final class StudyEngine implements AutoCloseable {
+  /** KataGo makes no sense of a question, such as a record with a move that is not allowed. */
+  public static final class Refused extends java.io.IOException {
+    private static final long serialVersionUID = 1L;
+
+    Refused(String why) {
+      super("KataGo: " + why);
+    }
+  }
+
   /** A running engine. */
   public interface Link extends AutoCloseable {
     JSONObject request(JSONObject query, Duration timeout) throws Exception;
@@ -145,7 +154,7 @@ public final class StudyEngine implements AutoCloseable {
       JSONObject reply =
           running.request(query.json().put("id", "study-" + nextId.incrementAndGet()), TIMEOUT);
       answered();
-      if (reply.has("error")) throw new java.io.IOException("KataGo: " + reply.optString("error"));
+      if (reply.has("error")) throw new Refused(reply.optString("error"));
       if (job.isCancelled()) throw new CancellationException();
       answer = reader.apply(reply);
     } catch (TimeoutException e) {

@@ -57,6 +57,38 @@ class PlayerHabitsTest {
   }
 
   @Test
+  void ofTheStrongestOnlyTheVerySamePositionIsRemembered() {
+    PlayerHabits habits = new PlayerHabits(true);
+    for (int i = 0; i < 30; i++) {
+      habits.add(game("K10", "K11", "L11", "C3", "Q4", "Q5", "R5", "C10"), true);
+    }
+    GoPosition other = game("D10", "D11").after(2);
+    int[] points = {at("E11"), at("E10")};
+    assertArrayEquals(even(2), habits.odds(other, true, points, even(2)), 1e-12, "not the shape");
+    int[] next = {at("L11"), at("L10")};
+    double[] same = habits.odds(game("K10", "K11").after(2), true, next, even(2));
+    assertTrue(same[0] > 0.9, Arrays.toString(same));
+    assertEquals(30, habits.known(game("K10", "K11").after(2), true, at("L11")).times());
+  }
+
+  @Test
+  void aGameItLearntFromCanBeForgottenForItsOwnPositions() {
+    GoPosition start = new GoPosition(19, 19);
+    int[] points = {at("Q16"), at("R16"), at("K10")};
+    for (boolean onlyPositions : new boolean[] {true, false}) {
+      PlayerHabits one = new PlayerHabits(onlyPositions);
+      one.add(game("R16"), true);
+      double[] known = one.odds(start, true, points, even(3));
+      double[] forgotten = one.odds(start, true, points, even(3), at("R16"));
+      assertTrue(known[1] > 0.5, Arrays.toString(known));
+      assertEquals(1.0 / 3, forgotten[1], 0.06, "nothing else speaks for the move");
+      one.add(game("R16"), true);
+      double[] twice = one.odds(start, true, points, even(3), at("R16"));
+      assertEquals(known[1], twice[1], 0.06, "the other game still counts");
+    }
+  }
+
+  @Test
   void aCornerIsKnownWhenTheRestOfTheBoardIsNew() {
     PlayerHabits habits = new PlayerHabits();
     // After the low approach to a 4-4 stone the player always takes two spaces back.

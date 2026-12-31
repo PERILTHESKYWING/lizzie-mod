@@ -1,7 +1,8 @@
 package featurecat.lizzie.gui;
 
-import featurecat.lizzie.ghost.Ghost;
 import featurecat.lizzie.ghost.GhostMaker;
+import featurecat.lizzie.ghost.GhostMeter;
+import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.proverbs.ProverbBook;
 import featurecat.lizzie.rules.BoardHistoryNode;
@@ -191,7 +192,11 @@ final class FakeStudyDesk implements StudyDesk {
       new java.util.ArrayList<>();
 
   final java.util.Map<Integer, String> records = new java.util.HashMap<>();
-  Ghost ghostPlayed;
+  GhostStyle ghostPlayed;
+
+  /** Without one, nobody's strength is looked into. */
+  GhostMeter meter;
+
   GhostHome.Game ghostGame;
 
   @Override
@@ -209,11 +214,12 @@ final class FakeStudyDesk implements StudyDesk {
           public String record(int id) {
             return records.get(id);
           }
-        });
+        },
+        meter);
   }
 
   @Override
-  public void playGhost(Ghost ghost) {
+  public void playGhost(GhostStyle ghost) {
     ghostPlayed = ghost;
   }
 

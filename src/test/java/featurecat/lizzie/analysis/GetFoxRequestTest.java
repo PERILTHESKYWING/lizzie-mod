@@ -290,6 +290,17 @@ class GetFoxRequestTest {
   }
 
   @Test
+  void theNextPageIsAskedForByTheNameFoxListensTo() {
+    ScriptedFoxRequest request =
+        new ScriptedFoxRequest().respond("YHWQFetchChessList", "{\"result\":0,\"chesslist\":[]}");
+
+    request.gameList("123", "1643334668030003111");
+
+    // "lastcode" is ignored: Fox then sends the newest 100 games again and again
+    assertTrue(request.urls.get(0).contains("&lastCode=1643334668030003111&"), request.urls.get(0));
+  }
+
+  @Test
   void gameListCarriesEachGamesStartTime() {
     ScriptedFoxRequest request =
         new ScriptedFoxRequest()

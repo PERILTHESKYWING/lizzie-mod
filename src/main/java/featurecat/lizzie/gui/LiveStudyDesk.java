@@ -7,8 +7,8 @@ import featurecat.lizzie.analysis.HumanSlAnalysisRunner;
 import featurecat.lizzie.analysis.Leelaz;
 import featurecat.lizzie.analysis.remote.PhoneVault;
 import featurecat.lizzie.explorer.OpeningExplorerService;
-import featurecat.lizzie.ghost.Ghost;
 import featurecat.lizzie.ghost.GhostMaker;
+import featurecat.lizzie.ghost.GhostMeter;
 import featurecat.lizzie.ghost.GhostStyle;
 import featurecat.lizzie.mygames.MyGames;
 import featurecat.lizzie.phone.PhoneQuestions;
@@ -91,7 +91,11 @@ final class LiveStudyDesk implements StudyDesk {
         LiveProgress.earnings(
             () -> practice().answers().all(), frame::getLayeredPane, this::showProgress);
     this.practice = new LivePracticeDesk(this, config, kifus, this::stone, this::trained);
-    this.ghosts = new GhostMaker(myGames, LivePracticeDesk.library(kifus));
+    this.ghosts =
+        new GhostMaker(
+            myGames,
+            LivePracticeDesk.library(kifus),
+            new GhostMeter(folder().resolve("ghosts"), engine));
   }
 
   /** The study tools of the main window, and what the user's phone may ask of them. */
@@ -390,7 +394,7 @@ final class LiveStudyDesk implements StudyDesk {
   }
 
   @Override
-  public void playGhost(Ghost ghost) {
+  public void playGhost(GhostStyle ghost) {
     frame.study.ghosts().offer(ghost);
     frame.startHumanSlGameDialog();
   }

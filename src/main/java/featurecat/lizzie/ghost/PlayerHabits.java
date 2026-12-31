@@ -4,6 +4,7 @@ import featurecat.lizzie.explorer.CanonicalPosition;
 import featurecat.lizzie.explorer.GoPosition;
 import featurecat.lizzie.explorer.PlayedGame;
 import featurecat.lizzie.explorer.PositionKey;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -31,33 +32,54 @@ public final class PlayerHabits {
 
   private static final double MOST = 3;
 
+  private static final int NOTHING = -2;
+
   /** What the player did, by the canonical point: how often each, and how often in all. */
   private static final class Choices {
-    private final Map<Integer, Integer> counts = new HashMap<>();
+    /** Points and their counts in turn; most positions were met once. */
+    private int[] counts = new int[2];
+
     private int all;
 
     void add(int move) {
-      counts.merge(move, 1, Integer::sum);
       all++;
+      for (int i = 0; i < counts.length; i += 2) {
+        if (counts[i + 1] == 0) counts[i] = move;
+        if (counts[i] != move) continue;
+        counts[i + 1]++;
+        return;
+      }
+      int end = counts.length;
+      counts = Arrays.copyOf(counts, 2 * end);
+      counts[end] = move;
+      counts[end + 1] = 1;
     }
 
     int of(int move) {
-      return counts.getOrDefault(move, 0);
+      for (int i = 0; i < counts.length; i += 2) if (counts[i] == move) return counts[i + 1];
+      return 0;
     }
   }
 
-  /** A shape: how often it could be made and how often it was, by the player and by the others. */
-  private static final class Shape {
-    private int mine;
-    private int mineOpen;
-    private int others;
-    private int othersOpen;
-  }
-
+  private final boolean onlyPositions;
   private final Map<PositionKey, Choices> positions = new HashMap<>();
   private final Map<Long, Choices> corners = new HashMap<>();
-  private final Map<Integer, Shape> shapes = new HashMap<>();
+  private final ShapeCounts shapes = new ShapeCounts();
   private int games;
+
+  public PlayerHabits() {
+    this(false);
+  }
+
+  /**
+   * @param onlyPositions for players of 9 dan and above: what they did in the very same position
+   *     tells their next move, their corners and shapes only mislead. Measured on newer games than
+   *     were learnt from, of 16 professionals and a 9 dan; for players of 8 kyu to 4 dan all of it
+   *     helps
+   */
+  PlayerHabits(boolean onlyPositions) {
+    this.onlyPositions = onlyPositions;
+  }
 
   public int games() {
     return games;
@@ -67,19 +89,20 @@ public final class PlayerHabits {
   public void add(PlayedGame game, boolean black) {
     if (game.start().width() != 19 || game.start().height() != 19) return;
     GoPosition board = game.start().copy();
+    ShapeCounts.Reader reader = shapes.new Reader();
     for (int i = 0; i < game.length(); i++) {
       int move = game.moves()[i];
       byte colour = game.colour(i);
       if (move >= 0) {
         boolean own = game.black()[i] == black;
-        byte[] cells = Seen.from(board, colour);
-        shapes(cells, move, own);
+        if (!onlyPositions) reader.count(board, move, colour, own);
         if (own) {
+          byte[] cells = Seen.from(board, colour);
           if (i < BOOK) {
             CanonicalPosition same = position(board, cells);
             positions.computeIfAbsent(same.key(), k -> new Choices()).add(same.canonicalMove(move));
           }
-          Seen.Corner corner = Seen.corner(cells, move);
+          Seen.Corner corner = onlyPositions ? null : Seen.corner(cells, move);
           if (corner != null) {
             corners.computeIfAbsent(corner.key(), k -> new Choices()).add(corner.canonical(move));
           }
@@ -88,18 +111,6 @@ public final class PlayerHabits {
       if (move >= 0) board.play(move, colour);
     }
     games++;
-  }
-
-  private void shapes(byte[] cells, int move, boolean own) {
-    for (int point = 0; point < cells.length; point++) {
-      if (cells[point] != GoPosition.EMPTY) continue;
-      Shape shape = shapes.computeIfAbsent(Seen.shape(cells, point), k -> new Shape());
-      if (own) shape.mineOpen++;
-      else shape.othersOpen++;
-      if (point != move) continue;
-      if (own) shape.mine++;
-      else shape.others++;
-    }
   }
 
   private static CanonicalPosition position(GoPosition board, byte[] cells) {
@@ -115,19 +126,35 @@ public final class PlayerHabits {
    * @return their odds, in the same order and with the same sum
    */
   public double[] odds(GoPosition board, boolean blackToMove, int[] points, double[] usual) {
+    return odds(board, blackToMove, points, usual, GoPosition.PASS);
+  }
+
+  /**
+   * The same in a position of a game that was learnt from, as if it had not been.
+   *
+   * @param forgotten what the player did there, or a pass for a position of another game
+   */
+  double[] odds(
+      GoPosition board, boolean blackToMove, int[] points, double[] usual, int forgotten) {
     double[] odds = usual.clone();
     if (games == 0 || board.width() != 19 || board.height() != 19) return odds;
     byte[] cells = Seen.from(board, blackToMove ? GoPosition.BLACK : GoPosition.WHITE);
     double all = sum(usual);
     if (all <= 0) return odds;
-    for (int i = 0; i < odds.length; i++) odds[i] = usual[i] / all * liking(cells, points[i]);
     scale(odds, 1);
-    byCorner(cells, points, odds);
+    if (!onlyPositions) {
+      for (int i = 0; i < odds.length; i++) {
+        odds[i] *= shapes.liking(Seen.shape(cells, points[i]), SHAPE_DOUBT, MOST);
+      }
+      scale(odds, 1);
+      byCorner(cells, points, odds, forgotten);
+    }
     CanonicalPosition same = position(board, cells);
     Choices known = positions.get(same.key());
     if (known != null) {
+      int forget = forgotten < 0 ? NOTHING : same.canonicalMove(forgotten);
       for (int i = 0; i < odds.length; i++) {
-        odds[i] = lean(odds[i], known, same.canonicalMove(points[i]), POSITION_DOUBT);
+        odds[i] = lean(odds[i], known, same.canonicalMove(points[i]), POSITION_DOUBT, forget);
       }
     }
     scale(odds, all);
@@ -148,7 +175,7 @@ public final class PlayerHabits {
     byte[] cells = Seen.from(board, blackToMove ? GoPosition.BLACK : GoPosition.WHITE);
     CanonicalPosition same = position(board, cells);
     Known whole = known(positions.get(same.key()), same.canonicalMove(point));
-    Seen.Corner corner = Seen.corner(cells, point);
+    Seen.Corner corner = onlyPositions ? null : Seen.corner(cells, point);
     if (corner == null) return whole;
     Known part = known(corners.get(corner.key()), corner.canonical(point));
     return part.of() > whole.of() ? part : whole;
@@ -158,17 +185,8 @@ public final class PlayerHabits {
     return choices == null ? new Known(0, 0) : new Known(choices.of(move), choices.all);
   }
 
-  /** How many times as often the player makes the shape as their opponents did. */
-  private double liking(byte[] cells, int point) {
-    Shape shape = shapes.get(Seen.shape(cells, point));
-    if (shape == null || shape.mineOpen + shape.othersOpen == 0) return 1;
-    double usual = (shape.mine + shape.others) / (double) (shape.mineOpen + shape.othersOpen);
-    double liking = (shape.mine + SHAPE_DOUBT) / (shape.mineOpen * usual + SHAPE_DOUBT);
-    return Math.max(1 / MOST, Math.min(MOST, liking));
-  }
-
   /** Shifts the odds within each corner that the player has seen before; its sum stays. */
-  private void byCorner(byte[] cells, int[] points, double[] odds) {
+  private void byCorner(byte[] cells, int[] points, double[] odds, int forgotten) {
     double[] before = new double[4];
     double[] after = new double[4];
     double[] changed = odds.clone();
@@ -183,10 +201,13 @@ public final class PlayerHabits {
       if (seen[where] == null) seen[where] = Seen.corner(cells, points[i]);
       Choices known = corners.get(seen[where].key());
       if (known == null) continue;
+      int forget =
+          forgotten >= 0 && Seen.cornerOf(forgotten) == where
+              ? seen[where].canonical(forgotten)
+              : NOTHING;
+      int point = seen[where].canonical(points[i]);
       changed[i] =
-          before[where]
-              * lean(
-                  odds[i] / before[where], known, seen[where].canonical(points[i]), CORNER_DOUBT);
+          before[where] * lean(odds[i] / before[where], known, point, CORNER_DOUBT, forget);
       after[where] += changed[i];
     }
     for (int i = 0; i < points.length; i++) {
@@ -195,8 +216,13 @@ public final class PlayerHabits {
     }
   }
 
-  private static double lean(double usual, Choices known, int move, double doubt) {
-    return (doubt * usual + known.of(move)) / (doubt + known.all);
+  /**
+   * @param forget a move the player made there once that does not count, or {@link #NOTHING}
+   */
+  private static double lean(double usual, Choices known, int move, double doubt, int forget) {
+    boolean less = forget != NOTHING && known.of(forget) > 0;
+    int times = known.of(move) - (less && move == forget ? 1 : 0);
+    return (doubt * usual + times) / (doubt + known.all - (less ? 1 : 0));
   }
 
   private static double sum(double[] values) {

@@ -19,6 +19,10 @@ import featurecat.lizzie.rules.Stone;
 import featurecat.lizzie.study.HumanView;
 import featurecat.lizzie.study.StudyQuery;
 import featurecat.lizzie.study.StudyRank;
+import featurecat.lizzie.training.CoachLevel;
+import featurecat.lizzie.training.OwnStrength;
+import featurecat.lizzie.training.PlayStrength;
+import featurecat.lizzie.training.Reading;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -95,7 +99,7 @@ public class GhostTest {
     assertTrue(guess.right("q17"));
     assertFalse(guess.right("R4"));
     assertEquals(0, guess.usual());
-    assertEquals(22, guess.known().of(), "the first two corners of eleven games");
+    assertEquals(11, guess.known().of(), "the first moves of eleven games");
   }
 
   @Test
@@ -109,6 +113,70 @@ public class GhostTest {
     List<Integer> playing = Arrays.stream(shown.moves()).boxed().toList();
     assertEquals(10, maker.of(player, playing).join().habits().games());
     assertEquals(11, maker.of(player, playing.subList(0, 3)).join().habits().games());
+  }
+
+  @Test
+  void itLearnsFromAsManyOfTheNewestGamesAsWanted() {
+    Kifus kifus = kifus(11);
+    int[] read = {0};
+    GameShelf.Library counted =
+        new GameShelf.Library() {
+          @Override
+          public void games(Consumer<List<OpeningDatabase.GameRef>> result) {
+            kifus.games(result);
+          }
+
+          @Override
+          public String record(int id) {
+            read[0]++;
+            return kifus.record(id);
+          }
+        };
+    GhostMaker maker = new GhostMaker(null, counted);
+    GhostMaker.Player player = maker.players().join().get(0);
+    Ghost all = maker.of(player, List.of()).join();
+    assertEquals(11, all.games().size());
+    assertEquals(11, read[0]);
+    Ghost few = maker.of(player, List.of(), 6).join();
+    assertEquals(6, few.habits().games());
+    assertEquals(
+        all.games().subList(0, 6).stream().map(g -> g.game().id()).toList(),
+        few.games().stream().map(g -> g.game().id()).toList());
+    assertEquals(11, read[0], "they were read already");
+  }
+
+  @Test
+  void theStrongestOnFoxCountAsProfessionals() {
+    assertTrue(GhostMaker.isProfessional("10d"));
+    assertTrue(GhostMaker.isProfessional("11\u6bb5"));
+    assertFalse(GhostMaker.isProfessional("9d"));
+    assertFalse(GhostMaker.isProfessional("10k"));
+    assertFalse(GhostMaker.isProfessional("12\u7ea7"));
+    assertFalse(GhostMaker.isProfessional(""));
+  }
+
+  @Test
+  void itCanLeaveThePlayersOpeningsAndBeAsStrongAsSomebodyElse() {
+    GhostMaker maker = new GhostMaker(null, kifus(11));
+    Ghost ghost = maker.of(maker.players().join().get(0), List.of()).join();
+    Ghost me = new Ghost("", StudyRank.dan(2), false, null);
+    GhostStyle style = new GhostStyle(ghost, me, 0, false);
+    assertEquals(PlayStrength.ofRank(2), style.strength());
+    assertEquals("rank_2d", OwnStrength.play(CoachLevel.DAN_9, style).profile());
+    Stone[] stones = new Stone[361];
+    Arrays.fill(stones, Stone.EMPTY);
+    Turn turn =
+        new Turn(
+            new OpponentBoard(19, 19, stones, true, 0),
+            List.of(option("Q16", 0.6), option("Q17", 0.4)),
+            0,
+            Lookahead.NONE);
+    assertEquals(1, style.appeal(turn)[1], "any opening");
+    GhostStyle stronger = new GhostStyle(me, me, 2, true);
+    assertTrue(stronger.strength().reading().usual() < me.strength().reading().usual());
+    PlayStrength then = new PlayStrength(1, false, Reading.even(0.3));
+    assertEquals(then, stronger.keeping(then).strength(), "a game goes on as it began");
+    assertEquals(2, stronger.keeping(then).above());
   }
 
   @Test

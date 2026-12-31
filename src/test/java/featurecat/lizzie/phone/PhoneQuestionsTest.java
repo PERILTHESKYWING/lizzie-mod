@@ -10,6 +10,7 @@ import featurecat.lizzie.study.HumanLens;
 import featurecat.lizzie.study.StudyEngine;
 import featurecat.lizzie.training.CoachLevel;
 import featurecat.lizzie.training.HumanSlPlaySettings;
+import featurecat.lizzie.training.PlayStrength;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.BlockingQueue;
@@ -187,6 +188,15 @@ class PhoneQuestionsTest {
     assertEquals(17.12346, answer.getJSONObject("rootInfo").getDouble("humanScoreStdev"));
     assertFalse(answer.getJSONObject("rootInfo").has("symHash"));
     assertEquals(0.25, answer.getJSONArray("humanPolicy").getDouble(72));
+  }
+
+  @Test
+  void aGhostIsSearchedAtItsOwnStrength() throws Exception {
+    PlayStrength strength = PlayStrength.ofProfessional();
+    ask(question("turn").put("level", "DAN_9").put("strength", strength.json()));
+    JSONObject settings = link.asked.get(0).getJSONObject("overrideSettings");
+    assertEquals("proyear_2023", settings.getString("humanSLProfile"));
+    assertEquals(strength.play().maxVisits(), link.asked.get(0).getInt("maxVisits"));
   }
 
   @Test
