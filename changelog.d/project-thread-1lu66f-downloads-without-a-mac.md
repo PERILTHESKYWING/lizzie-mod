@@ -1,1 +1,0 @@
-- The downloads on the GitHub page come out every day again when the program changed. Before, all of them waited when GitHub had no free Mac to make the Mac files; now only the Mac files wait, and they are tried again the same day.

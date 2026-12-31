@@ -5,6 +5,7 @@ What LizzieYzy Next changed before is in [its own list](https://github.com/wimi3
 
 ## Unreleased
 
+- The downloads on the GitHub page come out every day again when the program changed. Before, all of them waited when GitHub had no free Mac to make the Mac files; now only the Mac files wait, and they are tried again the same day.
 - Your ghost can play exactly as strong as the player it copies. It looks at hundreds of moves from the player's own
   games and makes the ghost lose as many points a move, in the opening, the middle game and the endgame. The page shows
   both numbers side by side, and you can make your ghost 1, 2 or 3 ranks stronger.
