@@ -5227,19 +5227,8 @@ public class Menu extends JMenuBar {
 
     settings.addSeparator();
 
-    final JFontCheckBoxMenuItem playSound =
-        new JFontCheckBoxMenuItem(resourceBundle.getString("Menu.playSound"));
-    settings.add(playSound);
-
-    playSound.addActionListener(
-        new ActionListener() {
-          public void actionPerformed(ActionEvent e) {
-            boolean on = !Lizzie.config.playSound;
-            Lizzie.config.playSound = on;
-            Lizzie.config.uiConfig.put("play-sound", on);
-            Utils.soundSwitched(on);
-          }
-        });
+    SoundMenu.addTo(
+        settings, resourceBundle, () -> Lizzie.config, () -> window.get().study.music());
 
     final JFontCheckBoxMenuItem notPlaySoundInSync =
         new JFontCheckBoxMenuItem(resourceBundle.getString("Menu.notPlaySoundInSync"));
@@ -5270,8 +5259,6 @@ public class Menu extends JMenuBar {
           public void menuSelected(MenuEvent e) {
             if (Lizzie.config.showContribute) showContribute.setState(true);
             else showContribute.setState(false);
-            if (Lizzie.config.playSound) playSound.setState(true);
-            else playSound.setState(false);
             if (Lizzie.config.notPlaySoundInSync) notPlaySoundInSync.setState(true);
             else notPlaySoundInSync.setState(false);
             languageDefault.setState(false);
@@ -6320,7 +6307,6 @@ public class Menu extends JMenuBar {
     language.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "menu.language");
     frameFontSize.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "menu.frameFontSize");
     frameLooks.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "menu.frameLooks");
-    playSound.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "menu.playSound");
     notPlaySoundInSync.putClientProperty(
         AutoAnalyzeMenu.ACTION_PROPERTY, "menu.notPlaySoundInSync");
     showContribute.putClientProperty(AutoAnalyzeMenu.ACTION_PROPERTY, "menu.showContribute");

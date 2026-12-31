@@ -107,24 +107,79 @@ class MusicTest {
   }
 
   @Test
-  void theSpeakersStayAwakeBetweenThePhrases() {
-    Music.Band band = new Music.Band(new Random(7));
-    Recorder recorder = new Recorder();
+  void theMusicHasNoSilentGaps() {
+    for (double tension : new double[] {0, 0.2, 0.5, 1}) {
+      double gap = longestSilence(new Music.Band(new Random(1)), tension, 40);
+      assertTrue(gap < 1, "at " + tension + " it is silent for " + gap + " s");
+    }
+  }
+
+  /** The longest time without a note to be heard (under -46 dBFS, the hum left out), in seconds. */
+  private static double longestSilence(Music.Band band, double tension, int seconds) {
     byte[] chunk = new byte[4 * Music.CHUNK];
-    for (int i = 0; i < 20 * Music.RATE / Music.CHUNK; i++) {
-      band.play(0, 1, 1, chunk);
-      recorder.write(chunk);
-    }
-    short[] samples = recorder.samples();
-    int window = Music.RATE / 5;
-    double quietest = Double.MAX_VALUE;
-    for (int from = 0; from + window <= samples.length; from += window) {
+    double longest = 0;
+    double silent = 0;
+    for (int i = 0; i < seconds * Music.RATE / Music.CHUNK; i++) {
+      band.play(tension, 1, 1, chunk);
       double sum = 0;
-      for (int i = from; i < from + window; i++) sum += samples[i] * samples[i];
-      quietest = Math.min(quietest, Math.sqrt(sum / window));
+      for (int k = 0; k < Music.CHUNK; k++) {
+        double value = (short) (chunk[4 * k] & 0xff | chunk[4 * k + 1] << 8) - hum(i, k);
+        sum += value * value;
+      }
+      boolean heard = Math.sqrt(sum / Music.CHUNK) > 0.005 * Short.MAX_VALUE;
+      silent = heard ? 0 : silent + Music.CHUNK / (double) Music.RATE;
+      longest = Math.max(longest, silent);
     }
-    double hum = Music.HUM * Short.MAX_VALUE / Math.sqrt(2);
-    assertEquals(hum, quietest, 3, "between the phrases only the hum is left");
+    return longest;
+  }
+
+  private static double hum(int chunk, int sample) {
+    double time = ((long) chunk * Music.CHUNK + sample) % Music.RATE / (double) Music.RATE;
+    return Music.HUM * Short.MAX_VALUE * Math.sin(2 * Math.PI * Music.HUM_HZ * time);
+  }
+
+  @Test
+  void theHumThatKeepsTheSpeakersAwakeIsUnderTheMusic() {
+    Music.Band band = new Music.Band(new Random(7));
+    byte[] chunk = new byte[4 * Music.CHUNK];
+    double both = 0;
+    int chunks = 10 * Music.RATE / Music.CHUNK;
+    for (int i = 0; i < chunks; i++) {
+      band.play(0, 1, 1, chunk);
+      for (int k = 0; k < Music.CHUNK; k++) {
+        both += (short) (chunk[4 * k] & 0xff | chunk[4 * k + 1] << 8) * hum(i, k);
+      }
+    }
+    double hum = Music.HUM * Short.MAX_VALUE;
+    assertEquals(1, both / (chunks * (double) Music.CHUNK) / (hum * hum / 2), 0.05);
+  }
+
+  @Test
+  void aQuestionIsAnsweredAndComesHome() {
+    Composer composer = new Composer(new Random(4));
+    for (int i = 0; i < 20; i++) {
+      Composer.Phrase question = composer.next(0.2);
+      Composer.Phrase answer = composer.next(0.2);
+      assertEquals(question.seconds(), answer.seconds(), 1e-9, "both are as long");
+      assertEquals(0, tone(lastOfTheMelody(answer)), "it comes home");
+      assertEquals(7, tone(lastOfTheMelody(question)), "it stays open, on the fifth");
+    }
+  }
+
+  /** Semitones above home, whatever the octave. */
+  private static long tone(double frequency) {
+    double semitones = 12 * Math.log(frequency / Composer.HOME) / Math.log(2);
+    return Math.floorMod(Math.round(semitones), 12L);
+  }
+
+  /** The melody is written before the low strings and ends on its latest note. */
+  private static double lastOfTheMelody(Composer.Phrase phrase) {
+    Composer.Note last = phrase.notes().get(0);
+    for (Composer.Note note : phrase.notes()) {
+      if (note.at() < last.at()) break;
+      last = note;
+    }
+    return last.frequency();
   }
 
   @Test

@@ -189,6 +189,16 @@ final class LiveStudyDesk implements StudyDesk {
   }
 
   @Override
+  public boolean soundOn() {
+    return SoundSwitch.isOn(config.get());
+  }
+
+  @Override
+  public void turnSoundOn() {
+    SoundSwitch.turn(config.get(), true);
+  }
+
+  @Override
   public PracticeDesk practice() {
     return practice;
   }

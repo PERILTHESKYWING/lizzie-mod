@@ -41,6 +41,13 @@ interface StudyDesk extends HumanNetworkSource {
 
   StudySettings settings();
 
+  /** Whether the app may be heard at all, by the user's switch in the settings. */
+  default boolean soundOn() {
+    return true;
+  }
+
+  default void turnSoundOn() {}
+
   /** What the practice window's drills need. */
   PracticeDesk practice();
 

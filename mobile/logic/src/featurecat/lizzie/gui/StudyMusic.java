@@ -1,13 +1,10 @@
 package featurecat.lizzie.gui;
 
-import featurecat.lizzie.rules.BoardHistoryNode;
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 /** The phone has no music. */
 final class StudyMusic {
-  StudyMusic(
-      StudySettings settings, Supplier<BoardHistoryNode> current, BooleanSupplier thinking) {}
+  StudyMusic(StudyDesk desk, BooleanSupplier thinking) {}
 
   void look() {}
 

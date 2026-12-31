@@ -5,6 +5,11 @@ What LizzieYzy Next changed before is in [its own list](https://github.com/wimi3
 
 ## Unreleased
 
+- **Play sound switches off every sound.** Settings → Play sound only silenced the stones: the music from the Train menu
+  and the countdown went on, also after a restart. Now it silences all of them, and the music has its own switch right
+  below it.
+- **Music without the long silences.** The music that follows the game was silent for more than half of the time, up to 7
+  seconds in a row. Now low strings carry on under the melody, and every second phrase answers the one before it.
 - Your phone can use this computer whenever it is on, also while Lizzie is closed: analysis, bots, Progress and saved games. A small helper without a window starts with Windows, gives way while Lizzie is open, and installs new builds of Lizzie by itself while it is closed. Settings → Phone → "Also while Lizzie is closed" turns it off. (Windows)
 - New front page on GitHub, in simple words with pictures, and real downloads: one click for Windows, Mac (Apple chip or Intel chip) and Linux.
   - The download for a PC without a graphics card comes with a network that is about five times faster there.

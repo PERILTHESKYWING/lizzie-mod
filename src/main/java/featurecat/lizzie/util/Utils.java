@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.StringTokenizer;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.JComponent;
@@ -1140,8 +1141,13 @@ public class Utils {
   }
 
   public static void playByoyomi(int seconds) {
-    SoundMixer.shared()
-        .play("countdown", File.separator + "sound" + File.separator + seconds + ".wav");
+    playByoyomi(
+        seconds, Lizzie.config.playSound, (kind, wav) -> SoundMixer.shared().play(kind, wav));
+  }
+
+  static void playByoyomi(int seconds, boolean soundOn, BiConsumer<String, String> player) {
+    if (!soundOn) return;
+    player.accept("countdown", File.separator + "sound" + File.separator + seconds + ".wav");
   }
 
   private static Path getDistFile(String path, String newFolderName) throws IOException {
