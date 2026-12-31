@@ -5,18 +5,21 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.Locale;
+import java.util.function.DoubleFunction;
 
 /**
- * The points a player and their ghost lose a move, beside each other: in the whole game, large, and
- * in each part of it. When the ghost is set to another strength its numbers run to the new ones.
+ * What a ghost does next to somebody else, as two columns of numbers: the whole of it, large, and
+ * the parts below. When the ghost is set to another strength its numbers run to the new ones.
  */
-final class GhostLosses extends StudyPart {
+final class GhostNumbers extends StudyPart {
   private static final int HEAD = 24;
   private static final int WHOLE = 44;
   private static final int LINE = 28;
   private static final int COLUMN = 78;
   private static final int MILLIS = 260;
 
+  private final String title;
+  private final DoubleFunction<String> write;
   private final String[] parts;
   private final StudyMotion motion = new StudyMotion();
   private String player = "";
@@ -26,15 +29,19 @@ final class GhostLosses extends StudyPart {
   private double run = 1;
 
   /**
+   * @param title what is counted
+   * @param write how a number is written; it may be NaN
    * @param parts what the rows under the first one are called
    */
-  GhostLosses(String... parts) {
+  GhostNumbers(String title, DoubleFunction<String> write, String... parts) {
+    this.title = title;
+    this.write = write;
     this.parts = parts;
   }
 
   /**
    * @param player what the first column is called
-   * @param his the player's losses: the whole game's, then each part's; NaN where nothing is known
+   * @param his its numbers: the whole one, then each part's; NaN where nothing is known
    * @param ghosts the same of the ghost
    */
   void show(String player, double[] his, double[] ghosts) {
@@ -46,15 +53,15 @@ final class GhostLosses extends StudyPart {
     this.his = his.clone();
     this.ghosts = ghosts.clone();
     describe(
-        StudyTexts.get("Study.ghost.lost")
+        title
             + ": "
             + player
             + " "
-            + number(his[0])
+            + write.apply(his[0])
             + ", "
             + StudyTexts.get("Study.ghost.tab")
             + " "
-            + number(ghosts[0]));
+            + write.apply(ghosts[0]));
     if (same && motion.isRunning()) return;
     if (!moves || same) {
       motion.stop();
@@ -79,9 +86,13 @@ final class GhostLosses extends StudyPart {
     return shown;
   }
 
-  static String number(double points) {
+  static String points(double points) {
     if (Double.isNaN(points)) return "\u2013";
     return String.format(Locale.ROOT, "%.2f", Math.max(0, points));
+  }
+
+  static String percent(double share) {
+    return Double.isNaN(share) ? "\u2013" : Math.round(100 * share) + "%";
   }
 
   @Override
@@ -104,16 +115,16 @@ final class GhostLosses extends StudyPart {
       right(g, ghost, false, StudyUi.SMALL, second, HEAD / 2f, COLUMN - 8);
       float middle = HEAD + WHOLE / 2f;
       g.setColor(StudyUi.TEXT);
-      left(g, StudyTexts.get("Study.ghost.lost"), first - 70, middle);
-      right(g, number(his[0]), true, StudyUi.TITLE, first, middle, COLUMN);
-      right(g, number(shown[0]), true, StudyUi.TITLE, second, middle, COLUMN);
+      left(g, title, first - 70, middle);
+      right(g, write.apply(his[0]), true, StudyUi.TITLE, first, middle, COLUMN);
+      right(g, write.apply(shown[0]), true, StudyUi.TITLE, second, middle, COLUMN);
       for (int i = 0; i < parts.length; i++) {
         middle = HEAD + WHOLE + (i + 0.5f) * LINE;
         g.setColor(StudyUi.MUTED);
         left(g, parts[i], first - 60, middle);
         g.setColor(StudyUi.TEXT);
-        right(g, number(his[i + 1]), false, StudyUi.BODY, first, middle, COLUMN);
-        right(g, number(shown[i + 1]), false, StudyUi.BODY, second, middle, COLUMN);
+        right(g, write.apply(his[i + 1]), false, StudyUi.BODY, first, middle, COLUMN);
+        right(g, write.apply(shown[i + 1]), false, StudyUi.BODY, second, middle, COLUMN);
       }
     } finally {
       g.dispose();

@@ -345,7 +345,7 @@ class GhostToolTest {
     String said = edt(sheet::said);
     assertTrue(said.contains("Counted on 240 of their moves."), said);
     assertTrue(said.contains("12 games"), said);
-    assertTrue(said.contains("Guesses 60 of 100 of their moves. A plain 3d guesses 50."), said);
+    assertTrue(said.contains("Moves guessed: 3d 50%, Ghost 60%"), said);
     assertTrue(said.contains("Ko Yose 1.20, Ghost 1.20"), said);
 
     // Any opening, the last hundred games, and as strong as the user: each choice does something.

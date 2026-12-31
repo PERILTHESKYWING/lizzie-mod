@@ -442,8 +442,10 @@ feature. At home (about two minutes): `sh mobile/logic/build.sh && npm --prefix 
   and keeps each move in `<workdir>/study/ghosts/<name>.jsonl`. Until 100 are known the ghost is its rank and the
   settings say "about". "+1" is 11% fewer points lost (2,542 Fox players in `data/strength_calibration`). The phone has
   no meter (too many searches for a battery): there a ghost keeps the strength of its rank.
-- Tried for the ghost and left out: named shapes as a player's taste between equally good moves, and the same with what
-  the network sees (+0.0007 ± 0.0005).
+- Tried for the ghost and left out, each on games it never saw (XIAO: "test every idea seperately to delete the ones that
+  dont work"): a player's taste between equally good moves by named shapes, and by what the network sees (+0.0007 ±
+  0.0005); the points a player pays for what they like (3,000 moves of ten professionals: -0.008 ± 0.003; what a move
+  costs matters, +0.021 ± 0.005, but to all of them alike, and the lambda has that already).
 - Exact tsumego solver (`tsumego/`, headless, no `Lizzie.*`): `TsumegoPosition` (region = stones' box plus a margin only
   where the defender touches it; outside is attacker wall), `SearchBoard` (cropped padded board, Benson life, dead zones),
   `ProofSearch` (df-pn, weak proof numbers, ko threats as per-side counters in the key), `TsumegoSolver` (sweeps the ko

@@ -27,6 +27,9 @@ final class GhostSheet {
 
   private static final Part[] PARTS = Part.values();
 
+  /** With fewer moves of a part of the game one mistake decides what it says. */
+  private static final int SHOWN = 30;
+
   private final StudySettings settings;
   private final boolean measures;
   private final Runnable strengthPicked;
@@ -36,13 +39,14 @@ final class GhostSheet {
   private final StudyChoice whose;
   private final StudyText measuring = StudyText.body("");
   private final Bar bar = new Bar();
-  private final GhostLosses losses;
+  private final GhostNumbers losses;
   private final StudyText counted = StudyText.muted("");
   private final StudyChoice games;
   private final StudyText learnt = StudyText.muted("");
   private final StudyChoice openings;
   private final StudyChoice hisOpenings;
-  private final StudyText guesses = StudyText.muted("");
+  private final GhostNumbers guesses =
+      new GhostNumbers(StudyTexts.get("Study.ghost.guesses"), GhostNumbers::percent);
   private Ghost ghost;
 
   /** The user's own ghost, for one that should be as strong as they are; null while unknown. */
@@ -67,7 +71,9 @@ final class GhostSheet {
             StudyTexts.get("Study.ghost.theirs"),
             StudyTexts.get("Study.ghost.yours"));
     losses =
-        new GhostLosses(
+        new GhostNumbers(
+            StudyTexts.get("Study.ghost.lost"),
+            GhostNumbers::points,
             StudyTexts.get("Study.puzzle.opening"),
             StudyTexts.get("Study.ghost.middle"),
             StudyTexts.get("Study.puzzle.end"));
@@ -179,12 +185,10 @@ final class GhostSheet {
     learnt.setText(learnt(ghost));
     GhostMatch match = ghost.match();
     guesses.setVisible(match.isKnown());
-    guesses.setText(
-        StudyTexts.get(
-            own ? "Study.ghost.guesses" : "Study.ghost.guesses.other",
-            Math.round(100 * match.guessed()),
-            ghost.professional() ? StudyTexts.get("Study.ghost.pro") : ghost.rank().label(),
-            Math.round(100 * match.usual())));
+    guesses.show(
+        ghost.professional() ? StudyTexts.get("Study.ghost.pro") : ghost.rank().label(),
+        new double[] {match.usual()},
+        new double[] {match.guessed()});
     StudyPanel.refresh(view);
   }
 
@@ -208,8 +212,8 @@ final class GhostSheet {
     Ghost like = style.like();
     GhostMatch match = like.match();
     if (!match.isKnown()) return StudyTexts.get("Study.ghost.guessed", GhostMatch.ENOUGH);
-    String his = GhostLosses.number(match.player());
-    String its = GhostLosses.number(match.ghost(style.strength().reading()));
+    String his = GhostNumbers.points(match.player());
+    String its = GhostNumbers.points(match.ghost(style.strength().reading()));
     if (his.equals(its)) {
       return like.own()
           ? StudyTexts.get("Study.ghost.found.even", his)
@@ -245,8 +249,9 @@ final class GhostSheet {
     his[0] = match.player();
     ghosts[0] = match.ghost(reading);
     for (int i = 0; i < PARTS.length; i++) {
-      his[i + 1] = match.player(PARTS[i]);
-      ghosts[i + 1] = match.ghost(PARTS[i], reading);
+      boolean few = match.moves(PARTS[i]) < SHOWN;
+      his[i + 1] = few ? Double.NaN : match.player(PARTS[i]);
+      ghosts[i + 1] = few ? Double.NaN : match.ghost(PARTS[i], reading);
     }
     losses.show(like.own() ? StudyTexts.get("Study.ghost.me") : like.name(), his, ghosts);
     counted.setText(
@@ -321,11 +326,13 @@ final class GhostSheet {
   /** Everything it says about the strength now. */
   String said() {
     StringBuilder said = new StringBuilder();
-    for (StudyText part : new StudyText[] {measuring, counted, learnt, guesses}) {
+    for (StudyText part : new StudyText[] {measuring, counted, learnt}) {
       if (part.isVisible() && !part.text().isEmpty()) said.append(part.text()).append('\n');
     }
-    if (losses.isVisible()) {
-      said.append(losses.getAccessibleContext().getAccessibleName()).append('\n');
+    for (GhostNumbers part : new GhostNumbers[] {losses, guesses}) {
+      if (part.isVisible()) {
+        said.append(part.getAccessibleContext().getAccessibleName()).append('\n');
+      }
     }
     return said.toString();
   }

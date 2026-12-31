@@ -99,7 +99,12 @@ public final class GhostMatch {
   }
 
   private boolean isKnown(Part part) {
-    return count(part::has) >= ENOUGH;
+    return moves(part) >= ENOUGH;
+  }
+
+  /** How many moves of {@code part} were looked at. */
+  public int moves(Part part) {
+    return (int) count(part::has);
   }
 
   private long count(Predicate<GhostSample> which) {
